@@ -256,6 +256,39 @@ export default function ({ test, assert, sameJSON, ROOT }) {
     assert.doesNotMatch(src, /attributesOfItem|URLSession|http/, 'ni API à motif déclaré ni réseau');
     // Clés rendues = clés lues par le pont
     for (const k of ['"pages"', '"pageCount"', '"truncated"', '"hasTextLayer"', '"width"', '"height"', '"lines"', '"words"', '"confidence"', '"box"']) assert.ok(src.includes(k), k);
+    // Copie réduite pour l'aide de l'IA (audit M2) : demandée par keepImage, une seule image, 1 600 px et 2 Mo des
+    // deux côtés et côté serveur, JPEG, jamais écrite sur le disque
+    assert.match(src, /let keep = call\.getBool\("keepImage"\) == true/);
+    assert.match(src, /if keep, images\.count == 1, let jpeg = PlanReaderPlugin\.keptJPEG\(images\[0\]\)/);
+    assert.match(src, /out\["image"\] = \["media_type": "image\/jpeg", "data": jpeg\]/);
+    assert.match(src, /static let keptMaxSide = 1600/);
+    assert.match(src, /static let keptMaxBytes = 2_000_000/);
+    assert.match(src, /jpegData\(compressionQuality:/);
+    assert.doesNotMatch(src, /\.write\(to:|createFile|FileManager/, 'copie jamais écrite sur le disque');
+    assert.match(bridge, /keepImage: keepImage === true/);
+    assert.match(bridge, /MAX_KEPT = 2_000_000/);
+    assert.match(fake, /o\.keepImage === true && pages\.length === 1/);
+    assert.match(read('js/features/plan-import-ai-ui.js'), /PAI_IMAGE_EDGE = 1600, PAI_IMAGE_MAX = 2_000_000/);
+    assert.match(read('supabase/functions/plan-import-ai/plan-ai-policy.js'), /imageBytes: 2_000_000/);
+  });
+
+  test('plan-reader : pick keepImage → copie réduite d\'une seule image, vérifiée ; rien sans keepImage ni pour plusieurs pages', async () => {
+    const page = { width: 10, height: 10, lines: [{ text: 'Squat 5x5', confidence: 1, box: {}, words: [] }] };
+    const jpeg = 'QUFB'.repeat(100);
+    const one = load({ reader: { pick: o => ({ source: o.source, pages: [page], image: { media_type: 'image/jpeg', data: jpeg } }) } });
+    const r = await one.PR.pick('camera', { keepImage: true });
+    sameJSON(plain(r.image), { media_type: 'image/jpeg', data: jpeg });
+    assert.equal(one.calls[0][2].keepImage, true, 'keepImage transmis au module');
+    assert.equal((await one.PR.pick('camera')).image, undefined, 'sans keepImage : pas de copie');
+    assert.equal(one.calls[1][2].keepImage, false);
+    const two = load({ reader: { pick: o => ({ source: o.source, pages: [page, page], image: { media_type: 'image/jpeg', data: jpeg } }) } });
+    assert.equal((await two.PR.pick('scan', { keepImage: true })).image, undefined, 'plusieurs pages : pas de photo');
+    for (const image of [{ media_type: 'image/png', data: jpeg }, { media_type: 'image/jpeg', data: 'pas du base64 !'.repeat(20) }, { media_type: 'image/jpeg', data: 'QUFB' },
+      { media_type: 'image/jpeg', data: 'QUFB'.repeat(700_000) }, 'x', null]) {
+      const bad = load({ reader: { pick: () => ({ pages: [page], image }) } });
+      const b = await bad.PR.pick('photos', { keepImage: true });
+      assert.equal(b.ok, true); assert.equal(b.image, undefined, `copie refusée : ${JSON.stringify(image)?.slice(0, 40)}`);
+    }
   });
 
   test('plan-reader : contrat de MdlfPlanDictation (hors ligne d\'abord, jamais de bascule silencieuse)', () => {
@@ -297,6 +330,9 @@ export default function ({ test, assert, sameJSON, ROOT }) {
     assert.match(speech, /ne sait pas le faire hors ligne, la dictée n'est pas proposée/, 'pas de repli en ligne');
     assert.doesNotMatch(speech, /accord|service de dictée d'Apple/, 'aucun accord promis');
     assert.match(purpose('NSCameraUsageDescription'), /numériser un programme d'entraînement[^]*lu directement sur ton appareil/);
+    // Texte vrai (audit B2) : la photo peut partir à l'aide de l'IA, telle quelle, seulement à la demande
+    assert.match(purpose('NSCameraUsageDescription'), /la photo part telle quelle, à Anthropic, seulement si tu demandes l'aide de l'IA/);
+    assert.doesNotMatch(purpose('NSCameraUsageDescription'), /l'image n'est pas envoyée/);
     // Rien de collecté : aucune donnée de plus dans le manifeste de confidentialité
     assert.doesNotMatch(read('ios/App/App/PrivacyInfo.xcprivacy'), /AudioData|NSPrivacyCollectedDataTypeAudio/);
     const pbx = read('ios/App/App.xcodeproj/project.pbxproj');

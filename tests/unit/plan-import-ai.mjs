@@ -161,6 +161,72 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     assert.equal(run('planAiRedact("@julie_92 et Julien", ["julie_92"])'), '… et Julien', 'pseudo masqué, un autre mot gardé');
   });
 
+  // Audit B2 : rien de la santé ni d'un nom ne part ; seules les lignes non reprises qui ressemblent à un exercice
+  test('import IA (app) : « Poids 82 kg » ne part pas ; santé écartée, noms connus masqués, lignes envoyées listées', () => {
+    const TXT = 'Programme de Julie Martin\nLundi\nDéveloppé couché 4x8\nSquat 5x5\nZorglub 3x12\nPoids 82 kg\nPoids 82 kg, tour de taille 78 cm\n'
+      + 'Douleur épaule gauche depuis 3 semaines\nRègles depuis 2 jours\nBurpees x 20\nPompes au poids du corps 3x15\nNote 2 du coach : bien dormir\nTractions 4x8';
+    const r = run(`(() => { const d = ${parse(TXT)}; const a = planAiAdvice(d, { text: ${JSON.stringify(TXT)} });
+      const names = planAiNames(['julie_fit', 'Julie Martin', 'Compte masqué']);
+      const lines = planAiLinesBody(d, a.targets, { names }), plan = planAiPlanBody(${JSON.stringify(TXT)}, { names });
+      return { mode: a.mode, names, lines, plan, sentL: planAiSentLines(lines), sentP: planAiSentLines(plan) }; })()`);
+    assert.equal(r.mode, 'lines');
+    const all = JSON.stringify([r.lines, r.plan]);
+    for (const bad of ['Poids 82', 'taille', 'Douleur', 'Règles', 'Julie', 'Martin', 'julie_fit']) assert.ok(!all.includes(bad), `« ${bad} » ne part pas`);
+    assert.ok(!JSON.stringify(r.lines).includes('bien dormir'), 'mode lines : une note sans exercice ne part pas');
+    const texts = r.lines.targets.map(t => t.text);
+    assert.ok(texts.includes('Burpees x 20'), `exercice manqué envoyé : ${texts}`);
+    assert.ok(texts.includes('Zorglub 3x12'));
+    assert.ok(r.plan.lines.includes('Pompes au poids du corps 3x15'), '« poids du corps » reste un mot de salle');
+    assert.equal(r.plan.lines.length, TXT.split('\n').length, 'mode plan : lignes de santé vidées, numéros gardés');
+    sameJSON(r.sentP, r.plan.lines.filter(l => l.trim()));
+    assert.ok(r.sentL.includes('Burpees x 20') && r.sentL.includes('Lundi'), 'la feuille montre le texte, ses voisines et la séance');
+    sameJSON(r.names.slice(0, 2), ['Julie Martin', 'julie_fit'], 'le nom entier d\'abord');
+    // Lexique : santé reconnue, mots de salle gardés
+    for (const t of ['Poids 82 kg', 'Taille 1m78', 'Tour de bras 38 cm', 'IMC 24', 'Tension 13/8', 'Blessure au genou', 'Malade la semaine dernière', 'mal au dos', 'Body fat 15%'])
+      assert.equal(run(`planAiHealth(${JSON.stringify(t)})`), true, t);
+    for (const t of ['Pompes poids du corps 3x15', 'Weighted dips 3x8', 'Medicine ball slam 3x10', 'Squat 5x5 sous tension', 'Développé couché 4x8'])
+      assert.equal(run(`planAiHealth(${JSON.stringify(t)})`), false, t);
+    // Ligne non reprise sans mot d'exercice : ne part pas ; avec un mot à une faute près (photo) : part
+    assert.equal(run('planAiExerciseWord("Note 2 : bien dormir")'), false);
+    assert.equal(run('planAiExerciseWord("Burpes x 20")'), true);
+    assert.equal(run('planAiExerciseWord("Barre 20 kg")'), false, 'le matériel seul n\'est pas un exercice');
+    // Ligne d'exercice douteuse qui parle de santé : laissée au moteur
+    const hurt = run(`(() => { const d = ${parse('Lundi\nZorglub 3x12 douleur au genou\nSquat 5x5')}; const a = planAiAdvice(d); return planAiLinesBody(d, a.targets, {}).targets.length; })()`);
+    assert.equal(hurt, 0);
+  });
+
+  // Audit B2 : des textes vrais partout (feuille, privacy.html FR et EN, note d'examen)
+  test('import IA (textes) : rien ne promet « sans nom » ni « aucune donnée de santé » ; l\'accord de la photo est cité tel quel', () => {
+    const ui = fs.readFileSync(path.join(ROOT, 'js/features/plan-import-ai-ui.js'), 'utf8');
+    const privacy = fs.readFileSync(path.join(ROOT, 'privacy.html'), 'utf8');
+    const revue = fs.readFileSync(path.join(ROOT, 'docs/REVUE_APPLE.md'), 'utf8');
+    assert.doesNotMatch(ui, /sans ton nom ni celui d'un élève/);
+    assert.match(ui, /Le pseudo de l'élève et le tien sont retirés, et les lignes qui parlent de santé ne partent pas ; évite d'y laisser un nom ou une information de santé/);
+    for (const [txt, what] of [[privacy, 'privacy.html'], [revue, 'REVUE_APPLE.md']]) {
+      assert.doesNotMatch(txt, /ni aucune donnée de santé|nor any health data|or any health data|without your name or a student's name/, what);
+    }
+    const consent = /const PAI_PHOTO_CONSENT = '((?:[^'\\]|\\.)*)'/.exec(ui)[1].replace(/\\'/g, "'");
+    assert.ok(privacy.includes(`« ${consent} »`), 'privacy.html cite le second accord mot pour mot');
+    assert.match(privacy, /Elle part telle quelle, à Anthropic, seulement si tu demandes l'aide de l'IA/);
+    assert.match(privacy, /tu es responsable de ce que tu envoies pour lui/);
+    assert.match(privacy, /you are responsible for what you send for them/);
+    assert.match(privacy, /pour ton compte seulement/);
+  });
+
+  test('import IA (app) : photo lue par l\'IA au plus « à vérifier » ; lignes vraiment changées comptées', () => {
+    const ad = run(`(() => { const d = planAiAdopt({ title: null, sessions: [{ label: 'Lundi', items: [
+        { id: 'a1', src: 'DC 4x8', raw: 'DC 4x8', name: 'Développé couché barre', presc: { sets: 4, repMin: 8, repMax: 8 }, why: [] }] }],
+        lines: [], notes: [], cut: {} }, null, { image: true });
+      const it = d.sessions[0].items[0]; return [it.level, it.why, d.stats.sure]; })()`);
+    sameJSON(ad, ['check', ['photo'], 0]);
+    const changed = run(`(() => { const before = ${parse('Lundi\nDéveloppé couché 4x8\nZorglub 3x12')};
+      const after = planAiAdopt({ title: null, sessions: [{ label: 'Lundi', items: [
+        { id: 'a1', src: 'Développé couché 4x8', name: 'Développé couché barre', presc: { sets: 4, repMin: 8, repMax: 8 }, why: [] },
+        { id: 'a2', src: 'Zorglub 3x12', name: 'Curl barre', presc: { sets: 3, repMin: 12, repMax: 12 }, why: [] }] }], lines: [], notes: [], cut: {} }, null);
+      return [planAiChanged(before, after), planAiChanged(before, after, { image: true })]; })()`);
+    sameJSON(changed, [1, null]);
+  });
+
   test('import IA (app) : résultat remis dans le brouillon, mêmes niveaux, correction apprise', () => {
     const r = run(`(() => { const d = ${parse('Lundi\nDéveloppé couché 4x8\nZorglub 3x12')};
       const a = planAiAdvice(d);

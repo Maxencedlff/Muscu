@@ -97,7 +97,8 @@ function dialogInputLabel(input, title = '') {
 // séparé du précédent par une bande, sans titre (menu court) ;
 // apart = choix posé dans son propre bloc, au-dessus d'« Annuler », hors de la liste qui défile (action destructive)
 // messageXl : explication plus courte en texte très grand (AX33 : la longue ne tenait pas, coupée au milieu d'une ligne)
-function dialog({ type = 'alert', title = '', message = '', messageXl = '', actions, input = null }) {
+// details : { summary, items } liste repliée sous le message (« Voir les lignes envoyées », accord de l'aide de l'IA)
+function dialog({ type = 'alert', title = '', message = '', messageXl = '', actions, input = null, details = null }) {
   if (messageXl && document.documentElement.classList.contains('type-xl')) message = messageXl;
   return new Promise(resolve => {
     document.querySelector('.ios-dialog')?.remove();
@@ -124,6 +125,8 @@ function dialog({ type = 'alert', title = '', message = '', messageXl = '', acti
         <div class="ios-dialog__text">
         ${title   ? `<div class="ios-dialog__title" id="${dlgId}-t" tabindex="-1">${esc(title)}</div>` : ''}
         ${message ? `<div class="ios-dialog__msg" id="${dlgId}-m">${esc(message)}</div>` : ''}
+        ${details?.items?.length ? `<details class="ios-dialog__details"><summary class="ios-dialog__summary">${esc(details.summary || 'Détails')}</summary>
+          <ul class="ios-dialog__list">${details.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
         </div>
         ${input   ? `<div class="ios-dialog__field">
             <input class="ios-dialog__input" ${input.digits ? 'type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="20"'   // code-barres : zéros de tête gardés

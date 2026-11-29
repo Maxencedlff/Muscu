@@ -33,10 +33,15 @@ dédié à l'import) vient de la branche `import-natif`, réunie avec l'écran e
 ligne doit être possible sur l'appareil) ; sinon il reste sur Coller et Choisir un fichier. Une lecture de plusieurs
 pages montre « Page N sur M » et un bouton Annuler (`onProgress`, `PlanReader.cancelRead`) ; Vision lit des
 miniatures bornées à 3 000 px (`CGImageSourceCreateThumbnailAtIndex`), pas l'image entière. Un PDF sans texte passe par
-`PlanReader.readFile` (scan). Dictée : « Tout d'un coup », ou « Pas à pas » (« Quel exercice ? » puis « Combien de
-séries et de reps ? », vocabulaire réduit à chaque question, `planDictationWords`). Annuler abandonne toute la dictée ;
-une réponse vide repose la même question (rien ne se décale) ; « J'ai fini » lit ce qui est déjà dicté. Testé avec un faux pont de même
-forme (`tests/test_import_programme.py`).
+`PlanReader.readFile` (scan). Dictée : « Dicter » lance directement le **pas à pas** (« Quel exercice ? » puis
+« Combien de séries et de reps ? », vocabulaire réduit à chaque question, `planDictationWords`), sans feuille de
+choix ; le mode libre (« Tout d'un coup ») reste dans le code derrière la constante `PIMP_DICT_FREE`, éteinte (une
+dictée libre est presque toujours mal découpée sur le corpus réel). Annuler abandonne toute la dictée ; une réponse
+vide repose la même question (rien ne se décale) ; « J'ai fini » lit ce qui est déjà dicté. Une photo prise ou
+choisie seule est aussi gardée en mémoire le temps de l'import, en copie réduite (`PlanReader.pick(…, { keepImage:
+true })`, JPEG de 1 600 px), pour « Envoyer la photo » à l'aide de l'IA sans rouvrir de sélecteur (docs/IMPORT_IA.md) ;
+plusieurs pages : pas de photo, le texte seul peut partir. Testé avec un faux pont de même forme
+(`tests/test_import_programme.py`).
 
 ## Le moteur (`js/data/plan-*.js`)
 
@@ -95,11 +100,14 @@ les empreintes du test.
 ## L'écran
 
 Programme › Ajouter un programme › **Importer un programme** (un seul bouton, qui remplace « Importer depuis Hevy ou
-Strong » : le fichier CSV y passe aussi), et la fiche d'un élève côté coach.
+Strong » : le fichier CSV y passe aussi), et la fiche d'un élève côté coach. Aux deux endroits, une pastille grise
+« Nouveau » (casse normale, jamais l'orange) le signale jusqu'au premier import enregistré sur l'appareil
+(`ppl_pimp_done`, `pimpNewBadgeHtml`).
 
 1. Photo, Scanner une feuille, Dicter en haut (app iPhone et iPad), puis coller le texte, ou « Choisir un fichier »
    (PDF, texte, CSV, image). Le pied de l'écran dit ce qui part : la photo, la voix et le texte sont lus sur
-   l'appareil sans être envoyés ; avec un compte, le programme enregistré et les corrections y sont copiés.
+   l'appareil sans être envoyés (sauf si l'utilisateur demande ensuite l'aide de l'IA) ; avec un compte, le programme
+   enregistré et les corrections y sont copiés.
 2. **Vérifier l'import** : chaque ligne montre la ligne source en petit, puis ce qui est compris. « À vérifier » et
    « Pas compris » : fond gris de remplissage et mot en clair, jamais d'orange (réservé aux boutons). Un toucher sur
    une ligne : changer l'exercice (les plus proches d'abord), modifier séries et reps (même grammaire), la retirer.
@@ -176,10 +184,11 @@ tout le monde :
   ["fr-FR", "en-US"]`, `usesLanguageCorrection`, boîtes de chaque ligne converties en haut à gauche),
   `VNDocumentCameraViewController` pour cadrer la feuille, `PDFKit` pour rendre les pages d'un PDF scanné en images ;
   `SFSpeechRecognizer(locale: fr-FR)`, `requiresOnDeviceRecognition = true` quand `supportsOnDeviceRecognition`,
-  `contextualStrings` = noms et alias de la bibliothèque (100 au plus par requête, les plus courants), mode guidé.
+  `contextualStrings` = noms et alias de la bibliothèque (100 au plus par requête, les plus courants), pas à pas seulement.
 - Info.plist (textes réels de la build) :
   - `NSCameraUsageDescription`, passage ajouté : « pour photographier ou numériser un programme d'entraînement sur
-    papier (le texte est lu directement sur ton appareil, l'image n'est pas envoyée) » ;
+    papier (le texte est lu directement sur ton appareil ; la photo part telle quelle, à Anthropic, seulement si tu
+    demandes l'aide de l'IA) » ;
   - `NSMicrophoneUsageDescription` : « MDLF Training utilise le micro seulement quand tu dictes ton programme
     d'entraînement. Ta voix est transformée en texte directement sur ton appareil : elle n'est ni enregistrée ni
     envoyée. » ;

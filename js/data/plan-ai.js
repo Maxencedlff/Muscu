@@ -4,9 +4,13 @@
 //  par la fonction serveur plan-import-ai :
 //   - planAiAdvice(brouillon) : faut-il le proposer (le moteur hésite), et quoi envoyer : seulement les lignes
 //     douteuses avec leur contexte (mode lines), ou tout le texte quand presque rien n'est sûr (mode plan) ;
-//   - planAiLinesBody / planAiPlanBody : le corps de la demande, rien d'autre que du texte du plan (le nom de l'élève,
-//     s'il y figure, est masqué par planAiRedact) ;
-//   - planAiApplyLines / planAiAdopt : le résultat remis dans le brouillon, même forme, même écran « Vérifier » ;
+//   - planAiLinesBody / planAiPlanBody : le corps de la demande, rien d'autre que du texte du plan : les pseudos et
+//     noms connus (élève, compte, nom d'affiche : planAiNames) masqués par planAiRedact, les lignes qui parlent de
+//     santé (poids, mensurations, douleur, blessure, maladie, règles : planAiHealth) jamais envoyées, et seules les
+//     lignes non reprises qui portent un nombre ET un mot d'exercice de la bibliothèque (planAiExerciseWord) ;
+//   - planAiSentLines : les lignes envoyées, telles qu'elles partent, pour la feuille d'accord ;
+//   - planAiApplyLines / planAiAdopt : le résultat remis dans le brouillon, même forme, même écran « Vérifier » ; tout
+//     élément lu sur une photo est au plus « à vérifier » ; planAiChanged : les lignes vraiment changées (mode plan) ;
 //   - planAiLearnable : ce qu'une correction de l'IA validée par le coach apprend au moteur (dictionnaire appris), pour
 //     qu'il sache la refaire seul la fois suivante.
 // ═══════════════════════════════════════════════════════════
@@ -21,13 +25,46 @@ const PAI_PROPOSE_RATIO = 0.2;
 const PAI_PLAN_RATIO = 0.5;
 
 const paiItems = draft => (draft?.sessions || []).flatMap(s => s.items.filter(it => !it.removed));
-// Ligne non reprise qui porte un nombre : peut-être un exercice manqué par le moteur (« Burpees x 20 »)
-const paiMaybeExercise = t => { const s = String(t || '').trim(); return s.length >= 3 && s.length <= 160 && /[a-zà-ÿ]{3}/i.test(s) && /\d/.test(s); };
+
+// Santé : une ligne qui parle du corps de la personne (poids, taille, mensurations, IMC, tension, douleur, blessure,
+// maladie, traitement, grossesse, règles) ne part jamais, même comme contexte. « Poids du corps » (pompes au poids du
+// corps), « sous tension », « weighted » et « medicine ball » restent des mots de salle. Large exprès : une ligne écartée à tort reste lue par le moteur
+const PAI_HEALTH = new RegExp([
+  '\\bpoids\\b(?!\\s+(?:du|de)\\s+corps)', '\\bpes(?:e|ee|er|ais|ait)\\b', '\\btailles?\\b', '\\btours?\\s+(?:de|du|d)\\b',
+  '\\bmensurations?\\b', '\\bimc\\b', '\\bbmi\\b', '\\bmasse\\s+grasse\\b', '\\bbody\\s*fat\\b', '\\b(?:hyper|hypo)?tension\\s+(?:arterielle|\\d)',
+  '\\b(?:hyper|hypo)tension\\b', '\\bdouleurs?\\b', '\\bdouloureu', '\\bmal\\s+(?:au|aux|a\\s+la|a\\s+l|de|du)\\b', '\\bbless',
+  '\\bentorse', '\\btendin', '\\bfractur', '\\blombalg', '\\bsciati', '\\bhernie', '\\bcontractur', '\\boper(?:e|ee|ation)\\b',
+  '\\bchirurg', '\\bmalad', '\\bdiabet', '\\basthm', '\\bcardiaque', '\\bcholesterol', '\\bmedicament', '\\bmedication', '\\btraitement',
+  '\\benceinte\\b', '\\bgrossesse', '\\bregles\\b', '\\bmenstru', '\\bcycle\\s+(?:menstruel|feminin)', '\\bkine', '\\bmedecin',
+  '\\bdocteur\\b', '\\bsante\\b', '\\binjur', '\\bpain\\b', '\\bweight\\b', '\\bweigh(?:s|ing)\\b', '\\bheight\\b', '\\bwaist\\b', '\\bpregnan',
+].join('|'));
+const paiPlain = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function planAiHealth(text) { return PAI_HEALTH.test(paiPlain(text)); }
+
+// Mot d'exercice : un mot de la bibliothèque (noms et alias, js/data/plan-match.js), ou à une faute près pour un mot
+// d'au moins 4 lettres (lecture d'une photo) ; ni le matériel seul (« barre ») ni des mots de liaison des alias
+const PAI_NOT_EXERCISE = new Set(['entre', 'bra', 'poid', 'corp', 'corps', 'main', 'prise', 'avec', 'sans', 'pour', 'par', 'tour', 'droit',
+  'droite', 'gauche', 'haut', 'bas', 'jour', 'serie', 'repo', 'min', 'semaine']);
+function planAiExerciseWord(text) {
+  const idx = planMatchIndex();
+  return planWords(planMatchKey(text)).some(w => {
+    if (w.length < 3 || /\d/.test(w) || PAI_NOT_EXERCISE.has(w) || PARSE_EQUIP_WORDS.has(w)) return false;
+    if (idx.byWord.has(w)) return true;
+    return w.length >= 4 && planNearWords(idx, w).some(c => !PAI_NOT_EXERCISE.has(c) && !PARSE_EQUIP_WORDS.has(c) && planWordSim(w, c) >= 0.85);
+  });
+}
+// Ligne non reprise qui peut être un exercice manqué par le moteur (« Burpees x 20 ») : un nombre, un mot d'exercice,
+// rien sur la santé. Les autres (titres, conseils, « Poids 82 kg », « Douleur épaule ») ne partent pas
+const paiMaybeExercise = t => {
+  const s = String(t || '').trim();
+  return s.length >= 3 && s.length <= 160 && /[a-zà-ÿ]{3}/i.test(s) && /\d/.test(s) && !planAiHealth(s) && planAiExerciseWord(s);
+};
 
 // { propose, mode: 'lines' | 'plan' | null, targets: [{ item } | { note }], doubtful, total }
 function planAiAdvice(draft, { text = '' } = {}) {
   const items = paiItems(draft);
-  const doubtful = items.filter(it => it.level !== 'sure');
+  // Une ligne d'exercice qui parle de santé (« Squat 5x5, douleur au genou ») reste au moteur : jamais envoyée
+  const doubtful = items.filter(it => it.level !== 'sure' && !planAiHealth(it.src));
   const unknown = doubtful.filter(it => it.level === 'unknown').length;
   const notes = (draft?.lines || []).filter(l => l.role === 'note' && paiMaybeExercise(l.text));
   const total = items.length;
@@ -41,7 +78,22 @@ function planAiAdvice(draft, { text = '' } = {}) {
   return { propose, mode, targets: mode === 'lines' ? targets : [], doubtful: weak, total };
 }
 
-// Nom de l'élève ou pseudo dans le texte : masqué avant tout envoi (aucun nom ne part, docs/IMPORT_IA.md)
+// Noms à masquer : pseudos et noms connus de l'app (élève, compte, nom d'affiche du coach), entiers et mot à mot pour un
+// nom en plusieurs mots (« Julie Martin » : aussi « Julie » et « Martin » seuls), sans « Compte masqué »
+const PAI_NAME_SKIP = new Set(['compte masqué', 'coach', 'team', 'fit', 'sport', 'training', 'mdlf']);
+function planAiNames(list = []) {
+  const out = new Set();
+  for (const n of Array.isArray(list) ? list : []) {
+    const v = String(n ?? '').replace(/\s+/g, ' ').trim();
+    if (v.length < 2 || PAI_NAME_SKIP.has(v.toLowerCase())) continue;
+    out.add(v);
+    for (const w of v.split(/[\s_.-]+/)) if (w.length >= 3 && !PAI_NAME_SKIP.has(w.toLowerCase())) out.add(w);
+  }
+  // Le plus long d'abord : « Julie Martin » masqué d'un bloc avant « Julie »
+  return [...out].sort((a, b) => b.length - a.length);
+}
+
+// Nom de l'élève, pseudo ou nom connu dans le texte : masqué avant tout envoi (docs/IMPORT_IA.md)
 function planAiRedact(text, names = []) {
   let s = String(text ?? '');
   for (const n of names) {
@@ -66,25 +118,30 @@ function paiContext(draft, rec, item = null) {
 }
 const paiClip = (s, n) => [...String(s ?? '').replace(/\s+/g, ' ').trim()].slice(0, n).join('');
 
+// Texte qui part : noms masqués ; vide s'il parle de santé (une ligne voisine ou un titre de séance aussi). Une ligne
+// voisine ne part que si elle porte un mot d'exercice (un nom coupé sur deux lignes) : jamais une note ou un conseil
+const paiSafe = (s, names, n) => (planAiHealth(s) ? '' : paiClip(planAiRedact(s, names), n));
+const paiNear = (s, names) => (planAiExerciseWord(s) ? paiSafe(s, names, PAI_CTX_MAX) : '');
 function planAiLinesBody(draft, targets, { names = [] } = {}) {
   return {
     mode: 'lines',
-    targets: targets.slice(0, PAI_TARGETS_MAX).map(t => {
+    targets: targets.filter(t => !planAiHealth(t.note ? t.note.text : t.item.src)).slice(0, PAI_TARGETS_MAX).map(t => {
       const rec = t.note || (draft.lines || []).find(l => l.item === t.item) || null;
       const c = paiContext(draft, rec, t.item || null);
       const text = t.note ? t.note.text : t.item.src;
-      return { text: paiClip(planAiRedact(text, names), PAI_LINE_MAX) || '?', prev: paiClip(planAiRedact(c.prev, names), PAI_CTX_MAX),
-        next: paiClip(planAiRedact(c.next, names), PAI_CTX_MAX), session: paiClip(planAiRedact(c.session, names), PAI_SESSION_MAX) };
+      return { text: paiSafe(text, names, PAI_LINE_MAX) || '?', prev: paiNear(c.prev, names), next: paiNear(c.next, names),
+        session: paiSafe(c.session, names, PAI_SESSION_MAX) };
     }),
   };
 }
-// Mode plan : les lignes telles que le moteur les a découpées (une dictée recoupée), 20 000 caractères au plus
+// Mode plan : les lignes telles que le moteur les a découpées (une dictée recoupée), 20 000 caractères au plus ; une
+// ligne qui parle de santé part vide (les numéros de ligne restent ceux du texte)
 function planAiPlanBody(text, { names = [] } = {}) {
   const out = [];
   let n = 0;
   for (const l of planSourceLines(planAiRedact(text, names))) {
     if (out.length >= PAI_PLAN_LINES) break;
-    const t = [...l].slice(0, 2000).join('');
+    const t = planAiHealth(l) ? '' : [...l].slice(0, 2000).join('');
     if (n + [...t].length > PAI_PLAN_CHARS) break;
     n += [...t].length;
     out.push(t);
@@ -93,11 +150,19 @@ function planAiPlanBody(text, { names = [] } = {}) {
   return { mode: 'plan', lines: out.length ? out : [''] };
 }
 
+// Lignes telles qu'elles partent (feuille d'accord, « Voir les lignes envoyées ») : le texte de chaque ligne, ses
+// voisines et sa séance en mode lines ; les lignes non vides en mode plan
+function planAiSentLines(body) {
+  if (body?.mode === 'lines') return [...new Set((body.targets || []).flatMap(t => [t.session, t.prev, t.text, t.next]).filter(x => x && x !== '?'))];
+  if (body?.mode === 'plan') return (body.lines || []).filter(l => l.trim());
+  return [];
+}
+
 // Niveau final d'un élément : la grille du moteur (planGrade : nom, matériel, séries, reps), plus ce que le serveur a
-// signalé (nombre refusé, nom incertain, ligne illisible)
+// signalé (nombre refusé, nom incertain, ligne illisible, lu sur une photo : au plus « à vérifier »)
 function paiRegrade(it, serverWhy = []) {
   planGrade(it);
-  const why = [...new Set([...(it.why || []), ...serverWhy.filter(w => ['nombre', 'nom', 'illisible'].includes(w))])];
+  const why = [...new Set([...(it.why || []), ...serverWhy.filter(w => ['nombre', 'nom', 'illisible', 'photo'].includes(w))])];
   if (!it.name) why.includes('exercice') || why.unshift('exercice');
   it.why = why;
   it.level = !it.name ? 'unknown' : why.length ? 'check' : 'sure';
@@ -146,7 +211,9 @@ function planAiApplyLines(draft, targets, results) {
 }
 // Mode plan et image : brouillon du serveur, complété comme planParse le ferait (nom lu, supposition du moteur pour
 // un exercice hors bibliothèque, niveaux de l'écran)
-function planAiAdopt(aiDraft, learned = null) {
+// image : brouillon lu sur une photo. Le modèle a lui-même écrit la ligne qui sert au contrôle des nombres
+// (line_text) : rien n'y est sûr, chaque élément est au plus « à vérifier » (audit M3)
+function planAiAdopt(aiDraft, learned = null, { image = false } = {}) {
   const d = aiDraft && typeof aiDraft === 'object' ? aiDraft : null;
   if (!d || !Array.isArray(d.sessions)) return null;
   for (const s of d.sessions) {
@@ -159,7 +226,7 @@ function planAiAdopt(aiDraft, learned = null) {
       it.marks = {};
       if (!it.name) { const m = planMatchExercise(it.raw, learned); if (m.name && m.score >= PARSE_MATCH_MIN) it.guess = m.name; }
       it.ai = true;
-      paiRegrade(it, Array.isArray(it.why) ? it.why : []);
+      paiRegrade(it, [...(Array.isArray(it.why) ? it.why : []), ...(image ? ['photo'] : [])]);
     }
   }
   d.sessions = d.sessions.filter(s => s.items.length);
@@ -168,6 +235,14 @@ function planAiAdopt(aiDraft, learned = null) {
   d.cut = { text: false, items: !!d.cut?.items, sessions: !!d.cut?.sessions };
   planAiStats(d);
   return d;
+}
+// Mode plan : lignes vraiment changées par l'IA (exercice ou prescription différents du moteur pour une même ligne
+// source, ou exercice nouveau) ; pour une photo, tout est relu : le compte n'a pas de sens (null)
+function planAiChanged(before, after, { image = false } = {}) {
+  if (image) return null;
+  const key = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const old = new Map(paiItems(before).map(it => [key(it.src), JSON.stringify([it.name, it.presc])]));
+  return paiItems(after).filter(it => old.get(key(it.src)) !== JSON.stringify([it.name, it.presc])).length;
 }
 function planAiStats(d) {
   const items = paiItems(d);

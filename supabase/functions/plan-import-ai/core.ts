@@ -4,13 +4,17 @@
 //
 // Déroulé d'une demande :
 // 1. appelant connecté (jeton vérifié, 401 sinon) ; corps borné (413) et validé (400, plan-ai-policy.js) ;
-// 2. cache de résultats : une ligne ou un plan déjà lus ne coûtent rien et ne comptent pas dans le quota ;
-// 3. cascade : le modèle le moins cher (Claude Haiku 5.5) lit tout ce qui manque ; seules les lignes dont la réponse
-//    échoue à la validation (nombre absent de la ligne, borne, fiche inexistante) montent au modèle supérieur
-//    (Claude Sonnet 5.5), 30 au plus, comme une réponse entière inutilisable ;
+// 2. cache de résultats, PAR COMPTE : une ligne (avec sa ligne d'avant, d'après et sa séance) ou un plan déjà lus par
+//    ce compte ne coûtent rien et ne comptent pas dans le quota ; jamais la réponse d'un compte servie à un autre ;
+// 3. le modèle le moins cher (Claude Haiku 5.5) lit tout ce qui manque. Cascade (option, COUPÉE en production :
+//    index.ts, PROD_OPTIONS) : les lignes dont la réponse échoue à la validation (nombre absent de la ligne, borne,
+//    fiche inexistante) montent au modèle supérieur (Claude Sonnet 5.5), 30 au plus, comme une réponse entière
+//    inutilisable ; sans cascade, une réponse inutilisable rend 502 ai_failed et l'app garde le moteur gratuit ;
 // 4. chaque appel est réservé puis réglé au coût réel (store) : 20 imports par jour et par compte, plafond du mois
-//    en euros ; au-delà : 429 quota_user ou 503 quota_global, et l'app garde le résultat du moteur gratuit ;
-// 5. réponse : le brouillon (mode plan, image) ou les lignes corrigées (mode lines), et l'usage réel (tokens, dollars).
+//    en euros ; au-delà : 429 quota_user (avec le quota du jour, limit) ou 503 quota_global, et l'app garde le
+//    résultat du moteur gratuit ;
+// 5. réponse : le brouillon (mode plan, image) ou les lignes corrigées (mode lines). L'usage (tokens, dollars, cache)
+//    n'est rendu qu'au serveur de mesure (exposeUsage), jamais à l'app.
 // Un appel : max_tokens borné, délai de 55 s, AUCUNE nouvelle tentative (maxRetries 0). La clé d'Anthropic n'est
 // jamais lue ici : le client est déjà construit ; aucune erreur du client n'est recopiée dans un journal ni une réponse.
 import Anthropic from 'npm:@anthropic-ai/sdk@1.8.0';
@@ -24,7 +28,8 @@ type Usage = { input_tokens?: number | null; output_tokens?: number | null; cach
 type ModelMessage = { content: Array<{ type: string; text?: string }>; stop_reason: string | null; usage: Usage };
 export type ModelClient = { messages: { create: (body: Record<string, unknown>, opts?: Record<string, unknown>) => Promise<ModelMessage> } };
 export type Store = {
-  reserve: (a: { user: string; importId: string; model: string; worstUsd: number }) => Promise<{ ok: true; id: number } | { ok: false; reason: 'quota_user' | 'quota_global' | 'store' }>;
+  // limit : quota du jour du compte (quota_user), lu dans la base, redit à l'app
+  reserve: (a: { user: string; importId: string; model: string; worstUsd: number }) => Promise<{ ok: true; id: number } | { ok: false; reason: 'quota_user' | 'quota_global' | 'store'; limit?: number }>;
   settle: (id: number, a: { ok: boolean; usage: Usage | null }) => Promise<number | null>;
   cacheGet: (keys: string[]) => Promise<Map<string, unknown>>;
   cachePut: (entries: Array<{ key: string; value: unknown }>) => Promise<void>;
@@ -37,13 +42,15 @@ export type Deps = {
   // pour le second (rarement appelé : l'écriture du cache coûterait plus qu'elle ne rend) ; unknownSure : faire monter
   // aussi une ligne lue sûrement comme hors bibliothèque ; doubt : faire monter aussi une réponse incertaine ou illisible ;
   // modelImage : premier modèle pour une photo (défaut MODEL_FIRST ; MODEL_SECOND si l'utilisateur choisit la lecture
-  // renforcée de la photo, docs/IMPORT_IA.md « Recommandation »)
-  options?: { modelImage?: string; cascade?: boolean; promptCache?: boolean; promptCacheSecond?: boolean; doubt?: boolean; unknownSure?: boolean; resultCache?: boolean;
+  // renforcée de la photo, docs/IMPORT_IA.md « Recommandation ») ; exposeUsage : rendre l'usage (tokens, dollars,
+  // lignes lues dans le cache) dans la réponse, pour le seul serveur de mesure (jamais en production : le cache dirait
+  // qu'une ligne a déjà été lue)
+  options?: { modelImage?: string; cascade?: boolean; exposeUsage?: boolean; promptCache?: boolean; promptCacheSecond?: boolean; doubt?: boolean; unknownSure?: boolean; resultCache?: boolean;
     effort?: 'low' | 'medium' | 'high'; effortSecond?: 'low' | 'medium' | 'high'; timeoutMs?: number };
 };
 type Call = { model: string; mode: string; usage: Usage; usd: number | null; ok: boolean };
 type Checked = { name: string | null; presc: Record<string, unknown>; confidence: string; flags: string[] };
-class Stop extends Error { constructor(public status: number, public code: string) { super(code); } }
+class Stop extends Error { constructor(public status: number, public code: string, public limit?: number) { super(code); } }
 
 export async function sha256(s: string): Promise<string> {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
@@ -51,10 +58,11 @@ export async function sha256(s: string): Promise<string> {
 }
 
 export function makeHandler(deps: Deps) {
-  const opt = { modelImage: MODEL_FIRST, cascade: true, promptCache: true, promptCacheSecond: false, doubt: false, unknownSure: false, resultCache: true, effort: 'low' as const,
+  const opt = { modelImage: MODEL_FIRST, cascade: true, exposeUsage: false, promptCache: true, promptCacheSecond: false, doubt: false, unknownSure: false, resultCache: true, effort: 'low' as const,
     effortSecond: 'low' as const, timeoutMs: 55_000, ...deps.options };
 
-  return async function handler(req: Request): Promise<Response> {
+  // Réglages retenus, lisibles par les tests (index.ts : PROD_OPTIONS)
+  const handler = async (req: Request): Promise<Response> => {
     if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
     if (req.method !== 'POST') return json({ error: 'method' }, 405);
     const who = await deps.caller(req);
@@ -81,7 +89,8 @@ export function makeHandler(deps: Deps) {
       const res = await deps.store.reserve({ user: who.id, importId, model, worstUsd: worstCaseUsd(model, imageChars, maxTokens, inp.mode === 'image') });
       if (!res.ok) {
         if (!required) return null;   // montée au second modèle refusée : le résultat du premier reste
-        throw new Stop(res.reason === 'store' ? 500 : res.reason === 'quota_user' ? 429 : 503, res.reason === 'store' ? 'server' : res.reason);
+        throw new Stop(res.reason === 'store' ? 500 : res.reason === 'quota_user' ? 429 : 503, res.reason === 'store' ? 'server' : res.reason,
+          res.reason === 'quota_user' && Number.isInteger(res.limit) && res.limit! > 0 ? res.limit : undefined);
       }
       const content = inp.mode === 'image'
         ? [{ type: 'image', source: { type: 'base64', media_type: inp.image.media_type, data: inp.image.data } }, { type: 'text', text: userPrompt(inp) }]
@@ -126,7 +135,9 @@ export function makeHandler(deps: Deps) {
       };
 
       if (input.mode === 'lines') {
-        const keys = await Promise.all(input.targets.map((t) => key('line', [normLine(t.text)])));
+        // Clé : le compte, la ligne, ses voisines et sa séance (le contexte change la lecture : « 3 x 12 » sous un
+        // développé couché n'est pas « 3 x 12 » sous un squat ; une consigne glissée dans le contexte reste à ce compte)
+        const keys = await Promise.all(input.targets.map((t) => key('line', [who.id, normLine(t.prev), normLine(t.text), normLine(t.next), normLine(t.session)])));
         const cached = await getCache(keys);
         const todo = input.targets.map((_, i) => i).filter((i) => !cached.has(keys[i]));
         const raw: unknown[] = input.targets.map((_, i) => { const c = (cached.get(keys[i]) as { a?: object } | undefined)?.a; return c ? { ...c, id: i } : null; });
@@ -141,7 +152,7 @@ export function makeHandler(deps: Deps) {
           await putCache(todo.filter((i) => raw[i]).map((i) => ({ key: keys[i], value: { a: { ...(raw[i] as object), id: 0 } } })));
         }
         const results = checkLines({ answers: raw.filter(Boolean) }, input.targets).map(lineResult);
-        return json({ ok: true, mode: 'lines', results, usage: usageOf(calls, input.targets.length - todo.length, escalated) });
+        return json({ ok: true, mode: 'lines', results, ...usageOut(calls, input.targets.length - todo.length, escalated) });
       }
 
       // Plan ou image : lecture complète au premier modèle (au second si la réponse est inutilisable), puis montée
@@ -171,13 +182,16 @@ export function makeHandler(deps: Deps) {
       }
       const plan = checkPlan(planAnswer, input)!;
       applyFixes(plan, fixes);
-      return json({ ok: true, mode: input.mode, draft: buildDraft(plan, input), usage: usageOf(calls, hit ? 1 : 0, Math.max(0, escalated)) });
+      return json({ ok: true, mode: input.mode, draft: buildDraft(plan, input), ...usageOut(calls, hit ? 1 : 0, Math.max(0, escalated)) });
     } catch (e) {
-      if (e instanceof Stop) return json({ error: e.code, usage: usageOf(calls, 0, 0) }, e.status);
+      if (e instanceof Stop) return json({ error: e.code, ...(e.limit ? { limit: e.limit } : {}), ...usageOut(calls, 0, 0) }, e.status);
       console.error('plan-import-ai: erreur interne', e instanceof Error ? e.constructor.name : 'erreur');
       return json({ error: 'server' }, 500);
     }
   };
+  // Usage rendu seulement au serveur de mesure (exposeUsage)
+  function usageOut(calls: Call[], cached: number, escalated: number) { return opt.exposeUsage ? { usage: usageOf(calls, cached, escalated) } : {}; }
+  return Object.assign(handler, { options: Object.freeze({ ...opt }) });
 }
 
 // Corrections du second modèle, par rang dans le plan validé (checkPlan écarte les éléments sans ligne valable)

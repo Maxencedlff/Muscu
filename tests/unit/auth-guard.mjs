@@ -83,7 +83,7 @@ export default function ({ test, assert, sameJSON, ROOT }) {
         assert.ok(src.includes(inj.wire) && /^import \{[^}]*\bcaller\b[^}]*\} from '\.\.\/_shared\/http\.ts';$/m.test(src), `${f} : le vrai caller n'est pas branché`);
         assert.ok(src.trimEnd().endsWith("\nif (!Deno.env.get('MDLF_EDGE_TESTS')) Deno.serve(handler);"), `${f} : Deno.serve(handler) absent ou pas en dernier`);
         const core = read(`supabase/functions/${f}/core.ts`);
-        const h = core.slice(core.indexOf('return async function handler(req: Request): Promise<Response> {'));
+        const h = core.slice(core.indexOf('const handler = async (req: Request): Promise<Response> => {'));
         const at = h.search(inj.guard);
         assert.ok(h.length > 20 && at > 0, `${f} : pas de refus 401 par caller() dans core.ts`);
         assert.ok(!WORK.test(h.slice(0, at)) && !/req\.text\(|validateInput\(/.test(h.slice(0, at)), `${f} : du travail avant la garde`);

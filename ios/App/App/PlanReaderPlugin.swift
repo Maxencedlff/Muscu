@@ -9,8 +9,9 @@ import Vision
 import VisionKit
 
 /// Lecture d'un programme d'entraînement sur papier, en photo, en capture d'écran ou en PDF scanné, entièrement sur
-/// l'iPhone (Apple Vision, VNRecognizeTextRequest) : aucune image ni aucun texte ne quitte l'appareil, aucun service
-/// payant. Côté web : js/platform/plan-reader.js (PlanReader), qui rend le texte au moteur d'analyse
+/// l'iPhone (Apple Vision, VNRecognizeTextRequest) : ce module n'envoie rien hors de l'appareil et n'appelle aucun service
+/// payant. Seule l'app, si l'utilisateur demande l'aide de l'IA et l'accepte, envoie le texte ou la copie réduite rendue
+/// par keepImage (docs/IMPORT_IA.md). Côté web : js/platform/plan-reader.js (PlanReader), qui rend le texte au moteur d'analyse
 /// (js/data/plan-parser.js) ; contrat complet dans IOS.md, « Import d'un programme ».
 ///
 /// Pourquoi Vision plutôt qu'un paquet npm ou un service en ligne : gratuit, hors ligne, imprimé et manuscrit dans le
@@ -19,10 +20,12 @@ import VisionKit
 ///
 /// Méthodes (toutes rendent une ou plusieurs « pages ») :
 ///   sources()                       → { photos, camera, scan } : ce que l'appareil sait ouvrir (simulateur : photos seul)
-///   pick({ source, limit?, customWords? })
-///                                   → { source, pages } ; source "photos" (PHPicker, sans autorisation, 1 à 10 images),
+///   pick({ source, limit?, customWords?, keepImage? })
+///                                   → { source, pages, image? } ; source "photos" (PHPicker, sans autorisation, 1 à 10 images),
 ///                                     "camera" (appareil photo) ou "scan" (outil de numérisation d'iOS,
-///                                     VNDocumentCameraViewController : feuille détourée et redressée, plusieurs pages)
+///                                     VNDocumentCameraViewController : feuille détourée et redressée, plusieurs pages) ;
+///                                     keepImage true et UNE seule image : image = { media_type: "image/jpeg", data } (base64),
+///                                     copie réduite à 1 600 px et 2 Mo au plus, jamais écrite sur le disque
 ///   readImage({ path | base64, customWords? })   → { pages: [page] }
 ///   readPdfScan({ path | base64, maxPages?, customWords? })
 ///                                   → { pages, pageCount, truncated, hasTextLayer } : chaque page rendue en image (PDFKit)
@@ -59,6 +62,9 @@ public class PlanReaderPlugin: CAPPlugin, CAPBridgedPlugin {
     static let maxInputBytes = 40 * 1024 * 1024
     /// Grand côté d'une image lue : assez pour l'écriture manuscrite d'une feuille A4 (≈ 360 ppp), borné pour la mémoire
     static let maxSide = 3000
+    /// Copie gardée pour l'aide de l'IA (keepImage) : la taille que l'app envoie (PAI_IMAGE_EDGE, LIMITS.imageBytes du serveur)
+    static let keptMaxSide = 1600
+    static let keptMaxBytes = 2_000_000
 
     /// Annulation demandée par cancelRead, lue entre deux pages (posée depuis le fil principal, lue sur la file de lecture)
     private let cancelLock = NSLock()
@@ -101,6 +107,7 @@ public class PlanReaderPlugin: CAPPlugin, CAPBridgedPlugin {
         let source = call.getString("source") ?? ""
         let words = PlanReaderPlugin.customWords(call)
         let limit = max(1, min(call.getInt("limit") ?? 5, PlanReaderPlugin.maxPhotos))
+        let keep = call.getBool("keepImage") == true
         guard ["photos", "camera", "scan"].contains(source) else {
             call.reject("Source inconnue", "INVALID")
             return
@@ -132,7 +139,13 @@ public class PlanReaderPlugin: CAPPlugin, CAPBridgedPlugin {
                             guard let self = self else { return }
                             let loaders: [() -> CGImage?] = images.prefix(PlanReaderPlugin.maxScanPages).map { image in { PlanReaderPlugin.cgImage(image) } }
                             guard let pages = self.readPages(loaders, words: words) else { call.reject("Lecture annulée", "CANCELED"); return }
-                            if pages.isEmpty { call.reject("Image illisible", "FAILED") } else { call.resolve(["source": source, "pages": pages]) }
+                            if pages.isEmpty { call.reject("Image illisible", "FAILED"); return }
+                            var out: [String: Any] = ["source": source, "pages": pages]
+                            // Une seule image : sa copie réduite, pour « Envoyer la photo » sans rouvrir de sélecteur
+                            if keep, images.count == 1, let jpeg = PlanReaderPlugin.keptJPEG(images[0]) {
+                                out["image"] = ["media_type": "image/jpeg", "data": jpeg]
+                            }
+                            call.resolve(out)
                         }
                     }
                 }
@@ -294,6 +307,26 @@ public class PlanReaderPlugin: CAPPlugin, CAPBridgedPlugin {
         case .image(let ui): return bounded(ui)
         case .scan(let scan, let i): return i < scan.pageCount ? bounded(scan.imageOfPage(at: i)) : nil
         }
+    }
+
+    /// Copie réduite d'une image (keepImage) : JPEG de 1 600 px au plus sur le grand côté, qualité baissée jusqu'à tenir
+    /// dans 2 Mo ; base64, ou nil si elle ne tient pas. Décodée à la taille réduite (miniature ImageIO, rendu borné)
+    static func keptJPEG(_ image: PlanPicker.Source) -> String? {
+        let side = PlanReaderPlugin.keptMaxSide
+        let small: CGImage?
+        switch image {
+        case .data(let data): small = thumbnail(data, maxSide: side)
+        case .image(let ui): small = bounded(ui, maxSide: CGFloat(side))
+        case .scan(let scan, let i): small = i < scan.pageCount ? bounded(scan.imageOfPage(at: i), maxSide: CGFloat(side)) : nil
+        }
+        guard let cg = small else { return nil }
+        let ui = UIImage(cgImage: cg)
+        for quality in [0.85, 0.7, 0.55] as [CGFloat] {
+            if let jpeg = ui.jpegData(compressionQuality: quality), jpeg.count <= PlanReaderPlugin.keptMaxBytes {
+                return jpeg.base64EncodedString()
+            }
+        }
+        return nil
     }
 
     /// Image déjà en mémoire (appareil photo, page numérisée) → à l'endroit, 3 000 pixels au plus : gardée telle quelle si

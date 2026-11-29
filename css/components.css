@@ -61,6 +61,11 @@
 .ios-dialog--sheet .ios-dialog__title { font-size: var(--fs-footnote); color: var(--label2); }
 .ios-dialog__msg { font-size: var(--fs-footnote); margin-top: var(--sp-1); line-height: 1.35; }
 .ios-dialog--sheet .ios-dialog__msg { color: var(--label2); }
+/* Liste repliée sous le message (lignes envoyées à l'aide de l'IA) : 44 pt de toucher, liste bornée qui défile */
+.ios-dialog__details { margin-top: var(--sp-2); text-align: left; font-size: var(--fs-footnote); }
+.ios-dialog__summary { min-height: 44px; display: flex; align-items: center; justify-content: center; color: var(--label); font-weight: 600; cursor: pointer; }
+.ios-dialog__list { max-height: 30vh; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 4px 0 0 1.2em; color: var(--label2); line-height: 1.35; overflow-wrap: anywhere; }
+.ios-dialog__list li + li { margin-top: 4px; }
 .ios-dialog__field {
   display: flex; align-items: center; margin-top: 14px;
   background: var(--cell); border: .5px solid var(--dlg-sep); border-radius: 8px;

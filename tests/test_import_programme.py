@@ -55,11 +55,32 @@ def check_layout(page, t, what):
     R.check(page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), f'{t} {what} : pas de défilement horizontal')
 
 
+def check_new_badge(page, t, shown):
+    """Pastille « Nouveau » sur « Importer un programme » (Programme › Ajouter un programme) : grise, casse normale,
+    jamais l'orange ; partie après le premier import enregistré."""
+    page.evaluate("routeTo('prog-add')")
+    page.wait_for_selector('.view.prog-add [data-action="plan-import"]')
+    settle(page)
+    badge = page.locator('.view.prog-add [data-action="plan-import"] .pimp-new')
+    if not shown:
+        R.check(badge.count() == 0, f'{t} pastille « Nouveau » partie après le premier import')
+        return
+    R.check(badge.count() == 1 and badge.inner_text() == 'Nouveau', f'{t} pastille « Nouveau » sur Importer un programme')
+    st = page.evaluate("""() => { const b = document.querySelector('.view.prog-add .pimp-new'), cs = getComputedStyle(b);
+        const tint = getComputedStyle(document.querySelector('.view.prog-add [data-action="plan-import"]')).color;
+        const r = b.getBoundingClientRect(), row = b.closest('button').getBoundingClientRect();
+        return { color: cs.color, bg: cs.backgroundColor, tint, upper: cs.textTransform, spacing: cs.letterSpacing, inside: r.right <= row.right + 0.5 && r.left >= row.left }; }""")
+    R.check(st['color'] != st['tint'] and 'rgb(255, 1' not in st['bg'] and st['upper'] == 'none' and st['spacing'] in ('normal', '0px') and st['inside'],
+            f'{t} pastille grise, sans orange ni majuscules espacées : {st}')
+
+
 def t_import_texte(bench, eng, dev, theme):
     t = f'{dev}-{theme}'
     with bench.page(eng, dev, theme) as page:
         seed(page, theme, None)
         skip_questions(page)
+        check_new_badge(page, t, True)
+        shot(page, LOT, f'pastille-nouveau-{dev.replace(" ", "_")}-{theme}')
         open_paste(page)
         check_layout(page, t, 'texte à coller')
         shot(page, LOT, f'coller-{dev.replace(" ", "_")}-{theme}')
@@ -172,11 +193,10 @@ def open_native(bench, theme, opts):
 
 
 def dictate_steps(page, n_confirm):
-    """Dicter › Pas à pas, puis n_confirm fois « Suivant »."""
+    """Dicter (le pas à pas démarre tout de suite, sans feuille de choix), puis n_confirm fois « Suivant »."""
     page.click('[data-action="pimp-dictate"]')
-    page.wait_for_selector('.ios-dialog')
-    page.locator('.ios-dialog button', has_text='Pas à pas').click()
     page.wait_for_selector('#pimpDict')
+    R.check(page.locator('.ios-dialog').count() == 0, 'Dicter : aucune feuille « Pas à pas » / « Tout d\'un coup »')
     settle(page)
     for _ in range(n_confirm):
         page.click('.sheet-root:not(.sheet-root--out) .sheet__btn--confirm')
@@ -185,7 +205,8 @@ def dictate_steps(page, n_confirm):
 
 def t_photo_dictee(bench):
     """Avec les modules de l'iPhone : « Photo », « Scanner » et « Dicter » en haut ; scan de deux pages avec « Page N
-    sur M » ; photo bruitée comprise ; dictée pas à pas (réponse vide redemandée, Annuler abandonne tout).
+    sur M » ; photo bruitée comprise ; « Dicter » lance le pas à pas sans feuille de choix (réponse vide redemandée,
+    Annuler abandonne tout).
     Sans module (navigateur) : seulement Coller et Choisir un fichier."""
     with bench.page('webkit', 'iPhone 13', 'dark') as page:
         seed(page, 'dark', None)
@@ -324,26 +345,36 @@ def t_limites_reglages(bench):
 DOUBT = """Lundi - Push
 Développé couché 4x8
 Zorglub 3x12
+Poids 82 kg, tour de taille 78 cm
 Squat 5x5"""
 FAKE_AI = """window.__aiCalls = [];
 window.__aiMode = 'ok';
+window.__aiLimit = 20;
 window.__fakePlanAi = async (body, fail) => {
   window.__aiCalls.push(JSON.parse(JSON.stringify(body)));
-  await new Promise(r => setTimeout(r, 400));
-  if (window.__aiMode === 'quota') return fail(429, { error: 'quota_user' });
+  await new Promise(r => setTimeout(r, window.__aiMode === 'hang' ? 120000 : window.__aiMode === 'slow' ? 3000 : 400));
+  if (window.__aiMode === 'quota') return fail(429, { error: 'quota_user', limit: window.__aiLimit });
   if (window.__aiMode === 'budget') return fail(503, { error: 'quota_global' });
+  if (body.mode === 'image') return { data: { ok: true, mode: 'image', draft: { title: null, sessions: [{ label: 'Lundi', items: [
+    { id: 'a1', src: 'Curl barre 3x12', raw: 'Curl barre 3x12', name: 'Curl barre', presc: { sets: 3, repMin: 12, repMax: 12 }, level: 'sure', why: [] },
+    { id: 'a2', src: 'Squat 5x5', raw: 'Squat 5x5', name: 'Squat barre', presc: { sets: 5, repMin: 5, repMax: 5 }, level: 'sure', why: [] }] }],
+    lines: [], notes: [], cut: {} } }, error: null };
   return { data: { ok: true, mode: 'lines', results: body.targets.map((t, i) => /Zorglub/.test(t.text)
     ? { i, name: 'Curl barre', presc: { sets: 3, repMin: 12, repMax: 12 }, confidence: 'sure', level: 'sure', why: [] }
-    : { i, name: null, presc: {}, confidence: 'unreadable', level: 'unknown', why: ['illisible'] }),
-    usage: { calls: [], cached: 0, escalated: 0, usd: 0 } }, error: null };
+    : { i, name: null, presc: {}, confidence: 'unreadable', level: 'unknown', why: ['illisible'] }) }, error: null };
 };"""
 
 
-def open_signed(bench, theme, signed=True):
+def open_signed(bench, theme, signed=True, reader=None):
+    """Compte connecté (faux serveur), fausse fonction plan-import-ai ; reader : réglages du faux module de lecture
+    de l'iPhone (tests/fake_plan_reader.py), posé APRÈS la coquille du faux compte qu'il enveloppe."""
     ctx = bench.page('webkit', 'iPhone 13', theme)
     page = ctx.__enter__()
     page.add_init_script('window.__fakeOpts = %s;' % json.dumps({'oldAccounts': True}))
     page.add_init_script(FAKE_ACCOUNT)
+    if reader is not None:
+        page.add_init_script('window.__pr = %s;' % json.dumps(reader, ensure_ascii=False))
+        page.add_init_script(FAKE_PLAN_READER)
     page.add_init_script(FAKE_AI)
     page.route('https://{ota.mdlf.app,mdlf-ota.vercel.app}/**', lambda route: route.abort())
     seed(page, theme, None, extra={'ppl_welcome_seen': '1'})
@@ -359,6 +390,82 @@ def open_signed(bench, theme, signed=True):
 def toast_text(page):
     page.wait_for_selector('.toast', timeout=5000)
     return page.locator('.toast').last.inner_text()
+
+
+def toast_text_after(page, timeout):
+    page.wait_for_selector('.toast', timeout=timeout)
+    return page.locator('.toast').last.inner_text()
+
+
+PHOTO_PAGE = {'width': 1000, 'height': 1400, 'text': '', 'lines': [
+    {'text': 'Lundi', 'confidence': 0.9, 'box': {'x': 0.05, 'y': 0.05, 'w': 0.2, 'h': 0.02}, 'words': []},
+    {'text': 'Zorglub 3x12', 'confidence': 0.8, 'box': {'x': 0.05, 'y': 0.1, 'w': 0.4, 'h': 0.02}, 'words': []},
+    {'text': 'Squat 5x5', 'confidence': 0.8, 'box': {'x': 0.05, 'y': 0.14, 'w': 0.4, 'h': 0.02}, 'words': []}]}
+KEPT = {'media_type': 'image/jpeg', 'data': 'QkJC' * 150}
+
+
+def t_aide_ia_photo(bench):
+    """Chemin photo (faux module de l'iPhone) : la photo prise est gardée en copie réduite ; « Envoyer la photo pour
+    une meilleure lecture » est le choix en tête (preferred), second accord qui dit que rien n'y est masqué ; la copie
+    part sans rouvrir de sélecteur ; tout ce qui revient est « à vérifier ». Plusieurs pages : pas de photo proposée."""
+    for theme in ('light', 'dark'):
+        ctx, page = open_signed(bench, theme, reader={'pages': [PHOTO_PAGE], 'keptImage': KEPT})
+        try:
+            page.wait_for_selector('[data-action="pimp-photo"]')
+            page.click('[data-action="pimp-photo"]')
+            page.wait_for_selector('.ios-dialog')
+            page.locator('.ios-dialog button', has_text='Prendre une photo').click()
+            page.wait_for_selector('.pimp-row')
+            settle(page)
+            picks = [c for c in page.evaluate('__pr.calls') if c[1] == 'pick']
+            R.check(len(picks) == 1 and picks[0][2]['source'] == 'camera' and picks[0][2].get('keepImage') is True, f'{theme} photo : copie demandée au module {picks}')
+            page.click('[data-action="pimp-ai"]')
+            page.wait_for_selector('.ios-dialog')
+            btns = page.locator('.ios-dialog__group').first.locator('.ios-dialog__btn')
+            first = btns.first
+            R.check('Envoyer la photo' in first.inner_text() and 'ios-dialog__btn--preferred' in (first.get_attribute('class') or ''),
+                    f'{theme} photo en tête, style preferred : {btns.all_inner_texts()}')
+            R.check('Envoyer le texte lu' in btns.nth(1).inner_text() and 'preferred' not in (btns.nth(1).get_attribute('class') or ''), f'{theme} texte en second')
+            R.check('telle quelle' in page.locator('.ios-dialog').inner_text(), f'{theme} la feuille dit que la photo part telle quelle')
+            check_layout(page, theme, 'accord, photo en tête')
+            shot(page, LOT, f'ia-photo-accord-iPhone_13-{theme}')
+            first.click()
+            page.wait_for_selector('.ios-dialog--alert')
+            consent = page.locator('.ios-dialog--alert').inner_text()
+            R.check('rien n\'y est masqué' in consent and 'Anthropic' in consent, f'{theme} second accord vrai : « {consent[:160]} »')
+            R.check(page.evaluate('window.__aiCalls.length') == 0, f'{theme} rien d\'envoyé avant le second accord')
+            shot(page, LOT, f'ia-photo-second-accord-iPhone_13-{theme}')
+            page.locator('.ios-dialog--alert button', has_text='Envoyer la photo').click()
+            page.wait_for_selector('.pimp-ai-done', timeout=8000)
+            settle(page)
+            calls = page.evaluate('window.__aiCalls')
+            R.check(len(calls) == 1 and calls[0]['mode'] == 'image' and calls[0]['consent'] is True and calls[0]['image'] == KEPT,
+                    f'{theme} la copie gardée part telle quelle, une fois : {[c.get("mode") for c in calls]}')
+            R.check(len([c for c in page.evaluate('__pr.calls') if c[1] == 'pick']) == 1, f'{theme} aucun sélecteur rouvert')
+            rows = page.locator('.pimp-row')
+            R.check(rows.count() == 2 and page.locator('.pimp-row--check').count() == 2, f'{theme} photo lue par l\'IA : tout « à vérifier »')
+            R.check('Lu sur la photo' in rows.first.inner_text(), f'{theme} raison dite : {rows.first.inner_text()[:90]}')
+            done = page.locator('.pimp-ai-done').inner_text()
+            R.check('2 exercices' in done and 'à vérifier' in done and 'corrig' not in done, f'{theme} message de fin juste : « {done} »')
+            check_layout(page, theme, 'photo relue')
+            shot(page, LOT, f'ia-photo-relue-iPhone_13-{theme}')
+            R.check(not page.errors, f'{theme} photo : aucune erreur JS {page.errors}')
+        finally:
+            ctx.__exit__(None, None, None)
+    # Scan de deux pages : pas de copie, pas de photo proposée (seul le texte peut partir)
+    ctx, page = open_signed(bench, 'light', reader={'pages': [PHOTO_PAGE, PHOTO_PAGE], 'keptImage': KEPT})
+    try:
+        page.wait_for_selector('[data-action="pimp-scan"]')
+        page.click('[data-action="pimp-scan"]')
+        page.wait_for_selector('.pimp-row')
+        settle(page)
+        page.click('[data-action="pimp-ai"]')
+        page.wait_for_selector('.ios-dialog')
+        labels = page.locator('.ios-dialog__btn').all_inner_texts()
+        R.check(not any('photo' in x for x in labels) and 'telle quelle' not in page.locator('.ios-dialog').inner_text(), f'plusieurs pages : pas de photo proposée {labels}')
+        R.check(not page.errors, f'scan : aucune erreur JS {page.errors}')
+    finally:
+        ctx.__exit__(None, None, None)
 
 
 def t_aide_ia(bench):
@@ -377,8 +484,17 @@ def t_aide_ia(bench):
             ai.click()
             page.wait_for_selector('.ios-dialog')
             sheet = page.locator('.ios-dialog').inner_text()
-            R.check('Anthropic' in sheet and 'sans ton nom' in sheet, f'{theme} accord explicite, destinataire nommé : « {sheet[:160]} »')
+            R.check('Anthropic' in sheet and 'pseudo de l\'élève' in sheet and 'santé' in sheet and 'sans ton nom' not in sheet,
+                    f'{theme} accord explicite et vrai, destinataire nommé : « {sheet[:200]} »')
             R.check(page.evaluate('window.__aiCalls.length') == 0, f'{theme} rien d\'envoyé avant l\'accord')
+            # Lignes envoyées : liste dépliable, exactement ce qui part ; la ligne de santé n'y est pas
+            summary = page.locator('.ios-dialog .ios-dialog__summary')
+            R.check(summary.count() == 1 and 'lignes envoyées' in summary.inner_text(), f'{theme} « Voir les lignes envoyées » proposé')
+            R.check(not page.locator('.ios-dialog__list').is_visible(), f'{theme} liste repliée d\'abord')
+            summary.click()
+            listed = page.locator('.ios-dialog__list li').all_inner_texts()
+            R.check('Zorglub 3x12' in listed and not any('Poids' in x or 'taille' in x for x in listed), f'{theme} lignes montrées : {listed}')
+            R.check(summary.bounding_box()['height'] >= 43.5, f'{theme} « Voir les lignes » : 44 pt de toucher')
             shot(page, LOT, f'ia-accord-iPhone_13-{theme}')
             page.locator('.ios-dialog button', has_text='Envoyer').first.click()
             page.wait_for_selector('.pimp-ai [role="status"]')
@@ -389,6 +505,9 @@ def t_aide_ia(bench):
             R.check(len(calls) == 1 and calls[0]['mode'] == 'lines', f'{theme} un seul envoi, mode lignes : {[c.get("mode") for c in calls]}')
             texts = [t['text'] for t in calls[0]['targets']] if calls else []
             R.check(texts and all('Développé couché' not in t and 'Squat' not in t for t in texts), f'{theme} seules les lignes douteuses : {texts}')
+            R.check('Poids' not in json.dumps(calls, ensure_ascii=False) and 'taille' not in json.dumps(calls, ensure_ascii=False), f'{theme} la ligne de santé ne part pas')
+            R.check(sorted({x for t in calls[0]['targets'] for x in (t['session'], t['prev'], t['text'], t['next']) if x}) == sorted(set(listed)),
+                    f'{theme} la feuille montrait exactement ce qui est parti')
             R.check(set(calls[0].keys()) == {'mode', 'targets'} and all(set(t.keys()) == {'text', 'prev', 'next', 'session'} for t in calls[0]['targets']), f'{theme} rien d\'autre que le texte du plan')
             row = page.locator('.pimp-row', has_text='Zorglub')
             R.check(row.locator('.cell__title').inner_text() == 'Curl barre' and 'Lu avec l' in row.inner_text(), f'{theme} ligne corrigée : {row.inner_text()[:80]}')
@@ -400,14 +519,15 @@ def t_aide_ia(bench):
             settle(page)
             d = json.loads(ls(page, 'ppl_v2'))
             R.check(d.get('planAliases', {}).get('zorglub') == 'Curl barre' or 'Curl barre' in d.get('planAliases', {}).values(), f'{theme} correction de l\'IA apprise : {d.get("planAliases")}')
+            check_new_badge(page, theme, False)
             R.check(not page.errors, f'{theme} aide de l\'IA : aucune erreur JS {page.errors}')
         finally:
             ctx.__exit__(None, None, None)
-    # Quota du jour, plafond du mois : message clair, le résultat du moteur reste
+    # Quota du jour (nombre lu dans la réponse du serveur), plafond du mois : message clair, le résultat du moteur reste
     ctx, page = open_signed(bench, 'light')
     try:
-        for mode, words in (('quota', '20 lectures'), ('budget', 'en pause')):
-            page.evaluate(f"window.__aiMode = '{mode}'")
+        for mode, words in (('quota', '7 lectures'), ('budget', 'en pause')):
+            page.evaluate(f"window.__aiMode = '{mode}'; window.__aiLimit = 7")
             read_plan(page, DOUBT)
             before = page.locator('.pimp-row .cell__title').all_inner_texts()
             page.click('[data-action="pimp-ai"]')
@@ -422,6 +542,35 @@ def t_aide_ia(bench):
             wait_toast_gone(page)
             page.click('[data-action="pimp-edit-text"]')
             page.wait_for_selector('#pimpText')
+        # Annuler pendant la lecture : rien ne change, aucun message d'erreur ; la réponse tardive est ignorée
+        page.evaluate("window.__aiMode = 'slow'")
+        read_plan(page, DOUBT)
+        before = page.locator('.pimp-row .cell__title').all_inner_texts()
+        page.click('[data-action="pimp-ai"]')
+        page.wait_for_selector('.ios-dialog')
+        page.locator('.ios-dialog button', has_text='Envoyer').first.click()
+        page.wait_for_selector('[data-action="pimp-ai-cancel"]')
+        R.check('30 au plus' in page.locator('.pimp-ai').inner_text(), 'chargement : délai dit (30 s au plus)')
+        check_layout(page, 'light', 'lecture en cours, Annuler')
+        shot(page, LOT, 'ia-lecture-annuler-iPhone_13-light')
+        page.click('[data-action="pimp-ai-cancel"]')
+        settle(page)
+        page.wait_for_timeout(3500)
+        R.check(page.locator('.pimp-ai-done').count() == 0 and page.locator('.pimp-row .cell__title').all_inner_texts() == before
+                and page.locator('.toast').count() == 0, 'Annuler : rien de changé, ni message, ni réponse tardive appliquée')
+        R.check(page.locator('[data-action="pimp-ai"]').count() == 1, 'Annuler : l\'aide reste proposée')
+        # Pas de réponse en 30 s : message clair, le résultat du moteur reste
+        page.evaluate("window.__aiMode = 'hang'")
+        page.click('[data-action="pimp-ai"]')
+        page.wait_for_selector('.ios-dialog')
+        page.locator('.ios-dialog button', has_text='Envoyer').first.click()
+        msg = toast_text_after(page, 33000)
+        R.check('pas répondu' in msg and 'moteur reste' in msg, f'30 s sans réponse : « {msg} »')
+        R.check(page.locator('.pimp-row .cell__title').all_inner_texts() == before, 'délai dépassé : résultat du moteur gardé')
+        wait_toast_gone(page)
+        page.evaluate("window.__aiMode = 'ok'")
+        page.click('[data-action="pimp-edit-text"]')
+        page.wait_for_selector('#pimpText')
         # Plan sûr : lien neutre en bas, jamais orange
         read_plan(page, 'Lundi\nDéveloppé couché 4x8\nSquat 5x5\nTractions 4x8\nRowing barre 4x10')
         link = page.locator('.pimp-ai-link')
@@ -446,4 +595,4 @@ def t_aide_ia(bench):
         ctx.__exit__(None, None, None)
 
 
-run_main(R, [t_import_texte], once=[t_corriger_enregistrer, t_pdf, t_photo_dictee, t_limites_reglages, t_aide_ia])
+run_main(R, [t_import_texte], once=[t_corriger_enregistrer, t_pdf, t_photo_dictee, t_limites_reglages, t_aide_ia, t_aide_ia_photo])

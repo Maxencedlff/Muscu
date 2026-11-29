@@ -92,7 +92,8 @@ begin
   delete from private.plan_ai_calls c where c.at < now() - interval '70 days';
   if not exists (select 1 from private.plan_ai_calls c where c.user_id = p_user and c.import_id = p_import) then
     if (select count(distinct c.import_id) from private.plan_ai_calls c where c.user_id = p_user and c.at >= day_start) >= s.daily_per_user then
-      raise exception 'quota_user' using errcode = 'P0001';
+      -- Le quota du jour dans le détail : l'app le dit tel quel (« tes 20 lectures »), sans chiffre écrit en dur
+      raise exception 'quota_user' using errcode = 'P0001', detail = s.daily_per_user::text;
     end if;
   elsif (select count(*) from private.plan_ai_calls c where c.import_id = p_import) >= 4 then
     raise exception 'quota_user' using errcode = 'P0001';

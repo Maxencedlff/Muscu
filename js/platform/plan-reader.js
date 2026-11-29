@@ -13,12 +13,14 @@
 //   'outdated'    app iPhone d'avant ces modules (une mise à jour à chaud peut arriver avant la build)
 //   'canceled' | 'denied' | 'unavailable' | 'busy' | 'invalid' | 'locked' | 'offline' | 'failed'
 //
-// Lecture : pick(source, { limit, customWords }), readImage({ path | base64 }), readPdfScan({ path | base64, maxPages }),
+// Lecture : pick(source, { limit, customWords, keepImage }), readImage({ path | base64 }), readPdfScan({ path | base64, maxPages }),
 // readFile(file) (fichier d'un <input type="file"> : image ou PDF) → { ok, pages, … } ; page = { width, height, text,
 // lines: [{ text, confidence, box: { x, y, w, h }, words: [{ text, box }] }] }, boîtes de 0 à 1, origine en haut à gauche.
 // Toutes acceptent onProgress({ done, total }) : appelé au début (done 0) puis après chaque page lue (événement
 // "progress" du module, écouteur retiré à la fin). cancelRead() arrête la lecture en cours avant la page suivante :
-// elle répond alors { ok: false, reason: 'canceled' }.
+// elle répond alors { ok: false, reason: 'canceled' }. pick avec keepImage: true rend aussi, pour UNE image prise ou
+// choisie, image = { media_type: 'image/jpeg', data } : copie réduite (1600 px, 2 Mo au plus) que l'app garde en
+// mémoire le temps de l'import, pour « Envoyer la photo » à l'aide de l'IA sans rouvrir de sélecteur.
 // Dictée : dictation.status(), dictation.authorize(), dictation.start({ contextualStrings, allowServer, onPartial,
 // onFinal, onError }), dictation.stop() → { ok, text, segments }, dictation.cancel().
 
@@ -34,6 +36,7 @@ const PlanReader = (() => {
   const SOURCES = ['photos', 'camera', 'scan'];
   const MAX_WORDS = 300, MAX_WORD = 60;
   const MAX_FILE = 40 * 1024 * 1024;   // même borne que PlanReaderPlugin.swift (maxInputBytes)
+  const MAX_KEPT = 2_000_000;          // copie réduite gardée (keptMaxBytes du Swift, imageBytes du serveur)
   const OFFLINE = 'Dictée hors ligne indisponible sur cet appareil';   // texte exact du module Swift
   const MESSAGES = {
     web: "Disponible dans l'app iPhone et iPad",
@@ -128,14 +131,23 @@ const PlanReader = (() => {
     } catch { return { photos: false, camera: false, scan: false }; }
   }
 
-  async function pick(source, { limit = 5, customWords = [], onProgress } = {}) {
+  // Copie réduite rendue par le module : JPEG en base64 valide, 2 Mo au plus ; sinon rien (le texte seul pourra partir)
+  function cleanKept(im) {
+    const d = im?.data;
+    if (im?.media_type !== 'image/jpeg' || typeof d !== 'string' || d.length < 200 || d.length % 4 || d.length * 3 / 4 > MAX_KEPT) return null;
+    return /^[A-Za-z0-9+/]+={0,2}$/.test(d) ? { media_type: 'image/jpeg', data: d } : null;
+  }
+
+  async function pick(source, { limit = 5, customWords = [], onProgress, keepImage = false } = {}) {
     if (!hasReader) return absent();
     if (!SOURCES.includes(source)) return fail('invalid');
     const n = Math.min(10, Math.max(1, Math.round(Number(limit)) || 1));
     try {
-      const r = await withProgress(onProgress, () => Reader.pick({ source, limit: n, customWords: vocabulary(customWords) }));
+      const r = await withProgress(onProgress, () => Reader.pick({ source, limit: n, customWords: vocabulary(customWords), keepImage: keepImage === true }));
       const pages = cleanPages(r);
-      return pages.length ? { ok: true, source, pages } : fail('failed');
+      if (!pages.length) return fail('failed');
+      const image = keepImage === true && pages.length === 1 ? cleanKept(r?.image) : null;
+      return image ? { ok: true, source, pages, image } : { ok: true, source, pages };
     } catch (e) { return fromError(e); }
   }
 

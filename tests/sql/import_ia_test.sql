@@ -51,7 +51,7 @@ reset role;
 delete from private.plan_ai_calls;
 set role service_role;
 do $$
-declare imp uuid; i int;
+declare imp uuid; i int; msg text; det text;
 begin
   for i in 1..20 loop
     imp := gen_random_uuid();
@@ -60,6 +60,14 @@ begin
   -- Second appel du 20e import (montée au modèle supérieur) : accepté
   perform public.plan_ai_reserve('a0000000-0000-4000-8000-000000000001', imp, 'claude-sonnet-5-5', 0.01);
   if pg_temp.ierr($q$ select public.plan_ai_reserve('a0000000-0000-4000-8000-000000000001', gen_random_uuid(), 'claude-haiku-5-5', 0.001) $q$) <> 'quota_user' then raise '21e import accepté'; end if;
+  -- Le quota du jour est redit dans le détail de l'erreur (l'app l'affiche, rien d'écrit en dur)
+  begin
+    perform public.plan_ai_reserve('a0000000-0000-4000-8000-000000000001', gen_random_uuid(), 'claude-haiku-5-5', 0.001);
+    raise '21e import accepté';
+  exception when sqlstate 'P0001' then
+    get stacked diagnostics msg = message_text, det = pg_exception_detail;
+    if msg <> 'quota_user' or det <> '20' then raise 'quota : % / %', msg, det; end if;
+  end;
   -- Un autre compte n'est pas touché
   perform public.plan_ai_reserve('a0000000-0000-4000-8000-000000000002', gen_random_uuid(), 'claude-haiku-5-5', 0.001);
   -- Un même import ne fait pas plus de 4 appels

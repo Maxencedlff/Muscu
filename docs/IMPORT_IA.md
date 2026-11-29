@@ -12,12 +12,27 @@ Objectif : **le moins de crédits possible, au plus près de 100 % de lignes jus
 1. **Le moteur lit** (planParse). `planAiAdvice` (js/data/plan-ai.js) décide :
    - rien n'est proposé si tout est sûr (simple lien neutre « Lire avec l'aide de l'IA » en bas de l'écran) ;
    - bouton plein, en haut, si le moteur hésite : au moins une ligne « pas comprise », ou deux douteuses, ou une sur
-     cinq (lignes « à vérifier », et lignes non reprises qui portent un nombre : un exercice peut-être manqué) ;
+     cinq (lignes « à vérifier », et lignes non reprises qui portent un nombre ET un mot d'exercice de la
+     bibliothèque, `planAiExerciseWord` : un exercice peut-être manqué, « Burpees x 20 ») ;
    - **mode lines** : seulement les lignes douteuses, chacune avec le titre de sa séance, la ligne d'avant et
-     d'après (40 au plus) ; **mode plan** : tout le texte quand plus de la moitié est douteuse ; **mode image** : la
-     photo, seulement sur choix et second accord.
+     d'après si elles portent un mot d'exercice (40 au plus) ; **mode plan** : tout le texte quand plus de la moitié
+     est douteuse ; **mode image** : la photo, seulement sur choix et second accord ;
+   - **jamais la santé** (`planAiHealth`) : une ligne qui parle de poids, taille, tour de…, IMC, tension, douleur,
+     blessure, maladie, traitement, grossesse ou règles ne part pas, ni comme ligne, ni comme voisine, ni en mode plan
+     (elle y part vide, les numéros de ligne restent) ; « poids du corps », « weighted », « medicine ball » restent des
+     mots de salle. Test : « Poids 82 kg » ne part pas (`tests/unit/plan-import-ai.mjs`).
 2. **Accord à chaque envoi** (règle 5.1.2(i) d'Apple, docs/REVUE_APPLE.md 6.8) : feuille qui nomme Anthropic (Claude),
-   dit ce qui part et ce qui est gardé. Le nom ou le pseudo d'un élève écrit dans le texte est masqué (`planAiRedact`).
+   dit ce qui part et ce qui est gardé, et **montre les lignes envoyées** (liste dépliable « Voir les lignes
+   envoyées », `planAiSentLines`). Masqués avant l'envoi (`planAiNames`, `planAiRedact`) : le pseudo de l'élève, le
+   pseudo du compte et le nom d'affiche du coach, entiers et mot à mot. La feuille dit vrai : « Le pseudo de l'élève
+   et le tien sont retirés, et les lignes qui parlent de santé ne partent pas ; évite d'y laisser un nom ou une
+   information de santé. » Quand l'import vient d'une photo (prise, choisie ou fichier image), **« Envoyer la photo
+   pour une meilleure lecture » est le choix en tête** (style preferred), le texte en second ; la photo demande un
+   second accord : « La photo part telle quelle à Anthropic pour être lue : rien n'y est masqué, ni nom ni
+   information de santé. MDLF Training ne la garde pas ; Anthropic l'efface sous 30 jours. » Elle n'est pas
+   redemandée : le module natif rend une copie réduite (JPEG, 1 600 px, `keepImage`) gardée en mémoire le temps de
+   l'import ; plusieurs pages numérisées : pas de photo, le texte seul. Le coach qui importe pour un élève est
+   responsable de ce qu'il envoie (privacy.html).
 3. **La fonction serveur `plan-import-ai`** (supabase/functions/plan-import-ai) :
    - `index.ts` : vrai appelant (jeton relu, 401 sinon), vrai magasin (SQL), client du SDK officiel
      `@anthropic-ai/sdk` 1.8.0, clé `ANTHROPIC_API_KEY` (Deno.env), adresse et journal du SDK fixés dans le code ;
@@ -26,12 +41,17 @@ Objectif : **le moins de crédits possible, au plus près de 100 % de lignes jus
    - `library.js` : les 191 fiches de la bibliothèque, générées par `node tools/plan-import-ia/bibliotheque.mjs`
      (un test unitaire refuse une copie périmée).
 4. **Le résultat** revient dans le même écran « Vérifier » (`planAiApplyLines`, `planAiAdopt`), mêmes niveaux
-   (sûr, à vérifier, pas compris) ; « Lu avec l'aide de l'IA » sous une ligne relue. À l'enregistrement, chaque
+   (sûr, à vérifier, pas compris) ; « Lu avec l'aide de l'IA » sous une ligne relue. **Tout ce qui vient d'une photo
+   est au plus « à vérifier »** (« Lu sur la photo par l'IA : vérifie ») : le serveur contrôle les nombres sur la
+   ligne que le modèle a lui-même transcrite, ce contrôle ne prouve donc rien. Le message de fin compte les lignes
+   vraiment changées (mode lines et plan, `planAiChanged`) ; pour une photo, il dit le nombre d'exercices lus, tous
+   à vérifier. À l'enregistrement, chaque
    exercice choisi par l'IA et gardé par le coach entre dans le **dictionnaire appris** (`planAiLearnable`) : le
    moteur gratuit le refait seul la fois suivante.
 
-Hors ligne, sans compte, quota du jour, plafond du mois, fonction absente ou en panne : un message clair, et le
-résultat du moteur reste.
+Hors ligne, sans compte, quota du jour (le nombre vient de la réponse du serveur, `limit`, lu dans la base), plafond
+du mois, fonction absente ou en panne, **30 s sans réponse** ou **Annuler** (bouton sous « Lecture avec l'aide de
+l'IA… ») : un message clair (rien pour Annuler), et le résultat du moteur reste. Une réponse arrivée après est ignorée.
 
 ## Justesse : ce que le serveur refuse
 
@@ -47,13 +67,17 @@ résultat du moteur reste.
 
 ## Modèle et cascade
 
+**En production : Haiku 5.5 seul, cascade coupée** (`PROD_OPTIONS` d'index.ts : `cascade: false`, `modelImage`
+Haiku ; vérifié par `tests/deno/plan_import_ai.test.ts` : une ligne refusée ne fait aucun second appel, aucune image
+ne part à Sonnet). La cascade décrite ci-dessous reste dans core.ts pour les mesures (serveur local).
+
 **Claude Haiku 5.5** (`claude-haiku-5-5`) lit tout, `effort: 'low'`, sortie structurée (`output_config.format`,
 schéma strict). C'est le modèle le moins cher de la gamme (0,10 $ / 0,50 $ par million de tokens en entrée / sortie,
 lecture du cache 0,01 $) ; la tâche est de l'extraction contrainte par un schéma et contrôlée par le serveur, le cas
 pour lequel Anthropic le recommande. `max_tokens` large (4 000 en mode lines, 12 000 en plan) : la réflexion,
 active d'office sur ce modèle, compte dedans, et seul ce qui est produit est payé.
 
-**Claude Sonnet 5.5** (`claude-sonnet-5-5`, 2 $ / 10 $) ne reçoit que les lignes dont la réponse **échoue à la
+**Claude Sonnet 5.5** (`claude-sonnet-5-5`, 2 $ / 10 $), cascade allumée (mesure seulement), ne reçoit que les lignes dont la réponse **échoue à la
 validation** (nombre absent, borne, fiche inexistante ; 30 lignes au plus), ou une réponse entière inutilisable. Pas
 de montée sur une réponse « incertaine » : mesuré plus cher et moins juste (ci-dessous). Une ligne incertaine reste
 « à vérifier » pour le coach. Pas de bêta de repli côté serveur (`fallbacks`) : un refus garde le résultat du moteur,
@@ -68,14 +92,19 @@ Migration `20261130010000_import_ia.sql` (retour arrière `supabase/rollback/202
 **non appliquée** :
 
 - `plan_ai_reserve` : 20 imports aidés par jour et par compte (jour de Paris ; la cascade d'un import compte une
-  fois ; 4 appels au plus par import), puis le **plafond du mois** : dépense réglée + réservations au pire cas,
+  fois ; 4 appels au plus par import ; le quota est redit dans le détail de l'erreur, que la fonction rend à l'app
+  en `limit`), puis le **plafond du mois** : dépense réglée + réservations au pire cas,
   convertie en euros au taux prudent 1 $ = 1 €, jamais au-delà de **15 €** (`private.plan_ai_settings`) ;
 - `plan_ai_settle` : coût réel calculé **par la base**, par modèle (`private.plan_ai_prices`, mêmes prix que
   `PRICES` du code, vérifié par un test), à partir des tokens facturés : entrée, sortie (réflexion comprise),
   écriture et lecture du cache ; un appel coupé sans tokens reste compté au pire cas ;
-- `plan_ai_cache_get` / `plan_ai_cache_put` : cache de résultats par empreinte SHA-256 du texte normalisé (par ligne
-  en mode lines, partagé ; par plan et par compte en mode plan), 30 jours ; la valeur ne contient que des numéros
-  (lignes, fiches, séries, reps), **jamais le texte**. Les photos ne sont pas mises en cache ;
+- `plan_ai_cache_get` / `plan_ai_cache_put` : cache de résultats par empreinte SHA-256, **toujours par compte** :
+  en mode lines, le compte, la ligne, la ligne d'avant, celle d'après et la séance (normalisées) ; en mode plan, le
+  compte et toutes les lignes. Jamais la réponse d'un compte servie à un autre (une consigne glissée dans le contexte
+  reste chez son auteur ; test Deno « aucune réponse du cache ne passe d'un compte à l'autre »). 30 jours ; la valeur
+  ne contient que des numéros (lignes, fiches, séries, reps), **jamais le texte**. Les photos ne sont pas mises en
+  cache. La réponse à l'app ne dit ni le cache ni l'usage (`exposeUsage`, serveur de mesure seulement) : rien ne
+  révèle qu'une ligne a déjà été importée ;
 - tables dans `private`, fonctions exécutables seulement par `service_role`.
 
 Le prompt caching d'Anthropic porte sur la consigne et la bibliothèque (préfixe identique, environ 8 000 tokens),
@@ -174,19 +203,24 @@ Réglage recommandé : moteur d'abord ; si la source est une photo et que le mot
 - **Texte, quelques lignes douteuses** (cas courant) : 0,0003 à 0,0008 $ ;
 - **texte entier** (mode plan) : 0,0015 à 0,002 $ ;
 - **avec la photo** : environ 0,0015 $ ;
-- **si une ligne monte à Sonnet** : environ 0,02 $ de plus (un import sur cinq sur les documents difficiles, presque
-  jamais sur un plan propre).
+- **pas de montée vers Sonnet en production** (`cascade: false`) : aucun surcoût. Allumée (mesure), une montée
+  coûtait environ 0,02 $ de plus (un import sur cinq sur les documents difficiles, presque jamais sur un plan propre).
+
+Coût mesuré du réglage de production, variante (c) du 28/11 : **0,0009 à 0,0013 $ par import aidé**, 0,0015 à
+0,0016 $ pour une photo.
 
 Avec le plafond de 15 € par mois, cela fait plusieurs milliers d'imports aidés ; le quota de 20 par jour et par
 compte empêche un seul compte de le vider.
 
-## Recommandation de réglage
+## Recommandation de réglage (appliquée : `PROD_OPTIONS`, index.ts)
 
-1. Haiku 5.5 seul en premier niveau, `effort: 'low'`, pour tout (texte et photo).
-2. Montée vers Sonnet 5.5 **seulement sur échec de la validation** (réglage par défaut), jamais sur l'incertitude.
-3. Cache de résultats et prompt caching de Haiku allumés ; pas de cache d'écriture pour Sonnet.
-4. Mettre en avant « Envoyer la photo pour une meilleure lecture » quand l'import vient d'une photo (toujours avec
-   le second accord) : c'est là que l'IA apporte le plus.
+1. Haiku 5.5 seul, `effort: 'low'`, pour tout (texte et photo).
+2. **Aucune montée vers Sonnet 5.5** (`cascade: false`) : mesurée le 28/11, elle triple le coût pour 0 point au lot
+   de contrôle ; à rallumer seulement si une mesure plus large montre un gain au contrôle. Jamais Sonnet sur la photo
+   (20 à 40 fois plus cher, pas plus juste).
+3. Cache de résultats (par compte) et prompt caching de Haiku allumés.
+4. « Envoyer la photo pour une meilleure lecture » en tête quand l'import vient d'une photo (toujours avec le second
+   accord) : c'est là que l'IA apporte le plus (+18,5 points sur les photos du contrôle).
 5. Garder les seuils de proposition tels quels (57 à 62 % des imports d'un plan écrit n'appellent aucun modèle).
 
 ## Contrôles
@@ -195,9 +229,12 @@ compte empêche un seul compte de le vider.
   bibliothèque à jour ; côté app : proposition, corps envoyé sans nom, fusion, apprentissage) et la garde 401
   (`tests/unit/auth-guard.mjs`, cœur séparé) ;
 - `deno test` : `tests/deno/plan_import_ai.test.ts`, faux client et faux magasin, sans réseau (refus sans jeton,
-  quota, plafond, taille, validation, cascade, cache sans texte, photo jamais gardée, aucune fuite de la clé) ;
+  quota et son nombre, plafond, taille, validation, cascade, cache sans texte et par compte, photo jamais gardée,
+  réglages de production : aucun second appel, aucune image à Sonnet, aucun usage rendu ; aucune fuite de la clé) ;
 - `bash tests/sql/run.sh` (`import_ia_test.sql`) et `bash tests/sql/import_ia_rollback_test.sh` ;
-- E2E : `t_aide_ia` dans `tests/test_import_programme.py` (fausse fonction, clair et sombre).
+- E2E : `t_aide_ia` (fausse fonction, clair et sombre : lignes montrées, santé écartée, Annuler, délai, quota lu
+  dans la réponse) et `t_aide_ia_photo` (photo prise avec le faux module : copie gardée, « Envoyer la photo » en tête,
+  second accord, aucun sélecteur rouvert, tout « à vérifier ») dans `tests/test_import_programme.py`.
 
 ## À déployer (rien ne l'est)
 

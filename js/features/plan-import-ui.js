@@ -43,6 +43,16 @@ const pimpDictation = () => {
   return pimpDictOnDevice === true;
 };
 
+// Pastille « Nouveau » sur « Importer un programme » (Programme › Ajouter un programme, fiche d'un élève) : grise, jusqu'au
+// premier import enregistré sur cet appareil
+const PIMP_DONE_KEY = 'ppl_pimp_done';
+function pimpNewBadgeHtml() {
+  let done = false;
+  try { done = localStorage.getItem(PIMP_DONE_KEY) === '1'; } catch { /* stockage illisible : pastille montrée */ }
+  return done ? '' : '<span class="pimp-new">Nouveau</span>';
+}
+function pimpMarkDone() { try { localStorage.setItem(PIMP_DONE_KEY, '1'); } catch { /* pastille encore montrée */ } }
+
 // ── Écran 1 : coller le texte ou choisir un fichier ──────────
 function renderPimpText(student) {
   const st = pimpState(student || null);
@@ -107,6 +117,7 @@ function pimpWhyText(it) {
   if (it.level === 'unknown') return it.guess ? `Pas dans la bibliothèque. Peut-être ${it.guess} ?` : 'Pas dans la bibliothèque : touche pour choisir';
   const w = it.why || [];
   if (w.includes('illisible')) return 'Ligne mal lue : vérifie-la';
+  if (w.includes('photo')) return 'Lu sur la photo par l\'IA';
   if (w.includes('nom')) return 'Nom proche : vérifie l\'exercice';
   if (w.includes('nombre')) return 'Un nombre n\'est pas dans ta ligne : vérifie';
   if (w.includes('matériel')) return 'Matériel différent de ta ligne : vérifie l\'exercice';
@@ -205,7 +216,7 @@ function pimpRead(text, source = 'texte', { pagesRead = 0, pageCount = 0 } = {})
   st.name = '';
   st.learn = {};
   st.ai = null;
-  if (source !== 'photo-fichier') st.image = null;
+  st.image = null;   // photo de cet import : posée ensuite par l'appelant (fichier image, ou copie réduite du module)
   const route = makeRoute('plan-import', 'verifier', ...(st.student ? [st.student] : []));
   if (routeName(currentRoute()) === 'plan-import' && routeParams(currentRoute())[0] === 'verifier') render(); else navigate(route);
 }
@@ -289,6 +300,7 @@ function pimpSave() {
   if (!save()) { data = JSON.parse(previous); showToast('Stockage plein : programme non enregistré', { error: true }); return; }
   const student = st.student;
   pimp = null;
+  pimpMarkDone();
   haptic();
   // Les deux écrans de l'import cèdent la place à la page du programme : le retour mène à l'écran d'avant l'import
   const next = navClone(nav), s = next.stacks[next.tab];
@@ -314,7 +326,7 @@ function pimpChooseFile() {
       // Image (capture d'écran, photo enregistrée) : lue par Vision
       if (/^image\//.test(file.type) && pimpReader()) {
         const r = await pimpReading(onProgress => PlanReader.readFile(file, { customWords: planDictationWords('exercice'), onProgress }), true);
-        if (r.ok) { pimpRead(planTextFromPages(r.pages), 'photo-fichier'); pimp.image = file; } else if (r.message) showToast(r.message, { error: r.reason !== 'canceled' });
+        if (r.ok) { pimpRead(planTextFromPages(r.pages), 'photo-fichier'); pimp.image = file; pimpRefreshAi(); } else if (r.message) showToast(r.message, { error: r.reason !== 'canceled' });
         return;
       }
       if (isPdf) {
@@ -361,20 +373,27 @@ async function pimpReading(task, eager = false) {
   };
   try { return await task(onProgress); } finally { over = true; root?._close?.(null); }
 }
-// Photo, appareil photo ou feuille numérisée : pages lues par Vision, mises en lignes et colonnes par planTextFromPages
+// Photo, appareil photo ou feuille numérisée : pages lues par Vision, mises en lignes et colonnes par planTextFromPages.
+// keepImage : le module rend aussi une copie réduite (JPEG, 1600 px) d'une image seule, gardée en mémoire le temps de
+// l'import pour « Envoyer la photo » sans rouvrir de sélecteur (plusieurs pages : pas de photo, le texte seul part)
 async function pimpFromReader(source) {
-  const r = await pimpReading(onProgress => PlanReader.pick(source, { limit: 5, customWords: planDictationWords('exercice'), onProgress }));
+  const r = await pimpReading(onProgress => PlanReader.pick(source, { limit: 5, customWords: planDictationWords('exercice'), onProgress, keepImage: true }));
   if (!r.ok) { if (r.message) showToast(r.message, { error: r.reason !== 'canceled' }); return; }
   const text = planTextFromPages(r.pages);
   if (!text.trim()) { showToast('Aucun texte lu sur cette image'); return; }
   pimpRead(text, source);
+  if (r.image && r.pages.length === 1) { pimp.image = r.image; pimpRefreshAi(); }
 }
-// Dictée : « Tout d'un coup » (le texte reconnu au fil de la voix), ou « Pas à pas » : l'app demande « Quel exercice ? »
-// puis « Combien de séries et de reps ? », avec un vocabulaire réduit à chaque question (dictée plus fiable)
+// La photo gardée change l'offre de l'aide de l'IA (« Envoyer la photo ») : l'écran Vérifier est redessiné
+function pimpRefreshAi() { if (routeName(currentRoute()) === 'plan-import') render(); }
+// Dictée « Pas à pas » : l'app demande « Quel exercice ? » puis « Combien de séries et de reps ? », avec un vocabulaire
+// réduit à chaque question (dictée plus fiable). Le mode libre (« Tout d'un coup », tout le texte au fil de la voix)
+// reste derrière PIMP_DICT_FREE, éteint : sur le corpus réel, une dictée libre est presque toujours mal découpée
+const PIMP_DICT_FREE = false;
 const PIMP_STEPS = [{ q: 'Quel exercice ?', words: 'exercice', hint: 'Exemple : développé couché' },
   { q: 'Combien de séries et de reps ?', words: 'prescription', hint: 'Exemple : 4 séries de 10, repos 2 minutes' }];
 async function pimpDictate() {
-  const mode = await dialog({ type: 'sheet', title: 'Dicter le programme', message: `Sur ${thisPhone()}, sans Internet.`, actions: [
+  const mode = !PIMP_DICT_FREE ? 'guide' : await dialog({ type: 'sheet', title: 'Dicter le programme', message: `Sur ${thisPhone()}, sans Internet.`, actions: [
     { label: 'Pas à pas', value: 'guide', style: 'preferred', sub: 'L\'app te demande l\'exercice, puis les séries et les reps' },
     { label: 'Tout d\'un coup', value: 'libre', sub: 'Dis « séance push », puis chaque exercice' },
     { label: 'Annuler', style: 'cancel' }] });

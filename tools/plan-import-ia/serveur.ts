@@ -48,12 +48,12 @@ const memory = (useCache: boolean): Store => ({
 const client = new Anthropic({ apiKey, maxRetries: 0, timeout: 55_000 }) as unknown as ModelClient;
 const caller = () => Promise.resolve({ id: '00000000-0000-4000-8000-00000000be0c' });
 const routes: Record<string, (r: Request) => Promise<Response>> = {
-  '/cascade': makeHandler({ caller, store: memory(true), client: () => client, options: { effort } }),
-  '/seul': makeHandler({ caller, store: memory(false), client: () => client, options: { cascade: false, effort } }),
-  '/sans-cache': makeHandler({ caller, store: memory(false), client: () => client, options: { effort } }),
-  '/sonnet-photo': makeHandler({ caller, store: memory(false), client: () => client, options: { cascade: false, effort, modelImage: MODEL_SECOND } }),
-  '/cascade-sonnet-photo': makeHandler({ caller, store: memory(false), client: () => client, options: { effort, modelImage: MODEL_SECOND } }),
-  '/doute': makeHandler({ caller, store: memory(false), client: () => client, options: { effort, doubt: true } }),
+  '/cascade': makeHandler({ caller, store: memory(true), client: () => client, options: { exposeUsage: true, effort } }),
+  '/seul': makeHandler({ caller, store: memory(false), client: () => client, options: { exposeUsage: true, cascade: false, effort } }),
+  '/sans-cache': makeHandler({ caller, store: memory(false), client: () => client, options: { exposeUsage: true, effort } }),
+  '/sonnet-photo': makeHandler({ caller, store: memory(false), client: () => client, options: { exposeUsage: true, cascade: false, effort, modelImage: MODEL_SECOND } }),
+  '/cascade-sonnet-photo': makeHandler({ caller, store: memory(false), client: () => client, options: { exposeUsage: true, effort, modelImage: MODEL_SECOND } }),
+  '/doute': makeHandler({ caller, store: memory(false), client: () => client, options: { exposeUsage: true, effort, doubt: true } }),
 };
 
 Deno.serve({ hostname: '127.0.0.1', port: 0, onListen: ({ port }) => console.log(`PORT ${port}`) }, async (req) => {
