@@ -7,6 +7,7 @@ mêmes droits que les politiques de realtime.messages.
 
 Deux pages (l'app et le site, chacune son faux serveur) : le test les relie lui-même (VisioRelay) en recopiant les
 appels d'un faux serveur à l'autre (__sb.vi.calls, champ rev) et les messages des canaux (__visioOutbox → __visioDeliver),
+__sb.vi.quota = true : plafond du relais atteint (visio_call et visio-turn refusent, quota),
 avec la correspondance des identifiants de comptes d'une page à l'autre. __sb.fail.visio = 'missing' : serveur sans la
 visio (PGRST202).
 """
@@ -46,6 +47,7 @@ FAKE_VISIO = r"""
       .sort((a, b) => a.startsAt - b.startsAt).map(c => json(c, me)) }),
     visio_call: (me, { student = null } = {}) => {
       const p = pair(me, student); if (!p) return err('not_found');
+      if (vi.quota) return err('quota');   // plafond du relais du mois (__sb.vi.quota = true)
       for (const c of vi.calls) if (c.student === p.s && c.coach === p.c && c.kind === 'instant' && ['ringing', 'live'].includes(c.state)) touch(Object.assign(c, { state: 'ended', endedAt: now() }));
       const c = touch({ id: uuid(), student: p.s, coach: p.c, kind: 'instant', state: 'ringing', byCoach: p.asCoach, startsAt: now(), durationMin: 30, createdAt: now(), answeredAt: null });
       vi.calls.push(c); return json(c, me);
@@ -97,6 +99,7 @@ FAKE_VISIO = r"""
     if (!sb.session) return fail(401, { error: 'auth' });
     const c = vi.calls.find(x => x.id === body.call_id && (x.student === sb.meId() || x.coach === sb.meId()));
     if (!c || !joinable(c)) return fail(404, { error: 'not_found' });
+    if (vi.quota) return fail(503, { error: 'quota' });
     vi.turn++;
     return { data: { iceServers: [{ urls: ['turn:127.0.0.1:9?transport=udp'], username: 'faux-utilisateur', credential: 'faux-mot-de-passe' }], policy: 'all', ttl: 1200 }, error: null };
   } };

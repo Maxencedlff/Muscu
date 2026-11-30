@@ -68,10 +68,10 @@ après la fin prévue).
 | `visio_answer(call, accept)` | l'appelé | `ringing` → `live` ou `declined`. |
 | `visio_join(call)` | les deux | Visio planifiée acceptée, dans sa fenêtre → `live`. |
 | `visio_hangup(call)` | les deux | Appel immédiat → `ended` ; visio planifiée → redevient `accepted` (on peut la rejoindre de nouveau dans le créneau). |
-| `visio_propose(student, starts_at, duration_min)` | coach | 5 min à 60 jours d'ici, 15 à 120 min, sans chevauchement avec SES autres visios (`overlap`), 10 à venir par élève (`too_many`), 30 propositions par 24 h. |
+| `visio_propose(student, starts_at, duration_min)` | coach | 5 min à 60 jours d'ici, 15 à 90 min, sans chevauchement avec SES autres visios (`overlap`), 10 à venir par élève (`too_many`), 30 propositions par 24 h. |
 | `visio_respond(call, accept)` | élève | `proposed` encore à venir → `accepted` ou `declined`. |
 | `visio_cancel(call)` | les deux | visio planifiée → `cancelled`. |
-| `visio_turn_grant(p_user, p_call)` | service_role | participant d'un appel joignable, 30 par heure. Appelée par `visio-turn` seulement. |
+| `visio_turn_grant(p_user, p_call, p_cap_gb, p_real_gb)` | service_role | participant d'un appel joignable de moins de 90 min, 30 par heure, sous le plafond du mois (section 14). Appelée par `visio-turn` seulement. |
 
 Ligne renvoyée : `{ id, kind, state, with, as_coach, mine, starts_at, duration_min, created_at, answered_at }`, vue de
 l'appelant (`with` = l'autre). Erreurs : `not_found` (tout refus, blocage compris : rien n'est révélé), `invalid_slot`,
@@ -190,8 +190,9 @@ En-têtes (`coach-web/vercel.json`, seule source, traduits en `_headers` pour Cl
 ## 11. Mise en production (dans l'ordre, rien n'est fait par la branche)
 
 1. **Cloudflare** (Maxence) : créer la clé TURN (section 12).
-2. **Supabase** : secrets de la fonction : `supabase secrets set CLOUDFLARE_TURN_KEY_ID=… CLOUDFLARE_TURN_API_TOKEN=…`
-   (et `VISIO_RELAY_ONLY=1` seulement si on veut tout faire passer par le relais).
+2. **Supabase** : secrets de la fonction : `CLOUDFLARE_TURN_KEY_ID` et `CLOUDFLARE_TURN_API_TOKEN` (posés le 01/12) ;
+   facultatifs : `VISIO_TURN_CAP_GB` (700 par défaut), `CLOUDFLARE_ANALYTICS_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` (usage
+   réel, section 14), `VISIO_RELAY_ONLY=1` (tout par le relais).
 3. Migration `20261201010000_visio.sql` (éditeur SQL ou `supabase db push`), après `20261127010000_blocage_coupe_coach.sql`
    de préférence (sinon la visio refuse quand même un couple bloqué).
 4. Fonction : `supabase functions deploy visio-turn` (config.toml : `verify_jwt = false`).
@@ -233,3 +234,44 @@ réponse » malgré un décroché, double toucher, rôle de l'appel sur le site,
 sonnerie silencieuse, relectures en rafale, purge sans tâche planifiée, note d'examen. Restent des décisions de Maxence :
 `VISIO_RELAY_ONLY=1` par défaut (adresse IP jamais échangée, surtout pour des élèves de 15 à 17 ans, au prix de plus de
 trafic relayé) et le mode de fond `audio` à valider sur un vrai iPhone avant la soumission (sinon le retirer).
+
+## 14. Zéro frais chez Cloudflare : le plafond est chez nous (01/12/2026)
+
+**Ce que Cloudflare offre** (vérifié le 01/12/2026) : aucun plafond de dépense sur Realtime TURN. Les « spending
+limits » ne couvrent que Workers et Durable Objects ([changelog du 13/11/2026](https://developers.cloudflare.com/changelog/post/2026-11-13-spend-management/)) ;
+les **alertes de budget** (dépense prévue du mois, 10 $ par défaut sur un compte Pay-as-you-go) et les notifications
+d'usage par produit **préviennent sans rien bloquer** ([Billable Usage et Budget alerts](https://developers.cloudflare.com/changelog/post/2026-04-13-billable-usage-dashboard-and-budget-alerts/),
+[usage-based billing](https://developers.cloudflare.com/billing/understand/usage-based-billing/)). 1000 Go gratuits par mois,
+puis 0,05 $ par Go sortant ([FAQ TURN](https://developers.cloudflare.com/realtime/turn/faq/)). À faire quand même par Maxence :
+garder l'alerte de budget (Billing › Billable Usage › Budget alerts) à 1 $.
+
+**Le plafond** (`public.visio_turn_grant`, appelé par `visio-turn` avant tout identifiant) :
+- chaque identifiant donné est noté (`private.visio_turn_grants`) ; le volume du mois (UTC) est **estimé au pire** :
+  chaque identifiant = un flux de 1,25 Mbit/s (1,2 de vidéo au plus + le son) que le relais envoie à cet appareil, sur
+  la durée réelle (jusqu'au renouvellement suivant, à la fin de l'appel, 20 min au plus), pour chacun des deux
+  participants, comme si tout l'appel passait par le relais (un appel direct compte quand même) ;
+- **seuil : 700 Go estimés**, réglable par le secret `VISIO_TURN_CAP_GB` (1 à 1000, jamais au-delà du gratuit) ; au
+  pire, 700 Go ≈ **620 heures d'appel relayé** par mois (deux flux de 1,25 Mbit/s) ;
+- **usage réel prioritaire** si l'analytique est branchée : `visio-turn` lit `callsTurnUsageAdaptiveGroups`
+  (`egressBytes` du mois pour notre clé, GraphQL `api.cloudflare.com`), en cache 5 min, gardé 1 h par la base. Le jeton
+  de la clé TURN ne sert qu'à `rtc.live.cloudflare.com` : l'analytique demande un **jeton d'API distinct** au droit
+  « Account › Account Analytics › Read » (secrets `CLOUDFLARE_ANALYTICS_TOKEN` et `CLOUDFLARE_ACCOUNT_ID`). Sans lui, ou
+  si la réponse est inutilisable, l'estimation sert ;
+- **au plafond** : `visio_call` et le premier `visio_join` répondent `quota` ; `visio-turn` répond 503 `quota`.
+  L'élève voit « Les appels vidéo sont indisponibles jusqu'au 1er du mois. Écris à ton coach en attendant. », le coach
+  « … (limite mensuelle atteinte). Écris à ton élève en attendant. » (alerte dans l'app, dialogue sur le site). Un appel
+  **déjà en cours** obtient un **dernier renouvellement** (20 min au plus) ; l'écran dit « Limite mensuelle des appels
+  vidéo atteinte : l'appel peut se couper d'ici 20 minutes. » ;
+- **Maxence prévenu** : une ligne `VisioQuotaTurn` dans `error_reports` au plafond, `VisioQuotaTurnNear` dès 80 %
+  (regroupées par 24 h, lues par `scripts/erreurs-prod.mjs`).
+
+**90 minutes par appel** : au serveur (`visio_state`, `visio_join` et `visio_turn_grant` : `call_limit`, compté depuis
+le premier « Rejoindre », une visio planifiée dure 15 à 90 min) et dans l'app (« Plus que 10 minutes » à 80 min, fin
+« Durée maximale atteinte : 90 minutes »).
+
+## 15. Captures présentables
+
+`tests/test_visio.py` prend une vraie vidéo factice : `PPL_VISIO_VIDEO_APP` (caméra de l'app) et `PPL_VISIO_VIDEO_DESK`
+(caméra du site), fichiers `.mjpeg` faits avec ffmpeg depuis deux images de Wikimedia Commons, **gardés hors du dépôt**
+(licences à attribution) : « Gym Working out » (Goya Johnson, CC BY-SA 4.0) et « Personal training instruction for
+Bench press » (PTPioneer, CC BY 2.0). Sans eux, la mire de Chromium.

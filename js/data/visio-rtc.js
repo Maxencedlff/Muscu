@@ -27,6 +27,8 @@ const VISIO_GIVE_UP_MS = 30_000;          // toujours coupée au bout de 30 s : 
 const VISIO_NEGO_MS = 10_000;             // l'autre est là mais rien ne se relie en 10 s : l'offre est refaite
 const VISIO_ANSWERED_WAIT_MS = 60_000;    // l'autre a décroché (accès à la caméra en cours) : on l'attend 60 s de plus
 const VISIO_ICE_REFRESH_MS = 15 * 60_000; // identifiants TURN de 20 min, renouvelés toutes les 15 min pendant l'appel
+const VISIO_LIMIT_MS = 90 * 60_000;       // 90 minutes au plus par appel (le serveur aussi : call_limit)
+const VISIO_LIMIT_WARN_MS = 80 * 60_000;  // avertissement à 80 minutes
 const VISIO_STUN_ONLY = [{ urls: ['stun:stun.cloudflare.com:3478'] }];
 const VISIO_SIG_TYPES = ['hello', 'offer', 'answer', 'ice', 'media', 'restart', 'bye'];
 
@@ -134,7 +136,7 @@ function visioCallOpen(opts) {
   const me = opts.peerId || visioPeerId();
   let s = visioInitial(now());
   let local = null, remote = null, pc = null, pcPeer = null, chan = null, remotePeer = null, facing = 'user', ice = null;
-  let pending = [], waitTimer = null, lostTimer = null, giveUpTimer = null, negoTimer = null, iceTimer = null, closed = false;
+  let pending = [], waitTimer = null, lostTimer = null, giveUpTimer = null, negoTimer = null, iceTimer = null, limitTimers = null, closed = false;
 
   const emit = () => { try { onChange(snapshot()); } catch { /* écran absent */ } };
   const dispatch = e => { const before = s; s = visioReduce(s, e); if (s !== before) { if (s.phase === 'ended') cleanup(); emit(); } };
@@ -147,6 +149,7 @@ function visioCallOpen(opts) {
     if (closed) return;
     closed = true;
     waitTimer = clear(waitTimer); lostTimer = clear(lostTimer); giveUpTimer = clear(giveUpTimer); negoTimer = clear(negoTimer); iceTimer = clear(iceTimer);
+    for (const t of limitTimers || []) clear(t);
     try { pc?.close(); } catch { /* déjà fermé */ }
     for (const t of local?.getTracks?.() || []) { try { t.stop(); } catch { /* déjà arrêté */ } }
     try { chan?.close(); } catch { /* déjà fermé */ }
@@ -191,9 +194,16 @@ function visioCallOpen(opts) {
       iceTimer = null;
       if (closed) return;
       try {
-        const next = visioIceConfig(await fetchIce(callId));
+        const raw = await fetchIce(callId);
+        const next = visioIceConfig(raw);
         if (next.turn && !closed) { ice = next; pc?.setConfiguration?.({ ...pc.getConfiguration?.(), iceServers: next.iceServers, iceTransportPolicy: next.iceTransportPolicy }); }
-      } catch { /* appel plus joignable ou panne : la liaison en cours continue */ }
+        // Dernier renouvellement au plafond du mois : 20 min de relais au plus, l'écran le dit, plus de renouvellement
+        if (raw?.last === true) { dispatch({ type: 'turn-last' }); return; }
+      } catch (e) {
+        if (e?.kind === 'quota') { dispatch({ type: 'turn-last' }); return; }
+        if (e?.kind === 'call_limit') { dispatch({ type: 'limit' }); return; }
+        /* appel plus joignable ou panne : la liaison en cours continue */
+      }
       armIceRefresh();
     }, VISIO_ICE_REFRESH_MS);
   }
@@ -203,6 +213,12 @@ function visioCallOpen(opts) {
     if (st === 'connected') {
       lostTimer = clear(lostTimer); giveUpTimer = clear(giveUpTimer); negoTimer = clear(negoTimer);
       dispatch({ type: 'connected', at: now() });
+      // 90 minutes au plus depuis la première liaison (une reprise ne remet pas le compteur à zéro)
+      if (!limitTimers) {
+        const left = Math.max(0, s.startedAt + VISIO_LIMIT_MS - now());
+        limitTimers = [T.setTimeout(() => dispatch({ type: 'limit-soon' }), Math.max(0, left - (VISIO_LIMIT_MS - VISIO_LIMIT_WARN_MS))),
+          T.setTimeout(() => dispatch({ type: 'limit' }), left)];
+      }
       capBitrate();
       sendMedia();
     } else if (st === 'disconnected' || st === 'failed') {
@@ -297,6 +313,8 @@ function visioCallOpen(opts) {
     try { ice = visioIceConfig(await fetchIce(callId)); }
     catch (e) {
       if (e?.kind === 'not_found') { dispatch({ type: 'gone' }); return; }
+      if (e?.kind === 'quota') { dispatch({ type: 'quota' }); return; }      // plafond du mois : aucun nouvel appel
+      if (e?.kind === 'call_limit') { dispatch({ type: 'limit' }); return; }
       ice = visioIceConfig(null);
     }
     if (closed) return;

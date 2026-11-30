@@ -100,7 +100,7 @@ async function visioCancelFlow(id) {
 async function visioJoinFlow(id) {
   if (visioLive) return;
   const r = await visioJoin(id);
-  if (!r.ok || !r.call) { showToast(visioErrorText(r.kind), { error: true }); visioRefresh(); return; }
+  if (!r.ok || !r.call) { visioRefusal(r.kind, visioCallById(id)?.asCoach); visioRefresh(); return; }
   visioNudge(r.call);
   visioOpen(r.call, { instant: false });
 }

@@ -80,14 +80,20 @@ async function deskVisioCancel(callId) {
 async function deskVisioJoin(callId) {
   if (deskVs.live) return;
   const r = await visioJoin(callId, deskVisioOpts);
-  if (!r.ok || !r.call) { deskToast(visioErrorText(r.kind)); visioRefresh(deskVisioOpts); return; }
+  if (!r.ok || !r.call) { deskVisioRefusal(r.kind); visioRefresh(deskVisioOpts); return; }
   visioRingSend(deskClient(), r.call.with, { t: 'answered', call: callId });
   deskVisioOpen(r.call, { instant: false });
 }
 
 async function deskVisioIce(callId) {
   const { data, error } = await deskClient().functions.invoke('visio-turn', { body: { call_id: callId } });
-  if (error) { const e = new Error('visio-turn'); e.kind = error.context?.status === 404 ? 'not_found' : 'server'; throw e; }
+  if (error) {
+    const e = new Error('visio-turn'), status = error.context?.status;
+    let body = null;
+    try { body = await error.context.json(); } catch { /* corps illisible */ }
+    e.kind = status === 404 ? 'not_found' : status === 403 ? 'call_limit' : body?.error === 'quota' ? 'quota' : 'server';
+    throw e;
+  }
   return data;
 }
 function deskVisioLayer() {
@@ -102,7 +108,7 @@ function deskVisioOpen(row, { instant }) {
   if (deskVs.live) return;
   const name = deskVisioName(row.with);
   const live = deskVs.live = { id: row.id, other: row.with, name, el: deskVisioLayer(), call: null, view: null };
-  live.view = visioViewMount(live.el, { name, canFlip: false, canBlock: true,
+  live.view = visioViewMount(live.el, { name, asCoach: row.asCoach, canFlip: false, canBlock: true,
     onHangup: () => live.call.hangup(), onReport: () => deskVisioReport(), onBlock: () => deskVisioBlock() });
   live.call = visioCallOpen({ callId: row.id, asCoach: row.asCoach, instant, transport: visioRealtimeTransport(deskClient()), fetchIce: deskVisioIce,
     onChange: st => { live.view.update(st); if (st.phase === 'ended') deskVisioClosing(live, st); } });
@@ -123,12 +129,17 @@ function deskVisioClosing(live, st) {
   }, 1500);
 }
 
+// Refus : le plafond du mois dans un dialogue (texte long, avec quoi faire), le reste en bandeau
+function deskVisioRefusal(kind) {
+  if (kind === 'quota') deskConfirm({ title: 'Appels vidéo indisponibles', text: visioErrorText('quota', true), ok: 'OK', cancel: false });
+  else deskToast(visioErrorText(kind, true));
+}
 async function deskVisioCall(id) {
   if (deskVs.live || deskVs.starting) return;
   deskVs.starting = true;
   let r;
   try { r = await visioStart(id, deskVisioOpts); } finally { deskVs.starting = false; }
-  if (!r.ok || !r.call) { if (r.kind === 'signed_out') return deskEndSession(); deskToast(visioErrorText(r.kind)); return; }
+  if (!r.ok || !r.call) { if (r.kind === 'signed_out') return deskEndSession(); deskVisioRefusal(r.kind); return; }
   visioRingSend(deskClient(), r.call.with, { t: 'ring', call: r.call.id });
   deskVisioOpen(r.call, { instant: true });
 }

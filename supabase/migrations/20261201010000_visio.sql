@@ -21,8 +21,16 @@
 --                              ne fait que réveiller l'app, qui relit visio_list() (le serveur fait foi).
 --  4. Identifiants TURN : la fonction Edge visio-turn appelle public.visio_turn_grant (service_role seulement) :
 --     participant d'un appel joignable, 30 demandes par heure.
+--  5. Zéro frais chez Cloudflare (décision du 01/12) : Cloudflare n'offre aucun plafond de dépense sur TURN (seulement
+--     des alertes de budget, qui ne bloquent rien). Le plafond est donc ici : chaque identifiant donné est noté
+--     (private.visio_turn_grants) ; le volume relayé du mois est estimé au pire (chaque identifiant = un flux de
+--     1,25 Mbit/s vers son appareil, sur la durée réelle : jusqu'au renouvellement suivant, à la fin de l'appel ou à 20
+--     min), ou pris chez Cloudflare (analytique TURN, transmise par la fonction). Au-delà du seuil (700 Go par défaut,
+--     réglable par VISIO_TURN_CAP_GB, sur 1000 Go gratuits) : aucun nouvel appel (quota) ; un appel en cours obtient un
+--     dernier renouvellement (20 min au plus) ; une ligne dans error_reports prévient Maxence (et dès 80 %).
+--  6. Un appel dure 90 minutes au plus (call_limit) ; une visio planifiée aussi (15 à 90 min).
 --  Écritures par fonction seulement (security definer, search_path vide, utilisateur pris dans auth.uid()), RLS
---  activée, aucun GRANT client sur la table. Erreurs : not_found, invalid_slot, overlap, too_many, rate_limited.
+--  activée, aucun GRANT client sur la table. Erreurs : not_found, invalid_slot, overlap, too_many, rate_limited, quota, call_limit.
 -- ═══════════════════════════════════════════════════════════
 
 create table public.visio_calls (
@@ -34,7 +42,7 @@ create table public.visio_calls (
   -- Qui a lancé l'appel immédiat (une visio planifiée est toujours proposée par le coach)
   by_coach     boolean not null,
   starts_at    timestamptz not null default now(),
-  duration_min smallint not null default 30 check (duration_min between 15 and 120),
+  duration_min smallint not null default 30 check (duration_min between 15 and 90),
   created_at   timestamptz not null default now(),
   answered_at  timestamptz,
   ended_at     timestamptz,
@@ -57,7 +65,7 @@ create function private.visio_state(c public.visio_calls) returns text
 $$
   select case
     when c.state = 'ringing' and c.created_at < now() - interval '45 seconds' then 'missed'
-    when c.state = 'live' and coalesce(c.answered_at, c.created_at) < now() - interval '3 hours' then 'ended'
+    when c.state = 'live' and coalesce(c.answered_at, c.created_at) < now() - interval '90 minutes' then 'ended'
     when c.state = 'proposed' and c.starts_at < now() then 'expired'
     when c.state = 'accepted' and c.starts_at + make_interval(mins => c.duration_min + 30) < now() then 'past'
     else c.state end
@@ -128,12 +136,87 @@ $$
     'starts_at', c.starts_at, 'duration_min', c.duration_min, 'created_at', c.created_at, 'answered_at', c.answered_at)
 $$;
 
--- Purge des appels finis depuis plus de 30 jours (appelée à chaque création, aucune tâche planifiée)
+-- ── Plafond du relais (zéro frais chez Cloudflare) ───────
+
+-- Identifiants TURN donnés : un par demande de visio-turn. Sans clé vers visio_calls : un appel effacé (lien rompu)
+-- compte encore pour le mois. Compte mis à null si supprimé. Purgés à 40 jours.
+create table private.visio_turn_grants (
+  id       bigint generated always as identity primary key,
+  user_id  uuid references auth.users (id) on delete set null,
+  call_id  uuid not null,
+  at       timestamptz not null default now(),
+  over_cap boolean not null default false
+);
+create index visio_turn_grants_at on private.visio_turn_grants (at);
+create index visio_turn_grants_call on private.visio_turn_grants (call_id, user_id, at);
+-- Dernier relevé du mois : seuil en vigueur (secret de la fonction) et usage réel lu chez Cloudflare, s'il y en a un
+create table private.visio_turn_usage (
+  id          boolean primary key default true check (id),
+  cap_gb      numeric(8, 2) not null default 700 check (cap_gb between 1 and 1000),
+  real_gb     numeric(10, 3) check (real_gb >= 0),
+  measured_at timestamptz
+);
+insert into private.visio_turn_usage default values;
+revoke all on table private.visio_turn_grants, private.visio_turn_usage from public, anon, authenticated, service_role;
+
+-- Début du mois en cours (UTC, comme la facture de Cloudflare)
+create function private.visio_month_start() returns timestamptz
+  language sql stable set search_path = '' as
+$$ select date_trunc('month', now() at time zone 'UTC') at time zone 'UTC' $$;
+
+-- Volume relayé estimé du mois, en Go (10^9 octets), au pire : chaque identifiant = un flux vidéo et son de 1,25 Mbit/s
+-- (1,2 Mbit/s de vidéo au plus, js/data/visio-rtc.js, plus le son) que le relais envoie à cet appareil, du moment où
+-- il est donné jusqu'au renouvellement suivant, à la fin de l'appel, ou 20 min au plus (durée de l'identifiant). Les
+-- deux participants comptent chacun : les deux sens de l'appel. Appel en direct (sans relais) compté quand même.
+create function private.visio_relay_estimate_gb() returns numeric
+  language sql stable security definer set search_path = '' as
+$$
+  with g as (
+    select g.at, lead(g.at) over (partition by g.user_id, g.call_id order by g.at) as next_at,
+      case when c.id is null then g.at + interval '20 minutes'
+           when c.state in ('ended', 'declined', 'cancelled') then coalesce(c.ended_at, g.at)
+           else now() end as call_end
+    from private.visio_turn_grants g
+    left join public.visio_calls c on c.id = g.call_id
+    where g.at >= private.visio_month_start()
+  )
+  select round(coalesce(sum(greatest(0, extract(epoch from
+      least(coalesce(g.next_at, g.call_end), g.call_end, g.at + interval '20 minutes', now()) - g.at))), 0)
+    * 1250000 / 8 / 1e9, 3)
+  from g
+$$;
+
+-- Usage retenu du mois : le relevé de Cloudflare s'il a moins d'une heure (et du mois en cours), sinon l'estimation
+create function private.visio_relay_used_gb() returns numeric
+  language sql stable security definer set search_path = '' as
+$$
+  select case when u.real_gb is not null and u.measured_at > now() - interval '1 hour'
+                   and u.measured_at >= private.visio_month_start()
+              then u.real_gb else private.visio_relay_estimate_gb() end
+  from private.visio_turn_usage u
+$$;
+create function private.visio_relay_capped() returns boolean
+  language sql stable security definer set search_path = '' as
+$$ select private.visio_relay_used_gb() >= (select u.cap_gb from private.visio_turn_usage u) $$;
+
+-- Prévenir Maxence : une ligne de public.error_reports (regroupée par 24 h, scripts/erreurs-prod.mjs), au mieux
+create function private.visio_alert(p_name text, p_message text) returns void
+  language plpgsql security definer set search_path = '' as
+$$
+begin
+  insert into public.error_reports (kind, name, message, frames, build, platform)
+    values ('error', p_name, p_message, '[]'::jsonb, 'serveur', 'web');
+exception when others then null;   -- limite globale atteinte : l'appel n'en dépend pas
+end
+$$;
+
+-- Purge des appels finis depuis plus de 30 jours et des identifiants de plus de 40 jours (à chaque création et chaque nuit)
 create function private.visio_purge() returns void
   language sql security definer set search_path = '' as
 $$
   delete from public.visio_calls c
-  where c.created_at < now() - interval '30 days' and c.starts_at < now() - interval '30 days'
+  where c.created_at < now() - interval '30 days' and c.starts_at < now() - interval '30 days';
+  delete from private.visio_turn_grants g where g.at < now() - interval '40 days';
 $$;
 
 -- ── Fonctions RPC (authenticated seulement) ──────────────
@@ -147,6 +230,7 @@ declare me uuid := (select auth.uid()); p record; c public.visio_calls;
 begin
   select * into p from private.visio_pair(me, student);
   perform private.lock_pair(p.s, p.c);
+  if private.visio_relay_capped() then raise exception 'quota' using errcode = 'P0001'; end if;
   perform private.rate_limit_window(me, 'visio_call', 30, interval '1 hour');
   perform private.visio_purge();
   update public.visio_calls v set state = 'ended', ended_at = now()
@@ -186,8 +270,15 @@ begin
   if not private.visio_joinable(c) or private.visio_state(c) = 'ringing' then
     raise exception 'not_found' using errcode = 'P0001';
   end if;
+  -- 90 minutes au plus depuis le premier « Rejoindre » (raccrocher puis revenir ne remet pas le compteur à zéro)
+  if c.answered_at is not null and c.answered_at < now() - interval '90 minutes' then
+    raise exception 'call_limit' using errcode = 'P0001';
+  end if;
+  if c.state = 'accepted' and c.answered_at is null and private.visio_relay_capped() then
+    raise exception 'quota' using errcode = 'P0001';
+  end if;
   if c.state = 'accepted' then
-    update public.visio_calls v set state = 'live', answered_at = now() where v.id = c.id returning * into c;
+    update public.visio_calls v set state = 'live', answered_at = coalesce(v.answered_at, now()) where v.id = c.id returning * into c;
   end if;
   return private.visio_json(c, me);
 end
@@ -210,7 +301,7 @@ begin
 end
 $$;
 
--- Visio planifiée, proposée par le coach à un de ses élèves : de 5 minutes à 60 jours d'ici, 15 à 120 minutes,
+-- Visio planifiée, proposée par le coach à un de ses élèves : de 5 minutes à 60 jours d'ici, 15 à 90 minutes,
 -- sans chevauchement avec une autre de ses visios prévues, 10 à venir au plus par élève, 30 propositions par 24 h
 create function public.visio_propose(student uuid, starts_at timestamptz, duration_min integer) returns jsonb
   language plpgsql security definer set search_path = '' as
@@ -219,7 +310,7 @@ declare me uuid := (select auth.uid()); p record; c public.visio_calls;
 begin
   if student is null then raise exception 'not_found' using errcode = 'P0001'; end if;
   select * into p from private.visio_pair(me, student);
-  if starts_at is null or duration_min is null or duration_min not between 15 and 120
+  if starts_at is null or duration_min is null or duration_min not between 15 and 90
      or starts_at < now() + interval '5 minutes' or starts_at > now() + interval '60 days' then
     raise exception 'invalid_slot' using errcode = 'P0001';
   end if;
@@ -296,16 +387,45 @@ $$;
 
 -- ── Fonction Edge visio-turn (service_role seulement) ────
 
--- Identifiants TURN pour p_user : participant d'un appel joignable, 30 demandes par heure. true ou not_found.
-create function public.visio_turn_grant(p_user uuid, p_call uuid) returns boolean
+-- Identifiants TURN pour p_user : participant d'un appel joignable, de moins de 90 min, 30 demandes par heure, sous
+-- le plafond du mois. p_cap_gb : seuil (secret VISIO_TURN_CAP_GB) ; p_real_gb : usage réel lu chez Cloudflare (null :
+-- estimation). Rend { used_gb, cap_gb, source, last } ; last = dernier renouvellement permis au plafond (appel en
+-- cours : 20 min de plus, une fois) ; au plafond, { quota: true, used_gb, cap_gb } (rendu et non levé : la ligne
+-- d'alerte d'error_reports reste écrite). Erreurs : not_found, call_limit, rate_limited.
+create function public.visio_turn_grant(p_user uuid, p_call uuid, p_cap_gb numeric default 700, p_real_gb numeric default null)
+  returns jsonb
   language plpgsql security definer set search_path = '' as
 $$
-declare c public.visio_calls;
+declare c public.visio_calls; used numeric; cap numeric; last boolean := false;
 begin
   select * into c from public.visio_calls v where v.id = p_call and p_user in (v.student_id, v.coach_id);
   if c.id is null or not private.visio_joinable(c) then raise exception 'not_found' using errcode = 'P0001'; end if;
+  if c.answered_at is not null and c.answered_at < now() - interval '90 minutes' then
+    raise exception 'call_limit' using errcode = 'P0001';
+  end if;
   perform private.rate_limit_window(p_user, 'visio_turn', 30, interval '1 hour');
-  return true;
+  -- Un seul calcul du plafond à la fois : deux appels simultanés ne passent pas tous deux sous la barre
+  perform pg_advisory_xact_lock(hashtextextended('visio_turn_cap', 0));
+  cap := least(1000, greatest(1, coalesce(p_cap_gb, 700)));
+  update private.visio_turn_usage u set cap_gb = cap,
+    real_gb = case when p_real_gb is not null and p_real_gb >= 0 then p_real_gb else u.real_gb end,
+    measured_at = case when p_real_gb is not null and p_real_gb >= 0 then now() else u.measured_at end;
+  used := private.visio_relay_used_gb();
+  if used >= cap then
+    -- Appel déjà en cours (identifiant déjà donné pour lui ce mois-ci) : un dernier renouvellement, pas deux
+    if exists (select 1 from private.visio_turn_grants g where g.call_id = p_call and g.user_id = p_user and g.at >= private.visio_month_start())
+       and not exists (select 1 from private.visio_turn_grants g where g.call_id = p_call and g.user_id = p_user and g.over_cap) then
+      last := true;
+    else
+      -- Rendu, pas levé : une erreur annulerait aussi la ligne d'alerte
+      perform private.visio_alert('VisioQuotaTurn', 'visio-turn: plafond mensuel du relais atteint, nouveaux appels refuses jusqu au mois prochain');
+      return jsonb_build_object('quota', true, 'used_gb', used, 'cap_gb', cap);
+    end if;
+  elsif used >= cap * 0.8 then
+    perform private.visio_alert('VisioQuotaTurnNear', 'visio-turn: relais au-dela des quatre cinquiemes du plafond mensuel, bientot plus de nouveaux appels');
+  end if;
+  insert into private.visio_turn_grants (user_id, call_id, over_cap) values (p_user, p_call, last);
+  return jsonb_build_object('used_gb', used, 'cap_gb', cap, 'source', case when p_real_gb is not null then 'cloudflare' else 'estimate' end, 'last', last);
 end
 $$;
 
@@ -374,13 +494,14 @@ $cron$;
 
 revoke all on function private.visio_state(public.visio_calls), private.visio_pair_ok(uuid, uuid),
   private.visio_joinable(public.visio_calls), private.visio_pair(uuid, uuid), private.visio_mine(uuid, uuid),
-  private.visio_json(public.visio_calls, uuid), private.visio_purge()
+  private.visio_json(public.visio_calls, uuid), private.visio_purge(), private.visio_month_start(),
+  private.visio_relay_estimate_gb(), private.visio_relay_used_gb(), private.visio_relay_capped(), private.visio_alert(text, text)
   from public, anon, authenticated, service_role;
 revoke all on function public.visio_call(uuid), public.visio_answer(uuid, boolean), public.visio_join(uuid),
   public.visio_hangup(uuid), public.visio_propose(uuid, timestamptz, integer), public.visio_respond(uuid, boolean),
-  public.visio_cancel(uuid), public.visio_list(), public.visio_turn_grant(uuid, uuid)
+  public.visio_cancel(uuid), public.visio_list(), public.visio_turn_grant(uuid, uuid, numeric, numeric)
   from public, anon, authenticated, service_role;
 grant execute on function public.visio_call(uuid), public.visio_answer(uuid, boolean), public.visio_join(uuid),
   public.visio_hangup(uuid), public.visio_propose(uuid, timestamptz, integer), public.visio_respond(uuid, boolean),
   public.visio_cancel(uuid), public.visio_list() to authenticated;
-grant execute on function public.visio_turn_grant(uuid, uuid) to service_role;
+grant execute on function public.visio_turn_grant(uuid, uuid, numeric, numeric) to service_role;

@@ -16,6 +16,8 @@ Parcours :
   4. blocage : plus d'appel possible (le serveur refuse), cellule cachée une fois le lien coupé.
 Captures en sombre et en clair : $PPL_SCRATCH/shots/lotvisio/ (ou /tmp/ppl-tests/shots/lotvisio/).
 Lancer (2 navigateurs, jamais de fenêtre) : flock /tmp/ppl-e2e.lock python3 tests/test_visio.py
+Captures présentables : PPL_VISIO_VIDEO_APP=eleve.mjpeg PPL_VISIO_VIDEO_DESK=coach.mjpeg (vidéos factices faites d'images
+libres de droits, gardées hors du dépôt).
 """
 import json
 import os
@@ -90,10 +92,17 @@ def phase(page):
     return page.evaluate("() => document.querySelector('.vcall')?.dataset.phase || null")
 
 
+def video_args(env_key):
+    """Vraie vidéo factice pour les captures présentables (fichier .mjpeg ou .y4m hors du dépôt, PPL_VISIO_VIDEO_APP pour la
+    caméra de l'app, PPL_VISIO_VIDEO_DESK pour celle du site) ; sans elle, la mire de Chromium."""
+    path = os.environ.get(env_key)
+    return [f'--use-file-for-fake-video-capture={path}'] if path and os.path.exists(path) else []
+
+
 def run(theme, base, desk_url, pw):
     t = theme
-    app_browser = pw.chromium.launch(headless=True, args=ARGS)
-    desk_browser = pw.chromium.launch(headless=True, args=ARGS)
+    app_browser = pw.chromium.launch(headless=True, args=ARGS + video_args('PPL_VISIO_VIDEO_APP'))
+    desk_browser = pw.chromium.launch(headless=True, args=ARGS + video_args('PPL_VISIO_VIDEO_DESK'))
     try:
         actx, app, app_coach = open_app(app_browser, base, theme)
         dctx, desk = open_desk(desk_browser, desk_url, width=1440, height=900, theme=theme, pre=FAKE_VISIO)
@@ -115,7 +124,7 @@ def run(theme, base, desk_url, pw):
         app.click('.vring [data-r="yes"]')
         check(relay.wait(lambda: phase(app) == 'live' and phase(desk) == 'live', 25), f'{t} appel relié des deux côtés (app {phase(app)}, site {phase(desk)})')
         check(relay.wait(lambda: remote_playing(app) and remote_playing(desk), 15), f'{t} image de l\'autre reçue des deux côtés')
-        check(app.locator('.vcall__live').inner_text().startswith('En appel'), f'{t} bandeau « En appel » (règle 2.5.14)')
+        check(app.locator('.vcall__live-txt').inner_text() == 'En appel' and app.locator('.vcall__top .vcall__dot').count() == 1, f'{t} bandeau « En appel » (règle 2.5.14)')
         check(app.evaluate('visio.calls.length') >= 1 and desk.evaluate('__sb.vi.turn') >= 1 and app.evaluate('__sb.vi.turn') >= 1, f'{t} identifiants TURN demandés à visio-turn par les deux')
         relay.wait(lambda: False, 1.5)   # durée affichée
         shot(app, f'3-appel-app-{t}')
@@ -195,6 +204,23 @@ def run(theme, base, desk_url, pw):
         check(relay.wait(lambda: app.locator('[data-action="visio-join"]').count() == 1, 8), f'{t} visio raccrochée : de nouveau « Rejoindre » pendant le créneau')
         desk.click('.vcall [data-v="end"]') if desk.locator('.vcall [data-v="end"]').count() else None
         relay.wait(lambda: desk.locator('.vcall').count() == 0, 8)
+
+        # ── 5. Plafond du relais (zéro frais) : aucun nouvel appel, message clair des deux côtés ──
+        desk.evaluate('__sb.vi.quota = true')
+        app.evaluate('__sb.vi.quota = true')
+        desk.click('[data-vs="call"]')
+        desk.wait_for_selector('dialog.confirm')
+        check('jusqu\'au 1er du mois' in desk.locator('dialog.confirm').inner_text() and 'ton élève' in desk.locator('dialog.confirm').inner_text(), f'{t} plafond : message clair côté coach')
+        shot(desk, f'11-plafond-site-{t}')
+        desk.click('dialog.confirm [data-cf="yes"]')
+        app.click('.visio-call-cell')
+        app.wait_for_selector('.ios-dialog')
+        check('Les appels vidéo sont indisponibles jusqu\'au 1er du mois. Écris à ton coach en attendant.' in app.locator('.ios-dialog').inner_text(), f'{t} plafond : « indisponibles jusqu\'au 1er du mois » dans l\'app')
+        shot(app, f'12-plafond-app-{t}')
+        app.locator('.ios-dialog button').first.click()
+        check(app.locator('.vcall').count() == 0 and desk.locator('.vcall').count() == 0, f'{t} plafond : aucun écran d\'appel ouvert')
+        desk.evaluate('__sb.vi.quota = false')
+        app.evaluate('__sb.vi.quota = false')
 
         # ── 4. Blocage : le serveur refuse l'appel ──
         app.evaluate("() => __sb.block(__sb.meId(), myCoach().user_id)")

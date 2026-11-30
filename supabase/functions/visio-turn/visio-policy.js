@@ -50,3 +50,52 @@ export function cleanIceServers(raw) {
 export function icePolicy(get) {
   return String(get('VISIO_RELAY_ONLY') || '').trim() === '1' ? 'relay' : 'all';
 }
+
+// ── Plafond du relais : zéro frais chez Cloudflare ───────────
+// Cloudflare n'offre aucun plafond de dépense sur TURN (seulement des alertes de budget, qui ne bloquent rien) : le
+// plafond est tenu par public.visio_turn_grant. Seuil en Go par mois, réglable par le secret VISIO_TURN_CAP_GB (700 par
+// défaut, 1 à 1000 : jamais au-delà des 1000 Go gratuits).
+export const TURN_CAP_DEFAULT_GB = 700;
+export function capGb(get) {
+  const v = Number(String(get('VISIO_TURN_CAP_GB') || '').trim().replace(',', '.'));
+  return Number.isFinite(v) && v >= 1 && v <= 1000 ? v : TURN_CAP_DEFAULT_GB;
+}
+
+// Usage réel chez Cloudflare (analytique GraphQL, jeu callsTurnUsageAdaptiveGroups, somme d'egressBytes du mois UTC pour
+// notre clé). Le jeton de la clé TURN ne sert qu'à rtc.live.cloudflare.com : l'analytique demande un jeton d'API au
+// droit « Account Analytics : Read » (secrets CLOUDFLARE_ANALYTICS_TOKEN et CLOUDFLARE_ACCOUNT_ID). Absent : null.
+export const CF_GRAPHQL = 'https://api.cloudflare.com/client/v4/graphql';
+export const USAGE_CACHE_MS = 5 * 60_000;
+export function analyticsConfig(get) {
+  const token = String(get('CLOUDFLARE_ANALYTICS_TOKEN') || '').trim();
+  const account = String(get('CLOUDFLARE_ACCOUNT_ID') || '').trim();
+  return token.length >= 20 && /^[0-9a-f]{32}$/i.test(account) ? { token, account } : null;
+}
+export function monthStartIso(now = Date.now()) {
+  const d = new Date(now);
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
+}
+export function usageQuery(account, keyId, now = Date.now()) {
+  return {
+    query: 'query($a: String!, $k: String!, $s: Time!, $e: Time!) { viewer { accounts(filter: { accountTag: $a }) { callsTurnUsageAdaptiveGroups(limit: 1, filter: { keyId: $k, datetime_geq: $s, datetime_leq: $e }) { sum { egressBytes } } } } }',
+    variables: { a: account, k: keyId, s: monthStartIso(now), e: new Date(now).toISOString() },
+  };
+}
+// Réponse GraphQL → Go envoyés par le relais ce mois-ci (10^9 octets), ou null si elle est inutilisable (erreur, droit
+// manquant, forme inattendue : on garde alors l'estimation du serveur, toujours prudente)
+export function parseTurnUsage(raw) {
+  if (!raw || typeof raw !== 'object' || (Array.isArray(raw.errors) && raw.errors.length)) return null;
+  const groups = raw.data?.viewer?.accounts?.[0]?.callsTurnUsageAdaptiveGroups;
+  if (!Array.isArray(groups)) return null;
+  const bytes = groups.reduce((a, g) => a + (Number(g?.sum?.egressBytes) || 0), 0);
+  return Number.isFinite(bytes) && bytes >= 0 ? Math.round(bytes / 1e6) / 1000 : null;
+}
+// Cache en mémoire de l'instance : un relevé au plus toutes les 5 minutes par configuration (la mesure de Cloudflare
+// arrive en ~30 s), oublié au changement de mois
+export function makeUsageCache(ttl = USAGE_CACHE_MS) {
+  const m = new Map();
+  return {
+    get(key, now = Date.now()) { const e = m.get(key); return e && now - e.at < ttl && e.month === monthStartIso(now) ? e.value : undefined; },
+    set(key, value, now = Date.now()) { m.set(key, { value, at: now, month: monthStartIso(now) }); },
+  };
+}

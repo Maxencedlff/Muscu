@@ -22,19 +22,19 @@ function visioIcon(name) {
 }
 
 // Message au centre de l'écran selon l'instantané ; '' quand l'image de l'autre suffit
-function visioVeilText(st, name) {
+function visioVeilText(st, name, asCoach = false) {
   if (st.phase === 'media') return 'Accès à la caméra et au micro…';
   if (st.phase === 'joining') return 'Connexion…';
   if (st.phase === 'waiting') return `En attente de ${name}…`;
   if (st.phase === 'connecting') return 'Connexion…';
   if (st.phase === 'reconnecting') return 'Connexion perdue, reconnexion…';
-  if (st.phase === 'ended') return visioEndText(st.reason);
+  if (st.phase === 'ended') return visioEndText(st.reason, asCoach);
   if (st.remoteAway) return `${name} a quitté l'app un instant. L'image reviendra à son retour.`;
   if (!st.remoteCam) return `${name} a coupé sa caméra`;
   return '';
 }
 
-// Monte l'écran dans root. opts : { name, onHangup, onReport, onBlock, canBlock }. Renvoie { update(st, streams), destroy() }.
+// Monte l'écran dans root. opts : { name, asCoach, canFlip, onHangup, onReport, onBlock, canBlock }. Renvoie { update(st, streams), destroy() }.
 function visioViewMount(root, opts) {
   const name = opts.name || 'l\'autre';
   root.classList.add('vcall');
@@ -45,9 +45,8 @@ function visioViewMount(root, opts) {
     <video class="vcall__remote" autoplay playsinline aria-label="Vidéo de ${esc(name)}"></video>
     <div class="vcall__veil" role="status" aria-live="polite"></div>
     <div class="vcall__top">
-      <span class="vcall__live"><span class="vcall__dot" aria-hidden="true"></span><span class="vcall__live-txt">En appel</span></span>
-      <span class="vcall__name">${esc(name)}</span>
-      <span class="vcall__clock num" aria-hidden="true"></span>
+      <span class="vcall__dot" aria-hidden="true"></span>
+      <span class="vcall__who"><span class="vcall__name">${esc(name)}</span><span class="vcall__status"><span class="vcall__live-txt">En appel</span><span class="vcall__clock num" aria-hidden="true"></span></span></span>
     </div>
     <video class="vcall__self" autoplay playsinline muted aria-label="Ta vidéo"></video>
     <div class="vcall__note" role="status" aria-live="polite" hidden></div>
@@ -66,6 +65,7 @@ function visioViewMount(root, opts) {
   const q = s => root.querySelector(s);
   const remoteV = q('.vcall__remote'), selfV = q('.vcall__self'), veil = q('.vcall__veil'), menu = q('.vcall__menu');
   let last = null, call = null, clockTimer = null, noteTimer = null;
+  const warned = {};
 
   const setMenu = open => { menu.hidden = !open; q('[data-v="more"]').setAttribute('aria-expanded', String(open)); if (open) menu.querySelector('button')?.focus(); };
   root.addEventListener('click', ev => {
@@ -84,9 +84,12 @@ function visioViewMount(root, opts) {
   root.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !menu.hidden) { ev.stopPropagation(); setMenu(false); } });
 
   const tick = () => { if (last) q('.vcall__clock').textContent = visioClock(last); };
+  // Taille de la vidéo de l'autre connue (ou changée : caméra retournée) : cadrage revu
+  remoteV.addEventListener('resize', () => { if (last) api.update(last); });
+  remoteV.addEventListener('loadedmetadata', () => { if (last) api.update(last); });
   clockTimer = setInterval(tick, 1000);
 
-  return {
+  const api = {
     // Appel ouvert par visioCallOpen (boutons branchés dessus)
     attach(c) { call = c; },
     update(st) {
@@ -97,9 +100,16 @@ function visioViewMount(root, opts) {
         if (rs && remoteV.srcObject !== rs) remoteV.srcObject = rs;
       }
       root.dataset.phase = st.phase;
+      // Vidéo en portrait (téléphone) sur un écran en paysage (ordinateur) : entière, sur fond noir, comme FaceTime sur
+      // Mac ; sur un téléphone, toujours plein écran
+      const rv = remoteV.videoWidth && remoteV.videoHeight ? remoteV.videoWidth / remoteV.videoHeight : 0;
+      root.classList.toggle('vcall--fit', !!rv && rv < 1 && root.clientWidth > root.clientHeight);
       root.classList.toggle('vcall--front', st.facing !== 'environment');
       root.classList.toggle('vcall--nocam', !st.cam);
-      const text = visioVeilText(st, name);
+      const text = visioVeilText(st, name, opts.asCoach);
+      // Avertissements une fois chacun : 80 minutes passées, plafond mensuel du relais atteint pendant l'appel
+      if (st.limitSoon && !warned.limit) { warned.limit = true; api.note('Plus que 10 minutes : un appel dure 90 minutes au plus.', 15000); }
+      if (st.turnLast && !warned.turn) { warned.turn = true; api.note('Limite mensuelle des appels vidéo atteinte : l\'appel peut se couper d\'ici 20 minutes.', 15000); }
       veil.textContent = text;
       veil.hidden = !text;
       root.classList.toggle('vcall--veiled', !!text && st.phase !== 'live');
@@ -115,11 +125,11 @@ function visioViewMount(root, opts) {
       tick();
     },
     // Petit message au-dessus des boutons, effacé au bout de 6 s (« Ta caméra a repris »)
-    note(text) {
+    note(text, ms = 6000) {
       const n = q('.vcall__note');
       n.textContent = text; n.hidden = !text;
       clearTimeout(noteTimer);
-      if (text) noteTimer = setTimeout(() => { n.hidden = true; }, 6000);
+      if (text) noteTimer = setTimeout(() => { n.hidden = true; }, ms);
     },
     destroy() {
       clearInterval(clockTimer); clearTimeout(noteTimer);
@@ -127,6 +137,7 @@ function visioViewMount(root, opts) {
       root.remove();
     },
   };
+  return api;
 }
 
 // Appel qui sonne : nom, « t'appelle en vidéo », Refuser / Répondre. Renvoie { destroy() }.
@@ -137,6 +148,7 @@ function visioRingMount(root, { name, onAccept, onDecline }) {
   root.setAttribute('aria-labelledby', 'vring-title');
   root.innerHTML = `
     <div class="vring__who">
+      <span class="vring__avatar" aria-hidden="true">${esc([...String(name || '?')][0].toUpperCase())}</span>
       <span class="vring__title" id="vring-title">${esc(name)}</span>
       <span class="vring__sub">t'appelle en vidéo</span>
     </div>

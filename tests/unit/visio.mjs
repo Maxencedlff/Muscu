@@ -408,4 +408,69 @@ export default function ({ test, run, assert, sameJSON }) {
     assert.ok(tc.list.some(t => t.ms === 15 * 60_000), 'renouvellement suivant armé');
     assert.equal(coach.state().phase, 'live');
   });
+
+  test('visio (plafond zéro frais) : refusé au lancement → « indisponibles jusqu\'au 1er du mois » ; au plafond pendant l\'appel : continue, prévenu', async () => {
+    const h = run(`${harness}`);
+    const quota = async () => { const e = new Error('x'); e.kind = 'quota'; throw e; };
+    const refused = run('visioCallOpen')({ callId: ID, asCoach: false, transport: h.transport([]), fetchIce: quota, media: h.media(), makePc: c => new h.FakePc(c), timers: h.timers() });
+    await refused.ready;
+    assert.equal(refused.state().reason, 'quota');
+    assert.match(run(`visioEndText('quota', false)`), /^Les appels vidéo sont indisponibles jusqu'au 1er du mois\. Écris à ton coach en attendant\.$/);
+    assert.match(run(`visioEndText('quota', true)`), /jusqu'au 1er du mois \(limite mensuelle atteinte\)\. Écris à ton élève/);
+    assert.equal(run(`visioErrorText('quota', true)`), run(`visioEndText('quota', true)`));
+    // En cours d'appel : dernier renouvellement (last) → l'appel continue, l'écran le dit, plus aucun renouvellement
+    let n = 0;
+    const ice = async () => ({ iceServers: [{ urls: ['turn:turn.cloudflare.com:3478'], username: 'u', credential: 'c' }], policy: 'all', last: ++n > 2 });
+    const tc = h.timers();
+    const student = run('visioCallOpen')({ callId: ID, asCoach: false, transport: h.transport([]), fetchIce: ice, media: h.media(), makePc: c => new h.FakePc(c), timers: h.timers() });
+    await student.ready;
+    const coach = run('visioCallOpen')({ callId: ID, asCoach: true, transport: h.transport([]), fetchIce: ice, media: h.media(), makePc: c => new h.FakePc(c), timers: tc });
+    await coach.ready;
+    await h.settle();
+    h.pcs[0].getConfiguration = () => ({}); h.pcs[0].setConfiguration = () => {};
+    tc.fire(15 * 60_000);
+    await h.settle();
+    assert.equal(coach.state().phase, 'live');
+    assert.equal(coach.state().turnLast, true);
+    assert.ok(!tc.list.some(t => t.ms === 15 * 60_000), 'plus de renouvellement après le dernier');
+  });
+
+  test('visio : 90 minutes au plus par appel, avertissement à 80', async () => {
+    const h = run(`${harness}`);
+    const tc = h.timers();
+    const student = run('visioCallOpen')({ callId: ID, asCoach: false, transport: h.transport([]), fetchIce: async () => null, media: h.media(), makePc: c => new h.FakePc(c), timers: h.timers() });
+    await student.ready;
+    const coach = run('visioCallOpen')({ callId: ID, asCoach: true, transport: h.transport([]), fetchIce: async () => null, media: h.media(), makePc: c => new h.FakePc(c), timers: tc });
+    await coach.ready;
+    await h.settle();
+    const delays = tc.list.map(t => t.ms);
+    assert.ok(delays.some(d => d > 79 * 60_000 && d <= 80 * 60_000) && delays.some(d => d > 89 * 60_000 && d <= 90 * 60_000), delays.join(','));
+    tc.list.filter(t => t.ms <= 80 * 60_000 && t.ms > 79 * 60_000).forEach(t => t.f());
+    assert.equal(coach.state().limitSoon, true);
+    tc.list.filter(t => t.ms > 89 * 60_000).forEach(t => t.f());
+    assert.equal(coach.state().reason, 'limit');
+    assert.equal(run(`visioEndText('limit')`), 'Durée maximale atteinte : 90 minutes');
+    assert.equal(run(`visioSlotProblem(${Date.now()} + 3600000, 120, [], ${Date.now()})`), 'duration', 'visio planifiée : 90 min au plus');
+  });
+
+  test('visio-turn (plafond) : seuil réglable borné aux 1000 Go gratuits, usage de l\'analytique de Cloudflare, cache par configuration', async () => {
+    const m = await import('../../supabase/functions/visio-turn/visio-policy.js');
+    const env = o => k => o[k];
+    assert.equal(m.capGb(env({})), 700);
+    assert.equal(m.capGb(env({ VISIO_TURN_CAP_GB: '650' })), 650);
+    assert.equal(m.capGb(env({ VISIO_TURN_CAP_GB: '1500' })), 700, 'jamais au-delà du gratuit');
+    assert.equal(m.analyticsConfig(env({ CLOUDFLARE_ANALYTICS_TOKEN: 'faux-'.repeat(5) })), null, 'sans compte');
+    assert.equal(m.parseTurnUsage({ data: { viewer: { accounts: [{ callsTurnUsageAdaptiveGroups: [{ sum: { egressBytes: 2_500_000_000 } }] }] } } }), 2.5);
+    assert.equal(m.parseTurnUsage({ errors: [{ message: 'non' }] }), null);
+    assert.equal(m.parseTurnUsage({ data: {} }), null);
+    assert.equal(m.monthStartIso(Date.parse('2026-12-17T08:00:00Z')), '2026-12-01T00:00:00.000Z');
+    const c = m.makeUsageCache(1000);
+    c.set('a', 3, 0);
+    assert.equal(c.get('a', 500), 3);
+    assert.equal(c.get('b', 500), undefined, 'autre configuration');
+    assert.equal(c.get('a', 1500), undefined, 'périmé');
+    // 700 Go au pire (deux flux de 1,25 Mbit/s) ≈ 622 heures d'appel relayé par mois
+    const hours = 700e9 / (2 * 1.25e6 / 8 * 3600);
+    assert.ok(hours > 620 && hours < 625, String(hours));
+  });
 }

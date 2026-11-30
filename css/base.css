@@ -69,7 +69,8 @@
      boutons pleins sans verre ni flou ; raccrocher en rouge, répondre en vert, assombris pour une icône blanche à 4,5:1 */
   --visio-bg: #000000; --visio-fg: #FFFFFF; --visio-fg2: rgba(235,235,245,.72); --visio-btn: #3A3A3C;
   --visio-btn-on: #FFFFFF; --visio-on-btn-on: #000000; --visio-end: #D70015; --visio-yes: #1E7B34; --visio-dot: #FF453A;
-  --visio-scrim: rgba(0,0,0,.6); --visio-self-edge: rgba(255,255,255,.35);
+  --visio-scrim: rgba(0,0,0,.62); --visio-self-edge: rgba(255,255,255,.35);
+  --visio-btn-hover: #48484A; --visio-sep: rgba(84,84,88,.65);
 
   /* Typographie (1 rem = 17 px) */
   --font: -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif;

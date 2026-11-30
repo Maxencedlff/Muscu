@@ -18,8 +18,17 @@ function visioOther(key) { return visioPerson(key)?.user_id || null; }
 // Identifiants TURN de cet appel (fonction Edge visio-turn) ; lève { kind: 'not_found' } si l'appel n'est plus joignable
 async function visioFetchIce(callId) {
   const { data, error } = await sb.functions.invoke('visio-turn', { body: { call_id: callId } });
-  if (error) { const e = new Error('visio-turn'); e.kind = error.context?.status === 404 ? 'not_found' : 'server'; throw e; }
+  if (error) { const e = new Error('visio-turn'); e.kind = await visioTurnErrorKind(error); throw e; }
   return data;
+}
+// Refus de visio-turn : not_found (404), call_limit (403), quota (503 { error: 'quota' } : plafond du mois), sinon server
+async function visioTurnErrorKind(error) {
+  const status = error?.context?.status;
+  if (status === 404) return 'not_found';
+  if (status === 403) return 'call_limit';
+  let body = null;
+  try { body = await error.context.json(); } catch { /* corps illisible */ }
+  return body?.error === 'quota' ? 'quota' : 'server';
 }
 
 // ── Cellule de Mon coach et de la fiche d'un élève ──────────
@@ -59,7 +68,7 @@ function visioOpen(row, { instant }) {
   const el = visioLayer('visio-call');
   const live = visioLive = { id: row.id, key, other, name, el, call: null, view: null };
   holdSounds(true);   // aucun bip de l'app pendant l'appel (session audio d'iOS : le micro resterait coupé)
-  live.view = visioViewMount(el, { name, canFlip: !!Native.isNative, canBlock: true,
+  live.view = visioViewMount(el, { name, asCoach: row.asCoach, canFlip: !!Native.isNative, canBlock: true,
     onHangup: () => visioHangupFlow(), onReport: () => visioReportFlow(), onBlock: () => visioBlockFlow() });
   live.call = visioCallOpen({ callId: row.id, asCoach: row.asCoach, instant, transport: visioRealtimeTransport(sb), fetchIce: visioFetchIce,
     onChange: st => { live.view.update(st); if (st.phase === 'ended') visioClosing(live, st); } });
@@ -109,6 +118,12 @@ async function visioBlockFlow() {
   coachRefresh();
 }
 
+// Refus du serveur : le plafond du mois (texte long, et la solution : écrire) dans une alerte, le reste en toast
+function visioRefusal(kind, asCoach) {
+  if (kind === 'quota') { dialog({ title: 'Appels vidéo indisponibles', message: visioErrorText('quota', asCoach), actions: [{ label: 'OK', style: 'preferred' }] }); return; }
+  showToast(visioErrorText(kind), { error: true });
+}
+
 // Lancer un appel immédiat
 let visioStarting = false;   // double toucher : un seul appel
 async function visioStartFlow(key) {
@@ -116,7 +131,7 @@ async function visioStartFlow(key) {
   visioStarting = true;
   let r;
   try { r = await visioStart(key); } finally { visioStarting = false; }
-  if (!r.ok || !r.call) { showToast(visioErrorText(r.kind), { error: true }); return; }
+  if (!r.ok || !r.call) { visioRefusal(r.kind, key !== CHAT_COACH); return; }
   visioRingSend(sb, r.call.with, { t: 'ring', call: r.call.id });
   visioOpen(r.call, { instant: true });
 }

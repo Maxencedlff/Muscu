@@ -38,8 +38,8 @@ do $$ begin
   if has_function_privilege('anon', 'public.visio_call(uuid)', 'execute') or has_function_privilege('anon', 'public.visio_list()', 'execute') then
     raise 'anon peut appeler les RPC de la visio'; end if;
   if not has_function_privilege('authenticated', 'public.visio_call(uuid)', 'execute') then raise 'authenticated sans visio_call'; end if;
-  if has_function_privilege('authenticated', 'public.visio_turn_grant(uuid, uuid)', 'execute')
-     or not has_function_privilege('service_role', 'public.visio_turn_grant(uuid, uuid)', 'execute') then
+  if has_function_privilege('authenticated', 'public.visio_turn_grant(uuid, uuid, numeric, numeric)', 'execute')
+     or not has_function_privilege('service_role', 'public.visio_turn_grant(uuid, uuid, numeric, numeric)', 'execute') then
     raise 'visio_turn_grant : service_role seulement'; end if;
   if has_function_privilege('authenticated', 'private.visio_joinable(public.visio_calls)', 'execute')
      or has_function_privilege('authenticated', 'private.visio_pair(uuid, uuid)', 'execute') then
@@ -264,12 +264,90 @@ begin
   perform pg_temp.vlogin('s');
   id := (public.visio_call(null) ->> 'id')::uuid;
   set local role service_role;
-  if not public.visio_turn_grant(pg_temp.vu('s'), id) or not public.visio_turn_grant(pg_temp.vu('k'), id) then raise 'TURN refusé aux participants'; end if;
+  if (public.visio_turn_grant(pg_temp.vu('s'), id) ->> 'source') <> 'estimate' or public.visio_turn_grant(pg_temp.vu('k'), id) ? 'quota' then raise 'TURN refusé aux participants'; end if;
   if pg_temp.verr(format('select public.visio_turn_grant(%L, %L)', pg_temp.vu('t'), id)) <> 'not_found' then raise 'TURN pour un tiers'; end if;
   if pg_temp.verr(format('select public.visio_turn_grant(%L, %L)', pg_temp.vu('s'), gen_random_uuid())) <> 'not_found' then raise 'TURN sans appel'; end if;
   -- 30 par heure
   for i in 1..29 loop perform public.visio_turn_grant(pg_temp.vu('s'), id); end loop;
   if pg_temp.verr(format('select public.visio_turn_grant(%L, %L)', pg_temp.vu('s'), id)) <> 'rate_limited' then raise 'limite TURN'; end if;
+end $$;
+
+-- ── Plafond du relais (zéro frais chez Cloudflare) et 90 minutes par appel ──
+reset role;
+delete from private.social_rate where action in ('visio_turn', 'visio_call');
+do $$
+declare id uuid; j jsonb; e numeric;
+begin
+  -- Estimation : un identifiant de 20 min = 1,25 Mbit/s pendant 20 min = 0,1875 Go ; un appel fini l'arrête plus tôt
+  delete from private.visio_turn_grants;
+  insert into private.visio_turn_grants (user_id, call_id, at) values (null, gen_random_uuid(), now() - interval '30 minutes');
+  e := private.visio_relay_estimate_gb();
+  if e <> 0.188 then raise 'estimation d''un identifiant de 20 min : %', e; end if;
+  -- Le mois d'avant ne compte pas
+  insert into private.visio_turn_grants (user_id, call_id, at) values (null, gen_random_uuid(), private.visio_month_start() - interval '1 hour');
+  if private.visio_relay_estimate_gb() <> e then raise 'mois d''avant compté'; end if;
+  -- Renouvelé au bout de 5 min : la première ne compte que 5 min
+  delete from private.visio_turn_grants;
+  id := gen_random_uuid();
+  insert into private.visio_turn_grants (user_id, call_id, at) values (pg_temp.vu('s'), id, now() - interval '30 minutes'), (pg_temp.vu('s'), id, now() - interval '25 minutes');
+  if private.visio_relay_estimate_gb() <> round((300 + 1200) * 1250000 / 8 / 1e9, 3) then raise 'renouvellement : %', private.visio_relay_estimate_gb(); end if;
+  -- Seuil à 1 Go : 6 identifiants de 20 min (1,125 Go) le dépassent
+  delete from private.visio_turn_grants;
+  insert into private.visio_turn_grants (user_id, call_id, at) select null, gen_random_uuid(), now() - interval '25 minutes' from generate_series(1, 6);
+  set local role authenticated;
+  perform pg_temp.vlogin('s');
+  id := (public.visio_call(null) ->> 'id')::uuid;   -- seuil par défaut (700 Go) : appel permis
+  set local role service_role;
+  j := public.visio_turn_grant(pg_temp.vu('s'), id, 1);
+  if not (j ? 'quota') then raise 'nouvel appel servi au-delà du seuil : %', j; end if;
+  if not exists (select 1 from public.error_reports r where r.name = 'VisioQuotaTurn') then raise 'Maxence pas prévenu (error_reports)'; end if;
+  -- Usage réel de Cloudflare prioritaire : 0,1 Go → servi
+  j := public.visio_turn_grant(pg_temp.vu('s'), id, 1, 0.1);
+  if j ? 'quota' or j ->> 'source' <> 'cloudflare' then raise 'usage réel ignoré : %', j; end if;
+  -- Relevé réel récent au-delà du seuil : appel en cours (identifiant déjà donné) → un dernier renouvellement, pas deux
+  j := public.visio_turn_grant(pg_temp.vu('s'), id, 1, 5);
+  if (j ->> 'last')::boolean is not true then raise 'dernier renouvellement refusé : %', j; end if;
+  j := public.visio_turn_grant(pg_temp.vu('s'), id, 1, 5);
+  if not (j ? 'quota') then raise 'deuxième renouvellement au-delà du seuil : %', j; end if;
+  -- Au plafond, aucun nouvel appel (le relevé de 5 Go a moins d'une heure, seuil 1 Go retenu)
+  set local role authenticated;
+  perform pg_temp.vlogin('k');
+  if pg_temp.verr(format('select public.visio_call(%L)', pg_temp.vu('s'))) <> 'quota' then raise 'appel permis au plafond'; end if;
+  -- Entre 80 % et 100 % : servi, Maxence prévenu
+  set local role service_role;
+  j := public.visio_turn_grant(pg_temp.vu('k'), id, 1, 0.85);
+  if j ? 'quota' then raise 'refusé sous le seuil'; end if;
+  if not exists (select 1 from public.error_reports r where r.name = 'VisioQuotaTurnNear') then raise 'alerte des 80 %% absente'; end if;
+end $$;
+update private.visio_turn_usage set cap_gb = 700, real_gb = null, measured_at = null;
+delete from private.visio_turn_grants;
+delete from private.social_rate where action in ('visio_turn', 'visio_call');
+-- 90 minutes : un appel immédiat en cours depuis 91 min est fini ; plus d'identifiant
+do $$
+declare cid uuid;
+begin
+  set local role authenticated;
+  perform pg_temp.vlogin('s');
+  cid := (public.visio_call(null) ->> 'id')::uuid;
+  perform pg_temp.vlogin('k');
+  perform public.visio_answer(cid, true);
+  reset role;
+  update public.visio_calls set answered_at = now() - interval '91 minutes' where visio_calls.id = cid;
+  set local role service_role;
+  if pg_temp.verr(format('select public.visio_turn_grant(%L, %L)', pg_temp.vu('s'), cid)) not in ('not_found', 'call_limit') then raise 'identifiant après 90 min'; end if;
+  set local role authenticated;
+  perform pg_temp.vlogin('s');
+  if exists (select 1 from jsonb_array_elements(public.visio_list() -> 'calls') x where x ->> 'id' = cid::text) then raise 'appel de plus de 90 min encore listé'; end if;
+  -- Visio planifiée : 90 minutes au plus
+  perform pg_temp.vlogin('k');
+  if pg_temp.verr(format('select public.visio_propose(%L, now() + interval ''2 days'', 120)', pg_temp.vu('s'))) <> 'invalid_slot' then raise 'visio de 120 min acceptée'; end if;
+end $$;
+
+-- Un appel qui sonne, pour le bloc suivant
+do $$ begin
+  set local role authenticated;
+  perform pg_temp.vlogin('s');
+  perform public.visio_call(null);
 end $$;
 
 -- ── Rôle retiré, blocage, lien rompu ─────────────────────

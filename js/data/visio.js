@@ -18,7 +18,8 @@
 const VISIO_RING_MS = 45_000;                 // sonnerie d'un appel immédiat (private.visio_state)
 const VISIO_EARLY_MS = 10 * 60_000;           // une visio planifiée se rejoint 10 min avant…
 const VISIO_LATE_MS = 30 * 60_000;            // …jusqu'à 30 min après sa fin prévue
-const VISIO_DURATIONS = [15, 30, 45, 60, 90]; // minutes proposées (le serveur accepte 15 à 120)
+const VISIO_DURATIONS = [15, 30, 45, 60, 90]; // minutes proposées (le serveur accepte 15 à 90)
+const VISIO_MAX_MIN = 90;                     // un appel dure 90 min au plus (call_limit), avertissement à 80
 const VISIO_MIN_AHEAD_MS = 5 * 60_000;        // une visio se propose au moins 5 min à l'avance…
 const VISIO_MAX_AHEAD_MS = 60 * 86400_000;    // …et au plus 60 jours
 const VISIO_NOTIF_BASE = 7200;                // identifiants des rappels locaux (7200 à 7263)
@@ -40,7 +41,7 @@ function cleanVisioCall(r) {
       || !['instant', 'scheduled'].includes(r.kind) || !VISIO_STATES.includes(r.state) || startsAt === null || createdAt === null) return null;
   const d = Number(r.duration_min);
   return { id: r.id, kind: r.kind, state: r.state, with: r.with, asCoach: r.as_coach === true, mine: r.mine === true,
-    startsAt, durationMin: Number.isInteger(d) && d >= 15 && d <= 120 ? d : 30, createdAt, answeredAt: at(r.answered_at) };
+    startsAt, durationMin: Number.isInteger(d) && d >= 15 && d <= VISIO_MAX_MIN ? d : 30, createdAt, answeredAt: at(r.answered_at) };
 }
 function cleanVisioList(raw) {
   const list = Array.isArray(raw?.calls) ? raw.calls : [];
@@ -74,7 +75,7 @@ function visioScheduled(calls, key, now = Date.now()) {
 function visioSlotProblem(startsAt, durationMin, calls = [], now = Date.now()) {
   if (!Number.isFinite(startsAt) || startsAt < now + VISIO_MIN_AHEAD_MS) return 'too_soon';
   if (startsAt > now + VISIO_MAX_AHEAD_MS) return 'too_far';
-  if (!Number.isInteger(durationMin) || durationMin < 15 || durationMin > 120) return 'duration';
+  if (!Number.isInteger(durationMin) || durationMin < 15 || durationMin > VISIO_MAX_MIN) return 'duration';
   const end = startsAt + durationMin * 60_000;
   const clash = calls.some(c => c.kind === 'scheduled' && c.asCoach && ['proposed', 'accepted', 'live'].includes(c.state)
     && c.startsAt < end && startsAt < c.startsAt + c.durationMin * 60_000);
@@ -116,10 +117,11 @@ function visioStateText(call, now = Date.now()) {
 // connecting (négociation WebRTC) → live (image et son) ⇄ reconnecting (réseau perdu) → ended (fin, avec reason).
 // reason : hangup (moi), remote (l'autre a raccroché), denied (caméra ou micro refusés), nomedia (aucune caméra ni
 // micro), failed (connexion impossible ou perdue), no-answer (personne en 45 s), declined, gone (appel plus
-// joignable : lien rompu, blocage), signal (canal injoignable).
+// joignable : lien rompu, blocage), signal (canal injoignable), quota (plafond mensuel du relais : zéro frais), limit
+// (90 minutes atteintes). limitSoon : plus que 10 minutes ; turnLast : plafond atteint pendant l'appel.
 function visioInitial(now = Date.now()) {
   return { phase: 'media', reason: null, mic: true, cam: true, hasCam: true, remoteMic: true, remoteCam: true, remoteAway: false,
-    selfAway: false, startedAt: null, openedAt: now, peer: false };
+    selfAway: false, startedAt: null, openedAt: now, peer: false, limitSoon: false, turnLast: false };
 }
 function visioReduce(s, e) {
   if (!s || s.phase === 'ended') return s;
@@ -139,6 +141,10 @@ function visioReduce(s, e) {
     case 'hangup': return end('hangup');
     case 'gone': return end('gone');
     case 'signal-error': return end('signal');
+    case 'quota': return end('quota');
+    case 'limit': return end('limit');
+    case 'limit-soon': return { ...s, limitSoon: true };
+    case 'turn-last': return { ...s, turnLast: true };
     case 'mic': return { ...s, mic: !!e.on };
     case 'cam': return { ...s, cam: !!e.on && s.hasCam };
     case 'remote-media': return { ...s, remoteMic: e.mic !== false, remoteCam: e.cam !== false, remoteAway: e.away === true };
@@ -156,9 +162,15 @@ function visioClock(s, now = Date.now()) {
 const VISIO_END_TEXT = {
   hangup: 'Appel terminé', remote: 'Appel terminé', declined: 'Appel refusé', 'no-answer': 'Pas de réponse',
   denied: 'Caméra ou micro refusés', nomedia: 'Aucune caméra ni aucun micro trouvés', failed: 'Connexion perdue',
-  gone: 'Appel impossible', signal: 'Connexion impossible',
+  gone: 'Appel impossible', signal: 'Connexion impossible', limit: 'Durée maximale atteinte : 90 minutes',
 };
-function visioEndText(reason) { return VISIO_END_TEXT[reason] || VISIO_END_TEXT.failed; }
+// Plafond mensuel du relais (zéro frais chez Cloudflare) : même texte au lancement et en fin d'appel
+const VISIO_QUOTA_TEXT = {
+  student: () => `Les appels vidéo sont indisponibles jusqu'au 1er du mois. Écris à ${myCoachWord('ton')} en attendant.`,
+  coach: () => 'Les appels vidéo sont indisponibles jusqu\'au 1er du mois (limite mensuelle atteinte). Écris à ton élève en attendant.',
+};
+function visioQuotaText(asCoach) { return VISIO_QUOTA_TEXT[asCoach ? 'coach' : 'student'](); }
+function visioEndText(reason, asCoach = false) { return reason === 'quota' ? visioQuotaText(asCoach) : VISIO_END_TEXT[reason] || VISIO_END_TEXT.failed; }
 const VISIO_ERROR_TEXT = {
   offline: 'Pas d\'Internet : réessaie avec du réseau.',
   rate_limited: 'Trop d\'appels d\'un coup. Réessaie dans une heure.',
@@ -167,9 +179,13 @@ const VISIO_ERROR_TEXT = {
   overlap: 'Tu as déjà une visio prévue sur ce créneau.',
   too_many: 'Déjà 10 visios prévues avec cette personne.',
   missing: 'La visio n\'est pas encore disponible.',
+  call_limit: 'Un appel dure 90 minutes au plus.',
   server: 'La visio ne répond pas. Réessaie dans un instant.',
 };
-function visioErrorText(kind) { return VISIO_ERROR_TEXT[kind] || VISIO_ERROR_TEXT.server; }
+function visioErrorText(kind, asCoach = false) {
+  if (kind === 'quota') return visioQuotaText(asCoach);
+  return VISIO_ERROR_TEXT[kind] || VISIO_ERROR_TEXT.server;
+}
 
 // ── Appels au serveur ───────────────────────────────────────
 

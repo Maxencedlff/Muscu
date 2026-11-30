@@ -17,7 +17,7 @@ const CF_REPLY = { iceServers: [
   { urls: ['turn:turn.cloudflare.com:3478?transport=udp', 'turn:turn.cloudflare.com:53?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp', 'turn:evil.example.com:3478'],
     username: 'faux-utilisateur', credential: 'faux-mot-de-passe' },
 ] };
-const grantOk = { 'POST /rest/v1/rpc/visio_turn_grant': () => jsonResponse(true) };
+const grantOk = { 'POST /rest/v1/rpc/visio_turn_grant': () => jsonResponse({ used_gb: 1.5, cap_gb: 700, source: 'estimate', last: false }) };
 const post = (body: unknown, auth = true) => request('POST', { body, headers: auth ? { Authorization: `Bearer ${JWT}` } : {} });
 
 Deno.test('visio-turn : participant d\'un appel joignable → serveurs de Cloudflare nettoyés, jeton jamais renvoyé', async () => {
@@ -34,7 +34,7 @@ Deno.test('visio-turn : participant d\'un appel joignable → serveurs de Cloudf
   const order = calls.map((c) => `${c.method} ${c.path}`);
   const g = order.indexOf('POST /rest/v1/rpc/visio_turn_grant'), cf = order.indexOf(CF);
   assert.ok(g >= 0 && cf > g, order.join(' | '));
-  assert.deepEqual(JSON.parse(calls[g].body), { p_user: USER_ID, p_call: CALL });
+  assert.deepEqual(JSON.parse(calls[g].body), { p_user: USER_ID, p_call: CALL, p_cap_gb: 700, p_real_gb: null }, 'seuil par défaut, pas d\'analytique : estimation');
   assert.equal(calls[cf].auth, `Bearer ${TOKEN}`);
   assert.deepEqual(JSON.parse(calls[cf].body), { ttl: 1200 });
 });
@@ -46,6 +46,8 @@ Deno.test('visio-turn : sans jeton, mauvais corps, appel refusé ou trop de dema
     [post('{pas du json'), grantOk, 400],
     [post({ call_id: CALL }), { 'POST /rest/v1/rpc/visio_turn_grant': () => jsonResponse({ code: 'P0001', message: 'not_found' }, 400) }, 404],
     [post({ call_id: CALL }), { 'POST /rest/v1/rpc/visio_turn_grant': () => jsonResponse({ code: 'P0001', message: 'rate_limited' }, 400) }, 429],
+    [post({ call_id: CALL }), { 'POST /rest/v1/rpc/visio_turn_grant': () => jsonResponse({ code: 'P0001', message: 'call_limit' }, 400) }, 403],
+    [post({ call_id: CALL }), { 'POST /rest/v1/rpc/visio_turn_grant': () => jsonResponse({ quota: true, used_gb: 701, cap_gb: 700 }) }, 503],
   ];
   for (const [req, routes, status] of cases) {
     const { res, calls } = await call(handler, req, { env, users, routes: { ...routes, [CF]: () => jsonResponse(CF_REPLY, 201) } });
@@ -68,4 +70,44 @@ Deno.test('visio-turn : clé absente → 503 ; Cloudflare en panne ou réponse i
 Deno.test('visio-turn : VISIO_RELAY_ONLY=1 → policy relay (aucune adresse IP échangée entre les deux)', async () => {
   const { body } = await call(handler, post({ call_id: CALL }), { env: { ...env, VISIO_RELAY_ONLY: '1' }, users, routes: { ...grantOk, [CF]: () => jsonResponse(CF_REPLY, 201) } });
   assert.equal((body as { policy: string }).policy, 'relay');
+});
+
+Deno.test('visio-turn : plafond zéro frais : seuil réglable, usage réel de Cloudflare (analytique) prioritaire et en cache 5 min', async () => {
+  const ACCOUNT = '0123456789abcdef0123456789abcdef';            // faux compte
+  const aenv = { ...env, VISIO_TURN_CAP_GB: '650', CLOUDFLARE_ANALYTICS_TOKEN: 'faux-'.repeat(5), CLOUDFLARE_ACCOUNT_ID: ACCOUNT };
+  const GQL = 'POST https://api.cloudflare.com/client/v4/graphql';
+  let gql = 0;
+  const routes = { ...grantOk, [CF]: () => jsonResponse(CF_REPLY, 201),
+    [GQL]: () => { gql++; return jsonResponse({ data: { viewer: { accounts: [{ callsTurnUsageAdaptiveGroups: [{ sum: { egressBytes: 123_456_789_000 } }] }] } } }); } };
+  const first = await call(handler, post({ call_id: CALL }), { env: aenv, users, routes });
+  assert.equal(first.res.status, 200);
+  const q = first.calls.find((c) => c.path === 'https://api.cloudflare.com/client/v4/graphql')!;
+  assert.equal(q.auth, `Bearer ${'faux-'.repeat(5)}`);
+  const vars = JSON.parse(q.body).variables;
+  assert.equal(vars.a, ACCOUNT);
+  assert.equal(vars.k, KEY_ID, 'usage de NOTRE clé TURN');
+  assert.match(vars.s, /^\d{4}-\d{2}-01T00:00:00\.000Z$/, 'depuis le 1er du mois UTC');
+  const g = first.calls.find((c) => c.path === '/rest/v1/rpc/visio_turn_grant')!;
+  assert.deepEqual(JSON.parse(g.body), { p_user: USER_ID, p_call: CALL, p_cap_gb: 650, p_real_gb: 123.457 });
+  await call(handler, post({ call_id: CALL }), { env: aenv, users, routes });
+  assert.equal(gql, 1, 'second appel servi par le cache');
+  // Seuil hors bornes : 700 par défaut ; jamais au-delà des 1000 Go gratuits
+  for (const bad of ['2000', 'abc', '0']) {
+    const r = await call(handler, post({ call_id: CALL }), { env: { ...env, VISIO_TURN_CAP_GB: bad }, users, routes });
+    assert.equal(JSON.parse(r.calls.find((c) => c.path === '/rest/v1/rpc/visio_turn_grant')!.body).p_cap_gb, 700, bad);
+  }
+});
+
+Deno.test('visio-turn : analytique en erreur (droit manquant) → estimation du serveur, appel servi', async () => {
+  const aenv = { ...env, CLOUDFLARE_ANALYTICS_TOKEN: 'faux-'.repeat(5), CLOUDFLARE_ACCOUNT_ID: 'fedcba9876543210fedcba9876543210' };
+  const { res, calls } = await call(handler, post({ call_id: CALL }), { env: aenv, users, routes: { ...grantOk, [CF]: () => jsonResponse(CF_REPLY, 201),
+    'POST https://api.cloudflare.com/client/v4/graphql': () => jsonResponse({ data: null, errors: [{ message: 'not authorized' }] }) } });
+  assert.equal(res.status, 200);
+  assert.equal(JSON.parse(calls.find((c) => c.path === '/rest/v1/rpc/visio_turn_grant')!.body).p_real_gb, null);
+});
+
+Deno.test('visio-turn : dernier renouvellement au plafond signalé au client (last)', async () => {
+  const { body } = await call(handler, post({ call_id: CALL }), { env, users, routes: { [CF]: () => jsonResponse(CF_REPLY, 201),
+    'POST /rest/v1/rpc/visio_turn_grant': () => jsonResponse({ used_gb: 702, cap_gb: 700, source: 'estimate', last: true }) } });
+  assert.equal((body as { last: boolean }).last, true);
 });

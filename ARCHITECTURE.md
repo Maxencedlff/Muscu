@@ -747,7 +747,8 @@ iPhone. Détails : IOS.md et docs/ANDROID.md ; cohérence vérifiée par `tests/
   état ; clé étrangère vers `coach_links` on delete cascade), RPC `visio_*` (coach encore coach, élève lié, aucun
   blocage), politiques `visio_listen` et `visio_send` sur `realtime.messages` (schéma `visio_rls` : canaux privés
   `visio:<appel>` et `visio-u:<compte>`, broadcast seulement). `visio-turn` : identifiants TURN de 4 h de Cloudflare
-  Realtime après `public.visio_turn_grant` (service_role), secrets `CLOUDFLARE_TURN_KEY_ID` et
+  Realtime après `public.visio_turn_grant` (service_role ; plafond du mois à 700 Go estimés, zéro frais : docs/VISIO.md,
+  section 14), secrets `CLOUDFLARE_TURN_KEY_ID` et
   `CLOUDFLARE_TURN_API_TOKEN`, règles pures dans `visio-policy.js` (`tests/unit/visio.mjs`, `tests/deno/visio_turn.test.ts`).
 - Réglages d'authentification (SMTP Resend, modèles du code, Google, liaison manuelle, limites, e-mails
   de sécurité : moyen relié ou retiré, adresse changée) : `scripts/supabase-auth-config.py`, lecture
