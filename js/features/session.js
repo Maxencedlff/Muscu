@@ -1056,7 +1056,10 @@ function validateSet(ei, si, opts = {}) {
   // Drop set, rest-pause, cluster (js/data/intensif.js) : la sous-série suit, sans repos ou après sa courte
   // pause ; dans un superset, l'exercice suivant du tour vient après elle (validateSub)
   const techPause = techPauseAfter(s);
-  const chain   = techPause === null && !allDone && group && !sameAgain ? ssChainAfter(xs, group, ei) : null;
+  // Sauf quand il était seul à son tour la fois d'avant (tour où l'autre n'a pas de série, js/data/supersets.js) : c'est
+  // le tour suivant qui commence, il enchaîne
+  const alone   = group && sameAgain && prevLastDone?.ei === ei && ssAloneInRound(xs, group, ei, prevLastDone.si);
+  const chain   = techPause === null && !allDone && group && (!sameAgain || alone) ? ssChainAfter(xs, group, ei, si) : null;
   if (allDone && techPause === null) { stopRest(); closeSessSheets(); }
   else if (chain) stopRest();
   else if (techPause !== null) { if (techPause) openRest(techPause, false, opts.restFrom); else stopRest(); }
@@ -1399,14 +1402,18 @@ registerActions({
     persistSession();   // aussi quand l'action est appelée sans clic (registre : handleAction)
     render();
   },
-  // Superset : un tour de plus = une série de plus pour chaque exercice du groupe
+  // Superset : un tour de plus = une série de plus pour chaque exercice du groupe, toutes dans ce nouveau tour, à la fin
+  // (ssRound, js/data/supersets.js) : A1 puis A2, repos après le tour, même quand un exercice avait une série de moins
   'add-round': (e, el) => {
-    const g = activeSession && ssGroupOf(activeSession.exercises, parseInt(el.dataset.ei));
+    const xs = activeSession?.exercises;
+    const g = xs && ssGroupOf(xs, parseInt(el.dataset.ei));
     if (!g) return;
-    g.map(ei => activeSession.exercises[ei]).forEach(ex => {
+    const round = ssRoundCount(xs, g) + 1;
+    g.map(ei => xs[ei]).forEach(ex => {
       if (ex.sets.length >= 20) return;
       const byside = exBySide(ex);
       pushPlannedSet(ex);
+      ex.sets.at(-1).ssRound = round;
       if (byside) addSide2(ex.sets.at(-1));
     });
     openDone.add(activeSession.exercises[g[0]]);

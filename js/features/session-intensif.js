@@ -234,7 +234,7 @@ function restAfterStep(ei, s, follows) {
   const xs = activeSession.exercises, nx = setNextStep(s);
   const allDone = xs.every(e => e.sets.every(st => st.done));
   const group = ssGroupOf(xs, ei);
-  const chain = follows && !nx && !allDone && group ? ssChainAfter(xs, group, ei) : null;
+  const chain = follows && !nx && !allDone && group ? ssChainAfter(xs, group, ei, xs[ei].sets.indexOf(s)) : null;
   if (follows) {
     const pause = nx && nx.k >= 0 ? TECHS[setTech(s)].pause : 0;
     if (nx) { if (pause) openRest(pause, false); else stopRest(); }

@@ -47,33 +47,74 @@ function ssTags(xs) {
 // « Superset », « Tri-set », « Circuit »
 function ssKind(n) { return n >= 4 ? 'Circuit' : n === 3 ? 'Tri-set' : 'Superset'; }
 
-// Tours d'un groupe : [[{ei, si}, …], …] ; un exercice qui a moins de séries manque aux derniers tours
+// Tour de chaque série d'un membre (0 = 1er tour). Par défaut la série i est au tour i ; une série ajoutée par « + Tour »
+// porte son tour (`ssRound`, 1 = 1er tour) : un exercice qui avait une série de moins y saute le tour qui lui manquait
+// au lieu de remonter d'un cran (retour de Maxence du 30/11 : sa série ajoutée passait seule après le superset).
+const SS_ROUND_MAX = 99;
+const ssRoundOf = s => (Number.isInteger(s?.ssRound) && s.ssRound >= 1 && s.ssRound <= SS_ROUND_MAX ? s.ssRound - 1 : -1);
+function ssPositions(ex) {
+  let p = -1;
+  return ex.sets.map(s => (p = Math.max(p + 1, ssRoundOf(s))));
+}
+
+// Tours d'un groupe : [[{ei, si}, …], …] ; un exercice qui a moins de séries manque aux tours où il n'a rien
 function ssRounds(xs, members) {
-  const n = Math.max(0, ...members.map(ei => xs[ei].sets.length));
-  return Array.from({ length: n }, (_, si) => members.filter(ei => xs[ei].sets[si]).map(ei => ({ ei, si })));
+  const pos = new Map(members.map(ei => [ei, ssPositions(xs[ei])]));
+  const n = Math.max(0, ...members.map(ei => (pos.get(ei).at(-1) ?? -1) + 1));
+  return Array.from({ length: n }, (_, t) => members.flatMap(ei => {
+    const si = pos.get(ei).indexOf(t);
+    return si >= 0 ? [{ ei, si }] : [];
+  })).filter(r => r.length);
+}
+// Nombre de tours du groupe (le prochain « + Tour » sera le suivant)
+function ssRoundCount(xs, members) {
+  return Math.max(0, ...members.map(ei => (ssPositions(xs[ei]).at(-1) ?? -1) + 1));
 }
 
 const ssTodo = (xs, ei) => { const si = xs[ei].sets.findIndex(s => !s.done); return si >= 0 ? { ei, si } : null; };
 const ssDone = (xs, ei) => xs[ei].sets.filter(s => s.done).length;
+// Tours sautés avant la prochaine série de ei (0 sans « + Tour » sur un exercice qui avait une série de moins)
+const ssGapBefore = (xs, c) => ssPositions(xs[c.ei])[c.si] - c.si;
 
-// Exercice qui suit ei dans le groupe et a encore une série à faire (null : fin du tour, repos)
-function ssChainAfter(xs, members, ei) {
-  for (const k of members.slice(members.indexOf(ei) + 1)) { const c = ssTodo(xs, k); if (c) return c; }
+// Exercice qui suit ei dans le groupe et a encore une série à faire dans ce tour (null : fin du tour, repos).
+// si : la série de ei qui vient d'être faite (par défaut sa dernière validée). Un exercice qui n'a rien à ce tour et
+// dont la prochaine série est à un tour plus loin attend son tour (sinon, comme avant : il enchaîne, même en retard).
+function ssChainAfter(xs, members, ei, si = null) {
+  const done = Number.isInteger(si) && si >= 0 ? si : xs[ei].sets.findLastIndex(s => s.done);
+  const r = done >= 0 ? ssPositions(xs[ei])[done] : -1;
+  for (const k of members.slice(members.indexOf(ei) + 1)) {
+    const c = ssTodo(xs, k);
+    if (!c) continue;
+    const pos = ssPositions(xs[k]);
+    if (pos[c.si] <= r || pos.includes(r)) return c;
+  }
   return null;
+}
+
+// La série si de ei est-elle seule à son tour (aucun autre exercice du groupe n'a de série à ce tour) ?
+function ssAloneInRound(xs, members, ei, si) {
+  const r = ssPositions(xs[ei])[si];
+  return r !== undefined && members.every(k => k === ei || !ssPositions(xs[k]).includes(r));
 }
 
 // Prochaine série à faire du groupe (null si tout est fait). Après l'exercice last : le suivant du
 // groupe, sinon on repart au début (nouveau tour). Sans last : le moins avancé, le premier à égalité.
+// Un exercice dont la prochaine série est un tour plus loin (tour sauté, ssRound) passe après ceux du tour d'avant.
 function ssNextSet(xs, members, last = null) {
+  const todos = members.map(k => ssTodo(xs, k)).filter(Boolean);
+  const at = c => ssPositions(xs[c.ei])[c.si];
+  const waits = c => ssGapBefore(xs, c) > 0 && todos.some(o => at(o) < at(c));
   if (members.includes(last)) {
     const c = ssChainAfter(xs, members, last);
     if (c) return c;
-    for (const k of members) { const t = ssTodo(xs, k); if (t) return t; }
-    return null;
+    return todos.find(t => !waits(t)) ?? null;
   }
   let best = null;
-  members.forEach(k => { if (ssTodo(xs, k) && (best === null || ssDone(xs, k) < ssDone(xs, best))) best = k; });
-  return best === null ? null : ssTodo(xs, best);
+  todos.forEach(t => {
+    const key = ssDone(xs, t.ei) + ssGapBefore(xs, t);
+    if (best === null || key < best.key) best = { t, key };
+  });
+  return best?.t ?? null;
 }
 
 // Réunit les exercices de chaque groupe à la place du premier d'entre eux (un exercice glissé au milieu

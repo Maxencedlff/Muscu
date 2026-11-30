@@ -56,6 +56,52 @@ export default function ({ test, run, reset, sameJSON, assert }) {
     sameJSON(run('ssNextSet(xs, [0, 1], 1)'), { ei: 0, si: 0 });
   });
 
+  test('supersets : tour ajouté (« + Tour ») à la fin, même quand un exercice a une série de moins', () => {
+    reset();
+    // Retour de Maxence du 30/11 : A 4 séries, B 3 ; « + Tour » donnait A5 seule après le superset (B4 au 4e tour)
+    const tourOf = () => run(`JSON.stringify(ssRounds(xs, [0, 1]).map(r => r.map(x => x.ei + ':' + x.si).join(' ')))`);
+    run(`globalThis.xs = ${list([['A', 4, 'g', 1], ['B', 3, 'g', 1]])}`);
+    assert.equal(run('ssRoundCount(xs, [0, 1])'), 4);
+    run('xs.forEach(e => e.sets.push({ done: false, ssRound: 5 }))');
+    sameJSON(JSON.parse(tourOf()), ['0:0 1:0', '0:1 1:1', '0:2 1:2', '0:3', '0:4 1:3'], 'B saute le 4e tour, A puis B au 5e');
+    assert.equal(run('ssRoundCount(xs, [0, 1])'), 5);
+    // Ordre réel de la séance, série après série (comme validateSet : lastEi, puis enchaînement ou repos)
+    const order = [];
+    let last = 1;
+    for (let i = 0; i < 9; i++) {
+      const c = JSON.parse(run(`JSON.stringify(ssNextSet(xs, [0, 1], ${last}))`));
+      if (!c) break;
+      run(`xs[${c.ei}].sets[${c.si}].done = true`);
+      const chain = JSON.parse(run(`JSON.stringify(ssChainAfter(xs, [0, 1], ${c.ei}, ${c.si}))`));
+      order.push(`${c.ei}:${c.si}${chain ? '>' : '|'}`);
+      last = c.ei;
+    }
+    // > : enchaîné sans repos ; | : repos
+    assert.deepEqual(order, ['0:1>', '1:1|', '0:2>', '1:2|', '0:3|', '0:4>', '1:3|']);
+    // Séance reprise (aucun exercice en cours) : le moins avancé d'abord, A avant B au tour 5
+    run(`globalThis.xs = ${list([['A', 4, 'g', 4], ['B', 3, 'g', 3]])}; xs.forEach(e => e.sets.push({ done: false, ssRound: 5 }))`);
+    sameJSON(run('ssNextSet(xs, [0, 1])'), { ei: 0, si: 4 });
+    sameJSON(run('ssNextSet(xs, [0, 1], 1)'), { ei: 0, si: 4 }, 'après B (fin du tour 3) : A, pas B');
+    // A 3, B 4 : le tour 4 n'a que B ; « + Tour » : B4 seul, repos, puis A puis B au 5e
+    run(`globalThis.xs = ${list([['A', 3, 'g', 3], ['B', 4, 'g', 3]])}; xs.forEach(e => e.sets.push({ done: false, ssRound: 5 }))`);
+    sameJSON(JSON.parse(tourOf()).slice(3), ['1:3', '0:3 1:4']);
+    sameJSON(run('ssNextSet(xs, [0, 1], 1)'), { ei: 1, si: 3 }, 'tour 4 d\'abord : B seul');
+    run('xs[1].sets[3].done = true');
+    assert.equal(run('ssChainAfter(xs, [0, 1], 1, 3)'), null, 'B dernier du groupe : repos');
+    sameJSON(run('ssNextSet(xs, [0, 1], 1)'), { ei: 0, si: 3 });
+    run('xs[0].sets[3].done = true');
+    sameJSON(run('ssChainAfter(xs, [0, 1], 0, 3)'), { ei: 1, si: 4 }, 'A puis B au 5e tour');
+    // A seul au 4e tour : refait juste après au 5e, ce n'est pas « fait seul, l'autre est pris » (validateSet, sameAgain)
+    run(`globalThis.xs = ${list([['A', 4, 'g'], ['B', 3, 'g']])}; xs.forEach(e => e.sets.push({ done: false, ssRound: 5 }))`);
+    assert.deepEqual([3, 2, 4].map(si => run(`ssAloneInRound(xs, [0, 1], 0, ${si})`)), [true, false, false]);
+    // Tour ajouté à des exercices de même nombre de séries : aucun changement, tour suivant pour tous
+    run(`globalThis.xs = ${list([['A', 3, 'g', 3], ['B', 3, 'g', 3]])}; xs.forEach(e => e.sets.push({ done: false, ssRound: 4 }))`);
+    sameJSON(JSON.parse(tourOf()).at(-1), '0:3 1:3');
+    // Série ajoutée à un seul exercice (sans ssRound) : elle prend son tour suivant ; ssRound invalide ignoré
+    run(`globalThis.xs = ${list([['A', 3, 'g'], ['B', 3, 'g']])}; xs[1].sets.push({ done: false, ssRound: 'x' })`);
+    sameJSON(JSON.parse(tourOf()).at(-1), '1:3');
+  });
+
   test('supersets : regrouper après un glisser (ssGather)', () => {
     reset();
     sameJSON(names(`ssGather(${list([['A', 3, 'g'], ['X', 3], ['B', 3, 'g'], ['D', 3]])})`), ['A*g', 'B*g', 'X', 'D'], 'X déposé au milieu passe après');
