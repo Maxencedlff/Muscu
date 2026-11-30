@@ -152,3 +152,43 @@ html.type-xl .ck-bounds { flex-direction: column; gap: 2px; }
 html.type-xl .ck-bound-n { display: inline; }
 html.type-xl .ck-bounds span:last-child { text-align: left; }
 html.type-xl .ck-seg { font-size: min(1rem, 26px); padding: 0; }
+
+/* ═══════════════════════════════════════════════
+   Vidéo et message vocal d'un bilan (js/features/checkin-media-ui.js, js/features/coach-media-ui.js ;
+   docs/BILANS_MEDIA.md). L'orange reste aux boutons : « Ajouter », le bouton d'enregistrement, « Regarder ». Le
+   niveau du micro est gris (une mesure, pas une action). Rien ne change au toucher sauf l'opacité.
+═══════════════════════════════════════════════ */
+.ckm-row { gap: 12px; }
+.ckm-ico { flex: none; width: 22px; display: inline-flex; justify-content: center; color: var(--label2); }
+.ckm-ico .icon { width: 1.18em; height: 1.18em; }
+.ckm-add .icon { flex: none; }
+.ckm-play { flex: none; min-height: 44px; min-width: 44px; padding: 0 4px; border: none; background: none; color: var(--tint);
+  font: inherit; font-size: var(--fs-body); cursor: pointer; white-space: nowrap; }
+.ckm-play:active { opacity: .5; }
+.ckm-play:disabled { color: var(--label2); }
+.ckm-player { display: block; width: 100%; max-height: 56vh; border-radius: var(--r-md); background: #000; }
+.ckm-audio { display: block; width: 100%; margin: 4px 0 12px; }
+.ckm-len { margin: 8px 0 12px; text-align: center; color: var(--label2); font-size: var(--fs-subhead); }
+.ckm-gap { margin-top: 10px; }
+.ckm-big { margin-bottom: 12px; }
+
+/* Feuille d'enregistrement d'un vocal */
+.ckmv { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 0 4px; }
+.ckmv__time { margin: 0; font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.ckmv__max { font-size: var(--fs-body); font-weight: 400; color: var(--label2); }
+.ckmv__meter { display: flex; align-items: center; justify-content: center; gap: 3px; height: 44px; width: 100%; max-width: 280px; }
+.ckmv__bar { flex: 1; max-width: 6px; height: 4px; border-radius: 3px; background: var(--label3); transition: height .1s linear; }
+.ckmv[data-phase="rec"] .ckmv__bar { background: var(--label2); }
+.ckmv__bar[data-h="1"] { height: 8px; } .ckmv__bar[data-h="2"] { height: 12px; } .ckmv__bar[data-h="3"] { height: 16px; }
+.ckmv__bar[data-h="4"] { height: 20px; } .ckmv__bar[data-h="5"] { height: 24px; } .ckmv__bar[data-h="6"] { height: 28px; }
+.ckmv__bar[data-h="7"] { height: 32px; } .ckmv__bar[data-h="8"] { height: 36px; } .ckmv__bar[data-h="9"] { height: 40px; }
+.ckmv__bar[data-h="10"] { height: 44px; }
+.ckmv__rec { width: 76px; height: 76px; border-radius: 50%; border: none; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--tint-fill); color: var(--on-tint); cursor: pointer; }
+.ckmv__rec:active { opacity: .6; }
+.ckmv__rec:disabled { opacity: .5; }
+.ckmv__rec[hidden] { display: none; }
+.ckmv__hint { margin: 0; text-align: center; color: var(--label2); font-size: var(--fs-subhead); line-height: 1.35; max-width: 32em; }
+.ckmv__after { width: 100%; }
+.ckmv__after:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .ckmv__bar { transition: none; } }

@@ -59,6 +59,7 @@ export default function ({ test, assert, ROOT }) {
     // Photos de bilan (URL signées) et vidéos d'exercices : stockage Supabase seulement
     const sb = used[0];
     assert.deepEqual(p['img-src'], ["'self'", 'data:', 'blob:', sb]);
-    assert.deepEqual(p['media-src'], ["'self'", sb]);
+    // Vidéo et vocal d'un bilan (docs/BILANS_MEDIA.md) : lus déchiffrés en mémoire (blob:)
+    assert.deepEqual(p['media-src'], ["'self'", 'blob:', sb]);
   });
 }

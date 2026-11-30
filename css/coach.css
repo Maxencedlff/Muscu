@@ -409,7 +409,7 @@ select.coach-req-field__input:invalid { color: var(--label2); }
 }
 .coach-photos-view #cphTitle:focus { outline: none; }
 /* Sélecteur d'apps, Centre de contrôle : rien des photos du coach ne reste visible */
-body.cph-shield .coach-photos-view .scr { filter: blur(30px); }
+body.cph-shield .coach-photos-view .scr, body.cph-shield .coach-media-view .scr, body.cph-shield .ckm-big { filter: blur(30px); }
 body.cph-shield::after { content: ''; position: fixed; inset: 0; z-index: 10000; background: var(--bg); }
 
 /* Coffre : photo déjà envoyée au coach (photo-vault-ui.js), en haut à droite de la vignette, face à la pose */

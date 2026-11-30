@@ -70,6 +70,8 @@ function deskRvPanelHtml(d, r) {
   </div>`;
   // Photos de bilan (vague 5, js/desk/photos.js) : ce bilan et celui « face à », côte à côte
   const photos = deskPhSectionHtml(r.id, { req: cur, title: t.title }, prev ? { req: prev, title: pt.title } : null);
+  // Vidéo et vocal joints à ce bilan (js/desk/media.js), sous les photos
+  const media = typeof deskMdSectionHtml === 'function' ? deskMdSectionHtml(r.id, cur) : '';
   const figures = cmp.figures.length ? `<div class="stats rv-figs" aria-label="Chiffres du bilan">${cmp.figures.map(f => deskRvFigureHtml(f, cmpWeek)).join('')}</div>` : '';
   const answers = `<section aria-labelledby="h-ans"><h2 class="gh" id="h-ans">Réponses</h2><ul class="group" aria-labelledby="h-ans">${cmp.answers.map(a => `<li><div class="row rv-a">
     <span class="rv-l">${esc(a.label)}</span><span class="grow${a.none ? ' muted' : ''} rv-t">${esc(a.text)}</span>${a.delta !== null && a.delta !== undefined ? `<span class="v">${esc(a.delta === 0 ? `= S${cmpWeek}` : `${a.delta > 0 ? '+' : '−'}${Math.abs(a.delta)} depuis S${cmpWeek}`)}</span>` : ''}
@@ -90,7 +92,7 @@ function deskRvPanelHtml(d, r) {
       <div class="gfoot">${esc(r.name)} ne voit pas cette note : elle sert à ton suivi.</div>
       <div class="ck-acts gap-t"><button type="button" class="btn" id="rv-draft" data-rv="draft" ${rv.busy ? 'disabled' : ''}>Brouillon</button>
         <button type="button" class="btn tint grow" id="rv-send" data-rv="send" ${rv.busy ? 'disabled aria-busy="true"' : ''}>${deskIcon('send', 'sm')}${esc(`Envoyer à ${r.name}`)}</button></div></section>`;
-  return `${nav}<div class="cols rvc"><div class="tbl-col">${photos}${figures}${answers}</div><div class="side-panel rv-side">${reply}${waitHtml}</div></div>`;
+  return `${nav}<div class="cols rvc"><div class="tbl-col">${photos}${media}${figures}${answers}</div><div class="side-panel rv-side">${reply}${waitHtml}</div></div>`;
 }
 
 // Liste « Bilans reçus » : à répondre, puis en attente des élèves

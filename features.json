@@ -342,6 +342,24 @@
    "screens": [
     "plan-aliases"
    ]
+  },
+  {
+   "id": "bilan.video-vocal",
+   "screens": [
+    "ckm-mine",
+    "coach-media"
+   ],
+   "actions": [
+    "ckm-video",
+    "ckm-voice",
+    "ckm-remove",
+    "ckm-open-mine",
+    "ckm-coach-open",
+    "ckm-coach-unlock",
+    "ckm-coach-play",
+    "ckm-coach-hide"
+   ],
+   "desc": "Bilan : vidéo d'une exécution (60 s) et message vocal (2 min) joints par l'élève, chiffrés de bout en bout pour son coach (clé des photos de bilan), retrait à tout moment ; coach : lecture dans l'app avec Face ID et sur coach.mdlf.app (module natif MdlfCheckinMedia, build)"
   }
  ]
 }

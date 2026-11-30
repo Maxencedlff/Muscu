@@ -333,8 +333,10 @@ export default function ({ test, assert, sameJSON, ROOT }) {
     // Texte vrai (audit B2) : la photo peut partir à l'aide de l'IA, telle quelle, seulement à la demande
     assert.match(purpose('NSCameraUsageDescription'), /la photo part telle quelle, à Anthropic, seulement si tu demandes l'aide de l'IA/);
     assert.doesNotMatch(purpose('NSCameraUsageDescription'), /l'image n'est pas envoyée/);
-    // Rien de collecté : aucune donnée de plus dans le manifeste de confidentialité
-    assert.doesNotMatch(read('ios/App/App/PrivacyInfo.xcprivacy'), /AudioData|NSPrivacyCollectedDataTypeAudio/);
+    // La dictée ne collecte rien : les données audio du manifeste viennent seulement du message vocal d'un bilan
+    // (docs/BILANS_MEDIA.md), et son commentaire le dit
+    const audio = read('ios/App/App/PrivacyInfo.xcprivacy').match(/<!--([^>]*)-->\s*<key>NSPrivacyCollectedDataType<\/key>\s*<string>NSPrivacyCollectedDataTypeAudioData/);
+    assert.ok(audio && /message vocal/i.test(audio[1]) && /dictée[^.]*n'envoie rien/.test(audio[1]), 'audio déclaré pour le vocal du bilan, pas pour la dictée');
     const pbx = read('ios/App/App.xcodeproj/project.pbxproj');
     const main = swift('MainViewController.swift');
     for (const [file, cls] of [['PlanReaderPlugin.swift', 'PlanReaderPlugin'], ['PlanDictationPlugin.swift', 'PlanDictationPlugin']]) {

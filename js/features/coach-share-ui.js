@@ -166,7 +166,7 @@ function coachMeasuresGroupHtml(uid) {
         </div>`;
 }
 // Bilan de la fiche : poids du corps (courbe), puis mensurations
-function coachBilanHtml(uid, who) { return coachWeightGroupHtml(uid, who) + coachMeasuresGroupHtml(uid) + cphCoachGroupHtml(uid); }
+function coachBilanHtml(uid, who) { return coachWeightGroupHtml(uid, who) + coachMeasuresGroupHtml(uid) + cphCoachGroupHtml(uid) + (typeof ckmCoachCellHtml === 'function' ? ckmCoachCellHtml(uid) : ''); }
 
 // Série d'une mesure partagée, dans l'ordre chronologique
 function coachMeasureSeries(uid, key) { return (coachMeasuresOf(uid).measures[key] || []).slice().reverse(); }

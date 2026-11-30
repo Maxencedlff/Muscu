@@ -769,3 +769,12 @@ dialog.phz.zoomed .phz-view { cursor: grab; }
 /* Écart entre la charge prescrite et la dernière fois (juges du 26/11), et la charge proposée en un toucher */
 .pg-gap { font-size: 13px; margin-top: 4px; }
 .pg-next { padding: 10px 0; min-height: 44px; font-size: 14px; text-align: left; }
+
+/* Vidéo et vocal d'un bilan (js/desk/media.js) : lecteur du navigateur, sobre ; l'orange reste au bouton « Regarder » */
+.md-sec { margin-bottom: 18px; }
+.md-row { gap: 12px; }
+.md-row .i { color: var(--label2); flex: none; }
+.md-play { padding: 0 14px 14px; }
+.md-video { display: block; width: 100%; max-height: 60vh; border-radius: 10px; background: #000; }
+.md-audio { display: block; width: 100%; }
+.md-play video, .md-play audio { -webkit-user-select: none; user-select: none; }
