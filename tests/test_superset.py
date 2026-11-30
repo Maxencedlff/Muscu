@@ -177,6 +177,97 @@ def t_tour_ajoute(bench, eng, dev, theme):
         R.check(not page.errors, f'{t} tour ajouté : erreurs JS {page.errors}')
 
 
+def order_dom(page, card):
+    """Lignes d'une carte dans l'ordre de l'écran : 'S3', 'S3/Drop 1', ou 'A1', 'A1/Drop 1' dans une carte de superset ;
+    un « | » sépare les tours."""
+    return page.evaluate("""card => { const c = document.querySelector(card); if (!c) return null;
+        let host = '';
+        const row = x => { if (!x.classList.contains('session-set--sub')) host = x.querySelector('.ss-tag')?.textContent.trim() || ('S' + (+x.dataset.si + 1));
+            return x.classList.contains('session-set--sub') ? host + '/' + x.querySelector('.tech-tag').textContent.trim().replace(/\\s+/g, ' ') : host; };
+        const rows = el => [...el.querySelectorAll('.session-set')].filter(x => !x.closest('.set-undo')).map(row).join(' ');
+        const rounds = [...c.querySelectorAll('.ss-round')];
+        return rounds.length ? rounds.map(rows).join(' | ') : rows(c); }""", card)
+
+
+def walk(page, eis, n=16):
+    """Fait la séance dans l'ordre qu'elle propose (série courante, sinon l'étape de technique qui suit) et note
+    chaque étape : 'ei:si' ou 'ei:si.k' (sous-série k), suivi de '>' (on enchaîne) ou '|' (repos ou pause)."""
+    seen = []
+    for _ in range(n):
+        sub = page.evaluate('techCurrentSub(activeSession.exercises, activeSession.lastDone)')
+        if sub and sub['k'] >= 0 and sub['ei'] in eis:
+            at = f'[data-ei="{sub["ei"]}"][data-si="{sub["si"]}"][data-k="{sub["k"]}"]:not([data-side])'
+            page.fill(f'[data-action="sub-reps"]{at}', '6')
+            page.click(f'[data-action="sub-validate"]{at}')
+            settle(page)
+            step = f'{sub["ei"]}:{sub["si"]}.{sub["k"]}'
+        else:
+            c = current(page)
+            if not c or c[0] not in eis:
+                break
+            validate(page, *c)
+            step = f'{c[0]}:{c[1]}'
+        seen.append(step + ('|' if resting(page) else '>'))
+        skip_rest(page)
+    return seen
+
+
+def t_tech_derniere(bench, eng, dev, theme):
+    """Retour de Maxence du 30/11 : une technique réglée « sur la dernière série » (drop set sur la 3e de 3) restait sur
+    la 3e quand il ajoutait une 4e série en séance : la 4e venait après le drop, impossible de la faire avant. Elle suit
+    maintenant la dernière série (série 1, 2, 3, 4, puis le drop de la 4), hors superset (« + Série ») comme dans un
+    superset (« + Tour ») ; un drop déjà commencé ne bouge pas, une technique posée sur une série précise non plus."""
+    t = tag(dev, theme)
+    with bench.page(eng, dev, theme) as page:
+        seed(page, theme, ppl_v2_today_json())
+        # Hors superset : Développé incliné, 3 séries, « Dernière série en drop set » dans le programme
+        page.evaluate("const p = data.programmes.ppl.exercises.push; p[1].intens = 'drop-last'; p[1].sets = 3; save(true);"
+                      " startSession('push')")
+        page.wait_for_selector('.view.session')
+        page.evaluate("activeSession.exercises[0].sets.forEach(s => s.done = true); activeSession.lastEi = null; persistSession(); render()")
+        settle(page)
+        card = '.ex-card[data-ei="1"]'
+        R.check(order_dom(page, card) == 'S1 S2 S3 S3/Drop 1', f'{t} drop sur la 3e ({order_dom(page, card)})')
+        page.locator(f'{card} [data-action="add-set"]').scroll_into_view_if_needed()
+        page.click(f'{card} [data-action="add-set"]')
+        settle(page)
+        R.check(order_dom(page, card) == 'S1 S2 S3 S4 S4/Drop 1', f'{t} + Série : le drop suit la 4e ({order_dom(page, card)})')
+        page.locator(f'{card} .session-set').last.scroll_into_view_if_needed()
+        shot(page, LOT, f'{t}-6-derniere-serie')
+        seen = walk(page, [1])
+        R.check(seen == ['1:0|', '1:1|', '1:2|', '1:3>', '1:3.0|'], f'{t} ordre : séries 1 à 4 puis le drop {seen}')
+        # Drop de la 4e déjà fait : une 5e série s'ajoute après, sans rien déplacer
+        page.click(f'{card} [data-action="add-set"]') if page.locator(f'{card} [data-action="add-set"]').count() else None
+        settle(page)
+        techs = page.evaluate("activeSession.exercises[1].sets.map(s => s.tech || '')")
+        R.check(techs == ['', '', '', 'drop', ''], f'{t} drop fait : il reste sur la 4e {techs}')
+        R.check(not page.errors, f'{t} hors superset : erreurs JS {page.errors}')
+
+    with bench.page(eng, dev, theme) as page:
+        seed(page, theme, ppl_v2_today_json())
+        # Superset A1 Développé couché (drop set sur la dernière) + A2 Développé incliné (rest-pause sur la dernière), 3 tours
+        page.evaluate("const p = data.programmes.ppl.exercises.push; p[0].intens = 'drop-last'; p[0].sets = 3;"
+                      " p[1].intens = 'rp-last'; p[1].sets = 3; save(true); startSession('push')")
+        page.wait_for_selector('.view.session')
+        page.evaluate("const x = activeSession.exercises; x[0].ss = 'g'; x[1].ss = 'g'; activeSession.lastEi = null; persistSession(); render()")
+        settle(page)
+        card = '.ss-card'
+        R.check(order_dom(page, card) == 'A1 A2 | A1 A2 | A1 A1/Drop 1 A2 A2/Mini-série 1',
+                f'{t} superset : technique dans son tour, après sa série ({order_dom(page, card)})')
+        shot(page, LOT, f'{t}-7-superset-tech')
+        page.locator(f'{card} [data-action="add-round"]').scroll_into_view_if_needed()
+        page.click(f'{card} [data-action="add-round"]')
+        settle(page)
+        R.check(order_dom(page, card) == 'A1 A2 | A1 A2 | A1 A2 | A1 A1/Drop 1 A2 A2/Mini-série 1',
+                f'{t} + Tour : les techniques suivent le dernier tour ({order_dom(page, card)})')
+        page.locator(f'{card} .ss-round').last.scroll_into_view_if_needed()
+        shot(page, LOT, f'{t}-8-superset-tour')
+        seen = walk(page, [0, 1])
+        R.check(seen == ['0:0>', '1:0|', '0:1>', '1:1|', '0:2>', '1:2|', '0:3>', '0:3.0>', '1:3|', '1:3.0|'],
+                f'{t} superset : drop de A1 puis A2, repos à la fin du tour {seen}')
+        R.check(not page.errors, f'{t} superset : erreurs JS {page.errors}')
+
+
 def t_editeur(bench, eng, dev, theme):
     t = tag(dev, theme)
     with bench.page(eng, dev, theme) as page:
@@ -206,4 +297,4 @@ def t_editeur(bench, eng, dev, theme):
 
 
 if __name__ == '__main__':
-    run_main(R, [t_seance, t_tour_ajoute, t_editeur])
+    run_main(R, [t_seance, t_tour_ajoute, t_tech_derniere, t_editeur])

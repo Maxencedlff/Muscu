@@ -1397,6 +1397,7 @@ registerActions({
     const byside = exBySide(ex);
     pushPlannedSet(ex);
     if (byside) addSide2(ex.sets.at(-1));   // exercice noté par bras : la série ajoutée aussi
+    techFollowLast(ex, sessExData(ex)?.intens, sessExData(ex)?.intensOn);   // « dernière série en drop set » : la suit
     openDone.add(ex);
     haptic();
     persistSession();   // aussi quand l'action est appelée sans clic (registre : handleAction)
@@ -1415,6 +1416,7 @@ registerActions({
       pushPlannedSet(ex);
       ex.sets.at(-1).ssRound = round;
       if (byside) addSide2(ex.sets.at(-1));
+      techFollowLast(ex, sessExData(ex)?.intens, sessExData(ex)?.intensOn);   // technique « sur la dernière série » : au dernier tour
     });
     openDone.add(activeSession.exercises[g[0]]);
     haptic();

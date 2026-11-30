@@ -137,6 +137,12 @@ sous-séries (drop set, rest-pause, cluster) se posent maintenant sur n'importe 
   série ? » posaient déjà une technique sur n'importe quelle série ; la feuille finit par **« Toutes les séries »**
   (drop set, rest-pause ou cluster sur chaque série de travail, validées comprises : leurs sous-séries restent à remplir
   sans rien retenir ; « Retirer les techniques » ; un seul « Annuler »).
+- **Série ajoutée en séance** (retour de Maxence du 30/11/2026 : drop set sur la 3e de 3, une 4e ajoutée venait après le
+  drop, impossible à faire avant) : « Dernière » suit la dernière série. « + Série » ou « + Tour » d'un superset fait
+  glisser la technique sur la nouvelle dernière série (séries 1, 2, 3, 4, puis le drop de la 4 ; dans un superset, au
+  dernier tour, juste après sa série). Elle ne bouge pas si la série qui la porte est déjà faite ou si une sous-série
+  est validée (la nouvelle série s'ajoute après), ni quand elle est posée sur des séries choisies (« Première »,
+  « Série 2 »…) ou à la main en séance. `techFollowLast`, js/data/intensif.js.
 - **Ce qui ne change pas** : toutes les règles plus haut sont par série, pas « dernière série » : volume (sous-séries
   comprises), records et 1RM (jamais une sous-série), nombre de séries, repos (pas de repos avant un drop, 15 ou 20 s
   avant une mini-série ou un bloc, puis le repos habituel avant la série suivante), drop set d'un exercice à un bras
