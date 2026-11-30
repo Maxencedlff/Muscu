@@ -24,29 +24,31 @@ October 16, 2026 ») pour l'audit du 12/11 : voir la section 6.
 Remplacer les valeurs entre crochets. **Ne jamais mettre de vrai mot de passe dans le dépôt** : le compte
 de démo se tape directement dans App Store Connect.
 
-Limite d'App Store Connect : 4000 caractères ; la note fait moins (vérifié par `tests/unit/juridique.mjs`, marge laissée pour l'adresse, le mot de passe et le numéro). Le détail de chaque fonction est dans sa doc (docs/IMPORT_IA.md, docs/VISIO.md, docs/NUTRITION_V1.md, docs/COACH_WEB.md).
+Limite d'App Store Connect : 4000 caractères ; la note fait moins (vérifié par `tests/unit/juridique.mjs`, marge laissée pour l'adresse, le mot de passe et le numéro). Le détail de chaque fonction est dans sa doc (docs/IMPORT_IA.md, docs/VISIO.md, docs/BILANS_MEDIA.md, docs/NUTRITION_V1.md, docs/COACH_WEB.md).
 
 > MDLF Training is a strength-training log. No account needed for programs, library, history, progress and export.
 >
-> Subscriptions (3.1.2): paywall ON. Recording a workout opens the subscription screen (also Settings › Subscription). Personal plans (monthly, yearly, 3-month free trial). Coach plans (10, 25, 50 or 100 students, 2-month trial) only for accounts we verified as coaches (French professional card); the demo account is one, so all ten products show. Each plan shows price, period, trial, renewal, cancellation, Terms of Use (Apple EULA + ours), Terms of Sale, Privacy Policy. Sandbox works; "Restore purchases" is on the same screen.
+> Subscriptions (3.1.2): paywall ON; recording a workout opens it (also Settings › Subscription). Personal plans (monthly, yearly, 3-month trial). Coach plans (10 to 100 students, 2-month trial) only for coaches we verified (French professional card); the demo account is one, so all ten products show. Each plan shows price, period, trial, renewal, cancellation, Terms of Use (Apple EULA + ours), Terms of Sale, Privacy Policy. Sandbox works; "Restore purchases" on the same screen.
 >
-> Account (5.1.1(v)): required only to record workouts once subscribed (the subscription is tied to the account; our server verifies Apple's signed transactions and notifications), to restore on another device, and for coaching. Sign in with Apple first, then Google or an email code; no password. Deletion: Settings › Account › Delete my account (also revokes Sign in with Apple).
+> Account (5.1.1(v)): needed only to record workouts once subscribed (subscription tied to the account; our server verifies Apple's signed transactions), on another device, and for coaching. Apple first, then Google or an email code; no password. Settings › Account › Delete my account (also revokes Sign in with Apple).
 >
 > Demo account (verified coach, Google): [ADRESSE DU COMPTE GOOGLE DE DÉMO] / [MOT DE PASSE DU COMPTE GOOGLE DE DÉMO]. Your own Apple ID shows the personal plans.
 >
-> Coach plans: students who join a coach with the coach's code get full access paid by the coach's In-App Purchase, within the tier; they are never charged. If it ends, students keep access 7 days, then may subscribe themselves.
+> Coach plans: students who join with the coach's code are covered by the coach's In-App Purchase, within the tier, never charged; if it ends, 7 days, then they may subscribe.
 >
 > Codes: only Apple offer codes ("J'ai un code d'offre Apple"). No license keys.
 >
-> Check-in photos ("Photos de bilan"): a student (18+, stated) can send their coach 1 to 3 photos from the Face ID vault, one by one, if the coach turned it on. Encrypted on the iPhone for that coach only; the student can remove each one. Server switch for incidents; on.
+> Check-in photos ("Photos de bilan"): a student (18+, stated) sends their coach 1 to 3 vault photos (Face ID), one by one, if the coach allows it; encrypted on the iPhone for that coach only; removable anytime.
 >
-> Program import: Programs › Add a program › "Importer un programme" (also on a student's page for a coach): paste, file (PDF, text, image, Hevy/Strong CSV), photos, document scan or dictation, read on device (pdf.js, Vision, on-device Speech only), then a "Vérifier l'import" screen. AI help (5.1.2(i)): when unsure, "Lire avec l'aide de l'IA". Nothing is sent before the user taps it and accepts a sheet naming Anthropic (Claude) and listing the lines, every time; usernames and health lines are removed; never the account or email. Photos need a second explicit prompt (sent as is), are kept in memory only, never stored; new in this build: several photos (up to 10) under one prompt that states the count, sent one by one, each counted as a reading. Account required, 20 readings a day. Test: paste "Lundi\nDéveloppé couché 4x8\nZorglub 3x12".
+> Check-in video and voice (new): in a check-in, "Ajouter une vidéo" (60 s) and "Ajouter un vocal" (2 min); nothing leaves before "Joindre au bilan". Re-encoded without metadata, encrypted on the iPhone for the coach only, 18+, removable anytime; the coach plays them in the app (Face ID) or on coach.mdlf.app. Nothing saved to Photos. Server switch, like photos.
 >
-> Shopping list (new): Nutrition › Liste de courses, computed on device from the followed diet plan; nothing is sent.
+> Program import: Programs › Add a program › "Importer un programme": paste, file, photos, scan or dictation, read on device (pdf.js, Vision, on-device Speech), then "Vérifier l'import". AI help (5.1.2(i)): "Lire avec l'aide de l'IA"; nothing is sent before a tap and a sheet naming Anthropic (Claude) and listing the lines, every time; usernames and health lines removed; never the account. Photos need a second prompt (sent as is), never stored; new: several photos (up to 10) under one prompt, sent one by one. 20 readings a day. Test: paste "Lundi\nDéveloppé couché 4x8\nZorglub 3x12".
 >
-> New program for a student (new, coach mode on iPad and coach.mdlf.app): a student's page › "+ Nouveau programme pour <student>".
+> Shopping list (new): Nutrition › Liste de courses, computed on device from the diet plan; nothing sent.
 >
-> Video calls (new; 1.2, 2.5.4, 2.5.14, 5.1.1): Social › My coach › "Appel vidéo", and on a student's page for a coach (also coach.mdlf.app). Only between a coach and a student they follow, never if blocked, not under Communication Limits. WebRTC peer to peer, end-to-end encrypted (DTLS-SRTP); Cloudflare TURN relay when needed, which cannot decrypt. Nothing recorded; call metadata kept 30 days. 90 minutes max. Immediate call rings 45 s if the other side has the app or site open (no VoIP push, no CallKit); scheduled call proposed by the coach, accepted by the student, local reminders 10 min before and on time. "En appel" banner with duration all along; mute, camera, switch, hang up; "Plus" › Report (last 50 messages attached, handled within 24 h) and Block (ends the call, cuts the link). Camera and microphone texts mention calls. "audio" background mode only keeps the microphone on when the screen locks. Test: demo coach on coach.mdlf.app or a 2nd device, a demo student, "Appel vidéo".
+> New program for a student (new, iPad coach mode and coach.mdlf.app): student's page › "+ Nouveau programme pour <student>".
+>
+> Video calls (new; 1.2, 2.5.4, 2.5.14, 5.1.1): "Appel vidéo" in Social › My coach and on a student's page (also coach.mdlf.app). Only coach and followed student, never if blocked, not under Communication Limits. WebRTC, end-to-end encrypted; Cloudflare TURN relay if needed, cannot decrypt. Not recorded; metadata kept 30 days; 90 min max. Rings 45 s if the other side has the app or site open (no VoIP push, no CallKit); or scheduled by the coach, accepted by the student, local reminders. "En appel" banner with duration; mute, camera, switch, hang up; "Plus" › Report (last 50 messages, handled within 24 h) and Block. Camera and microphone texts name calls and check-ins. "audio" background mode only keeps the microphone on when the screen locks. Test: demo coach on coach.mdlf.app or a 2nd device, a demo student, "Appel vidéo".
 >
 > Contact: Maxence de La Fouchardière, contact@mdlf.app, [NUMÉRO DE TÉLÉPHONE].
 
@@ -303,6 +305,16 @@ d'examen : section 2, « Importing a program ».
 > 5. Tes corrections sont retenues pour le prochain import : Réglages › Programmes › Corrections retenues pour les voir et les oublier.
 > 6. Aide de l'IA (avec un compte) : quand l'app hésite, « Lire avec l'aide de l'IA » en haut de Vérifier l'import. Rien ne part avant ton accord ; la feuille montre les lignes envoyées à Anthropic (Claude), sans les pseudos ni les lignes qui parlent de santé. Après une photo, « Envoyer la photo pour une meilleure lecture » est proposé en premier, avec un second accord. Annuler pendant la lecture, ou 30 s sans réponse : le résultat de l'app reste. Ce qui vient d'une photo est toujours « à vérifier ». 20 lectures par jour.
 > À nous dire : ce qui a été mal lu (envoie la photo ou le texte), et sur quel iPhone ou iPad.
+
+### 6.9 Vidéo et vocal d'un bilan : une build (30/11/2026, branche `bilans-media`)
+
+Fonction nouvelle avec un module natif (`MdlfCheckinMedia`, ios/App/App/CheckinMediaPlugin.swift) et trois textes
+d'accès changés (micro, appareil photo, photothèque) : **build** obligatoire, jamais à chaud. Déclarée dans
+`features.json` (`bilan.video-vocal`), à ajouter à `store/derniere-build.json` à l'approbation. Note d'examen :
+paragraphe « Video and voice message in a check-in » (section 2). App Privacy : **Audio Data** et **Photos or Videos**
+(docs/revue/SOUMISSION.md, section 5). Interrupteur `app_config.checkin_media_on` **éteint à l'installation** (production sur le
+plan gratuit de Supabase) : l'allumer après le passage au plan Pro et **avant** de soumettre la build qui décrit la
+fonction (règle 2.5.19 : examinée allumée), sinon retirer le paragraphe de la note d'examen. Contrat : docs/BILANS_MEDIA.md.
 
 ### 6.8 Import aidé par l'IA : envoi à un tiers, accord à chaque fois (27/11/2026, branche `import-ia`)
 

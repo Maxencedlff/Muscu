@@ -20,7 +20,7 @@
 'use strict';
 
 const COACH_VIEWS = ['coach', 'coach-join', 'coach-mine', 'coach-students', 'coach-student', 'coach-session', 'coach-send', 'coach-share', 'coach-chat', 'coach-request',
-  'coach-plan', 'coach-planning', 'coach-measures', 'coach-measure', 'coach-photos', 'coach-photos-mine', 'coach-send-many'];
+  'coach-plan', 'coach-planning', 'coach-measures', 'coach-measure', 'coach-photos', 'coach-photos-mine', 'coach-send-many', 'coach-media', 'ckm-mine'];
 const COACH_SEND_DRAFT_KEY = 'mdlf_coach_send_draft';   // brouillon de l'écran Envoyer (retour arrière, relance)
 const coachTipClosed = new Set();   // séance en cours : consignes repliées (identifiant d'exercice, '' : programme)
 const coachProgOpen = new Set();    // Mon coach : programmes reçus dont les exercices sont dépliés
@@ -74,7 +74,7 @@ function coachRouteTitle(route) {
   if (name === 'coach-student') return coachStudent(routeParams(route)[0])?.username || 'Élève';
   return { coach: 'Coach', 'coach-join': 'Coach', 'coach-mine': myCoachWord('Mon'), 'coach-students': 'Mes élèves', 'coach-session': 'Séance', 'coach-send': 'Envoyer', 'coach-send-many': 'Plusieurs élèves', 'coach-presc': 'Charge et reps', 'coach-share': 'Partager', 'coach-chat': 'Messages', 'coach-request': 'Devenir coach',
     'coach-plan': 'Planning', 'coach-planning': 'Planning', 'coach-measures': 'Mensurations', 'coach-measure': 'Mesure', 'coach-photos': 'Photos de bilan',
-    'coach-photos-mine': 'Photos de bilan' }[name] || null;
+    'coach-photos-mine': 'Photos de bilan', 'coach-media': 'Vidéos et vocaux', 'ckm-mine': 'Vidéos et vocaux' }[name] || null;
 }
 
 // ── Cellules : Réglages et onglet Social ──────────────────────
@@ -479,6 +479,7 @@ function renderCoachMine() {
         ${studentPlanHtml()}
         ${typeof checkinMineCellHtml === 'function' ? checkinMineCellHtml() : ''}
         ${cphMineCellHtml()}
+        ${typeof ckmMineCellHtml === 'function' ? ckmMineCellHtml() : ''}
         ${notes}
         <div class="group-title">Programmes reçus</div>
         <div class="coach-progs">${progs}</div>
@@ -1390,6 +1391,7 @@ registerActions({
     const r = await coachLeave();
     if (!coachToast(r, `Tu ne suis plus ${name}`)) return;
     cphForgetAll(me);   // photos de bilan : lignes effacées par le serveur, fichiers de mon dossier aussi
+    if (typeof ckmForgetAll === 'function') ckmForgetAll(me);   // vidéos et vocaux de bilan : de même
     if (currentView() === 'coach-mine') goBack(); else render();
   },
   'coach-lost-ok': () => { coachSetLost(null); refreshCoachCell(); },

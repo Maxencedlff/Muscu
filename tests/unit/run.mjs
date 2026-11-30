@@ -19,6 +19,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 // Scripts nécessaires, dans l'ordre de chargement de index.html
 const SCRIPTS = [
   'js/platform/native.js',
+  'js/platform/checkin-media-native.js',
   'js/core/util.js',
   'js/data/platform-texts.js',
   'js/data/programmes.js',
@@ -101,6 +102,7 @@ const SCRIPTS = [
   'js/data/progress-photos.js',
   'js/data/photo-vault.js',
   'js/data/coach-photos.js',
+  'js/data/checkin-media.js',
   'js/data/photo-link.js',
   'js/data/photo-link-phone.js',
   'js/data/profile-photo.js',
@@ -1490,8 +1492,9 @@ test('iOS : SceneDelegate → MainViewController → chaque module Swift, noms i
   assert.match(ios('SceneDelegate.swift'), /presentingViewController/, 'fermeture depuis le contrôleur qui présente la feuille');
   const main = ios('MainViewController.swift');
   const pbx = fs.readFileSync(path.join(ROOT, 'ios/App/App.xcodeproj/project.pbxproj'), 'utf8');
-  // Ponts vers le natif : native.js, plus plan-reader.js pour la lecture et la dictée d'un programme
-  const native = ['native.js', 'plan-reader.js'].map(f => fs.readFileSync(path.join(ROOT, 'js/platform', f), 'utf8')).join('\n');
+  // Ponts vers le natif : native.js, plus plan-reader.js (lecture et dictée d'un programme) et checkin-media-native.js
+  // (vidéo et vocal d'un bilan)
+  const native = ['native.js', 'plan-reader.js', 'checkin-media-native.js'].map(f => fs.readFileSync(path.join(ROOT, 'js/platform', f), 'utf8')).join('\n');
   // Tous les fichiers *Plugin.swift (10 au 02/11/2026, dont Store et Vault ; les 3 d'AppExtras ont leur test) : une fusion qui perdrait
   // une ligne registerPluginInstance doit casser ce test.
   const plugins = fs.readdirSync(path.join(ROOT, 'ios/App/App')).filter(f => f.endsWith('Plugin.swift'));
@@ -2407,6 +2410,8 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 (await import('./photo-vault.mjs')).default({ test, run, assert, app });
 // ── Photos de bilan envoyées au coach : métadonnées, chiffrement de bout en bout (tests dans coach-photos.mjs) ──
 (await import('./coach-photos.mjs')).default({ test, run, assert, app, sameJSON });
+// ── Vidéo et message vocal d'un bilan (tests dans checkin-media.mjs) ──
+(await import('./checkin-media.mjs')).default({ test, run, assert, app, sameJSON, ROOT });
 (await import('./coach-photos-purge.mjs')).default({ test, assert, sameJSON, ROOT });
 
 // ── Accueil et Mon profil : régularité, membre depuis, records récents, activité groupée (tests dans profile.mjs) ──

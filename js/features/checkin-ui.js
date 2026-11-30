@@ -11,6 +11,7 @@
 //    reste. Rien ne part avant « Envoyer » (confirmation : un bilan envoyé ne se modifie plus).
 //  - Photos : le circuit existant des photos de bilan chiffrées (coffre, cphSend) ; le bilan joint les photos
 //    envoyées au coach depuis l'arrivée de la demande. Mêmes règles d'âge (cphAgeBlocked).
+//  - Vidéo et message vocal : rubrique « Pour <coach> » (js/features/checkin-media-ui.js, docs/BILANS_MEDIA.md).
 //  Tout texte venu du serveur passe par esc().
 // ═══════════════════════════════════════════════════════════
 'use strict';
@@ -158,6 +159,7 @@ function renderCheckin(id) {
           </div>
         </div>
         ${sections}
+        ${typeof ckmSectionHtml === 'function' ? ckmSectionHtml(req) : ''}
         <p class="group-foot ck-privacy">${who} voit tes réponses dès que tu envoies ce bilan, avec leur date. Rien ne part avant. Un suivi passé ne lui est pas envoyé. Si tu quittes ${myCoachWord('ton')}, tes bilans lui sont retirés.</p>
         <button class="ck-send" data-action="ck-send" data-id="${esc(req.id)}" ${busy ? 'disabled aria-busy="true"' : ''}>${busy ? 'Envoi…' : `Envoyer à ${who}`}</button>
       </div>
@@ -208,6 +210,7 @@ function renderCheckinDone(req, state) {
           <p class="ck-done__sub" role="status">${sub}</p>
         </div>
         ${reply}
+        ${typeof ckmDoneHtml === 'function' ? ckmDoneHtml(req) : ''}
         ${rows ? `<h2 class="group-title">Tes réponses</h2><div class="group">${rows}</div>` : ''}
       </div>
     </div>`;
@@ -615,6 +618,8 @@ SCREENS.set('checkin', {
     const req = checkinById(id);
     if (req && checkinState(req) === 'sent') checkinMarkSeen(req);
     if (req?.items.some(it => it.kind === 'photos')) cphRefresh({ minAge: 30_000 });
+    // Vidéo et vocal (js/data/checkin-media.js) : état relu, rubrique « Pour <coach> »
+    if (typeof ckmRefresh === 'function') ckmRefresh({ minAge: 30_000 });
     // Pas, sommeil et cardio lus dans Santé (si la coquille le sait) : posés s'ils ne sont ni touchés ni passés ; un
     // sommeil en échelle reçoit seulement l'indication de Santé (un ressenti ne se devine pas)
     const hk = req?.items.filter(it => it.kind === 'steps' || it.kind === 'cardio' || it.kind === 'sleep') || [];

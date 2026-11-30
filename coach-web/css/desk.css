@@ -790,4 +790,11 @@ dialog.phz.zoomed .phz-view { cursor: grab; }
 .vs-form input[type="date"], .vs-form input[type="time"] { min-height: 50px; }
 .vs-sel { min-height: 50px; border-radius: 12px; border: 1px solid var(--sep); background: var(--cell); padding: 0 12px; font: inherit; font-size: 17px; color: var(--label); }
 .vs-sel:focus { outline: 3px solid var(--accent); outline-offset: 1px; }
-
+/* Vidéo et vocal d'un bilan (js/desk/media.js) : lecteur du navigateur, sobre ; l'orange reste au bouton « Regarder » */
+.md-sec { margin-bottom: 18px; }
+.md-row { gap: 12px; }
+.md-row .i { color: var(--label2); flex: none; }
+.md-play { padding: 0 14px 14px; }
+.md-video { display: block; width: 100%; max-height: 60vh; border-radius: 10px; background: #000; }
+.md-audio { display: block; width: 100%; }
+.md-play video, .md-play audio { -webkit-user-select: none; user-select: none; }

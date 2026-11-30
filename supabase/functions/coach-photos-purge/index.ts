@@ -12,16 +12,20 @@
 //    le chiffré lui-même.
 // 4. Deuxième compartiment, profile-photos (photo de profil, docs/PHOTO_PROFIL.md) : même file et même règle,
 //    traité après le premier et séparément (PURGE_BUCKETS).
-// 5. Réponse : { removed, failed } ; aucun chemin dans les journaux.
+// 5. Troisième compartiment, checkin-media (vidéo et vocal joints aux bilans, docs/BILANS_MEDIA.md, migration
+//    20261130020000) : même règle, sa propre file (private.checkin_media_trash).
+// 6. Réponse : { removed, failed } ; aucun chemin dans les journaux.
 import { adminClient, env, json } from '../_shared/http.ts';
 import { purgeRound, PURGE_ROUNDS, sameSecret } from './purge-policy.js';
 
-// Deux compartiments, même file, même règle : photos de bilan (docs/PHOTOS_BILAN.md) et photos de profil
-// (docs/PHOTO_PROFIL.md, migration 20261117010000). Traités l'un après l'autre et séparément : un échec sur l'un
-// (migration pas encore appliquée, API Storage en panne) n'empêche jamais de purger l'autre.
+// Trois compartiments, même règle : photos de bilan (docs/PHOTOS_BILAN.md), photos de profil (docs/PHOTO_PROFIL.md,
+// migration 20261117010000) et vidéos et vocaux des bilans (docs/BILANS_MEDIA.md, migration 20261130020000). Traités
+// l'un après l'autre et séparément : un échec sur l'un (migration pas encore appliquée, API Storage en panne)
+// n'empêche jamais de purger les autres.
 export const PURGE_BUCKETS = [
   { bucket: 'coach-photos', claim: 'srv_coach_photo_purge_claim', done: 'srv_coach_photo_purge_done' },
   { bucket: 'profile-photos', claim: 'srv_profile_photo_purge_claim', done: 'srv_profile_photo_purge_done' },
+  { bucket: 'checkin-media', claim: 'srv_checkin_media_purge_claim', done: 'srv_checkin_media_purge_done' },
 ];
 
 export async function handler(req: Request): Promise<Response> {

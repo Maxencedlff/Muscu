@@ -270,7 +270,7 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     const filled = note.replace(/\[[^\]\n]*\]/g, 'x'.repeat(40));
     assert.equal((note.match(/\[[A-ZÉÈ ]+\]/g) || []).length, 3, 'adresse, mot de passe et numéro à remplacer');
     assert.ok([...filled].length <= 4000, `note de ${[...filled].length} caractères une fois remplie (4000 au plus dans ASC)`);
-    for (const k of ['Subscriptions (3.1.2)', 'Account (5.1.1(v))', 'Demo account', 'Coach plans', 'Codes:', 'Photos de bilan', 'Program import', 'AI help (5.1.2(i))', 'several photos', 'Shopping list', 'Nouveau programme pour', 'Video calls', '"audio" background mode', 'Contact:'])
+    for (const k of ['Subscriptions (3.1.2)', 'Account (5.1.1(v))', 'Demo account', 'Coach plans', 'Codes:', 'Photos de bilan', 'Check-in video and voice', 'Program import', 'AI help (5.1.2(i))', 'several photos', 'Shopping list', 'Nouveau programme pour', 'Video calls', '"audio" background mode', 'Contact:'])
       assert.ok(note.includes(k), `paragraphe « ${k} » présent`);
   });
 }

@@ -197,11 +197,13 @@ Deno.test('coach-photos-purge : bon secret, files vides → 200, une demande par
     routes: {
       'POST /rest/v1/rpc/srv_coach_photo_purge_claim': () => jsonResponse([]),
       'POST /rest/v1/rpc/srv_profile_photo_purge_claim': () => jsonResponse([]),
+      'POST /rest/v1/rpc/srv_checkin_media_purge_claim': () => jsonResponse([]),
     },
   });
   assert.equal(res.status, 200);
   assert.deepEqual(body, { removed: 0, failed: false });
-  assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), ['POST /rest/v1/rpc/srv_coach_photo_purge_claim', 'POST /rest/v1/rpc/srv_profile_photo_purge_claim']);
+  assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), ['POST /rest/v1/rpc/srv_coach_photo_purge_claim', 'POST /rest/v1/rpc/srv_profile_photo_purge_claim',
+    'POST /rest/v1/rpc/srv_checkin_media_purge_claim']);
   assert.ok(calls.every((c) => c.auth === 'Bearer faux-service-role-de-test'));
   // Base en panne pour les photos de bilan : 500, rien d'effacé, mais les photos de profil sont quand même purgées
   const down = await call(coachPhotosPurge, request('POST', { headers: { 'x-purge-secret': PURGE_SECRET } }), {
@@ -209,21 +211,35 @@ Deno.test('coach-photos-purge : bon secret, files vides → 200, une demande par
     routes: {
       'POST /rest/v1/rpc/srv_coach_photo_purge_claim': () => jsonResponse({ code: 'XX000', message: 'panne' }, 500),
       'POST /rest/v1/rpc/srv_profile_photo_purge_claim': () => jsonResponse([]),
+      'POST /rest/v1/rpc/srv_checkin_media_purge_claim': () => jsonResponse([]),
     },
   });
   assert.equal(down.res.status, 500);
   assert.ok(!down.calls.some((c) => c.path.startsWith('/storage/')), 'stockage touché malgré la panne');
   assert.ok(down.calls.some((c) => c.path === '/rest/v1/rpc/srv_profile_photo_purge_claim'), 'photos de profil oubliées après la panne de l\'autre compartiment');
+  assert.ok(down.calls.some((c) => c.path === '/rest/v1/rpc/srv_checkin_media_purge_claim'), 'vidéos et vocaux oubliés après la panne d\'un autre compartiment');
   // Serveur sans la migration de la photo de profil (PGRST202) : les photos de bilan restent purgées
   const old = await call(coachPhotosPurge, request('POST', { headers: { 'x-purge-secret': PURGE_SECRET } }), {
     env: { PHOTOS_PURGE_SECRET: PURGE_SECRET },
     routes: {
       'POST /rest/v1/rpc/srv_coach_photo_purge_claim': () => jsonResponse([]),
       'POST /rest/v1/rpc/srv_profile_photo_purge_claim': () => jsonResponse({ code: 'PGRST202', message: 'Could not find the function' }, 404),
+      'POST /rest/v1/rpc/srv_checkin_media_purge_claim': () => jsonResponse([]),
     },
   });
   assert.equal(old.res.status, 500, 'échec signalé (la planification le journalise)');
   assert.equal(old.calls[0].path, '/rest/v1/rpc/srv_coach_photo_purge_claim');
+  // Serveur sans la migration des vidéos et vocaux (PGRST202) : les deux autres compartiments restent purgés
+  const noMedia = await call(coachPhotosPurge, request('POST', { headers: { 'x-purge-secret': PURGE_SECRET } }), {
+    env: { PHOTOS_PURGE_SECRET: PURGE_SECRET },
+    routes: {
+      'POST /rest/v1/rpc/srv_coach_photo_purge_claim': () => jsonResponse([]),
+      'POST /rest/v1/rpc/srv_profile_photo_purge_claim': () => jsonResponse([]),
+      'POST /rest/v1/rpc/srv_checkin_media_purge_claim': () => jsonResponse({ code: 'PGRST202', message: 'Could not find the function' }, 404),
+    },
+  });
+  assert.equal(noMedia.res.status, 500);
+  assert.deepEqual(noMedia.calls.slice(0, 2).map((c) => c.path), ['/rest/v1/rpc/srv_coach_photo_purge_claim', '/rest/v1/rpc/srv_profile_photo_purge_claim']);
 });
 
 Deno.test('appstore-notify : signature d\'Apple absente ou fausse → 401, rien d\'écrit', async () => {
@@ -362,6 +378,8 @@ const deleteRoutes = (journal: () => Response = () => jsonResponse(null)) => ({
   'POST /rest/v1/rpc/strava_link_delete': () => jsonResponse(null),
   [`DELETE /auth/v1/admin/users/${USER_ID}`]: () => jsonResponse({}),
   'POST /storage/v1/object/list/coach-photos': () => jsonResponse([]),
+  'POST /storage/v1/object/list/profile-photos': () => jsonResponse([]),
+  'POST /storage/v1/object/list/checkin-media': () => jsonResponse([]),
 });
 const deleted = (calls: { method: string; path: string }[]) => calls.some((c) => c.method === 'DELETE' && c.path.startsWith('/auth/v1/admin/users/'));
 
@@ -426,6 +444,7 @@ Deno.test('delete-account : connexion de moins de 10 minutes → compte supprim�
   const order = calls.map((c) => `${c.method} ${c.path}`);
   assert.ok(order.indexOf(`DELETE /auth/v1/admin/users/${USER_ID}`) > order.indexOf('POST /rest/v1/rpc/strava_link_delete'), 'Strava avant le compte');
   assert.ok(order.indexOf('POST /storage/v1/object/list/coach-photos') > order.indexOf(`DELETE /auth/v1/admin/users/${USER_ID}`), 'fichiers après le compte');
+  assert.ok(order.indexOf('POST /storage/v1/object/list/checkin-media') > order.indexOf(`DELETE /auth/v1/admin/users/${USER_ID}`), 'vidéos et vocaux des bilans effacés après le compte');
   // La suppression passe par la clé serveur, jamais par le jeton de l'appelant
   assert.equal(calls.find((c) => c.method === 'DELETE')?.auth, 'Bearer faux-service-role-de-test');
 });

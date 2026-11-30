@@ -34,13 +34,13 @@ async function identityChangeAt(userId: string): Promise<string | null | undefin
   return typeof data === 'string' || data === null ? data : undefined;
 }
 
-// Photos de bilan envoyées à son coach (docs/PHOTOS_BILAN.md) et photo de profil (docs/PHOTO_PROFIL.md) : les
-// fichiers de son dossier, dans les deux compartiments, sont effacés par l'API Storage après le compte (supprimer le compte efface les lignes, pas les fichiers : Supabase a retiré la
+// Photos de bilan envoyées à son coach (docs/PHOTOS_BILAN.md), photo de profil (docs/PHOTO_PROFIL.md), vidéos et
+// vocaux joints aux bilans (docs/BILANS_MEDIA.md) : les fichiers de son dossier, dans les trois compartiments, sont effacés par l'API Storage après le compte (supprimer le compte efface les lignes, pas les fichiers : Supabase a retiré la
 // clé étrangère entre storage.objects et auth.users). Échec, ou compartiment absent (migration pas appliquée) : la
 // réponse reste un succès, et la purge planifiée (coach-photos-purge) retrouve ces fichiers sans ligne.
 async function removePhotoFiles(userId: string): Promise<void> {
   let failure: unknown = null;
-  for (const name of ['coach-photos', 'profile-photos']) {
+  for (const name of ['coach-photos', 'profile-photos', 'checkin-media']) {
     try {
       const bucket = adminClient().storage.from(name);
       const { data, error } = await bucket.list(userId, { limit: 1000 });
@@ -48,7 +48,7 @@ async function removePhotoFiles(userId: string): Promise<void> {
       if (!data?.length) continue;
       const { error: rmErr } = await bucket.remove(data.map((o) => `${userId}/${o.name}`));
       if (rmErr) throw rmErr;
-    } catch (e) { failure = e; }   // l'autre compartiment est quand même vidé
+    } catch (e) { failure = e; }   // les autres compartiments sont quand même vidés
   }
   if (failure) throw failure;
 }

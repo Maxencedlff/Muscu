@@ -87,7 +87,11 @@ function deskPaint0(html, { focusMain = false, quiet = false } = {}) {
   const sy = window.scrollY;
   // Cadres qui défilent seuls (fil des messages) : position gardée d'un rendu à l'autre, en bas s'ils y étaient
   const keep = [...root.querySelectorAll('[data-keep-scroll]')].map(el => ({ key: el.dataset.keepScroll, top: el.scrollTop, gap: el.scrollHeight - el.scrollTop - el.clientHeight }));
+  // Lecteurs en cours (vidéo et vocal d'un bilan, js/desk/media.js) : le même élément est remis à sa place, la lecture
+  // continue (un élément retiré puis remis dans la même tâche n'est pas mis en pause)
+  const players = [...root.querySelectorAll('[data-keep-node]')];
   root.innerHTML = html;
+  players.forEach(old => { const neu = old.id && document.getElementById(old.id); if (neu && neu !== old && neu.dataset.keepNode === old.dataset.keepNode) neu.replaceWith(old); });
   frTypoNode(root);
   deskRoving(root);
   root.querySelectorAll('[data-keep-scroll]').forEach(el => {

@@ -823,7 +823,8 @@ FAKE_ACCOUNT = r"""
   const stErr = (msg, statusCode = '403') => ({ data: null, error: { name: 'StorageApiError', message: msg, statusCode } });
   const canRead = (me, path) => path.split('/')[0] === me
     || co.photos.some(p => phPath(p) === path && p.coach === me && p.state === 'ready' && co.coachAt[me]);
-  const phStorage = bucket => ({
+  // Vidéo et vocal d'un bilan (tests/fake_checkin_media.py) : son propre compartiment, posé par un script chargé après
+  const phStorage = bucket => (bucket === 'checkin-media' && sb.mediaStorage ? sb.mediaStorage : {
     upload: async (path, blob, o = {}) => {
       log('storage', 'upload', JSON.stringify({ bucket, path, upsert: o.upsert, contentType: o.contentType, cacheControl: o.cacheControl }));
       if (sb.fail.photos === 'offline' || sb.fail.upload === 'offline') return stErr('Failed to fetch', '');

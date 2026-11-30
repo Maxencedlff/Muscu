@@ -409,6 +409,32 @@ espace : « 4x10 » et « 90s » restent entiers) servent à reconstruire les co
 - **Tests** : `tests/unit/plan-reader.mjs` (pont et contrat lu dans le vrai Swift), faux modules
   `tests/fake_plan_reader.py`, `tests/test_plan_reader.py` (pont dans la vraie page, sous la CSP).
 
+## Vidéo et vocal d'un bilan (`CheckinMediaPlugin.swift`, build)
+
+Contrat et chiffrement : docs/BILANS_MEDIA.md. Module maison `MdlfCheckinMedia` (`ios/App/App/CheckinMediaPlugin.swift`,
+enregistré dans `MainViewController.swift`), côté JS `NativeMedia` (`js/platform/checkin-media-native.js`, chargé après `native.js`). Il ne fait que
+produire un fichier local dans `tmp/mdlf-media` ; le chiffrement pour la clé du coach et l'envoi sont en JS. Rien n'est
+écrit dans Photos ; les fichiers de plus de 24 h du dossier sont effacés au lancement.
+
+| Méthode (JS) | Rend | Natif |
+|---|---|---|
+| `status()` | `{ camera, microphone }` (`authorized`, `denied`, `restricted`, `notDetermined`) | sans rien demander |
+| `pickVideo({ source: 'camera' \| 'library', maxSeconds })` | `{ path, durationMs, bytes, width, height, mime: 'video/mp4' }` | `UIImagePickerController` (photothèque hors processus, sans accès à la photothèque ; sur iPad dans une fenêtre surgissante, exigée par UIKit, caméra en plein écran ; découpe d'iOS au-delà de `maxSeconds`, 5 à 60 s), puis AVAssetReader → AVAssetWriter : H.264 High, côté long 1280 px, 2 Mbit/s (1 Mbit/s si plus de 20 Mo, sinon `tooBig`), 30 i/s au plus, AAC 64 kbit/s mono, `writer.metadata = []` |
+| `startVoice({ maxSeconds })`, `stopVoice()`, `cancelVoice()` | `{ started }`, `{ path, durationMs, bytes, mime: 'audio/mp4' }`, `{}` | `AVAudioRecorder` AAC 48 kbit/s mono 22,05 kHz (`.m4a`), 5 à 120 s ; session audio `.playAndRecord` (`.defaultToSpeaker`, `.allowBluetoothHFP`) puis rendue telle qu'elle était (comme la dictée) ; micro demandé par les fonctions de `PlanDictationPlugin` |
+| `discard(path)` | `{}` | n'efface qu'un fichier de `tmp/mdlf-media` (chemin standardisé, pas de `..`) |
+| `onLevel(cb)`, `onEnded(cb)` | niveau 0 à 1 (10 par seconde) ; `'limit'` ou `'interrupted'` (appel, arrière-plan) | événements `voiceLevel`, `voiceEnded` |
+| `fileUrl(path)` | `capacitor://localhost/_capacitor_file_/…` | `Capacitor.convertFileSrc` |
+
+Échecs, jamais d'exception : `{ canceled }`, `{ denied }`, `{ tooBig }`, `{ busy }`, `{ unavailable }` (pas de caméra,
+navigateur, Android), `{ outdated }` (coquille d'avant le module), `{ failed }`.
+
+Textes d'accès (Info.plist, mis à jour) : `NSMicrophoneUsageDescription` (dictée, puis message vocal et son d'une vidéo
+chiffrés pour le coach seul), `NSCameraUsageDescription` (vidéo d'une exécution), `NSPhotoLibraryUsageDescription` (choix
+d'une vidéo). **Demande une BUILD** (nouveau module natif, textes d'accès) : une mise à jour à chaud seule ne l'apporte
+pas, et une app d'avant le module ne propose pas d'ajouter une vidéo ni un vocal (`available` faux). Fonction nouvelle :
+à décrire dans la note d'examen (docs/revue/SOUMISSION.md, docs/REVUE_APPLE.md) et dans l'étiquette de confidentialité
+(Audio Data, Photos or Videos).
+
 ## Mises à jour à chaud (sans repasser par Apple)
 
 Le contenu web de l'app (js/, css/, index.html) peut être mis à jour sans nouvelle version

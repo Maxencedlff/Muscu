@@ -10,7 +10,7 @@
    liste blanche).
 ═══════════════════════════════════════════════ */
 body:not(.links-color) :is(
-  .auth__nav, .auth__link, .method-cell__add, .azoom__sum, .azoom__btn, .azoom__whole, .ck-skip, .ck-auto,
+  .auth__nav, .auth__link, .method-cell__add, .azoom__sum, .azoom__btn, .azoom__whole, .ck-skip, .ck-auto, .ckm-play,
   .ck-tile__plus, .plan-stepper__btn, .coach-ex-consigne, .coach-presc-btn, .coach-presc-btn__act,
   .chat-push-off__link, .cdiet__nav, .cdiet__rule summary, .defi-act .defi-act__t, .defi-cal__nav,
   .hero__edit, .home-list__btn, .mline2__more, .atlas-box__iso-all, .mpanel__zoom,

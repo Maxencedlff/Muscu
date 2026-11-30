@@ -398,19 +398,22 @@ async function cphSend(photos) {
   }
 }
 
-// Fichier chiffré vers le compartiment privé (jamais de remplacement : upsert faux)
-async function cphUpload(path, ct) {
+// Brique commune aux fichiers chiffrés de bout en bout (photos de bilan, vidéo et vocal d'un bilan,
+// js/data/checkin-media.js) : chiffré vers un compartiment privé, jamais de remplacement (upsert faux), cache court
+async function e2eUpload(bucket, path, ct) {
   if (!sb?.storage) return { ok: false, kind: 'server' };
   try {
-    const { error } = await sb.storage.from(CPH_BUCKET).upload(path, new Blob([ct], { type: 'application/octet-stream' }),
+    const { error } = await sb.storage.from(bucket).upload(path, new Blob([ct], { type: 'application/octet-stream' }),
       { contentType: 'application/octet-stream', upsert: false, cacheControl: '60' });
     return error ? { ok: false, kind: coachErrorKind(error) } : { ok: true };
   } catch (e) { return { ok: false, kind: coachErrorKind(e) || 'server' }; }
 }
-async function cphStorageRemove(paths) {
+async function e2eRemove(bucket, paths) {
   if (!sb?.storage || !paths.length) return false;
-  try { const { error } = await sb.storage.from(CPH_BUCKET).remove(paths); return !error; } catch { return false; }
+  try { const { error } = await sb.storage.from(bucket).remove(paths); return !error; } catch { return false; }
 }
+function cphUpload(path, ct) { return e2eUpload(CPH_BUCKET, path, ct); }
+function cphStorageRemove(paths) { return e2eRemove(CPH_BUCKET, paths); }
 
 // Retirer une photo envoyée : la ligne d'abord (le coach perd l'accès, et ce qui sert à déchiffrer disparaît),
 // puis le fichier (la purge du serveur le fait aussi si l'appareil n'y arrive pas)

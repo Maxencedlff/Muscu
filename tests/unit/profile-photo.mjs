@@ -126,7 +126,7 @@ export default function ({ test, run, app, assert, sameJSON, ROOT }) {
     const purge = read('supabase/functions/coach-photos-purge/index.ts');
     assert.match(purge, /\{ bucket: 'profile-photos', claim: 'srv_profile_photo_purge_claim', done: 'srv_profile_photo_purge_done' \}/);
     const del = read('supabase/functions/delete-account/index.ts');
-    assert.match(del, /\['coach-photos', 'profile-photos'\]/);
+    assert.match(del, /\['coach-photos', 'profile-photos'(, '[a-z-]+')*\]/);
     // La fonction report ne change pas : une photo est signalée comme un profil, avec sa référence
     assert.match(read('js/features/profile-photo-ui.js'), /kind: 'profile', ref: `photo:\$\{id\}`/);
     assert.match(mig, /'\^photo:\[0-9a-f\]\{8\}-/);

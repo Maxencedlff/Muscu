@@ -134,9 +134,26 @@
 			     métadonnées puis chiffrées sur l'iPhone pour ce seul coach ; le serveur garde le fichier chiffré, le
 			     jour, la pose et la date de l'accord. Les photos du coffre restent sur l'iPhone. Même déclaration
 			     dans App Store Connect (docs/revue/SOUMISSION.md, section 5 : Photos ou vidéos, liées à l'identité,
-			     Fonctionnalité de l'app) -->
+			     Fonctionnalité de l'app). Depuis la build bilans-media : vidéo d'une exécution jointe à un bilan, réencodée
+			     sans métadonnées et chiffrée de la même façon (docs/BILANS_MEDIA.md) -->
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypePhotosorVideos</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<!-- Message vocal et son d'une vidéo joints par l'élève à un bilan pour son coach (docs/BILANS_MEDIA.md) : chiffrés
+			     de bout en bout sur l'iPhone pour ce seul coach, le serveur ne garde que du chiffré. Déclaré par prudence,
+			     comme les photos (docs/revue/SOUMISSION.md, section 5 : Données audio, liées, Fonctionnalité de l'app). La
+			     dictée d'un programme, reconnue sur l'iPhone, n'envoie rien. -->
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeAudioData</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>
