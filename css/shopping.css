@@ -8,9 +8,12 @@
 .shop-plan { margin: 0 0 12px; padding: 0 4px; font-size: var(--fs-footnote); color: var(--label2); overflow-wrap: anywhere; }
 .shop-plan b { color: var(--label); font-weight: 600; }
 .shop-period { display: flex; width: 100%; }
-/* Trois segments sur 320 pt : « Cette semaine » entier (marges intérieures resserrées) ; texte agrandi : sur deux lignes */
+/* Trois segments sur 320 pt : « Cette semaine » entier (largeur selon le texte) ; texte agrandi : les trois l'un sous l'autre */
 .shop-period .segmented__btn { flex: 1 1 auto; padding: 0 6px; }
-html.type-xl .shop-period .segmented__btn { flex: 1 1 0; white-space: normal; overflow-wrap: normal; word-break: keep-all; line-height: 1.2; padding: 6px 4px; }
+html.type-xl .shop-period { flex-direction: column; }
+html.type-xl .shop-period .segmented__btn { flex: none; margin: 0; min-height: 44px; white-space: normal; line-height: 1.2; padding: 6px 8px; }
+html.type-xl .shop-period .segmented__btn::after { inset: 2px 0; }
+html.type-xl .shop-period .segmented__btn::before { display: none; }
 .shop-range { margin: 10px 0 0; padding: 0 4px; font-size: var(--fs-footnote); color: var(--label2); }
 .shop-note { margin: 12px 0 0; padding: 0 4px; font-size: var(--fs-footnote); color: var(--label2); }
 .shop-train { margin-top: 16px; }
