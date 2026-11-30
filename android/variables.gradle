@@ -21,5 +21,6 @@ ext {
     playBillingVersion = '9.1.0'
     // Compte : Credential Manager et « Sign in with Google » (developer.android.com/identity/sign-in/credential-manager-siwg)
     credentialsVersion = '1.6.0'
-    googleIdVersion = '1.2.1'
+    // googleid 1.2.x est compilé avec Kotlin 2.4 (métadonnées illisibles par le Kotlin 2.2 de Capacitor) : 1.1.1
+    googleIdVersion = '1.1.1'
 }
