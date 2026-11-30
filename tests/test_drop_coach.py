@@ -59,6 +59,13 @@ def signin(page, username):
     settle(page)
 
 
+def coach_fields(page, pid):
+    """Ce que le coach décide pour chaque exercice (COACH_FIELDS d'importCoachProgramme, plus nom et séries), en JSON."""
+    return page.evaluate("""pid => JSON.stringify(data.programmes[pid].exercises.sA.map(e => Object.fromEntries(
+        ['name', 'sets', 'rest', 'measure', 'tempo', 'repMax', 'repMin', 'repFixed', 'load', 'loads', 'intens', 'intensOn', 'ss', 'grip', 'consigne', 'role']
+          .filter(k => e[k] !== undefined).map(k => [k, e[k]]))))""", pid)
+
+
 def techs(page, ei):
     return page.evaluate(f"activeSession.exercises[{ei}].sets.map(s => s.tech || '')")
 
@@ -88,7 +95,7 @@ def t_drop_coach(bench, eng, dev, theme):
         tap_dialog(page, 'Passer à ce programme')
         settle(page)
         pid = page.evaluate('data.activeProgramme')
-        prog_before = page.evaluate(f"JSON.stringify(data.programmes['{pid}'].exercises.sA)")
+        prog_before = coach_fields(page, pid)
         R.check(pid.startswith('u_c') and json.loads(prog_before)[0].get('intens') == 'drop-last', f'{t} programme du coach importé ({pid})')
         page.evaluate("startSession('sA')")
         page.wait_for_selector('.view.session')
@@ -144,7 +151,7 @@ def t_drop_coach(bench, eng, dev, theme):
         R.check(not page.errors, f'{t} séance : erreurs JS {page.errors}')
 
         # Le programme du coach est intact (rien n'est écrit dans le programme par « + Série »)
-        R.check(page.evaluate(f"JSON.stringify(data.programmes['{pid}'].exercises.sA)") == prog_before, f'{t} programme du coach inchangé')
+        R.check(coach_fields(page, pid) == prog_before, f'{t} programme du coach inchangé')
         st = page.evaluate(f"coachProgrammeStatus(data, coach.inbox.programmes.find(p => p.id === 'u_force'), {json.dumps(max_id)})")
         R.check(st.get('modified') is False, f'{t} programme non marqué « modifié par l\'élève » {st}')
 
@@ -159,7 +166,10 @@ def t_drop_coach(bench, eng, dev, theme):
         bc = entry['exercises'][0]
         R.check([s.get('tech', '') for s in bc['sets']] == ['', '', '', 'drop'], f'{t} historique : drop sur la 4e {[s.get("tech", "") for s in bc["sets"]]}')
         R.check(bc.get('presc') == {'kg': [60, 60, 60, None], 'lo': 8, 'hi': 10}, f'{t} historique : prescrit 60 sur les 3 du coach, 4e ajoutée {bc.get("presc")}')
-        R.check(page.evaluate(f"JSON.stringify(data.programmes['{pid}'].exercises.sA)") == prog_before, f'{t} après la séance : programme du coach inchangé')
+        # Ce que le coach a décidé ne bouge pas (la séance n'écrit que les champs propres à l'élève : dernière charge, records)
+        R.check(coach_fields(page, pid) == prog_before, f'{t} après la séance : prescription du coach inchangée')
+        st = page.evaluate(f"coachProgrammeStatus(data, coach.inbox.programmes.find(p => p.id === 'u_force'), {json.dumps(max_id)})")
+        R.check(st.get('modified') is False, f'{t} après la séance : programme non marqué « modifié » {st}')
         R.check(not page.errors, f'{t} élève : erreurs JS {page.errors}')
 
     # ── 2. Le coach voit la séance ───────────────────────────
