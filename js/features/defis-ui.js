@@ -371,7 +371,9 @@ function renderDefi(id) {
       </div>
     </div>`;
 }
-SCREENS.set('defi', { render: id => renderDefi(id), leave: () => { defiMonthShown = null; } });
+// mount : l'image de tête peut être une vidéo ou l'animation 3D (libExHeroHtml) ; sans montage, ni lecture automatique,
+// ni affiche retirée au toucher : la vidéo jouait cachée sous son affiche (signalé sur iPhone le 30/11, défi tractions)
+SCREENS.set('defi', { render: id => renderDefi(id), mount: () => mountExerciseVideo(), leave: () => { defiMonthShown = null; } });
 
 function renderDefisEnded() {
   const list = defiList(data, { ended: true }).reverse();

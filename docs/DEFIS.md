@@ -36,7 +36,9 @@ Code : `js/data/defis.js` (logique pure), `js/features/defis-ui.js` (écrans), `
   ne comptent pas dans Progrès » (« Compté à part : n'entre pas dans Progrès » ; « Jours de suite » et non
   « Série », qui veut déjà dire série de musculation) ; le calendrier du mois (rond vert plein : tenu ; gris plein : manqué ; pointillé :
   en pause ; anneau : aujourd'hui ; légende dessous ; mois précédents avec les flèches) ; le bonhomme avec le muscle
-  travaillé en rouge (l'image de tête de la fiche de la bibliothèque, `libExHeroHtml`) ; « Jour par jour » (30 derniers
+  travaillé en rouge (l'image de tête de la fiche de la bibliothèque, `libExHeroHtml` : vidéo du coach ou animation 3D quand il y en a une,
+  montée par `mountExerciseVideo` au `mount` de l'écran, lecture automatique muette ; `t_video` de `tests/test_defis.py`
+  vérifie que celle de chaque défi joue) ; « Jour par jour » (30 derniers
   jours notés) ; puis Modifier, Mettre en pause ou Reprendre, Arrêter le défi.
 - **Calendrier** : sept colonnes qui tiennent toujours dans la largeur (chaque case 1/7, rangées de 44 pt de haut ;
   en texte agrandi les chiffres sont plafonnés et une case peut faire moins de 44 pt de large), légende sur plusieurs

@@ -1,5 +1,5 @@
 """Défis (docs/DEFIS.md) : section de l'accueil, ajout d'un toucher avec Annuler (délai de garde), fiche (chiffres,
-calendrier, jour corrigé), création depuis la bibliothèque, 4 défis au plus, pause et arrêt, passage de minuit, ligne
+calendrier, jour corrigé), vidéo de chaque défi qui a une animation ou une vidéo, création depuis la bibliothèque, 4 défis au plus, pause et arrêt, passage de minuit, ligne
 « Lancer un défi » sans défi, texte agrandi sur iPhone SE, récap du mois avec et sans le bloc Défis (réglage).
 
 Captures : $PPL_SCRATCH/shots/lotdefis/ (clair et sombre).
@@ -162,6 +162,71 @@ def t_parcours(bench, eng, dev, theme):
         page.locator('.toast__action').click()
         settle(page)
         R.check(total(page, day=d6) == 40, f'{t} correction annulée : 40')
+        R.check(not page.errors, f'{t} aucune erreur JS {page.errors[:2]}')
+
+
+# Vidéo (ou animation 3D) en tête de la fiche : elle doit vraiment jouer, l'affiche partie. Signalé sur iPhone le 30/11 :
+# l'écran du défi n'appelait pas mountExerciseVideo, la vidéo ne partait pas seule et jouait cachée sous l'affiche
+VIDEO_PLAYING = """() => { const f = document.querySelector('.defi-view .exvideo'), v = f?.querySelector('video');
+    return !!v && v.readyState >= 2 && v.currentTime > 0.3 && !v.paused && f.classList.contains('exvideo--ready'); }"""
+VIDEO_STATE = """() => { const f = document.querySelector('.defi-view .exvideo'), v = f?.querySelector('video');
+    return v ? { rs: v.readyState, t: Math.round(v.currentTime * 100) / 100, paused: v.paused, ready: f.classList.contains('exvideo--ready'),
+                 poster: getComputedStyle(f.querySelector('.exvideo__poster')).display } : null; }"""
+
+
+def defi_of(name, now=NOW):
+    return {'id': 'dvideo01', 'name': name, 'measure': 'reps', 'goals': [{'from': jour(now, 3), 'n': 20}], 'start': jour(now, 3),
+            'length': 0, 'remind': None, 'pauses': [], 'at': days_back_ms(now, 3, 9, tz=PARIS), 'log': {}, 'gone': []}
+
+
+def t_video(bench, eng, dev, theme):
+    """Chaque exercice qui peut être un défi et qui a une vidéo ou une animation 3D (suggestions des défis, animations
+    de l'app, vidéos de coach du manifeste) : sur la fiche du défi, lecture automatique, readyState et currentTime
+    qui avancent, affiche retirée ; ❚❚ met en pause. Sans vidéo : aucun lecteur vide."""
+    t = tag(dev, theme)
+    with bench.frozen_page(NOW, eng, dev, theme) as page:
+        open_app(page, theme, data_json())
+        page.click('[data-action="defi-open"][data-id="dtract01"]')
+        page.wait_for_selector('.defi-view .exvideo')
+        page.locator('.defi-view .exvideo').scroll_into_view_if_needed()
+        try:
+            page.wait_for_function(VIDEO_PLAYING, timeout=8000)
+            ok = True
+        except Exception:
+            ok = False
+        R.check(ok, f'{t} défi tractions : la vidéo joue seule, affiche retirée {page.evaluate(VIDEO_STATE)}')
+        t1 = page.evaluate("document.querySelector('.defi-view video').currentTime")
+        page.wait_for_timeout(400)
+        R.check(page.evaluate("document.querySelector('.defi-view video').currentTime") != t1, f'{t} défi tractions : currentTime avance')
+        shot(page, LOT, f'7-video-tractions-{t}')
+        page.click('.defi-view .exvideo__play')
+        # L'événement « pause » arrive après le toucher (tâche suivante) : le bouton change alors de nom
+        try:
+            page.wait_for_function("""() => document.querySelector('.defi-view video').paused
+                && document.querySelector('.defi-view .exvideo__play').getAttribute('aria-label').startsWith('Lire')""", timeout=3000)
+            ok = True
+        except Exception:
+            ok = False
+        R.check(ok, f'{t} toucher : pause, bouton « Lire »')
+        names = page.evaluate("""() => [...new Set([...DEFI_SUGGESTIONS.map(s => s.name), ...Object.keys(EXERCISE_ANIMS), ...exerciseVideos.keys()])]""")
+        with_media = 0
+        for name in names:
+            page.evaluate("d => { data.defis = { [d.id]: d }; save(); navigate(makeRoute('defi', d.id)); }", defi_of(name))
+            page.wait_for_selector('.defi-view')
+            settle(page)
+            has = page.evaluate("n => !!exerciseVideoHtml(n)", name)
+            if not has:
+                R.check(page.locator('.defi-view .exvideo').count() == 0, f'{t} défi {name} : sans vidéo, aucun lecteur')
+                continue
+            with_media += 1
+            page.locator('.defi-view .exvideo').scroll_into_view_if_needed()
+            try:
+                page.wait_for_function(VIDEO_PLAYING, timeout=8000)
+                ok = True
+            except Exception:
+                ok = False
+            R.check(ok, f'{t} défi {name} : la vidéo joue {page.evaluate(VIDEO_STATE)}')
+        R.check(with_media >= 5, f'{t} au moins 5 défis avec vidéo vérifiés ({with_media})')
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors[:2]}')
 
 
@@ -355,4 +420,4 @@ def t_recap(bench):
 
 
 if __name__ == '__main__':
-    run_main(R, [t_parcours], once=[t_creation, t_pause_arret, t_minuit, t_vide_et_xl, t_progres, t_recap])
+    run_main(R, [t_parcours, t_video], once=[t_creation, t_pause_arret, t_minuit, t_vide_et_xl, t_progres, t_recap])
