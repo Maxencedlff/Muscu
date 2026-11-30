@@ -27,11 +27,11 @@ dump() {
     | /usr/bin/env grep -v '^\\\(un\)\?restrict' \
     | sed -E 's/20[0-9]{2}-[0-9]{2}-[0-9]{2} [0-9:.]+\+[0-9]{2}/<date>/g' > "$1"
 }
-# Base d'avant le lot : socle Supabase et toutes les migrations antérieures au 31/10
+# Base d'avant le lot : socle Supabase et toutes les migrations antérieures au 31/10 (rien de novembre ni de décembre)
 base() {
   psql -f "$here/supabase_stub.sql"
   for m in "$root"/supabase/migrations/*.sql; do
-    case "$(basename "$m" .sql)" in 2026103*|202611*) ;; *) psql -f "$m" ;; esac
+    case "$(basename "$m" .sql)" in 2026103*|202611*|202612*) ;; *) psql -f "$m" ;; esac
   done
 }
 up() { psql -f "$root/supabase/migrations/$1.sql"; }
