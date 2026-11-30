@@ -296,7 +296,7 @@ jobs:
         env:
           SORTIE: ${{ vars.MDLF_SORTIE }}
         run: |
-          if node scripts/check-legal-pages.mjs privacy.html mentions-legales.html cgu.html cgv.html; then
+          if node scripts/check-legal-pages.mjs privacy.html mentions-legales.html cgu.html cgv.html suppression-compte.html; then
             echo "Pages juridiques complètes."
           elif [ "$SORTIE" = "true" ]; then
             echo "App sortie (MDLF_SORTIE=true) : pages juridiques incomplètes, rien n'est publié."; exit 1
@@ -334,7 +334,7 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_WEB_PROJECT_ID }}
         # La CLI échoue (code non nul) si la publication échoue ; version figée (pas de @latest)
         run: |
-          cp privacy.html mentions-legales.html cgu.html cgv.html legal.css web-public/
+          cp privacy.html mentions-legales.html cgu.html cgv.html suppression-compte.html legal.css web-public/
           npx --yes vercel@62.0.0 deploy web-public --prod --yes --token "$VERCEL_TOKEN"
 
   # Appli web du coach : publiée seulement si tous les tests du commit sont verts, avec le commit dans le résumé

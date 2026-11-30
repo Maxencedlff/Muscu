@@ -247,4 +247,30 @@ def t_confidentialite(bench, eng, dev, theme):
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
 
-run_main(R, [t_newsletter, t_changement_compte, t_connexion_sur_compte, t_apple_seul, t_liens, t_confidentialite])
+
+def t_suppression_compte(bench, eng, dev, theme):
+    """suppression-compte.html (page exigée par Google Play) : app nommée, chemin dans l'app, demande par e-mail sans
+    l'app, ce qui reste 90 jours, abonnement à résilier à part, FR puis EN ; lisible sur téléphone, sans script ;
+    liée depuis privacy.html."""
+    t = tag(dev, theme)
+    with bench.page(eng, dev, theme) as page:
+        page.goto(BASE_URL + 'suppression-compte.html')
+        page.wait_for_selector('h1')
+        body = page.inner_text('body')
+        fr, en = body.split('Delete your account')[0], body.split('Delete your account')[-1]
+        R.check('MDLF Training' in fr and 'Réglages › Compte' in fr and 'Supprimer mon compte' in fr, f'{t} FR : app nommée, chemin dans l\'app')
+        R.check('Réglages › Compte' in en and 'Delete my account' in en, f'{t} EN : chemin dans l\'app')
+        R.check('90 jours' in fr and '90 days' in en, f'{t} sauvegardes : 90 jours (FR et EN)')
+        mails = page.eval_on_selector_all('a[href^="mailto:"]', 'els => els.map(e => e.getAttribute("href"))')
+        R.check(len(mails) == 2 and all(m.startswith('mailto:contact@mdlf.app?subject=') for m in mails), f'{t} demande par e-mail, FR et EN {mails}')
+        R.check(page.locator('script').count() == 0, f'{t} aucun script (CSP du site)')
+        R.check(page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), f'{t} pas de défilement horizontal')
+        shot(page, LOT, f'5-suppression-compte-{t}')
+        page.goto(BASE_URL + 'privacy.html')
+        page.wait_for_selector('h1')
+        R.check(page.locator('a[href="suppression-compte.html"]').count() == 1 and page.locator('a[href="suppression-compte.html#en"]').count() == 1,
+                f'{t} lien depuis la confidentialité (FR et EN)')
+        R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
+
+
+run_main(R, [t_newsletter, t_changement_compte, t_connexion_sur_compte, t_apple_seul, t_liens, t_confidentialite, t_suppression_compte])

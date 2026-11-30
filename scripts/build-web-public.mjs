@@ -11,7 +11,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'web-public');
 const OUT = path.join(ROOT, 'dist-web');
 // Pages juridiques : écrites à la racine (l'app les lit aussi), publiées sur le site (docs/JURIDIQUE.md)
-export const LEGAL = ['privacy.html', 'mentions-legales.html', 'cgu.html', 'cgv.html', 'legal.css'];
+// suppression-compte.html : page de demande de suppression du compte exigée par Google Play (docs/ANDROID.md)
+export const LEGAL = ['privacy.html', 'mentions-legales.html', 'cgu.html', 'cgv.html', 'suppression-compte.html', 'legal.css'];
 const NOT_SERVED = new Set(['README.md', 'vercel.json']);
 
 fs.rmSync(OUT, { recursive: true, force: true });

@@ -280,17 +280,18 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     assert.equal(run('accessErrorText("inconnu")'), run('ACCESS_ERROR_TEXT.server'));
   });
 
-  test('accès : code cadeau maison jamais saisi dans l\'app iOS (règle 3.1.1), seulement ailleurs', () => {
+  test('accès : code cadeau maison jamais saisi dans l\'app iOS (règle 3.1.1) ni Android (Paiements de Google Play)', () => {
     assert.equal(run(`giftCodeInApp('ios')`), false, 'app iOS : pas de champ de code maison');
-    assert.equal(run(`giftCodeInApp('android')`), true, 'Android : le champ reste');
+    assert.equal(run(`giftCodeInApp('android')`), false, 'app Android : pas de champ de code maison (vague A, 30/11)');
     assert.equal(run(`giftCodeInApp('web')`), true, 'navigateur : le champ reste');
+    assert.equal(run(`giftCodeInApp(undefined)`), false, 'plateforme inconnue : pas de champ');
     // L'écran ne montre « J'ai un code » et n'ouvre sa feuille que si giftCodeInApp le permet
     const ui = fs.readFileSync(path.join(ROOT, 'js/features/paywall-ui.js'), 'utf8');
     const cells = ui.slice(ui.indexOf('function payCodeCellsHtml'), ui.indexOf('function payCodeNoteHtml'));
     assert.match(cells, /giftCodeInApp\(Native\.platform\) \? '<button class="cell cell--action" data-action="pay-code">/, 'bouton conditionné');
     assert.equal((ui.match(/data-action="pay-code"/g) || []).length, 1, 'un seul bouton « J\'ai un code », celui conditionné');
     const handler = ui.slice(ui.indexOf("'pay-code': async"), ui.indexOf("'pay-apple-code': async"));
-    assert.match(handler, /if \(!giftCodeInApp\(Native\.platform\)\) return;/, 'action refusée dans l\'app iOS');
+    assert.match(handler, /if \(!giftCodeInApp\(Native\.platform\)\) return;/, 'action refusée dans l\'app iOS et Android');
     // Le guide (sujet réservé à l'iPhone) ne promet plus un code MDLF
     const topic = run(`guideTopic('abonnement-gerer')`);
     assert.ok(!topic.steps.join(' ').includes("[J'ai un code]") && !topic.actions.includes('pay-code'), 'guide iPhone sans code maison');
@@ -762,5 +763,31 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     assert.ok(/reste offert/.test(grace) && /jusqu'au/.test(grace) && !/essai|gratuit/i.test(grace), 'grâce : aucun essai promis');
     assert.ok(!/not_student|not_new|no_code|testflight/.test(JSON.stringify(run('Object.keys(ACCESS_ERROR_TEXT)'))), 'erreurs de l\'offre élève restées');
   });
-}
 
+  // Garde-fou Android (vague A, 30/11) : Native.store.soon (Android, ANDROID_BILLING_READY faux) = rien ne s'achète
+  // ici, donc le verrou ne bloque rien sur cet appareil, même allumé côté serveur et même pour un compte sans droit
+  const onAndroidSoon = code => run(`(() => {
+    const soon = Native.store.soon;
+    try { Native.store.soon = true; return (${code})(); } finally { Native.store.soon = soon; }
+  })()`);
+  test('accès Android : verrou allumé sans effet tant que Google Play n\'est pas branché (ANDROID_BILLING_READY)', () => {
+    // Compte connecté sans abonnement, verrou allumé : bloqué sur iPhone, jamais sur Android
+    sameJSON(decide(none()).slice(0, 1), [false], 'iPhone : sans abonnement, écriture refusée');
+    const connected = `() => { const u = account.user, saved = { ...access };
+      try { account.user = { id: 'u' }; accessReset('u'); access.state = cleanAccess(${JSON.stringify(none())});
+        return [canWrite(), accessLockApplies()]; }
+      finally { account.user = u; Object.assign(access, saved); localStorage.removeItem(ACCESS_CACHE_KEY); } }`;
+    sameJSON(onAndroidSoon(connected), [true, false], 'Android : compte connecté sans droit, écriture permise');
+    // Sans compte, verrou allumé : pas de connexion exigée ; verrou jamais lu depuis 8 jours : pas bloqué non plus
+    const anon = `() => { const u = account.user, r = account.ready, saved = { ...access }, avail = accountAvailable, launch = accessLaunch.on;
+      try { accessLaunch.on = true; account.user = null; account.ready = true; accountAvailable = () => true;
+        access.anon = true; const a = [canWrite(), accessSignInRequired()];
+        access.anon = null; access.firstSeen = Date.now() - 8 * 86400000; return [...a, canWrite(), accessUnknownExpired()]; }
+      finally { account.user = u; account.ready = r; Object.assign(access, saved); accountAvailable = avail; accessLaunch.on = launch; } }`;
+    sameJSON(onAndroidSoon(anon), [true, false, true, false], 'Android sans compte : rien ne bloque');
+    sameJSON(run(`(${anon})()`), [false, true, false, true], 'iPhone sans compte : connexion exigée, verrou jamais lu bloquant après 7 jours');
+    // Le pont natif : soon n'est vrai que dans la coquille Android, tant que le drapeau est faux
+    assert.match(fs.readFileSync(path.join(ROOT, 'js/platform/native.js'), 'utf8'), /soon: isAndroid && !ANDROID_BILLING_READY,/);
+    assert.match(fs.readFileSync(path.join(ROOT, 'js/data/access.js'), 'utf8'), /function canWrite\(\) \{\n {2}if \(!accessLockApplies\(\)\) return true;/, 'garde-fou en tête de canWrite');
+  });
+}

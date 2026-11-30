@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const PAGES = ['privacy.html', 'mentions-legales.html', 'cgu.html', 'cgv.html'];
+const PAGES = ['privacy.html', 'mentions-legales.html', 'cgu.html', 'cgv.html', 'suppression-compte.html'];
 
 export default function ({ test, run, assert, sameJSON, ROOT }) {
   const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -154,7 +154,7 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
         if (anchor) assert.ok(read(target).includes(`id="${anchor}"`), `${f} : ancre ${target}#${anchor} absente`);
       }
     }
-    assert.ok(read('.github/workflows/tests.yml').includes('cp privacy.html mentions-legales.html cgu.html cgv.html legal.css web-public/'),
+    assert.ok(read('.github/workflows/tests.yml').includes('cp privacy.html mentions-legales.html cgu.html cgv.html suppression-compte.html legal.css web-public/'),
       'pages publiées par la CI');
   });
 
@@ -176,8 +176,8 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     }
     // Le job deploy lance la garde AVANT la copie, sur exactement les pages copiées
     const ci = read('.github/workflows/tests.yml');
-    const guard = ci.indexOf('node scripts/check-legal-pages.mjs privacy.html mentions-legales.html cgu.html cgv.html');
-    const copy = ci.indexOf('cp privacy.html mentions-legales.html cgu.html cgv.html legal.css web-public/');
+    const guard = ci.indexOf('node scripts/check-legal-pages.mjs privacy.html mentions-legales.html cgu.html cgv.html suppression-compte.html');
+    const copy = ci.indexOf('cp privacy.html mentions-legales.html cgu.html cgv.html suppression-compte.html legal.css web-public/');
     assert.ok(guard > ci.indexOf('  deploy:') && guard < copy, 'garde des emplacements avant la publication');
   });
 
@@ -190,7 +190,7 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     sameJSON(pages.find(p => p.url.endsWith('/cgv.html')).anchors, ['remboursement']);
     sameJSON(pages.find(p => p.url.endsWith('/privacy.html')).anchors, ['newsletter', 'nutrition', 'partage-coach']);
     // Chaque page servie en ligne = la page du dépôt ; aucun réseau
-    const local = Object.fromEntries(PAGES.map(f => [`https://mdlf.app/${f}`, read(f)]));
+    const local = Object.fromEntries(PAGES.map(f => [`https://mdlf.app/${f}`, read(f)]));   // l'app n'ouvre pas suppression-compte.html : 4 pages vérifiées
     const fakeFetch = (overrides = {}) => async url => {
       if (url in overrides) { const o = overrides[url]; if (o instanceof Error) throw o; return o; }
       return url in local ? { ok: true, status: 200, text: async () => local[url] } : { ok: false, status: 404, text: async () => '' };
@@ -237,5 +237,27 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     for (const s of ['3 mois gratuits', '2 mois gratuits', 'au moins 24 heures avant la fin de l\'essai', 'reportaproblem.apple.com', 'TVA non applicable, art. 293 B du CGI']) {
       assert.ok(cgv.includes(s), `CGV : « ${s} » absent`);
     }
+  });
+
+  test('page de suppression du compte (exigée par Google Play) : app nommée, chemin dans l\'app, demande par e-mail, ce qui reste, FR et EN', () => {
+    const page = read('suppression-compte.html'), cut = page.indexOf('<hr>'), fr = page.slice(0, cut), en = page.slice(cut);
+    assert.ok(fr.includes('MDLF Training') && fr.includes('Maxence de La Fouchardière'), 'app et éditeur nommés (règle de Google)');
+    // Chemin réel dans l'app : Réglages › Compte › « Supprimer mon compte »
+    assert.ok(fr.includes('Réglages › Compte') && fr.includes('Supprimer mon compte') && en.includes('Réglages › Compte'), 'chemin dans l\'app');
+    assert.ok(read('js/features/account-ui.js').includes('Supprimer mon compte'), 'bouton toujours dans l\'app');
+    // Demande sans l'app : e-mail de contact (aucun formulaire : la page reste sans script, CSP du site)
+    assert.ok(/href="mailto:contact@mdlf\.app\?subject=Suppression%20de%20mon%20compte%20MDLF%20Training"/.test(fr), 'FR : demande par e-mail');
+    assert.ok(/href="mailto:contact@mdlf\.app\?subject=Delete%20my%20MDLF%20Training%20account"/.test(en), 'EN : demande par e-mail');
+    // Ce qui reste et combien de temps : mêmes 90 jours que la sauvegarde de la base et que la confidentialité
+    const days = Number(read('.github/workflows/sauvegarde-base.yml').match(/retention-days:\s*(\d+)/)[1]);
+    assert.ok(fr.includes(`<strong>${days} jours</strong>`) && en.includes(`<strong>${days} days</strong>`), 'conservation des sauvegardes');
+    assert.ok(fr.includes('privacy.html#sauvegardes') && en.includes('privacy.html#backups'), 'renvoi à la confidentialité');
+    // Abonnement : résilier d'abord, dans la boutique
+    assert.ok(/n'arrête pas un abonnement/.test(fr) && /does not stop a subscription/.test(en), 'abonnement à résilier à part');
+    assert.ok(fr.includes('id="sans-l-app"') && en.includes('id="without-the-app"'), 'ancres dédiées');
+    // Liée depuis la confidentialité (FR et EN) et publiée sur mdlf.app avec les autres pages
+    const privacy = read('privacy.html'), pcut = privacy.indexOf('<hr>');
+    assert.ok(privacy.slice(0, pcut).includes('href="suppression-compte.html"') && privacy.slice(pcut).includes('href="suppression-compte.html#en"'), 'lien depuis privacy.html');
+    assert.match(read('scripts/build-web-public.mjs'), /'suppression-compte\.html'/, 'copiée dans dist-web/');
   });
 }

@@ -160,13 +160,15 @@ FAKE_ACCOUNT = r"""
     registerPlugin: name => {
       if (name === 'MdlfAccount') return {
         signIn: async ({ nonce }) => { log('apple', nonce); if (sb.fail.apple === 'cancel') { const e = new Error('annulée'); e.code = 'CANCELED'; throw e; }
+          // Coquille Android (AccountPlugin.kt) : pas d'Apple, sauf __sb.appleOnAndroid (préparer un compte « créé sur iPhone »)
+          if (opts.platform === 'android' && !sb.appleOnAndroid) { const e = new Error('Connexion avec Apple indisponible sur Android'); e.code = 'UNAVAILABLE'; throw e; }
           // Code d'autorisation : nouveau à chaque connexion, à usage unique, lié à l'identifiant Apple
           const code = 'code-apple-' + (++sb.appleN); sb.appleCodes[code] = sb.appleUser;
           return { identityToken: 'apple.' + b64({ sub: sb.appleUser, nonce }) + '.sig', authorizationCode: code, user: sb.appleUser }; },
         signInGoogle: async ({ nonce }) => { log('google', nonce); if (sb.fail.google === 'cancel') { const e = new Error('annulée'); e.code = 'CANCELED'; throw e; }
           return { idToken: 'g.' + b64({ sub: sb.googleSub, nonce }) + '.sig' }; },
         googleStatus: async () => ({ available: !!sb.google }),
-        credentialState: async () => ({ state: 'authorized' }),
+        credentialState: async () => ({ state: opts.platform === 'android' ? 'unknown' : 'authorized' }),
         getItem: async ({ key }) => ({ value: sb.keychain[key] ?? null }),
         setItem: async ({ key, value }) => { sb.keychain[key] = value; },
         removeItem: async ({ key }) => { delete sb.keychain[key]; },

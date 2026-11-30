@@ -9,6 +9,7 @@ on:
   push:
     paths:
       - 'android/**'
+      - 'package.json'
       - 'package-lock.json'
       - 'capacitor.config.json'
       - 'scripts/build-web.mjs'

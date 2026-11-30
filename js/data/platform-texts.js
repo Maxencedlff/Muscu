@@ -28,6 +28,7 @@ const PLATFORM_TEXTS = {
   ios: {
     // ── Abonnement (js/features/paywall-ui.js) ──
     payCodeNote: 'Un code MDLF se saisit ici, avec « J\'ai un code ». Un code d\'offre reçu d\'Apple s\'ouvre dans la fenêtre d\'Apple.',
+    payStoreCodeNote: 'Un code d\'offre reçu d\'Apple se saisit avec « J\'ai un code d\'offre Apple », dans la fenêtre d\'Apple.',
     payOfferCode: 'J\'ai un code d\'offre Apple',
     payOfferCodeToast: 'Saisis le code dans la fenêtre d\'Apple',
     payManage: 'Gérer chez Apple',
@@ -92,6 +93,8 @@ const PLATFORM_TEXTS = {
     socialUnavailable: 'Le social demande un compte MDLF, dans l\'app iPhone.',
     pushUnavailable: 'Les notifications demandent l\'app iPhone et un compte.',
     vaultCellSub: 'Photos de progression, dans l\'app iPhone seulement',
+    // « Relier un ordinateur » (js/features/photo-link-ui.js) : coquille sans lecteur de QR code
+    plinkScanUnavailable: 'Mets à jour l\'app MDLF Training pour relier un ordinateur.',
     vaultUnavailable: 'Le coffre n\'existe pour l\'instant que dans l\'app iPhone. Tes photos déjà prises restent sur ce téléphone.',
     checkinPhotosUnavailable: 'Les photos de bilan s\'envoient depuis l\'app iPhone, avec ton coffre à photos.',
     // Image de partage (js/features/recap-canvas.js)
@@ -106,6 +109,7 @@ const PLATFORM_TEXTS = {
   android: {
     // Rien ne s'achète encore sur Android (Native.store.soon) : aucun code promo Google Play à saisir
     payCodeNote: 'Un code MDLF se saisit ici, avec « J\'ai un code ».',
+    payStoreCodeNote: 'Un code promo reçu pour Google Play se saisit avec « J\'ai un code Google Play », dans le Play Store.',
     payOfferCode: 'J\'ai un code Google Play',
     payOfferCodeToast: 'Saisis le code dans le Play Store',
     payManage: 'Gérer dans Google Play',
@@ -170,6 +174,8 @@ const PLATFORM_TEXTS = {
     socialUnavailable: 'Le compte MDLF n\'est pas encore disponible sur Android : le social arrive avec lui.',
     pushUnavailable: 'Les notifications ne sont pas encore disponibles sur Android.',
     vaultCellSub: 'Photos de progression, bientôt sur Android',
+    // Pas encore de lecteur de QR code Android (MdlfScanner, vague C) : aucune mise à jour à faire, c'est à venir
+    plinkScanUnavailable: 'Relier un ordinateur arrive bientôt sur Android.',
     vaultUnavailable: 'Le coffre à photos n\'est pas encore disponible sur Android. Tes photos déjà prises restent sur ce téléphone.',
     checkinPhotosUnavailable: 'Les photos de bilan ne s\'envoient pas encore depuis Android : passe cette partie.',
     recapTagline: 'Suivi de musculation',

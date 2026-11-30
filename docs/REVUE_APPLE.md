@@ -95,8 +95,8 @@ Note de revue de chaque abonnement coach (champ « Review Notes » du produit), 
 
 ## 5. Risques et choix à trancher avant l'envoi
 1. **Codes cadeaux maison (règle 3.1.1)** : **tranché le 12/11 (option (b) dans l'app iOS)**, voir 6.1. Reste
-   à décider par Maxence : garder la saisie des codes maison dans le navigateur et sur Android, ou les retirer
-   aussi (6.1, « Ce qui reste à décider »).
+   à décider par Maxence : garder la saisie des codes maison dans le navigateur, ou la retirer aussi (6.1, « Ce
+   qui reste à décider »). **Android : retirée le 30/11/2026** (règle Paiements de Google Play, docs/ANDROID.md 1.2).
 2. **Lien des conditions** : l'app ouvre `cgu.html`, qui renvoie en tête au contrat de licence standard
    d'Apple. Mettre aussi dans la **description de l'App Store** (FR et EN), comme Apple le demande pour
    le contrat standard :

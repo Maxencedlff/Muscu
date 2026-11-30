@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Connexion avec Google (AccountPlugin.kt) : identifiant du CLIENT WEB OAuth du projet Google de MDLF Training
+  (celui que Supabase utilise déjà, Authentication › Sign In / Providers › Google › Client IDs), donné à
+  Credential Manager comme serverClientId. Ce n'est pas un secret (il figure dans chaque jeton Google).
+  Le client ANDROID (paquet com.mdlf.training + SHA-1 de la clé de signature) n'est écrit nulle part : il doit
+  seulement exister dans le même projet Google Cloud. Étapes : docs/ANDROID.md, « Client OAuth Android ».
+  Tant que la valeur contient REMPLACER, le bouton « Continuer avec Google » est masqué (googleStatus) ;
+  la connexion par code e-mail reste.
+-->
+<resources>
+    <string name="mdlf_google_server_client_id" translatable="false">REMPLACER_PAR_LE_CLIENT_WEB.apps.googleusercontent.com</string>
+</resources>

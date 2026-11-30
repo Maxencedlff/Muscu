@@ -19,4 +19,7 @@ ext {
     healthConnectVersion = '1.1.0'
     // Achats : Play Billing Library 9 (obligatoire : version 8 ou plus depuis le 31 août 2026)
     playBillingVersion = '9.1.0'
+    // Compte : Credential Manager et « Sign in with Google » (developer.android.com/identity/sign-in/credential-manager-siwg)
+    credentialsVersion = '1.6.0'
+    googleIdVersion = '1.2.1'
 }
