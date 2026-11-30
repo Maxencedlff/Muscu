@@ -2,13 +2,17 @@ name: Android (release)
 
 # Bundle Android signé (AAB) pour Google Play, lancé à la main seulement (docs/ANDROID.md, « Signature et envoi »).
 #  - Clé d'envoi (upload key, Play App Signing) lue dans quatre secrets : ANDROID_UPLOAD_KEYSTORE_BASE64,
-#    ANDROID_UPLOAD_KEYSTORE_PASSWORD, ANDROID_UPLOAD_KEY_ALIAS, ANDROID_UPLOAD_KEY_PASSWORD. Rangés de préférence
-#    dans l'environnement GitHub « android-release » (Settings › Environments), jamais dans le dépôt.
+#    ANDROID_UPLOAD_KEYSTORE_PASSWORD, ANDROID_UPLOAD_KEY_ALIAS, ANDROID_UPLOAD_KEY_PASSWORD. Rangés obligatoirement
+#    dans l'environnement GitHub « android-release » (Settings › Environments) : branche main seulement, validation
+#    de Maxencedlff à chaque lancement ; jamais dans le dépôt ni en secrets du dépôt. La clé d'envoi n'est jamais
+#    utilisée hors de refs/heads/main (garde ci-dessous, en plus de la politique de l'environnement).
 #  - Secrets absents (avant que Maxence ait créé sa clé) : clé de TEST jetable, générée ici puis jetée. Le bundle
 #    porte alors le paquet com.mdlf.training.signaturetest et le drapeau debuggable (android/app/build.gradle,
 #    MDLF_TEST_SIGNING) : Google Play le refuse, il ne peut jamais fixer la clé d'envoi par erreur. Il sert
 #    seulement à vérifier que la release compile et se signe.
-#  - versionCode = numéro d'exécution de ce workflow (croissant, jamais réutilisé) ; versionName = package.json.
+#  - versionCode = 1000 + numéro d'exécution de ce workflow (VERSION_CODE_OFFSET : croissant, jamais réutilisé ; le
+#    décalage laisse 1 à 999 aux envois faits à la main et se relève si le workflow est un jour recréé, son numéro
+#    d'exécution repartant alors de 1) ; versionName = package.json.
 #  - Contenu web construit comme pour l'iOS (build-web.mjs, historique complet pour runtimeSeq), empreinte Android.
 #  - Envoi à la Play Console (piste interne) : prévu mais coupé tant qu'il n'y a pas de compte de service
 #    (secret PLAY_SERVICE_ACCOUNT_JSON) ; et le tout premier AAB s'envoie à la main dans la Play Console.
@@ -39,6 +43,9 @@ defaults:
   run:
     shell: bash
 
+env:
+  VERSION_CODE_OFFSET: 1000   # docs/ANDROID.md, 8 : ne jamais le baisser (Google refuse un versionCode déjà vu)
+
 jobs:
   # Comme pour TestFlight : rien de signé avec la vraie clé si les tests du même commit ne sont pas verts.
   # Avec la clé de test, rien à protéger : la garde ne bloque pas (signalé dans le résumé).
@@ -61,9 +68,13 @@ jobs:
           ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
           EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
         run: |
           if [ "$EVENT" = "push" ]; then
             echo "kind=test" >> "$GITHUB_OUTPUT"; echo "Contrôle à l'envoi : signature de TEST (la clé d'envoi ne sert qu'au lancement à la main)."
+          elif [ "$REF" != "refs/heads/main" ]; then
+            # L'environnement est déjà limité à main ; défense en plus si sa politique était un jour élargie
+            echo "kind=test" >> "$GITHUB_OUTPUT"; echo "::warning::Lancé depuis $REF : la clé d'envoi ne sert que sur main, signature de TEST."
           elif [ -n "$KS" ] && [ -n "$KS_PASS" ] && [ -n "$ALIAS" ] && [ -n "$KEY_PASS" ]; then
             echo "kind=upload" >> "$GITHUB_OUTPUT"; echo "Clé d'envoi présente."
           elif [ -n "$KS$KS_PASS$ALIAS$KEY_PASS" ]; then
@@ -71,20 +82,22 @@ jobs:
           else
             echo "kind=test" >> "$GITHUB_OUTPUT"; echo "::warning::Aucune clé d'envoi : signature de TEST (AAB non téléversable)."
           fi
-      - name: Tests verts pour ${{ github.sha }}
+      # tests.yml doit être vert pour ce commit. android.yml (compilation de contrôle) aussi s'il a tourné : il ne
+      # tourne que quand Android change ; absent, la compilation de release ci-dessous (lint compris) fait foi.
+      - name: Tests verts pour ${{ github.sha }} (tests.yml, android.yml)
         if: ${{ steps.signing.outputs.kind == 'upload' }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
+          state() { gh api "repos/$REPO/actions/workflows/$1/runs?head_sha=$SHA&per_page=1" -q '.workflow_runs[0] | "\(.status) \(.conclusion)"'; }
           for i in $(seq 1 120); do
-            R=$(gh api "repos/$REPO/actions/workflows/tests.yml/runs?head_sha=$SHA&per_page=1" -q '.workflow_runs[0] | "\(.status) \(.conclusion)"')
-            case "$R" in
-              "completed success") echo "Tests verts."; exit 0 ;;
-              completed*) echo "Tests de $SHA en échec ($R) : rien n'est signé."; exit 1 ;;
-            esac
-            echo "Tests ${R:-pas encore lancés}, nouvel essai dans 30 s"; sleep 30
+            T=$(state tests.yml); A=$(state android.yml)
+            case "$T" in completed\ success) ;; completed*) echo "tests.yml de $SHA en échec ($T) : rien n'est signé."; exit 1 ;; *) T="" ;; esac
+            case "$A" in completed\ success|"") ;; completed*) echo "android.yml de $SHA en échec ($A) : rien n'est signé."; exit 1 ;; *) A="attente" ;; esac
+            if [ -n "$T" ] && [ "$A" != "attente" ]; then echo "Tests verts (android.yml : ${A:-pas lancé, Android inchangé})."; exit 0; fi
+            echo "Tests pas encore verts, nouvel essai dans 30 s"; sleep 30
           done
           echo "Tests toujours pas terminés après 60 min : rien n'est signé."; exit 1
 
@@ -99,7 +112,6 @@ jobs:
     environment: ${{ github.event_name == 'workflow_dispatch' && 'android-release' || '' }}
     env:
       SIGNING: ${{ needs.gate.outputs.signing }}
-      MDLF_VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -115,8 +127,13 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+      # Wrapper Gradle officiel (empreinte vérifiée), en plus de distributionSha256Sum dans gradle-wrapper.properties
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: versionCode (décalage fixe + numéro d'exécution)
+        run: echo "MDLF_VERSION_CODE=$(( VERSION_CODE_OFFSET + GITHUB_RUN_NUMBER ))" >> "$GITHUB_ENV"
+      # --ignore-scripts : aucun script d'installation d'une dépendance ne tourne dans le job qui détient la clé
       - name: Contenu web (empreinte Android) et projet Android à jour
-        run: npm ci && npm run android:sync
+        run: npm ci --ignore-scripts && npm run android:sync
       - name: Aucun faux serveur dans le contenu embarqué
         run: |
           test ! -e android/app/src/main/assets/public/e2e || { echo "public/e2e dans le contenu embarqué"; exit 1; }
@@ -146,7 +163,7 @@ jobs:
             echo "MDLF_TEST_SIGNING=true"
           } >> "$GITHUB_ENV"
 
-      - name: AAB de release signé (versionCode ${{ github.run_number }})
+      - name: AAB de release signé
         working-directory: android
         env:
           UP_PASS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
@@ -156,6 +173,8 @@ jobs:
           if [ "$SIGNING" = "upload" ]; then
             export MDLF_UPLOAD_KEYSTORE_PASSWORD="$UP_PASS" MDLF_UPLOAD_KEY_ALIAS="$UP_ALIAS" MDLF_UPLOAD_KEY_PASSWORD="$UP_KEY_PASS"
           fi
+          # La clé quitte le disque dès la signature faite, même si la compilation échoue
+          trap 'rm -f "$RUNNER_TEMP/upload.jks" "$RUNNER_TEMP/test.jks"' EXIT
           ./gradlew --no-daemon bundleRelease
 
       - name: Signature, version et contenu de l'AAB
@@ -182,7 +201,7 @@ jobs:
             echo "## AAB Android $VERSION (versionCode $MDLF_VERSION_CODE)"
             if [ "$SIGNING" = "test" ]; then
               echo ""
-              echo "**SIGNATURE DE TEST** : aucune clé d'envoi dans les secrets. Clé jetable générée par le workflow, paquet"
+              echo "**SIGNATURE DE TEST** (contrôle à l'envoi, branche autre que main ou aucune clé d'envoi). Clé jetable générée par le workflow, paquet"
               echo "\`com.mdlf.training.signaturetest\`, bundle *debuggable* : Google Play le refuse. **Ne pas envoyer.**"
             else
               echo ""

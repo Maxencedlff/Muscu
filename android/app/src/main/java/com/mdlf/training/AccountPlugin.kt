@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.MutableContextWrapper
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import android.util.Base64
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
@@ -27,6 +26,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.security.KeyStore
 import java.security.MessageDigest
+import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -192,22 +192,9 @@ class AccountPlugin : Plugin() {
         return generator.generateKey()
     }
 
-    /** IV (12 octets, tiré par le Keystore) puis texte chiffré et étiquette GCM, en base64 */
-    private fun encrypt(plain: String): String {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key())
-        val iv = cipher.iv
-        val sealed = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
-        return Base64.encodeToString(iv + sealed, Base64.NO_WRAP)
-    }
+    private fun encrypt(plain: String): String = seal(key(), plain)
 
-    private fun decrypt(stored: String): String? {
-        val bytes = Base64.decode(stored, Base64.NO_WRAP)
-        if (bytes.size <= IV_BYTES) return null
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
-        return String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES), Charsets.UTF_8)
-    }
+    private fun decrypt(stored: String): String? = unseal(key(), stored)
 
     companion object {
         private const val PREFS = "mdlf_account"
@@ -216,6 +203,28 @@ class AccountPlugin : Plugin() {
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val IV_BYTES = 12
         private const val TAG_BITS = 128
+
+        /**
+         * IV (12 octets, tiré par le fournisseur) puis texte chiffré et étiquette GCM, en base64. La clé est
+         * passée en paramètre : celle de l'Android Keystore dans l'app, une clé logicielle dans le test JVM
+         * (src/test, AccountCryptoTest). java.util.Base64 (Android 8+, minSdk 26) plutôt qu'android.util.Base64,
+         * absent des tests JVM.
+         */
+        internal fun seal(key: SecretKey, plain: String): String {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            val sealed = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+            return Base64.getEncoder().encodeToString(cipher.iv + sealed)
+        }
+
+        /** Texte d'origine, ou null si la valeur est trop courte ; exception si l'étiquette GCM ne correspond pas */
+        internal fun unseal(key: SecretKey, stored: String): String? {
+            val bytes = Base64.getDecoder().decode(stored)
+            if (bytes.size <= IV_BYTES) return null
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
+            return String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES), Charsets.UTF_8)
+        }
 
         /** SHA-256 en hexadécimal minuscule (ce que Supabase recalcule à partir du nonce brut) */
         internal fun sha256Hex(raw: String): String =

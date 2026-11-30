@@ -326,7 +326,7 @@ async function providerToken(provider) {
     }
     const google = await Native.account.signInGoogle(nonce);
     return google ? { token: google.idToken, nonce } : { cancel: true };
-  } catch { return { provider: true }; }
+  } catch (e) { return e?.code === 'NO_ACCOUNT' ? { kind: 'no_google_account' } : { provider: true }; }
 }
 
 // Connexion avec Apple (sans nom ni e-mail demandés) ou avec Google
@@ -878,8 +878,10 @@ async function syncNow() {
     // 2. Envoi des séances (par lots) puis du profil
     const plan = planSessionPush(data.history || [], meta);
     const now = new Date().toISOString();
-    // Droit d'écrire retrouvé (abonnement pris, code utilisé), ou une heure passée : on retente
-    if ((typeof canWrite !== 'function' || canWrite()) || Date.now() - syncLockedAt > SYNC_LOCKED_RETRY_MS) clearPaywallLock();
+    // Droit d'écrire retrouvé (abonnement pris, code utilisé), ou une heure passée : on retente. Le droit qui ne vient
+    // que du garde-fou Android (accessLockApplies) ne compte pas : le serveur refuserait encore, règle d'une heure
+    const rightBack = typeof accessServerWriteRight !== 'function' || accessServerWriteRight();
+    if (rightBack || Date.now() - syncLockedAt > SYNC_LOCKED_RETRY_MS) clearPaywallLock();
     // Séances déjà refusées par le verrou : pas même renvoyées, elles restent en attente ici
     const toPush = plan.upserts.filter(u => !syncLockedIds.has(u.id));
     for (let i = 0; i < toPush.length; i += SYNC_BATCH) {

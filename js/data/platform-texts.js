@@ -132,7 +132,7 @@ const PLATFORM_TEXTS = {
     payPromoRule: 'Essai coach réservé aux coachs vérifiés qui n\'ont jamais eu d\'abonnement coach, une seule fois par compte. Si Google Play ne l\'accepte pas, rien n\'est débité.',
     payMissingPending: 'Les formules ne sont pas encore proposées dans Google Play.',
     payMissingFailed: 'Les formules n\'ont pas pu être lues dans Google Play.',
-    // Pas de compte MDLF sur Android pour l'instant : rien à « reconnecter » (audit du 27/11)
+    // Rien ne s'achète sur Android (Native.store.soon) : rien à « reconnecter » ni à acheter (audit du 27/11)
     payNoStore: ['L\'abonnement n\'est pas encore proposé sur Android. Il arrivera avec Google Play.',
       'Séances et progrès restent accessibles ici.'],
     payBlocked: () => ['Google Play ne permet pas d\'acheter sur ce téléphone.', 'Vérifie que le Play Store est à jour et qu\'un compte Google y est connecté.'],
@@ -171,7 +171,8 @@ const PLATFORM_TEXTS = {
     coachKeyExists: 'La réception des photos est déjà activée sur un autre appareil.',
     coachAgeLimited: 'Le contrôle parental de ce téléphone limite les échanges : les messages ne sont pas disponibles.',
 
-    socialUnavailable: 'Le compte MDLF n\'est pas encore disponible sur Android : le social arrive avec lui.',
+    // Compte présent sur Android depuis la vague A (AccountPlugin.kt) : ce texte ne se voit qu'avec une coquille sans le module
+    socialUnavailable: 'Le social demande un compte MDLF, indisponible pour l\'instant sur ce téléphone.',
     pushUnavailable: 'Les notifications ne sont pas encore disponibles sur Android.',
     vaultCellSub: 'Photos de progression, bientôt sur Android',
     // Pas encore de lecteur de QR code Android (MdlfScanner, vague C) : aucune mise à jour à faire, c'est à venir

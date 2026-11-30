@@ -41,11 +41,19 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Contenu web et projet Android à jour
         run: npm ci && npm run android:sync
-      - name: Compilation (APK de débogage)
+      - name: Compilation (APK de débogage), lint et tests JVM (src/test)
         working-directory: android
-        run: ./gradlew --no-daemon assembleDebug lintDebug
+        run: ./gradlew --no-daemon assembleDebug lintDebug testDebugUnitTest
+      # Permissions réelles de l'app (manifeste fusionné avec ceux des modules), comparées à docs/ANDROID.md 1.3
+      - name: Permissions du manifeste fusionné
+        run: |
+          M=$(find android/app/build/intermediates -path '*debug*' -name AndroidManifest.xml -path '*merged_manifest*' | head -1)
+          test -n "$M" || { echo "Manifeste fusionné introuvable"; exit 1; }
+          grep -o 'uses-permission[^>]*android:name="[^"]*"' "$M" | sed 's/.*android:name="//; s/"$//' | sort -u | tee permissions.txt
+          if grep -q 'USE_FINGERPRINT' permissions.txt; then echo "USE_FINGERPRINT revenue dans le manifeste fusionné"; exit 1; fi
       - name: APK et rapport de lint
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

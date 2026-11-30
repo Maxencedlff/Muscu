@@ -96,4 +96,24 @@ export default function ({ test, run, assert, ROOT }) {
     assert.equal(ids('zzzz introuvable').length, 0);
     assert.equal(run('guidePlain("[Réglages] › [Unité]")'), 'Réglages › Unité');
   });
+
+  // App Android (vague A, 30/11) : Health Connect au lieu d'Apple Santé, rien sur Face ID ni iCloud, sujets iPhone retirés
+  test('guide Android : ni Apple, ni iPhone, ni iCloud, ni Face ID ; Health Connect ; libellés réels', () => {
+    const topics = run(`guideAndroid(GUIDE_SECTIONS_IOS).flatMap(s => s.topics).map(t => ({ id: t.id, title: t.title, iphone: !!t.iphone,
+      text: [t.title, t.lead, ...(t.steps || [])].join(' ') }))`);
+    const bad = topics.filter(t => /Apple|iPhone|iCloud|Face ID|trousseau|App Store|Dynamic Island/.test(t.text)).map(t => t.id);
+    assert.equal(bad.length, 0, `sujets Android qui parlent d'Apple : ${bad.join(', ')}`);
+    const ids = topics.map(t => t.id);
+    for (const id of ['ecran-verrouille', 'musique', 'icloud', 'essai', 'abonnement-gerer']) assert.ok(!ids.includes(id), `${id} absent sur Android`);
+    assert.equal(topics.find(t => t.id === 'sante').title, 'Health Connect');
+    assert.equal(topics.filter(t => t.iphone).length, 0, 'aucun sujet « Réservé à l\'app iPhone » sur Android');
+    // Les libellés des variantes Android existent dans l'app, comme ceux d'iOS
+    const labels = run(`guideAndroid(GUIDE_SECTIONS_IOS).flatMap(s => s.topics).flatMap(t => guideLabels(t))`);
+    const missing = labels.filter(l => !new RegExp(`(^|['"\`>\\s(])${escRe(l)}(?=$|['"\`<\\s,.:…$(])`, 'm').test(SRC));
+    assert.equal(missing.length, 0, `libellés introuvables : ${[...new Set(missing)].join(', ')}`);
+    // iOS et navigateur : guide d'avant, tel quel
+    assert.equal(run('GUIDE_SECTIONS === GUIDE_SECTIONS_IOS'), true);
+    // Les textes accordés au coach restent des getters (recalculés à chaque lecture)
+    assert.ok(run(`typeof Object.getOwnPropertyDescriptor(guideAndroid(GUIDE_SECTIONS_IOS).flatMap(s => s.topics).find(t => t.id === 'rejoindre-coach'), 'steps').get`) === 'function');
+  });
 }

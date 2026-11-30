@@ -146,6 +146,10 @@ def o_qr_code_verrou(bench):
             open_app(page, theme, 'android')
             google_signin(page)
 
+            # Guide de l'app : Health Connect, rien sur Face ID, Apple Santé ni iCloud
+            R.check(page.evaluate("guideTopic('sante')?.title") == 'Health Connect', f'{t} guide : sujet Health Connect')
+            words = page.evaluate("GUIDE_TOPICS.map(x => [x.title, x.lead, ...(x.steps || [])].join(' ')).join(' ').match(/Apple|iPhone|iCloud|Face ID/g) || []")
+            R.check(not words, f'{t} guide : rien d\'Apple {sorted(set(words))}')
             # QR « Relier un ordinateur » : pas de lecteur sur Android, message juste
             R.check(page.evaluate('Native.scanner.available') is False, f'{t} lecteur de QR code absent')
             page.evaluate('() => { plinkScanFlow(); }')
@@ -168,9 +172,23 @@ def o_qr_code_verrou(bench):
             R.check(page.evaluate('accessKnown()?.paywall_on') is True and page.evaluate("accessStatus()") == 'none',
                     f'{t} verrou allumé côté serveur, compte sans abonnement')
             R.check(page.evaluate('canWrite()') is True and page.evaluate('accessGate()') is True, f'{t} verrou sans effet : séance permise')
-            go(page, 'dashboard')
-            R.check(page.locator('.pay-banner--off').count() == 0, f'{t} accueil : pas de bandeau « Abonnement nécessaire »')
+            # Le serveur refuse quand même les séances (paywall_locked) : elles restent ici, l'accueil le dit, et elles ne
+            # repartent pas à chaque synchro (règle d'une heure, accessServerWriteRight)
+            page.evaluate('syncNow()')
+            settle(page)
+            locked = page.evaluate('accountLockedCount()')
+            R.check(locked > 0, f'{t} séances refusées par le serveur gardées sur le téléphone ({locked})')
+            page.evaluate("switchTab('train', { reset: true })")
+            settle(page)
+            banner = page.inner_text('.pay-banner') if page.locator('.pay-banner').count() else ''
+            R.check('gardée' in banner and 'pas encore proposé sur Android' in banner and 'Abonnement nécessaire' not in banner,
+                    f'{t} accueil : séances gardées sur le téléphone, Android dit ({banner!r})')
             shot(page, LOT, f'6-accueil-verrou-{t}')
+            before = page.evaluate("__st.calls.filter(c => c[0] === 'locked').length")
+            page.evaluate('syncNow()')
+            settle(page)
+            R.check(page.evaluate("__st.calls.filter(c => c[0] === 'locked').length") == before and page.evaluate('accountLockedCount()') == locked,
+                    f'{t} séances refusées pas renvoyées à la synchro suivante')
             R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
 

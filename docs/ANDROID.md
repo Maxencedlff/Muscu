@@ -41,6 +41,7 @@ donc les mises à jour à chaud continuent d'arriver sur les iPhone sans nouvell
 | « Relier un ordinateur » : « bientôt sur Android » au lieu de « Mets à jour l'app » | `PT.plinkScanUnavailable` | Pas de lecteur de QR code Android avant la vague C |
 | **Verrou payant sans effet sur Android** tant qu'on n'y achète rien | `accessLockApplies` (`js/data/access.js`) | Voir 5.1 |
 | Page web de suppression du compte (exigée par Google Play), FR et EN | `suppression-compte.html` → https://mdlf.app/suppression-compte.html | Publiée avec les pages juridiques (job `deploy`), liée depuis `privacy.html` |
+| Tests JVM du Kotlin (sans appareil) : nonce SHA-256, chiffrement de la session aller-retour, valeur altérée refusée | `android/app/src/test/…/AccountCryptoTest.kt`, `testDebugUnitTest` dans `android.yml` | La clé du Keystore n'existe pas hors appareil : même code (`seal` / `unseal`) avec une clé AES logicielle |
 | Tests E2E Android (Pixel 7, Chromium, coquille Android simulée) | `tests/test_android_compte.py`, `tests/test_android_textes.py` | Compte, QR, code, verrou ; iOS en témoin |
 
 ### Modules natifs : iOS → Android
@@ -120,6 +121,23 @@ coach sont des « Fitness info » et « Health info » au sens de Google : la vr
 
 Modules Capacitor officiels déjà compatibles Android sans rien faire : haptique, notifications locales,
 écran allumé, barre d'état, écran de démarrage, fichiers, partage, app, mises à jour à chaud (Capgo).
+
+### 1.3 Permissions (manifeste fusionné)
+
+Liste exacte : étape « Permissions du manifeste fusionné » d'`android.yml` (journal du job), qui échoue si
+`USE_FINGERPRINT` revient.
+
+| Permission | Qui la déclare | Pourquoi |
+|---|---|---|
+| `INTERNET` | l'app | Compte, synchro, mises à jour |
+| `POST_NOTIFICATIONS` | l'app | Fin du repos, repos en cours ; demandée au premier repos |
+| `health.WRITE_EXERCISE`, `WRITE_ACTIVE_CALORIES_BURNED`, `READ_WEIGHT`, `READ_EXERCISE`, `READ_DISTANCE` | l'app | Health Connect (3.1), à déclarer dans la Play Console |
+| `com.android.vending.BILLING` | l'app et Play Billing | Abonnements (pas encore ouverts) |
+| `VIBRATE` | `@capacitor/haptics` | Vibrations |
+| `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `SCHEDULE_EXACT_ALARM` | `@capacitor/local-notifications` | Notification de fin de repos reprogrammée au redémarrage, à l'heure ; `SCHEDULE_EXACT_ALARM` accordée dans les réglages du téléphone, sans déclaration Play |
+| `USE_BIOMETRIC` | `androidx.biometric` (tiré par `androidx.credentials`) | Pas utilisée aujourd'hui (la connexion Google passe par la fenêtre de Google Play services) ; servira au coffre à photos (vague C) |
+| `USE_FINGERPRINT` | `androidx.biometric` | **Retirée** (`tools:node="remove"`) : ancienne permission d'Android 6 à 8, inutile à la connexion Google |
+| Permissions propres à AndroidX (`…DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`) et aux services Google Play (`ACCESS_NETWORK_STATE`…) | bibliothèques | Fonctionnement interne, rien à déclarer |
 
 ## 2. Mises à jour à chaud
 
@@ -240,7 +258,7 @@ repos jamais affichée). Les modules lisent donc les nombres par `epochMillis(�
 
 | Méthode (même nom qu'iOS) | Android |
 |---|---|
-| `signInGoogle({ nonce })` | Credential Manager, `GetSignInWithGoogleOption` (fenêtre du bouton) pour le **client Web** (`serverClientId`) ; Google reçoit `sha256(nonce)` en hexadécimal, Supabase le nonce brut. `{ idToken }` ; fermée : `CANCELED` ; aucun compte : `NO_ACCOUNT` ; non configuré : `UNAVAILABLE` |
+| `signInGoogle({ nonce })` | Credential Manager, `GetSignInWithGoogleOption` (fenêtre du bouton) pour le **client Web** (`serverClientId`) ; Google reçoit `sha256(nonce)` en hexadécimal, Supabase le nonce brut. `{ idToken }` ; fermée : `CANCELED` ; aucun compte Google sur le téléphone : `NO_ACCOUNT` (l'app dit « Ajoute un compte Google au téléphone, ou continue avec un e-mail. ») ; non configuré : `UNAVAILABLE` |
 | `googleStatus()` | `{ available }` : faux tant que `mdlf_google_server_client_id` contient `REMPLACER` (bouton Google masqué, code e-mail seul) |
 | `signIn` (Apple) | `UNAVAILABLE` : jamais proposé par l'écran (`PT.signInProviders` = Google, e-mail) |
 | `credentialState` | `'unknown'` |
@@ -274,8 +292,21 @@ drapeau passe à `true` (vague B). Tests : `tests/unit/access.mjs` (« accès An
 `tests/test_android_compte.py`.
 
 **Limite, côté serveur** : le serveur refuse toujours les séances d'un compte sans droit quand `paywall_on` est vrai
-(elles restent sur le téléphone, la synchro le dit). Donc : ne pas allumer le verrou avant la sortie de la vague B,
-ou servir chaque testeur Android par un accès offert (outil d'administration).
+(déclencheur `paywall_locked`). Côté app (audit RSSI du 30/11, M2) : ces séances restent sur le téléphone, ne sont
+renvoyées qu'une fois par heure (`accessServerWriteRight`, le droit venu du seul garde-fou ne compte pas), et
+l'accueil affiche leur nombre sur Android même quand `canWrite()` est vrai (« N séances gardées sur ce téléphone, pas
+sur le compte : l'abonnement n'est pas encore proposé sur Android »).
+
+**ACTION BLOQUANTE DE LA VAGUE B (rien n'est appliqué au serveur aujourd'hui)** : avant d'allumer `paywall_on`, une
+garde serveur doit protéger les comptes Android tant qu'ils ne peuvent rien acheter. Deux possibilités, à trancher
+avec Maxence :
+1. **Accès offert automatique** aux comptes qui écrivent depuis Android : migration (+ retour arrière, tests SQL)
+   qui accorde un droit `gift` daté, borné à la sortie de l'achat Google Play, aux comptes vus sur Android ;
+   retiré quand `verify-purchase-android` est en service. Prérequis : le serveur ne connaît pas aujourd'hui la
+   plateforme d'un compte (rien ne l'envoie) ; il faut d'abord la noter (profil ou connexion).
+2. **Contrôle dans l'outil d'administration** : avant l'allumage, la liste des comptes vus sur Android sans droit
+   actif, avec un bouton « offrir l'accès » ; l'allumage du verrou est refusé tant que la liste n'est pas vide.
+Tant que ni l'un ni l'autre n'existe : **ne pas allumer le verrou**.
 
 ## 6. Plan de publication (Google Play)
 
@@ -350,16 +381,26 @@ l'utilisateur (son coach, ses amis du Social). Une donnée **facultative** seule
 | Infos personnelles › **ID utilisateur** | Oui | Oui | Fonctionnement de l'app, Gestion du compte | Identifiant du compte, identifiant Google (`sub`), pseudo |
 | Infos personnelles › **Autres infos** | Oui | Oui | Fonctionnement de l'app | Numéro de carte professionnelle et diplôme (demande du rôle coach) |
 | Santé et remise en forme › **Infos sur la remise en forme** | Oui | Oui | Fonctionnement de l'app | Séances synchronisées (exercices, séries, charges, répétitions, durées, records), défis ; vues par le coach rejoint et, en partie, par les amis du Social |
-| Santé et remise en forme › **Infos sur la santé** | Oui | Oui | Fonctionnement de l'app | **Seulement si l'élève coche le partage** avec son coach : pesées et mensurations saisies dans l'app, jours de diète cochés. Health Connect : rien n'est envoyé (lu et écrit sur le téléphone) |
+| Santé et remise en forme › **Infos sur la santé** | Oui | Oui | Fonctionnement de l'app | **Seulement si l'élève coche le partage** avec son coach : pesées et mensurations saisies dans l'app ; **suivi de la diète** (« Suivi de ma diète », résumé par jour : nom du plan, type de jour, nom de chaque repas et s'il est coché, calories et macros des repas notés, objectifs du jour, eau bue et sel avec leurs objectifs ; 90 jours gardés ; `privacy.html#partage-diete`). Plans de nutrition copiés sur le compte avec l'accord de la personne. Health Connect : rien n'est envoyé (lu et écrit sur le téléphone) |
 | Messages › **Autres messages dans l'appli** | Oui | Oui | Fonctionnement de l'app | Messages entre coach et élève, commentaires du Social |
 | Photos et vidéos › **Photos** | Oui | Oui | Fonctionnement de l'app | Photo de profil (MDLF Pro, offerte aux coachs), sans métadonnées. Les photos de bilan sont chiffrées de bout en bout : **non collectées** (et pas encore sur Android) |
 | Activité dans l'appli › **Autre contenu généré par l'utilisateur** | Oui | Oui | Fonctionnement de l'app | Programmes et exercices perso, notes de séance, avatar emoji, réactions, signalements, corrections retenues à l'import ; lignes d'un programme envoyées à l'IA (Anthropic, sous-traitant) après accord à chaque fois |
 | Infos et performances de l'appli › **Journaux de plantage** | Oui | **Non** (tout utilisateur de l'app installée) | Fonctionnement de l'app | Rapport d'erreur sans donnée personnelle (type, message nettoyé, fichiers et lignes de l'app, version, plateforme), `js/data/error-report.js` |
 | Infos et performances de l'appli › **Diagnostics** | Oui | Oui (compte) | Fonctionnement de l'app | Version du contenu de l'app et date de son premier lancement, envoyées avec le profil |
 
+**Traitée de façon éphémère (à déclarer dans le formulaire, absente de la fiche publique)** : la **recherche de
+pseudo** (Social) part au serveur le temps de la requête, n'est ni gardée ni notée (`search_profiles`,
+`privacy.html#recherche`) : Activité dans l'appli › Historique des recherches dans l'appli, collecté, **traité de façon
+éphémère : Oui**, facultatif, Fonctionnement de l'app.
+
+**Envoyé à un tiers par une action de l'utilisateur (exception au partage)** : le **numéro de code-barres** saisi
+(Nutrition › Ajouter un aliment) part directement du téléphone vers **Open Food Facts** pour trouver le produit, sans
+compte ni identifiant. Exception de Google « transfert initié par l'utilisateur, qu'il s'attend à voir » : rien à
+cocher en partage ; aucune donnée personnelle, et le produit trouvé reste dans les aliments perso (sur le compte avec
+l'accord pour les plans, ligne Infos sur la santé).
+
 **Non collectés** : position ; adresse, téléphone ; infos financières (vague A : rien ne s'achète sur Android, aucun
-code dans l'app) ; e-mails et SMS ; audio ; fichiers ; agenda ; contacts ; historique de recherche (la recherche de
-pseudo n'est pas gardée) ; applis installées ; navigation ; identifiants de l'appareil (pas de notification push sur
+code dans l'app) ; e-mails et SMS ; audio ; fichiers ; agenda ; contacts ; applis installées ; navigation ; identifiants de l'appareil (pas de notification push sur
 Android) ; données Health Connect ; poids, mensurations et sexe non partagés ; photos de progression (restent sur le
 téléphone) ; sauvegarde Google (copie de l'utilisateur chez Google, sans données de santé, 1.1).
 
@@ -403,8 +444,15 @@ de lint en artefacts). Pour compiler en local : installer les outils en ligne de
 
 ## 8. Signature et envoi (clé d'envoi, `android-release.yml`)
 
-- **Lancer** : `gh workflow run android-release.yml -R Maxencedlff/Muscu` (depuis `main`). Garde : tests verts du même
-  commit (comme TestFlight). `versionCode` = numéro d'exécution du workflow, `versionName` = `package.json`.
+- **Lancer** : `gh workflow run android-release.yml -R Maxencedlff/Muscu` (depuis `main`), puis approuver le
+  déploiement dans l'onglet Actions (environnement protégé). Garde : `tests.yml` vert pour le même commit, et
+  `android.yml` aussi s'il a tourné (il ne tourne que quand Android change). `versionName` = `package.json`.
+- **`versionCode` = 1000 + numéro d'exécution du workflow** (`VERSION_CODE_OFFSET`). Croissant et jamais réutilisé ;
+  le décalage laisse 1 à 999 à un envoi fait à la main. Si le workflow est un jour renommé ou recréé (son numéro
+  repart de 1), relever le décalage au-dessus du dernier `versionCode` envoyé : Google refuse un numéro déjà vu.
+- Job de signature durci : `npm ci --ignore-scripts` (aucun script d'une dépendance ne tourne à côté de la clé),
+  wrapper Gradle vérifié (`gradle/actions/wrapper-validation` et `distributionSha256Sum`), clé effacée dès la fin de
+  `bundleRelease`.
   Artefact `android-aab` (30 jours), à envoyer à la main la première fois (Play Console › Tester › Tests internes).
 - **Sans secrets** (ou à chaque envoi qui touche `android-release.yml` ou `android/app/build.gradle`) : clé de TEST
   jetable générée dans le job, résumé « SIGNATURE DE TEST », artefact `android-aab-SIGNATURE-DE-TEST-non-televersable`,
@@ -434,11 +482,17 @@ de Play App Signing, la clé de l'app reste chez Google.
 
 ### Poser les secrets sans les afficher
 
-Environnement GitHub `android-release` (le workflow le lit seulement au lancement à la main) ; `gh secret set` sans
-`--body` demande la valeur sans l'écho :
+Les secrets vont **obligatoirement** dans l'environnement GitHub `android-release`, jamais en secrets du dépôt (dépôt
+public). L'environnement existe depuis le 30/11 : **branche `main` seulement** (politique de branche personnalisée)
+et **validation de Maxencedlff** à chaque lancement ; le workflow refuse en plus la clé d'envoi hors de
+`refs/heads/main`. Pour le recréer à l'identique, puis poser les secrets (`gh secret set` sans `--body` demande la
+valeur sans l'écho) :
 
 ```bash
-gh api -X PUT repos/Maxencedlff/Muscu/environments/android-release > /dev/null
+ME=$(gh api users/Maxencedlff -q .id)
+printf '{"reviewers":[{"type":"User","id":%s}],"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' "$ME" \
+  | gh api -X PUT repos/Maxencedlff/Muscu/environments/android-release --input - > /dev/null
+gh api -X POST repos/Maxencedlff/Muscu/environments/android-release/deployment-branch-policies -f name=main -f type=branch > /dev/null
 base64 -w0 ~/.config/mdlf/android/mdlf-upload.jks | gh secret set ANDROID_UPLOAD_KEYSTORE_BASE64 --env android-release -R Maxencedlff/Muscu
 gh secret set ANDROID_UPLOAD_KEYSTORE_PASSWORD --env android-release -R Maxencedlff/Muscu   # saisie masquée
 gh secret set ANDROID_UPLOAD_KEY_PASSWORD --env android-release -R Maxencedlff/Muscu        # le même mot de passe
@@ -473,3 +527,22 @@ Avec Play App Signing, l'app installée depuis Google Play est signée par **la 
 6. **Écran de consentement** (Google Auth Platform › Audience) : déjà en production pour iOS ; rien à changer.
 7. Essai : un AAB du test interne installé depuis Google Play, « Continuer avec Google ». Erreur « [10] » ou
    « developer console is not set up correctly » : SHA-1 ou paquet du client Android faux.
+
+## 10. Demande de suppression du compte par e-mail (procédure)
+
+Page publique : https://mdlf.app/suppression-compte.html (exigée par Google Play). Elle promet : vérification par
+l'adresse du compte, suppression après la réponse depuis cette adresse, confirmation sous un mois (RGPD, art. 12).
+
+1. **Demande reçue** à contact@mdlf.app : noter la date (le délai d'un mois court à partir d'elle).
+2. **Trouver le compte** : Supabase › Authentication › Users, recherche par l'adresse e-mail de la demande (ou par le
+   pseudo : table `user_profiles`, puis son `id`). Compte Apple seul sans e-mail (adresse masquée d'Apple) : chercher
+   l'adresse relais `…@privaterelay.appleid.com` qui a écrit, sinon demander de supprimer depuis l'iPhone.
+3. **Vérifier** : écrire **à l'adresse e-mail du compte** (jamais seulement à l'adresse qui a écrit, si elle diffère)
+   pour demander la confirmation. Sans réponse depuis cette adresse, rien n'est supprimé.
+4. **Supprimer**, une fois la réponse reçue : comme la fonction `delete-account` (Supabase › Authentication › Users ›
+   l'utilisateur › Delete user : les lignes du compte partent en cascade), puis vider le dossier `<id du compte>/`
+   des compartiments Storage `coach-photos` et `profile-photos` (la suppression du compte n'efface pas les fichiers ;
+   à défaut, la purge planifiée `coach-photos-purge` les retrouve). Un abonnement en cours n'est pas arrêté : le
+   rappeler dans la réponse (résiliation dans la boutique).
+5. **Confirmer** par e-mail à l'adresse du compte : compte supprimé, sauvegardes chiffrées effacées sous 90 jours.
+

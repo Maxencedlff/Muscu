@@ -217,6 +217,16 @@ function payLegalHtml() {
 // pendant les 7 jours de grâce (date de fin), et quand l'offre s'est arrêtée.
 function accessBannerHtml() {
   if (!paywallOn()) return '';
+  // Android, rien ne s'y achète encore (garde-fou accessLockApplies) : l'écriture reste permise, mais le serveur peut
+  // refuser des séances (verrou allumé). On le dit quel que soit canWrite(), elles restent sur le téléphone
+  const locked = typeof accountLockedCount === 'function' ? accountLockedCount() : 0;
+  if (locked && !accessLockApplies()) {
+    return `
+        <button class="pay-banner pay-banner--off" data-action="access-open-settings">
+          <span class="pay-banner__text">${plural(locked, 'séance gardée sur ce téléphone, pas sur le compte', 'séances gardées sur ce téléphone, pas sur le compte')} : l'abonnement n'est pas encore proposé sur Android</span>
+          <span class="pay-banner__more">Voir ${icon('chevron.right', 12)}</span>
+        </button>`;
+  }
   const cover = accessCoachCover();
   if (canWrite() && cover?.state === 'grace' && accessStatus() === 'coach_team') {
     return `

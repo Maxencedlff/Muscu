@@ -121,7 +121,7 @@ export default function ({ test, assert, sameJSON, nativeContext, ROOT }) {
 
   test('textes système : Android ne promet ni compte MDLF ni code promo Google Play tant que rien ne s\'y achète', () => {
     const { PT } = load('android');
-    assert.doesNotMatch(PT.payNoStore.join(' '), /compte MDLF|Connecte-toi/, 'pas de compte sur Android pour l\'instant');
+    assert.doesNotMatch(PT.payNoStore.join(' '), /compte MDLF|Connecte-toi/, 'rien à reconnecter tant que rien ne s\'achète');
     assert.doesNotMatch(PT.payCodeNote, /Google Play|Play Store/, 'aucun code promo Google Play');
   });
 }

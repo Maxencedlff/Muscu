@@ -778,6 +778,13 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
         return [canWrite(), accessLockApplies()]; }
       finally { account.user = u; Object.assign(access, saved); localStorage.removeItem(ACCESS_CACHE_KEY); } }`;
     sameJSON(onAndroidSoon(connected), [true, false], 'Android : compte connecté sans droit, écriture permise');
+    // … mais ce droit ne vient que du garde-fou : le serveur refuserait encore, les séances refusées ne repartent pas
+    // à chaque synchro (règle d'une heure de account.js) ni à chaque lecture de l'accès
+    const server = connected.replace('return [canWrite(), accessLockApplies()];', 'return [canWrite(), accessServerWriteRight()];');
+    sameJSON(onAndroidSoon(server), [true, false], 'Android : droit du garde-fou, pas celui du serveur');
+    const acc = fs.readFileSync(path.join(ROOT, 'js/data/account.js'), 'utf8');
+    assert.match(acc, /const rightBack = typeof accessServerWriteRight !== 'function' \|\| accessServerWriteRight\(\);\s*if \(rightBack \|\| Date\.now\(\) - syncLockedAt > SYNC_LOCKED_RETRY_MS\) clearPaywallLock\(\);/);
+    assert.match(fs.readFileSync(path.join(ROOT, 'js/data/access.js'), 'utf8'), /if \(accessServerWriteRight\(\) && accountLockedCount\(\)\)/);
     // Sans compte, verrou allumé : pas de connexion exigée ; verrou jamais lu depuis 8 jours : pas bloqué non plus
     const anon = `() => { const u = account.user, r = account.ready, saved = { ...access }, avail = accountAvailable, launch = accessLaunch.on;
       try { accessLaunch.on = true; account.user = null; account.ready = true; accountAvailable = () => true;

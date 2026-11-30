@@ -205,6 +205,10 @@ async function accessLoadFirstSeen() {
 // téléphone) : ne pas allumer le verrou avant la vague B, ou servir les testeurs Android par des accès offerts
 // (docs/ANDROID.md, « Verrou payant »).
 function accessLockApplies() { return !Native.store.soon; }
+// Droit d'écrire tel que le SERVEUR le voit : faux sur Android quand canWrite() n'est vrai que par le garde-fou
+// (le serveur refuse quand même les séances d'un compte sans droit). Sert à décider de renvoyer les séances
+// refusées (paywall_locked) : sans cette règle, Android les renverrait à chaque synchro au lieu d'une fois par heure.
+function accessServerWriteRight() { return accessLockApplies() && canWrite(); }
 
 // Droit d'enregistrer une séance. Jamais bloqué : sans état connu ou verrou éteint ; sans compte,
 // seulement quand le verrou est allumé (il faut alors un compte). Jamais bloqué non plus là où l'abonnement ne
@@ -393,7 +397,7 @@ function accessApplyState(raw) {
   writeAccessCache();
   // Droit d'écrire retrouvé (abonnement pris, code utilisé, élève repris par un coach) : les séances
   // que le serveur avait refusées (paywall_locked) repartent tout de suite, rien n'a été perdu
-  if (canWrite() && accountLockedCount()) { clearPaywallLock(); syncNow(); }
+  if (accessServerWriteRight() && accountLockedCount()) { clearPaywallLock(); syncNow(); }
   notifyAccess();
   return true;
 }

@@ -564,7 +564,15 @@ export default function ({ test, assert, run, app, reset, nativeContext, ROOT })
     for (const name of ['ANDROID_UPLOAD_KEYSTORE_BASE64', 'ANDROID_UPLOAD_KEYSTORE_PASSWORD', 'ANDROID_UPLOAD_KEY_ALIAS', 'ANDROID_UPLOAD_KEY_PASSWORD']) {
       assert.ok(wf.includes(`secrets.${name}`), `secret ${name}`);
     }
-    assert.match(wf, /MDLF_VERSION_CODE: \$\{\{ github\.run_number \}\}/, 'versionCode croissant');
+    assert.match(wf, /VERSION_CODE_OFFSET: 1000\b/, 'décalage fixe du versionCode');
+    assert.match(wf, /MDLF_VERSION_CODE=\$\(\( VERSION_CODE_OFFSET \+ GITHUB_RUN_NUMBER \)\)/, 'versionCode croissant');
+    // Clé d'envoi : main seulement, environnement protégé, rien de lancé par les dépendances, clé effacée après signature
+    assert.match(wf, /elif \[ "\$REF" != "refs\/heads\/main" \]; then[\s\S]{0,200}?echo "kind=test"/, 'jamais la clé d\'envoi hors de main');
+    assert.match(wf, /npm ci --ignore-scripts && npm run android:sync/);
+    assert.match(wf, /trap 'rm -f "\$RUNNER_TEMP\/upload\.jks" "\$RUNNER_TEMP\/test\.jks"' EXIT\s*\.\/gradlew --no-daemon bundleRelease/);
+    assert.match(wf, /uses: gradle\/actions\/wrapper-validation@[0-9a-f]{40}/);
+    assert.match(wf, /state tests\.yml\); A=\$\(state android\.yml\)/, 'garde : tests.yml et android.yml');
+    assert.match(read('android/gradle/wrapper/gradle-wrapper.properties'), /^distributionSha256Sum=[0-9a-f]{64}$/m);
     assert.match(wf, /npm run android:sync/, 'contenu web construit par build-web.mjs');
     assert.match(wf, /fetch-depth: 0/, 'historique complet (runtimeSeq), comme ios.yml');
     assert.match(wf, /bundleRelease/);
