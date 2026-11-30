@@ -399,8 +399,12 @@ window.__fakePlanAi = async (body, fail) => {
   window.__aiCalls.push(JSON.parse(JSON.stringify(body)));
   await new Promise(r => setTimeout(r, window.__aiMode === 'hang' ? 120000 : window.__aiMode === 'slow' ? 3000 : 400));
   if (window.__aiMode === 'quota') return fail(429, { error: 'quota_user', limit: window.__aiLimit });
+  // Quota atteint en cours de lot : les __aiQuotaAfter premières photos passent, la suivante est refusée
+  if (body.mode === 'image' && Number.isInteger(window.__aiQuotaAfter) && window.__aiCalls.filter(c => c.mode === 'image').length > window.__aiQuotaAfter)
+    return fail(429, { error: 'quota_user', limit: window.__aiLimit });
   if (window.__aiMode === 'budget') return fail(503, { error: 'quota_global' });
-  if (body.mode === 'image') return { data: { ok: true, mode: 'image', draft: { title: null, sessions: [{ label: 'Lundi', items: [
+  if (body.mode === 'image') return { data: { ok: true, mode: 'image', draft: { title: null, sessions: [{
+    label: (window.__aiLabels || [])[window.__aiCalls.filter(c => c.mode === 'image').length - 1] || 'Lundi', items: [
     { id: 'a1', src: 'Curl barre 3x12', raw: 'Curl barre 3x12', name: 'Curl barre', presc: { sets: 3, repMin: 12, repMax: 12 }, level: 'sure', why: [] },
     { id: 'a2', src: 'Squat 5x5', raw: 'Squat 5x5', name: 'Squat barre', presc: { sets: 5, repMin: 5, repMax: 5 }, level: 'sure', why: [] }] }],
     lines: [], notes: [], cut: {} } }, error: null };
@@ -497,8 +501,8 @@ def t_aide_ia_photo(bench):
             R.check(not page.errors, f'{theme} photo : aucune erreur JS {page.errors}')
         finally:
             ctx.__exit__(None, None, None)
-    # Scan de deux pages : pas de copie, pas de photo proposée (seul le texte peut partir)
-    ctx, page = open_signed(bench, 'light', reader={'pages': [PHOTO_PAGE, PHOTO_PAGE], 'keptImage': KEPT})
+    # Module d'avant la build 185 (copie d'une seule image) : scan de deux pages, pas de photo proposée (texte seul)
+    ctx, page = open_signed(bench, 'light', reader={'pages': [PHOTO_PAGE, PHOTO_PAGE], 'keptImage': KEPT, 'oldKeep': True})
     try:
         page.wait_for_selector('[data-action="pimp-scan"]')
         page.click('[data-action="pimp-scan"]')
@@ -507,10 +511,70 @@ def t_aide_ia_photo(bench):
         page.click('[data-action="pimp-ai"]')
         page.wait_for_selector('.ios-dialog')
         labels = page.locator('.ios-dialog__btn').all_inner_texts()
-        R.check(not any('photo' in x for x in labels) and 'telle quelle' not in page.locator('.ios-dialog').inner_text(), f'plusieurs pages : pas de photo proposée {labels}')
+        R.check(not any('photo' in x for x in labels) and 'telle quelle' not in page.locator('.ios-dialog').inner_text(), f'module d\'avant, plusieurs pages : pas de photo proposée {labels}')
         R.check(not page.errors, f'scan : aucune erreur JS {page.errors}')
     finally:
         ctx.__exit__(None, None, None)
+
+
+PHOTO_PAGES = [{'width': 1000, 'height': 1400, 'text': '', 'lines': [
+    {'text': day, 'confidence': 0.9, 'box': {'x': 0.05, 'y': 0.05, 'w': 0.2, 'h': 0.02}, 'words': []},
+    {'text': f'Zorglub{k} 3x12', 'confidence': 0.8, 'box': {'x': 0.05, 'y': 0.1, 'w': 0.4, 'h': 0.02}, 'words': []}]}
+    for k, day in enumerate(['Lundi', 'Mardi', 'Jeudi', 'Vendredi'])]
+KEPTS = [{'media_type': 'image/jpeg', 'data': c * 600} for c in ('QUFB', 'QkJC', 'Q0ND', 'RERE')]
+
+
+def t_aide_ia_photos(bench):
+    """Plusieurs photos (module de la build 185 : une copie par photo) : « Envoyer les 4 photos », un seul second accord
+    qui dit combien partent ; une demande par photo, dans l'ordre, chacune avec sa copie ; « photo 2 sur 4 » avec
+    Annuler ; résultat fusionné dans l'ordre des pages. Quota atteint à la 3e : les 2 lues restent, les 2 autres gardent
+    la lecture du moteur, et c'est dit."""
+    for theme in ('light', 'dark'):
+        ctx, page = open_signed(bench, theme, reader={'pages': PHOTO_PAGES, 'keptImages': KEPTS})
+        try:
+            page.evaluate("window.__aiMode = 'slow'; window.__aiQuotaAfter = 2; window.__aiLabels = ['Lundi', 'Mardi']")
+            page.wait_for_selector('[data-action="pimp-photo"]')
+            page.click('[data-action="pimp-photo"]')
+            page.wait_for_selector('.ios-dialog')
+            page.locator('.ios-dialog button', has_text='Choisir dans Photos').click()
+            page.wait_for_selector('.pimp-row')
+            settle(page)
+            page.click('[data-action="pimp-ai"]')
+            page.wait_for_selector('.ios-dialog')
+            first = page.locator('.ios-dialog__group').first.locator('.ios-dialog__btn').first
+            R.check('Envoyer les 4 photos' in first.inner_text() and 'par photo' in first.inner_text(), f'{theme} lot : « {first.inner_text()} »')
+            first.click()
+            page.wait_for_selector('.ios-dialog--alert')
+            consent = page.locator('.ios-dialog--alert').inner_text()
+            R.check('Les 4 photos partent telles quelles' in consent and 'une par une' in consent and 'Chacune compte' in consent,
+                    f'{theme} un seul accord pour le lot, nombre dit : « {consent[:200]} »')
+            shot(page, LOT, f'ia-photos-accord-iPhone_13-{theme}')
+            page.locator('.ios-dialog--alert button', has_text='Envoyer les 4 photos').click()
+            page.wait_for_function("document.querySelector('.pimp-ai .cell__title')?.textContent.includes('photo 2 sur 4')", timeout=8000)
+            R.check(page.locator('[data-action="pimp-ai-cancel"]').count() == 1, f'{theme} Annuler pendant le lot')
+            check_layout(page, theme, 'lot de photos en cours')
+            shot(page, LOT, f'ia-photos-progression-iPhone_13-{theme}')
+            page.wait_for_selector('.pimp-ai-done', timeout=15000)
+            settle(page)
+            calls = page.evaluate('window.__aiCalls')
+            R.check([c['image'] for c in calls] == KEPTS[:3] and all(c['mode'] == 'image' and c['consent'] is True for c in calls),
+                    f'{theme} une demande par photo, dans l\'ordre, arrêt au refus : {len(calls)} demandes')
+            done = page.locator('.pimp-ai-done').inner_text()
+            R.check('2 photos sur 4' in done and 'lecture du moteur' in done, f'{theme} arrêt en route dit : « {done} »')
+            toast = toast_text(page)
+            R.check('2 photos sur 4' in toast and 'lectures avec l\'IA du jour' in toast, f'{theme} quota dit : « {toast} »')
+            titles = page.locator('.pimp-sess > span').all_inner_texts()
+            order = [d for d in ('Lundi', 'Mardi', 'Jeudi', 'Vendredi') if any(d in t for t in titles)]
+            R.check(order == ['Lundi', 'Mardi', 'Jeudi', 'Vendredi'] and len(titles) == 4, f'{theme} pages dans l\'ordre {titles}')
+            rows = page.locator('.pimp-row')
+            ai_rows = [rows.nth(i).inner_text() for i in range(rows.count()) if 'Lu sur la photo' in rows.nth(i).inner_text()]
+            R.check(len(ai_rows) == 4, f'{theme} 2 photos lues par l\'IA (2 exercices chacune) : {len(ai_rows)}')
+            R.check(any('Zorglub3' in rows.nth(i).inner_text() for i in range(rows.count())), f'{theme} dernière page : lecture du moteur gardée')
+            check_layout(page, theme, 'lot de photos, quota en route')
+            shot(page, LOT, f'ia-photos-quota-iPhone_13-{theme}')
+            R.check(not page.errors, f'{theme} lot de photos : aucune erreur JS {page.errors}')
+        finally:
+            ctx.__exit__(None, None, None)
 
 
 def t_aide_ia(bench):
@@ -640,4 +704,4 @@ def t_aide_ia(bench):
         ctx.__exit__(None, None, None)
 
 
-run_main(R, [t_import_texte], once=[t_corriger_enregistrer, t_pdf, t_photo_dictee, t_photos_dix, t_limites_reglages, t_aide_ia, t_aide_ia_photo])
+run_main(R, [t_import_texte], once=[t_corriger_enregistrer, t_pdf, t_photo_dictee, t_photos_dix, t_limites_reglages, t_aide_ia, t_aide_ia_photo, t_aide_ia_photos])

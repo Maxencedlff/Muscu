@@ -5,13 +5,19 @@
 //  montre les lignes qui partent (liste dépliable) : seulement les lignes douteuses (ou tout le texte quand presque
 //  rien n'est sûr), pseudos et noms connus retirés, lignes de santé écartées. La photo (quand l'import en vient) est
 //  le choix en tête : elle part telle quelle, avec un second accord, réduite à 1600 px, sans rouvrir de sélecteur
-//  (copie gardée en mémoire le temps de l'import). Le résultat revient dans le même écran « Vérifier » ; hors ligne,
-//  sans compte, au-delà du quota, après 30 s, sur Annuler ou en panne : un message clair, le résultat du moteur reste.
+//  (copie gardée en mémoire le temps de l'import). Plusieurs photos (10 au plus) : un seul accord pour le lot, qui dit
+//  combien partent ; elles partent une par une (le serveur ne lit qu'une image par demande, chacune compte pour une
+//  lecture du jour), « Photo 2 sur 4 » avec Annuler, résultats remis dans l'ordre des pages (planAiMergePages). Le
+//  résultat revient dans le même écran « Vérifier » ; hors ligne, sans compte, au-delà du quota, après 30 s, sur
+//  Annuler ou en panne : un message clair, le résultat du moteur reste (en cours de lot : les photos déjà lues restent,
+//  les autres pages gardent la lecture du moteur, et c'est dit).
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
 // Second accord de la photo (privacy.html la cite mot pour mot) : rien n'y est masqué, Anthropic l'efface sous 30 jours
 const PAI_PHOTO_CONSENT = 'La photo part telle quelle à Anthropic pour être lue : rien n\'y est masqué, ni nom ni information de santé. MDLF Training ne la garde pas ; Anthropic l\'efface sous 30 jours.';
+// Lot de photos (privacy.html la cite aussi) : combien partent, une par une, chacune comptée dans les lectures du jour
+const paiPhotosConsent = n => `Les ${n} photos partent telles quelles à Anthropic pour être lues, une par une : rien n'y est masqué, ni nom ni information de santé. Chacune compte pour une lecture avec l'IA du jour. MDLF Training ne les garde pas ; Anthropic les efface sous 30 jours.`;
 const PAI_IMAGE_EDGE = 1600, PAI_IMAGE_MAX = 2_000_000;
 const PAI_TIMEOUT_MS = 30_000;   // au-delà : « L'aide de l'IA n'a pas répondu », le résultat du moteur reste
 const PAI_KEEP = 'Le résultat du moteur reste.';
@@ -28,18 +34,27 @@ const PAI_ERRORS = {
 // Quota du jour lu dans la réponse du serveur (limit), jamais écrit en dur
 const paiErrorText = r => (r.kind === 'quota_user' && Number.isInteger(r.limit) && r.limit > 0
   ? `Tu as utilisé tes ${r.limit} lectures avec l'IA d'aujourd'hui. ${PAI_KEEP} Réessaie demain.` : PAI_ERRORS[r.kind] || PAI_ERRORS.failed);
+// Lot de photos arrêté en route (quota, pause, délai, Annuler…) : ce qui est gardé, dit en clair
+const PAI_STOP = { quota_user: 'tes lectures avec l\'IA du jour sont utilisées', quota_global: 'l\'aide de l\'IA s\'est mise en pause',
+  cancel: 'lecture annulée', timeout: 'l\'aide de l\'IA n\'a pas répondu à temps', offline: 'connexion perdue', auth: 'session expirée' };
+function paiPartialText(kind, read, total) {
+  const why = PAI_STOP[kind] || 'l\'aide de l\'IA n\'a pas pu lire la suite';
+  return `${read} photo${read > 1 ? 's' : ''} sur ${total} lue${read > 1 ? 's' : ''} avec l'aide de l'IA (${why}). Les autres pages gardent la lecture du moteur.`;
+}
 
 // Conseil du moteur pour le brouillon affiché (recalculé à chaque rendu : une correction du coach le change)
 const pimpAiAdvice = st => (st?.draft ? planAiAdvice(st.draft, { text: st.text }) : { propose: false, mode: null, targets: [], doubtful: 0 });
 const pimpAiProposed = st => !st?.ai && pimpAiAdvice(st).propose;
-// Photo envoyable : la copie réduite gardée à l'import (PlanReader.pick, une seule image) ou le fichier choisi
-const pimpHasPhoto = st => !!st?.image;
+// Photos envoyables : les copies réduites gardées à l'import (PlanReader.pick, une par page) ou le fichier choisi
+const pimpPhotoCount = st => (st?.photos || []).filter(p => p.image).length;
+const pimpHasPhoto = st => pimpPhotoCount(st) > 0;
 
 function pimpAiHtml(st, where) {
   if (!st?.draft) return '';
   if (st.ai?.busy) {
-    return where === 'top' ? `<div class="group pimp-ai"><div class="cell"><span class="cell__body"><span class="cell__title" role="status" aria-live="polite">Lecture avec l'aide de l'IA…</span>
-      <span class="cell__sub">Quelques secondes, ${PAI_TIMEOUT_MS / 1000} au plus.</span></span></div>
+    const batch = st.ai.total > 1;
+    return where === 'top' ? `<div class="group pimp-ai"><div class="cell"><span class="cell__body"><span class="cell__title" role="status" aria-live="polite">Lecture avec l'aide de l'IA…${batch ? ` photo ${Math.min(st.ai.done + 1, st.ai.total)} sur ${st.ai.total}` : ''}</span>
+      <span class="cell__sub">Quelques secondes${batch ? ' par photo' : ''}, ${PAI_TIMEOUT_MS / 1000} au plus.</span></span></div>
       <button class="cell cell--action" data-action="pimp-ai-cancel"><span>Annuler</span></button></div>` : '';
   }
   if (st.ai?.done) return where === 'top' ? `<p class="pimp-lead pimp-ai-done" role="status">${esc(pimpAiDoneText(st.ai))}</p>` : '';
@@ -59,7 +74,10 @@ function pimpAiHtml(st, where) {
 
 // Fin de la lecture : lignes vraiment changées (mode lines et plan), exercices lus pour une photo (tout est relu)
 function pimpAiDoneText(ai) {
-  if (ai.photo) return `Photo lue avec l'aide de l'IA : ${plural(ai.items || 0, 'exercice', 'exercices')}, ${(ai.items || 0) > 1 ? 'tous à vérifier' : 'à vérifier'}.`;
+  const check = `${plural(ai.items || 0, 'exercice', 'exercices')}, ${(ai.items || 0) > 1 ? 'tous à vérifier' : 'à vérifier'}`;
+  if (ai.photo && ai.stop) return `${paiPartialText(ai.stop, ai.read, ai.total)} ${check[0].toUpperCase()}${check.slice(1)}.`;
+  if (ai.photo && ai.total > 1) return `${ai.total} photos lues avec l'aide de l'IA : ${check}.`;
+  if (ai.photo) return `Photo lue avec l'aide de l'IA : ${check}.`;
   return `Relu avec l'aide de l'IA${ai.changed ? ` : ${plural(ai.changed, 'ligne corrigée', 'lignes corrigées')}` : ', rien à changer'}. Vérifie comme d'habitude.`;
 }
 
@@ -135,54 +153,100 @@ async function pimpAskAi() {
   const adv = pimpAiAdvice(st);
   const textBody = adv.mode === 'lines' ? planAiLinesBody(st.draft, adv.targets, { names: pimpAiNames(st) }) : planAiPlanBody(st.text, { names: pimpAiNames(st) });
   const sent = planAiSentLines(textBody);
-  const photo = pimpHasPhoto(st);
+  const n = pimpPhotoCount(st);
   // Accord explicite à CHAQUE envoi (règle 5.1.2(i) d'Apple : données envoyées à une IA tierce) : qui reçoit, quoi.
-  // Photo (seulement si l'import en vient) : en tête, là où l'IA aide le plus (docs/IMPORT_IA.md), second accord
+  // Photos (seulement si l'import en vient) : en tête, là où l'IA aide le plus (docs/IMPORT_IA.md), second accord
+  // unique pour le lot, qui dit combien de photos partent
   const textWhat = `${pimpAiWhat(adv)}. Le pseudo de l'élève et le tien sont retirés, et les lignes qui parlent de santé ne partent pas ; évite d'y laisser un nom ou une information de santé.`;
+  const photoWhat = n > 1 ? `Photos : les ${n} partent telles quelles, une par une, à Anthropic (Claude).` : 'Photo : elle part telle quelle, à Anthropic (Claude).';
   const v = await dialog({ type: 'sheet', title: 'Lire avec l\'aide de l\'IA',
-    message: `${photo ? `Photo : elle part telle quelle, à Anthropic (Claude). Texte : ${textWhat[0].toLowerCase()}${textWhat.slice(1)}` : textWhat} MDLF Training n'en garde rien ; Anthropic l'efface sous 30 jours.`,
-    details: sent.length ? { summary: `Voir ${sent.length > 1 ? `les ${sent.length} lignes envoyées` : 'la ligne envoyée'}${photo ? ' avec le texte' : ''}`, items: sent } : null,
+    message: `${n ? `${photoWhat} Texte : ${textWhat[0].toLowerCase()}${textWhat.slice(1)}` : textWhat} MDLF Training n'en garde rien ; Anthropic l'efface sous 30 jours.`,
+    details: sent.length ? { summary: `Voir ${sent.length > 1 ? `les ${sent.length} lignes envoyées` : 'la ligne envoyée'}${n ? ' avec le texte' : ''}`, items: sent } : null,
     actions: [
-      ...(photo ? [{ label: 'Envoyer la photo pour une meilleure lecture', value: 'photo', style: 'preferred', sub: 'Un second accord est demandé' }] : []),
-      { label: photo ? 'Envoyer le texte lu' : 'Envoyer', value: 'text', style: photo ? 'default' : 'preferred' },
+      ...(n ? [{ label: n > 1 ? `Envoyer les ${n} photos pour une meilleure lecture` : 'Envoyer la photo pour une meilleure lecture', value: 'photo', style: 'preferred',
+        sub: n > 1 ? `Une lecture avec l'IA par photo ; un second accord est demandé` : 'Un second accord est demandé' }] : []),
+      { label: n ? 'Envoyer le texte lu' : 'Envoyer', value: 'text', style: n ? 'default' : 'preferred' },
       { label: 'Annuler', style: 'cancel' }] });
   if (!v || pimp !== st) return;
-  let body = textBody;
-  if (v === 'photo') {
-    const ok = await dialog({ title: 'Envoyer la photo ?', message: PAI_PHOTO_CONSENT, actions: [{ label: 'Annuler', style: 'cancel' }, { label: 'Envoyer la photo', value: 'yes', style: 'preferred' }] });
-    if (ok !== 'yes' || pimp !== st || !st.image) return;
-    const data = await pimpAiShrink(st.image);
-    if (!data) { showToast('Photo illisible', { error: true }); return; }
-    body = { mode: 'image', consent: true, image: { media_type: 'image/jpeg', data } };
-  } else if (!sent.length) { showToast(PAI_ERRORS.failed, { error: true }); return; }
-  // Annuler (bouton de l'état de chargement) ou 30 s sans réponse : rien n'est changé
-  const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort('timeout'), PAI_TIMEOUT_MS);
-  st.ai = { busy: true, ctl };
+  if (v === 'photo') { await pimpAskAiPhotos(st, n); return; }
+  if (!sent.length) { showToast(PAI_ERRORS.failed, { error: true }); return; }
+  const run = { busy: true, ctl: null, done: 0, total: 1 };
+  st.ai = run;
   haptic(); render();
-  const r = await pimpAiInvoke(body, ctl.signal);
-  clearTimeout(timer);
-  if (pimp !== st || st.ai?.ctl !== ctl) return;
+  const r = await pimpAiCall(run, textBody);
+  if (pimp !== st || st.ai !== run) return;
   if (!r.ok) {
     st.ai = null; render();
     if (r.kind !== 'cancel') showToast(paiErrorText(r), { error: true });
     return;
   }
   let changed = 0, items = 0;
-  if (body.mode === 'lines') changed = planAiApplyLines(st.draft, adv.targets, r.data.results);
+  if (textBody.mode === 'lines') changed = planAiApplyLines(st.draft, adv.targets, r.data.results);
   else {
-    const image = body.mode === 'image';
-    const d = planAiAdopt(r.data.draft, planLearnedAliases(), { image });
+    const d = planAiAdopt(r.data.draft, planLearnedAliases());
     if (!d || !d.sessions.length) { st.ai = null; render(); showToast(PAI_ERRORS.failed, { error: true }); return; }
     d.cut.text = !!st.draft.cut?.text;
-    changed = planAiChanged(st.draft, d, { image }) || 0;
+    changed = planAiChanged(st.draft, d) || 0;
     items = d.stats.items;
     st.draft = d;
   }
-  st.ai = { done: true, changed, items, photo: body.mode === 'image' };
+  st.ai = { done: true, changed, items, photo: false };
   haptic(); render();
 }
 
+// Une demande à la fonction serveur, Annuler (run.canceled, bouton de l'état de chargement) ou 30 s sans réponse :
+// chaque demande a son propre délai
+async function pimpAiCall(run, body) {
+  if (run.canceled) return { ok: false, kind: 'cancel' };
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort('timeout'), PAI_TIMEOUT_MS);
+  run.ctl = ctl;
+  try { return await pimpAiInvoke(body, ctl.signal); } finally { clearTimeout(timer); run.ctl = null; }
+}
+
+// Photos : second accord (un seul pour le lot), puis une demande par photo, dans l'ordre des pages. Une photo pas
+// lue par l'IA (pas de copie, arrêt en route) garde la lecture du moteur de sa page ; rien de lu : rien ne change
+async function pimpAskAiPhotos(st, n) {
+  const ok = await dialog({ title: n > 1 ? `Envoyer les ${n} photos ?` : 'Envoyer la photo ?', message: n > 1 ? paiPhotosConsent(n) : PAI_PHOTO_CONSENT,
+    actions: [{ label: 'Annuler', style: 'cancel' }, { label: n > 1 ? `Envoyer les ${n} photos` : 'Envoyer la photo', value: 'yes', style: 'preferred' }] });
+  if (ok !== 'yes' || pimp !== st || pimpPhotoCount(st) !== n) return;
+  const photos = st.photos;
+  const run = { busy: true, ctl: null, done: 0, total: n };
+  st.ai = run;
+  haptic(); render();
+  const learned = planLearnedAliases();
+  const send = async photo => {
+    const data = await pimpAiShrink(photo.image);
+    if (pimp !== st || st.ai !== run) return { ok: false, kind: 'gone' };
+    if (!data) return { ok: false, kind: 'illisible' };
+    return pimpAiCall(run, { mode: 'image', consent: true, image: { media_type: 'image/jpeg', data } });
+  };
+  const b = await planAiPhotoBatch(photos, send, { learned, onRead: k => { run.done = k; if (k < n && pimp === st && st.ai === run) render(); } });
+  if (pimp !== st || st.ai !== run) return;
+  // Rien de lu (première photo en échec) : comme avant, message et lecture du moteur intacte
+  if (!b.drafts.some(Boolean)) {
+    st.ai = null; render();
+    if (b.stop !== 'cancel') showToast(b.stop === 'illisible' ? 'Photo illisible' : b.stop ? paiErrorText({ kind: b.stop, limit: b.limit }) : PAI_ERRORS.failed, { error: true });
+    return;
+  }
+  // Fusion dans l'ordre des pages : la lecture de l'IA quand elle a lu la page, sinon celle du moteur pour cette page
+  const merged = planAiPhotosDraft(photos, b.drafts, learned);
+  merged.cut.text = !!st.draft.cut?.text;
+  st.draft = merged;
+  const stop = b.stop === 'illisible' ? 'failed' : b.stop;
+  st.ai = { done: true, changed: null, items: b.items, photo: true, read: b.read, total: n, stop };
+  haptic(); render();
+  if (stop && stop !== 'cancel') showToast(paiPartialText(stop, b.read, n), { error: true });
+}
+
 registerActions({
-  'pimp-ai-cancel': () => { const st = pimp; if (st?.ai?.busy) { st.ai.ctl?.abort('cancel'); st.ai = null; haptic(); render(); } },
+  'pimp-ai-cancel': () => {
+    const st = pimp;
+    if (!st?.ai?.busy) return;
+    // Lot de photos commencé : la demande en cours s'arrête, les photos déjà lues restent (pimpAskAiPhotos)
+    st.ai.canceled = true;
+    st.ai.ctl?.abort('cancel');
+    if (!(st.ai.total > 1 && st.ai.done > 0)) st.ai = null;
+    haptic(); render();
+  },
 });

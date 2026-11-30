@@ -20,9 +20,10 @@
 // lines: [{ text, confidence, box: { x, y, w, h }, words: [{ text, box }] }] }, boîtes de 0 à 1, origine en haut à gauche.
 // Toutes acceptent onProgress({ done, total }) : appelé au début (done 0) puis après chaque page lue (événement
 // "progress" du module, écouteur retiré à la fin). cancelRead() arrête la lecture en cours avant la page suivante :
-// elle répond alors { ok: false, reason: 'canceled' }. pick avec keepImage: true rend aussi, pour UNE image prise ou
-// choisie, image = { media_type: 'image/jpeg', data } : copie réduite (1600 px, 2 Mo au plus) que l'app garde en
-// mémoire le temps de l'import, pour « Envoyer la photo » à l'aide de l'IA sans rouvrir de sélecteur.
+// elle répond alors { ok: false, reason: 'canceled' }. pick avec keepImage: true rend aussi images, alignée sur pages :
+// pour chaque page, { media_type: 'image/jpeg', data } (copie réduite, 1600 px, 2 Mo au plus) ou null ; l'app la garde
+// en mémoire le temps de l'import, pour « Envoyer les photos » à l'aide de l'IA sans rouvrir de sélecteur. Module de la
+// build 185 : une copie par page (10 pages au plus) ; module d'avant : la copie d'une seule image (image), rien sinon.
 // Dictée : dictation.status(), dictation.authorize(), dictation.start({ contextualStrings, allowServer, onPartial,
 // onFinal, onError }), dictation.stop() → { ok, text, segments }, dictation.cancel().
 
@@ -142,6 +143,14 @@ const PlanReader = (() => {
     return /^[A-Za-z0-9+/]+={0,2}$/.test(d) ? { media_type: 'image/jpeg', data: d } : null;
   }
 
+  // Copies réduites alignées sur les pages : images du module (une par page), ou image seule d'un module d'avant ;
+  // null si aucune n'est utilisable
+  function keptList(r, count) {
+    const list = Array.isArray(r?.images) && r.images.length === count ? r.images.map(cleanKept)
+      : count === 1 && r?.image ? [cleanKept(r.image)] : [];
+    return list.some(Boolean) ? list : null;
+  }
+
   async function pick(source, { limit = PHOTOS_MAX, customWords = [], onProgress, keepImage = false } = {}) {
     if (!hasReader) return absent();
     if (!SOURCES.includes(source)) return fail('invalid');
@@ -151,8 +160,8 @@ const PlanReader = (() => {
       const pages = cleanPages(r);
       if (!pages.length) return fail('failed');
       if (source === 'photos' && pages.length > n) return fail('too_many');
-      const image = keepImage === true && pages.length === 1 ? cleanKept(r?.image) : null;
-      return image ? { ok: true, source, pages, image } : { ok: true, source, pages };
+      const images = keepImage === true ? keptList(r, pages.length) : null;
+      return images ? { ok: true, source, pages, images } : { ok: true, source, pages };
     } catch (e) { return fromError(e); }
   }
 

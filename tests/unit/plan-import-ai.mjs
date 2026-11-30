@@ -207,6 +207,9 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     }
     const consent = /const PAI_PHOTO_CONSENT = '((?:[^'\\]|\\.)*)'/.exec(ui)[1].replace(/\\'/g, "'");
     assert.ok(privacy.includes(`« ${consent} »`), 'privacy.html cite le second accord mot pour mot');
+    // Lot de photos : l'accord du lot (nombre N) cité mot pour mot lui aussi
+    const lot = /const paiPhotosConsent = n => `((?:[^`\\]|\\.)*)`;/.exec(ui)[1].replace('${n}', 'N');
+    assert.ok(privacy.includes(`« ${lot} »`), 'privacy.html cite l\'accord du lot de photos mot pour mot');
     assert.match(privacy, /Elle part telle quelle, à Anthropic, seulement si tu demandes l'aide de l'IA/);
     assert.match(privacy, /tu es responsable de ce que tu envoies pour lui/);
     assert.match(privacy, /you are responsible for what you send for them/);
@@ -247,5 +250,52 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
         lines: [], notes: [], cut: {} }, null);
       return d.sessions[0].items.map(i => [i.name, i.raw, i.level]); })()`);
     sameJSON(ad, [['Développé couché barre', 'DC', 'sure'], [null, 'Nom pirate', 'unknown']]);
+  });
+
+  // ── Plusieurs photos : une demande par photo, fusion dans l'ordre des pages ──
+  const aiPage = (label, rows) => ({ title: null, sessions: [{ label, items: rows.map(([src, name, sets, reps], k) => ({ id: `a${k + 1}`, src, raw: src, name,
+    presc: { sets, repMin: reps, repMax: reps }, level: 'sure', why: [] })) }], lines: [], notes: [], cut: {} });
+  test('import IA (app) : plusieurs photos fusionnées dans l\'ordre des pages, identifiants uniques, séance continuée', () => {
+    const m = run(`(() => { const a = planAiAdopt(${JSON.stringify(aiPage('Lundi', [['Squat 5x5', 'Squat barre', 5, 5], ['Curl barre 3x12', 'Curl barre', 3, 12]]))}, null, { image: true });
+      const b = planAiAdopt(${JSON.stringify(aiPage('', [['Rowing barre 4x10', 'Rowing barre', 4, 10]]))}, null, { image: true });
+      const c = planAiAdopt(${JSON.stringify(aiPage('Jeudi', [['Tractions 4x8', 'Tractions', 4, 8]]))}, null, { image: true });
+      c.title = 'Programme de Sam'; c.cut.items = true;
+      const d = planAiMergePages([a, b, null, c]);
+      return { sessions: d.sessions.map(s => [s.label, s.items.map(i => i.name)]), ids: d.sessions.flatMap(s => s.items.map(i => i.id)),
+        title: d.title, cut: d.cut, stats: d.stats, levels: [...new Set(d.sessions.flatMap(s => s.items.map(i => i.level)))] }; })()`);
+    sameJSON(m.sessions, [['Lundi', ['Squat barre', 'Curl biceps barre', 'Rowing barre']], ['Jeudi', ['Tractions pronation']]], 'page 2 sans titre : suite de Lundi ; page 4 : Jeudi');
+    assert.equal(new Set(m.ids).size, m.ids.length, `identifiants uniques ${m.ids}`);
+    assert.equal(m.title, 'Programme de Sam');
+    sameJSON(m.cut, { text: false, items: true, sessions: false });
+    assert.equal(m.stats.items, 4); assert.equal(m.stats.sessions, 2);
+    sameJSON(m.levels, ['check'], 'tout ce qui vient d\'une photo reste « à vérifier »');
+    assert.equal(run('planAiMergePages([null, undefined])'), null);
+  });
+
+  test('import IA (app) : lot de photos, une demande par photo ; quota en route : ce qui est lu reste, le moteur garde le reste', async () => {
+    const pages = [aiPage('Lundi', [['Squat 5x5', 'Squat barre', 5, 5]]), aiPage('Mardi', [['Curl barre 3x12', 'Curl barre', 3, 12]])];
+    const photos = [{ image: 'p1', text: 'Lundi\nSquat 5x5' }, { image: null, text: 'Mercredi\nDéveloppé couché 4x8' }, { image: 'p2', text: 'Mardi\nCurl barre 3x12' },
+      { image: 'p3', text: 'Vendredi\nTractions 4x8' }, { image: 'p4', text: 'Samedi\nRowing barre 4x10' }];
+    run(`globalThis.__lot = ${JSON.stringify({ photos, pages })}`);
+    // Quota du jour atteint à la 3e photo envoyée : 2 lues, arrêt, la 4e ne part pas
+    const r = await run(`(async () => { const sent = [], progress = [];
+      const b = await planAiPhotoBatch(__lot.photos, async (p, i) => { sent.push([p.image, i]);
+        return sent.length <= 2 ? { ok: true, data: { draft: JSON.parse(JSON.stringify(__lot.pages[sent.length - 1])) } } : { ok: false, kind: 'quota_user', limit: 20 }; },
+        { onRead: k => progress.push(k) });
+      const d = planAiPhotosDraft(__lot.photos, b.drafts, {});
+      return { sent, progress, read: b.read, total: b.total, stop: b.stop, limit: b.limit, items: b.items, ai: b.drafts.map(Boolean),
+        sessions: d.sessions.map(s => [s.label, s.items.map(i => i.name), s.items.every(i => i.ai === true)]) }; })()`);
+    sameJSON(r.sent, [['p1', 0], ['p2', 2], ['p3', 3]], 'une demande par photo, dans l\'ordre, page sans copie sautée, rien après le refus');
+    sameJSON(r.progress, [1, 2]);
+    assert.equal(r.read, 2); assert.equal(r.total, 4); assert.equal(r.stop, 'quota_user'); assert.equal(r.limit, 20); assert.equal(r.items, 2);
+    sameJSON(r.ai, [true, false, true, false, false]);
+    sameJSON(r.sessions.map(s => s[0]), ['Lundi', 'Mercredi', 'Mardi', 'Vendredi', 'Samedi'], 'ordre des pages gardé');
+    sameJSON(r.sessions.map(s => s[2]), [true, false, true, false, false], 'IA pour les pages lues, moteur pour les autres');
+    sameJSON(r.sessions[3][1], ['Tractions pronation'], 'page non lue par l\'IA : la lecture du moteur');
+    // Tout passe : aucun arrêt ; premier refus : rien de lu
+    const all = await run(`planAiPhotoBatch([{ image: 'a' }, { image: 'b' }], async () => ({ ok: true, data: { draft: JSON.parse(JSON.stringify(__lot.pages[0])) } })).then(b => [b.read, b.total, b.stop])`);
+    sameJSON(all, [2, 2, null]);
+    const none = await run(`planAiPhotoBatch([{ image: 'a' }, { image: 'b' }], async () => ({ ok: false, kind: 'cancel' })).then(b => [b.read, b.stop, b.drafts.some(Boolean)])`);
+    sameJSON(none, [0, 'cancel', false]);
   });
 }

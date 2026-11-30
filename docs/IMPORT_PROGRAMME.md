@@ -43,9 +43,11 @@ miniatures bornées à 3 000 px (`CGImageSourceCreateThumbnailAtIndex`), pas l'i
 choix ; le mode libre (« Tout d'un coup ») reste dans le code derrière la constante `PIMP_DICT_FREE`, éteinte (une
 dictée libre est presque toujours mal découpée sur le corpus réel). Annuler abandonne toute la dictée ; une réponse
 vide repose la même question (rien ne se décale) ; « J'ai fini » lit ce qui est déjà dicté. Une photo prise ou
-choisie seule est aussi gardée en mémoire le temps de l'import, en copie réduite (`PlanReader.pick(…, { keepImage:
-true })`, JPEG de 1 600 px), pour « Envoyer la photo » à l'aide de l'IA sans rouvrir de sélecteur (docs/IMPORT_IA.md) ;
-plusieurs pages : pas de photo, le texte seul peut partir. Testé avec un faux pont de même forme
+choisie est aussi gardée en mémoire le temps de l'import, en copie réduite (`PlanReader.pick(…, { keepImage:
+true })`, JPEG de 1 600 px, une par page depuis la build 185, 10 au plus : `images`, alignée sur `pages`), avec le
+texte de sa page, pour « Envoyer les photos » à l'aide de l'IA sans rouvrir de sélecteur (docs/IMPORT_IA.md : une
+demande par photo, fusion dans l'ordre des pages) ; module d'avant la build 185 : seule une image unique a sa copie,
+plusieurs pages : le texte seul peut partir. Testé avec un faux pont de même forme
 (`tests/test_import_programme.py`).
 
 ## Le moteur (`js/data/plan-*.js`)

@@ -31,7 +31,17 @@ Objectif : **le moins de crédits possible, au plus près de 100 % de lignes jus
    second accord : « La photo part telle quelle à Anthropic pour être lue : rien n'y est masqué, ni nom ni
    information de santé. MDLF Training ne la garde pas ; Anthropic l'efface sous 30 jours. » Elle n'est pas
    redemandée : le module natif rend une copie réduite (JPEG, 1 600 px, `keepImage`) gardée en mémoire le temps de
-   l'import ; plusieurs pages numérisées : pas de photo, le texte seul. Le coach qui importe pour un élève est
+   l'import. **Plusieurs photos** (build 185 : une copie par page, 10 au plus ; au-delà, numérisation longue, le
+   texte seul) : « Envoyer les N photos pour une meilleure lecture », **un seul second accord pour le lot**, qui dit
+   combien partent (« Les N photos partent telles quelles à Anthropic pour être lues, une par une : … Chacune compte
+   pour une lecture avec l'IA du jour. … ») ; le serveur ne lit qu'une image par demande (contrat inchangé), l'app
+   envoie donc les photos **une par une**, chacune compte pour une lecture du quota ; « Lecture avec l'aide de
+   l'IA… photo 2 sur 4 » avec Annuler ; résultats fusionnés dans l'ordre des pages (`planAiPhotoBatch`,
+   `planAiPhotosDraft`, `planAiMergePages` : une page sans titre de séance continue la séance d'avant). Arrêt en
+   route (quota du jour, pause, délai, Annuler) : les photos déjà lues restent, les autres pages gardent la lecture
+   du moteur, et c'est dit (« 2 photos sur 4 lues avec l'aide de l'IA (…). Les autres pages gardent la lecture du
+   moteur. ») ; rien de lu : comme une photo seule, message et lecture du moteur intacte. Module d'avant la build
+   185 : une seule image a sa copie, plusieurs pages : le texte seul. Le coach qui importe pour un élève est
    responsable de ce qu'il envoie (privacy.html).
 3. **La fonction serveur `plan-import-ai`** (supabase/functions/plan-import-ai) :
    - `index.ts` : vrai appelant (jeton relu, 401 sinon), vrai magasin (SQL), client du SDK officiel
@@ -234,7 +244,10 @@ compte empêche un seul compte de le vider.
 - `bash tests/sql/run.sh` (`import_ia_test.sql`) et `bash tests/sql/import_ia_rollback_test.sh` ;
 - E2E : `t_aide_ia` (fausse fonction, clair et sombre : lignes montrées, santé écartée, Annuler, délai, quota lu
   dans la réponse) et `t_aide_ia_photo` (photo prise avec le faux module : copie gardée, « Envoyer la photo » en tête,
-  second accord, aucun sélecteur rouvert, tout « à vérifier ») dans `tests/test_import_programme.py`.
+  second accord, aucun sélecteur rouvert, tout « à vérifier ») et `t_aide_ia_photos` (4 photos : un seul accord qui
+  dit le nombre, une demande par photo dans l'ordre, « photo 2 sur 4 », quota atteint à la 3e : 2 lues gardées, le
+  moteur pour le reste, dit) dans `tests/test_import_programme.py` ; unitaires `planAiMergePages` et
+  `planAiPhotoBatch` (tests/unit/plan-import-ai.mjs).
 
 ## À déployer (rien ne l'est)
 
