@@ -1,0 +1,58 @@
+{
+  "id": "34-full-body-six-exos-colles",
+  "category": "dictee-libre",
+  "description": "Full body de six exercices collés sans séparateur, gainage en secondes ; faute « squatte ».",
+  "said": "full body squat barre trois fois huit développé couché barre trois fois huit rowing barre trois fois huit développé militaire haltères trois fois dix curl biceps haltères deux fois douze gainage trois fois quarante-cinq secondes",
+  "text": "Full body squatte barre 3 × 8 développé couché barre 3 × 8 rowing barre 3 × 8 développé militaire haltères 3 × 10 curl biceps haltères 2 × 12 gainage 3 × 45 secondes",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "full body",
+        "exercises": [
+          {
+            "line": "squatte barre 3 × 8",
+            "name": "Squat barre",
+            "sets": 3,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "développé couché barre 3 × 8",
+            "name": "Développé couché barre",
+            "sets": 3,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "rowing barre 3 × 8",
+            "name": "Rowing barre",
+            "sets": 3,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "développé militaire haltères 3 × 10",
+            "name": "Développé militaire haltères",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "curl biceps haltères 2 × 12",
+            "name": "Curl biceps haltères",
+            "sets": 2,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "gainage 3 × 45 secondes",
+            "name": "Gainage (planche)",
+            "sets": 3,
+            "seconds": 45
+          }
+        ]
+      }
+    ]
+  }
+}

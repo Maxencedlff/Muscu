@@ -1,0 +1,43 @@
+{
+  "id": "21-force-charges-rpe",
+  "category": "dictee-libre",
+  "description": "Charges « à 100 kg » et RPE ; faute « RP huit » pour « RPE huit ».",
+  "said": "séance force squat barre cinq fois cinq à cent kilos RPE huit développé couché barre cinq fois cinq à quatre-vingts kilos RPE huit rowing barre quatre fois six à soixante-dix kilos",
+  "text": "Séance force squat barre 5 × 5 à 100 kg RPE 8, développé couché barre 5 × 5 à 80 kg RP huit, rowing barre 4 × 6 à 70 kg",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "force",
+        "exercises": [
+          {
+            "line": "squat barre 5 × 5 à 100 kg RPE 8",
+            "name": "Squat barre",
+            "sets": 5,
+            "repMin": 5,
+            "repMax": 5,
+            "load": 100,
+            "rpe": 8
+          },
+          {
+            "line": "développé couché barre 5 × 5 à 80 kg",
+            "name": "Développé couché barre",
+            "sets": 5,
+            "repMin": 5,
+            "repMax": 5,
+            "load": 80,
+            "rpe": 8
+          },
+          {
+            "line": "rowing barre 4 × 6 à 70 kg",
+            "name": "Rowing barre",
+            "sets": 4,
+            "repMin": 6,
+            "repMax": 6,
+            "load": 70
+          }
+        ]
+      }
+    ]
+  }
+}

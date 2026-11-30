@@ -1,0 +1,53 @@
+{
+  "id": "09-push-pouces-dips-dix",
+  "category": "dictee-libre",
+  "description": "Fautes : « Pouces » pour push, « développer couché », « dips » entendu « 10 » (collé à la prescription précédente : « de 10 10 3 × 10 »).",
+  "said": "push développé couché barre quatre fois huit repos deux minutes développé incliné haltères trois séries de dix dips trois fois dix élévations latérales quatre fois quinze extension triceps à la corde trois fois douze",
+  "text": "Pouces, développer couché 4 × 8 repos 2 minutes. Développé incliné haltères, trois séries de 10 10 3 × 10, élévation latérale 4 × 15 extension triceps à la corde 3 × 12",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "push",
+        "exercises": [
+          {
+            "line": "développer couché 4 × 8",
+            "name": "Développé couché barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8,
+            "rest": 120
+          },
+          {
+            "line": "Développé incliné haltères, trois séries de 10",
+            "name": "Développé incliné haltères",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "10 3 × 10",
+            "name": "Dips",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "élévation latérale 4 × 15",
+            "name": "Élévations latérales",
+            "sets": 4,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "extension triceps à la corde 3 × 12",
+            "name": "Extension triceps poulie haute",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          }
+        ]
+      }
+    ]
+  }
+}

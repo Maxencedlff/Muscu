@@ -1,0 +1,142 @@
+{
+  "id": "06-bro-split-cinq-jours-propre",
+  "category": "dictee-libre",
+  "description": "Propre. Bro split sur 5 jours nommés, sans autre séparateur, 3 exercices par jour.",
+  "said": "lundi pectoraux développé couché barre quatre fois huit développé incliné haltères trois fois dix écarté poulie vis-à-vis trois fois quinze mardi dos tractions quatre fois huit rowing barre quatre fois dix tirage horizontal câble trois fois douze mercredi épaules développé militaire barre quatre fois huit élévations latérales quatre fois quinze oiseau trois fois quinze jeudi bras curl biceps barre trois fois dix barre au front trois fois dix curl marteau trois fois douze vendredi jambes squat barre quatre fois huit presse à cuisses quatre fois douze extension quadriceps trois fois quinze",
+  "text": "Lundi pectoraux développé couché barre 4 × 8 développé incliné haltères 3 × 10 écarté poulie vis-à-vis 3 × 15 mardi dos tractions 4 × 8 rowing barre 4 × 10 tirage horizontal câble 3 × 12 mercredi épaules développé militaire barre 4 × 8 élévations latérales 4 × 15 oiseau 3 × 15 jeudi bras curl biceps barre 3 × 10 barre au front 3 × 10 curl marteau 3 × 12 vendredi jambes squat barre 4 × 8 presse à cuisses 4 × 12 extension quadriceps 3 × 15",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "lundi pectoraux",
+        "exercises": [
+          {
+            "line": "développé couché barre 4 × 8",
+            "name": "Développé couché barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "développé incliné haltères 3 × 10",
+            "name": "Développé incliné haltères",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "écarté poulie vis-à-vis 3 × 15",
+            "name": "Écarté poulie vis-à-vis",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          }
+        ]
+      },
+      {
+        "label": "mardi dos",
+        "exercises": [
+          {
+            "line": "tractions 4 × 8",
+            "name": "Tractions pronation",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "rowing barre 4 × 10",
+            "name": "Rowing barre",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "tirage horizontal câble 3 × 12",
+            "name": "Tirage horizontal câble",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          }
+        ]
+      },
+      {
+        "label": "mercredi épaules",
+        "exercises": [
+          {
+            "line": "développé militaire barre 4 × 8",
+            "name": "Développé militaire barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "élévations latérales 4 × 15",
+            "name": "Élévations latérales",
+            "sets": 4,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "oiseau 3 × 15",
+            "name": "Oiseau (élévations arrière)",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          }
+        ]
+      },
+      {
+        "label": "jeudi bras",
+        "exercises": [
+          {
+            "line": "curl biceps barre 3 × 10",
+            "name": "Curl biceps barre",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "barre au front 3 × 10",
+            "name": "Barre au front",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "curl marteau 3 × 12",
+            "name": "Curl marteau",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          }
+        ]
+      },
+      {
+        "label": "vendredi jambes",
+        "exercises": [
+          {
+            "line": "squat barre 4 × 8",
+            "name": "Squat barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "presse à cuisses 4 × 12",
+            "name": "Presse à cuisses",
+            "sets": 4,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "extension quadriceps 3 × 15",
+            "name": "Extension quadriceps",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "id": "39-dos-tractions-echec",
+  "category": "dictee-libre",
+  "description": "« cinq séries jusqu'à l'échec » avec repos ; fautes « traction » au singulier, « tirage bras tendu à la poulie ».",
+  "said": "séance dos tractions cinq séries jusqu'à l'échec repos deux minutes tirage vertical prise large quatre fois douze rowing haltère unilatéral trois fois dix par bras tirage bras tendus à la poulie trois fois quinze",
+  "text": "Séance dos traction cinq séries jusqu'à l'échec repos deux minutes tirage vertical prise large 4 × 12 rowing haltère unilatéral 3 × 10 par bras, tirage bras tendu à la poulie 3 × 15",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "dos",
+        "exercises": [
+          {
+            "line": "traction cinq séries jusqu'à l'échec",
+            "name": "Tractions pronation",
+            "sets": 5,
+            "amrap": true,
+            "rest": 120
+          },
+          {
+            "line": "tirage vertical prise large 4 × 12",
+            "name": "Tirage vertical prise large",
+            "sets": 4,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "rowing haltère unilatéral 3 × 10",
+            "name": "Rowing haltère unilatéral",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10,
+            "uni": true
+          },
+          {
+            "line": "tirage bras tendu à la poulie 3 × 15",
+            "name": "Tirage bras tendus poulie",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          }
+        ]
+      }
+    ]
+  }
+}

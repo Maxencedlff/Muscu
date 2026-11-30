@@ -1,0 +1,56 @@
+{
+  "id": "04-fessiers-charge-propre",
+  "category": "dictee-libre",
+  "description": "Propre. Séance fessiers avec charge « à 80 kg », repos deux minutes, « par jambe », virgules automatiques.",
+  "said": "séance fessiers hip thrust quatre séries de dix à quatre-vingts kilos repos deux minutes ensuite kickback fessier poulie trois fois quinze par jambe abducteurs machine trois fois vingt soulevé de terre roumain haltères trois fois douze et pour finir pont fessier unilatéral trois fois quinze par jambe",
+  "text": "Séance fessiers hip thrust quatre séries de 10 à 80 kg repos deux minutes, ensuite kickback fessier poulie 3 × 15 par jambe, abducteurs machine 3 × 20, soulevé de terre roumain haltères 3 × 12 et pour finir pont fessier unilatéral 3 × 15 par jambe.",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "fessiers",
+        "exercises": [
+          {
+            "line": "hip thrust quatre séries de 10",
+            "name": "Hip thrust",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10,
+            "load": 80,
+            "rest": 120
+          },
+          {
+            "line": "kickback fessier poulie 3 × 15",
+            "name": "Kickback fessier poulie",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15,
+            "uni": true
+          },
+          {
+            "line": "abducteurs machine 3 × 20",
+            "name": "Abducteurs machine",
+            "sets": 3,
+            "repMin": 20,
+            "repMax": 20
+          },
+          {
+            "line": "soulevé de terre roumain haltères 3 × 12",
+            "name": "Soulevé de terre roumain haltères",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "pont fessier unilatéral 3 × 15",
+            "name": "Pont fessier unilatéral",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15,
+            "uni": true
+          }
+        ]
+      }
+    ]
+  }
+}

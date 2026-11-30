@@ -1,0 +1,48 @@
+{
+  "id": "25-fessiers-lit-trust",
+  "category": "dictee-libre",
+  "description": "Fautes : « lit trust » pour hip thrust, « par jambes », « abducteur », « kick back à la poulie ».",
+  "said": "séance fessiers hip thrust quatre séries de dix avec quatre-vingt-dix kilos ensuite fentes bulgares trois séries de douze par jambe abducteurs machine trois fois vingt kickback à la poulie trois fois quinze par jambe",
+  "text": "Séance fessiers lit trust, quatre séries de 10 avec 90 kg. Ensuite fentes bulgares trois séries de 12 par jambes, abducteur machine 3 × 20, kick back à la poulie 3 × 15 par jambe",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "fessiers",
+        "exercises": [
+          {
+            "line": "lit trust, quatre séries de 10",
+            "name": "Hip thrust",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10,
+            "load": 90
+          },
+          {
+            "line": "fentes bulgares trois séries de 12",
+            "name": "Fentes bulgares",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12,
+            "uni": true
+          },
+          {
+            "line": "abducteur machine 3 × 20",
+            "name": "Abducteurs machine",
+            "sets": 3,
+            "repMin": 20,
+            "repMax": 20
+          },
+          {
+            "line": "kick back à la poulie 3 × 15",
+            "name": "Kickback fessier poulie",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15,
+            "uni": true
+          }
+        ]
+      }
+    ]
+  }
+}

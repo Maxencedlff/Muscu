@@ -1,0 +1,109 @@
+{
+  "id": "43-split-quatre-jours-d-eau",
+  "category": "dictee-libre",
+  "description": "Split sur quatre jours nommés avec groupes musculaires ; fautes « d'eau » pour dos, « Curl a pupitre », virgule dans « Soulevé de terre, roumain ».",
+  "said": "lundi pectoraux triceps développé couché barre quatre fois huit dips trois fois dix extension triceps poulie haute trois fois douze mardi dos biceps tirage vertical prise large quatre fois dix rowing barre quatre fois huit curl pupitre trois fois douze jeudi épaules développé militaire haltères quatre fois dix élévations latérales quatre fois quinze vendredi jambes squat barre quatre fois huit soulevé de terre roumain trois fois dix mollets debout quatre fois quinze",
+  "text": "Lundi pectoraux triceps développé couché barre 4 × 8 dips 3 × 10 extension triceps poulie haute 3 × 12 mardi d'eau biceps tirage vertical prise large 4 × 10 rowing barre 4 × 8 Curl a pupitre 3 × 12 jeudi épaules développé militaire haltères 4 × 10 élévations latérales 4 × 15 vendredi jambes squat barre 4 × 8 Soulevé de terre, roumain 3 × 10 mollets debout 4 × 15",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "lundi pectoraux triceps",
+        "exercises": [
+          {
+            "line": "développé couché barre 4 × 8",
+            "name": "Développé couché barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "dips 3 × 10",
+            "name": "Dips",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "extension triceps poulie haute 3 × 12",
+            "name": "Extension triceps poulie haute",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          }
+        ]
+      },
+      {
+        "label": "mardi dos biceps",
+        "exercises": [
+          {
+            "line": "tirage vertical prise large 4 × 10",
+            "name": "Tirage vertical prise large",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "rowing barre 4 × 8",
+            "name": "Rowing barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "Curl a pupitre 3 × 12",
+            "name": "Curl pupitre",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          }
+        ]
+      },
+      {
+        "label": "jeudi épaules",
+        "exercises": [
+          {
+            "line": "développé militaire haltères 4 × 10",
+            "name": "Développé militaire haltères",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "élévations latérales 4 × 15",
+            "name": "Élévations latérales",
+            "sets": 4,
+            "repMin": 15,
+            "repMax": 15
+          }
+        ]
+      },
+      {
+        "label": "vendredi jambes",
+        "exercises": [
+          {
+            "line": "squat barre 4 × 8",
+            "name": "Squat barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "Soulevé de terre, roumain 3 × 10",
+            "name": "Soulevé de terre roumain",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "mollets debout 4 × 15",
+            "name": "Mollets debout",
+            "sets": 4,
+            "repMin": 15,
+            "repMax": 15
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -107,13 +107,29 @@ function planHeadSplit(text, learned, first = false) {
   let k = 0;
   while (k < words.length && k < 6 && planIsSplitWord(words[k][0])) k++;
   if (!k || k >= words.length) return null;
+  // Un mot de séance peut aussi commencer le nom (« séance B leg curl machine » : « leg » ; « bras biceps curl ») :
+  // la coupure retenue est celle qui laisse le nom le mieux reconnu (à égalité, la plus longue)
+  const readAt = j => planPieceRead(planSplitLine(t.slice(words[j].index))[0]);
+  let r = readAt(k), best = planMatchExercise(r.name, learned).score;
+  for (let j = k - 1; j >= 1; j--) {
+    const rj = readAt(j), sj = planMatchExercise(rj.name, learned).score;
+    if (sj > best) { best = sj; r = rj; k = j; }
+  }
+  // Jour ou séance dit, suivi d'un mot de séance mal entendu (« mardi pile traction 4 x 6 ») : jusqu'à deux mots de plus
+  // dans l'en-tête, seulement si le nom qui reste est alors sûrement reconnu
+  if (said && best < 0.85) {
+    for (let j = k + 1; j <= Math.min(k + 2, words.length - 1); j++) {
+      const rj = readAt(j), sj = planMatchExercise(rj.name, learned).score;
+      if (sj >= 0.85 && sj > best && planHasWork(rj.presc)) { best = sj; r = rj; k = j; }
+    }
+  }
   const rest = t.slice(words[k].index);
-  const r = planPieceRead(planSplitLine(rest)[0]);
   // Mot de séance dit (« séances suivantes bas du corps … 4 × 6 ») : la séance commence même si l'exercice est mal entendu
   const strongSaid = said && /\b(?:seances?|session|workout)\b/.test(low.slice(0, words[k].index));
   if (!planHasWork(r.presc) || (!strongSaid && planMatchExercise(r.name, learned).score < PARSE_MATCH_MIN)) return null;
   // Sans mot de séance : seulement si la ligne entière n'est pas déjà un exercice (« biceps curl 3x10 » en est un)
-  if (!said && planMatchExercise(planReadLine(planSplitLine(t)[0].text).name, learned).score >= PARSE_MATCH_MIN) return null;
+  // (« jambes squatte 4 x 8 » n'en est pas un : le nom seul est mieux reconnu que la ligne entière)
+  if (!said && planMatchExercise(planReadLine(planSplitLine(t)[0].text).name, learned).score >= Math.max(PARSE_MATCH_MIN, best)) return null;
   return { label: planLabel(t.slice(0, words[k].index)), rest };
 }
 

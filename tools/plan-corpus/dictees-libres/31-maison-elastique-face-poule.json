@@ -1,0 +1,52 @@
+{
+  "id": "31-maison-elastique-face-poule",
+  "category": "dictee-libre",
+  "description": "Maison à l'élastique, cinq exercices sans séparateur ; fautes « Rowing élastiques », « face poule élastique ».",
+  "said": "à la maison avec l'élastique rowing élastique quatre fois quinze développé épaules élastique trois fois douze curl élastique trois fois quinze face pull élastique trois fois vingt squat élastique quatre fois quinze",
+  "text": "À la maison avec l'élastique Rowing élastiques 4 × 15 développé épaules élastique 3 × 12 curl élastique 3 × 15 face poule élastique 3 × 20 squat élastique 4 × 15",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": null,
+        "exercises": [
+          {
+            "line": "Rowing élastiques 4 × 15",
+            "name": "Rowing élastique",
+            "sets": 4,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "développé épaules élastique 3 × 12",
+            "name": "Développé épaules élastique",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "curl élastique 3 × 15",
+            "name": "Curl élastique",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "face poule élastique 3 × 20",
+            "name": "Face pull élastique",
+            "sets": 3,
+            "repMin": 20,
+            "repMax": 20
+          },
+          {
+            "line": "squat élastique 4 × 15",
+            "name": "Squat élastique",
+            "sets": 4,
+            "repMin": 15,
+            "repMax": 15
+          }
+        ]
+      }
+    ]
+  }
+}

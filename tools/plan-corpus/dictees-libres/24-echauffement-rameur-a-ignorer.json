@@ -1,0 +1,50 @@
+{
+  "id": "24-echauffement-rameur-a-ignorer",
+  "category": "dictee-libre",
+  "description": "Échauffement dit : rameur 10 minutes (optional) et « deux séries légères au développé couché pour chauffer » à ignorer ; faute « écarter haltères ».",
+  "said": "alors on commence par dix minutes de rameur pour s'échauffer puis deux séries légères au développé couché pour chauffer ensuite développé couché barre quatre séries de huit développé incliné haltères trois fois dix écarté haltères à plat trois fois douze pompes trois séries au max",
+  "text": "Alors on commence par 10 minutes de rameur pour s'échauffer, puis deux séries légères au développé couché pour chauffer. Ensuite développé couché barre quatre séries de huit, développé incliné haltères 3 × 10, écarter haltères à plat 3 × 12, pompes trois séries au max.",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": null,
+        "exercises": [
+          {
+            "line": "10 minutes de rameur",
+            "name": "Rameur",
+            "seconds": 600,
+            "optional": true
+          },
+          {
+            "line": "développé couché barre quatre séries de huit",
+            "name": "Développé couché barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "développé incliné haltères 3 × 10",
+            "name": "Développé incliné haltères",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "écarter haltères à plat 3 × 12",
+            "name": "Écarté haltères plat",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "pompes trois séries au max",
+            "name": "Pompes",
+            "sets": 3,
+            "amrap": true
+          }
+        ]
+      }
+    ]
+  }
+}

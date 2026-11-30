@@ -1,0 +1,47 @@
+{
+  "id": "32-kettlebell-quete-lebel",
+  "category": "dictee-libre",
+  "description": "Kettlebell à la maison ; fautes « quête Lebel » pour kettlebell, « goblet » ; « par côté », « par bras ».",
+  "said": "kettlebell à la maison swing kettlebell quatre séries de vingt squat gobelet kettlebell quatre fois douze turkish get-up trois fois trois par côté rowing kettlebell trois fois douze par bras",
+  "text": "Quête Lebel à la maison Swing, quatre séries de 20 goblet squat à la quête Lebel 4 × 12, turkish get up 3 × 3 par côté, Rowing quête Lebel 3 × 12 par bras",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": null,
+        "exercises": [
+          {
+            "line": "Swing, quatre séries de 20",
+            "name": "Swing kettlebell",
+            "sets": 4,
+            "repMin": 20,
+            "repMax": 20
+          },
+          {
+            "line": "goblet squat à la quête Lebel 4 × 12",
+            "name": "Squat gobelet kettlebell",
+            "sets": 4,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "turkish get up 3 × 3",
+            "name": "Turkish get-up",
+            "sets": 3,
+            "repMin": 3,
+            "repMax": 3,
+            "uni": true
+          },
+          {
+            "line": "Rowing quête Lebel 3 × 12",
+            "name": "Rowing kettlebell",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12,
+            "uni": true
+          }
+        ]
+      }
+    ]
+  }
+}

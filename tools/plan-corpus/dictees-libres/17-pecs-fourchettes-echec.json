@@ -1,0 +1,45 @@
+{
+  "id": "17-pecs-fourchettes-echec",
+  "category": "dictee-libre",
+  "description": "Fourchettes « huit à douze », « dix à douze », « douze à quinze », « jusqu'à l'échec » ; faute « développer couché ».",
+  "said": "séance pectoraux développé couché barre quatre séries de huit à douze repos deux minutes développé incliné haltères trois séries de dix à douze écarté poulie vis-à-vis trois séries de douze à quinze pompes trois séries jusqu'à l'échec",
+  "text": "Séance pectoraux développer couché barre quatre séries de huit à 12 repos deux minutes développé incliné haltères trois séries de 10 à 12 écarté poulie vis-à-vis trois séries de 12 à 15 pompes trois séries jusqu'à l'échec",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "pectoraux",
+        "exercises": [
+          {
+            "line": "développer couché barre quatre séries de huit à 12",
+            "name": "Développé couché barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 12,
+            "rest": 120
+          },
+          {
+            "line": "développé incliné haltères trois séries de 10 à 12",
+            "name": "Développé incliné haltères",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 12
+          },
+          {
+            "line": "écarté poulie vis-à-vis trois séries de 12 à 15",
+            "name": "Écarté poulie vis-à-vis",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 15
+          },
+          {
+            "line": "pompes trois séries jusqu'à l'échec",
+            "name": "Pompes",
+            "sets": 3,
+            "amrap": true
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -192,11 +192,12 @@ def open_native(bench, theme, opts):
     return ctx, page
 
 
-def dictate_steps(page, n_confirm):
-    """Dicter (le pas à pas démarre tout de suite, sans feuille de choix), puis n_confirm fois « Suivant »."""
+def dictate_steps(page, n_confirm, mode='Pas à pas'):
+    """Dicter, choix « Pas à pas » (en tête) ou « Tout d'un coup », puis n_confirm fois « Suivant » (ou « Terminé »)."""
     page.click('[data-action="pimp-dictate"]')
+    page.wait_for_selector('.ios-dialog')
+    page.locator('.ios-dialog button', has_text=mode).first.click()
     page.wait_for_selector('#pimpDict')
-    R.check(page.locator('.ios-dialog').count() == 0, 'Dicter : aucune feuille « Pas à pas » / « Tout d\'un coup »')
     settle(page)
     for _ in range(n_confirm):
         page.click('.sheet-root:not(.sheet-root--out) .sheet__btn--confirm')
@@ -205,8 +206,8 @@ def dictate_steps(page, n_confirm):
 
 def t_photo_dictee(bench):
     """Avec les modules de l'iPhone : « Photo », « Scanner » et « Dicter » en haut ; scan de deux pages avec « Page N
-    sur M » ; photo bruitée comprise ; « Dicter » lance le pas à pas sans feuille de choix (réponse vide redemandée,
-    Annuler abandonne tout).
+    sur M » ; photo bruitée comprise ; « Dicter » propose « Pas à pas » (en tête) ou « Tout d'un coup » ; pas à pas :
+    réponse vide redemandée, Annuler abandonne tout.
     Sans module (navigateur) : seulement Coller et Choisir un fichier."""
     with bench.page('webkit', 'iPhone 13', 'dark') as page:
         seed(page, 'dark', None)
@@ -704,4 +705,78 @@ def t_aide_ia(bench):
         ctx.__exit__(None, None, None)
 
 
-run_main(R, [t_import_texte], once=[t_corriger_enregistrer, t_pdf, t_photo_dictee, t_photos_dix, t_limites_reglages, t_aide_ia, t_aide_ia_photo, t_aide_ia_photos])
+DICTEE_LIBRE = ("Alors séance push, développé couché quatre séries de huit repos deux minutes ensuite élévations latérales trois fois "
+                "quinze puis zorglub trois fois douze. Séance suivante jambes squat cinq fois cinq exercice suivant leg curl machine "
+                "trois séries de douze voilà c'est tout")
+
+
+def t_dictee_libre(bench):
+    """Dictée libre « Tout d'un coup » (docs/IMPORT_PROGRAMME.md) : feuille de choix, « Pas à pas » en tête et mis en
+    avant ; un seul bloc dicté (faux module) remis en séances et exercices sur l'écran Vérifier habituel ; « Modifier
+    le texte » montre une ligne par exercice ; le moteur hésite sur une ligne : l'aide de l'IA ne reçoit que cette
+    ligne (mode lignes, un seul envoi, après l'accord), jamais l'audio. Clair et sombre."""
+    for theme in ('dark', 'light'):
+        reader = {'dictation': {'onDevice': True, 'speech': 'authorized', 'microphone': 'authorized', 'partials': ['Alors séance push'],
+                                'final': '', 'finals': [DICTEE_LIBRE]}}
+        ctx, page = open_signed(bench, theme, reader=reader)
+        try:
+            page.wait_for_selector('[data-action="pimp-dictate"]')
+            settle(page)
+            page.click('[data-action="pimp-dictate"]')
+            page.wait_for_selector('.ios-dialog')
+            labels = [t.split('\n')[0].strip() for t in page.locator('.ios-dialog button').all_inner_texts()]
+            R.check(labels[:2] == ['Pas à pas', 'Tout d\'un coup'], f'{theme} choix : Pas à pas en tête, puis Tout d\'un coup {labels}')
+            first = page.locator('.ios-dialog button').first
+            R.check('preferred' in (first.get_attribute('class') or '') or first.evaluate("b => getComputedStyle(b).fontWeight >= 600"),
+                    f'{theme} Pas à pas mis en avant : {first.get_attribute("class")}')
+            check_layout(page, theme, 'choix de la dictée')
+            shot(page, LOT, f'dictee-choix-iPhone_13-{theme}')
+            page.locator('.ios-dialog button', has_text='Tout d\'un coup').click()
+            page.wait_for_selector('#pimpDict')
+            settle(page)
+            R.check(page.locator('.sheet-root:not(.sheet-root--out) .sheet__title').inner_text() == 'Dicte ton programme', f'{theme} libre : une seule feuille')
+            shot(page, LOT, f'dictee-libre-iPhone_13-{theme}')
+            page.click('.sheet-root:not(.sheet-root--out) .sheet__btn--confirm')
+            page.wait_for_selector('.pimp-row')
+            settle(page)
+            start = [c for c in page.evaluate('__pr.calls') if c[0] == 'dictation' and c[1] == 'start']
+            R.check(len(start) == 1 and len(start[0][2].get('contextualStrings') or []) > 50, f'{theme} libre : une seule écoute, vocabulaire de la bibliothèque')
+            heads = [t.strip() for t in page.locator('.pimp-sess > span').all_inner_texts()]
+            rows = page.locator('.pimp-row .cell__title').all_inner_texts()
+            subs = page.locator('.pimp-row .cell__sub.num').all_inner_texts()
+            R.check([h.lower() for h in heads] == ['séance push', 'séance jambes'], f'{theme} libre : deux séances {heads}')
+            R.check(rows[:2] == ['Développé couché barre', 'Élévations latérales'] and rows[-2:] == ['Squat barre', 'Leg curl machine'] and len(rows) == 5,
+                    f'{theme} libre : exercices compris {rows}')
+            R.check(subs[:2] == ['4 × 8 · repos 2:00', '3 × 15'], f'{theme} libre : nombres en lettres lus {subs}')
+            R.check(page.locator('.view:not(.view--out) .navbar', has_text='Vérifier').count() >= 1 or 'Vérifier' in page.locator('.view:not(.view--out)').inner_text(),
+                    f'{theme} libre : écran Vérifier habituel')
+            ai = page.locator('[data-action="pimp-ai"].btn--primary')
+            R.check(ai.count() == 1, f'{theme} libre : une ligne pas comprise, aide de l\'IA proposée')
+            check_layout(page, theme, 'vérifier après la dictée libre')
+            shot(page, LOT, f'dictee-libre-verifier-iPhone_13-{theme}')
+            ai.click()
+            page.wait_for_selector('.ios-dialog')
+            page.locator('.ios-dialog .ios-dialog__summary').click()
+            listed = page.locator('.ios-dialog__list li').all_inner_texts()
+            R.check(any('zorglub' in x.lower() for x in listed) and not any('Développé couché' in x for x in listed), f'{theme} libre : seule la ligne douteuse et son contexte {listed}')
+            R.check(page.evaluate('window.__aiCalls.length') == 0, f'{theme} libre : rien d\'envoyé avant l\'accord')
+            page.locator('.ios-dialog button', has_text='Envoyer').first.click()
+            page.wait_for_selector('.pimp-ai-done', timeout=8000)
+            settle(page)
+            calls = page.evaluate('window.__aiCalls')
+            R.check(len(calls) == 1 and calls[0]['mode'] == 'lines' and [t['text'] for t in calls[0]['targets']] == ['Zorglub 3 x 12'],
+                    f'{theme} libre : un seul envoi, mode lignes, la ligne douteuse seule {calls}')
+            sent = json.dumps(calls, ensure_ascii=False)
+            R.check('audio' not in sent and 'Alors' not in sent and 'voilà' not in sent, f'{theme} libre : ni audio ni dictée brute envoyés')
+            R.check(page.locator('.pimp-row', has_text='Zorglub').locator('.cell__title').inner_text() == 'Curl barre', f'{theme} libre : ligne relue par l\'IA')
+            shot(page, LOT, f'dictee-libre-ia-iPhone_13-{theme}')
+            page.click('[data-action="pimp-edit-text"]')
+            page.wait_for_selector('#pimpText')
+            value = page.input_value('#pimpText')
+            R.check(value.split('\n')[0].lower().startswith('séance push') and len(value.split('\n')) == 5, f'{theme} Modifier le texte : une ligne par exercice « {value[:120]} »')
+            R.check(not page.errors, f'{theme} dictée libre : aucune erreur JS {page.errors}')
+        finally:
+            ctx.__exit__(None, None, None)
+
+
+run_main(R, [t_import_texte], once=[t_corriger_enregistrer, t_pdf, t_photo_dictee, t_dictee_libre, t_photos_dix, t_limites_reglages, t_aide_ia, t_aide_ia_photo, t_aide_ia_photos])

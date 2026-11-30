@@ -1,0 +1,45 @@
+{
+  "id": "27-exercice-suivant-separateur",
+  "category": "dictee-libre",
+  "description": "Séparateur « exercice suivant » entre chaque exercice, ouverture « on commence par », sans en-tête ; faute « Rowing bar ».",
+  "said": "on commence par les tractions quatre séries de huit exercice suivant rowing barre quatre fois dix exercice suivant tirage vertical prise serrée trois fois douze exercice suivant curl biceps haltères trois fois douze",
+  "text": "On commence par les tractions quatre séries de huit exercice suivant Rowing bar 4 × 10 exercice suivant tirage vertical prise serrée 3 × 12 exercice suivant curl biceps haltères 3 × 12",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": null,
+        "exercises": [
+          {
+            "line": "les tractions quatre séries de huit",
+            "name": "Tractions pronation",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "Rowing bar 4 × 10",
+            "name": "Rowing barre",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "tirage vertical prise serrée 3 × 12",
+            "name": "Tirage vertical prise serrée",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "curl biceps haltères 3 × 12",
+            "name": "Curl biceps haltères",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          }
+        ]
+      }
+    ]
+  }
+}

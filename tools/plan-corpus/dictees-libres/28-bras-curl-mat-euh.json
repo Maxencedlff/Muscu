@@ -1,0 +1,52 @@
+{
+  "id": "28-bras-curl-mat-euh",
+  "category": "dictee-libre",
+  "description": "Hésitations « euh » au milieu des prescriptions (« trois séries de euh 10 »), faute « curl mat » pour curl marteau.",
+  "said": "séance biceps triceps euh curl biceps barre euh quatre séries de dix curl marteau trois fois douze euh barre au front trois séries de euh dix extension triceps poulie haute trois fois quinze kickback triceps trois fois douze",
+  "text": "Séance biceps triceps euh curl biceps barre euh quatre séries de 10 curl mat 3 × 12 euh barre au front trois séries de euh 10 extension triceps poulie haute 3 × 15 kickback triceps 3 × 12",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "biceps triceps",
+        "exercises": [
+          {
+            "line": "curl biceps barre euh quatre séries de 10",
+            "name": "Curl biceps barre",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "curl mat 3 × 12",
+            "name": "Curl marteau",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "barre au front trois séries",
+            "name": "Barre au front",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "extension triceps poulie haute 3 × 15",
+            "name": "Extension triceps poulie haute",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "kickback triceps 3 × 12",
+            "name": "Kickback triceps",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          }
+        ]
+      }
+    ]
+  }
+}

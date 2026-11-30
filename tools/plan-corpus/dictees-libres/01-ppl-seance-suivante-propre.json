@@ -1,0 +1,113 @@
+{
+  "id": "01-ppl-seance-suivante-propre",
+  "category": "dictee-libre",
+  "description": "Propre. PPL 3 séances séparées par « séance suivante », séparateurs « ensuite », « puis », « et pour finir », repos en minutes, nombres en lettres et en « × ».",
+  "said": "séance push développé couché barre quatre séries de huit repos deux minutes ensuite développé incliné haltères trois séries de dix puis élévations latérales quatre fois quinze et pour finir extension triceps poulie haute trois fois douze séance suivante pull tractions quatre séries de six rowing barre quatre fois huit face pull trois fois quinze curl marteau trois fois douze séance suivante jambes squat barre cinq fois cinq repos trois minutes presse à cuisses trois séries de douze leg curl machine trois fois douze mollets debout quatre fois quinze",
+  "text": "Séance push développé couché barre quatre séries de huit repos deux minutes ensuite développé incliné haltères trois séries de 10 puis élévations latérales 4 × 15 et pour finir extension triceps poulie haute 3 × 12 séance suivante pull tractions quatre séries de six Rowing barre 4 × 8 face pull 3 × 15 curl marteau 3 × 12 séance suivante jambes squat barre 5 × 5 repos trois minutes presse à cuisses trois séries de 12 leg curl machine 3 × 12 mollets debout 4 × 15",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "push",
+        "exercises": [
+          {
+            "line": "développé couché barre quatre séries de huit",
+            "name": "Développé couché barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8,
+            "rest": 120
+          },
+          {
+            "line": "développé incliné haltères trois séries de 10",
+            "name": "Développé incliné haltères",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "élévations latérales 4 × 15",
+            "name": "Élévations latérales",
+            "sets": 4,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "extension triceps poulie haute 3 × 12",
+            "name": "Extension triceps poulie haute",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          }
+        ]
+      },
+      {
+        "label": "pull",
+        "exercises": [
+          {
+            "line": "tractions quatre séries de six",
+            "name": "Tractions pronation",
+            "sets": 4,
+            "repMin": 6,
+            "repMax": 6
+          },
+          {
+            "line": "Rowing barre 4 × 8",
+            "name": "Rowing barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "face pull 3 × 15",
+            "name": "Face pull",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "curl marteau 3 × 12",
+            "name": "Curl marteau",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          }
+        ]
+      },
+      {
+        "label": "jambes",
+        "exercises": [
+          {
+            "line": "squat barre 5 × 5",
+            "name": "Squat barre",
+            "sets": 5,
+            "repMin": 5,
+            "repMax": 5,
+            "rest": 180
+          },
+          {
+            "line": "presse à cuisses trois séries de 12",
+            "name": "Presse à cuisses",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "leg curl machine 3 × 12",
+            "name": "Leg curl machine",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "mollets debout 4 × 15",
+            "name": "Mollets debout",
+            "sets": 4,
+            "repMin": 15,
+            "repMax": 15
+          }
+        ]
+      }
+    ]
+  }
+}

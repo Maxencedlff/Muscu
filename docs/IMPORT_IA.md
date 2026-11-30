@@ -219,6 +219,11 @@ Réglage recommandé : moteur d'abord ; si la source est une photo et que le mot
 Coût mesuré du réglage de production, variante (c) du 28/11 : **0,0009 à 0,0013 $ par import aidé**, 0,0015 à
 0,0016 $ pour une photo.
 
+- **dictée libre « Tout d'un coup »** (mode lines, aucun mode serveur nouveau) : une dictée sur trois du corpus écrit
+  appelle l'IA, pour 1,2 ligne ; question d'environ 250 tokens, consigne et bibliothèque d'environ 8 400 tokens
+  (cache), réponse médiane 560 tokens (réflexion comprise, mode lines mesuré le 27/11) : **0,0004 $ avec le cache
+  chaud, 0,0014 $ à froid** (écriture du cache), soit 0,0001 à 0,0005 $ par dictée en moyenne.
+
 Avec le plafond de 15 € par mois, cela fait plusieurs milliers d'imports aidés ; le quota de 20 par jour et par
 compte empêche un seul compte de le vider.
 

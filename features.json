@@ -324,6 +324,13 @@
    "desc": "Importer un programme : photo, scan d'une feuille (Apple Vision) et dictée hors ligne pas à pas, sans feuille de choix (modules natifs)"
   },
   {
+   "id": "programme.import-dictee-libre",
+   "actions": [
+    "pimp-dictate"
+   ],
+   "desc": "Importer un programme : dictée libre « Tout d'un coup » (feuille de choix, « Pas à pas » en tête), le bloc dicté remis en séances et exercices sur l'appareil (js/data/plan-dictation.js) puis l'écran Vérifier habituel ; aide de l'IA sur les seules lignes douteuses, comme pour un texte"
+  },
+  {
    "id": "programme.import-aide-ia",
    "actions": [
     "pimp-ai",

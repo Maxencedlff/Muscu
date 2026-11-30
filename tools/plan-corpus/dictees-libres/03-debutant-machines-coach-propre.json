@@ -1,0 +1,52 @@
+{
+  "id": "03-debutant-machines-coach-propre",
+  "category": "dictee-libre",
+  "description": "Propre. Débutant sur machines, une séance sans en-tête, phrases de coach (« alors on commence par », « voilà c'est tout ») qui ne sont pas des exercices, articles devant les noms.",
+  "said": "alors on commence par la presse à cuisses trois séries de douze ensuite le développé couché machine trois séries de douze après le tirage vertical prise large trois séries de douze puis le rowing machine trois fois douze et pour finir le crunch machine trois fois quinze voilà c'est tout",
+  "text": "Alors on commence par la presse à cuisses trois séries de 12 ensuite le développé couché machine trois séries de 12 après le tirage vertical prise large trois séries de 12 puis le rowing machine 3 × 12 et pour finir le crunch machine 3 × 15 voilà c'est tout",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": null,
+        "exercises": [
+          {
+            "line": "la presse à cuisses trois séries de 12",
+            "name": "Presse à cuisses",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "le développé couché machine trois séries de 12",
+            "name": "Développé couché machine",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "le tirage vertical prise large trois séries de 12",
+            "name": "Tirage vertical prise large",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "le rowing machine 3 × 12",
+            "name": "Rowing machine",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "le crunch machine 3 × 15",
+            "name": "Crunch machine",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "id": "47-difficile-dos-biceps-polo-vert",
+  "category": "dictee-libre",
+  "description": "Difficile : « d'eau bisexuel » pour dos biceps, « prix série » pour prise serrée, « quatre fois le 10 », « Wink, bar » pour rowing barre, « polo vert » pour pull-over, « cure » pour curl.",
+  "said": "séance dos biceps tirage vertical prise serrée quatre fois dix rowing barre quatre fois huit pull-over à la poulie trois fois douze curl marteau trois fois douze curl incliné trois fois dix",
+  "text": "Séance d'eau bisexuel tirage vertical prix série quatre fois le 10 Wink, bar 4 × 8 le polo vert à la poulie 3 × 12 cure la marteau 3 × 12 cure l'incliné 3 × 10",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "dos biceps",
+        "exercises": [
+          {
+            "line": "tirage vertical prix série quatre fois le 10",
+            "name": "Tirage vertical prise serrée",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "Wink, bar 4 × 8",
+            "name": "Rowing barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "le polo vert à la poulie 3 × 12",
+            "name": "Pull-over poulie",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "cure la marteau 3 × 12",
+            "name": "Curl marteau",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "cure l'incliné 3 × 10",
+            "name": "Curl incliné",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          }
+        ]
+      }
+    ]
+  }
+}

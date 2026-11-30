@@ -1,0 +1,43 @@
+{
+  "id": "33-push-corrections-multiples",
+  "category": "dictee-libre",
+  "description": "Trois corrections parlées dans la même séance (« douze non dix », « trois séries attends non plutôt quatre séries de dix », « 3 × 15 non 20 ») ; « dips au max » sans séries ; faute « développer couché ».",
+  "said": "séance push développé couché barre quatre séries de douze non dix développé incliné haltères trois séries attends non plutôt quatre séries de dix élévations latérales trois fois quinze non vingt dips au max",
+  "text": "Séance push développer couché barre quatre séries de 12 non 10, développé incliné haltères trois séries attends non plutôt quatre séries de 10, élévations latérales 3 × 15 non 20, dips au max",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "push",
+        "exercises": [
+          {
+            "line": "développer couché barre quatre séries de 12 non 10",
+            "name": "Développé couché barre",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "développé incliné haltères trois séries",
+            "name": "Développé incliné haltères",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "élévations latérales 3 × 15 non 20",
+            "name": "Élévations latérales",
+            "sets": 3,
+            "repMin": 20,
+            "repMax": 20
+          },
+          {
+            "line": "dips au max",
+            "name": "Dips",
+            "amrap": true
+          }
+        ]
+      }
+    ]
+  }
+}

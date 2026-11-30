@@ -1,0 +1,121 @@
+{
+  "id": "26-cinq-seances-jour-1-a-5",
+  "category": "dictee-libre",
+  "description": "Cinq séances « jour 1 » à « jour 5 » (PPL + haut/bas), 2 à 3 exercices ; fautes « Squatte », virgule au milieu (« soulevé de terre, 3 × 5 »).",
+  "said": "jour un push développé couché barre quatre fois six développé militaire haltères trois fois dix jour deux pull soulevé de terre trois fois cinq tractions trois fois huit jour trois jambes squat barre quatre fois six leg curl machine trois fois dix jour quatre haut du corps développé incliné barre quatre fois huit rowing barre quatre fois huit élévations latérales trois fois quinze jour cinq bas du corps presse à cuisses quatre fois dix soulevé de terre roumain trois fois dix mollets debout quatre fois quinze",
+  "text": "Jour 1 push développé couché barre 4 × 6 développé militaire haltères 3 × 10 jour 2 pull soulevé de terre, 3 × 5 tractions 3 × 8 jour 3 jambes Squatte barre 4 × 6 leg curl machine 3 × 10 jour 4 haut du corps développé incliné barre 4 × 8 rowing barre 4 × 8 élévations latérales 3 × 15 jour 5 bas du corps presse à cuisses 4 × 10 soulevé de terre roumain 3 × 10 mollets debout 4 × 15",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "jour 1 push",
+        "exercises": [
+          {
+            "line": "développé couché barre 4 × 6",
+            "name": "Développé couché barre",
+            "sets": 4,
+            "repMin": 6,
+            "repMax": 6
+          },
+          {
+            "line": "développé militaire haltères 3 × 10",
+            "name": "Développé militaire haltères",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          }
+        ]
+      },
+      {
+        "label": "jour 2 pull",
+        "exercises": [
+          {
+            "line": "soulevé de terre, 3 × 5",
+            "name": "Soulevé de terre",
+            "sets": 3,
+            "repMin": 5,
+            "repMax": 5
+          },
+          {
+            "line": "tractions 3 × 8",
+            "name": "Tractions pronation",
+            "sets": 3,
+            "repMin": 8,
+            "repMax": 8
+          }
+        ]
+      },
+      {
+        "label": "jour 3 jambes",
+        "exercises": [
+          {
+            "line": "Squatte barre 4 × 6",
+            "name": "Squat barre",
+            "sets": 4,
+            "repMin": 6,
+            "repMax": 6
+          },
+          {
+            "line": "leg curl machine 3 × 10",
+            "name": "Leg curl machine",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          }
+        ]
+      },
+      {
+        "label": "jour 4 haut du corps",
+        "exercises": [
+          {
+            "line": "développé incliné barre 4 × 8",
+            "name": "Développé incliné barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "rowing barre 4 × 8",
+            "name": "Rowing barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "élévations latérales 3 × 15",
+            "name": "Élévations latérales",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          }
+        ]
+      },
+      {
+        "label": "jour 5 bas du corps",
+        "exercises": [
+          {
+            "line": "presse à cuisses 4 × 10",
+            "name": "Presse à cuisses",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "soulevé de terre roumain 3 × 10",
+            "name": "Soulevé de terre roumain",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "mollets debout 4 × 15",
+            "name": "Mollets debout",
+            "sets": 4,
+            "repMin": 15,
+            "repMax": 15
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "id": "18-dos-dix-douze-colles",
+  "category": "dictee-libre",
+  "description": "Fourchettes dites sans « à » (« dix douze », « huit dix ») rendues « 10 12 », « 8 10 » ; faute « Rowing bar T ».",
+  "said": "séance dos tirage vertical prise large trois séries dix douze rowing barre T trois séries huit dix tirage horizontal câble trois séries dix douze curl pupitre trois séries douze quinze",
+  "text": "Séance dos tirage vertical prise large trois séries 10 12 Rowing bar T trois séries 8 10 tirage horizontal câble trois séries 10 12 curl pupitre trois séries 12 15",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "dos",
+        "exercises": [
+          {
+            "line": "tirage vertical prise large trois séries 10 12",
+            "name": "Tirage vertical prise large",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 12
+          },
+          {
+            "line": "Rowing bar T trois séries 8 10",
+            "name": "Rowing barre T",
+            "sets": 3,
+            "repMin": 8,
+            "repMax": 10
+          },
+          {
+            "line": "tirage horizontal câble trois séries 10 12",
+            "name": "Tirage horizontal câble",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 12
+          },
+          {
+            "line": "curl pupitre trois séries 12 15",
+            "name": "Curl pupitre",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 15
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "id": "36-epaules-drop-sept",
+  "category": "dictee-libre",
+  "description": "Drop set dit (« avec un drop set sur la dernière ») rendu « avec un drop, 7 sur la dernière » ; « oiseau à la poulie ».",
+  "said": "séance épaules élévations latérales quatre séries de douze avec un drop set sur la dernière développé militaire haltères quatre fois dix oiseau à la poulie trois fois quinze rowing menton trois fois douze",
+  "text": "Séance épaules élévations latérales quatre séries de 12 avec un drop, 7 sur la dernière développé militaire haltères 4 × 10 oiseau à la poulie 3 × 15 rowing menton 3 × 12",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "épaules",
+        "exercises": [
+          {
+            "line": "élévations latérales quatre séries de 12",
+            "name": "Élévations latérales",
+            "sets": 4,
+            "repMin": 12,
+            "repMax": 12,
+            "tech": "drop",
+            "techWhere": "last"
+          },
+          {
+            "line": "développé militaire haltères 4 × 10",
+            "name": "Développé militaire haltères",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "oiseau à la poulie 3 × 15",
+            "name": "Oiseau poulie vis-à-vis",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "rowing menton 3 × 12",
+            "name": "Rowing menton",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          }
+        ]
+      }
+    ]
+  }
+}
