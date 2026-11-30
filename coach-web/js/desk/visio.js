@@ -1,0 +1,163 @@
+// ═══════════════════════════════════════════════════════════
+//  Visio sur ordinateur (docs/VISIO.md) : bouton « Appel vidéo » de la fiche d'un élève, appel qui sonne quand un
+//  élève appelle, écran d'appel commun avec l'app (js/ui/visio-view.js). Logique de l'app reprise telle quelle :
+//  js/data/visio.js (serveur, règles) et js/data/visio-rtc.js (WebRTC, canal Realtime), avec deskRpc et le client du
+//  site. Jamais dans l'app embarquée (iPad) : l'app a sa propre visio, et le cadre isolé n'a ni caméra ni micro.
+// ═══════════════════════════════════════════════════════════
+'use strict';
+
+const deskVisioOpts = { rpc: (fn, args) => deskRpc(fn, args) };
+const deskVs = { live: null, ring: null, ringOff: null, ringUser: null, timer: null };
+
+const deskVisioOn = () => !!desk.user && !deskHosted() && visio.available !== false && typeof RTCPeerConnection === 'function';
+const deskVisioName = uid => view.dash?.rows?.find(r => r.id === uid)?.name || 'ton élève';
+
+// Bouton de l'en-tête de la fiche (à côté d'« Écrire »)
+function deskVisioBtnHtml(r) {
+  if (!deskVisioOn() || !r) return '';
+  return `<button type="button" class="btn" data-vs="call" data-id="${esc(r.id)}">${deskIcon('video', 'sm')}Appel vidéo</button>`;
+}
+
+async function deskVisioIce(callId) {
+  const { data, error } = await deskClient().functions.invoke('visio-turn', { body: { call_id: callId } });
+  if (error) { const e = new Error('visio-turn'); e.kind = error.context?.status === 404 ? 'not_found' : 'server'; throw e; }
+  return data;
+}
+function deskVisioLayer() {
+  const el = document.createElement('div');
+  document.body.appendChild(el);
+  document.getElementById('app').inert = true;
+  return el;
+}
+function deskVisioUnlayer() { if (!deskVs.live && !deskVs.ring) document.getElementById('app').inert = false; }
+
+function deskVisioOpen(row, { instant }) {
+  if (deskVs.live) return;
+  const name = deskVisioName(row.with);
+  const live = deskVs.live = { id: row.id, other: row.with, name, el: deskVisioLayer(), call: null, view: null };
+  live.view = visioViewMount(live.el, { name, canFlip: false, canBlock: true,
+    onHangup: () => live.call.hangup(), onReport: () => deskVisioReport(), onBlock: () => deskVisioBlock() });
+  live.call = visioCallOpen({ callId: row.id, asCoach: true, instant, transport: visioRealtimeTransport(deskClient()), fetchIce: deskVisioIce,
+    onChange: st => { live.view.update(st); if (st.phase === 'ended') deskVisioClosing(live, st); } });
+  live.view.attach(live.call);
+  live.view.update(live.call.state());
+}
+function deskVisioClosing(live, st) {
+  if (live.closing) return;
+  live.closing = true;
+  if (st.reason !== 'remote' && st.reason !== 'gone') visioHangup(live.id, deskVisioOpts);
+  if (st.reason === 'no-answer' || (st.reason === 'hangup' && !st.startedAt)) visioRingSend(deskClient(), live.other, { t: 'cancel', call: live.id });
+  if (st.reason === 'denied') deskToast('Autorise la caméra et le micro pour coach.mdlf.app (icône à gauche de l\'adresse), puis rappelle.');
+  setTimeout(() => {
+    live.view.destroy();
+    if (deskVs.live === live) deskVs.live = null;
+    deskVisioUnlayer();
+    visioRefresh(deskVisioOpts);
+  }, 1500);
+}
+
+async function deskVisioCall(id) {
+  if (deskVs.live) return;
+  const r = await visioStart(id, deskVisioOpts);
+  if (!r.ok || !r.call) { if (r.kind === 'signed_out') return deskEndSession(); deskToast(visioErrorText(r.kind)); return; }
+  visioRingSend(deskClient(), r.call.with, { t: 'ring', call: r.call.id });
+  deskVisioOpen(r.call, { instant: true });
+}
+
+// Signaler depuis l'appel : même signalement que la messagerie (les 50 derniers messages sont joints)
+async function deskVisioReport() {
+  const live = deskVs.live;
+  if (!live) return;
+  const reason = await deskChoose({ title: `Signaler ${live.name}`,
+    text: `Pourquoi ? ${live.name} ne saura pas que c'est toi. Les 50 derniers messages sont joints pour l'équipe de modération. La vidéo n'est jamais enregistrée.`,
+    options: REPORT_REASONS.map(x => [x.reason, x.label]), ok: 'Signaler', danger: true });
+  if (!reason) return;
+  const r = await chatReport(live.other, reason, { ...deskVisioOpts, reportAlert: deskReportAlert });
+  live.view.note(r.ok ? 'Signalement envoyé. Il sera traité sous 24 heures.' : r.kind === 'report_rate' ? 'Déjà 10 signalements en 24 heures : réessaie demain.' : coachErrorText(r.kind));
+}
+// Bloquer depuis l'appel : raccroche, puis bloque (le blocage coupe le suivi, docs/COACH_WEB.md « Blocage »)
+async function deskVisioBlock() {
+  const live = deskVs.live;
+  if (!live) return;
+  const ok = await deskConfirm({ title: `Bloquer ${live.name} ?`,
+    text: `L'appel s'arrête. Bloquer coupe le suivi : vos messages, programmes, bilans et partages sont retirés, et ${live.name} ne pourra plus t'appeler. Personne n'est averti.`,
+    ok: 'Bloquer', danger: true });
+  if (!ok) return;
+  await live.call.hangup();
+  const r = await deskRpc('block_user', { target: live.other });
+  deskToast(r.ok ? `${live.name} est bloqué.` : coachErrorText(r.kind));
+  if (r.ok) deskRefresh({ force: true });
+}
+
+// ── Appel qui sonne (un élève m'appelle) ────────────────────
+
+function deskVisioRingShow(row) {
+  if (deskVs.live || deskVs.ring?.id === row.id) return;
+  deskVisioRingHide();
+  const ring = deskVs.ring = { id: row.id, el: deskVisioLayer(), view: null, timer: null };
+  ring.view = visioRingMount(ring.el, { name: deskVisioName(row.with),
+    onAccept: () => deskVisioAnswer(row, true), onDecline: () => deskVisioAnswer(row, false) });
+  ring.timer = setTimeout(() => { if (deskVs.ring === ring) deskVisioRingHide(); }, Math.max(1000, VISIO_RING_MS - (Date.now() - row.createdAt)));
+  deskAnnounce(`${deskVisioName(row.with)} t'appelle en vidéo`);
+}
+function deskVisioRingHide() {
+  const ring = deskVs.ring;
+  if (!ring) return;
+  clearTimeout(ring.timer);
+  ring.view.destroy();
+  deskVs.ring = null;
+  deskVisioUnlayer();
+}
+async function deskVisioAnswer(row, accept) {
+  const r = await visioAnswer(row.id, accept, deskVisioOpts);
+  deskVisioRingHide();
+  if (!r.ok) { deskToast(r.kind === 'not_found' ? 'L\'appel est terminé.' : visioErrorText(r.kind)); return; }
+  visioRingSend(deskClient(), row.with, { t: accept ? 'answered' : 'declined', call: row.id });
+  if (accept) deskVisioOpen(r.call || row, { instant: false });
+}
+function deskVisioCheck() {
+  const row = deskVisioOn() ? visioIncoming(visio.calls) : null;
+  if (row) deskVisioRingShow(row);
+  else if (deskVs.ring && !visio.calls.some(c => c.id === deskVs.ring.id && c.state === 'ringing')) deskVisioRingHide();
+}
+async function deskVisioOnRing(msg) {
+  if (msg.t === 'declined' && deskVs.live?.id === msg.call) { deskVs.live.call.end('declined'); return; }
+  if (msg.t === 'cancel' && deskVs.ring?.id === msg.call) deskVisioRingHide();
+  await visioRefresh(deskVisioOpts);
+}
+// Écoute de mon canal « ça sonne » tant que je suis connecté et l'onglet visible ; liste relue toutes les 30 s (un
+// appel manqué par une coupure du canal sonne quand même)
+function deskVisioSync() {
+  const uid = deskVisioOn() && document.visibilityState === 'visible' ? desk.user.id : null;
+  if (uid !== deskVs.ringUser) {
+    deskVs.ringOff?.();
+    deskVs.ringOff = uid ? visioRingListen(deskClient(), uid, deskVisioOnRing) : null;
+    deskVs.ringUser = uid;
+    if (uid) visioRefresh(deskVisioOpts);
+  }
+}
+// Minuterie lancée au premier état du coach lu (après la connexion), jamais au chargement du script
+function deskVisioTimer() {
+  if (deskVs.timer) return;
+  deskVs.timer = setInterval(() => {
+    deskVisioSync();
+    if (deskVs.ringUser && !deskVs.live) visioRefresh({ ...deskVisioOpts, minAge: 29_000 });
+  }, 5000);
+}
+document.addEventListener('visibilitychange', () => {
+  deskVisioSync();
+  const live = deskVs.live;
+  if (live && !live.closing) { if (document.visibilityState === 'hidden') live.call.suspend(); else live.call.resume(); }
+});
+// Liste relue : appel qui sonne, et bouton de la fiche montré ou caché selon que le serveur a la visio
+let deskVsAvail = null;
+onCoachChange(() => {
+  if (desk.user) { deskVisioTimer(); deskVisioSync(); }
+  deskVisioCheck();
+  if (visio.available !== deskVsAvail) { deskVsAvail = visio.available; if (desk.user) deskRender(); }
+});
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-vs="call"]');
+  if (el) deskVisioCall(el.dataset.id);
+});

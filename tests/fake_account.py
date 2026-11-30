@@ -1502,9 +1502,15 @@ FAKE_ACCOUNT = r"""
             return sb.session ? { data: stravaStatus(), error: null } : { data: null, error: { code: '42501', message: 'permission denied' } };
           }
           if (ppRpc[fn]) return callPphoto(fn, args); if (socialRpc[fn]) return callSocial(fn, args); if (coachRpc[fn] || photoRpc[fn] || sb.extraRpc?.[fn]) return callCoach(fn, args); if (referralRpc[fn]) return callReferral(fn, args); if (nlRpc[fn]) return callNewsletter(fn, args); if (pushRpc[fn]) return callPush(fn, args); log('rpc', fn, args?.name); return { data: !sb.taken.includes(args.name) && !Object.values(sb.profiles).some(p => p.username === args.name), error: null }; },
+        // Realtime (visio, tests/fake_visio.py) : canaux posés par sb.channelImpl, sinon un canal qui ne s'ouvre jamais
+        channel: (topic, o) => (sb.channelImpl ? sb.channelImpl(topic, o) : { on() { return this; }, subscribe() { return this; }, send: async () => 'error', httpSend: async () => { throw new Error('realtime'); } }),
+        removeChannel: ch => { try { ch?._close?.(); } catch { /* déjà fermé */ } return Promise.resolve('ok'); },
+        realtime: { setAuth: async () => {} },
         functions: { invoke: async (fn, { body } = {}) => {
           log('invoke', fn, JSON.stringify(body || {}));
           const fail = (status, b) => ({ data: null, error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', context: { status, json: async () => b } } });
+          // Fonctions posées par un script chargé après celui-ci (visio-turn : tests/fake_visio.py)
+          if (sb.extraInvoke?.[fn]) return sb.extraInvoke[fn](body || {}, fail);
           // plan-import-ai (import aidé par l'IA, docs/IMPORT_IA.md) : fausse fonction posée par le test (window.__fakePlanAi),
           // jamais d'appel à Anthropic ; sans elle : 404 (fonction pas déployée)
           if (fn === 'plan-import-ai') {

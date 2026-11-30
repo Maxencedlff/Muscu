@@ -58,7 +58,7 @@ export default function ({ test, assert, ROOT }) {
     const vj = JSON.parse(fs.readFileSync(path.join(ROOT, 'coach-web/vercel.json'), 'utf8'));
     const hcsp = vj.headers[0].headers.find(h => h.key === 'Content-Security-Policy').value;
     assert.equal(hcsp, /content="(default-src[^"]+)"/.exec(html)[1] + "; frame-ancestors 'none'", 'même CSP dans la page et dans les en-têtes');
-    assert.match(html, /connect-src 'self' https:\/\/yopptmdjtnezmccdvaxf\.supabase\.co https:\/\/world\.openfoodfacts\.org;/, 'plus Open Food Facts, pour un code-barres saisi (plans diète)');
+    assert.match(html, /connect-src 'self' https:\/\/yopptmdjtnezmccdvaxf\.supabase\.co wss:\/\/yopptmdjtnezmccdvaxf\.supabase\.co https:\/\/world\.openfoodfacts\.org;/, 'plus Realtime (visio, docs/VISIO.md ; la CSP ne régit pas STUN ni TURN) et Open Food Facts pour un code-barres saisi (plans diète)');
   });
 
   test('coach web : session et vérificateur PKCE dans localStorage par défaut (case cochée), dans l\'onglet seulement une fois décochée', () => {

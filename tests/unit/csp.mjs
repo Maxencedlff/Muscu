@@ -55,7 +55,11 @@ export default function ({ test, assert, ROOT }) {
       ...[...read('js/app/live-update.js').match(/OTA_ORIGINS = Object\.freeze\(\[([^\]]+)\]\)/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]),
       read('js/data/food-scan.js').match(/`(https:\/\/world\.openfoodfacts\.org)[^`]*`/)[1],
     ].map(origin);
-    assert.deepEqual([...p['connect-src']].sort(), ["'self'", ...used].sort());
+    // Visio (docs/VISIO.md) : le canal Realtime de Supabase (wss). STUN et TURN n'y sont pas : la CSP ne régit pas les
+    // connexions ICE de WebRTC, et Chrome refuse « stun: » ou « turn: » dans connect-src (source invalide, journalisée)
+    const visio = ['wss://' + new URL(used[0]).host];
+    assert.doesNotMatch(p['connect-src'].join(' '), /stun:|turns?:/);
+    assert.deepEqual([...p['connect-src']].sort(), ["'self'", ...used, ...visio].sort());
     // Photos de bilan (URL signées) et vidéos d'exercices : stockage Supabase seulement
     const sb = used[0];
     assert.deepEqual(p['img-src'], ["'self'", 'data:', 'blob:', sb]);

@@ -475,6 +475,7 @@ function renderCoachMine() {
         </div>
         ${chatIntroHtml()}
         ${chatCellHtml(CHAT_COACH)}
+        ${visioCellHtml(CHAT_COACH)}
         ${studentPlanHtml()}
         ${typeof checkinMineCellHtml === 'function' ? checkinMineCellHtml() : ''}
         ${cphMineCellHtml()}
@@ -984,6 +985,7 @@ function renderCoachStudent(uid) {
         ${coachWeekSummaryHtml(uid)}
         ${coachExProgressCellHtml(uid)}
         ${chatCellHtml(uid)}
+        ${visioCellHtml(uid)}
         ${coachPlanGroupHtml(uid)}
         <div class="group">
           <button class="cell cell--action" data-action="coach-send" data-uid="${esc(uid)}">${icon('paperplane', 20)}<span>Envoyer un programme</span></button>

@@ -342,6 +342,13 @@
    "screens": [
     "plan-aliases"
    ]
+  },
+  {
+   "id": "coach.visio-appel",
+   "actions": [
+    "visio-call"
+   ],
+   "desc": "Visio coach ↔ élève : « Appel vidéo » dans Mon coach et la fiche d'un élève, appel qui sonne (Refuser, Répondre), écran d'appel (micro, caméra, retourner, raccrocher, Signaler, Bloquer), WebRTC chiffré de bout en bout, relais TURN de Cloudflare (fonction serveur visio-turn), signalisation Supabase Realtime. Demande une build (caméra et micro de la vue web, Info.plist, mode de fond audio)"
   }
  ]
 }

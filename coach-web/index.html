@@ -4,15 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- MDLF Coach sur ordinateur (docs/COACH_WEB.md). CSP : scripts et styles du site seulement (plus le script de Sign in with Apple JS, sur l'écran de connexion seulement ; Google passe par une redirection, sans script), aucun script en ligne, images déchiffrées en blob:,
-       connexions vers le projet Supabase, et vers Open Food Facts pour un code-barres saisi (plans diète). Les en-têtes du déploiement (coach-web/vercel.json) ajoutent
+       connexions vers le projet Supabase (API, et Realtime pour la visio, docs/VISIO.md ; la CSP ne régit pas STUN ni TURN de WebRTC), et vers Open Food Facts pour un code-barres saisi (plans diète). Les en-têtes du déploiement (coach-web/vercel.json) ajoutent
        frame-ancestors 'none', HSTS, Referrer-Policy et Permissions-Policy. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://appleid.cdn-apple.com; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://yopptmdjtnezmccdvaxf.supabase.co https://world.openfoodfacts.org; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://appleid.cdn-apple.com; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://yopptmdjtnezmccdvaxf.supabase.co wss://yopptmdjtnezmccdvaxf.supabase.co https://world.openfoodfacts.org; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="light dark">
   <meta name="robots" content="noindex">
   <meta name="mdlf-foods" content="../data/foods.json">
   <title>MDLF Coach</title>
   <link rel="stylesheet" href="css/desk.css">
+  <link rel="stylesheet" href="../css/visio.css">
 </head>
 <body>
   <div id="app"></div>
@@ -58,6 +59,8 @@
   <script src="../js/data/coach-form.js"></script>
   <script src="../js/data/coach-share.js"></script>
   <script src="../js/data/coach-chat.js"></script>
+  <script src="../js/data/visio.js"></script>
+  <script src="../js/data/visio-rtc.js"></script>
   <script src="../js/data/coach-diet.js"></script>
   <script src="../js/data/diet-share.js"></script>
   <script src="../js/data/checkins.js"></script>
@@ -74,6 +77,7 @@
   <script src="../js/data/session-review.js"></script>
   <script src="../js/data/food-swap.js"></script>
   <script src="../js/data/food-scan.js"></script>
+  <script src="../js/ui/visio-view.js"></script>
   <!-- Appli web du coach -->
   <script src="js/desk/model.js"></script>
   <script src="js/desk/checkins-model.js"></script>
@@ -99,6 +103,7 @@
   <script src="js/desk/diet-editor.js"></script>
   <script src="js/desk/diet-lib.js"></script>
   <script src="js/desk/diet-pick.js"></script>
+  <script src="js/desk/visio.js"></script>
   <script src="js/desk/main.js"></script>
 </body>
 </html>

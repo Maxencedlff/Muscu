@@ -62,3 +62,8 @@ verify_jwt = false
 # Import d'un programme aidé par l'IA (docs/IMPORT_IA.md) : même choix que delete-account, jeton vérifié dans le code
 # (caller, _shared/auth-guard.js), 401 sinon ; secret ANTHROPIC_API_KEY, jamais dans le dépôt
 verify_jwt = false
+
+[functions.visio-turn]
+# Identifiants TURN de la visio (docs/VISIO.md) : même choix que delete-account, jeton vérifié dans le code (caller,
+# _shared/auth-guard.js), 401 sinon ; secrets CLOUDFLARE_TURN_KEY_ID et CLOUDFLARE_TURN_API_TOKEN, jamais dans le dépôt
+verify_jwt = false

@@ -19,6 +19,7 @@ export const ENV_KEYS = [
   'RESEND_API_KEY', 'APPLE_PRIVATE_KEY', 'APPLE_KEY_ID', 'APPLE_TEAM_ID', 'APPLE_CLIENT_ID',
   'APPLE_IAP_KEY_ID', 'APPLE_IAP_PRIVATE_KEY', 'APPLE_ISSUER_ID',
   'STRAVA_CLIENT_ID', 'STRAVA_CLIENT_SECRET', 'STRAVA_TOKEN_KEY', 'STRAVA_RETURN_URL', 'ANTHROPIC_API_KEY',
+  'CLOUDFLARE_TURN_KEY_ID', 'CLOUDFLARE_TURN_API_TOKEN', 'VISIO_RELAY_ONLY',
   // Lues par le SDK d'Anthropic (plan-import-ai) : effacées, pour que les réglages par défaut s'appliquent
   'ANTHROPIC_BASE_URL', 'ANTHROPIC_LOG', 'ANTHROPIC_CUSTOM_HEADERS', 'ANTHROPIC_WEBHOOK_SIGNING_KEY', 'ANTHROPIC_OPEN_TELEMETRY', 'ANTHROPIC_OPEN_TELEMETRY_PROPAGATION', 'ANTHROPIC_OPEN_TELEMETRY_TRACES_CONTENT_MODE', 'ANTHROPIC_OPEN_TELEMETRY_TRACES_MAX_CONTENT_BYTES',
 ];
@@ -61,7 +62,13 @@ export function installFakeNetwork({ users = {}, routes = {} }: { users?: Record
       auth: req.headers.get('Authorization'), body: req.body ? await req.text() : '',
     };
     calls.push(call);
-    if (url.origin !== FAKE_URL) throw new TypeError(`réseau interdit en test : ${url.origin}`);
+    // Autre serveur que le faux Supabase : seulement une adresse complète déclarée par le test (« POST https://… »,
+    // Cloudflare pour visio-turn), sinon refusé comme avant
+    if (url.origin !== FAKE_URL) {
+      const other = routes[`${call.method} ${req.url}`];
+      if (other) return await other(call);
+      throw new TypeError(`réseau interdit en test : ${url.origin}`);
+    }
     if (call.method === 'GET' && call.path === '/auth/v1/user') {
       const jwt = (call.auth ?? '').replace(/^Bearer /, '');
       const user = users[jwt];

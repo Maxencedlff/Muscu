@@ -4,10 +4,11 @@
   <meta charset="UTF-8">
   <!-- Content-Security-Policy (audit du 12/11, m1) : défense en profondeur contre une injection. Seuls les
        scripts du dépôt et le script en ligne ci-dessous (empreinte sha256, vérifiée par tests/unit/csp.mjs) s'exécutent ;
-       réseau limité à Supabase, au manifeste OTA et à Open Food Facts. Strava et les pages juridiques s'ouvrent
+       réseau limité à Supabase (API, et Realtime pour la visio : docs/VISIO.md ; la CSP ne régit pas STUN ni TURN de
+       WebRTC), au manifeste OTA et à Open Food Facts. Strava et les pages juridiques s'ouvrent
        dans le navigateur, pas dans la page. Styles en ligne permis (attributs style="", variables CSS). Cadres : les
        fichiers de l'app seulement (mode coach grand écran, coach/index.html embarqué, docs/COACH_IPAD.md). -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-X4D9tcQJN+wcAZ4ayB8tYO65w0mZHuEL3uQmpECu1og='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://yopptmdjtnezmccdvaxf.supabase.co; media-src 'self' https://yopptmdjtnezmccdvaxf.supabase.co; font-src 'self'; connect-src 'self' https://yopptmdjtnezmccdvaxf.supabase.co https://ota.mdlf.app https://mdlf-ota.vercel.app https://world.openfoodfacts.org; manifest-src 'self'; worker-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-X4D9tcQJN+wcAZ4ayB8tYO65w0mZHuEL3uQmpECu1og='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://yopptmdjtnezmccdvaxf.supabase.co; media-src 'self' https://yopptmdjtnezmccdvaxf.supabase.co; font-src 'self'; connect-src 'self' https://yopptmdjtnezmccdvaxf.supabase.co wss://yopptmdjtnezmccdvaxf.supabase.co https://ota.mdlf.app https://mdlf-ota.vercel.app https://world.openfoodfacts.org; manifest-src 'self'; worker-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -38,6 +39,7 @@
   <link rel="stylesheet" href="css/account.css">
   <link rel="stylesheet" href="css/social.css">
   <link rel="stylesheet" href="css/coach.css">
+  <link rel="stylesheet" href="css/visio.css">
   <link rel="stylesheet" href="css/coach-plan.css">
   <link rel="stylesheet" href="css/checkin.css">
   <link rel="stylesheet" href="css/paywall.css">
@@ -118,6 +120,7 @@
       <symbol id="i-note" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 3.5h-8A1.5 1.5 0 0 0 5 5v14a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V8Z"/><path d="M14.5 3.5V8H19M8.5 12.5h7M8.5 16h4.5"/></symbol>
       <symbol id="i-note.fill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 3.5h-8A1.5 1.5 0 0 0 5 5v14a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V8Z" fill="currentColor" fill-opacity=".28"/><path d="M14.5 3.5V8H19M8.5 12.5h7M8.5 16h4.5"/></symbol>
       <symbol id="i-text.bubble" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9l-4.5 3.5v-3.5H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z"/><path d="M7.5 9.5h9M7.5 12.5h6"/></symbol>
+      <symbol id="i-video" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6.5" width="12.5" height="11" rx="2"/><path d="m15.5 10.5 5.5-3v9l-5.5-3"/></symbol>
       <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></symbol>
       <symbol id="i-dumbbell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12h8"/><rect x="4.5" y="7" width="3.5" height="10" rx="1.2"/><rect x="16" y="7" width="3.5" height="10" rx="1.2"/><path d="M2.5 10v4M21.5 10v4"/></symbol>
       <symbol id="i-birthday" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20.5h16"/><path d="M5 20.5v-6.5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6.5"/><path d="M5 16c1.2 0 1.8-1 2.3-1s1.2 1 2.4 1 1.7-1 2.3-1 1.2 1 2.3 1 1.8-1 2.4-1 1.1 1 2.3 1"/><path d="M12 12V8.5"/><path d="M12 6.5c.9-.8 1-1.7 0-3-1 1.3-.9 2.2 0 3z"/></symbol>
@@ -238,6 +241,8 @@
   <script src="js/data/coach-form.js"></script>
   <script src="js/data/coach-share.js"></script>
   <script src="js/data/coach-chat.js"></script>
+  <script src="js/data/visio.js"></script>
+  <script src="js/data/visio-rtc.js"></script>
   <script src="js/data/coach-diet.js"></script>
   <script src="js/data/diet-share.js"></script>
   <script src="js/data/checkins.js"></script>
@@ -322,6 +327,7 @@
   <script src="js/ui/vivant.js"></script>
   <script src="js/ui/vivant-nutrition.js"></script>
   <script src="js/ui/vivant-coach.js"></script>
+  <script src="js/ui/visio-view.js"></script>
   <!-- Écrans et fonctionnalités -->
   <script src="js/features/dashboard.js"></script>
   <script src="js/features/programme.js"></script>
@@ -367,6 +373,7 @@
   <script src="js/features/coach-share-ui.js"></script>
   <script src="js/features/coach-diet-ui.js"></script>
   <script src="js/features/coach-chat-ui.js"></script>
+  <script src="js/features/visio-ui.js"></script>
   <script src="js/features/coach-plan-ui.js"></script>
   <script src="js/features/coach-progress-ui.js"></script>
   <script src="js/features/coach-ex-progress-ui.js"></script>
