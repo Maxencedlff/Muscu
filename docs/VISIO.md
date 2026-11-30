@@ -52,7 +52,7 @@ fonction Edge `visio-turn` écrite et testée, build iOS nécessaire.
 `public.visio_calls (id, student_id, coach_id, kind, state, by_coach, starts_at, duration_min, created_at, answered_at,
 ended_at)`, clé étrangère `(student_id, coach_id)` → `coach_links` on delete cascade : un lien rompu (quitter, retirer,
 blocage avec `20261127010000_blocage_coupe_coach.sql`, compte supprimé) efface ses appels. RLS activée, aucun GRANT
-client. Lignes de plus de 30 jours purgées à chaque création. **Aucun média, aucun texte de signalisation en base.**
+client. Lignes de plus de 30 jours purgées à chaque création et chaque nuit (pg_cron `purge-visio-30-jours`, 03:27 UTC). **Aucun média, aucun texte de signalisation en base.**
 
 États calculés à la lecture (`private.visio_state`) : `ringing` plus vieux que 45 s → `missed` ; `live` de plus de 3 h →
 `ended` ; `proposed` dont l'heure est passée → `expired` ; `accepted` 30 min après sa fin prévue → `past`.
@@ -109,8 +109,13 @@ deux, coût plus élevé), sinon `all`. Sans identifiants (clé pas encore cré�
    description distante).
 5. Connecté : vidéo bornée à **1,2 Mbit/s** et 30 i/s, `degradationPreference: balanced` (WebRTC baisse la définition
    puis la cadence quand le réseau faiblit : qualité adaptative). Messages `media` : micro, caméra, app en arrière-plan.
-6. Coupure : reprise ICE au bout de 4 s (tout de suite si `failed`), abandon à 30 s (« Connexion perdue »).
-7. Appel immédiat : personne au bout de 45 s → « Pas de réponse ». Raccrocher : `bye` puis `visio_hangup`.
+6. Coupure : reprise ICE au bout de 4 s (tout de suite si `failed`), abandon à 30 s (« Connexion perdue ») ; jamais deux
+   offres de reprise à la fois (le coach ne relance que si `signalingState` est `stable`). L'autre est là mais rien ne se
+   relie en 10 s (offre ou réponse perdue) : l'offre est refaite ; abandon à 30 s.
+6 bis. Identifiants TURN de 20 min, renouvelés toutes les 15 min pendant l'appel (`setConfiguration`, sans couper).
+7. Appel immédiat : personne au bout de 45 s → « Pas de réponse » ; dès que l'autre a décroché (« ça sonne » `answered`,
+   ou liste relue), il a 60 s de plus pour arriver (demande d'accès à la caméra). Raccrocher : `bye` puis `visio_hangup`.
+   Raccroché pendant la demande d'accès : caméra et micro reçus ensuite arrêtés aussitôt.
 
 Machine d'états (`visioReduce`, pure, testée) : `media → joining → waiting → connecting → live ⇄ reconnecting → ended`
 (raison : hangup, remote, declined, no-answer, denied, nomedia, failed, gone, signal).
@@ -158,7 +163,8 @@ En-têtes (`coach-web/vercel.json`, seule source, traduits en `_headers` pour Cl
 | Abus de TURN (bande passante) | identifiants seulement pour un appel joignable ; quota par compte ; suivi mensuel des Go chez Cloudflare |
 | Adresse IP visible de l'autre | dit dans privacy.html ; `VISIO_RELAY_ONLY=1` la cache (tout par le relais) sans OTA |
 | Caméra ouverte par un cadre ou une autre origine | `MediaCaptureGate` (iOS), `Permissions-Policy: camera=(self)` (site) |
-| Spam d'appels | 30 appels par heure, sonnerie de 45 s, un seul appel en cours par couple |
+| Spam d'appels | 30 appels par heure, sonnerie de 45 s, un seul appel en cours par couple, double toucher ignoré |
+| Flot de « ça sonne » (épuiser le quota de relecture de l'autre) | relecture au plus toutes les 3 s, la dernière jamais perdue |
 | Messages forgés sur le canal | `visioCleanSignal` (forme, taille : SDP ≤ 40 000, candidat ≤ 1000) ; un « ça sonne » ne déclenche qu'une relecture |
 | Enregistrement | aucun, nulle part ; rien n'est stocké hors des métadonnées de planification (30 jours) |
 | Signalement | depuis l'appel : `report_chat` (50 derniers messages joints, alerte e-mail), comme la messagerie |
@@ -218,3 +224,12 @@ Realtime : vérifié le 01/12/2026 par l'API (`GET /accounts/<compte>/calls/turn
    doit commencer par `{"iceServers":`.
 5. Facturation : 0,05 $ par Go sortant au-delà de 1000 Go gratuits par mois (partagés avec le SFU) ; mettre une alerte
    de facturation dans le tableau de bord.
+
+## 13. Relecture RSSI du 01/12/2026 (auditeur-senior)
+
+Serveur jugé solide (contrôle d'accès, RLS, retour arrière). Corrigés dans la branche : Bloquer depuis l'appel qui ne
+bloquait pas, caméra laissée allumée après un raccrochage pendant la demande d'accès, négociation sans délai, « Pas de
+réponse » malgré un décroché, double toucher, rôle de l'appel sur le site, identifiants TURN de 4 h, reprises doublées,
+sonnerie silencieuse, relectures en rafale, purge sans tâche planifiée, note d'examen. Restent des décisions de Maxence :
+`VISIO_RELAY_ONLY=1` par défaut (adresse IP jamais échangée, surtout pour des élèves de 15 à 17 ans, au prix de plus de
+trafic relayé) et le mode de fond `audio` à valider sur un vrai iPhone avant la soumission (sinon le retirer).
