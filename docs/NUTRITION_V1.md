@@ -565,6 +565,52 @@ rôle retiré, limites, cascade), `rollback_nuit_check.sh`, `prod_order_test.sh`
 `tests/unit/diet-share.mjs` ; `tests/test_suivi_diete.py` (lot `suivi_diete` : case de l'élève, envoi, retrait ; carte du
 coach, détail, semaine d'avant, « Non partagé », À relancer ; iPhone SE et 13, clair et sombre, texte agrandi).
 
+## Liste de courses (30/11/2026, branche liste-courses, PAS EN PRODUCTION)
+
+Demande validée par Maxence : une liste de courses tirée du plan de nutrition, pour l'élève comme pour le pratiquant
+seul. Fonction nouvelle : publiée par une build, jamais par une mise à jour à chaud (features.json,
+`nutrition.liste-courses`, refusée par `scripts/check-features-ota.mjs` ; règle 2.5.2).
+
+- **Où** : Nutrition, cellule « Liste de courses » sous les repas (plan suivi avec au moins un aliment), écran
+  `diet-shop` (js/features/shopping-ui.js). Logique pure : js/data/shopping.js. Site du coach : bouton « Liste de
+  courses » de l'éditeur d'un plan (aperçu, docs/COACH_WEB.md).
+- **Période** (contrôle segmenté) : **Cette semaine** (aujourd'hui → dimanche), **7 jours** (aujourd'hui et les 6
+  suivants), **Au choix** (feuille à cases des 14 prochains jours). Les jours sont figés dans la liste : les coches
+  tiennent tant qu'elle vaut ; une fois tous ses jours passés, elle repart neuve (même période, « Au choix » devient
+  « Cette semaine », coches et retraits oubliés, articles ajoutés pas encore pris gardés). Changer de plan suivi : liste
+  neuve.
+- **Additions** : pour chaque jour, le jour du plan qui lui revient (`shopDayIndexes`) : plan d'un seul jour, le même ;
+  **semaine**, le jour de la semaine ; **entraînement / repos**, on ne sait pas d'avance quels jours la personne
+  s'entraîne : « Séances prévues » (stepper), par défaut l'objectif de séances par semaine rapporté à la période
+  (`shopTrainDefault` : 3 par semaine sur 4 jours → 2), les autres jours prennent les repas de repos. Repas masqués
+  exclus (`dietShownMeals`). Un même aliment (code Ciqual, sinon nom sans casse ni accents) dans plusieurs repas ou
+  jours : une ligne. Le plan seulement : ni les remplacements ni les retraits d'un jour (ils valent pour ce jour-là).
+- **Rayons** (6, `SHOP_AISLES`) : Fruits et légumes, Viandes et poissons, Crémerie (laitiers, œufs, beurre, crème),
+  Épicerie (féculents, huiles, oléagineux, sucrés, boissons, conserves, fruits secs, whey), Surgelés (nom « surgelé »,
+  glaces), Autres (pain et viennoiseries, plats préparés, articles ajoutés). Sous-groupe Ciqual quand la base est
+  chargée (`grp` de data/foods.json), sinon famille du plan et nom ; aliment perso : sa famille, corrigée par le nom
+  (une whey comptée « viande » par ses macros reste en épicerie). Testé sur les 3 110 aliments : chacun a un rayon.
+- **Quantités** (`shopQty`) : à l'unité quand l'aliment en a une qui s'achète (celle choisie dans le plan, sinon la table
+  de food-portions.js : « 12 œufs », « 2 pots », « 7 bananes », « 2 ½ baguettes »), arrondie au-dessus avec 10 % de
+  marge (12,08 œufs restent 12), le poids dessous ; jamais en cuillères, doses, tasses, verres ou carrés. Sinon le poids
+  arrondi au-dessus : 5 g sous 100 g, 10 g sous 1 kg, 100 g au-delà (« 1,2 kg ») ; boissons et lait en ml ou L.
+  Les aliments pesés cuits dans le plan restent cuits (« pesé cuit » sous le nom) : aucune conversion cru / cuit
+  inventée.
+- **Écran** : plan, période, jours (« Du mer. 2 déc. au dim. 6 déc. · 5 jours »), séances prévues ou ce que dit la
+  semaine du plan, **panier** (« 5 sur 23 dans le panier », barre verte qui se remplit), rayons (icône de la famille,
+  « 2 sur 5 »), lignes : un toucher coche (rond vert plein, nom barré), balayer à gauche retire (Annuler). « Ajouter un
+  article » (rangé dans Autres, 60 caractères, 50 au plus), « Retirer des articles… » (feuille à cases, la voie de
+  VoiceOver et du clavier), « Remettre les articles retirés », « Tout décocher » (Annuler). Bouton Partager de la
+  barre : le texte de ce qui reste à prendre, par rayon, sans aucune calorie (`shopShareText`, `shareTextFlow` :
+  feuille de partage d'iOS, sinon copié).
+- **Données** : `data.shopList = { plan, period, days, train?, checked: [clé], gone: [clé], extra: [{ id, name, done? }] }`,
+  nettoyée par `sanitizeShop` (bornes, clés `c<code>`, `n<nom>`, `x<id>`). **Sur l'appareil seulement**
+  (SYNC_LOCAL_ONLY) : fusionner des coches entre deux téléphones demanderait une règle à part pour un gain faible ;
+  aucune donnée nouvelle ne part vers le serveur ni vers un tiers. Dans l'export, comme le reste de `ppl_v2`.
+- **Tests** : tests/unit/shopping.mjs (jours, additions, semaine et séances prévues, arrondis, unités, rayons sur la
+  vraie base, état, nettoyage, texte partagé, synchro) ; tests/test_courses.py (lot `courses` : parcours complet sur
+  iPhone SE, iPhone 13 et Pixel 7, clair et sombre, texte agrandi ; aperçu du site du coach).
+
 ## Où ça vit dans l'app, et pourquoi
 
 - **Entraînement › Nutrition** (écran du jour) et une **carte sur l'accueil** quand un plan est suivi.
@@ -659,7 +705,7 @@ Même canal que les programmes : `coach_send_programme(student, prog_id, data)`.
 - **Photo d'un repas, reconnaissance par IA** : fiabilité des macros, coût, données envoyées à un tiers.
 - **Journal libre** (« j'ai mangé autre chose ») : V2. ~~Portions en unités (« 3 œufs »)~~ : fait le 10/11/2026 (voir « Quantités à l'unité »).
 - ~~**Coches visibles par le coach**~~ : écrit le 18/11/2026, pas en production (voir « Suivi de la diète par le coach »).
-- ~~**Plusieurs plans selon le jour**~~ : fait le 18/11/2026 (voir « Retours des coachs du 18/11 »). Recettes, liste de courses : plus tard.
+- ~~**Plusieurs plans selon le jour**~~ : fait le 18/11/2026 (voir « Retours des coachs du 18/11 »). Recettes : plus tard. ~~Liste de courses~~ : écrite le 30/11/2026, pas en production (voir « Liste de courses »).
 - ~~**Calcul des besoins**~~ : proposition sur demande depuis le 16/11/2026 (voir « Santé »).
 - **Apple Santé** (écrire les macros) : demande une build et la déclaration de confidentialité.
 
@@ -687,6 +733,8 @@ Même canal que les programmes : `coach_send_programme(student, prog_id, data)`.
 | `js/features/diet-qty.js` | Contrôle de quantité « Grammes \| unité » et feuille de quantité (`dietAskQty`) |
 | `js/features/diet-editor.js` | Plans diète, éditeur, recherche d'aliment, aliment perso, objectifs |
 | `js/features/diet-week.js` | Jours du plan (vue des jours, écran d'un jour, glisser), copies de repas et de jours, aperçu et envoi à plusieurs élèves |
+| `js/data/shopping.js` | Liste de courses : jours d'une période, additions, rayons, quantités lisibles, état sur l'appareil, texte partagé |
+| `js/features/shopping-ui.js` | Écran Liste de courses et son entrée dans Nutrition |
 | `js/features/diet-settings.js` | Réglages de la nutrition (Mes aliments, chiffres masqués, série, accord) et question de l'accord |
 | `css/nutrition.css` | Styles (couleurs : tokens `--macro-*`, `--check-*` de `css/base.css`) |
 | `tests/unit/nutrition.mjs` | Bornes, macros, coches, série, équivalences sur la vraie base, plan du coach, notification |

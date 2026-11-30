@@ -769,3 +769,11 @@ dialog.phz.zoomed .phz-view { cursor: grab; }
 /* Écart entre la charge prescrite et la dernière fois (juges du 26/11), et la charge proposée en un toucher */
 .pg-gap { font-size: 13px; margin-top: 4px; }
 .pg-next { padding: 10px 0; min-height: 44px; font-size: 14px; text-align: left; }
+
+/* Liste de courses d'un plan (js/desk/diet-shop.js) : séances par semaine, rayons en listes groupées, quantité à droite */
+.shop-dlg .shop-list { max-height: min(56vh, 560px); overflow-y: auto; margin-top: 4px; padding: 2px; }
+.shop-dlg .shop-list .gh.gap:first-child { margin-top: 8px; }
+.shop-dlg .row .v b { font-weight: 600; color: var(--label); }
+.shop-dlg .blk { display: block; }
+.shop-dlg .shop-train { display: flex; align-items: center; gap: 10px; background: var(--cell); border-radius: 12px; padding: 10px 14px; margin-top: 12px; }
+.shop-dlg .shop-train .btn.ic { min-width: 44px; min-height: 44px; justify-content: center; font-size: 18px; }

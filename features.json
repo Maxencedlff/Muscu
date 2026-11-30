@@ -342,6 +342,25 @@
    "screens": [
     "plan-aliases"
    ]
+  },
+  {
+   "id": "nutrition.liste-courses",
+   "screens": [
+    "diet-shop"
+   ],
+   "actions": [
+    "go-diet-shop",
+    "shop-toggle",
+    "shop-del",
+    "shop-remove-pick",
+    "shop-period",
+    "shop-train",
+    "shop-add",
+    "shop-restore",
+    "shop-uncheck",
+    "shop-share"
+   ],
+   "desc": "Liste de courses tirée du plan de nutrition suivi : période (cette semaine, 7 jours, jours au choix), quantités additionnées et arrondies par rayon, articles cochés, ajoutés ou retirés, partage en texte ; aperçu sur le site du coach"
   }
  ]
 }

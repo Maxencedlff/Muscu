@@ -68,13 +68,15 @@ const SYNC_DIET_CONSENT_KEYS = ['dietPlans', 'dietActive', 'dietFoods', 'dietFoo
 // dietLog (repas cochés et aliments remplacés, js/data/nutrition.js) : ce que la personne a mangé, jour par
 // jour ; sur l'appareil seulement en V1 (le montrer au coach demandera son accord, docs/NUTRITION_V1.md)
 // tour (visite de l'accueil, js/data/tour.js) : vue sur cet appareil ; un nouvel iPhone retrouve le compte sans la visite
+// shopList (liste de courses, js/data/shopping.js) : coches et articles ajoutés, propres à l'appareil (fusionner des coches
+// entre deux téléphones demanderait une règle à part pour un gain faible) ; rien de nouveau ne part vers le serveur
 // waterLog (ce qui a été bu, js/data/water.js) : même règle que dietLog ; waterOn, waterGoalL, waterCups, waterTrainOff : réglages de l'appareil
 const SYNC_LOCAL_ONLY = ['history', 'trash', 'bodyWeightKg', 'bodyWeightLog', 'bodyMeasures', 'healthOn', 'musicOn', 'soundOn', 'soundLevel', 'duckMusic', 'vibrateOn',
   'lastExport', 'healthKgPurged', 'schema', 'lastAccount', 'rirOn', 'recordOn', 'plates', 'recapCardOff', 'strengthSex', 'dietLog',
   'dietConsentAsked', 'dietHideNumbers', 'dietStreakOff', 'dietEmptyDays', 'dietCoachConsent', 'dietProteinPerKg',
   'birthYear', 'heightCm', 'dietEstGoal', 'dietEstActivity', 'dietEstSex',
   'waterLog', 'waterOn', 'waterGoalL', 'waterCups', 'waterTrainOff',
-  'saltLog', 'dietRecentFoods', 'tour'];   // sel ajouté (docs/NUTRITION_V1.md, « Sel ») et derniers aliments choisis : sur l'appareil seulement
+  'saltLog', 'dietRecentFoods', 'tour', 'shopList'];   // sel ajouté (docs/NUTRITION_V1.md, « Sel ») et derniers aliments choisis : sur l'appareil seulement
 // Clés dont l'absence est un choix fait sur un appareil (objectif « Auto », derniers muscles rétablis) :
 // absentes du compte, elles sont retirées ici aussi. Toutes les versions qui synchronisent les envoient.
 // Les autres clés absentes du compte sont gardées ici : un appareil resté sur une version qui ne les

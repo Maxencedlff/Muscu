@@ -41,6 +41,7 @@ const SCRIPTS = [
   'js/data/food-portions.js',
   'js/data/nutrition.js',
   'js/data/diet-estimate.js',
+  'js/data/shopping.js',
   'js/data/water.js',
   'js/data/defis.js',
   'js/data/design.js',
@@ -2500,6 +2501,8 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 // ── Textes propres au système, panel Android du 26/11 (tests dans platform-texts.mjs, contextes à part) ──
 (await import('./platform-texts.mjs')).default({ test, assert, sameJSON, nativeContext, ROOT });
 
+// ── Liste de courses, 30/11 (tests dans shopping.mjs) ──
+(await import('./shopping.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
 // ── Remontée des erreurs, 29/11 (tests dans error-report.mjs, contexte à part) ──
 (await import('./error-report.mjs')).default({ test, assert, sameJSON, ROOT });
 

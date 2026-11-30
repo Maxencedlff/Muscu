@@ -177,7 +177,8 @@ function deskDtEditorHtml(r) {
   return `<div class="head dt-head"><div class="grow">
       <label class="sr" for="dt-name">Nom du plan</label>
       <input id="dt-name" class="in wide dt-name" data-dt-f="name" maxlength="${DIET_NAME_MAX}" autocomplete="off" value="${esc(plan.name)}">
-      <div class="sub" id="dt-status">${esc(deskDtStatusText(r))}</div></div></div>
+      <div class="sub" id="dt-status">${esc(deskDtStatusText(r))}</div></div>
+      <button type="button" class="btn" data-dt="shop">${deskIcon('cart', 'sm')}Liste de courses</button></div>
     ${deskDtOldPhone() ? `<p class="dt-note" role="note">${deskIcon('phone', 'sm')}<span>${esc(DESK_DT_ERRORS.old_phone)}</span></p>` : ''}
     <div class="dt-modes"><span class="dt-lab" id="dt-mode-l">Jours</span><div class="seg" role="radiogroup" aria-labelledby="dt-mode-l">${modes}</div></div>
     ${dayTabs}${dayTools}
@@ -551,6 +552,7 @@ document.addEventListener('click', async e => {
   }
   if (a === 'day') { dt.day = Number(el.dataset.v) || 0; dt.open = null; dt.tgErr = ''; deskRender(); document.querySelector(`[data-dt="day"][data-v="${dt.day}"]`)?.focus(); return; }
   if (a === 'kind') { deskDtChange(p => deskDtSetKind(p, dt.day, el.dataset.v), { say: el.dataset.v === 'r' ? 'Jour de repos' : 'Jour d\'entraînement' }); return; }
+  if (a === 'shop') { deskShopDialog(dt.draft); return; }
   if (a === 'copy-day') {
     const to = await deskDtPickDays(dt.draft, dt.day, `Copier ${dietDayName(dt.draft, dt.day).toLowerCase()} vers…`, 'Ses repas et ses objectifs remplacent ceux des jours cochés.');
     if (to?.length) deskDtChange(p => !!dietCopyDayToDays(p, dt.day, to), { say: `Copié vers ${plural(to.length, 'jour', 'jours')}` });

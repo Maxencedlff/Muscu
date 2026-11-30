@@ -34,6 +34,7 @@ coach-web/js/desk/prog-model.js, programme.js  vague 4 : onglet Programme (édit
 coach-web/js/desk/diet-model.js, nutrition.js  vague 4 : onglet Nutrition (plan envoyé, semaine cochée, envoi d'un plan)
 coach-web/js/desk/diet-edit-model.js, diet-editor.js  plans diète : logique pure, éditeur et envoi
 coach-web/js/desk/diet-lib.js, diet-pick.js           plans diète : liste (#/plans-diete) et Mes aliments ; dialogues (recherche Ciqual, code-barres, équivalents)
+coach-web/js/desk/diet-shop.js       plans diète : aperçu de la liste de courses d'un plan (règles de js/data/shopping.js, lecture seule)
 coach-web/js/desk/main.js   routes, gestes, clavier, inactivité, confirmation avant de quitter, démarrage (deskStart)
 coach-web/vercel.json       seule source des en-têtes : traduits en _headers (Cloudflare Pages) par la construction ;
                             garde aussi la redirection 308 de mdlf-coach.vercel.app vers coach.mdlf.app (copie de secours)
@@ -842,6 +843,11 @@ d'un plan existant seulement ; l'éditeur n'existait que dans l'app). Rien n'est
 - **Jours** : Tous les jours pareils, Entraînement et repos, Semaine (`dietSetDayMode`, copies du jour 1 aux mêmes
   identifiants) ; jour choisi en tête, type de chaque jour de la semaine, « Copier ce jour vers… », « Mettre pareil sur
   les 7 jours », « Copier vers d'autres jours… » d'un repas.
+- **Liste de courses** (30/11, bouton en tête de l'éditeur, `js/desk/diet-shop.js`) : aperçu de ce que l'élève achète
+  pour une semaine (lundi → dimanche), rayon par rayon, avec les règles de l'app (`shopView`, `shopShareText` de
+  `js/data/shopping.js`, docs/NUTRITION_V1.md « Liste de courses ») ; plan entraînement / repos : séances par semaine
+  (− et +, 4 d'office) ; « Copier la liste » (même texte que le partage de l'app). Lecture seule, rien de gardé ni
+  d'envoyé ; le brouillon affiché compte, enregistré ou non.
 - **Annuler / Rétablir** (boutons, Ctrl ou ⌘ + Z, Maj + Z ou Ctrl + Y, aussi dans un champ de l'éditeur : chaque frappe
   change déjà le plan) : 80 gestes, la frappe dans un même champ n'en fait qu'un. Ctrl ou ⌘ + S enregistre. Raccourcis
   actifs seulement sur l'écran de l'éditeur ; le brouillon est oublié dès qu'on quitte l'éditeur.

@@ -209,6 +209,11 @@ jobs:
           PPL_ENGINES: ${{ matrix.engine }}
           HOME: /root
         run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_diete.py
+      - name: Liste de courses d'un plan (aperçu, copie), ${{ matrix.engine }}
+        env:
+          PPL_ENGINES: ${{ matrix.engine }}
+          HOME: /root
+        run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_courses.py
       - name: Pas, sommeil, cardio (vague 3), ${{ matrix.engine }}
         env:
           PPL_ENGINES: ${{ matrix.engine }}

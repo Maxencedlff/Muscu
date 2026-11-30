@@ -568,6 +568,7 @@ function renderNutrition(dayParam) {
         ${pr.meals.length ? dietMacroLegendHtml() : ''}
         <div class="diet-meals">${meals}</div>
         ${waterNutritionHtml(day, { past })}
+        ${shopEntryHtml(plan0)}
         ${dietSettingsCellHtml()}
         ${dietSourceFoot({ help: true })}
       </div>
