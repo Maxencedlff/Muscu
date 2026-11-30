@@ -55,8 +55,7 @@ function shopDaysHtml(c) {
   const mode = c.plan.days?.mode, n = c.s.days.length;
   if (mode === 'session') {
     return `<div class="group shop-train"><div class="cell cell--ctl cell--wrap">
-          <span class="cell__body"><span class="cell__title">Séances prévues</span><span class="cell__sub">Les autres jours prennent les repas des jours de repos.</span></span>
-          <span class="cell__value num" id="shopTrainVal">${c.train} sur ${n}</span>
+          <span class="cell__body"><span class="cell__title num" id="shopTrainVal">${plural(c.train, 'séance prévue', 'séances prévues')} sur ${plural(n, 'jour', 'jours')}</span><span class="cell__sub">Les autres jours prennent les repas des jours de repos.</span></span>
           <div class="stepper" role="group" aria-label="Séances prévues">
             <button data-action="shop-train" data-d="-1" aria-label="Une séance de moins"${c.train <= 0 ? ' disabled' : ''}>${icon('minus', 18)}</button>
             <button data-action="shop-train" data-d="1" aria-label="Une séance de plus"${c.train >= n ? ' disabled' : ''}>${icon('plus', 18)}</button>

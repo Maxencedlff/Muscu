@@ -54,12 +54,13 @@ html.type-xl .shop-period .segmented__btn::before { display: none; }
 .shop-check--on { background: var(--check-on); box-shadow: none; }
 .shop-check--on .icon { opacity: 1; }
 .shop-row__name { overflow-wrap: anywhere; }
-.shop-row__qty { flex-shrink: 0; max-width: 45%; text-align: right; font-weight: 600; color: var(--label); }
+/* Quantité jamais coupée (« 1 ½ baguette » insécable) : c'est le nom qui passe à la ligne */
+.shop-row__qty { flex-shrink: 0; text-align: right; font-weight: 600; color: var(--label); white-space: nowrap; }
 .shop-row--done .shop-row__name { text-decoration: line-through; color: var(--label2); }
 .shop-row--done .shop-row__qty { color: var(--label2); font-weight: 400; }
 @media (prefers-reduced-motion: reduce) { .shop-check, .shop-bar__fill { transition: none; } }
 
 /* Texte agrandi : la quantité sous le nom, le rond garde sa place */
 html.type-xl .shop-row { flex-wrap: wrap; }
-html.type-xl .shop-row__qty { order: 3; flex-basis: 100%; max-width: none; text-align: left; padding-left: 38px; }
+html.type-xl .shop-row__qty { order: 3; flex-basis: 100%; text-align: left; padding-left: 38px; white-space: normal; }
 html.type-xl .shop-aisle__ico, html.type-xl .shop-progress__ico { display: none; }

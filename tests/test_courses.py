@@ -102,6 +102,7 @@ def open_list(page):
 def t_liste(bench, eng, dev, theme):
     """Liste de la semaine : quantités, rayons, coches, ajout, retrait et Annuler, période, partage."""
     if dev not in DEVS:
+        R.skip(f'{dev} : lot vérifié sur iPhone SE, iPhone 13 et Pixel 7')
         return
     t = tag(dev, theme)
     with bench.frozen_page(NOW, eng, dev, theme) as page:
@@ -198,6 +199,7 @@ def t_liste(bench, eng, dev, theme):
 def t_seances(bench, eng, dev, theme):
     """Plan entraînement / repos : « Séances prévues » (objectif de 4 par semaine → 3 sur 5 jours) change le riz."""
     if dev not in DEVS:
+        R.skip(f'{dev} : lot vérifié sur iPhone SE, iPhone 13 et Pixel 7')
         return
     t = tag(dev, theme)
     with bench.frozen_page(NOW, eng, dev, theme) as page:
@@ -211,11 +213,11 @@ def t_seances(bench, eng, dev, theme):
         p['days'] = {'mode': 'session', 'more': [{'meals': rest}]}
         open_app(page, theme, base_data(p))
         open_list(page)
-        R.check(nb(page.inner_text('#shopTrainVal')) == '3 sur 5', f'{t} séances prévues : 4 par semaine → 3 sur 5 jours ({nb(page.inner_text("#shopTrainVal"))})')
+        R.check(nb(page.inner_text('#shopTrainVal')) == '3 séances prévues sur 5 jours', f'{t} séances prévues : 4 par semaine → 3 sur 5 jours ({nb(page.inner_text("#shopTrainVal"))})')
         R.check(qty(page, 'c9104') == '800 g', f'{t} riz : 3 × 200 + 2 × 100 = 800 g ({qty(page, "c9104")})')
         page.click('[data-action="shop-train"][data-d="1"]')
         settle(page)
-        R.check(nb(page.inner_text('#shopTrainVal')) == '4 sur 5' and qty(page, 'c9104') == '900 g', f'{t} une séance de plus : 900 g')
+        R.check(nb(page.inner_text('#shopTrainVal')) == '4 séances prévues sur 5 jours' and qty(page, 'c9104') == '900 g', f'{t} une séance de plus : 900 g')
         shot(page, LOT, f'04-seances-{t}')
         layout(page, t, 'séances prévues')
 
