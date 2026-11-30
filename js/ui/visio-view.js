@@ -140,7 +140,7 @@ function visioViewMount(root, opts) {
   return api;
 }
 
-// Appel qui sonne : nom, « t'appelle en vidéo », Refuser / Répondre. Renvoie { destroy() }.
+// Appel qui sonne : nom, « t'appelle en vidéo », Refuser / Répondre. Renvoie { note(text), destroy() }.
 function visioRingMount(root, { name, onAccept, onDecline }) {
   root.classList.add('vring');
   root.setAttribute('role', 'alertdialog');
@@ -151,6 +151,7 @@ function visioRingMount(root, { name, onAccept, onDecline }) {
       <span class="vring__avatar" aria-hidden="true">${esc([...String(name || '?')][0].toUpperCase())}</span>
       <span class="vring__title" id="vring-title">${esc(name)}</span>
       <span class="vring__sub">t'appelle en vidéo</span>
+      <span class="vring__note" role="status" aria-live="polite" hidden></span>
     </div>
     <div class="vring__bar">
       <button class="vring__btn vring__btn--no" data-r="no">${visioIcon('end')}<span>Refuser</span></button>
@@ -163,5 +164,9 @@ function visioRingMount(root, { name, onAccept, onDecline }) {
     (b.dataset.r === 'yes' ? onAccept : onDecline)?.();
   });
   setTimeout(() => root.querySelector('[data-r="yes"]')?.focus(), 0);
-  return { destroy() { root.remove(); } };
+  return {
+    // Petit message sous le nom (site : sonnerie refusée par le navigateur)
+    note(text) { const n = root.querySelector('.vring__note'); n.textContent = text || ''; n.hidden = !text; },
+    destroy() { root.remove(); },
+  };
 }

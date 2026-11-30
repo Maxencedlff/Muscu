@@ -42,6 +42,7 @@ fonction Edge `visio-turn` écrite et testée, build iOS nécessaire.
 | `js/data/visio.js` | lignes du serveur, règles de temps, machine d'états de l'appel, RPC (`coachRpc` ou `{ rpc: deskRpc }`) |
 | `js/data/visio-rtc.js` | l'appel WebRTC (`visioCallOpen`), canal Realtime, « ça sonne » |
 | `js/ui/visio-view.js`, `css/visio.css` | écran d'appel et appel qui sonne, communs à l'app et au site |
+| `js/ui/visio-sound.js` | sonnerie et retour d'appel, fabriqués dans le code (section 5 bis), communs à l'app et au site |
 | `js/features/visio-ui.js` | app : cellules « Appel vidéo » et visios planifiées, appel qui sonne, arrière-plan, Signaler, Bloquer, rappels |
 | `coach-web/js/desk/visio.js` | site : bouton de la fiche, visios planifiées, appel qui sonne |
 | `ios/App/App/MainViewController.swift` | `MediaCaptureGate` : caméra et micro accordés à la seule page de l'app |
@@ -114,8 +115,47 @@ deux, coût plus élevé), sinon `all`. Sans identifiants (clé pas encore cré�
    relie en 10 s (offre ou réponse perdue) : l'offre est refaite ; abandon à 30 s.
 6 bis. Identifiants TURN de 20 min, renouvelés toutes les 15 min pendant l'appel (`setConfiguration`, sans couper).
 7. Appel immédiat : personne au bout de 45 s → « Pas de réponse » ; dès que l'autre a décroché (« ça sonne » `answered`,
-   ou liste relue), il a 60 s de plus pour arriver (demande d'accès à la caméra). Raccrocher : `bye` puis `visio_hangup`.
-   Raccroché pendant la demande d'accès : caméra et micro reçus ensuite arrêtés aussitôt.
+   ou liste relue), il a 60 s de plus pour arriver (demande d'accès à la caméra). Raccroché pendant la demande d'accès :
+   caméra et micro reçus ensuite arrêtés aussitôt.
+8. **Raccrocher** (règle du 30/11/2026, après « j'appuie sur raccrocher et ça raccroche pas » sur l'iPhone, build 193,
+   pendant que ça sonnait) : un seul toucher (au clic, rien au pointerdown) ferme TOUT DE SUITE et localement l'écran,
+   la caméra, le micro (pistes arrêtées) et la liaison (`pc.close`), sans rien attendre. Ensuite, en tâche de fond :
+   `bye` sur le canal (laissé ouvert 1,5 s pour lui), « ça sonne » `cancel` à l'autre (fait taire sa sonnerie, ou
+   termine son appel), `visio_hangup` avec 4 essais (0, 2, 6, 15 s ; 8 s au plus chacun : `visioHangupSoon`). Refuser
+   suit la même règle (`visioDeclineSoon`). Un appel immédiat fini ici est noté (`visio.ended`) : ni une liste relue
+   avant que le serveur le sache, ni un « ça sonne » en retard ne le font sonner ou rouvrir. Côté distant, en plus de
+   `bye` et `cancel` : une liste lue après l'ouverture où l'appel immédiat n'est plus ni sonnant ni en cours le
+   termine (`visioGoneFromList`).
+   **Cause du bug** : `visioCallOpen` appelait les minuteries comme méthodes d'un objet (`{ setTimeout }.setTimeout`),
+   ce que Safari et Chrome refusent (« Can only call Window.setTimeout on instances of Window ») ; Raccrocher attendait
+   une de ces minuteries et levait avant de rien fermer. Les tests ne le voyaient pas : l'horloge simulée de Playwright
+   remplace `setTimeout` par une fonction ordinaire. `tests/test_visio.py` remet des minuteries strictes
+   (`STRICT_TIMERS`).
+
+### 5 bis. Sonnerie
+
+| Qui | Son | Arrêt |
+|---|---|---|
+| Celui qui appelle (app, site) | retour d'appel discret : 440 Hz, 1,5 s toutes les 5 s (tonalité française), volume bas | l'autre décroche (« ça sonne » `answered` ou liste relue), l'autre arrive, fin, 45 s |
+| Celui qu'on appelle, app ouverte | sonnerie : deux carillons toutes les 3 s, et deux vibrations (Taptic Engine, réglage Vibrations respecté) | Répondre (au toucher, AVANT que l'appel ne prenne le micro), Refuser, l'autre annule, 45 s |
+| Le coach sur le site | même sonnerie, titre de l'onglet qui clignote | idem |
+
+- Sons fabriqués dans le code (`visioSoundWav` : WAV mono 16 bits en lien `blob:`, permis par les deux CSP), aucun
+  fichier tiers, aucune licence.
+- Lus par un élément `<audio>`, jamais par le module natif des bips (qui refixe la session audio d'iOS en `.playback`
+  et couperait le micro) ni par Web Audio (qui change la catégorie de la session de toute l'app). Les bips de l'app sont
+  retenus (`holdSounds`) dès que ça sonne et pendant l'appel.
+- **Mode silencieux** : la vue web ne peut pas le lire. L'élément `<audio>` sonne donc même en silencieux (comme les
+  bips de l'app aujourd'hui) ; seules les vibrations suivent le réglage Vibrations. Le respecter demande la build
+  (CallKit, ou le module natif qui lit l'état du bouton : `selfTest` sait déjà le mesurer).
+- **Site et règle d'autolecture** : Chrome et Safari refusent un son tant que la page n'a reçu aucun geste. Les sons
+  sont préparés au premier clic ou à la première touche (`visioSoundUnlockOnGesture`, jamais au pointerdown) ; un
+  coach qui n'a encore rien touché voit « Sonnerie bloquée par le navigateur : clique une fois dans la page après
+  l'avoir ouverte pour l'entendre. » sur l'écran qui sonne, et le titre de l'onglet clignote quand même.
+- **App fermée ou en arrière-plan** : rien ne sonne (la vue web ne tourne pas). Il faudrait une build : PushKit (push
+  VoIP) + CallKit (écran d'appel d'iOS, sonnerie et mode silencieux gérés par iOS ; Apple impose d'afficher CallKit à
+  chaque push VoIP), une fonction Edge qui envoie le push à `visio_call`, et les certificats VoIP. Étape intermédiaire
+  sans CallKit : push APNs normal « Ton coach t'appelle » (son de notification d'iOS, mode silencieux respecté).
 
 Machine d'états (`visioReduce`, pure, testée) : `media → joining → waiting → connecting → live ⇄ reconnecting → ended`
 (raison : hangup, remote, declined, no-answer, denied, nomedia, failed, gone, signal).
@@ -183,7 +223,9 @@ En-têtes (`coach-web/vercel.json`, seule source, traduits en `_headers` pour Cl
 - Deno : `tests/deno/visio_turn.test.ts` (jeton, base avant Cloudflare, nettoyage, port 53, pannes, relais seul).
 - Unitaires : `tests/unit/visio.mjs` (règles, machine d'états, appel complet entre deux faux appareils : offre, qualité,
   micro, caméra, reprise, arrière-plan, changer de caméra, page rechargée).
-- E2E : `tests/test_visio.py` : l'app et le site dans deux Chromium (`--use-fake-device-for-media-stream
+- E2E : `tests/test_visio.py` : raccrocher dans chaque phase des deux côtés (appel sortant qui sonne, annulé par l'app
+  puis par le site ; serveur en panne puis revenu ; serveur lent de 10 s pendant un appel en cours ; rien ne rouvre),
+  sonnerie et retour d'appel lancés puis arrêtés ; puis l'app et le site dans deux Chromium (`--use-fake-device-for-media-stream
   --use-fake-ui-for-media-stream --mute-audio`), WebRTC réel, image reçue des deux côtés, sombre et clair.
   `flock /tmp/ppl-e2e.lock python3 tests/test_visio.py`.
 

@@ -94,6 +94,8 @@
   background: var(--visio-btn); font-size: 2.588rem; font-weight: 600; }
 .vring__title { font-size: 1.882rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
 .vring__sub { font-size: 1.059rem; color: var(--visio-fg2); }
+.vring__note { max-width: 340px; margin-top: 8px; font-size: .882rem; line-height: 1.35; color: var(--visio-fg2); }
+.vring__note[hidden] { display: none; }
 .vring__bar { display: flex; gap: 72px; }
 .vring__btn { display: flex; flex-direction: column; align-items: center; gap: 8px; border: 0; padding: 0; background: none;
   color: var(--visio-fg); font: inherit; font-size: .882rem; cursor: pointer; }

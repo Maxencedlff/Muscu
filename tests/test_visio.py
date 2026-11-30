@@ -36,6 +36,14 @@ ARGS = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', 
         '--disable-features=WebRtcHideLocalIpsWithMdns']
 FAILS = []
 NOW_MS = int(NOW.timestamp() * 1000)
+# Minuteries strictes comme dans un vrai navigateur : l'horloge simulée de Playwright (page.clock) remplace setTimeout par
+# une fonction ordinaire, qui acceptait d'être appelée comme méthode d'un autre objet ; Chrome et Safari, eux, lèvent
+# « Illegal invocation ». C'est ce qui bloquait Raccrocher sur l'iPhone (30/11) sans qu'aucun test ne le voie.
+STRICT_TIMERS = """() => { for (const k of ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval']) { const f = window[k];
+    window[k] = function (...a) { if (this !== undefined && this !== window && this !== globalThis) throw new TypeError('Illegal invocation'); return f.apply(window, a); }; } }"""
+# Serveur lent pour visio_hangup (10 s) : rien de l'écran ne doit l'attendre
+SLOW_HANGUP = """client => { const r = client.rpc.bind(client); window.__hangups = 0;
+    client.rpc = (fn, a) => fn === 'visio_hangup' ? (window.__hangups++, new Promise(res => setTimeout(() => res(r(fn, a)), 10_000))) : r(fn, a); }"""
 
 
 def check(ok, what):
@@ -100,6 +108,13 @@ def video_args(env_key):
 
 
 def run(theme, base, desk_url, pw):
+    # Deux paires de navigateurs l'une après l'autre (2 au plus à la fois) : raccrocher, puis le parcours complet.
+    # Chromium sans tête finit parfois par bloquer getUserMedia après une dizaine de captures dans le même navigateur.
+    run_pair(theme, base, desk_url, pw, hangups=True)
+    run_pair(theme, base, desk_url, pw, hangups=False)
+
+
+def run_pair(theme, base, desk_url, pw, hangups):
     t = theme
     app_browser = pw.chromium.launch(headless=True, args=ARGS + video_args('PPL_VISIO_VIDEO_APP'))
     desk_browser = pw.chromium.launch(headless=True, args=ARGS + video_args('PPL_VISIO_VIDEO_DESK'))
@@ -108,6 +123,19 @@ def run(theme, base, desk_url, pw):
         dctx, desk = open_desk(desk_browser, desk_url, width=1440, height=900, theme=theme, pre=FAKE_VISIO)
         lea = desk.evaluate('window.__lea')
         relay = VisioRelay(app, desk, {app.evaluate('__sb.meId()'): lea, app_coach: desk.evaluate('window.__coachId')})
+        for pg in (app, desk):
+            pg.evaluate(STRICT_TIMERS)
+            # Sons : lecture simulée pendant les appels (un vrai <audio> lu dans Chromium sans tête, avec les faux
+            # périphériques, bloque ensuite getUserMedia : artefact du banc de test) ; vrai son lu à la fin (sound_check)
+            pg.evaluate("() => { window.__realSoundEl = visioSoundEl; window.__plays = []; const el = k => ({ play: () => { __plays.push(k); return Promise.resolve(); }, pause() {}, currentTime: 0 });"
+                        " const els = { ring: el('ring'), ringback: el('ringback') }; window.visioSoundEl = k => els[k]; }")
+        if hangups:
+            hangup_cases(t, app, desk, desk_url, lea, relay)
+            sound_check(t, app, desk)
+            check(not app.errors and not desk.errors, f'{t} raccrocher : aucune erreur JS ({app.errors[:2]} {desk.errors[:2]})')
+            for c in (actx, dctx):
+                c.close()
+            return
 
         # ── 1. Le coach appelle depuis le site, Léa répond dans l'app ──
         open_my_coach(app)
@@ -197,7 +225,7 @@ def run(theme, base, desk_url, pw):
         shot(desk, f'10-visio-confirmee-site-{t}')
         app.click('[data-action="visio-join"]')
         desk.click('.vs-plan [data-vs="join"]')
-        check(relay.wait(lambda: phase(app) == 'live' and phase(desk) == 'live' and remote_playing(app) and remote_playing(desk), 25), f'{t} visio planifiée : les deux se retrouvent, image des deux côtés')
+        check(relay.wait(lambda: phase(app) == 'live' and phase(desk) == 'live' and remote_playing(app) and remote_playing(desk), 40), f'{t} visio planifiée : les deux se retrouvent, image des deux côtés (app {phase(app)}, site {phase(desk)}, {remote_playing(app)}, {remote_playing(desk)})')
         app.click('.vcall [data-v="end"]')
         check(relay.wait(lambda: app.locator('.vcall').count() == 0, 8), f'{t} Léa raccroche : écran refermé')
         # Une visio planifiée raccrochée se rejoint de nouveau pendant son créneau
@@ -236,6 +264,107 @@ def run(theme, base, desk_url, pw):
     finally:
         app_browser.close()
         desk_browser.close()
+
+
+def sound_check(t, app, desk):
+    """Vrai son, une fois tous les appels finis : les WAV fabriqués se lisent (durée de la boucle, lecture qui avance)."""
+    for pg, where in ((app, 'app'), (desk, 'site')):
+        r = pg.evaluate("""async () => { const out = {};
+            for (const [k, loop] of [['ring', 3], ['ringback', 5]]) { const el = __realSoundEl(k);
+              if (!(el.duration > 0)) await new Promise(res => { el.onloadedmetadata = res; el.onerror = res; setTimeout(res, 3000); });
+              let played = 'non';
+              try { el.muted = true; await el.play(); await new Promise(res => setTimeout(res, 400)); played = el.currentTime > 0 && !el.paused; el.pause(); } catch (e) { played = String(e); }
+              out[k] = [Math.round(el.duration * 10) / 10, played, loop]; }
+            return out; }""")
+        check(all(v[0] == v[2] and v[1] is True for v in r.values()), f'{t} {where} : sonnerie et retour d\'appel se lisent {r}')
+    check('ring' in app.evaluate('__plays') and 'ringback' in app.evaluate('__plays') and 'ring' in desk.evaluate('__plays') and 'ringback' in desk.evaluate('__plays'),
+          f'{t} sons demandés pendant les appels (app {app.evaluate("__plays.length")}, site {desk.evaluate("__plays.length")})')
+
+
+def call_state(page, call_id):
+    return page.evaluate('id => __sb.vi.calls.find(c => c.id === id)?.state || null', call_id)
+
+
+def hangup_cases(t, app, desk, desk_url, lea, relay):
+    """Raccrocher dans chaque phase, des deux côtés, serveur lent ou en panne (bug du 30/11 : Raccrocher sans effet
+    sur l'iPhone pendant que ça sonnait). Règle : l'écran se ferme tout de suite, le serveur et l'autre suivent."""
+    open_my_coach(app)
+    desk.goto(desk_url + f'#/eleve/{lea}')
+    desk.wait_for_selector('[data-vs="call"]')
+    desk.click('body')   # un premier clic dans la page : le site peut sonner (règle d'autolecture)
+    # Le site écoute « ça sonne » et a lu la liste (sinon le premier appel ne sonnerait qu'à la relecture des 30 s)
+    ready = relay.wait(lambda: desk.evaluate('() => !!deskVs.ringUser && visio.available === true'), 15)
+    check(ready, f'{t} site prêt à sonner ' + ('' if ready else desk.evaluate('() => JSON.stringify([deskVs.ringUser, visio.available, visio.error, visio.loading, document.visibilityState])')))
+
+    # ── a. Léa appelle, ça sonne sur le site, Léa annule avant toute réponse ──
+    app.click('.visio-call-cell')
+    check(relay.wait(lambda: desk.locator('.vring').count() == 1 and phase(app) == 'waiting', 15), f'{t} [sonne] ça sonne sur le site, l\'app attend ({phase(app)})')
+    check(relay.wait(lambda: app.evaluate('visioSoundNow()') == 'ringback', 3), f'{t} [sonne] retour d\'appel dans l\'app ({app.evaluate("visioSoundNow()")})')
+    check(desk.evaluate('visioSoundNow()') == 'ring', f'{t} [sonne] sonnerie sur le site ({desk.evaluate("[visioSoundNow(), typeof visioSoundPlay, (() => { try { visioSoundEl(`ring`); return `ok`; } catch (e) { return String(e); } })()]")})')
+    shot(desk, f'0-ca-sonne-site-{t}')
+    call_id = app.evaluate('visioLive.id')
+    app.tap('.vcall [data-v="end"]')
+    check(app.locator('.vcall').count() == 0, f'{t} [sonne] app : un seul toucher, écran fermé tout de suite')
+    check(app.evaluate("document.getElementById('app').inert") is False and app.evaluate('visioSoundNow()') is None, f'{t} [sonne] app utilisable, retour d\'appel arrêté')
+    check(relay.wait(lambda: desk.locator('.vring').count() == 0, 4), f'{t} [sonne] la sonnerie s\'arrête sur le site')
+    check(desk.evaluate('visioSoundNow()') is None, f'{t} [sonne] son du site arrêté')
+    check(relay.wait(lambda: call_state(app, call_id) == 'ended' and call_state(desk, call_id) == 'ended', 6), f'{t} [sonne] appel terminé au serveur ({call_state(app, call_id)})')
+    relay.wait(lambda: desk.locator('.vring').count() == 1, 4)   # liste relue : rien ne doit rouvrir
+    check(desk.locator('.vring').count() == 0 and app.locator('.vcall').count() == 0, f'{t} [sonne] rien ne rouvre l\'appel annulé')
+
+    # ── b. Le coach appelle, ça sonne dans l'app, le coach annule ──
+    desk.click('[data-vs="call"]')
+    check(relay.wait(lambda: app.locator('.vring').count() == 1, 15), f'{t} [sonne] ça sonne dans l\'app')
+    check(app.evaluate('visioSoundNow()') == 'ring' and relay.wait(lambda: desk.evaluate('visioSoundNow()') == 'ringback', 3), f'{t} [sonne] sonnerie dans l\'app, retour d\'appel sur le site')
+    call_id = desk.evaluate('deskVs.live.id')
+    desk.click('.vcall [data-v="end"]')
+    check(desk.locator('.vcall').count() == 0 and desk.evaluate('visioSoundNow()') is None, f'{t} [sonne] site : écran fermé tout de suite')
+    check(relay.wait(lambda: app.locator('.vring').count() == 0, 4) and app.evaluate('visioSoundNow()') is None, f'{t} [sonne] la sonnerie s\'arrête dans l\'app')
+    check(relay.wait(lambda: call_state(desk, call_id) == 'ended', 6), f'{t} [sonne] appel terminé au serveur')
+    relay.wait(lambda: app.locator('.vring').count() == 1, 4)
+    check(app.locator('.vring').count() == 0, f'{t} [sonne] rien ne refait sonner l\'app')
+
+    # ── c. Serveur en panne pendant que Léa annule : l'écran se ferme, le serveur est prévenu à son retour ──
+    app.click('.visio-call-cell')
+    check(relay.wait(lambda: desk.locator('.vring').count() == 1 and phase(app) == 'waiting', 15), f'{t} [panne] ça sonne')
+    call_id = app.evaluate('visioLive.id')
+    app.evaluate("__sb.fail.coach = 'offline'")
+    app.tap('.vcall [data-v="end"]')
+    check(app.locator('.vcall').count() == 0, f'{t} [panne] écran fermé tout de suite, serveur injoignable')
+    check(relay.wait(lambda: desk.locator('.vring').count() == 0, 4), f'{t} [panne] la sonnerie s\'arrête sur le site (« ça sonne » cancel)')
+    relay.wait(lambda: False, 2.5)
+    check(call_state(app, call_id) == 'ringing', f'{t} [panne] serveur pas encore prévenu ({call_state(app, call_id)})')
+    app.evaluate("__sb.fail.coach = null")
+    check(relay.wait(lambda: call_state(app, call_id) == 'ended', 12), f'{t} [panne] serveur revenu : appel terminé par un nouvel essai ({call_state(app, call_id)})')
+
+    # ── d. Serveur lent (10 s) : le coach décroche puis Léa raccroche en cours d'appel ──
+    desk.click('[data-vs="call"]')
+    check(relay.wait(lambda: app.locator('.vring').count() == 1, 15), f'{t} [lent] ça sonne dans l\'app')
+    app.tap('.vring [data-r="yes"]')
+    check(app.evaluate('visioSoundNow()') is None, f'{t} [lent] sonnerie arrêtée au toucher, avant la caméra et le micro')
+    ok = relay.wait(lambda: phase(app) == 'live' and phase(desk) == 'live', 25)
+    gum = '() => Promise.race([navigator.mediaDevices.getUserMedia({ audio: true, video: true }).then(s => { s.getTracks().forEach(x => x.stop()); return "ok"; }, e => String(e)), new Promise(r => setTimeout(() => r("pend"), 3000))])'
+    check(ok, f'{t} [en cours] relié (app {phase(app)}, site {phase(desk)})' + ('' if ok else f' gum app {app.evaluate(gum)} site {desk.evaluate(gum)}'))
+    app.evaluate(f'() => ({SLOW_HANGUP})(sb)')
+    app.tap('.vcall [data-v="end"]')
+    check(app.locator('.vcall').count() == 0, f'{t} [lent] app : écran fermé tout de suite, serveur lent')
+    check(app.evaluate('visioLive') is None and app.evaluate('window.__hangups') == 1, f'{t} [lent] serveur appelé en tâche de fond')
+    check(relay.wait(lambda: desk.locator('.vcall').count() == 0, 6), f'{t} [en cours] site : fin reçue, écran fermé')
+
+    # ── e. Léa appelle, le coach répond, le coach raccroche (serveur lent sur le site) ──
+    app.click('.visio-call-cell')
+    check(relay.wait(lambda: desk.locator('.vring').count() == 1, 15), f'{t} [en cours] ça sonne sur le site')
+    desk.click('.vring [data-r="yes"]')
+    check(desk.evaluate('visioSoundNow()') is None, f'{t} [en cours] sonnerie du site arrêtée au clic')
+    ok = relay.wait(lambda: phase(app) == 'live' and phase(desk) == 'live', 25)
+    check(ok, f'{t} [en cours] relié' + ('' if ok else f" (app {phase(app)}, site {phase(desk)}, {app.evaluate('JSON.stringify(__sb.vi.calls.map(c => [c.id.slice(0, 4), c.state]))')}, {desk.evaluate('JSON.stringify([deskVs.live?.id?.slice(0, 4), deskVs.live?.call?.state()])')})"))
+    check(app.evaluate('visioSoundNow()') is None, f'{t} [en cours] plus de retour d\'appel une fois relié')
+    desk.evaluate(f'() => ({SLOW_HANGUP})(deskClient())')
+    desk.click('.vcall [data-v="end"]')
+    check(desk.locator('.vcall').count() == 0, f'{t} [lent] site : écran fermé tout de suite')
+    check(relay.wait(lambda: app.locator('.vcall').count() == 0, 6), f'{t} [en cours] app : fin reçue, écran fermé')
+    check(app.evaluate("document.getElementById('app').inert") is False, f'{t} app de nouveau utilisable')
+    relay.wait(lambda: False, 1)
 
 
 def main():

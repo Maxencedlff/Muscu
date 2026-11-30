@@ -333,6 +333,82 @@ export default function ({ test, run, assert, sameJSON }) {
     assert.ok(h.pcs[0].closed, 'ancienne liaison du coach fermée');
   });
 
+  test('visio (raccrocher, 30/11) : minuteries du navigateur appelées en fonctions libres, raccroché tout de suite', async () => {
+    const h = run(`${harness}`);
+    // Comme Chrome et Safari : setTimeout appelé comme méthode d'un autre objet lève (« Illegal invocation »)
+    const real = run('setTimeout'), realClear = run('clearTimeout');
+    const strict = function (f, ms) { if (this !== undefined && this !== globalThis && this?.constructor?.name !== 'Window') throw new TypeError('Illegal invocation'); return real(f, ms); };
+    run('globalThis').setTimeout = strict;
+    run('globalThis').clearTimeout = function (t) { if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation'); return realClear(t); };
+    try {
+      const log = [];
+      const call = run('visioCallOpen')({ callId: ID, asCoach: true, transport: h.transport(log), fetchIce: async () => null, media: h.media(), makePc: c => new h.FakePc(c), instant: true });
+      await call.ready;
+      assert.equal(call.state().phase, 'waiting', 'en attente (minuterie de 45 s armée sans erreur)');
+      // Un seul toucher : fin immédiate, sans attendre, caméra et micro arrêtés, « bye » parti
+      call.hangup();
+      assert.equal(call.state().phase, 'ended');
+      assert.equal(call.state().reason, 'hangup');
+      assert.ok(call.localStream().getTracks().every(t => t.readyState === 'ended'), 'caméra et micro arrêtés');
+      await h.settle();
+      assert.ok(log.includes('bye'), '« bye » envoyé');
+    } finally { run('globalThis').setTimeout = real; run('globalThis').clearTimeout = realClear; }
+  });
+
+  test('visio (raccrocher, 30/11) : serveur prévenu en tâche de fond, plusieurs essais ; appel fini jamais rouvert', async () => {
+    const wait = () => Promise.resolve();
+    let n = 0;
+    const flaky = async () => (++n < 3 ? { ok: false, kind: 'server' } : { ok: true });
+    sameJSON(await run('visioRetry')(flaky, { wait }), { ok: true });
+    assert.equal(n, 3, 'trois essais');
+    n = 0;
+    sameJSON(await run('visioRetry')(async () => { n++; return { ok: false, kind: 'not_found' }; }, { wait }), { ok: false, kind: 'not_found' });
+    assert.equal(n, 1, 'refus définitif : pas d\'autre essai');
+    // Serveur qui ne répond jamais : chaque essai abandonné, le dernier résultat rendu
+    n = 0;
+    const r = await run('visioRetry')(() => { n++; return new Promise(() => {}); }, { delays: [0, 1, 1], timeoutMs: 5 });
+    assert.equal(r.kind, 'timeout');
+    assert.equal(n, 3);
+    // Serveur en panne (exception) : rien ne remonte
+    assert.equal((await run('visioRetry')(() => { throw new Error('panne'); }, { wait, delays: [0, 0] })).ok, false);
+    // Appel immédiat fini ici : retiré de la liste, une liste relue ne le fait plus sonner
+    run(`visioReset('moi')`);
+    run(`visio.calls = [cleanVisioCall(${row({})})]`);
+    run(`visioMarkEnded('${ID}')`);
+    assert.equal(run('visio.calls.length'), 0);
+    assert.equal(run(`visioDropEnded([cleanVisioCall(${row({})})]).length`), 0);
+    assert.equal(run(`visioDropEnded([cleanVisioCall(${row({ kind: 'scheduled', state: 'accepted' })})]).length`), 1, 'une visio planifiée se rejoint de nouveau');
+    assert.equal(run(`visioIncoming(visioDropEnded([cleanVisioCall(${row({})})]), Date.parse('2026-12-01T17:00:05Z'))`), null);
+    run(`visioReset('moi')`);
+  });
+
+  test('visio (raccrocher, 30/11) : appel fini chez l\'autre vu à la liste relue, seulement si elle est partie après l\'ouverture', () => {
+    const live = `[cleanVisioCall(${row({ state: 'live' })})]`;
+    assert.equal(run(`visioGoneFromList('${ID}', 1000, ${live}, 2000)`), null, 'en cours');
+    assert.equal(run(`visioGoneFromList('${ID}', 1000, [], 2000)`), 'remote', 'absent : fini');
+    assert.equal(run(`visioGoneFromList('${ID}', 1000, [], 500)`), null, 'lecture partie avant l\'ouverture : rien conclu');
+    assert.equal(run(`visioGoneFromList('${ID}', 1000, [], 0)`), null);
+    assert.equal(run(`visioGoneFromList('${ID}', 1000, [cleanVisioCall(${row({ state: 'declined' })})], 2000)`), 'declined');
+    assert.equal(run(`visioGoneFromList('${ID}', 1000, [cleanVisioCall(${row({ state: 'missed' })})], 2000)`), 'remote');
+  });
+
+  test('visio (sonnerie, 30/11) : sons fabriqués ici, WAV mono 16 bits, boucles de 3 s et 5 s', () => {
+    for (const [kind, loop] of [['ring', 3], ['ringback', 5]]) {
+      const buf = run(`visioSoundWav(VISIO_SOUND_SPECS.${kind}, 8000)`);
+      const v = new DataView(buf), tag = o => String.fromCharCode(...new Uint8Array(buf, o, 4));
+      assert.equal(tag(0), 'RIFF'); assert.equal(tag(8), 'WAVE'); assert.equal(tag(36), 'data');
+      assert.equal(v.getUint16(22, true), 1, 'mono');
+      assert.equal(v.getUint16(34, true), 16, '16 bits');
+      assert.equal(v.getUint32(40, true), loop * 8000 * 2, `${kind} : ${loop} s`);
+      let peak = 0;
+      for (let i = 44; i < buf.byteLength; i += 2) peak = Math.max(peak, Math.abs(v.getInt16(i, true)));
+      assert.ok(peak > 2000 && peak <= 32767, `${kind} : audible sans saturer (${peak})`);
+    }
+    // Retour d'appel discret : bien moins fort que la sonnerie
+    const peakOf = k => { const b = run(`visioSoundWav(VISIO_SOUND_SPECS.${k}, 8000)`), v = new DataView(b); let p = 0; for (let i = 44; i < b.byteLength; i += 2) p = Math.max(p, Math.abs(v.getInt16(i, true))); return p; };
+    assert.ok(peakOf('ringback') < peakOf('ring') / 3);
+  });
+
   test('visio (relecture du 01/12) : raccroché pendant la demande d\'accès → caméra et micro reçus ensuite arrêtés', async () => {
     const h = run(`${harness}`);
     let give;
