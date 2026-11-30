@@ -37,7 +37,7 @@ export default function ({ test, assert, sameJSON, ROOT }) {
   test('garde de l\'appelant : chaque fonction sans vérification de la passerelle répond 401 avant tout travail', () => {
     const config = read('supabase/config.toml');
     const open = [...config.matchAll(/\[functions\.([a-z-]+)\]\s*\n(?:#[^\n]*\n)*verify_jwt = false/g)].map(m => m[1]);
-    for (const f of ['delete-account', 'revoke-apple', 'report', 'verify-purchase', 'push-send', 'coach-photos-purge']) {
+    for (const f of ['delete-account', 'revoke-apple', 'report', 'verify-purchase', 'push-send', 'coach-photos-purge', 'alerte-admin']) {
       assert.ok(open.includes(f), `${f} : verify_jwt = false absent de config.toml`);
     }
     const GUARD = /const who = await caller\(req\);\s*\n\s*if \(!who\) return json\(\{ error: 'auth' \}, 401\);/;
@@ -61,6 +61,12 @@ export default function ({ test, assert, sameJSON, ROOT }) {
         read: "const secret = env('PHOTOS_PURGE_SECRET');",
         check: "if (!secret || !sameSecret(req.headers.get('x-purge-secret'), secret)) return json({ error: 'auth' }, 401);",
         policy: 'purge-policy.js',
+      },
+      // Alerte par e-mail à Maxence (docs/ALERTE_MAIL.md) : même modèle, appelée par le déclencheur d'error_reports
+      'alerte-admin': {
+        read: "const secret = env('ADMIN_ALERT_SECRET');",
+        check: "if (!secret || !sameSecret(req.headers.get('x-alerte-secret'), secret)) return json({ error: 'auth' }, 401);",
+        policy: 'alert-policy.js',
       },
     };
     // Dernière exception : error-report (docs/ERREURS_PROD.md), anonyme PAR CONCEPTION (un rapport d'erreur ne

@@ -10,8 +10,7 @@
 // 4. Au plus un e-mail par nom et par jour : public.srv_admin_alert_claim (jeton du jour + chiffres du moment).
 //    Déjà pris : 200 { sent: false }. Resend refuse ou ne répond pas : jeton rendu (srv_admin_alert_release), 502.
 import { adminClient, env, json } from '../_shared/http.ts';
-import { sameSecret } from '../_shared/same-secret.js';
-import { alertEmail, isAlertName } from './alert-policy.js';
+import { alertEmail, isAlertName, sameSecret } from './alert-policy.js';
 
 const ALERT_FROM = 'MDLF Training <noreply@mdlf.app>';
 

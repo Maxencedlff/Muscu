@@ -2,6 +2,9 @@
 // Testées par tests/deno/alerte_admin.test.ts. Aucune donnée d'élève : seulement le nom de l'alerte et des sommes
 // rendues par public.srv_admin_alert_claim (octets du stockage, Go du relais de la visio).
 
+// Comparaison en temps constant du secret partagé (_shared/same-secret.js, commune à push-send et coach-photos-purge)
+export { sameSecret } from '../_shared/same-secret.js';
+
 export const ALERT_NAMES = ['StorageQuotaNear', 'StorageQuotaFull', 'VisioQuotaTurnNear', 'VisioQuotaTurn', 'AlerteEssai'];
 export const STORAGE_LIMIT_BYTES = 1_000_000_000;   // 1 Go du plan gratuit, compté comme la garde (puissances de 10)
 const BILLING = 'supabase.com/dashboard › Billing';
