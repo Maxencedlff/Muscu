@@ -1,0 +1,22 @@
+/* Site du coach : « Installer sur cet appareil » (js/desk/install.js, docs/COACH_WEB.md), à part de desk.css (limite de taille
+   de tools/archi). Mêmes variables que desk.css, chargée juste après. */
+/* Rappel discret, une seule fois après la connexion : carte posée en bas, au-dessus de la barre d'onglets, qu'on ferme */
+.ihint { position: fixed; z-index: 25; right: 24px; bottom: calc(24px + var(--tabbar) + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px;
+  width: min(460px, calc(100vw - 32px)); background: var(--cell); color: var(--label); border: .5px solid var(--sep); border-radius: 14px; padding: 10px 6px 10px 16px; }
+.ihint p { font-size: 14px; line-height: 1.4; color: var(--label); }
+.ihint .btn.ic { color: var(--label2); background: none; }
+@media (max-width: 899px) { .ihint { right: 16px; } }
+@media (max-width: 520px) { .ihint { flex-wrap: wrap; } .ihint p { flex-basis: calc(100% - 54px); } }
+/* Safari sur Mac : feuille « Fichier › Ajouter au Dock… », deux étapes illustrées par la barre des menus et le menu */
+dialog.inst { width: min(480px, calc(100vw - 32px)); }
+.inst-steps { list-style: none; display: grid; gap: 16px; margin-bottom: 14px; }
+.inst-steps li { display: flex; gap: 12px; align-items: flex-start; }
+.inst-steps p { line-height: 1.45; }
+.inst-steps b { font-weight: 600; }
+.inst-n { flex: none; width: 26px; height: 26px; border-radius: 13px; background: var(--fill2); display: grid; place-items: center; font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
+.inst-bar, .inst-menu { display: flex; margin-top: 8px; background: var(--cell); border: .5px solid var(--sep); border-radius: 8px; font-size: 13px; overflow: hidden; }
+.inst-bar span { padding: 5px 10px; white-space: nowrap; }
+.inst-bar span:first-child { font-weight: 700; }
+.inst-menu { flex-direction: column; width: max-content; min-width: 200px; padding: 4px; }
+.inst-menu span { padding: 4px 10px; border-radius: 5px; color: var(--label2); }
+.inst-bar .on, .inst-menu .on { background: var(--fill2); color: var(--label); font-weight: 600; }

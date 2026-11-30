@@ -35,7 +35,7 @@ coach-web/js/desk/diet-model.js, nutrition.js  vague 4 : onglet Nutrition (plan 
 coach-web/js/desk/diet-edit-model.js, diet-editor.js  plans diète : logique pure, éditeur et envoi
 coach-web/js/desk/diet-lib.js, diet-pick.js           plans diète : liste (#/plans-diete) et Mes aliments ; dialogues (recherche Ciqual, code-barres, équivalents)
 coach-web/js/desk/install-model.js, install.js   installer le site sur cet appareil (section « Installer sur cet appareil »)
-coach-web/manifest.webmanifest, sw.js, offline.html, css/offline.css, icons/   site installable (même section)
+coach-web/manifest.webmanifest, sw.js, offline.html, css/offline.css, icons/   site installable (même section) ; css/desk-install.css : son rappel et sa feuille Safari
 coach-web/js/desk/diet-shop.js       plans diète : aperçu de la liste de courses d'un plan (règles de js/data/shopping.js, lecture seule)
 coach-web/js/desk/visio.js  visio : boutons « Appel vidéo » et « Proposer une visio » de la fiche, visios prévues, appel qui sonne, écran d'appel commun avec l'app (docs/VISIO.md)
 coach-web/js/desk/main.js   routes, gestes, clavier, inactivité, confirmation avant de quitter, démarrage (deskStart)
