@@ -61,7 +61,8 @@ def t_premier_lancement(bench, eng, dev, theme):
         page.evaluate("data.tour = 'seen'; save(true); if (typeof tourClose === 'function') tourClose()")
         page.wait_for_selector('.view.prog-add')
         imp = page.locator('.view.prog-add [data-action="plan-import"]')
-        R.check(imp.count() == 1 and imp.inner_text().strip() == 'Importer un programme', f'{t} Ajouter un programme : import proposé (texte, PDF, Hevy ou Strong)')
+        # Pastille « Nouveau » (jusqu'au premier import) à part du libellé
+        R.check(imp.count() == 1 and imp.locator('span').first.inner_text().strip() == 'Importer un programme', f'{t} Ajouter un programme : import proposé (texte, PDF, Hevy ou Strong)')
         names = page.locator('.view.prog-add .cell__title').all_inner_texts()
         R.check(any(n.startswith('Pousser, tirer, jambes') and '(PPL)' in n for n in names), f'{t} catalogue : nom français, nom courant entre parenthèses {names[:4]}')
         shot(page, LOT, f'prog_add_{t}')
