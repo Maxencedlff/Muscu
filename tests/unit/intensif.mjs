@@ -98,6 +98,36 @@ export default function ({ test, run, reset, assert, sameJSON }) {
     sameJSON(run(`techFields({ tech: 'drop', sub: [{ weight: '40', reps: '', done: false, auto: true }] }, { doneOnly: true })`), {});
   });
 
+  test('intensif : série ajoutée en séance, la technique « sur la dernière série » la suit (techFollowLast)', () => {
+    reset();
+    const ex = n => ({ name: 'Développé couché barre', sets: Array.from({ length: n }, () => ({ weight: '80', reps: '8', done: false, prev: null })) });
+    // e : l'exercice avant l'ajout (3 séries, technique posée), prep : ce qui est fait avant l'ajout
+    const add = (plan, on = null, prep = '', e = ex(3)) => run(`(() => { const e = ${S(e)}; applyIntensPlan(e, ${S(plan)}, ${S(on)}); ${prep};
+      e.sets.push({ weight: '80', reps: '8', done: false, prev: null }); const moved = techFollowLast(e, ${S(plan)}, ${S(on)});
+      return [moved, e.sets.map(s => s.tech || null), e.sets.map(s => (s.sub || []).length)]; })()`);
+    sameJSON(add('drop-last'), [true, [null, null, null, 'drop'], [0, 0, 0, 1]], 'drop set : glisse sur la 4e');
+    sameJSON(add('rp-last'), [true, [null, null, null, 'rp'], [0, 0, 0, 1]], 'rest-pause aussi');
+    sameJSON(add('cluster-last'), [true, [null, null, null, 'cluster'], [0, 0, 0, 1]], 'cluster aussi');
+    // Les drops ajoutés et leurs cases suivent tels quels
+    sameJSON(add('drop-last', null, "addSubSet(e.sets[2]); e.sets[2].sub[0].reps = '6'")[2], [0, 0, 0, 2]);
+    // Déjà commencé : la série qui le porte faite, ou un drop validé → rien ne bouge
+    sameJSON(add('drop-last', null, 'e.sets[2].done = true'), [false, [null, null, 'drop', null], [0, 0, 1, 0]]);
+    sameJSON(add('drop-last', null, 'e.sets[2].sub[0].done = true'), [false, [null, null, 'drop', null], [0, 0, 1, 0]]);
+    // Série choisie (« Série 3 » de 3, intensOn) : elle y reste ; toutes, top set : rien à faire
+    sameJSON(add('drop-last', { plan: 'drop-last', sets: [3] })[1], [null, null, 'drop', null]);
+    sameJSON(add('drop-all')[0], false);
+    sameJSON(add('topback')[1], ['top', 'backoff', 'backoff', null]);
+    // Technique retirée à la main avant l'ajout : rien ne revient
+    sameJSON(add('drop-last', null, 'applyTech(e.sets[2], null)')[1], [null, null, null, null]);
+    // Unilatéral : drop de chaque bras, il glisse aux deux bras ; l'ancienne série n'en garde aucun
+    const uni = run(`(() => { const e = { name: 'Curl concentration unilatéral', sets: [0, 1, 2].map(() => ({ weight: '12', reps: '10', done: false, prev: null })) };
+      applyIntensPlan(e, 'drop-last'); e.sets.push({ weight: '12', reps: '10', done: false, prev: null }); addSide2(e.sets[3]);
+      techFollowLast(e, 'drop-last'); return e.sets.map(s => [s.tech || null, (s.sub || []).length, (s.side2?.sub || []).length]); })()`);
+    sameJSON(uni, [[null, 0, 0], [null, 0, 0], [null, 0, 0], ['drop', 1, 1]], 'drop par bras sur la 4e');
+    // Sans programme : rien
+    assert.equal(run(`techFollowLast(${S(ex(4))}, null)`), false);
+  });
+
   test('intensif : prescription du programme (dernière, toutes, top set puis back-off), mesures exclues', () => {
     reset();
     const ex = n => ({ name: 'Développé couché barre', sets: Array.from({ length: n }, () => ({ weight: '80', reps: '8', done: false, prev: null })) });

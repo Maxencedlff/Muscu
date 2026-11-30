@@ -231,6 +231,26 @@ function applyIntensPlan(ex, plan, on = null) {
   work.forEach((s, i) => { const t = techs[i]; if (t && !s.done && !s.tech && applyTech(s, t)) { techSides(ex, s); n++; } });
   return n;
 }
+// Série ajoutée en séance (« + Série », « + Tour ») à un exercice dont le programme prescrit une technique « sur la dernière
+// série » (X-last sans séries choisies) : la technique suit la dernière série et glisse sur la nouvelle (retour de Maxence du
+// 30/11 : drop set sur la 3e de 3, une 4e ajoutée venait après le drop, impossible à faire avant). Série 1, 2, 3, 4, puis
+// le drop de la 4. Rien ne bouge si la série qui la porte est déjà faite (son drop suit, ou est commencé), si une
+// sous-série est validée, ou si la technique a été posée sur des séries choisies (« Première », « Série 2 »…).
+// Appelée juste après l'ajout (et après addSide2) ; renvoie true si la technique a glissé.
+function techFollowLast(ex, plan, on = null) {
+  const key = cleanIntens(plan), p = INTENS_PLANS[key];
+  if (!p || p.on !== 'last' || cleanIntensOn(on, key) || !ex || !canTech(ex)) return false;
+  const work = workSets(ex.sets), from = work.at(-2), to = work.at(-1);
+  if (!from || !to || to.done || setTech(to) || setTech(from) !== p.tech || from.done) return false;
+  if ([...(from.sub || []), ...(from.side2?.sub || [])].some(x => x?.done)) return false;
+  to.tech = from.tech;
+  to.sub = from.sub || [newSubSet(to, 0)];
+  delete from.tech; delete from.sub;
+  syncSide2Subs(from);
+  syncSide2Subs(to);
+  techSides(ex, to);
+  return true;
+}
 // Exercice unilatéral (js/data/unilateral.js) : une technique à sous-séries fait passer tout l'exercice par bras, le
 // drop set existe de chaque côté (demande de Maxence du 19/11 : « bras gauche lourd, allégé, puis bras droit » ; panel du
 // 20/11 : toutes les séries, les validées comprises, pas la seule série du drop). Renvoie le nombre de séries changées.
