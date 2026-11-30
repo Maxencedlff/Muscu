@@ -29,6 +29,7 @@ const VISIO_ANSWERED_WAIT_MS = 60_000;    // l'autre a décroché (accès à la 
 const VISIO_ICE_REFRESH_MS = 15 * 60_000; // identifiants TURN de 20 min, renouvelés toutes les 15 min pendant l'appel
 const VISIO_LIMIT_MS = 90 * 60_000;       // 90 minutes au plus par appel (le serveur aussi : call_limit)
 const VISIO_LIMIT_WARN_MS = 80 * 60_000;  // avertissement à 80 minutes
+const VISIO_BYE_LINGER_MS = 1_500;        // raccroché : le canal reste ouvert ce temps-là pour que « bye » parte
 const VISIO_STUN_ONLY = [{ urls: ['stun:stun.cloudflare.com:3478'] }];
 const VISIO_SIG_TYPES = ['hello', 'offer', 'answer', 'ice', 'media', 'restart', 'bye'];
 
@@ -126,17 +127,21 @@ function visioRingListen(client, me, onRing) {
 //   media     : navigator.mediaDevices ; makePc(config) → RTCPeerConnection ; onChange(instantané) à chaque changement
 //   instant   : appel immédiat (personne au bout de 45 s : « Pas de réponse ») ; une visio planifiée attend l'autre
 // Renvoie { state(), localStream(), remoteStream(), setMic(on), setCam(on), switchCamera(), suspend(), resume(),
-//   hangup(), end(reason), ready } ; `ready` se résout quand le canal est ouvert (ou l'appel fini).
+//   hangup(), end(reason), ready } ; hangup() et end() ferment l'appel tout de suite (rien n'est attendu) ; `ready` se résout quand le canal est ouvert (ou l'appel fini).
 function visioCallOpen(opts) {
   const { callId, asCoach, transport, fetchIce, onChange = () => {}, instant = false } = opts;
   const media = opts.media || (typeof navigator !== 'undefined' ? navigator.mediaDevices : null);
   const makePc = opts.makePc || (cfg => new RTCPeerConnection(cfg));
-  const T = opts.timers || { setTimeout, clearTimeout };
+  // Minuteries appelées en fonctions libres : { setTimeout, clearTimeout } appelé comme méthode lève « Illegal
+  // invocation » (Chrome) ou « Can only call Window.setTimeout on instances of Window » (Safari), ce qui bloquait
+  // Raccrocher et la mise en relation sur les vrais appareils (les tests, à l'horloge simulée, ne le voyaient pas)
+  const T = opts.timers || { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: t => clearTimeout(t) };
   const now = opts.now || (() => Date.now());
   const me = opts.peerId || visioPeerId();
   let s = visioInitial(now());
   let local = null, remote = null, pc = null, pcPeer = null, chan = null, remotePeer = null, facing = 'user', ice = null;
   let pending = [], waitTimer = null, lostTimer = null, giveUpTimer = null, negoTimer = null, iceTimer = null, limitTimers = null, closed = false;
+  let lingerChan = false;   // raccroché ici : le canal reste ouvert 1,5 s, le temps que « bye » parte
 
   const emit = () => { try { onChange(snapshot()); } catch { /* écran absent */ } };
   const dispatch = e => { const before = s; s = visioReduce(s, e); if (s !== before) { if (s.phase === 'ended') cleanup(); emit(); } };
@@ -152,7 +157,8 @@ function visioCallOpen(opts) {
     for (const t of limitTimers || []) clear(t);
     try { pc?.close(); } catch { /* déjà fermé */ }
     for (const t of local?.getTracks?.() || []) { try { t.stop(); } catch { /* déjà arrêté */ } }
-    try { chan?.close(); } catch { /* déjà fermé */ }
+    const c = chan, shut = () => { try { c?.close(); } catch { /* déjà fermé */ } };
+    if (lingerChan && c) T.setTimeout(shut, VISIO_BYE_LINGER_MS); else shut();
   }
 
   function videoSender() { return pc?.getSenders?.().find(x => x.track?.kind === 'video') || null; }
@@ -358,11 +364,13 @@ function visioCallOpen(opts) {
       waitTimer = clear(waitTimer);
       waitTimer = T.setTimeout(() => { waitTimer = null; dispatch({ type: 'timeout' }); }, VISIO_ANSWERED_WAIT_MS);
     },
-    // Raccrocher : « bye » envoyé à l'autre (1,5 s au plus), puis tout est fermé
-    async hangup() {
-      if (closed) return;
-      await Promise.race([send({ t: 'bye' }), new Promise(r => T.setTimeout(r, 1500))]);
+    // Raccrocher : tout est fermé TOUT DE SUITE (caméra, micro, liaison), sans rien attendre ; « bye » part sur le
+    // canal, laissé ouvert 1,5 s pour lui. Le serveur est prévenu par l'écran (visioHangupSoon), en tâche de fond.
+    hangup() {
+      if (closed) return Promise.resolve();
+      if (chan) { lingerChan = true; try { Promise.resolve(chan.send({ t: 'bye', from: me })).catch(() => {}); } catch { /* canal fermé */ } }
       dispatch({ type: 'hangup' });
+      return Promise.resolve();
     },
     end(reason) { dispatch({ type: reason === 'declined' ? 'declined' : reason === 'gone' ? 'gone' : 'bye' }); },
   };

@@ -251,6 +251,7 @@ fait rien. Dans une action, `return` remplace l'ancien `break` de sortie du `swi
 | `vivant-nutrition.js` | Mouvement utile de la nutrition : repas coché (rond rempli de vert, coche tracée) après le dessin (`vnAfterRender`) |
 | `vivant-coach.js` | Mouvement utile du Coach, du Social et des Messages : message arrivé ou envoyé, réaction, planning ouvert (`sbcAfterRender`) |
 | `visio-view.js` | Écran d'appel vidéo commun à l'app et au site du coach : vidéo de l'autre, vignette de soi, Micro, Caméra, Retourner, Plus (Signaler, Bloquer), Raccrocher, bandeau « En appel » et durée (règle 2.5.14), messages d'attente et de fin (`visioViewMount`, `visioVeilText`) ; appel qui sonne (`visioRingMount`) ; icônes en ligne (`VISIO_ICONS`), styles `css/visio.css` |
+| `visio-sound.js` | Sons de la visio, fabriqués dans le code (WAV en lien blob:, aucune licence) : sonnerie de l'appel reçu et retour d'appel discret chez l'appelant (`visioSoundPlay`, `visioSoundStop`, `visioRingbackFor`), arrêt à 45 s au plus ; lus par un élément <audio>, jamais par le module natif des bips (micro de l'appel) ; site : sons préparés au premier geste (`visioSoundUnlockOnGesture`) |
 
 ### js/features/
 

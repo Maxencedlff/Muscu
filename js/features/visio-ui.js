@@ -56,41 +56,57 @@ function visioLayer(cls) {
   return el;
 }
 function visioUnlayer() {
+  visioHoldSounds();
   if (visioLive || visioRinging) return;
   const app = $('#app');
   if (app) app.inert = false;
 }
+// Aucun bip de l'app pendant un appel ni pendant que ça sonne : le module natif refixe la session audio d'iOS en
+// lecture seule (.playback), ce qui couperait le micro de l'appel (holdSounds, js/core/haptics-audio.js)
+function visioHoldSounds() { holdSounds(!!(visioLive || visioRinging)); }
 
 // Ouvre l'écran d'appel pour une ligne du serveur (appel immédiat qui sonne chez l'autre, ou en cours)
 function visioOpen(row, { instant }) {
   if (visioLive) return;
   const key = visioKeyOf(row), name = visioName(key), other = row.with;
   const el = visioLayer('visio-call');
-  const live = visioLive = { id: row.id, key, other, name, el, call: null, view: null };
-  holdSounds(true);   // aucun bip de l'app pendant l'appel (session audio d'iOS : le micro resterait coupé)
+  const live = visioLive = { id: row.id, key, other, name, el, call: null, view: null, kind: row.kind, openedAt: Date.now(), caller: instant };
+  visioHoldSounds();
   live.view = visioViewMount(el, { name, asCoach: row.asCoach, canFlip: !!Native.isNative, canBlock: true,
-    onHangup: () => visioHangupFlow(), onReport: () => visioReportFlow(), onBlock: () => visioBlockFlow() });
+    onHangup: () => visioHangupFlow(live), onReport: () => visioReportFlow(), onBlock: () => visioBlockFlow() });
   live.call = visioCallOpen({ callId: row.id, asCoach: row.asCoach, instant, transport: visioRealtimeTransport(sb), fetchIce: visioFetchIce,
-    onChange: st => { live.view.update(st); if (st.phase === 'ended') visioClosing(live, st); } });
+    onChange: st => { visioRingbackFor(live, st); live.view.update(st); if (st.phase === 'ended') visioClosing(live, st); } });
   live.view.attach(live.call);
   live.view.update(live.call.state());
   haptic();
 }
-// Fin de l'appel : serveur prévenu, message de fin 1,5 s, puis l'écran se ferme
+// Fin de l'appel. Caméra, micro et liaison sont déjà arrêtés (visioCallOpen) ; raccroché ici, l'écran se ferme tout
+// de suite, sinon après le message de fin (1,5 s). Puis, en tâche de fond : le serveur (plusieurs essais) et l'autre
+// (« ça sonne » cancel, en plus du « bye » du canal)
 function visioClosing(live, st) {
   if (live.closing) return;
   live.closing = true;
-  if (st.reason !== 'remote' && st.reason !== 'gone') visioHangup(live.id);
-  if (st.reason === 'no-answer' || (st.reason === 'hangup' && !st.startedAt)) visioRingSend(sb, live.other, { t: 'cancel', call: live.id });
+  if (visioSoundNow() === 'ringback') visioSoundStop();
+  if (live.kind === 'instant') visioMarkEnded(live.id);
+  if (st.reason !== 'remote' && st.reason !== 'gone') {
+    visioHangupSoon(live.id);
+    visioRingSend(sb, live.other, { t: 'cancel', call: live.id });
+  }
   if (st.reason === 'denied') showToast('Caméra ou micro refusés : autorise-les dans Réglages.', { error: true });
-  setTimeout(() => {
+  const close = () => {
     live.view.destroy();
-    if (visioLive === live) { visioLive = null; holdSounds(false); }
+    if (visioLive === live) visioLive = null;
     visioUnlayer();
     visioRefresh();
-  }, 1500);
+  };
+  if (st.reason === 'hangup') close(); else setTimeout(close, 1500);
 }
-async function visioHangupFlow() { haptic(); await visioLive?.call?.hangup(); }
+// Un seul toucher : l'appel se ferme ici et maintenant, le reste suit en tâche de fond
+function visioHangupFlow(live = visioLive) {
+  if (!live || live.closing) return;
+  haptic();
+  live.call?.hangup();
+}
 
 // Signaler depuis l'appel : l'appel continue (on peut raccrocher ensuite). Même signalement que la messagerie
 // (report_chat : les 50 derniers messages sont joints ; la vidéo n'étant jamais enregistrée, rien de l'appel)
@@ -112,7 +128,7 @@ async function visioBlockFlow() {
   if (!live) return;
   const ok = await blockCoachFlow(live.other, live.key);
   if (!ok || visioLive !== live) return;
-  await live.call.hangup();
+  live.call.hangup();
   const r = await socialBlock(live.other);
   socialToast(r, `${live.name} bloqué, suivi arrêté`);
   coachRefresh();
@@ -139,35 +155,50 @@ async function visioStartFlow(key) {
 // ── Appel qui sonne chez moi ────────────────────────────────
 
 function visioRingShow(row) {
-  if (visioLive || visioRinging?.id === row.id) return;
+  if (visioLive || visioRinging?.id === row.id || visio.ended.has(row.id)) return;
   visioRingHide();
   const key = visioKeyOf(row);
   const el = visioLayer('visio-ring');
   const ring = visioRinging = { id: row.id, el, view: null, timer: null };
+  visioHoldSounds();
   ring.view = visioRingMount(el, { name: visioName(key),
     onAccept: () => visioRingAnswer(row, true), onDecline: () => visioRingAnswer(row, false) });
   ring.timer = setTimeout(() => { if (visioRinging === ring) visioRingHide(); }, Math.max(1000, VISIO_RING_MS - (Date.now() - row.createdAt)));
-  // Sonnerie : les bips de l'app (réglage Son respecté) et une vibration, toutes les 3 s tant que ça sonne
-  const tone = () => { haptic('medium'); playMelody('restCount'); };
-  tone();
-  ring.tone = setInterval(tone, 3000);
+  // Sonnerie (élément <audio>, jamais le module natif des bips) et deux vibrations à chaque carillon, toutes les 3 s
+  visioSoundPlay('ring');
+  const buzz = () => { haptic('medium'); ring.buzz2 = setTimeout(() => haptic('medium'), 450); };
+  buzz();
+  ring.tone = setInterval(buzz, 3000);
   announce(`${visioName(key)} t'appelle en vidéo`);
 }
 function visioRingHide() {
   const ring = visioRinging;
   if (!ring) return;
+  visioSoundStop();
   clearTimeout(ring.timer);
   clearInterval(ring.tone);
+  clearTimeout(ring.buzz2);
   ring.view.destroy();
   visioRinging = null;
   visioUnlayer();
 }
+// Répondre : la sonnerie s'arrête au toucher (avant que l'appel ne prenne le micro), l'appel s'ouvre une fois le
+// serveur d'accord. Refuser : l'écran se ferme tout de suite, l'autre et le serveur sont prévenus ensuite.
 async function visioRingAnswer(row, accept) {
-  const r = await visioAnswer(row.id, accept);
+  visioSoundStop();
+  if (visioRinging?.id === row.id) { clearInterval(visioRinging.tone); clearTimeout(visioRinging.buzz2); }
+  if (!accept) {
+    visioMarkEnded(row.id);
+    visioRingHide();
+    visioRingSend(sb, row.with, { t: 'declined', call: row.id });
+    visioDeclineSoon(row.id);
+    return;
+  }
+  const r = await visioAnswer(row.id, true);
   visioRingHide();
-  if (!r.ok) { showToast(r.kind === 'not_found' ? 'L\'appel est terminé.' : visioErrorText(r.kind), { error: true }); return; }
-  visioRingSend(sb, row.with, { t: accept ? 'answered' : 'declined', call: row.id });
-  if (accept) visioOpen(r.call || row, { instant: false });
+  if (!r.ok) { visioMarkEnded(row.id); showToast(r.kind === 'not_found' ? 'L\'appel est terminé.' : visioErrorText(r.kind), { error: true }); return; }
+  visioRingSend(sb, row.with, { t: 'answered', call: row.id });
+  visioOpen(r.call || row, { instant: false });
 }
 
 // Message sur mon canal « ça sonne » : rien n'est cru, la liste est relue
@@ -180,9 +211,23 @@ function visioRingRefresh() {
 }
 function visioOnRing(msg) {
   if (msg.t === 'declined' && visioLive?.id === msg.call) { visioLive.call.end('declined'); return; }
-  if (msg.t === 'answered' && visioLive?.id === msg.call) visioLive.call.answered();
-  if (msg.t === 'cancel' && visioRinging?.id === msg.call) visioRingHide();
+  if (msg.t === 'answered' && visioLive?.id === msg.call) { visioLiveAnswered(); }
+  // cancel : l'autre a raccroché (pendant que ça sonnait ou pendant l'appel) ; l'appel ne sonnera plus jamais ici
+  if (msg.t === 'cancel') {
+    const live = visioLive;
+    if (live?.id === msg.call && live.kind === 'instant') visioMarkEnded(msg.call);
+    if (visioRinging?.id === msg.call) { visioMarkEnded(msg.call); visioRingHide(); }
+    if (live?.id === msg.call && !live.closing) live.call.end('remote');
+  }
   visioRingRefresh();
+}
+// L'autre a décroché : plus de retour d'appel, plus de « Pas de réponse » à 45 s
+function visioLiveAnswered() {
+  const live = visioLive;
+  if (!live) return;
+  live.answered = true;
+  if (visioSoundNow() === 'ringback') visioSoundStop();
+  live.call.answered();
 }
 function visioCheckIncoming() {
   const row = visioAvailable() ? visioIncoming(visio.calls) : null;
@@ -219,13 +264,18 @@ onAccountChange(() => {
   visioReset(id);
   if (visioLive) visioLive.call.end('gone');
   visioRingHide();
+  visioSoundStop();
   visioSyncRing();
 });
 // État du coach relu (premier plan, onglet) : la visio suit, la cellule et l'écoute aussi
 onCoachChange(() => {
   visioCheckIncoming();
   // L'autre a décroché (liste relue) : l'appel ne finit plus en « Pas de réponse »
-  if (visioLive && visio.calls.some(c => c.id === visioLive.id && c.state === 'live')) visioLive.call.answered();
+  const live = visioLive;
+  if (live && visio.calls.some(c => c.id === live.id && c.state === 'live')) visioLiveAnswered();
+  // Appel immédiat fini au serveur (l'autre a raccroché et son « bye » s'est perdu) : fin ici aussi
+  const gone = live && !live.closing && live.kind === 'instant' ? visioGoneFromList(live.id, live.openedAt) : null;
+  if (gone) live.call.end(gone);
   visioSyncRing();
   // Première lecture seulement (jamais en boucle : une erreur attend le prochain premier plan)
   if (account.user && visio.available === null && !visio.loading && !visio.loadedAt && !visio.error && (coachRole().isCoach || coachRole().hasCoach)) visioRefresh();

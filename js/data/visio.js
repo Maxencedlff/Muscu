@@ -26,7 +26,9 @@ const VISIO_NOTIF_BASE = 7200;                // identifiants des rappels locaux
 const VISIO_NOTIF_MAX = 64;
 const VISIO_STATES = ['ringing', 'proposed', 'accepted', 'live', 'ended', 'declined', 'cancelled', 'missed', 'expired', 'past'];
 
-const visio = { userId: null, available: null, calls: [], loadedAt: 0, loading: false, error: null };
+// ended : appels immédiats finis ici (raccroché, refusé, sonnerie arrêtée) : une liste relue avant que le serveur le
+// sache ne les fait plus jamais sonner ni rouvrir. loadedFrom : heure de DÉPART de la dernière lecture réussie
+const visio = { userId: null, available: null, calls: [], loadedAt: 0, loadedFrom: 0, loading: false, error: null, ended: new Set() };
 let visioSeq = 0;   // +1 au changement de compte : une réponse arrivée après n'écrit plus rien
 
 // ── Logique pure : ce que renvoie le serveur ─────────────────
@@ -194,18 +196,18 @@ function visioAvailable() { return !!account.user && visio.available !== false &
 
 function visioReset(userId) {
   visioSeq++;
-  Object.assign(visio, { userId, available: null, calls: [], loadedAt: 0, loading: false, error: null });
+  Object.assign(visio, { userId, available: null, calls: [], loadedAt: 0, loadedFrom: 0, loading: false, error: null, ended: new Set() });
 }
 
 // Relit visio_list (rpc : coachRpc dans l'app, deskRpc sur le site). true si la liste a pu être lue.
 async function visioRefresh({ rpc = coachRpc, minAge = 0 } = {}) {
   if (visio.loading || (minAge && Date.now() - visio.loadedAt < minAge)) return !visio.error;
-  const seq = visioSeq;
+  const seq = visioSeq, from = Date.now();
   visio.loading = true;
   const r = await rpc('visio_list', {});
   if (seq !== visioSeq) return false;
   visio.loading = false;
-  if (r.ok) { visio.calls = cleanVisioList(r.data); visio.available = true; visio.error = null; visio.loadedAt = Date.now(); }
+  if (r.ok) { visio.calls = visioDropEnded(cleanVisioList(r.data)); visio.available = true; visio.error = null; visio.loadedAt = Date.now(); visio.loadedFrom = from; }
   else if (r.kind === 'missing') { visio.available = false; visio.calls = []; visio.error = null; }
   else visio.error = r.kind;
   notifyCoach();
@@ -214,7 +216,7 @@ async function visioRefresh({ rpc = coachRpc, minAge = 0 } = {}) {
 // Remplace (ou ajoute) une ligne renvoyée par une RPC, puis prévient l'écran
 function visioPut(raw) {
   const c = cleanVisioCall(raw);
-  if (!c) return null;
+  if (!c || !visioDropEnded([c]).length) return null;
   visio.calls = [...visio.calls.filter(x => x.id !== c.id), c];
   notifyCoach();
   return c;
@@ -234,6 +236,53 @@ async function visioHangup(id, { rpc = coachRpc } = {}) {
   const r = await rpc('visio_hangup', { call: id });
   if (r.ok) { visio.calls = visio.calls.filter(c => c.id !== id || c.kind === 'scheduled'); notifyCoach(); }
   return r;
+}
+
+// ── Fin d'un appel : locale d'abord, serveur ensuite ────────
+// Raccrocher ne dépend jamais du serveur : l'écran se ferme tout de suite, puis visio_hangup (ou le refus) part en
+// tâche de fond, avec plusieurs essais. Un appel immédiat fini ici est noté : ni la liste relue, ni un « ça sonne » en
+// retard ne le font sonner ou rouvrir.
+const VISIO_RETRY_MS = [0, 2_000, 6_000, 15_000];   // essais du serveur après une fin locale
+const VISIO_RPC_TIMEOUT_MS = 8_000;                 // un essai qui ne répond pas est abandonné (le suivant part)
+
+function visioMarkEnded(id) {
+  if (!id) return;
+  visio.ended.add(id);
+  // Appel immédiat seulement : une visio planifiée raccrochée se rejoint de nouveau dans son créneau
+  const before = visio.calls.length;
+  visio.calls = visioDropEnded(visio.calls);
+  if (visio.calls.length !== before) notifyCoach();
+}
+function visioDropEnded(calls) { return calls.filter(c => c.kind !== 'instant' || !visio.ended.has(c.id)); }
+
+// fn() → { ok, kind } ; rejouée jusqu'au succès ou à un refus définitif (not_found : l'appel est déjà fini ou
+// injoignable ; missing : serveur sans visio ; signed_out). Résout le dernier résultat.
+async function visioRetry(fn, { delays = VISIO_RETRY_MS, timeoutMs = VISIO_RPC_TIMEOUT_MS, wait = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
+  let r = { ok: false, kind: 'server' };
+  for (const d of delays) {
+    if (d) await wait(d);
+    try {
+      let timer;
+      const late = new Promise(res => { timer = setTimeout(() => res({ ok: false, kind: 'timeout' }), timeoutMs); });
+      r = await Promise.race([Promise.resolve().then(fn), late]).finally(() => clearTimeout(timer));
+    } catch { r = { ok: false, kind: 'server' }; }
+    if (r?.ok || ['not_found', 'missing', 'signed_out'].includes(r?.kind)) return r;
+  }
+  return r;
+}
+// Raccroché ici (ou appel fini pour une autre raison que l'autre) : le serveur le saura, quoi qu'il arrive au réseau
+function visioHangupSoon(id, { rpc = coachRpc, ...opts } = {}) { return visioRetry(() => visioHangup(id, { rpc }), opts); }
+// Refusé ici : l'écran qui sonne est déjà fermé, le refus part ensuite
+function visioDeclineSoon(id, { rpc = coachRpc, ...opts } = {}) { return visioRetry(() => visioAnswer(id, false, { rpc }), opts); }
+
+// L'appel immédiat en cours (ouvert à openedAt) a-t-il fini chez l'autre ou au serveur ? Vrai seulement d'après une
+// liste lue APRÈS l'ouverture (une lecture partie avant ne connaît pas encore l'appel). null s'il continue, sinon la
+// raison de fin pour visioCallOpen().end : 'declined' (refusé), 'remote' (absent, fini, manqué)
+function visioGoneFromList(id, openedAt, calls = visio.calls, loadedFrom = visio.loadedFrom) {
+  if (!loadedFrom || loadedFrom <= openedAt) return null;
+  const c = calls.find(x => x.id === id);
+  if (c && ['ringing', 'live'].includes(c.state)) return null;
+  return c?.state === 'declined' ? 'declined' : 'remote';
 }
 async function visioCancel(id, { rpc = coachRpc } = {}) {
   const r = await rpc('visio_cancel', { call: id });

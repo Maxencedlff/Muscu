@@ -129,6 +129,7 @@ const SCRIPTS = [
   'js/ui/forms.js',
   'js/ui/body-map.js',
   'js/ui/body-tip.js',
+  'js/ui/visio-sound.js',
   'js/ui/body-zoom.js',
   'js/ui/medal.js',
   'js/app/actions.js',
