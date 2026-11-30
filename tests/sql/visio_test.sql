@@ -276,7 +276,7 @@ end $$;
 reset role;
 delete from private.social_rate where action in ('visio_turn', 'visio_call');
 do $$
-declare id uuid; j jsonb; e numeric;
+declare id uuid; j jsonb; e numeric; ok boolean;
 begin
   -- Estimation : un identifiant de 20 min = 1,25 Mbit/s pendant 20 min = 0,1875 Go ; un appel fini l'arrête plus tôt
   delete from private.visio_turn_grants;
@@ -300,7 +300,11 @@ begin
   set local role service_role;
   j := public.visio_turn_grant(pg_temp.vu('s'), id, 1);
   if not (j ? 'quota') then raise 'nouvel appel servi au-delà du seuil : %', j; end if;
-  if not exists (select 1 from public.error_reports r where r.name = 'VisioQuotaTurn') then raise 'Maxence pas prévenu (error_reports)'; end if;
+  -- Sans error_reports (retour arrière de 20261129010000 seul), l'alerte est perdue sans gêner l'appel
+  if to_regclass('public.error_reports') is not null then
+    execute 'select exists (select 1 from public.error_reports r where r.name = $1)' into ok using 'VisioQuotaTurn';
+    if not ok then raise 'Maxence pas prévenu (error_reports)'; end if;
+  end if;
   -- Usage réel de Cloudflare prioritaire : 0,1 Go → servi
   j := public.visio_turn_grant(pg_temp.vu('s'), id, 1, 0.1);
   if j ? 'quota' or j ->> 'source' <> 'cloudflare' then raise 'usage réel ignoré : %', j; end if;
@@ -317,7 +321,10 @@ begin
   set local role service_role;
   j := public.visio_turn_grant(pg_temp.vu('k'), id, 1, 0.85);
   if j ? 'quota' then raise 'refusé sous le seuil'; end if;
-  if not exists (select 1 from public.error_reports r where r.name = 'VisioQuotaTurnNear') then raise 'alerte des 80 %% absente'; end if;
+  if to_regclass('public.error_reports') is not null then
+    execute 'select exists (select 1 from public.error_reports r where r.name = $1)' into ok using 'VisioQuotaTurnNear';
+    if not ok then raise 'alerte des 80 %% absente'; end if;
+  end if;
 end $$;
 update private.visio_turn_usage set cap_gb = 700, real_gb = null, measured_at = null;
 delete from private.visio_turn_grants;
