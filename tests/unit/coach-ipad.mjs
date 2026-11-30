@@ -101,7 +101,7 @@ export default function ({ test, assert, ROOT }) {
     const p = policyOf(embedHtml(site));
     const s = policyOf(site);
     assert.deepEqual(p['script-src'], ["'self'", 'capacitor://localhost'], 'ni Apple JS ni aucun hôte : rien ne vient du site distant');
-    for (const k of Object.keys(s)) if (s[k].includes("'self'")) assert.ok(p[k].includes('capacitor://localhost'), `${k} : origine du paquet nommée (cadre isolé sous capacitor://)`);
+    for (const k of Object.keys(s)) if (s[k].includes("'self'") && !['worker-src', 'manifest-src'].includes(k)) assert.ok(p[k].includes('capacitor://localhost'), `${k} : origine du paquet nommée (cadre isolé sous capacitor://)`);
     assert.ok(s['script-src'].includes('https://appleid.cdn-apple.com'), 'le site garde Apple JS');
     // blob: (images déchiffrées) : déjà dans la CSP du site depuis les photos sur ordinateur (vague 5), ajouté sinon, jamais deux fois
     const img = s['img-src'].flatMap(v => (v === "'self'" ? [v, 'capacitor://localhost'] : [v]));
@@ -110,7 +110,9 @@ export default function ({ test, assert, ROOT }) {
     assert.deepEqual(p['frame-src'], ["'none'"]);
     const withApp = v => v.flatMap(x => (x === "'self'" ? [x, 'capacitor://localhost'] : [x]));
     assert.deepEqual(p['connect-src'], withApp(s['connect-src']), 'mêmes connexions que le site (Supabase seulement)');
-    for (const k of Object.keys(s)) if (!['script-src', 'img-src'].includes(k)) assert.deepEqual(p[k], withApp(s[k]), k);
+    for (const k of Object.keys(s)) if (!['script-src', 'img-src', 'worker-src', 'manifest-src'].includes(k)) assert.deepEqual(p[k], withApp(s[k]), k);
+    assert.deepEqual(p['worker-src'], ["'none'"], 'copie embarquée : aucun service worker');
+    assert.deepEqual(p['manifest-src'], ["'none'"], 'copie embarquée : aucun manifeste');
     assert.throws(() => embedPolicy("default-src 'none'; img-src 'self'; frame-src 'self'"), /script-src/);
     assert.throws(() => embedPolicy("script-src 'self'; img-src 'self'; frame-src *"), /frame-src/);
   });

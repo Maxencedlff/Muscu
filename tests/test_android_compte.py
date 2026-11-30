@@ -74,6 +74,10 @@ def o_compte(bench):
             labels = page.locator('.auth-buttons .auth-btn').all_inner_texts()
             R.check(labels and 'Google' in labels[0] and not any('Apple' in x for x in labels), f'{t} Bienvenue : Google d\'abord, pas d\'Apple {labels}')
             R.check(page.locator('[data-provider="apple"]').count() == 0, f'{t} aucun bouton Apple')
+            # Un seul bouton principal (Google), l'e-mail en petit sous « Ou continuer avec » (panel efficacité-design du 30/11)
+            alt = page.locator('.auth-alt .auth-btn')
+            R.check(alt.count() == 1 and page.locator('.auth-alt [data-action="auth-email"]').count() == 1
+                    and alt.first.get_attribute('aria-label') == 'Continuer avec un e‑mail', f'{t} Bienvenue : E-mail en petit dans .auth-alt')
             shot(page, LOT, f'1-bienvenue-{t}')
             page.evaluate("document.querySelectorAll('.auth').forEach(e => e.remove())")
 

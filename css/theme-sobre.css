@@ -253,11 +253,16 @@ html:not(.type-xl) .team-week__tile { white-space: nowrap; }
    - avertissements (« à surveiller », sel dépassé, douleur notée, note d'un ami) : couleur du texte, en demi-gras ;
    - texte des records : couleur du texte, l'or reste à la médaille (« or = record, icône seulement », en tête de fichier ;
      en clair, l'or foncé #A05A00 des « 4 records » se lisait comme un second orange) ;
-   - teinte « orange » des pastilles et icônes (repères, guide, barre du sel) : gris système ;
+   - aplats d'alerte orange (douleur notée, barre du sel dépassé, icône du guide) : gris système ;
    - coches et cases cochées : couleur du texte, coche en négatif (comme les cases de Rappels) ;
    - étiquettes : gris de remplissage ; non-lus : rouge des notifications (--sb-badge) ;
    - mes bulles de messages : couleur du texte, texte en négatif (les bulles reçues restent grises). */
-:root, body, body.light { --orange-text: var(--label); --gold-text: var(--label); --orange: #8E8E93; }
+:root, body, body.light { --orange-text: var(--label); --gold-text: var(--label); }
+/* --orange n'est pas redéfini : il reste la teinte d'origine des jours (Push, Upper, Pecs, Haut du corps : js/data/
+   programmes.js), du récap de l'année et des repères de l'import, qui ne sont pas des boutons. Seuls les aplats d'alerte
+   qui le prenaient passent au gris système */
+.review-notes--pain { background: color-mix(in srgb, #8E8E93 16%, var(--cell)); box-shadow: inset 0 0 0 1px color-mix(in srgb, #8E8E93 45%, transparent); }
+.review-notes__flag, .diet-salt--over .water-bar__fill, .guide-ic--orange { background: #8E8E93; }
 .txt-warn, .pl__warn, .strava-warn, .comment__note, .progress-sig--warn, .team-week__tile--warn .team-week__val,
 .review-notes--pain .review-notes__head, .diet-salt--over .diet-salt__note { font-weight: 600; }
 .coach-tag { background: var(--fill); color: var(--label); }

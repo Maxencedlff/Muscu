@@ -120,7 +120,7 @@ def t_welcome(bench, eng, dev, theme):
         # VoiceOver entend la phrase entière
         labels = page.locator('.auth .auth-btn').all_inner_texts()
         names = page.evaluate("[...document.querySelectorAll('.auth .auth-btn')].map(b => b.getAttribute('aria-label') || b.textContent.trim())")
-        R.check([l.strip() for l in labels] == ['Continuer avec Apple', 'Google', 'E-mail'], f'{t} un bouton principal, deux petits {labels}')
+        R.check([l.strip() for l in labels] == ['Continuer avec Apple', '', 'E-mail'], f'{t} un bouton principal, deux petits (le « G » seul, charte Google) {labels}')
         R.check(names == ['Continuer avec Apple', 'Continuer avec Google', 'Continuer avec un e-mail'], f'{t} noms VoiceOver {names}')
         hs = page.evaluate("[...document.querySelectorAll('.auth .auth-btn')].map(b => b.getBoundingClientRect().height)")
         R.check(hs[0] > hs[1] and hs[1] >= 44 and page.locator('.auth .auth-alt .auth-btn').count() == 2, f'{t} principal plus grand, petits de 44 pt au moins {hs}')

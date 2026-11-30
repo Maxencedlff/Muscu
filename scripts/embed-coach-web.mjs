@@ -33,6 +33,8 @@ export function embedPolicy(policy) {
   const img = get('img-src');
   if (!img.includes('blob:')) img.push('blob:');
   if (get('frame-src')[1] !== "'none'") throw new Error('CSP de coach-web : frame-src doit rester fermé');
+  // Ni service worker ni manifeste dans la copie embarquée (« Installer sur cet appareil » est propre au site) : fermés
+  for (const name of ['worker-src', 'manifest-src']) { const d = dirs.find(x => x[0] === name); if (d) d.splice(1, d.length - 1, "'none'"); }
   // Cadre isolé (sandbox sans allow-same-origin) : son origine est opaque, et sous capacitor:// WebKit ne fait plus
   // correspondre 'self' aux fichiers du paquet (page vide, feuille de style et scripts refusés : vu par le test
   // XCUITest sur le simulateur iPad, 25/11/2026). L'origine du paquet est donc nommée à côté de 'self'

@@ -39,9 +39,11 @@ function signInButtonsHtml() {
 // iPhone, Google sur Android), puis les autres en petit, côte à côte, sous « Ou continuer avec » (panel efficacité-design
 // du 30/11 : trois gros boutons empilés faisaient un « mur de comptes »). Charte Apple : « Continuer avec Apple » jamais
 // plus petit qu'un autre moyen. Le nom lu par VoiceOver reprend la phrase entière (WCAG 2.5.3 : il contient le texte vu)
+// Google en petit : le « G » seul (charte Google Identity : jamais « Google » seul sur un bouton ; « Continuer avec Google »
+// ne tient pas dans une demi-largeur d'iPhone), nommé en entier pour VoiceOver. Apple n'est jamais un moyen secondaire :
+// sur iPhone il est le bouton principal, et il n'existe pas sur Android
 const SIGN_IN_ALT = {
-  apple: () => `<button class="auth-btn auth-btn--alt auth-btn--apple" data-action="auth-provider" data-provider="apple" aria-label="Continuer avec Apple">${APPLE_LOGO}<span>Apple</span></button>`,
-  google: () => `<button class="auth-btn auth-btn--alt auth-btn--google" data-action="auth-provider" data-provider="google" aria-label="Continuer avec Google">${GOOGLE_LOGO}<span>Google</span></button>`,
+  google: () => `<button class="auth-btn auth-btn--alt auth-btn--google auth-btn--icon" data-action="auth-provider" data-provider="google" aria-label="Continuer avec Google">${GOOGLE_LOGO}</button>`,
   email: () => `<button class="auth-btn auth-btn--alt auth-btn--mail" data-action="auth-email" aria-label="Continuer avec un e‑mail">${MAIL_ICON}<span>E‑mail</span></button>`,
 };
 function welcomeSignInHtml() {

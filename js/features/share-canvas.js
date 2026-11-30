@@ -45,7 +45,9 @@ const STORY = {
   DETAIL_MIN: 22,    // détail des séries d'un superset (« 30 kg × 10 · 10 · 9 »)
   TILES: 214,        // tuiles côte à côte (sans silhouette)
   // Personnage et gros chiffre (drawHero, panel efficacité-design du 30/11 : la story était tout en texte) : hauteur
-  // du bloc, réduite d'abord quand la séance manque de place ; le personnage n'est jamais retiré
+  // du bloc, réduite d'abord quand la séance manque de place ; le personnage n'est jamais retiré. Compromis assumé : sur une
+  // très grosse séance (une douzaine d'exercices avec un circuit), les derniers exercices hors superset passent dans
+  // « + N autres exercices » (avant, c'était le personnage qui disparaissait) ; un superset montré l'est toujours en entier
   HERO: 470, HERO_MID: 390, HERO_MIN: 320,
   CHIP: 76,          // pastille des records
   SIGNATURE: 84,     // icône de la signature
