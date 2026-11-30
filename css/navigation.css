@@ -209,19 +209,25 @@ body.light .livebar { background: var(--cell); }
 .sheet-root { position: fixed; inset: 0; z-index: 900; display: flex; align-items: flex-end; justify-content: center; }
 .sheet__backdrop { position: absolute; inset: 0; background: var(--dimmer); animation: sheetFade .25s ease; }
 .sheet {
-  position: relative; width: 100%; max-width: 600px; max-height: 92vh; max-height: 92dvh;
+  position: relative; width: 100%; max-width: 600px; max-height: 92%;   /* en % du voile : il suit la zone visible, clavier ouvert */
   background: var(--cell); border-radius: 16px 16px 0 0;
   display: flex; flex-direction: column; overflow: clip;
   padding-bottom: env(safe-area-inset-bottom, 0px);
   animation: sheetUp .35s var(--nav-ease);
   transition: transform .25s var(--nav-ease);
 }
-/* Clavier ouvert : la feuille tient dans la zone visible, SOUS la barre d'état / Dynamic Island (retour de Maxence,
-   15/11 : la feuille « Nouvel aliment » mordait sur l'heure et la batterie) */
-.kb-open .sheet-root { top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100%); }   /* voile sur toute la zone visible */
-.kb-open .sheet { max-height: calc(var(--vv-h, 100dvh) - env(safe-area-inset-top, 0px) - 12px); padding-bottom: 0; }
+/* Clavier ouvert (html.kb-open, js/ui/keyboard.js) : chaque voile se cale sur la zone visible, défilement d'iOS compris
+   (en-tête passé au-dessus du haut de l'écran, 30/11) ; la feuille tient dedans, SOUS la barre d'état / Dynamic Island
+   (retour de Maxence, 15/11 : la feuille « Nouvel aliment » mordait sur l'heure et la batterie) */
+html.kb-open :is(.sheet-root, .sess-sheet, .ios-dialog, .coach-desk) { top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100%); }
+html.kb-open .sheet { max-height: calc(100% - env(safe-area-inset-top, 0px) - 12px); padding-bottom: 0; }
+html.kb-open .sess-sheet__panel { max-height: calc(100% - env(safe-area-inset-top, 0px) - 16px); padding-bottom: 0; }
+html.kb-open .sess-sheet--full .sess-sheet__panel { height: calc(100% - env(safe-area-inset-top, 0px) - 16px); }
+html.kb-open .ios-dialog--alert .ios-dialog__panel { max-height: calc(100% - env(safe-area-inset-top, 0px)); }
+html.kb-open .ios-dialog--sheet { padding-bottom: var(--sp-2); }
 .sheet__grabber { width: 36px; height: 5px; border-radius: 3px; background: var(--label3); margin: 6px auto 0; flex-shrink: 0; }
-.sheet__bar { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; min-height: 44px; padding: 0 4px; flex-shrink: 0; }
+/* En-tête collant, sur le fond de la feuille : jamais recouvert par le contenu qui défile */
+.sheet__bar { position: sticky; top: 0; z-index: 1; background: inherit; display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; min-height: 44px; padding: 0 4px; flex-shrink: 0; }
 .sheet__title:focus, .sheet:focus { outline: none; }   /* focus posé pour VoiceOver (dialogs.js), pas d'anneau à l'écran */
 .sheet__title { font-size: 1rem; font-weight: 600; color: var(--label); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .sheet__btn {

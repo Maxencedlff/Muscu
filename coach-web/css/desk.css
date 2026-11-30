@@ -180,9 +180,9 @@ svg.i.xs { width: 14px; height: 14px; }
 .when { color: var(--label2); font-size: 13.5px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chev { color: var(--label3); display: flex; }
 dialog { margin: auto; border: 0; border-radius: 14px; padding: 20px; background: var(--bg); color: var(--label); width: min(440px, calc(100vw - 32px)); }
-dialog::backdrop { background: rgba(0,0,0,.45); }
-.dlg-t { font: 700 20px/1.2 var(--font-d); margin-bottom: 14px; }
-.dlg-f { display: flex; justify-content: flex-end; margin-top: 16px; }
+dialog::backdrop { background: rgba(0,0,0,.45); }   /* clavier d'iOS ouvert (js/ui/keyboard.js) : en haut de la zone visible, jamais sous le haut de l'écran */
+html.kb-open dialog[open] { top: calc(var(--vv-top, 0px) + 12px); bottom: auto; margin: 0 auto; max-height: calc(var(--vv-h, 100%) - 24px); overflow-y: auto; }
+.dlg-t { font: 700 20px/1.2 var(--font-d); margin-bottom: 14px; } .dlg-f { display: flex; justify-content: flex-end; margin-top: 16px; }
 
 /* ── Fiche Semaines ── */
 .cols.wkc { grid-template-columns: minmax(0, 1fr) 300px; }
