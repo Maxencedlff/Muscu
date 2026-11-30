@@ -19,4 +19,8 @@ ext {
     healthConnectVersion = '1.1.0'
     // Achats : Play Billing Library 9 (obligatoire : version 8 ou plus depuis le 31 août 2026)
     playBillingVersion = '9.1.0'
+    // Compte : Credential Manager et « Sign in with Google » (developer.android.com/identity/sign-in/credential-manager-siwg)
+    credentialsVersion = '1.6.0'
+    // googleid 1.2.x est compilé avec Kotlin 2.4 (métadonnées illisibles par le Kotlin 2.2 de Capacitor) : 1.1.1
+    googleIdVersion = '1.1.1'
 }

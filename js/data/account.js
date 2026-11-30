@@ -87,6 +87,11 @@ function whenAccountSettled() {
   });
 }
 
+// Connexion avec Apple possible sur cet appareil (iPhone ; jamais sur Android, PT.signInProviders). Un compte relié
+// à Apple ouvert sur Android (créé sur iPhone) se confirme alors par un autre moyen relié (Google, code e-mail) :
+// le serveur accepte une connexion récente à la place du code Apple (delete-account, deleteDecision).
+function appleSignInHere() { return PT.signInProviders.includes('apple'); }
+
 function accountAvailable() {
   return Native.account.available && typeof supabase !== 'undefined' && !!ACCOUNT_CONFIG.publishableKey;
 }
@@ -321,7 +326,7 @@ async function providerToken(provider) {
     }
     const google = await Native.account.signInGoogle(nonce);
     return google ? { token: google.idToken, nonce } : { cancel: true };
-  } catch { return { provider: true }; }
+  } catch (e) { return e?.code === 'NO_ACCOUNT' ? { kind: 'no_google_account' } : { provider: true }; }
 }
 
 // Connexion avec Apple (sans nom ni e-mail demandés) ou avec Google
@@ -415,7 +420,8 @@ async function accountUnlink(provider) {
   if (!sb || !account.user) return { ok: false, kind: 'server' };
   if (!canUnlink(account.user, provider)) return { ok: false, kind: 'last_identity' };
   let code = '';
-  if (provider === 'apple') {
+  // Android : retrait sans nouvelle connexion Apple (impossible ici), donc sans révocation (l'app dit où la faire)
+  if (provider === 'apple' && appleSignInHere()) {
     const r = await accountReauthApple({ session: false });
     if (r.reason === 'cancel') return { ok: false, reason: 'cancel' };
     if (r.kind === 'other_account') return { ok: false, kind: 'other_account' };
@@ -627,7 +633,7 @@ function accountHoldSync(ms) {
 // Moyens possibles pour se reconnecter (avant la suppression, avant l'ajout d'un moyen de connexion)
 function reauthMethods(user = account.user) {
   const out = [];
-  if (hasApple(user)) out.push('apple');
+  if (hasApple(user) && appleSignInHere()) out.push('apple');
   if (account.google && identityOf(user, 'google')) out.push('google');
   if (signInEmailOf(user)) out.push('email');
   return out;
@@ -694,7 +700,7 @@ async function accountDelete() {
   if (hold) return { ok: false, reason: 'identity_recent', retryAt: hold };
   let body = {};
   const apple = hasApple(account.user);
-  if (apple) {
+  if (apple && appleSignInHere()) {
     const r = await accountReauthApple();
     if (r.reason === 'cancel') return { ok: false, reason: 'cancel' };
     if (!r.ok) return { ok: false, reason: r.kind === 'other_account' ? 'other_account' : 'apple' };
@@ -707,7 +713,7 @@ async function accountDelete() {
     let info = {};
     try { info = await error.context.json(); } catch { /* corps illisible */ }
     if (status === 403 && info?.error === 'identity_recent') return { ok: false, reason: 'identity_recent', retryAt: Date.parse(info.retry_at) || 0 };
-    if (status === 401) return { ok: false, reason: apple ? 'apple' : 'reauth' };
+    if (status === 401) return { ok: false, reason: apple && appleSignInHere() ? 'apple' : 'reauth' };
     return { ok: false, reason: 'server' };
   }
   if (!res?.deleted) return { ok: false, reason: 'server' };
@@ -872,8 +878,10 @@ async function syncNow() {
     // 2. Envoi des séances (par lots) puis du profil
     const plan = planSessionPush(data.history || [], meta);
     const now = new Date().toISOString();
-    // Droit d'écrire retrouvé (abonnement pris, code utilisé), ou une heure passée : on retente
-    if ((typeof canWrite !== 'function' || canWrite()) || Date.now() - syncLockedAt > SYNC_LOCKED_RETRY_MS) clearPaywallLock();
+    // Droit d'écrire retrouvé (abonnement pris, code utilisé), ou une heure passée : on retente. Le droit qui ne vient
+    // que du garde-fou Android (accessLockApplies) ne compte pas : le serveur refuserait encore, règle d'une heure
+    const rightBack = typeof accessServerWriteRight !== 'function' || accessServerWriteRight();
+    if (rightBack || Date.now() - syncLockedAt > SYNC_LOCKED_RETRY_MS) clearPaywallLock();
     // Séances déjà refusées par le verrou : pas même renvoyées, elles restent en attente ici
     const toPush = plan.upserts.filter(u => !syncLockedIds.has(u.id));
     for (let i = 0; i < toPush.length; i += SYNC_BATCH) {

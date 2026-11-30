@@ -1,5 +1,6 @@
 {
  "payCodeNote": "Un code MDLF se saisit ici, avec « J'ai un code ». Un code d'offre reçu d'Apple s'ouvre dans la fenêtre d'Apple.",
+ "payStoreCodeNote": "Un code d'offre reçu d'Apple se saisit avec « J'ai un code d'offre Apple », dans la fenêtre d'Apple.",
  "payOfferCode": "J'ai un code d'offre Apple",
  "payOfferCodeToast": "Saisis le code dans la fenêtre d'Apple",
  "payManage": "Gérer chez Apple",
@@ -63,6 +64,7 @@
  "socialUnavailable": "Le social demande un compte MDLF, dans l'app iPhone.",
  "pushUnavailable": "Les notifications demandent l'app iPhone et un compte.",
  "vaultCellSub": "Photos de progression, dans l'app iPhone seulement",
+ "plinkScanUnavailable": "Mets à jour l'app MDLF Training pour relier un ordinateur.",
  "vaultUnavailable": "Le coffre n'existe pour l'instant que dans l'app iPhone. Tes photos déjà prises restent sur ce téléphone.",
  "checkinPhotosUnavailable": "Les photos de bilan s'envoient depuis l'app iPhone, avec ton coffre à photos.",
  "recapTagline": "Suivi de musculation sur iPhone",

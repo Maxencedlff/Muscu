@@ -414,11 +414,23 @@ def t_achat(bench, eng, dev, theme):
                 f'{t} transaction prise : plus jamais réenvoyée sur ce compte')
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
-    # Code cadeau MDLF : saisi dans l'app hors iOS seulement (règle 3.1.1 d'Apple, giftCodeInApp) ; ici Android
+    # Code cadeau MDLF : saisi dans le navigateur seulement (règle 3.1.1 d'Apple, règle Paiements de Google Play :
+    # giftCodeInApp). Ni l'app iOS ni l'app Android ne montrent le champ ; sa feuille est essayée ici dans la coquille
+    # Android avec giftCodeInApp forcé, comme dans le navigateur (le faux serveur des comptes demande une coquille)
     with bench.page(eng, dev, theme) as page:
         open_app(page, theme, ppl_v2_today_json(), opts={'platform': 'android'})
-        signin(page, username='max')
+        page.evaluate("async () => { await accountSignInWith('google', async () => 'add'); await accountSaveProfile({ username: 'max' }); }")   # pas d'Apple sur Android
+        settle(page)
         refresh_access(page)
+        page.evaluate("navigate(makeRoute('paywall', 'end'))")
+        settle(page)
+        R.check(page.locator('[data-action="pay-code"]').count() == 0, f'{t} Android : pas de « J\'ai un code » (règle Paiements de Google Play)')
+        page.evaluate("navigate('subscription')")
+        settle(page)
+        R.check(page.locator('[data-action="pay-code"]').count() == 0, f'{t} Android : Réglages › Abonnement sans « J\'ai un code »')
+        # Comme dans le navigateur : champ permis, et verrou appliqué (Native.store.soon faux hors Android)
+        page.evaluate("giftCodeInApp = () => true; Native.store.soon = false; navigate('settings')")
+        settle(page)
         page.evaluate("__st.addCode('K7M2QX9PR4TD', { kind: 'days', days: 30 }); "
                       "__st.addCode('VTEK7M2QX9PR', { kind: 'lifetime' }); "
                       "__st.addCode('ZPREK7M2QX94', { kind: 'days', days: 30, expires: Date.now() - 1000 }); null")

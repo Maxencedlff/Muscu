@@ -5,7 +5,7 @@
 // false et chaque fonction ne fait rien : l'app web garde exactement son comportement.
 //
 // Android reprend les mêmes noms de modules qu'iOS quand l'équivalent existe (MdlfHealth : Health Connect,
-// MdlfLiveActivity : notification du repos, MdlfStore : Google Play). Ce qui n'existe que sur iOS
+// MdlfLiveActivity : notification du repos, MdlfStore : Google Play, MdlfAccount : compte Google). Ce qui n'existe que sur iOS
 // (copie iCloud, Apple Music, icônes alternatives, compte Apple) est coupé ici sur Android, d'après
 // Native.platform, sans rien changer pour iOS.
 //
@@ -596,6 +596,8 @@ const Native = (() => {
     },
 
     // Compte MDLF : connexion avec Apple ou Google et session gardée dans le Trousseau (js/data/account.js).
+    // Android (AccountPlugin.kt) : même contrat ; Google par Credential Manager, session chiffrée par une clé de
+    // l'Android Keystore, pas d'Apple (signIn rejette UNAVAILABLE, credentialState rend 'unknown').
     // available : faux dans le navigateur et dans une coquille plus ancienne que le module (une mise
     // à jour à chaud peut arriver avant la nouvelle build) : la rubrique Compte est alors masquée.
     account: {

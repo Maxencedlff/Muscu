@@ -55,7 +55,7 @@ async function plinkScanFlow() {
   if (plink.busy) return;
   const scan = await Native.scanner.scanQr();
   if (scan.canceled) return;
-  if (scan.outdated || scan.unavailable) { showToast('Mets à jour l\'app MDLF Training pour relier un ordinateur.', { error: true }); return; }
+  if (scan.outdated || scan.unavailable) { showToast(PT.plinkScanUnavailable, { error: true }); return; }
   if (scan.denied) { showToast('Autorise l\'appareil photo dans Réglages › MDLF Training.', { error: true }); return; }
   if (!scan.code) { showToast('Le QR code n\'a pas pu être lu. Réessaie.', { error: true }); return; }
   plink.busy = true; render();

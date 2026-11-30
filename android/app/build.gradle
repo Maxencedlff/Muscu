@@ -1,7 +1,20 @@
+import groovy.json.JsonSlurper
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
+
+// ── Version et signature de release (docs/ANDROID.md, « Signature et envoi ») ─────────────────────
+// versionName : la version de package.json (une seule source). versionCode : MDLF_VERSION_CODE, posé par
+// .github/workflows/android-release.yml (numéro d'exécution du workflow : croissant, jamais réutilisé) ; 1 en local.
+// Signature : clé d'envoi (upload key) lue dans l'environnement, jamais dans le dépôt. Sans MDLF_UPLOAD_KEYSTORE,
+// le bundle de release n'est pas signé. MDLF_TEST_SIGNING=true (clé jetable générée par le workflow quand les
+// secrets manquent) : paquet com.mdlf.training.signaturetest et bundle « debuggable », que Google Play refuse
+// d'office : un tel AAB ne peut jamais devenir la première version envoyée, ni fixer la clé d'envoi par erreur.
+def mdlfPackage = new JsonSlurper().parse(rootProject.file('../package.json'))
+def mdlfVersionCode = (System.getenv('MDLF_VERSION_CODE') ?: '1').toInteger()
+def mdlfKeystore = System.getenv('MDLF_UPLOAD_KEYSTORE')
+def mdlfTestSigning = System.getenv('MDLF_TEST_SIGNING') == 'true'
 
 android {
     namespace = "com.mdlf.training"
@@ -10,9 +23,8 @@ android {
         applicationId "com.mdlf.training"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // versionCode : à incrémenter à chaque envoi sur Google Play (jamais réutilisé), docs/ANDROID.md
-        versionCode 1
-        versionName "1.0"
+        versionCode mdlfVersionCode
+        versionName mdlfPackage.version
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -20,8 +32,23 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (mdlfKeystore) {
+                storeFile file(mdlfKeystore)
+                storePassword System.getenv('MDLF_UPLOAD_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('MDLF_UPLOAD_KEY_ALIAS')
+                keyPassword System.getenv('MDLF_UPLOAD_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (mdlfKeystore) signingConfig signingConfigs.release
+            if (mdlfTestSigning) {
+                applicationIdSuffix '.signaturetest'
+                debuggable true
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
@@ -46,11 +73,15 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
-    // Modules maison (Kotlin) : Santé (Health Connect), repos en cours (notification), achats (Play Billing)
+    // Modules maison (Kotlin) : Santé (Health Connect), repos en cours (notification), achats (Play Billing),
+    // compte (Credential Manager)
     implementation "androidx.core:core-ktx:$androidxCoreVersion"
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$kotlinxCoroutinesVersion"
     implementation "androidx.health.connect:connect-client:$healthConnectVersion"
     implementation "com.android.billingclient:billing-ktx:$playBillingVersion"
+    implementation "androidx.credentials:credentials:$credentialsVersion"
+    implementation "androidx.credentials:credentials-play-services-auth:$credentialsVersion"
+    implementation "com.google.android.libraries.identity.googleid:googleid:$googleIdVersion"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

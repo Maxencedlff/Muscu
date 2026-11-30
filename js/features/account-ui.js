@@ -170,7 +170,9 @@ function renderAccount() {
     </div>`;
   }
   const p = account.profile;
-  const methods = LOGIN_PROVIDERS.filter(m => m.provider !== 'google' || account.google || identityOf(account.user, 'google'));
+  // Apple : seulement là où il se relie (iPhone), ou déjà relié au compte (créé sur iPhone : on peut le retirer)
+  const methods = LOGIN_PROVIDERS.filter(m => (m.provider !== 'google' || account.google || identityOf(account.user, 'google'))
+    && (m.provider !== 'apple' || appleSignInHere() || identityOf(account.user, 'apple')));
   return `
     <div class="view view--grouped account-view">
       ${navBar(back)}
@@ -274,7 +276,7 @@ const sessionEndedText = () => `Tu as été déconnecté : compte supprimé ou c
 // Bouton de la carte : le moyen d'avant nommé (Apple, Google : sa fenêtre directement ; e-mail :
 // l'adresse préremplie, account-reconnect)
 function reconnectButtonLabel(info) {
-  if (info.method === 'apple' || info.method === 'google') return `Me reconnecter avec ${PROVIDER_NAMES[info.method]}`;
+  if ((info.method === 'apple' && appleSignInHere()) || info.method === 'google') return `Me reconnecter avec ${PROVIDER_NAMES[info.method]}`;
   return info.method === 'email' ? 'Me reconnecter par e‑mail' : 'Me reconnecter';
 }
 
@@ -462,7 +464,7 @@ async function deleteAccountFlow() {
   // Refus connu d'avance : pas de nouvelle connexion demandée pour rien
   const hold = linkedIdentityHoldUntil(account.user);
   if (hold) { await identityRecentDialog(hold); return; }
-  if (!hasApple(account.user) && !(await accountRecentlyAuthenticated())) {
+  if (!(hasApple(account.user) && appleSignInHere()) && !(await accountRecentlyAuthenticated())) {
     const ok = await reauthenticate('delete');
     if (!ok) return;
   }
@@ -523,12 +525,12 @@ async function methodAction(provider) {
       await dialog({ title: `${label} est ton seul moyen de connexion`, message: 'Ajoute d\'abord un autre moyen de connexion, puis retire celui-ci.', actions: [{ label: 'OK', style: 'preferred' }] });
       return;
     }
-    const apple = provider === 'apple';
+    const apple = provider === 'apple' && appleSignInHere();
     if (!(await confirmSheet(`Retirer ${label} ?`, `Tu ne pourras plus te connecter avec ${PROVIDER_NAMES[provider]}. Le compte et les données ne changent pas.${apple ? ' Apple te demandera de confirmer ton identité.' : ''}`, `Retirer ${label}`))) return;
     const r = await accountUnlink(provider);
     if (r.reason === 'cancel') return;
     // Retrait d'Apple non révoqué : l'alerte (qui remplace tout toast) le dit elle-même
-    if (r.ok && apple && !r.revoked) { await dialog({ title: 'Apple retiré : dernière étape', message: APPLE_MANUAL_REVOKE, actions: [{ label: 'OK', style: 'preferred' }] }); return; }
+    if (r.ok && provider === 'apple' && !r.revoked) { await dialog({ title: 'Apple retiré : dernière étape', message: APPLE_MANUAL_REVOKE, actions: [{ label: 'OK', style: 'preferred' }] }); return; }
     showToast(r.ok ? `${label} retiré` : authErrorText(r.kind), { error: !r.ok });
     return;
   }
@@ -579,7 +581,7 @@ registerActions({
   // Carte de reconnexion : le moyen d'avant directement (Apple, Google), l'adresse préremplie (code)
   'account-reconnect': async () => {
     const info = accountReconnectInfo();
-    if (info?.method === 'apple' || (info?.method === 'google' && account.google)) { await signInWithProvider(info.method); return; }
+    if ((info?.method === 'apple' && appleSignInHere()) || (info?.method === 'google' && account.google)) { await signInWithProvider(info.method); return; }
     if (info?.method === 'email') { await openAuthFlow({ step: 'email', mode: 'signin', email: info.email || '' }); return; }
     navigate('account');
   },
@@ -601,7 +603,7 @@ registerActions({
     await openAuthFlow({ step: 'avatar', mode: 'profile' });
   },
   'account-delete': async () => {
-    const apple = hasApple(account.user);
+    const apple = hasApple(account.user) && appleSignInHere();
     const message = `Le compte, le pseudo et tout ce qui est enregistré dessus seront supprimés définitivement. Les séances de ${thisPhone()} ne sont pas touchées : tu choisiras ensuite de les garder ou non. Tes autres appareils seront déconnectés et garderont leurs séances. ${apple ? 'Apple te demandera de confirmer ton identité.' : 'Tu confirmeras ton identité en te reconnectant.'}`;
     // Abonnement en cours : supprimer le compte ne l'arrête pas, c'est Apple qui facture. On le dit et
     // on mène à la gestion chez Apple (exigence d'Apple pour la suppression de compte :

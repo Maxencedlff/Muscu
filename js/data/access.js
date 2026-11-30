@@ -171,14 +171,14 @@ function accessStale() {
 // account.ready : au démarrage à froid, la session n'est pas encore relue (account.user vaut null
 // un instant) ; sans cette condition un compte connecté verrait l'écran de connexion.
 function accessSignInRequired() {
-  return !account.user && account.ready && accountAvailable() && access.anon === true;
+  return accessLockApplies() && !account.user && account.ready && accountAvailable() && access.anon === true;
 }
 
 // Verrou mis en service (PAYWALL_LAUNCHED), jamais lu sur cette installation, et plus de 7 jours
 // depuis la première ouverture : une lecture réussie est nécessaire (hors ligne depuis toujours, ou serveur bloqué exprès). Lu à faux une
 // fois, jamais bloqué. Horloge de l'appareil reculée : reste ouvert (limite documentée).
 function accessUnknownExpired() {
-  return accessLaunch.on && !account.user && account.ready && accountAvailable() && access.anon === null
+  return accessLaunch.on && accessLockApplies() && !account.user && account.ready && accountAvailable() && access.anon === null
     && access.firstSeen !== null && Date.now() - access.firstSeen > ACCESS_UNKNOWN_MS;
 }
 
@@ -197,9 +197,24 @@ async function accessLoadFirstSeen() {
   return at;
 }
 
+// GARDE-FOU ANDROID : le verrou ne s'applique sur cet appareil que si l'abonnement peut s'y prendre. Sur Android,
+// tant que Google Play n'est pas branché au serveur (ANDROID_BILLING_READY faux, Native.store.soon), un verrou allumé
+// bloquerait un compte connecté qui ne peut rien acheter ici : il reste donc sans effet (écriture permise, pas de
+// connexion exigée). Seule exception à « le serveur fait foi » : elle ne peut qu'OUVRIR, jamais fermer. Le serveur,
+// lui, refuse toujours les séances d'un compte sans droit quand paywall_on est vrai (elles restent sur le
+// téléphone) : ne pas allumer le verrou avant la vague B, ou servir les testeurs Android par des accès offerts
+// (docs/ANDROID.md, « Verrou payant »).
+function accessLockApplies() { return !Native.store.soon; }
+// Droit d'écrire tel que le SERVEUR le voit : faux sur Android quand canWrite() n'est vrai que par le garde-fou
+// (le serveur refuse quand même les séances d'un compte sans droit). Sert à décider de renvoyer les séances
+// refusées (paywall_locked) : sans cette règle, Android les renverrait à chaque synchro au lieu d'une fois par heure.
+function accessServerWriteRight() { return accessLockApplies() && canWrite(); }
+
 // Droit d'enregistrer une séance. Jamais bloqué : sans état connu ou verrou éteint ; sans compte,
-// seulement quand le verrou est allumé (il faut alors un compte).
+// seulement quand le verrou est allumé (il faut alors un compte). Jamais bloqué non plus là où l'abonnement ne
+// s'achète pas encore (accessLockApplies).
 function canWrite() {
+  if (!accessLockApplies()) return true;
   if (!account.user) return !accessSignInRequired() && !accessUnknownExpired();
   const st = accessKnown();
   if (!st || !st.paywall_on) return true;
@@ -382,7 +397,7 @@ function accessApplyState(raw) {
   writeAccessCache();
   // Droit d'écrire retrouvé (abonnement pris, code utilisé, élève repris par un coach) : les séances
   // que le serveur avait refusées (paywall_locked) repartent tout de suite, rien n'a été perdu
-  if (canWrite() && accountLockedCount()) { clearPaywallLock(); syncNow(); }
+  if (accessServerWriteRight() && accountLockedCount()) { clearPaywallLock(); syncNow(); }
   notifyAccess();
   return true;
 }
@@ -399,11 +414,14 @@ function normalizeGiftCode(raw) {
 // Où se saisit un code cadeau MDLF. Règle 3.1.1 de l'App Store : « Apps may not use their own mechanisms
 // to unlock content or functionality, such as license keys ». Dans l'app iOS, le champ « J'ai un code »
 // n'existe donc pas : seuls les codes d'offre d'Apple s'y saisissent (« J'ai un code d'offre Apple »).
-// Il reste dans le navigateur et sur Android. Toute coquille iOS est concernée, même une ancienne sans
-// StoreKit (rien ne s'y achète, mais un déblocage maison y serait le même mécanisme). Un code utilisé
-// ailleurs donne un accès lié au compte, que l'app iOS lit comme tout autre droit (règle 3.1.3(b)).
-// docs/REVUE_APPLE.md, « Codes cadeaux ».
-function giftCodeInApp(platform) { return platform !== 'ios'; }
+// Android (30/11/2026, vague A) : même règle. La règle Paiements de Google Play réserve à Play Billing l'accès à
+// du contenu numérique payant dans l'app ; un code offert n'est pas un achat, mais les codes de coachs
+// partenaires (commission) s'en approchent : le champ est retiré de l'app Android comme de l'app iOS (seul
+// « J'ai un code Google Play », la fenêtre du Play Store, y reste une fois l'achat ouvert). Toute coquille iOS ou
+// Android est concernée, même une ancienne sans module d'achat. Il ne reste que dans le navigateur. Un code utilisé
+// ailleurs donne un accès lié au compte, que l'app lit comme tout autre droit (règle 3.1.3(b)).
+// docs/REVUE_APPLE.md, « Codes cadeaux » ; docs/ANDROID.md, 1.2.
+function giftCodeInApp(platform) { return platform === 'web'; }
 
 async function accessRedeemGiftCode(raw) {
   if (!sb || !account.user) return { ok: false, kind: 'signed_out' };

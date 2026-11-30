@@ -8,8 +8,8 @@
 //    l'essai, prix et période après l'essai, renouvellement automatique, résiliation, liens Conditions
 //    et Confidentialité), et « Restaurer mes achats ».
 //  - DEUX SORTES DE CODES, jamais mélangées : « J'ai un code » ouvre un champ pour un code cadeau
-//    MDLF (vérifié par le serveur, `redeem_gift_code`), hors app iOS seulement (règle 3.1.1 d'Apple,
-//    giftCodeInApp) ; « J'ai un code d'offre Apple » ouvre la fenêtre d'Apple, qui n'accepte que les
+//    MDLF (vérifié par le serveur, `redeem_gift_code`), dans le navigateur seulement (règle 3.1.1 d'Apple,
+//    règle Paiements de Google Play : giftCodeInApp) ; « J'ai un code d'offre Apple » ouvre la fenêtre d'Apple, qui n'accepte que les
 //    codes d'offre d'abonnement. On ne promet jamais qu'un code d'Apple se saisit dans l'app.
 //  - Bandeau de l'accueil (accessBannerHtml, appelée par js/features/dashboard.js) seulement quand le
 //    verrou est allumé et l'écriture refusée : « Abonnement nécessaire pour enregistrer ».
@@ -46,7 +46,6 @@ const PAY_PLAN_LABEL  = { [ACCESS_MONTHLY_ID]: 'Mensuel', [ACCESS_YEARLY_ID]: 'A
 // Deux sortes de codes, jamais mélangées : le code cadeau MDLF se saisit dans l'app (« J'ai un
 // code »), le code d'offre d'abonnement de la boutique passe par sa fenêtre (PT.payCodeNote,
 // js/data/platform-texts.js : tous les textes qui nomment Apple ou Google Play).
-const PAY_CODE_NOTE_IOS = 'Un code d\'offre reçu d\'Apple se saisit avec « J\'ai un code d\'offre Apple », dans la fenêtre d\'Apple.';
 
 let payBusy = false;   // un seul achat, une seule restauration à la fois
 
@@ -158,15 +157,15 @@ async function payTakenDialog() {
   if (choice === 'account') navigate('account');
 }
 
-// Les entrées de code : le code cadeau MDLF (champ dans l'app), JAMAIS dans l'app iOS (règle 3.1.1,
-// giftCodeInApp) ; dans l'app iOS, le code d'offre d'abonnement d'Apple (sa propre fenêtre)
+// Les entrées de code : le code cadeau MDLF (champ dans l'app), JAMAIS dans l'app iOS ni dans l'app Android (règle 3.1.1
+// d'Apple, règle Paiements de Google Play : giftCodeInApp) ; dans l'app, le code d'offre de la boutique (sa propre fenêtre)
 function payCodeCellsHtml() {
   return `${giftCodeInApp(Native.platform) ? '<button class="cell cell--action" data-action="pay-code"><span class="cell__title">J\'ai un code</span></button>' : ''}
           ${Native.store.available ? `<button class="cell cell--action" data-action="pay-apple-code"><span class="cell__title">${PT.payOfferCode}</span></button>` : ''}`;
 }
-// Note sous les codes : dans l'app iOS, seul le code d'offre d'Apple existe
+// Note sous les codes : dans l'app, seul le code d'offre de la boutique existe (Apple, ou Google Play une fois ouvert)
 function payCodeNoteHtml() {
-  const note = giftCodeInApp(Native.platform) ? PT.payCodeNote : Native.store.available ? PAY_CODE_NOTE_IOS : '';
+  const note = giftCodeInApp(Native.platform) ? PT.payCodeNote : Native.store.available ? PT.payStoreCodeNote : '';
   return note ? `<div class="group-foot">${note}</div>` : '';
 }
 
@@ -218,6 +217,16 @@ function payLegalHtml() {
 // pendant les 7 jours de grâce (date de fin), et quand l'offre s'est arrêtée.
 function accessBannerHtml() {
   if (!paywallOn()) return '';
+  // Android, rien ne s'y achète encore (garde-fou accessLockApplies) : l'écriture reste permise, mais le serveur peut
+  // refuser des séances (verrou allumé). On le dit quel que soit canWrite(), elles restent sur le téléphone
+  const locked = typeof accountLockedCount === 'function' ? accountLockedCount() : 0;
+  if (locked && !accessLockApplies()) {
+    return `
+        <button class="pay-banner pay-banner--off" data-action="access-open-settings">
+          <span class="pay-banner__text">${plural(locked, 'séance gardée sur ce téléphone, pas sur le compte', 'séances gardées sur ce téléphone, pas sur le compte')} : l'abonnement n'est pas encore proposé sur Android</span>
+          <span class="pay-banner__more">Voir ${icon('chevron.right', 12)}</span>
+        </button>`;
+  }
   const cover = accessCoachCover();
   if (canWrite() && cover?.state === 'grace' && accessStatus() === 'coach_team') {
     return `
@@ -624,7 +633,7 @@ registerActions({
   },
   // Code cadeau MDLF : saisi dans l'app, vérifié par le serveur (redeem_gift_code)
   'pay-code': async () => {
-    if (!giftCodeInApp(Native.platform)) return;   // app iOS : pas de code maison (règle 3.1.1)
+    if (!giftCodeInApp(Native.platform)) return;   // app iOS ou Android : pas de code maison (règle 3.1.1, Paiements de Google Play)
     const res = await payCodeSheet();
     if (!res) return;
     render();

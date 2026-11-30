@@ -16,7 +16,8 @@
 
 // Photos de progression présentes ici (navigateur, ou app iOS dont la build a l'autorisation de l'appareil photo)
 const GUIDE_PHOTOS = photosAllowedHere();
-const GUIDE_SECTIONS = [
+// Sujets écrits pour l'app iPhone (et le navigateur) ; l'app Android en lit une version adaptée (GUIDE_ANDROID)
+const GUIDE_SECTIONS_IOS = [
   {
     id: 'commencer', title: 'Commencer',
     topics: [
@@ -666,6 +667,112 @@ const GUIDE_SECTIONS = [
     ],
   },
 ];
+
+// ── App Android (vague A, 30/11/2026, docs/ANDROID.md) ──────────────────────────────────────────────────────
+// false : sujet absent sur Android (fonction propre à l'iPhone : écran verrouillé et Dynamic Island, Apple Music, copie
+// iCloud, abonnement qui ne s'achète pas encore sur Android). Objet : champs remplacés (Health Connect au lieu
+// d'Apple Santé, rien sur Face ID ni le trousseau iCloud : pas de coffre à photos sur Android pour l'instant),
+// iphone: false pour un sujet désormais ouvert sur Android (compte, coach). Les autres sujets restent tels quels.
+const GUIDE_ANDROID = {
+  'ecran-verrouille': false,
+  repos: {
+    related: ['menu-exercice'],
+    steps: [
+      'En bas de l\'écran : [−15] ou [+15] secondes, ou [Passer].',
+      'Touche le chrono pour l\'agrandir et choisir une durée toute prête. [Réduire] le referme.',
+      'Le lien « Repos » sous le nom de l\'exercice change le repos de cet exercice. Il est gardé dans le programme.',
+      'Le repos de tous les autres exercices se règle dans [Réglages] › [Repos par défaut].',
+      'Une notification montre le temps qui reste et annonce la fin du repos quand l\'app est en arrière-plan.',
+    ],
+  },
+  'partager-programme': {
+    steps: [
+      'Le message liste les séances, les exercices, les séries, le tempo et le repos.',
+      'Le message ne contient ni tes charges ni ton historique.',
+      'La personne lit le programme dans le message. Elle ne peut pas encore l\'importer dans l\'app.',
+      'La feuille de partage du téléphone s\'ouvre : choisis l\'app de messages.',
+    ],
+  },
+  musique: false,
+  icloud: false,
+  essai: false,
+  'abonnement-gerer': false,
+  sante: {
+    title: 'Health Connect', iphone: false,
+    lead: 'L\'app peut enregistrer tes séances dans Health Connect et y lire ton poids. La connexion est coupée au départ.',
+    steps: [
+      'Active-la dans [Réglages] › [Santé] › [Health Connect], puis autorise l\'accès dans la fenêtre de Health Connect.',
+      'Chaque séance terminée devient un entraînement de musculation dans Health Connect, avec sa durée et ses calories estimées.',
+      '[Envoyer l\'historique dans Santé] y ajoute tes anciennes séances, sans doublon.',
+      'L\'app lit aussi ton poids, tes courses et tes sorties vélo.',
+      'Ces données restent sur ton téléphone. Elles ne vont ni sur ton compte ni dans la sauvegarde Google.',
+    ],
+  },
+  'courses-sante': {
+    iphone: false,
+    lead: 'Avec Health Connect activé, tes courses et sorties vélo enregistrées par une montre ou une app comme Strava apparaissent dans l\'app.',
+    steps: [
+      'Elles s\'affichent dans l\'[Historique] à leur date, avec le filtre [Toutes].',
+      'Elles ne se modifient pas ici : elles restent dans Health Connect.',
+      'Une sortie de 20 minutes ou plus compte dans la récupération de tes muscles.',
+      'Si les [Réglages] affichent [Courses et vélo de Santé] avec une flèche, touche la ligne : l\'app dit où les autoriser dans Health Connect.',
+    ],
+  },
+  'poids-corps': {
+    lead: 'Ton poids sert au volume des exercices au poids du corps et aux calories envoyées à Health Connect.',
+    steps: [
+      'Sans Health Connect : [Réglages] › [Poids du corps], puis tape ton poids. Chaque saisie est gardée, une par jour.',
+      'L\'onglet [Progrès] affiche ton [Poids corporel] : dernière pesée, tendance sur 30 jours et courbe. Sans Health Connect, touche la ligne pour ajouter une pesée.',
+      'Avec Health Connect : l\'app prend ta dernière pesée. Pour la changer, pèse-toi dans Health Connect ou l\'app qui y écrit.',
+      'Ton poids reste sur le téléphone et dans tes exports. Il ne va ni sur ton compte ni dans la sauvegarde Google.',
+      'Si le bilan te propose d\'ajouter ton poids, touche la ligne pour le saisir.',
+    ],
+  },
+  lest: {
+    steps: [
+      'Laisse-la vide si tu fais l\'exercice sans lest.',
+      'Sur une machine d\'assistance, la colonne s\'appelle [Aide]. Baisser l\'aide est un progrès.',
+      'Le volume compte la part de ton poids que tu soulèves : environ 95 % aux tractions et aux dips, 65 % aux pompes.',
+      'Ce calcul utilise ton poids : [Réglages] › [Poids du corps], ou Health Connect.',
+      'Un lest plus lourd que jamais affiche [Record lest].',
+    ],
+  },
+  mesures: {
+    title: 'Mensurations',
+    lead: 'Dans [Progrès] › [Mensurations], note tes tours de poitrine, de taille, de bras…',
+    get steps() { return [
+      '[Ajouter des mesures] : la date, puis les mesures prises, en cm ou en pouces. Laisse vide le reste. Touche une mesure pour voir sa courbe.',
+      `Les mensurations restent sur le téléphone et dans l'export. Elles ne vont ni dans la sauvegarde Google ni sur nos serveurs, sauf si tu choisis de les partager avec ${myCoachWord('ton')}. Tes amis ne les voient pas.`,
+      'L\'export contient tes mensurations. [Supprimer toutes les données] les supprime.',
+    ]; },
+  },
+  compte: {
+    iphone: false,
+    steps: [
+      'En haut des [Réglages], touche [Se connecter] : [Continuer avec Google] ou un code reçu par e-mail.',
+      'La sauvegarde se fait après chaque séance. [Sauvegarder maintenant] la lance tout de suite.',
+      'Sur un autre téléphone, connecte-toi de la même façon pour tout retrouver.',
+      'Ton poids et tes données Health Connect restent sur le téléphone.',
+      '[Se déconnecter] garde tes données sur le téléphone. [Supprimer mon compte] efface le compte.',
+    ],
+    related: ['export'],
+  },
+  'rejoindre-coach': { iphone: false },
+  'programme-coach': { iphone: false },
+  coacher: { iphone: false },
+};
+
+// Sections vues sur Android : sujets retirés ou adaptés. Copie qui garde les getters (textes accordés au coach,
+// recalculés à chaque lecture) ; une section vidée disparaît.
+function guideAndroid(sections, overrides = GUIDE_ANDROID) {
+  return sections.map(s => ({ ...s, topics: s.topics.filter(t => overrides[t.id] !== false).map(t => {
+    const copy = Object.create(Object.getPrototypeOf(t), Object.getOwnPropertyDescriptors(t));
+    const o = overrides[t.id];
+    if (o) Object.defineProperties(copy, Object.getOwnPropertyDescriptors(o));
+    return copy;
+  }) })).filter(s => s.topics.length);
+}
+const GUIDE_SECTIONS = byPlatform({ ios: GUIDE_SECTIONS_IOS, android: guideAndroid(GUIDE_SECTIONS_IOS) });
 
 // Tous les sujets, dans l'ordre de l'écran, chacun avec sa section
 // Section ajoutée en place (pas de copie) : les textes accordés au coach (getters) restent calculés à chaque lecture

@@ -305,6 +305,8 @@ const AUTH_ERROR_TEXT = {
   email_unconfirmed: 'L\'adresse n\'a pas pu être confirmée. Réessaie dans un moment.',
   other_account: 'Ce n\'est pas le compte relié à MDLF. Choisis le même compte qu\'à la connexion.',
   provider: 'Connexion impossible. Réessaie dans un moment.',
+  // Android (AccountPlugin.kt, NO_ACCOUNT) : aucun compte Google sur le téléphone
+  no_google_account: 'Ajoute un compte Google au téléphone, ou continue avec un e-mail.',
   server: 'Connexion impossible. Réessaie dans un moment.',
 };
 // Après un « Renvoyer le code » : l'ancien code ne marche plus (Supabase n'en garde qu'un)

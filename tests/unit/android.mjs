@@ -146,7 +146,70 @@ export default function ({ test, assert, run, app, reset, nativeContext, ROOT })
     assert.equal(Native.platform, 'android');
     assert.equal(Native.health.name, 'Health Connect');
     assert.equal(Native.music.available, false);
-    assert.equal(Native.account.available, false, 'pas de module de compte Android pour l\'instant : rubrique Compte masquée');
+    assert.equal(Native.account.available, false, 'coquille sans MdlfAccount (build d\'avant) : rubrique Compte masquée');
+    const withAccount = nativeContext({ platform: 'android', available: ['MdlfAccount'] }).Native;
+    assert.equal(withAccount.account.available, true, 'AccountPlugin.kt présent : compte proposé sur Android');
+  });
+
+  test('android : MdlfAccount suit le contrat d\'AccountPlugin.swift (Google, session chiffrée, pas d\'Apple)', () => {
+    const acc = kotlin('AccountPlugin.kt');
+    assert.deepEqual(kotlinMethods(acc), swiftMethods('AccountPlugin.swift'), 'mêmes méthodes qu\'iOS');
+    for (const m of bridgeCalls('Account')) assert.ok(kotlinMethods(acc).includes(m), `MdlfAccount.${m} manque sur Android`);
+    // Apple : refus explicite, état « unknown » (le web ne demande rien à Apple)
+    assert.match(acc, /fun signIn\(call: PluginCall\) \{\s*call\.reject\("[^"]+", "UNAVAILABLE"\)/);
+    assert.match(acc, /fun credentialState\(call: PluginCall\) \{\s*call\.resolve\(JSObject\(\)\.put\("state", "unknown"\)\)/);
+    // Google : bouton « Sign in with Google » de Credential Manager, nonce haché comme sur iOS, codes d'erreur du pont
+    assert.match(acc, /GetSignInWithGoogleOption\.Builder\(clientId\)\.setNonce\(sha256Hex\(raw\)\)/);
+    assert.match(acc, /"CANCELED"/);
+    assert.match(acc, /"UNAVAILABLE"/);
+    assert.match(acc, /GoogleIdTokenCredential\.createFrom\(credential\.data\)\.idToken/);
+    // Session : clé AES-GCM de l'Android Keystore, jamais EncryptedSharedPreferences (dépréciée), jamais en clair
+    assert.match(acc, /"AndroidKeyStore"/);
+    assert.match(acc, /"AES\/GCM\/NoPadding"/);
+    assert.doesNotMatch(acc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, ''), /EncryptedSharedPreferences|security-crypto/);
+    assert.doesNotMatch(read('android/app/build.gradle'), /security-crypto/);
+    assert.match(acc, /putString\(key, encrypt\(value\)\)/, 'valeur chiffrée avant d\'être écrite');
+    // Jamais de client inventé : valeur de remplacement tant que Maxence n'a pas créé le client
+    const res = read('android/app/src/main/res/values/google_sign_in.xml');
+    const id = res.match(/name="mdlf_google_server_client_id"[^>]*>([^<]+)</)?.[1];
+    assert.ok(id && (/REMPLACER/.test(id) || /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(id)), `client Web : ${id}`);
+    assert.match(acc, /contains\("REMPLACER", ignoreCase = true\)/, 'valeur de remplacement : bouton Google masqué');
+    // Le fichier de session n'est jamais sauvegardé ni transféré (seules les copies des séances le sont)
+    for (const rel of ['android/app/src/main/res/xml/data_extraction_rules.xml', 'android/app/src/main/res/xml/backup_rules.xml']) {
+      assert.doesNotMatch(read(rel).replace(/<!--[\s\S]*?-->/g, ''), /mdlf_account|sharedpref/i, rel);
+    }
+    const gradle = read('android/app/build.gradle');
+    for (const dep of ['androidx.credentials:credentials:', 'androidx.credentials:credentials-play-services-auth:', 'com.google.android.libraries.identity.googleid:googleid:']) {
+      assert.ok(gradle.includes(dep), dep);
+    }
+  });
+
+  test('android : nonce haché comme sur iOS (SHA-256 hexadécimal, ce que Supabase recalcule)', async () => {
+    const swift = read('ios/App/App/AccountPlugin.swift');
+    assert.match(swift, /SHA256\.hash\(data: Data\(raw\.utf8\)\)\.map \{ String\(format: "%02x", \$0\) \}/);
+    assert.match(kotlin('AccountPlugin.kt'), /MessageDigest\.getInstance\("SHA-256"\)\.digest\(raw\.toByteArray\(Charsets\.UTF_8\)\)\.joinToString\(""\) \{ "%02x"\.format\(it\) \}/);
+  });
+
+  test('android : connexion Google par le pont (jeton rendu, fenêtre fermée = null), Apple jamais proposé', async () => {
+    const seen = [];
+    const plugins = { MdlfAccount: {
+      signInGoogle: async ({ nonce }) => { seen.push(nonce); return { idToken: 'g.tok.sig' }; },
+      googleStatus: async () => ({ available: true }),
+      credentialState: async () => ({ state: 'unknown' }),
+      signIn: async () => { throw Object.assign(new Error('Apple'), { code: 'UNAVAILABLE' }); },
+    } };
+    const { Native } = nativeContext({ platform: 'android', available: ['MdlfAccount'], plugins });
+    assert.equal(JSON.stringify(await Native.account.signInGoogle('n1')), JSON.stringify({ idToken: 'g.tok.sig' }));
+    assert.deepEqual(seen, ['n1'], 'nonce brut envoyé au module, qui le hache');
+    assert.equal(await Native.account.googleAvailable(), true);
+    assert.equal(await Native.account.credentialState('apple-sub'), 'unknown');
+    await assert.rejects(Native.account.signIn('n2'), /Apple/, 'Apple : refus explicite (jamais proposé par l\'écran)');
+    const cancelled = nativeContext({ platform: 'android', available: ['MdlfAccount'],
+      plugins: { MdlfAccount: { signInGoogle: async () => { throw Object.assign(new Error('x'), { code: 'CANCELED' }); } } } }).Native;
+    assert.equal(await cancelled.account.signInGoogle('n'), null, 'fenêtre fermée : null, sans message');
+    // Textes : Google d'abord, pas d'Apple
+    assert.match(read('js/data/platform-texts.js'), /signInProviders: \['google', 'email'\]/);
+    assert.match(read('js/data/account.js'), /function appleSignInHere\(\) \{ return PT\.signInProviders\.includes\('apple'\); \}/);
   });
 
   test('android : iOS et navigateur inchangés (plateforme, Apple Santé, Apple Music)', () => {
@@ -227,9 +290,9 @@ export default function ({ test, assert, run, app, reset, nativeContext, ROOT })
     const files = fs.readdirSync(path.join(ROOT, KOTLIN)).filter(f => f.endsWith('Plugin.kt')).map(f => f.replace('.kt', '')).sort();
     assert.deepEqual(registered, files);
     const names = files.map(f => kotlinName(kotlin(`${f}.kt`))).sort();
-    assert.deepEqual(names, ['MdlfHealth', 'MdlfLiveActivity', 'MdlfStore']);
+    assert.deepEqual(names, ['MdlfAccount', 'MdlfHealth', 'MdlfLiveActivity', 'MdlfStore']);
     const bridge = read('js/platform/native.js');
-    for (const n of ['MdlfHealth', 'MdlfLiveActivity']) assert.ok(bridge.includes(`plugin('${n}')`), `${n} branché dans le pont`);
+    for (const n of ['MdlfAccount', 'MdlfHealth', 'MdlfLiveActivity']) assert.ok(bridge.includes(`plugin('${n}')`), `${n} branché dans le pont`);
   });
 
   test('android : Santé et repos ont les mêmes méthodes qu\'iOS et tout ce que le pont appelle', () => {
@@ -474,5 +537,54 @@ export default function ({ test, assert, run, app, reset, nativeContext, ROOT })
     assert.match(result, /putBoolean\(KEY_BASE, true\)/, 'réponse retenue');
     assert.match(result, /putBoolean\(KEY_WORKOUTS, true\)/);
     assert.match(health, /\.put\("workoutsRead", granted\.containsAll\(workoutPermissions\)\)/);
+  });
+
+  // ── Signature de release (android-release.yml) ───────────
+
+  test('android : AAB signé par la clé d\'envoi lue dans l\'environnement, jamais de secret dans le dépôt', () => {
+    const gradle = read('android/app/build.gradle');
+    assert.match(gradle, /signingConfigs \{\s*release \{\s*if \(mdlfKeystore\) \{/);
+    for (const v of ['MDLF_UPLOAD_KEYSTORE', 'MDLF_UPLOAD_KEYSTORE_PASSWORD', 'MDLF_UPLOAD_KEY_ALIAS', 'MDLF_UPLOAD_KEY_PASSWORD', 'MDLF_VERSION_CODE']) {
+      assert.ok(gradle.includes(`System.getenv('${v}')`), `${v} lu dans l'environnement`);
+    }
+    assert.doesNotMatch(gradle, /(storePassword|keyPassword|keyAlias)\s+['"]/, 'aucun mot de passe ni alias écrit en dur');
+    assert.match(gradle, /versionName mdlfPackage\.version/, 'versionName = package.json');
+    assert.match(gradle, /versionCode mdlfVersionCode/);
+    assert.doesNotMatch(gradle, /versionCode \d/, 'plus de versionCode écrit en dur');
+    // Signature de test : jamais téléversable (autre paquet, bundle debuggable)
+    assert.match(gradle, /if \(mdlfTestSigning\) \{\s*applicationIdSuffix '\.signaturetest'\s*debuggable true/);
+    // Aucun keystore dans le dépôt
+    const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n');
+    assert.deepEqual(tracked.filter(f => /\.(jks|keystore|p12|pem)$/i.test(f) || /google-services\.json$/.test(f)), []);
+    const ignore = read('.gitignore');
+    assert.match(ignore, /\*\.jks/);
+    assert.match(ignore, /\*\.keystore/);
+
+    const wf = read('.github/workflows/android-release.yml');
+    for (const name of ['ANDROID_UPLOAD_KEYSTORE_BASE64', 'ANDROID_UPLOAD_KEYSTORE_PASSWORD', 'ANDROID_UPLOAD_KEY_ALIAS', 'ANDROID_UPLOAD_KEY_PASSWORD']) {
+      assert.ok(wf.includes(`secrets.${name}`), `secret ${name}`);
+    }
+    assert.match(wf, /VERSION_CODE_OFFSET: 1000\b/, 'décalage fixe du versionCode');
+    assert.match(wf, /MDLF_VERSION_CODE=\$\(\( VERSION_CODE_OFFSET \+ GITHUB_RUN_NUMBER \)\)/, 'versionCode croissant');
+    // Clé d'envoi : main seulement, environnement protégé, rien de lancé par les dépendances, clé effacée après signature
+    assert.match(wf, /elif \[ "\$REF" != "refs\/heads\/main" \]; then[\s\S]{0,200}?echo "kind=test"/, 'jamais la clé d\'envoi hors de main');
+    assert.match(wf, /npm ci --ignore-scripts && npm run android:sync/);
+    assert.match(wf, /trap 'rm -f "\$RUNNER_TEMP\/upload\.jks" "\$RUNNER_TEMP\/test\.jks"' EXIT\s*\.\/gradlew --no-daemon bundleRelease/);
+    assert.match(wf, /uses: gradle\/actions\/wrapper-validation@[0-9a-f]{40}/);
+    assert.match(wf, /state tests\.yml\); A=\$\(state android\.yml\)/, 'garde : tests.yml et android.yml');
+    assert.match(read('android/gradle/wrapper/gradle-wrapper.properties'), /^distributionSha256Sum=[0-9a-f]{64}$/m);
+    assert.match(wf, /npm run android:sync/, 'contenu web construit par build-web.mjs');
+    assert.match(wf, /fetch-depth: 0/, 'historique complet (runtimeSeq), comme ios.yml');
+    assert.match(wf, /bundleRelease/);
+    // Actions épinglées par empreinte ; jamais d'identifiants Git gardés
+    for (const [, ref] of wf.matchAll(/uses: ([^\s]+)/g)) assert.match(ref, /@[0-9a-f]{40}$/, `${ref} épinglée par empreinte`);
+    assert.match(wf, /persist-credentials: false/);
+    assert.match(wf, /^permissions: \{\}$/m);
+    // Clé de test : dite dans le résumé et le nom de l'artefact ; jamais envoyée à Google Play
+    assert.match(wf, /SIGNATURE DE TEST/);
+    assert.match(wf, /android-aab-SIGNATURE-DE-TEST-non-televersable/);
+    assert.match(wf, /MDLF_TEST_SIGNING=true/);
+    assert.match(wf, /if: \$\{\{ inputs\.play && env\.SIGNING == 'upload' && steps\.play\.outputs\.ok == 'true' \}\}/, 'envoi coupé sans compte de service, jamais avec la clé de test');
+    assert.match(wf, /if \[ "\$EVENT" = "push" \]; then\s*echo "kind=test"/, 'à l\'envoi : toujours la clé de test');
   });
 }

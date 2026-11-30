@@ -16,3 +16,8 @@ supabase/.temp/
 dist-coach/
 dist-web/
 ota-pages/
+
+# Clé d'envoi Google Play (upload key, docs/ANDROID.md) : jamais dans le dépôt, seulement dans les secrets GitHub
+*.jks
+*.keystore
+android/keystore.properties
