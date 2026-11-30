@@ -1,6 +1,6 @@
 {
  "_doc": "Fonctions de la dernière build examinée par Apple (TestFlight externe ou App Store). À mettre à jour quand une build est approuvée : y recopier les identifiants de features.json de cette build. Lu par scripts/check-features-ota.mjs.",
- "build": "dernière build approuvée avant l'import d'un programme",
+ "build": "184 (TestFlight externe, approuvée le 30/11/2026)",
  "features": [
   "ecran.account",
   "ecran.checkin",
@@ -51,6 +51,10 @@
   "ecran.stats-muscles",
   "ecran.strava",
   "ecran.subscription",
-  "ecran.water-cups"
+  "ecran.water-cups",
+  "programme.import-aide-ia",
+  "programme.import-photo-dictee",
+  "programme.import-texte-pdf",
+  "reglages.corrections-retenues"
  ]
 }
