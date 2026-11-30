@@ -138,6 +138,7 @@ Liste exacte : étape « Permissions du manifeste fusionné » d'`android.yml` (
 | `USE_BIOMETRIC` | `androidx.biometric` (tiré par `androidx.credentials`) | Pas utilisée aujourd'hui (la connexion Google passe par la fenêtre de Google Play services) ; servira au coffre à photos (vague C) |
 | `USE_FINGERPRINT` | `androidx.biometric` | **Retirée** (`tools:node="remove"`) : ancienne permission d'Android 6 à 8, inutile à la connexion Google |
 | Permissions propres à AndroidX (`…DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`) et aux services Google Play (`ACCESS_NETWORK_STATE`…) | bibliothèques | Fonctionnement interne, rien à déclarer |
+| `FOREGROUND_SERVICE` | une bibliothèque (aucun module Capacitor ; vraisemblablement WorkManager, tiré par les services Google) | L'app ne lance aucun service de premier plan. Relevée par `android.yml` le 30/11 ; à identifier (rapport de fusion du manifeste) si la Play Console demande un type de service |
 
 ## 2. Mises à jour à chaud
 
