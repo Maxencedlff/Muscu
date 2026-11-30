@@ -260,4 +260,17 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     assert.ok(privacy.slice(0, pcut).includes('href="suppression-compte.html"') && privacy.slice(pcut).includes('href="suppression-compte.html#en"'), 'lien depuis privacy.html');
     assert.match(read('scripts/build-web-public.mjs'), /'suppression-compte\.html'/, 'copiée dans dist-web/');
   });
+
+  // Note d'examen (docs/REVUE_APPLE.md, section 2) : sous la limite de 4000 caractères d'App Store Connect, une fois les
+  // crochets remplacés (40 caractères comptés pour chaque valeur), et chaque fonction de la build y garde son paragraphe
+  test('note d\'examen : moins de 4000 caractères, un paragraphe par fonction de la build', () => {
+    const md = read('docs/REVUE_APPLE.md');
+    const sec = md.slice(md.indexOf('\n## 2.'), md.indexOf('\n## 3.'));
+    const note = sec.split('\n').filter(l => l.startsWith('>')).map(l => l.replace(/^> ?/, '')).join('\n');
+    const filled = note.replace(/\[[^\]\n]*\]/g, 'x'.repeat(40));
+    assert.equal((note.match(/\[[A-ZÉÈ ]+\]/g) || []).length, 3, 'adresse, mot de passe et numéro à remplacer');
+    assert.ok([...filled].length <= 4000, `note de ${[...filled].length} caractères une fois remplie (4000 au plus dans ASC)`);
+    for (const k of ['Subscriptions (3.1.2)', 'Account (5.1.1(v))', 'Demo account', 'Coach plans', 'Codes:', 'Photos de bilan', 'Program import', 'AI help (5.1.2(i))', 'several photos', 'Shopping list', 'Nouveau programme pour', 'Video calls', '"audio" background mode', 'Contact:'])
+      assert.ok(note.includes(k), `paragraphe « ${k} » présent`);
+  });
 }

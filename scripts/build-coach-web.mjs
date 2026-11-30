@@ -53,6 +53,13 @@ export function buildCoachWeb(out = OUT, { headers = 'pages' } = {}) {
     fs.copyFileSync(src, path.join(out, f));
   }
   html = html.replaceAll('src="../js/', 'src="js/');
+  // Feuilles de style de l'app partagées (écran d'appel de la visio, css/visio.css) : copiées dans css/ du site
+  for (const m of html.matchAll(/<link rel="stylesheet" href="\.\.\/css\/([\w.-]+\.css)">/g)) {
+    const dest = path.join(out, 'css', m[1]);
+    if (fs.existsSync(dest)) throw new Error(`Feuille partagée ${m[1]} : même nom que celle du site`);
+    fs.copyFileSync(path.join(ROOT, 'css', m[1]), dest);
+  }
+  html = html.replaceAll('href="../css/', 'href="css/');
   // Base Ciqual des plans diète (data/foods.json, chargée à la demande) : servie à côté de la page, sur le site comme
   // dans la copie embarquée de l'app (dist/coach/ : même chemin relatif)
   const FOODS_META = '<meta name="mdlf-foods" content="../data/foods.json">';

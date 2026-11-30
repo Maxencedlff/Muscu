@@ -372,6 +372,24 @@
   {
    "id": "coach.nouveau-programme-eleve",
    "desc": "Appli web du coach (site et mode coach grand écran de l'app) : « + Nouveau programme pour <élève> » depuis la fiche, programme vide, séances ajoutées, envoyé à l'élève sans rien écrire sur le compte du coach"
+  },
+  {
+   "id": "coach.visio-appel",
+   "actions": [
+    "visio-call"
+   ],
+   "desc": "Visio coach ↔ élève : « Appel vidéo » dans Mon coach et la fiche d'un élève, appel qui sonne (Refuser, Répondre), écran d'appel (micro, caméra, retourner, raccrocher, Signaler, Bloquer), WebRTC chiffré de bout en bout, relais TURN de Cloudflare (fonction serveur visio-turn), signalisation Supabase Realtime. Demande une build (caméra et micro de la vue web, Info.plist, mode de fond audio)"
+  },
+  {
+   "id": "coach.visio-planifiee",
+   "actions": [
+    "visio-propose",
+    "visio-accept",
+    "visio-decline",
+    "visio-cancel",
+    "visio-join"
+   ],
+   "desc": "Visios planifiées : le coach propose un créneau (jour, heure, durée) depuis la fiche de l'élève (app et site), l'élève accepte ou refuse dans Mon coach, rappels locaux 10 min avant et à l'heure, « Rejoindre la visio » de 10 min avant à 30 min après la fin prévue, Annuler"
   }
  ]
 }

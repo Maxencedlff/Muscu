@@ -1,0 +1,107 @@
+/* ═══════════════════════════════════════════════
+   Visio (docs/VISIO.md) : écran d'appel et appel qui sonne (js/ui/visio-view.js), communs à l'app et au site du
+   coach. Plein écran, toujours sombre ; couleurs des tokens --visio-* (css/base.css, coach-web/css/desk.css).
+   Aucun dégradé, aucun flou, aucun verre : pastilles et boutons opaques sur la vidéo.
+═══════════════════════════════════════════════ */
+.vcall, .vring {
+  position: fixed; inset: 0; z-index: 900; background: var(--visio-bg); color: var(--visio-fg);
+  font-family: var(--font, -apple-system, system-ui, sans-serif);
+}
+.vcall__remote { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--visio-bg); }
+.vcall--veiled .vcall__remote { visibility: hidden; }
+.vcall__veil {
+  position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); width: max-content; max-width: min(calc(100vw - 48px), 520px);
+  padding: 10px 16px; border-radius: 14px; background: var(--visio-scrim); text-align: center;
+  font-size: 1.059rem; line-height: 1.35; font-weight: 600;
+}
+.vcall__veil[hidden] { display: none; }
+/* Bandeau « En appel » : toujours visible pendant la captation (règle 2.5.14). Une seule pastille opaque : point rouge,
+   nom, puis « En appel · 3:07 » ; alignée en haut avec la vignette */
+.vcall__top {
+  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 16px; max-width: calc(100% - 152px);
+  display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 16px 8px 14px;
+  border-radius: 16px; background: var(--visio-scrim);
+}
+.vcall__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--visio-dot); flex: none; }
+.vcall__who { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.vcall__name { font-size: 1rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vcall__status { font-size: .824rem; color: var(--visio-fg2); white-space: nowrap; }
+.vcall__clock:not(:empty)::before { content: " · "; }
+.vcall__self {
+  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 16px; width: 108px; height: 144px;
+  object-fit: cover; border-radius: 16px; border: 1px solid var(--visio-self-edge); background: var(--visio-btn);
+}
+/* Grand écran (site du coach) : vignette plus grande, à la taille d'un visage lisible */
+@media (min-width: 900px) {
+  .vcall__self { width: 224px; height: 140px; top: 20px; right: 24px; }
+  .vcall__top { top: 20px; left: 24px; min-height: 60px; padding: 10px 20px 10px 16px; }
+  .vcall__name { font-size: 1.125rem; }
+  .vcall__status { font-size: .9rem; }
+}
+/* Vidéo de l'autre dans le mauvais sens (portrait sur un écran en paysage) : entière, bords noirs */
+.vcall--fit .vcall__remote { object-fit: contain; }
+.vcall--front .vcall__self { transform: scaleX(-1); }   /* caméra avant : comme un miroir, comme FaceTime */
+.vcall--nocam .vcall__self { visibility: hidden; }
+.vcall__note {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 132px);
+  width: max-content; max-width: min(calc(100vw - 32px), 520px); padding: 8px 14px; border-radius: 12px; background: var(--visio-scrim);
+  text-align: center; font-size: .882rem; line-height: 1.35;
+}
+.vcall__note[hidden] { display: none; }
+.vcall__bar {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  display: flex; justify-content: center; gap: 8px; padding: 10px 12px 8px; max-width: calc(100% - 16px);
+  border-radius: 28px; background: var(--visio-scrim);   /* libellés lisibles sur une vidéo claire, sans flou */
+}
+.vcall__btn {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 64px; padding: 0; border: 0;
+  background: none; color: var(--visio-fg); font: inherit; cursor: pointer;
+}
+.vcall__btn .vcall__ico {
+  box-sizing: content-box; padding: 15px; border-radius: 50%; background: var(--visio-btn);
+  fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.vcall__btn[data-v="more"] .vcall__ico { fill: currentColor; stroke: none; }
+.vcall__btn[aria-pressed="true"] .vcall__ico { background: var(--visio-btn-on); color: var(--visio-on-btn-on); }
+.vcall__btn--end .vcall__ico { background: var(--visio-end); fill: currentColor; stroke: none; }
+.vcall__btn:disabled { opacity: .45; cursor: default; }
+@media (hover: hover) {
+  .vcall__btn:not(:disabled):not([aria-pressed="true"]):not(.vcall__btn--end):hover .vcall__ico { background: var(--visio-btn-hover); }
+  .vcall__item:hover { background: var(--visio-btn-hover); }
+}
+.vcall__btn[hidden] { display: none; }
+.vcall__btn:focus-visible .vcall__ico, .vring__btn:focus-visible .vcall__ico { outline: 3px solid var(--visio-fg); outline-offset: 3px; }
+.vcall__lbl { font-size: .706rem; font-weight: 500; line-height: 1.1; max-width: 76px; text-align: center; white-space: nowrap; }
+.vcall__menu {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 128px);
+  width: min(92vw, 340px); border-radius: 16px; background: var(--visio-btn); overflow: hidden;
+}
+.vcall__menu[hidden] { display: none; }
+.vcall__item {
+  display: block; width: 100%; min-height: 50px; padding: 12px 16px; border: 0; background: none; color: var(--visio-fg);
+  font: inherit; font-size: 1rem; text-align: center; cursor: pointer;
+}
+.vcall__item + .vcall__item { border-top: .5px solid var(--visio-sep); }
+.vcall__item[data-v="menu-close"] { font-weight: 600; }
+.vcall__item--danger { color: var(--visio-dot); font-weight: 600; }
+.vcall__item:focus-visible { outline: 3px solid var(--visio-fg); outline-offset: -3px; }
+
+/* Appel qui sonne */
+.vring { display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 96px) 24px calc(env(safe-area-inset-bottom, 0px) + 48px); }
+.vring__who { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.vring__avatar { display: grid; place-items: center; width: 104px; height: 104px; margin-bottom: 12px; border-radius: 50%;
+  background: var(--visio-btn); font-size: 2.588rem; font-weight: 600; }
+.vring__title { font-size: 1.882rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.vring__sub { font-size: 1.059rem; color: var(--visio-fg2); }
+.vring__bar { display: flex; gap: 72px; }
+.vring__btn { display: flex; flex-direction: column; align-items: center; gap: 8px; border: 0; padding: 0; background: none;
+  color: var(--visio-fg); font: inherit; font-size: .882rem; cursor: pointer; }
+.vring__btn .vcall__ico { box-sizing: content-box; padding: 20px; border-radius: 50%; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.vring__btn--no .vcall__ico { background: var(--visio-end); fill: currentColor; stroke: none; }
+.vring__btn--yes .vcall__ico { background: var(--visio-yes); }
+.vring__btn:disabled { opacity: .5; }
+
+/* Petits écrans (iPhone SE) et texte agrandi : boutons plus serrés, libellés gardés */
+@media (max-width: 374px) { .vcall__bar { gap: 2px; padding: 8px 6px 6px; } .vcall__btn { min-width: 56px; } .vcall__btn .vcall__ico { padding: 12px; } .vring__bar { gap: 48px; } }

@@ -1,0 +1,242 @@
+// ═══════════════════════════════════════════════════════════
+//  Visio coach ↔ élève : appels au serveur et logique pure, sans affichage (contrat : docs/VISIO.md)
+//
+//  - Serveur : supabase/migrations/20261201010000_visio.sql. RPC visio_list, visio_call, visio_answer, visio_join,
+//    visio_hangup, visio_propose, visio_respond, visio_cancel (coachRpc de js/data/coach.js : même compte, mêmes
+//    erreurs traduites ; l'appli web du coach passe { rpc: deskRpc }, comme pour les messages).
+//  - Une visio par lien coach ↔ élève, désignée par la clé des messages : CHAT_COACH (« avec mon coach », je suis
+//    l'élève) ou l'identifiant d'un de mes élèves (je suis son coach). Le serveur relit le lien à chaque appel.
+//  - Deux façons de démarrer : l'appel immédiat (ça sonne 45 s chez l'autre s'il a l'app ou le site ouvert) et la
+//    visio planifiée (le coach propose un créneau, l'élève accepte, rappel local 10 min avant et à l'heure, puis
+//    « Rejoindre » de 10 min avant à 30 min après la fin prévue).
+//  - Le média ne passe jamais par ici : js/data/visio-rtc.js relie les deux appareils en WebRTC.
+//  - Mineurs : mêmes règles que les messages (chatHiddenByAge, contrôle parental d'Apple) : aucune visio.
+//  - Serveur sans visio (migration pas appliquée, PGRST202) : visio.available = false, l'écran cache tout.
+// ═══════════════════════════════════════════════════════════
+'use strict';
+
+const VISIO_RING_MS = 45_000;                 // sonnerie d'un appel immédiat (private.visio_state)
+const VISIO_EARLY_MS = 10 * 60_000;           // une visio planifiée se rejoint 10 min avant…
+const VISIO_LATE_MS = 30 * 60_000;            // …jusqu'à 30 min après sa fin prévue
+const VISIO_DURATIONS = [15, 30, 45, 60, 90]; // minutes proposées (le serveur accepte 15 à 90)
+const VISIO_MAX_MIN = 90;                     // un appel dure 90 min au plus (call_limit), avertissement à 80
+const VISIO_MIN_AHEAD_MS = 5 * 60_000;        // une visio se propose au moins 5 min à l'avance…
+const VISIO_MAX_AHEAD_MS = 60 * 86400_000;    // …et au plus 60 jours
+const VISIO_NOTIF_BASE = 7200;                // identifiants des rappels locaux (7200 à 7263)
+const VISIO_NOTIF_MAX = 64;
+const VISIO_STATES = ['ringing', 'proposed', 'accepted', 'live', 'ended', 'declined', 'cancelled', 'missed', 'expired', 'past'];
+
+const visio = { userId: null, available: null, calls: [], loadedAt: 0, loading: false, error: null };
+let visioSeq = 0;   // +1 au changement de compte : une réponse arrivée après n'écrit plus rien
+
+// ── Logique pure : ce que renvoie le serveur ─────────────────
+
+const VISIO_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// Ligne de visio_list : { id, kind, state, with, asCoach, mine, startsAt, durationMin, createdAt, answeredAt }, ou null
+function cleanVisioCall(r) {
+  if (!r || typeof r !== 'object') return null;
+  const at = v => { const t = Date.parse(v); return Number.isFinite(t) ? t : null; };
+  const startsAt = at(r.starts_at), createdAt = at(r.created_at);
+  if (typeof r.id !== 'string' || !VISIO_UUID.test(r.id) || typeof r.with !== 'string' || !VISIO_UUID.test(r.with)
+      || !['instant', 'scheduled'].includes(r.kind) || !VISIO_STATES.includes(r.state) || startsAt === null || createdAt === null) return null;
+  const d = Number(r.duration_min);
+  return { id: r.id, kind: r.kind, state: r.state, with: r.with, asCoach: r.as_coach === true, mine: r.mine === true,
+    startsAt, durationMin: Number.isInteger(d) && d >= 15 && d <= VISIO_MAX_MIN ? d : 30, createdAt, answeredAt: at(r.answered_at) };
+}
+function cleanVisioList(raw) {
+  const list = Array.isArray(raw?.calls) ? raw.calls : [];
+  return list.map(cleanVisioCall).filter(Boolean).slice(0, 200);
+}
+// Clé de la conversation d'un appel (même clé que les messages)
+function visioKeyOf(call) { return call.asCoach ? call.with : CHAT_COACH; }
+function visioArgs(key) { return key === CHAT_COACH ? {} : { student: key }; }
+
+// ── Logique pure : règles de temps ──────────────────────────
+
+// Appel immédiat qui sonne chez moi (lancé par l'autre il y a moins de 45 s)
+function visioIncoming(calls, now = Date.now()) {
+  return calls.find(c => c.kind === 'instant' && c.state === 'ringing' && !c.mine && now - c.createdAt < VISIO_RING_MS) || null;
+}
+// Visio planifiée acceptée, dans sa fenêtre pour rejoindre (10 min avant, 30 min après la fin prévue)
+function visioJoinWindow(call, now = Date.now()) {
+  if (call.kind !== 'scheduled' || !['accepted', 'live'].includes(call.state)) return false;
+  return now >= call.startsAt - VISIO_EARLY_MS && now <= call.startsAt + call.durationMin * 60_000 + VISIO_LATE_MS;
+}
+// Visios planifiées d'une conversation, de la plus proche à la plus lointaine (refusées et annulées comprises,
+// pour que le coach voie la réponse) ; celles dont le créneau est passé n'y sont plus
+function visioScheduled(calls, key, now = Date.now()) {
+  return calls.filter(c => c.kind === 'scheduled' && visioKeyOf(c) === key
+      && c.startsAt + c.durationMin * 60_000 + VISIO_LATE_MS > now
+      && ['proposed', 'accepted', 'live', 'declined', 'cancelled'].includes(c.state))
+    .sort((a, b) => a.startsAt - b.startsAt);
+}
+// Créneau proposé par le coach : null s'il est bon, sinon 'too_soon', 'too_far', 'duration' ou 'overlap' (avec une
+// autre de MES visios prévues, tous élèves confondus : le serveur refuse aussi)
+function visioSlotProblem(startsAt, durationMin, calls = [], now = Date.now()) {
+  if (!Number.isFinite(startsAt) || startsAt < now + VISIO_MIN_AHEAD_MS) return 'too_soon';
+  if (startsAt > now + VISIO_MAX_AHEAD_MS) return 'too_far';
+  if (!Number.isInteger(durationMin) || durationMin < 15 || durationMin > VISIO_MAX_MIN) return 'duration';
+  const end = startsAt + durationMin * 60_000;
+  const clash = calls.some(c => c.kind === 'scheduled' && c.asCoach && ['proposed', 'accepted', 'live'].includes(c.state)
+    && c.startsAt < end && startsAt < c.startsAt + c.durationMin * 60_000);
+  return clash ? 'overlap' : null;
+}
+// Rappels locaux des visios acceptées : 10 min avant et à l'heure, seulement dans le futur ; 64 au plus (limite
+// d'iOS pour toute l'app : les défis prennent 7100 à 7199, la visio 7200 à 7263). nameOf(clé) : nom de l'autre.
+function visioReminderPlan(calls, nameOf, now = Date.now()) {
+  const out = [];
+  const accepted = calls.filter(c => c.kind === 'scheduled' && c.state === 'accepted' && c.startsAt > now - 60_000)
+    .sort((a, b) => a.startsAt - b.startsAt);
+  for (const c of accepted) {
+    const who = nameOf(visioKeyOf(c)) || (c.asCoach ? 'ton élève' : myCoachWord('ton'));
+    const at = fmtTime(c.startsAt);
+    for (const [when, title, body] of [
+      [c.startsAt - VISIO_EARLY_MS, `Visio avec ${who} dans 10 min`, `À ${at}. Ouvre l'app pour la rejoindre.`],
+      [c.startsAt, `Visio avec ${who} maintenant`, 'Touche pour ouvrir l\'app et rejoindre la visio.'],
+    ]) if (when > now && out.length < VISIO_NOTIF_MAX) out.push({ id: VISIO_NOTIF_BASE + out.length, at: when, title, body, call: c.id });
+  }
+  return out;
+}
+// Ligne d'une visio planifiée : « Demain à 18:30 · 30 min » (jours du calendrier, comme le reste de l'app)
+function visioWhenText(call, now = Date.now()) {
+  const days = -daysAgo(call.startsAt, now);
+  const day = days === 0 ? 'Aujourd\'hui' : days === 1 ? 'Demain' : fmtDate(call.startsAt, 'day').replace(/^./, ch => ch.toUpperCase());
+  return `${day} à ${fmtTime(call.startsAt)} · ${call.durationMin} min`;
+}
+function visioStateText(call, now = Date.now()) {
+  if (call.state === 'declined') return call.asCoach ? 'Refusée' : 'Tu as refusé';
+  if (call.state === 'cancelled') return 'Annulée';
+  if (call.state === 'proposed') return call.asCoach ? 'En attente de réponse' : 'À confirmer';
+  if (visioJoinWindow(call, now)) return 'Tu peux la rejoindre';
+  return 'Confirmée';
+}
+
+// ── Logique pure : machine d'états de l'appel en cours ───────
+//
+// Phases : media (caméra et micro demandés) → joining (canal de l'appel) → waiting (l'autre n'est pas là) →
+// connecting (négociation WebRTC) → live (image et son) ⇄ reconnecting (réseau perdu) → ended (fin, avec reason).
+// reason : hangup (moi), remote (l'autre a raccroché), denied (caméra ou micro refusés), nomedia (aucune caméra ni
+// micro), failed (connexion impossible ou perdue), no-answer (personne en 45 s), declined, gone (appel plus
+// joignable : lien rompu, blocage), signal (canal injoignable), quota (plafond mensuel du relais : zéro frais), limit
+// (90 minutes atteintes). limitSoon : plus que 10 minutes ; turnLast : plafond atteint pendant l'appel.
+function visioInitial(now = Date.now()) {
+  return { phase: 'media', reason: null, mic: true, cam: true, hasCam: true, remoteMic: true, remoteCam: true, remoteAway: false,
+    selfAway: false, startedAt: null, openedAt: now, peer: false, limitSoon: false, turnLast: false };
+}
+function visioReduce(s, e) {
+  if (!s || s.phase === 'ended') return s;
+  const end = reason => ({ ...s, phase: 'ended', reason });
+  switch (e?.type) {
+    case 'media-ok': return s.phase === 'media' ? { ...s, phase: 'joining', hasCam: e.video !== false, cam: e.video !== false } : s;
+    case 'media-denied': return end('denied');
+    case 'media-error': return end('nomedia');
+    case 'joined': return s.phase === 'joining' ? { ...s, phase: 'waiting' } : s;
+    case 'peer': return ['waiting', 'live', 'connecting', 'reconnecting'].includes(s.phase) ? { ...s, phase: s.phase === 'live' ? 'reconnecting' : 'connecting', peer: true } : s;
+    case 'connected': return ['connecting', 'reconnecting', 'waiting'].includes(s.phase) ? { ...s, phase: 'live', startedAt: s.startedAt ?? e.at ?? Date.now(), peer: true } : s;
+    case 'lost': return s.phase === 'live' || s.phase === 'connecting' ? { ...s, phase: 'reconnecting' } : s;
+    case 'failed': return end('failed');
+    case 'timeout': return s.phase === 'waiting' || s.phase === 'joining' ? end('no-answer') : s;
+    case 'declined': return end('declined');
+    case 'bye': return end('remote');
+    case 'hangup': return end('hangup');
+    case 'gone': return end('gone');
+    case 'signal-error': return end('signal');
+    case 'quota': return end('quota');
+    case 'limit': return end('limit');
+    case 'limit-soon': return { ...s, limitSoon: true };
+    case 'turn-last': return { ...s, turnLast: true };
+    case 'mic': return { ...s, mic: !!e.on };
+    case 'cam': return { ...s, cam: !!e.on && s.hasCam };
+    case 'remote-media': return { ...s, remoteMic: e.mic !== false, remoteCam: e.cam !== false, remoteAway: e.away === true };
+    case 'away': return { ...s, selfAway: !!e.on };
+    default: return s;
+  }
+}
+// Durée affichée de l'appel : « 3:07 », « 1:02:45 »
+function visioClock(s, now = Date.now()) {
+  if (s?.startedAt == null) return '';
+  const t = Math.max(0, Math.floor((now - s.startedAt) / 1000));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = String(t % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+const VISIO_END_TEXT = {
+  hangup: 'Appel terminé', remote: 'Appel terminé', declined: 'Appel refusé', 'no-answer': 'Pas de réponse',
+  denied: 'Caméra ou micro refusés', nomedia: 'Aucune caméra ni aucun micro trouvés', failed: 'Connexion perdue',
+  gone: 'Appel impossible', signal: 'Connexion impossible', limit: 'Durée maximale atteinte : 90 minutes',
+};
+// Plafond mensuel du relais (zéro frais chez Cloudflare) : même texte au lancement et en fin d'appel
+const VISIO_QUOTA_TEXT = {
+  student: () => `Les appels vidéo sont indisponibles jusqu'au 1er du mois. Écris à ${myCoachWord('ton')} en attendant.`,
+  coach: () => 'Les appels vidéo sont indisponibles jusqu\'au 1er du mois (limite mensuelle atteinte). Écris à ton élève en attendant.',
+};
+function visioQuotaText(asCoach) { return VISIO_QUOTA_TEXT[asCoach ? 'coach' : 'student'](); }
+function visioEndText(reason, asCoach = false) { return reason === 'quota' ? visioQuotaText(asCoach) : VISIO_END_TEXT[reason] || VISIO_END_TEXT.failed; }
+const VISIO_ERROR_TEXT = {
+  offline: 'Pas d\'Internet : réessaie avec du réseau.',
+  rate_limited: 'Trop d\'appels d\'un coup. Réessaie dans une heure.',
+  not_found: 'Cet appel n\'est plus possible.',
+  invalid_slot: 'Choisis un créneau entre 5 minutes et 60 jours d\'ici.',
+  overlap: 'Tu as déjà une visio prévue sur ce créneau.',
+  too_many: 'Déjà 10 visios prévues avec cette personne.',
+  missing: 'La visio n\'est pas encore disponible.',
+  call_limit: 'Un appel dure 90 minutes au plus.',
+  server: 'La visio ne répond pas. Réessaie dans un instant.',
+};
+function visioErrorText(kind, asCoach = false) {
+  if (kind === 'quota') return visioQuotaText(asCoach);
+  return VISIO_ERROR_TEXT[kind] || VISIO_ERROR_TEXT.server;
+}
+
+// ── Appels au serveur ───────────────────────────────────────
+
+// Visio proposée à cette personne : compte connecté, serveur à jour, pas de contrôle parental (messages compris)
+function visioAvailable() { return !!account.user && visio.available !== false && !chatHiddenByAge(); }
+
+function visioReset(userId) {
+  visioSeq++;
+  Object.assign(visio, { userId, available: null, calls: [], loadedAt: 0, loading: false, error: null });
+}
+
+// Relit visio_list (rpc : coachRpc dans l'app, deskRpc sur le site). true si la liste a pu être lue.
+async function visioRefresh({ rpc = coachRpc, minAge = 0 } = {}) {
+  if (visio.loading || (minAge && Date.now() - visio.loadedAt < minAge)) return !visio.error;
+  const seq = visioSeq;
+  visio.loading = true;
+  const r = await rpc('visio_list', {});
+  if (seq !== visioSeq) return false;
+  visio.loading = false;
+  if (r.ok) { visio.calls = cleanVisioList(r.data); visio.available = true; visio.error = null; visio.loadedAt = Date.now(); }
+  else if (r.kind === 'missing') { visio.available = false; visio.calls = []; visio.error = null; }
+  else visio.error = r.kind;
+  notifyCoach();
+  return r.ok;
+}
+// Remplace (ou ajoute) une ligne renvoyée par une RPC, puis prévient l'écran
+function visioPut(raw) {
+  const c = cleanVisioCall(raw);
+  if (!c) return null;
+  visio.calls = [...visio.calls.filter(x => x.id !== c.id), c];
+  notifyCoach();
+  return c;
+}
+async function visioAct(fn, args, rpc) {
+  const r = await rpc(fn, args);
+  if (!r.ok) return { ok: false, kind: r.kind };
+  return { ok: true, call: r.data && typeof r.data === 'object' ? visioPut(r.data) : null };
+}
+const visioStart = (key, { rpc = coachRpc } = {}) => visioAct('visio_call', visioArgs(key), rpc);
+const visioAnswer = (id, accept, { rpc = coachRpc } = {}) => visioAct('visio_answer', { call: id, accept: !!accept }, rpc);
+const visioJoin = (id, { rpc = coachRpc } = {}) => visioAct('visio_join', { call: id }, rpc);
+const visioRespond = (id, accept, { rpc = coachRpc } = {}) => visioAct('visio_respond', { call: id, accept: !!accept }, rpc);
+const visioPropose = (student, startsAt, durationMin, { rpc = coachRpc } = {}) =>
+  visioAct('visio_propose', { student, starts_at: new Date(startsAt).toISOString(), duration_min: durationMin }, rpc);
+async function visioHangup(id, { rpc = coachRpc } = {}) {
+  const r = await rpc('visio_hangup', { call: id });
+  if (r.ok) { visio.calls = visio.calls.filter(c => c.id !== id || c.kind === 'scheduled'); notifyCoach(); }
+  return r;
+}
+async function visioCancel(id, { rpc = coachRpc } = {}) {
+  const r = await rpc('visio_cancel', { call: id });
+  if (r.ok) { visio.calls = visio.calls.map(c => (c.id === id ? { ...c, state: 'cancelled' } : c)); notifyCoach(); }
+  return r;
+}

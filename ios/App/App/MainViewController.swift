@@ -3,7 +3,7 @@ import Capacitor
 import WebKit
 
 /// Contrôleur principal de l'app : la vue web Capacitor, plus les modules natifs propres à l'app
-/// (Santé, Apple Music, Live Activity du repos, icône de l'app, copie iCloud, bips, compte, abonnement, notifications push, Apple Watch, widget, Siri, coffre à photos, tranche d'âge, lecteur de code-barres, lecture et dictée d'un programme), enregistrés ici car ils ne viennent
+/// (Santé, Apple Music, Live Activity du repos, icône de l'app, copie iCloud, bips, compte, abonnement, notifications push, Apple Watch, widget, Siri, coffre à photos, tranche d'âge, lecteur de code-barres, lecture et dictée d'un programme), et la caméra et le micro de la vue web réservés à la page de l'app (visio), enregistrés ici car ils ne viennent
 /// pas d'un paquet npm. Un module absent de cette liste n'existe pas côté JS.
 class MainViewController: CAPBridgeViewController {
     /// iPad (docs/COACH_IPAD.md) : la vue web d'iPadOS se présente par défaut comme Safari sur Mac (« Macintosh »,
@@ -18,6 +18,7 @@ class MainViewController: CAPBridgeViewController {
 
     override open func capacitorDidLoad() {
         mainFrameOnlyBridge()
+        mediaCaptureForAppOnly()
         #if DEBUG
         e2eFixtures()
         #endif
@@ -52,6 +53,20 @@ class MainViewController: CAPBridgeViewController {
         controller.removeScriptMessageHandler(forName: "bridge")
         controller.add(MainFrameOnlyMessageHandler(inner: handler), name: "bridge")
     }
+    /// Caméra et micro de la vue web (visio, docs/VISIO.md) : Capacitor accorde d'office toute demande, de toute origine et
+    /// de tout cadre (WebViewDelegationHandler, requestMediaCapturePermissionFor → .grant). Ici, seulement la page de
+    /// l'app (capacitor://localhost, fenêtre principale) : un cadre (mode coach grand écran) ou une autre origine est
+    /// refusé. iOS demande toujours l'accord de la personne la première fois (NSCameraUsageDescription,
+    /// NSMicrophoneUsageDescription) ; WebKit n'ajoute pas de seconde invite à chaque lancement. Le délégué de Capacitor
+    /// garde tout le reste (alertes, sélecteurs de fichiers…) : MediaCaptureGate ne fait que s'interposer.
+    private var mediaGate: MediaCaptureGate?
+    private func mediaCaptureForAppOnly() {
+        guard let webView = webView, let inner = webView.uiDelegate else { return }
+        let gate = MediaCaptureGate(inner: inner)
+        mediaGate = gate   // uiDelegate est une référence faible : le contrôleur la garde
+        webView.uiDelegate = gate
+    }
+
     #if DEBUG
     /// Test d'interface iPad (ios/UITests, docs/COACH_IPAD.md) : lancée avec « -mdlfE2E 1 », une build Debug injecte les
     /// faux serveurs écrits par tests/ios_e2e_fixtures.py (public/e2e/main.js dans la fenêtre de l'app, frame.js dans
@@ -82,5 +97,29 @@ final class MainFrameOnlyMessageHandler: NSObject, WKScriptMessageHandler {
             return
         }
         inner?.userContentController(userContentController, didReceive: message)
+    }
+}
+
+/// Délégué de la vue web qui laisse tout à celui de Capacitor, sauf la caméra et le micro : accordés à la seule page de
+/// l'app dans la fenêtre principale, refusés partout ailleurs
+final class MediaCaptureGate: NSObject, WKUIDelegate {
+    private weak var inner: WKUIDelegate?
+    init(inner: WKUIDelegate) { self.inner = inner }
+
+    static func allowed(origin: WKSecurityOrigin, mainFrame: Bool) -> Bool {
+        mainFrame && origin.protocol == "capacitor" && origin.host == "localhost"
+    }
+
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo,
+                 type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        decisionHandler(Self.allowed(origin: origin, mainFrame: frame.isMainFrame) ? .grant : .deny)
+    }
+
+    // Tout le reste du protocole (optionnel) part chez Capacitor
+    override func responds(to aSelector: Selector!) -> Bool {
+        super.responds(to: aSelector) || (inner?.responds(to: aSelector) ?? false)
+    }
+    override func forwardingTarget(for aSelector: Selector!) -> Any? {
+        (inner?.responds(to: aSelector) ?? false) ? inner : super.forwardingTarget(for: aSelector)
     }
 }

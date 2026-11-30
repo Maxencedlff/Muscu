@@ -61,6 +61,8 @@ const SCRIPTS = [
   'js/data/coach-form.js',
   'js/data/coach-share.js',
   'js/data/coach-chat.js',
+  'js/data/visio.js',
+  'js/data/visio-rtc.js',
   'js/data/coach-diet.js',
   'js/data/diet-share.js',
   'js/data/checkins.js',
@@ -2338,6 +2340,8 @@ test('Diagnostic du son : verdict, action courte, cause, aide, « Joué » ou «
 // ── Commentaires et messages coach ↔ élève (tests dans comments.mjs et coach-chat.mjs) ──
 (await import('./comments.mjs')).default({ test, run, assert, sameJSON, ROOT });
 (await import('./coach-chat.mjs')).default({ test, run, assert, sameJSON });
+// ── Visio coach ↔ élève (tests dans visio.mjs : règles, machine d'états, appel entre deux faux appareils) ──
+(await import('./visio.mjs')).default({ test, run, assert, sameJSON });
 // ── Records notés dans la séance : types, règles, nettoyage, textes (tests dans records.mjs) ──
 (await import('./records.mjs')).default({ test, run, reset, assert, sameJSON });
 // ── Partage avec le coach : consentement, pesées envoyées, volume relu avec le poids (tests dans coach-share.mjs) ──

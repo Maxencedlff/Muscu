@@ -205,8 +205,12 @@ function playMelody(name, opts) { return playNotes(MELODIES[name], name, opts); 
 
 // Joue des notes [freq, start, dur, gain ?] au volume choisi ; name : mélodie d'origine (baisse de la
 // musique, GO rejoué), null pour des notes hors MELODIES (test des hauteurs)
+// Sons retenus pendant une visio (js/features/visio-ui.js, docs/VISIO.md) : le module natif des bips refixe la session
+// audio d'iOS en lecture seule (.playback), ce qui couperait le micro de l'appel
+let soundsHeld = false;
+function holdSounds(on) { soundsHeld = !!on; }
 function playNotes(raw, name = null, { replay = true } = {}) {
-  if (data.soundOn === false) return Promise.resolve({ ok: true, reasons: [] });
+  if (data.soundOn === false || soundsHeld) return Promise.resolve({ ok: true, reasons: [] });
   const vol = soundVol();
   const notes = raw.map(([freq, start, dur, gain = 1]) => ({ freq, start, dur, vol: vol * gain }));
   if (Native.sound.available) {

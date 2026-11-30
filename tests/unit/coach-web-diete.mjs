@@ -28,9 +28,9 @@ export default function ({ test, assert, ROOT }) {
   test('coach web diète : scripts chargés (base, équivalences, code-barres), CSP ouverte à Open Food Facts seulement', () => {
     for (const f of ['../js/data/food-swap.js', '../js/data/food-scan.js', '../js/data/diet-estimate.js', 'js/desk/diet-edit-model.js', 'js/desk/diet-editor.js'])
       assert.ok(html.includes(`<script src="${f}"></script>`), f);
-    assert.match(html, /connect-src 'self' https:\/\/yopptmdjtnezmccdvaxf\.supabase\.co https:\/\/world\.openfoodfacts\.org;/);
+    assert.match(html, /connect-src 'self' https:\/\/yopptmdjtnezmccdvaxf\.supabase\.co wss:\/\/yopptmdjtnezmccdvaxf\.supabase\.co https:\/\/world\.openfoodfacts\.org;/);
     const vj = fs.readFileSync(path.join(ROOT, 'coach-web/vercel.json'), 'utf8');
-    assert.match(vj, /connect-src 'self' https:\/\/yopptmdjtnezmccdvaxf\.supabase\.co https:\/\/world\.openfoodfacts\.org;/, 'en-têtes du déploiement : même CSP');
+    assert.match(vj, /connect-src 'self' https:\/\/yopptmdjtnezmccdvaxf\.supabase\.co wss:\/\/yopptmdjtnezmccdvaxf\.supabase\.co https:\/\/world\.openfoodfacts\.org;/, 'en-têtes du déploiement : même CSP');
     assert.match(html, /<meta name="mdlf-foods" content="\.\.\/data\/foods\.json">/, 'base servie un dossier plus haut dans le dépôt');
     assert.match(fs.readFileSync(path.join(ROOT, 'scripts/build-coach-web.mjs'), 'utf8'), /foods\.json/, 'la construction copie la base');
     assert.equal(store.size, 0, 'rien écrit sur l\'appareil');

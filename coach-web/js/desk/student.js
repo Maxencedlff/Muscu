@@ -70,8 +70,8 @@ function deskStudentHtml(d, ui, tab = 'weeks') {
   const head = `<div class="crumb"><a href="#/">${deskIcon('back', 'xs')}Élèves</a></div>
   <div class="head st-head">${deskAvatar(r.name, 'lg')}<div class="grow"><h1>${esc(r.name)}</h1><div class="sub">${esc(sub)}</div></div>
     <div class="head-btns">${tab === 'messages' ? '' : `<a class="btn" href="${base}/messages">${deskIcon('messages', 'sm')}Écrire</a>`}
-      <button type="button" class="btn tint" data-pg="send-mine">${deskIcon('send', 'sm')}Envoyer un programme</button></div></div>
-  <div class="tabs"><div class="seg" role="tablist" aria-label="Fiche de ${esc(r.name)}">${tabs}</div></div>`;
+      ${deskVisioBtnHtml(r)}<button type="button" class="btn tint" data-pg="send-mine">${deskIcon('send', 'sm')}Envoyer un programme</button></div></div>
+  ${deskVisioPlanHtml(r)}<div class="tabs"><div class="seg" role="tablist" aria-label="Fiche de ${esc(r.name)}">${tabs}</div></div>`;
   if (tab === 'messages') return `${head}<div role="tabpanel" id="panel-messages" aria-labelledby="tab-messages">${deskStudentMessagesHtml(r.id)}</div>`;
   if (tab === 'programme') return `${head}<div role="tabpanel" id="panel-programme" aria-labelledby="tab-programme">${deskPgHtml(r)}</div>`;
   if (tab === 'nutrition') return `${head}<div role="tabpanel" id="panel-nutrition" aria-labelledby="tab-nutrition">${deskNtHtml(r, d)}</div>`;

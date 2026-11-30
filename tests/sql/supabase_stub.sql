@@ -72,3 +72,17 @@ create trigger protect_objects_delete before delete on storage.objects for each 
 create trigger protect_buckets_delete before delete on storage.buckets for each statement execute function storage.protect_delete();
 grant usage on schema storage to anon, authenticated, service_role;
 grant all on storage.objects, storage.buckets to anon, authenticated, service_role;
+-- Realtime (visio, 20261201010000_visio.sql) : table realtime.messages (colonnes utiles de supabase/realtime,
+-- migration 20240919163303), RLS activée, et realtime.topic() qui lit le sujet du canal posé par le serveur Realtime
+-- (réglage de session realtime.topic, comme Supabase) ; droits donnés par Supabase aux rôles de l'API
+create schema realtime;
+create table realtime.messages (
+  id bigint generated always as identity, topic text not null, extension text not null, payload jsonb, event text,
+  private boolean default false, updated_at timestamp default now() not null, inserted_at timestamp default now() not null
+);
+alter table realtime.messages enable row level security;
+create function realtime.topic() returns text language sql stable as
+$$ select nullif(current_setting('realtime.topic', true), '')::text $$;
+grant usage on schema realtime to anon, authenticated, service_role;
+grant select, insert on realtime.messages to anon, authenticated, service_role;
+grant execute on function realtime.topic() to anon, authenticated, service_role;

@@ -319,6 +319,20 @@ const Native = (() => {
       } catch {}
     },
 
+    // Rappels des visios planifiées (js/features/visio-ui.js, visioReminderPlan) : la liste remplace les précédents
+    // (identifiants 7200 à 7263), seulement si les notifications sont déjà accordées (la demande se fait ailleurs, au
+    // moment où elle a du sens : une visio acceptée ou proposée)
+    async scheduleVisioReminders(list) {
+      if (!isNative) return;
+      try {
+        const ids = Array.from({ length: 64 }, (_, i) => ({ id: 7200 + i }));
+        await LocalNotifications.cancel({ notifications: ids });
+        if ((await LocalNotifications.checkPermissions()).display !== 'granted' || !list.length) return;
+        await LocalNotifications.schedule({ notifications: list.slice(0, 64).map(n => ({
+          id: n.id, title: n.title, body: n.body, sound: 'default', schedule: { at: new Date(n.at), allowWhileIdle: true } })) });
+      } catch {}
+    },
+
     cancelRestEnd() {
       if (isNative) quiet(LocalNotifications.cancel({ notifications: [{ id: REST_NOTIF_ID }] }));
     },
