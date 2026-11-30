@@ -1,0 +1,66 @@
+/* ═══════════════════════════════════════════════
+   Liste de courses (js/features/shopping-ui.js, docs/NUTRITION_V1.md « Liste de courses »)
+   - Couleurs : tokens de css/base.css seulement (--check-on du rond coché, comme un repas coché ; --fill de la barre).
+   - Rayon : titre de groupe de l'app (casse de phrase), icône de la famille dans une pastille grise, « 2 sur 5 » à droite.
+   - Ligne : rond vide puis rond vert plein et coche ; nom barré et grisé une fois dans le panier, quantité à droite.
+   - Aucun dégradé, lueur ni verre ; texte agrandi : la quantité passe sous le nom.
+═══════════════════════════════════════════════ */
+.shop-plan { margin: 0 0 12px; padding: 0 4px; font-size: var(--fs-footnote); color: var(--label2); overflow-wrap: anywhere; }
+.shop-plan b { color: var(--label); font-weight: 600; }
+.shop-period { display: flex; width: 100%; }
+/* Trois segments sur 320 pt : « Cette semaine » entier (largeur selon le texte) ; texte agrandi : les trois l'un sous l'autre */
+.shop-period .segmented__btn { flex: 1 1 auto; padding: 0 6px; }
+html.type-xl .shop-period { flex-direction: column; }
+html.type-xl .shop-period .segmented__btn { flex: none; margin: 0; min-height: 44px; white-space: normal; line-height: 1.2; padding: 6px 8px; }
+html.type-xl .shop-period .segmented__btn::after { inset: 2px 0; }
+html.type-xl .shop-period .segmented__btn::before { display: none; }
+.shop-range { margin: 10px 0 0; padding: 0 4px; font-size: var(--fs-footnote); color: var(--label2); }
+.shop-note { margin: 12px 0 0; padding: 0 4px; font-size: var(--fs-footnote); color: var(--label2); }
+.shop-train { margin-top: 16px; }
+
+/* Panier : icône, « 5 sur 23 dans le panier », barre qui se remplit en vert */
+.shop-progress {
+  display: flex; align-items: center; gap: 12px; margin-top: 20px; padding: 12px 16px;
+  background: var(--cell); border-radius: var(--r-md);
+}
+.shop-progress__ico {
+  flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--fill2); color: var(--label);
+}
+.shop-progress__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.shop-progress__txt { font-size: 1rem; color: var(--label2); }
+.shop-progress__txt b { color: var(--label); font-weight: 700; }
+.shop-bar { display: block; height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; }
+.shop-bar__fill { display: block; height: 100%; border-radius: 3px; background: var(--check-on); transition: width .25s; }
+
+/* Rayon */
+/* Titre de rayon : la typographie des titres de groupe (css/theme-sobre.css : casse de phrase, semi-gras gris) */
+.shop-aisle { display: flex; align-items: center; gap: 10px; }
+.shop-aisle__ico {
+  flex-shrink: 0; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+  background: var(--fill2); color: var(--label2);
+}
+.shop-aisle__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.shop-aisle__n { flex-shrink: 0; font-size: var(--fs-footnote); font-weight: 400; color: var(--label2); }
+
+/* Ligne d'un article : séparateur aligné sur le texte, après le rond */
+.view--grouped .shop-row + .shop-row::before { left: 54px; }
+.shop-check {
+  flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  box-shadow: inset 0 0 0 2px var(--set-ring); color: var(--check-mark);
+  transition: background-color .2s, box-shadow .2s;
+}
+.shop-check .icon { opacity: 0; }
+.shop-check--on { background: var(--check-on); box-shadow: none; }
+.shop-check--on .icon { opacity: 1; }
+.shop-row__name { overflow-wrap: anywhere; }
+/* Quantité jamais coupée (« 1 ½ baguette » insécable) : c'est le nom qui passe à la ligne */
+.shop-row__qty { flex-shrink: 0; text-align: right; font-weight: 600; color: var(--label); white-space: nowrap; }
+.shop-row--done .shop-row__name { text-decoration: line-through; color: var(--label2); }
+.shop-row--done .shop-row__qty { color: var(--label2); font-weight: 400; }
+@media (prefers-reduced-motion: reduce) { .shop-check, .shop-bar__fill { transition: none; } }
+
+/* Texte agrandi : la quantité sous le nom, le rond garde sa place */
+html.type-xl .shop-row { flex-wrap: wrap; }
+html.type-xl .shop-row__qty { order: 3; flex-basis: 100%; text-align: left; padding-left: 38px; white-space: normal; }
+html.type-xl .shop-aisle__ico, html.type-xl .shop-progress__ico { display: none; }

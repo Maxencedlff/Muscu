@@ -171,6 +171,8 @@ export const REGISTRE = [
     longueur: { max: 'DIET_NAME_MAX' }, preuve: ['askText('], serveur: [{ table: 'public.coach_shared_diet_days', colonne: 'plan_name' }] },
   { cle: 'features/diet-editor.js:askText:Nom du plan', nom: 'Nom du plan de diète (renommer)', genre: 'texte', vide: 'refuse',
     longueur: { max: 'DIET_NAME_MAX' }, preuve: ['dietText(name, DIET_NAME_MAX)'], serveur: [{ table: 'public.coach_shared_diet_days', colonne: 'plan_name' }] },
+  { cle: 'features/shopping-ui.js:askText:Ajouter un article', nom: 'Article ajouté à la liste de courses', genre: 'texte', vide: 'refuse',
+    longueur: { max: 'SHOP_NAME_MAX' }, preuve: ['max: SHOP_NAME_MAX'], serveur: null },
   { cle: 'features/diet-editor.js:askText:Nouveau repas', nom: 'Nom d\'un nouveau repas', genre: 'texte', vide: 'refuse',
     longueur: { max: 'DIET_NAME_MAX' }, preuve: ['dietText(name, DIET_NAME_MAX)'], serveur: null },
   { cle: 'features/diet-editor.js:askText:Nom du repas', nom: 'Nom du repas (renommer)', genre: 'texte', vide: 'refuse',

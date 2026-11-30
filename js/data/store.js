@@ -381,6 +381,8 @@ function sanitizeData(d) {
   sanitizeDiet(d);
   // Eau (js/data/water.js, chargé avant) : suivi, objectif choisi, contenants, journal waterLog
   sanitizeWater(d);
+  // Liste de courses (js/data/shopping.js, chargé avant) : jours, coches, articles ajoutés
+  sanitizeShop(d);
   // Défis (js/data/defis.js, chargé avant) : défis, ajouts du jour, réglage des récaps
   sanitizeDefis(d);
   // Design (js/data/design.js, chargé avant) : couleur d'accent choisie, datée
