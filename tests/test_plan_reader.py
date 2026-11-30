@@ -40,7 +40,7 @@ def o_lecture(bench):
         R.check(r['pages'][0]['lines'][1]['words'][5] == {'text': '90s', 'box': {'x': 0.72, 'y': 0.12, 'w': 0.06, 'h': 0.03}},
                 'mots et boîtes (colonnes du tableau)')
         calls = page.evaluate('__pr.calls')
-        R.check(calls[-1] == ['reader', 'pick', {'source': 'scan', 'limit': 5, 'customWords': ['Développé couché', 'Rowing barre'], 'keepImage': False}],
+        R.check(calls[-1] == ['reader', 'pick', {'source': 'scan', 'limit': 10, 'customWords': ['Développé couché', 'Rowing barre'], 'keepImage': False}],
                 f'options envoyées au module {calls[-1]}')
         page.evaluate("__pr.error = 'CANCELED'")
         R.check(page.evaluate("PlanReader.pick('photos').then(r => r.reason)") == 'canceled', 'fermé sans choisir')
