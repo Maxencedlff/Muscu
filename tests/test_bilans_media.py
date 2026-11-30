@@ -18,10 +18,7 @@ Lancer : PPL_URL=http://127.0.0.1:8779/ python3 tests/test_bilans_media.py
 """
 import json
 import os
-import shutil
-import subprocess
 import sys
-import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fixtures import *  # noqa
@@ -38,18 +35,11 @@ ITEMS = [{'kind': 'weight', 'type': 'number', 'required': True}, {'kind': 'energ
 
 
 def make_files():
-    """Vraie vidéo (H.264, AAC) et vrai vocal (AAC) de 2 et 3 s, avec un lieu dans leurs métadonnées (comme un iPhone)."""
-    d = tempfile.mkdtemp(prefix='ppl-media-')
-    loc = ['-metadata', 'com.apple.quicktime.location.ISO6709=+48.8566+002.3522/', '-metadata', 'com.apple.quicktime.make=Apple']
-    if shutil.which('ffmpeg'):
-        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=duration=2:size=320x180:rate=15', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2',
-                        '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '64k', *loc, '-movflags', '+faststart+use_metadata_tags', os.path.join(d, 'v.mp4')], check=True)
-        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=3', '-c:a', 'aac', '-b:a', '48k', '-ar', '22050', '-ac', '1',
-                        *loc, '-movflags', '+use_metadata_tags', os.path.join(d, 'a.m4a')], check=True)
-    else:
-        raise SystemExit('ffmpeg absent : il fabrique la vraie vidéo et le vrai vocal du test')
-    out = {k: open(os.path.join(d, f), 'rb').read() for k, f in (('mp4', 'v.mp4'), ('m4a', 'a.m4a'))}
-    shutil.rmtree(d, ignore_errors=True)
+    """Vraie vidéo (H.264, AAC, 320 × 180, 2 s, mire de test) et vrai vocal (AAC, 3 s, un son pur), avec un lieu factice
+    dans leurs métadonnées QuickTime, comme un iPhone. Fabriqués une fois par ffmpeg (tests/donnees/media/LISEZMOI.md) et
+    gardés dans le dépôt : la CI n'a pas ffmpeg."""
+    d = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'donnees', 'media')
+    out = {k: open(os.path.join(d, f), 'rb').read() for k, f in (('mp4', 'bilan-video.mp4'), ('m4a', 'bilan-vocal.m4a'))}
     assert LOC.encode() in out['mp4'] and LOC.encode() in out['m4a'], 'le lieu doit être dans les fichiers d\'origine'
     return out
 
