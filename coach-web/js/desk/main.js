@@ -159,6 +159,7 @@ function deskSettingsHtml() {
     </div><div class="gfoot">Ton iPhone reste connecté. ${deskKeep()
     ? 'Sur cet ordinateur, la session reste ouverte : elle se ferme après 90 jours sans visite, ou avec « Se déconnecter ». Rien de tes élèves n\'y est gardé.'
     : 'Sur cet ordinateur, la session se ferme aussi après 30 minutes sans activité, et rien de tes élèves n\'y est gardé.'}</div></section>
+    ${deskInstallSettingsHtml()}
     ${deskPhSettingsHtml()}` });
 }
 
@@ -204,6 +205,8 @@ async function deskRefresh({ force = false, quiet = false } = {}) {
   chat.threads = view.dash.threads;
   if (view.dash.threads) chat.available = true;
   deskRender({ quiet });
+  // Rappel « Installer sur cet appareil », une seule fois sur l'appareil, une fois le coach entré (js/desk/install.js)
+  deskInstallMaybeHint();
   const route = deskRoute();
   if (route.name === 'student') deskOpenStudent(route.id);
   // Onglets de la vague 4 : à l'ouverture seulement (ensuite, chacun relit ses données lui-même)
@@ -263,6 +266,7 @@ async function deskEndSession({ expired = false, forget = false } = {}) {
 function deskWipe() {
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   deskIdleBanner(false);
+  deskInstallHintClose();
   const t = document.getElementById('toast'); if (t) { t.hidden = true; t.textContent = ''; }
   deskPainted = '';
   document.getElementById('app').innerHTML = '<main class="login" id="main" tabindex="-1"><div class="login-card"><div class="brand lg">MDLF <span>Coach</span></div><p class="sub" role="status">Session fermée.</p></div></main>';

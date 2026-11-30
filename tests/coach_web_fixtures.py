@@ -338,10 +338,14 @@ def launch(pw, engine):
     return getattr(pw, engine).launch(headless=True, args=args)
 
 
-def open_desk(browser, url, *, width, height=900, theme='dark', touch=False, seed=True, login=True, fake_opts=None, apple='fake', checkins=False, v4=False, diete=False, health=False, host=False, pre=None):
-    """Page de l'appli web du coach, horloge figée, faux serveur injecté, coach connecté (sauf login=False)."""
-    ctx = browser.new_context(viewport={'width': width, 'height': height}, color_scheme=theme, locale='fr-FR',
-                              timezone_id='Europe/Paris', has_touch=touch, device_scale_factor=1)
+def open_desk(browser, url, *, width, height=900, theme='dark', touch=False, seed=True, login=True, fake_opts=None, apple='fake', checkins=False, v4=False, diete=False, health=False, host=False, pre=None, install=False, ctx_opts=None):
+    """Page de l'appli web du coach, horloge figée, faux serveur injecté, coach connecté (sauf login=False).
+    install=False (défaut) : service worker bloqué et rappel « Installer sur cet appareil » déjà vu (clé
+    mdlf_coach_install_seen posée), pour que les autres tests voient l'écran d'avant ; install=True : tels qu'un
+    coach les découvre (tests/test_coach_web_installer.py). ctx_opts : options de plus du contexte (user_agent…)."""
+    copts = dict(viewport={'width': width, 'height': height}, color_scheme=theme, locale='fr-FR', timezone_id='Europe/Paris',
+                 has_touch=touch, device_scale_factor=1, service_workers='allow' if install else 'block')
+    ctx = browser.new_context(**{**copts, **(ctx_opts or {})})
     route_apple(ctx, apple)
     page = ctx.new_page()
     errors = []
@@ -351,6 +355,8 @@ def open_desk(browser, url, *, width, height=900, theme='dark', touch=False, see
     opts = fake_opts or {}
     page.add_init_script('window.__fakeOpts = ' + __import__('json').dumps(opts) + ';')
     page.add_init_script("window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.effectiveDirective + ' ' + e.blockedURI));")
+    if not install:
+        page.add_init_script("try { localStorage.setItem('mdlf_coach_install_seen', '1'); } catch {}")
     page.add_init_script(FAKE_ACCOUNT)
     page.add_init_script(FAKE_GOOGLE)
     page.add_init_script(FAKE_CHECKINS)

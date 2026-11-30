@@ -34,6 +34,8 @@ coach-web/js/desk/prog-model.js, programme.js  vague 4 : onglet Programme (édit
 coach-web/js/desk/diet-model.js, nutrition.js  vague 4 : onglet Nutrition (plan envoyé, semaine cochée, envoi d'un plan)
 coach-web/js/desk/diet-edit-model.js, diet-editor.js  plans diète : logique pure, éditeur et envoi
 coach-web/js/desk/diet-lib.js, diet-pick.js           plans diète : liste (#/plans-diete) et Mes aliments ; dialogues (recherche Ciqual, code-barres, équivalents)
+coach-web/js/desk/install-model.js, install.js   installer le site sur cet appareil (section « Installer sur cet appareil »)
+coach-web/manifest.webmanifest, sw.js, offline.html, css/offline.css, icons/   site installable (même section)
 coach-web/js/desk/main.js   routes, gestes, clavier, inactivité, confirmation avant de quitter, démarrage (deskStart)
 coach-web/vercel.json       seule source des en-têtes : traduits en _headers (Cloudflare Pages) par la construction ;
                             garde aussi la redirection 308 de mdlf-coach.vercel.app vers coach.mdlf.app (copie de secours)
