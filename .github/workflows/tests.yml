@@ -98,6 +98,10 @@ jobs:
         run: bash tests/sql/import_ia_rollback_test.sh
       - name: Retour arrière de la visio coach ↔ élève (préparée, pas appliquée)
         run: bash tests/sql/visio_rollback_test.sh
+      - name: Retour arrière de la vidéo et du vocal des bilans (préparé, pas appliqué)
+        run: bash tests/sql/bilans_media_rollback_test.sh
+      - name: Retour arrière de la garde du stockage du plan gratuit (préparée, pas appliquée)
+        run: bash tests/sql/alerte_stockage_rollback_test.sh
       - name: Contenu web de l'app iOS
         run: npm ci && npm run web:build
       - name: Lint (ESLint, erreurs réelles)

@@ -124,7 +124,8 @@ Coût Supabase (tarifs de docs/PHOTOS_BILAN.md, sources [22] et [23] : plan Pro,
 
 Soit **moins d'un centime par élève et par mois**. 100 élèves au courant : ≈ 20 Go, dans les 100 Go du plan Pro
 (0 $ de plus) ; 1 000 élèves : ≈ 195 Go, ≈ 2 $ par mois. **Sur le plan gratuit (1 Go), cinq élèves actifs suffisent à
-le remplir** : la fonction demande le plan Pro en production. Le plafond de 24 par sorte borne le pire cas ; au-delà,
+le remplir** : la fonction s'allume d'abord sur le plan gratuit avec la garde du stockage, et demande le plan Pro dès
+qu'elle sert vraiment (voir « Allumer la fonction »). Le plafond de 24 par sorte borne le pire cas ; au-delà,
 l'élève retire d'anciens fichiers (ils partent aussi avec le bilan, au plus tard à 24 mois).
 
 ## Ce qui demande quoi
@@ -138,14 +139,48 @@ l'élève retire d'anciens fichiers (ils partent aussi avec le bilan, au plus ta
 | App Store Connect, confidentialité | **Avant la build** : ajouter **Données audio** (Audio Data) ; garder **Photos ou vidéos** (description complétée) ; liées à l'identité, Fonctionnalité de l'app, pas de suivi (docs/revue/SOUMISSION.md, section 5) |
 | privacy.html (FR et EN) | Paragraphes « Vidéo et message vocal dans un bilan » / « Video and voice message in a check-in » : publiés par le job `deploy` avec les pages juridiques, **avant** la build |
 | Site du coach (lecteur, CSP `media-src blob:`) | Job `coach-web-deploy` de tests.yml, au push sur `main` une fois tous les tests verts : `npm run coach-web:build` (dist-coach/, en-têtes `_headers` tirés de `coach-web/vercel.json`, CSP comprise) puis Cloudflare Pages (projet `mdlf-coach`, coach.mdlf.app) ; donc à la fusion dans `main`, après la migration. Vérifié : `dist-coach/_headers` contient `media-src blob:` |
-| Allumage | **Seulement après le passage au plan Pro de Supabase**, décidé par Maxence (voir « Allumer la fonction ») : tant qu'elle est éteinte, la build et le site ne proposent ni n'affichent rien de nouveau |
+| Allumage | **Sur le plan gratuit de Supabase, avec la garde du stockage** (décision de Maxence du 30/11/2026, voir « Allumer la fonction ») : migration `20261201020000_alerte_stockage.sql` appliquée **avant** l'allumage ; passage au plan Pro prévu dès la première alerte. Tant qu'elle est éteinte, la build et le site ne proposent ni n'affichent rien de nouveau |
 | Registre RGPD | Maxence : ajouter le traitement (vidéos et vocaux, données de santé possibles, consentement 9.2.a) au registre, et à l'AIPD des photos de bilan |
 
-## Allumer la fonction (après le passage au plan Pro)
+## Allumer la fonction (plan gratuit, avec la garde du stockage)
 
-La migration l'installe **éteinte** : la production est sur le plan gratuit de Supabase (1 Go de stockage, rempli par
-environ cinq élèves actifs). Une fois le projet passé au plan Pro (décision de Maxence), dans l'éditeur SQL (rôle
-`postgres`) :
+Décision de Maxence du 30/11/2026 : la fonction part dans la build 185 et s'allume **sur le plan gratuit** de Supabase
+(1 Go de fichiers pour tout le projet : photos de profil, photos de bilan, vidéos et vocaux), protégée par une garde
+automatique ; le **passage au plan Pro** (100 Go inclus) est prévu dès que la garde prévient.
+
+### La garde : `supabase/migrations/20261201020000_alerte_stockage.sql`
+
+Chaque nuit à 03:41 UTC, la tâche pg_cron `garde-stockage-quotidienne` lance `private.storage_quota_check()`, qui
+additionne `metadata->>'size'` de tous les fichiers de `storage.objects` (tous compartiments) :
+
+| Seuil (octets, puissances de 10) | Ce qui se passe |
+|---|---|
+| ≥ 700 000 000 (700 Mo) | Une ligne `StorageQuotaNear` dans `error_reports`, au plus une par jour. Rien n'est coupé. **Signal pour passer au plan Pro.** |
+| ≥ 950 000 000 (950 Mo) | `checkin_media_on` passe à `false` tout seul (plus aucune nouvelle vidéo ni nouveau vocal : la place qui reste va aux photos de bilan), puis une ligne `StorageQuotaFull`, au plus une par jour. La coupure ne dépend pas de l'alerte (elle passe même si `error_reports` refuse la ligne). |
+
+Les lignes ne portent **aucune donnée d'élève** : `kind` = `error`, le type dans `name` (`StorageQuotaNear`,
+`StorageQuotaFull`), une phrase fixe dans `message` (sans chiffre, la table les refuse), `build` = `serveur`,
+`platform` = `web`, comme les alertes du relais de la visio (`VisioQuotaTurn*`). Fonctions sans aucun droit pour
+`anon`, `authenticated` ni `service_role`.
+
+Limites, dites franchement :
+- **une fois par jour** : un afflux dans la journée peut dépasser 950 Mo avant la tâche. Bornes qui le rendent peu
+  probable : 20 envois préparés par élève et par 24 h, 20 Mo par vidéo ; au-delà de 1 Go, Supabase refuse les
+  nouveaux fichiers (photos de bilan comprises) jusqu'au ménage ou au plan Pro ;
+- **éteint = le coach ne voit plus les vidéos et vocaux déjà envoyés** (règle de l'interrupteur, voir « Éteindre la
+  fonction ») : rien n'est effacé, tout revient au rallumage ;
+- **personne n'est prévenu tout seul** : `error_reports` ne part ni par e-mail ni en notification. Maxence les voit en
+  lançant `node scripts/erreurs-prod.mjs` (docs/ERREURS_PROD.md : après chaque OTA ou build, et dès qu'un testeur
+  signale un plantage). Pour un coup d'œil direct : `select private.storage_quota_check();` dans l'éditeur SQL (rend
+  la taille totale, sans rien écrire sous 700 Mo).
+
+### Dans l'ordre
+
+1. Migrations `20261130020000_bilans_media.sql` puis `20261201020000_alerte_stockage.sql` (après la visio,
+   `20261201010000`), chacune dans une transaction ; vérifier la tâche : `select jobname, schedule from cron.job where
+   jobname = 'garde-stockage-quotidienne';`.
+2. Fonctions `coach-photos-purge` et `delete-account` redéployées.
+3. Allumer, dans l'éditeur SQL (rôle `postgres`) :
 
 ```sql
 update public.app_config set value = 'true'::jsonb, updated_at = now() where key = 'checkin_media_on';
@@ -154,7 +189,15 @@ select value from public.app_config where key = 'checkin_media_on';   -- true
 
 Effet à la relecture suivante de l'app et du site (ouverture d'un bilan) ; aucune build ni OTA. Pour la revue d'Apple,
 la build doit être examinée **allumée** (règle 2.5.19) : soumettre la build après l'allumage, ou dire dans la note
-d'examen que la fonction est éteinte et ne pas la décrire.
+d'examen que la fonction est éteinte et ne pas la décrire. La migration de la garde ne rallume jamais l'interrupteur.
+
+### Passage au plan Pro (prévu)
+
+Au premier `StorageQuotaNear` (ou avant, dès quelques élèves actifs : environ cinq suffisent à remplir 1 Go, voir
+« Limites proposées et coût ») : passer le projet au plan Pro dans le tableau de bord de Supabase, puis, si la garde
+avait coupé, rallumer avec la requête ci-dessus. Les seuils de la garde restent ceux du plan gratuit : une fois au Pro,
+les relever (nouvelle migration qui remplace `private.storage_quota_check`) ou retirer la garde
+(`supabase/rollback/20261201020000_alerte_stockage_down.sql`), sinon elle couperait à 950 Mo sans raison.
 
 ## Éteindre la fonction
 
@@ -169,14 +212,16 @@ update public.app_config set value = 'false'::jsonb, updated_at = now() where ke
 OTA et site d'avant, puis `supabase/rollback/20261130020000_bilans_media_down.sql` après avoir vidé le compartiment
 `checkin-media` par l'API Storage (il refuse sinon). Il efface vidéos, vocaux et leur file, rien d'autre ; à défaire
 **avant** les retours arrière des bilans (−22) et des photos (−7) si on les défait aussi. Ligne −32 de
-supabase/rollback/ORDRE.md, vérifié par `tests/sql/bilans_media_rollback_test.sh` et `rollback_nuit_check.sh`.
+supabase/rollback/ORDRE.md, vérifié par `tests/sql/bilans_media_rollback_test.sh` et `rollback_nuit_check.sh`. La garde
+du stockage (−34, `20261201020000_alerte_stockage_down.sql`) se défait à part, avant ou sans les autres.
 
 ## Tests
 
 - `node tests/unit/run.mjs` : `tests/unit/checkin-media.mjs` (MP4 : lieu, appareil, XMP neutralisés sans décalage ;
   chiffrement et données liées ; nettoyage ; parcours d'envoi avec faux serveur et faux module ; pont natif ; contrat
   avec le Swift, le projet Xcode et Info.plist ; chargement et CSP), `tests/unit/coach-photos-purge.mjs`.
-- `bash tests/sql/run.sh` (`bilans_media_test.sql`), `bash tests/sql/bilans_media_rollback_test.sh`,
+- `bash tests/sql/run.sh` (`bilans_media_test.sql`, `alerte_stockage_test.sql`), `bash tests/sql/bilans_media_rollback_test.sh`,
+  `bash tests/sql/alerte_stockage_rollback_test.sh`,
   `prod_order_test.sh`, `rollback_nuit_check.sh` ; `deno test tests/deno` (purge et suppression du compte).
 - `python3 tests/test_bilans_media.py` : élève (iPhone SE et 13, sombre et clair), coach dans l'app, site du coach
   (Chromium 1440 px sombre, WebKit 820 px clair) ; faux serveur et faux module : `tests/fake_checkin_media.py`.

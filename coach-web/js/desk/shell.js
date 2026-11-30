@@ -47,8 +47,7 @@ const DESK_ICONS = {
   heart: '<path d="M12 19s-7-4.3-7-9.2A3.8 3.8 0 0 1 12 7.6a3.8 3.8 0 0 1 7 2.2C19 14.7 12 19 12 19z"/>',
   calendar: '<rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
   photo: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17 4.5-4 3.5 3 3-2.5 5 4"/>',
-  // Vidéo et vocal d'un bilan (js/desk/media.js) : caméra à objectif, micro
-  video: '<rect x="2.75" y="6.5" width="12.75" height="11" rx="2"/><path d="m15.5 10.5 5.75-3.25v9.5L15.5 13.5"/>',
+  // Vidéo et vocal d'un bilan (js/desk/media.js) : micro ; la caméra est « video », plus haut (visio)
   mic: '<rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.75 11.25a6.25 6.25 0 0 0 12.5 0M12 17.5v3.25"/>',
   steps: '<path d="M8 4c1.8 0 2.5 2.5 2.2 5S8.5 12.5 7 12 5 9.5 5.3 7.5 6.5 4 8 4zM16 9c1.5 0 2.7 2.5 2.4 4.6s-1.6 3.4-3 3-2-2.6-1.7-4.6S14.5 9 16 9zM6.5 14.5l3.2.6-.4 2.6a1.6 1.6 0 0 1-3.2-.6zM14.3 19l3.1.5-.3 1.4a1.6 1.6 0 0 1-3.1-.5z"/>',
   flag: '<path d="M6 21V4M6 4h11l-2 4 2 4H6"/>',
