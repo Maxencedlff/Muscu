@@ -17,7 +17,7 @@ const PIMP_FILE_MAX = 15 * 1024 * 1024;
 let pimp = null;
 
 function pimpState(student = null) {
-  if (!pimp || pimp.student !== student) pimp = { text: '', draft: null, name: '', student, learn: {}, source: 'texte', image: null, ai: null };
+  if (!pimp || pimp.student !== student) pimp = { text: '', draft: null, name: '', student, learn: {}, source: 'texte', photos: null, ai: null };
   return pimp;
 }
 function openPlanImport(student = null) {
@@ -216,7 +216,7 @@ function pimpRead(text, source = 'texte', { pagesRead = 0, pageCount = 0 } = {})
   st.name = '';
   st.learn = {};
   st.ai = null;
-  st.image = null;   // photo de cet import : posée ensuite par l'appelant (fichier image, ou copie réduite du module)
+  st.photos = null;   // photos de cet import : posées ensuite par l'appelant (fichier image, ou copies réduites du module)
   const route = makeRoute('plan-import', 'verifier', ...(st.student ? [st.student] : []));
   if (routeName(currentRoute()) === 'plan-import' && routeParams(currentRoute())[0] === 'verifier') render(); else navigate(route);
 }
@@ -326,7 +326,7 @@ function pimpChooseFile() {
       // Image (capture d'écran, photo enregistrée) : lue par Vision
       if (/^image\//.test(file.type) && pimpReader()) {
         const r = await pimpReading(onProgress => PlanReader.readFile(file, { customWords: planDictationWords('exercice'), onProgress }), true);
-        if (r.ok) { pimpRead(planTextFromPages(r.pages), 'photo-fichier'); pimp.image = file; pimpRefreshAi(); } else if (r.message) showToast(r.message, { error: r.reason !== 'canceled' });
+        if (r.ok) { pimpRead(planTextFromPages(r.pages), 'photo-fichier'); pimp.photos = [{ image: file, text: pimp.text }]; pimpRefreshAi(); } else if (r.message) showToast(r.message, { error: r.reason !== 'canceled' });
         return;
       }
       if (isPdf) {
@@ -374,8 +374,9 @@ async function pimpReading(task, eager = false) {
   try { return await task(onProgress); } finally { over = true; root?._close?.(null); }
 }
 // Photo, appareil photo ou feuille numérisée : pages lues par Vision, mises en lignes et colonnes par planTextFromPages.
-// keepImage : le module rend aussi une copie réduite (JPEG, 1600 px) d'une image seule, gardée en mémoire le temps de
-// l'import pour « Envoyer la photo » sans rouvrir de sélecteur (plusieurs pages : pas de photo, le texte seul part)
+// keepImage : le module rend aussi une copie réduite (JPEG, 1600 px) de chaque page (10 au plus), gardée en mémoire le
+// temps de l'import pour « Envoyer les photos » sans rouvrir de sélecteur, avec le texte de sa page (lecture du moteur
+// gardée pour une page que l'IA ne lit pas). Module d'avant la build 185 : une seule image a sa copie
 async function pimpFromReader(source) {
   const r = await pimpReading(onProgress => PlanReader.pick(source, { limit: PlanReader.PHOTOS_MAX, customWords: planDictationWords('exercice'), onProgress, keepImage: true }));
   // Trop de photos : dit dans une alerte (jamais une lecture coupée sans rien dire), rien n'est lu
@@ -384,7 +385,10 @@ async function pimpFromReader(source) {
   const text = planTextFromPages(r.pages);
   if (!text.trim()) { showToast('Aucun texte lu sur cette image'); return; }
   pimpRead(text, source);
-  if (r.image && r.pages.length === 1) { pimp.image = r.image; pimpRefreshAi(); }
+  if (r.images?.length === r.pages.length) {
+    pimp.photos = r.pages.map((p, i) => ({ image: r.images[i] || null, text: planTextFromPages([p]) }));
+    pimpRefreshAi();
+  }
 }
 // La photo gardée change l'offre de l'aide de l'IA (« Envoyer la photo ») : l'écran Vérifier est redessiné
 function pimpRefreshAi() { if (routeName(currentRoute()) === 'plan-import') render(); }

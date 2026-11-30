@@ -8,7 +8,8 @@ modules répondent {} sans rien faire.
 Mêmes noms de méthodes, mêmes clés de réponse et mêmes codes de rejet que le Swift (vérifié par
 tests/unit/plan-reader.mjs, qui lit les deux fichiers) :
 - MdlfPlanReader : sources() → { photos, camera, scan } ; pick({ source, limit, customWords, keepImage }) → { source,
-  pages, image? } (image : copie réduite { media_type, data } d'une seule page, si keepImage) ;
+  pages, images?, image? } (si keepImage et 10 pages au plus : images, une copie réduite { media_type, data } ou null
+  par page ; image : la copie d'une page seule) ;
   readImage({ path | base64, customWords }) → { pages } ; readPdfScan({ path | base64, maxPages, customWords }) →
   { pages, pageCount, truncated, hasTextLayer } ; cancelRead() ; événement progress { done, total } au début puis
   après chaque page (comme le Swift). Rejets CANCELED, DENIED, UNAVAILABLE, BUSY, INVALID, LOCKED, FAILED.
@@ -25,7 +26,9 @@ Réglages dans window.__pr (à poser avant l'appel) :
   __pr.dictation      { onDevice, speech, microphone, partials: [...], final, finals: [...] } : start() émet les
                       partiels un par un (toutes les 20 ms), stop() émet le texte suivant de finals, sinon final
   __pr.pageDelay      millisecondes de lecture par page (défaut 0) : laisse le temps de voir la progression et d'annuler
-  __pr.keptImage      copie réduite rendue par pick quand keepImage et une seule page (défaut : un faux JPEG en base64)
+  __pr.keptImage      copie réduite rendue par pick pour chaque page quand keepImage (défaut : un faux JPEG en base64)
+  __pr.keptImages     copies rendues par pick, une par page (null : pas de copie pour cette page) ; sinon keptImage
+  __pr.oldKeep        true : module d'avant la build 185 (copie d'une seule image, champ image seulement)
   __pr.progress       [done, total] de chaque événement progress émis
   __pr.calls          [module, méthode, options] de chaque appel
   __pr.noModules      true : coquille d'avant ces modules (isPluginAvailable faux)
@@ -91,7 +94,11 @@ FAKE_PLAN_READER = """
     sources: async () => { pr.calls.push(['reader', 'sources', {}]); return copy(pr.sources); },
     pick: async o => { pr.calls.push(['reader', 'pick', o]); canceled = false; take();
       const pages = await readAll(copy(pr.pages));
-      return o.keepImage === true && pages.length === 1 && pr.keptImage ? { source: o.source, pages, image: copy(pr.keptImage) } : { source: o.source, pages }; },
+      const out = { source: o.source, pages };
+      if (o.keepImage !== true || pages.length > 10 || (!pr.keptImage && !pr.keptImages)) return out;
+      if (pr.oldKeep) return pages.length === 1 && pr.keptImage ? { ...out, image: copy(pr.keptImage) } : out;
+      const images = pages.map((_, i) => (pr.keptImages ? copy(pr.keptImages[i] ?? null) : copy(pr.keptImage)));
+      return { ...out, images, ...(pages.length === 1 && images[0] ? { image: images[0] } : {}) }; },
     readImage: async o => { pr.calls.push(['reader', 'readImage', o]); canceled = false; take(); return { pages: await readAll(copy(pr.pages).slice(0, 1)) }; },
     readPdfScan: async o => { pr.calls.push(['reader', 'readPdfScan', o]); canceled = false; take();
       const pages = await readAll(copy(pr.pages).slice(0, o.maxPages || 20));

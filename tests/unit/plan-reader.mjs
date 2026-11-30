@@ -276,38 +276,50 @@ export default function ({ test, assert, sameJSON, ROOT }) {
     assert.doesNotMatch(src, /attributesOfItem|URLSession|http/, 'ni API à motif déclaré ni réseau');
     // Clés rendues = clés lues par le pont
     for (const k of ['"pages"', '"pageCount"', '"truncated"', '"hasTextLayer"', '"width"', '"height"', '"lines"', '"words"', '"confidence"', '"box"']) assert.ok(src.includes(k), k);
-    // Copie réduite pour l'aide de l'IA (audit M2) : demandée par keepImage, une seule image, 1 600 px et 2 Mo des
-    // deux côtés et côté serveur, JPEG, jamais écrite sur le disque
+    // Copies réduites pour l'aide de l'IA (audit M2) : demandées par keepImage, une par page lue (10 au plus, alignées
+    // sur les pages, faites à leur tour), 1 600 px et 2 Mo des deux côtés et côté serveur, JPEG, jamais écrites sur le disque
     assert.match(src, /let keep = call\.getBool\("keepImage"\) == true/);
-    assert.match(src, /if keep, images\.count == 1, let jpeg = PlanReaderPlugin\.keptJPEG\(images\[0\]\)/);
-    assert.match(src, /out\["image"\] = \["media_type": "image\/jpeg", "data": jpeg\]/);
+    assert.match(src, /let keepAll = keep && read\.count <= PlanReaderPlugin\.maxPhotos/);
+    assert.match(src, /pages\.append\(read\)\s*onRead\?\(i\)/, 'copie faite quand la page est lue (alignée sur pages)');
+    assert.match(src, /kept\.append\(\["media_type": "image\/jpeg", "data": jpeg\]\) \} else \{ kept\.append\(NSNull\(\)\) \}/);
+    assert.match(src, /if keepAll, kept\.count == pages\.count/);
+    assert.match(src, /out\["images"\] = kept/);
     assert.match(src, /static let keptMaxSide = 1600/);
     assert.match(src, /static let keptMaxBytes = 2_000_000/);
     assert.match(src, /jpegData\(compressionQuality:/);
     assert.doesNotMatch(src, /\.write\(to:|createFile|FileManager/, 'copie jamais écrite sur le disque');
     assert.match(bridge, /keepImage: keepImage === true/);
     assert.match(bridge, /MAX_KEPT = 2_000_000/);
-    assert.match(fake, /o\.keepImage === true && pages\.length === 1/);
+    assert.match(fake, /o\.keepImage !== true \|\| pages\.length > 10/);
+    assert.match(bridge, /r\.images\.length === count/);
     assert.match(read('js/features/plan-import-ai-ui.js'), /PAI_IMAGE_EDGE = 1600, PAI_IMAGE_MAX = 2_000_000/);
     assert.match(read('supabase/functions/plan-import-ai/plan-ai-policy.js'), /imageBytes: 2_000_000/);
   });
 
-  test('plan-reader : pick keepImage → copie réduite d\'une seule image, vérifiée ; rien sans keepImage ni pour plusieurs pages', async () => {
+  test('plan-reader : pick keepImage → une copie réduite par page, vérifiée et alignée ; module d\'avant : image seule', async () => {
     const page = { width: 10, height: 10, lines: [{ text: 'Squat 5x5', confidence: 1, box: {}, words: [] }] };
-    const jpeg = 'QUFB'.repeat(100);
-    const one = load({ reader: { pick: o => ({ source: o.source, pages: [page], image: { media_type: 'image/jpeg', data: jpeg } }) } });
+    const jpeg = 'QUFB'.repeat(100), kept = { media_type: 'image/jpeg', data: jpeg };
+    // Module d'avant la build 185 : champ image pour une seule image
+    const one = load({ reader: { pick: o => ({ source: o.source, pages: [page], image: kept }) } });
     const r = await one.PR.pick('camera', { keepImage: true });
-    sameJSON(plain(r.image), { media_type: 'image/jpeg', data: jpeg });
+    sameJSON(plain(r.images), [kept]);
     assert.equal(one.calls[0][2].keepImage, true, 'keepImage transmis au module');
-    assert.equal((await one.PR.pick('camera')).image, undefined, 'sans keepImage : pas de copie');
+    assert.equal((await one.PR.pick('camera')).images, undefined, 'sans keepImage : pas de copie');
     assert.equal(one.calls[1][2].keepImage, false);
-    const two = load({ reader: { pick: o => ({ source: o.source, pages: [page, page], image: { media_type: 'image/jpeg', data: jpeg } }) } });
-    assert.equal((await two.PR.pick('scan', { keepImage: true })).image, undefined, 'plusieurs pages : pas de photo');
+    const old = load({ reader: { pick: o => ({ source: o.source, pages: [page, page], image: kept }) } });
+    assert.equal((await old.PR.pick('scan', { keepImage: true })).images, undefined, 'module d\'avant, plusieurs pages : pas de photo');
+    // Module de la build 185 : images, une par page, null là où la copie manque ; une copie douteuse devient null
+    const four = load({ reader: { pick: o => ({ source: o.source, pages: [page, page, page, page], images: [kept, null, { media_type: 'image/png', data: jpeg }, kept] }) } });
+    sameJSON(plain((await four.PR.pick('photos', { keepImage: true })).images), [kept, null, null, kept]);
+    const misaligned = load({ reader: { pick: o => ({ source: o.source, pages: [page, page, page], images: [kept, kept] }) } });
+    assert.equal((await misaligned.PR.pick('photos', { keepImage: true })).images, undefined, 'copies non alignées sur les pages : aucune');
     for (const image of [{ media_type: 'image/png', data: jpeg }, { media_type: 'image/jpeg', data: 'pas du base64 !'.repeat(20) }, { media_type: 'image/jpeg', data: 'QUFB' },
       { media_type: 'image/jpeg', data: 'QUFB'.repeat(700_000) }, 'x', null]) {
-      const bad = load({ reader: { pick: () => ({ pages: [page], image }) } });
-      const b = await bad.PR.pick('photos', { keepImage: true });
-      assert.equal(b.ok, true); assert.equal(b.image, undefined, `copie refusée : ${JSON.stringify(image)?.slice(0, 40)}`);
+      for (const reply of [{ pages: [page], image }, { pages: [page], images: [image] }]) {
+        const bad = load({ reader: { pick: () => reply } });
+        const b = await bad.PR.pick('photos', { keepImage: true });
+        assert.equal(b.ok, true); assert.equal(b.images, undefined, `copie refusée : ${JSON.stringify(image)?.slice(0, 40)}`);
+      }
     }
   });
 

@@ -332,6 +332,13 @@
    "desc": "Importer un programme : « Lire avec l'aide de l'IA » quand le moteur hésite (fonction serveur plan-import-ai, Anthropic, Haiku seul), lignes envoyées montrées, pseudos et santé retirés, photo en tête après une photo avec un second accord, Annuler et délai de 30 s"
   },
   {
+   "id": "programme.import-aide-ia-photos",
+   "actions": [
+    "pimp-ai"
+   ],
+   "desc": "Importer un programme : aide de l'IA sur plusieurs photos (10 au plus), une copie réduite gardée par photo (module natif de la build 185), un seul accord pour le lot, photos envoyées une par une (une lecture du jour chacune), « photo 2 sur 4 » avec Annuler, résultats fusionnés dans l'ordre des pages, arrêt en route dit et lecture du moteur gardée pour le reste"
+  },
+  {
    "id": "reglages.corrections-retenues",
    "actions": [
     "go-plan-aliases",

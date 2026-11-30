@@ -21,11 +21,13 @@ import VisionKit
 /// Méthodes (toutes rendent une ou plusieurs « pages ») :
 ///   sources()                       → { photos, camera, scan } : ce que l'appareil sait ouvrir (simulateur : photos seul)
 ///   pick({ source, limit?, customWords?, keepImage? })
-///                                   → { source, pages, image? } ; source "photos" (PHPicker, sans autorisation, 1 à 10 images),
+///                                   → { source, pages, images?, image? } ; source "photos" (PHPicker, sans autorisation, 1 à 10 images),
 ///                                     "camera" (appareil photo) ou "scan" (outil de numérisation d'iOS,
 ///                                     VNDocumentCameraViewController : feuille détourée et redressée, plusieurs pages) ;
-///                                     keepImage true et UNE seule image : image = { media_type: "image/jpeg", data } (base64),
-///                                     copie réduite à 1 600 px et 2 Mo au plus, jamais écrite sur le disque
+///                                     keepImage true et 10 images au plus : images = une copie réduite par page lue, dans
+///                                     l'ordre des pages ({ media_type: "image/jpeg", data } en base64, ou null si elle ne
+///                                     tient pas), 1 600 px et 2 Mo au plus chacune, jamais écrites sur le disque ; une
+///                                     seule image : aussi image = sa copie (forme d'avant la build 185)
 ///   readImage({ path | base64, customWords? })   → { pages: [page] }
 ///   readPdfScan({ path | base64, maxPages?, customWords? })
 ///                                   → { pages, pageCount, truncated, hasTextLayer } : chaque page rendue en image (PDFKit)
@@ -78,15 +80,19 @@ public class PlanReaderPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// Pages lues une à une (chaque image chargée seulement à son tour, puis libérée) ; progression émise au début et
-    /// après chaque page ; nil si la lecture a été annulée
-    private func readPages(_ loaders: [() -> CGImage?], words: [String]) -> [[String: Any]]? {
+    /// après chaque page ; nil si la lecture a été annulée. read(i) : appelé quand l'image i a donné une page (copie
+    /// réduite de keepImage, faite à son tour pour rester alignée sur les pages)
+    private func readPages(_ loaders: [() -> CGImage?], words: [String], read onRead: ((Int) -> Void)? = nil) -> [[String: Any]]? {
         let total = loaders.count
         notifyListeners("progress", data: ["done": 0, "total": total])
         var pages: [[String: Any]] = []
         for (i, load) in loaders.enumerated() {
             if isCanceled { return nil }
             autoreleasepool {
-                if let cg = load(), let read = try? PlanReaderPlugin.recognize(cg, customWords: words) { pages.append(read) }
+                if let cg = load(), let read = try? PlanReaderPlugin.recognize(cg, customWords: words) {
+                    pages.append(read)
+                    onRead?(i)
+                }
             }
             notifyListeners("progress", data: ["done": i + 1, "total": total])
         }
@@ -137,13 +143,21 @@ public class PlanReaderPlugin: CAPPlugin, CAPBridgedPlugin {
                     case .images(let images):
                         self?.queue.async {
                             guard let self = self else { return }
-                            let loaders: [() -> CGImage?] = images.prefix(PlanReaderPlugin.maxScanPages).map { image in { PlanReaderPlugin.cgImage(image) } }
-                            guard let pages = self.readPages(loaders, words: words) else { call.reject("Lecture annulée", "CANCELED"); return }
+                            let read = Array(images.prefix(PlanReaderPlugin.maxScanPages))
+                            let loaders: [() -> CGImage?] = read.map { image in { PlanReaderPlugin.cgImage(image) } }
+                            // Copies réduites (une par page lue, 10 au plus) pour « Envoyer les photos » sans rouvrir de
+                            // sélecteur ; au-delà de 10 pages (numérisation), aucune : le texte seul peut partir
+                            let keepAll = keep && read.count <= PlanReaderPlugin.maxPhotos
+                            var kept: [Any] = []
+                            guard let pages = self.readPages(loaders, words: words, read: { i in
+                                guard keepAll else { return }
+                                if let jpeg = PlanReaderPlugin.keptJPEG(read[i]) { kept.append(["media_type": "image/jpeg", "data": jpeg]) } else { kept.append(NSNull()) }
+                            }) else { call.reject("Lecture annulée", "CANCELED"); return }
                             if pages.isEmpty { call.reject("Image illisible", "FAILED"); return }
                             var out: [String: Any] = ["source": source, "pages": pages]
-                            // Une seule image : sa copie réduite, pour « Envoyer la photo » sans rouvrir de sélecteur
-                            if keep, images.count == 1, let jpeg = PlanReaderPlugin.keptJPEG(images[0]) {
-                                out["image"] = ["media_type": "image/jpeg", "data": jpeg]
+                            if keepAll, kept.count == pages.count, kept.contains(where: { !($0 is NSNull) }) {
+                                out["images"] = kept
+                                if pages.count == 1, let one = kept.first, !(one is NSNull) { out["image"] = one }
                             }
                             call.resolve(out)
                         }

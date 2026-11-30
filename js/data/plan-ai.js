@@ -11,6 +11,9 @@
 //   - planAiSentLines : les lignes envoyées, telles qu'elles partent, pour la feuille d'accord ;
 //   - planAiApplyLines / planAiAdopt : le résultat remis dans le brouillon, même forme, même écran « Vérifier » ; tout
 //     élément lu sur une photo est au plus « à vérifier » ; planAiChanged : les lignes vraiment changées (mode plan) ;
+//   - planAiPhotoBatch / planAiPhotosDraft / planAiMergePages : plusieurs photos envoyées une par une (une demande, donc
+//     une lecture du jour, chacune), arrêt au premier refus (quota, délai, Annuler) en gardant ce qui est lu, remises en
+//     un seul brouillon dans l'ordre des pages ; une page que l'IA n'a pas lue garde la lecture du moteur ;
 //   - planAiLearnable : ce qu'une correction de l'IA validée par le coach apprend au moteur (dictionnaire appris), pour
 //     qu'il sache la refaire seul la fois suivante.
 // ═══════════════════════════════════════════════════════════
@@ -263,3 +266,56 @@ function planAiLearnable(draft) {
   }
   return out;
 }
+
+// Brouillons de plusieurs pages (photos lues une par une, ou lecture du moteur pour une page que l'IA n'a pas lue) → un
+// seul brouillon, dans l'ordre des pages. Identifiants et supersets préfixés par la page (jamais deux fois le même) ;
+// une page sans titre de séance en tête (« Séance » par défaut, ou rien) continue la dernière séance de la page d'avant
+// (une feuille de 2 pages coupée au milieu d'une séance) ; titre : le premier lu ; coupures : celles d'une page au moins.
+// null si aucune page n'a de brouillon
+const paiUntitled = label => { const l = String(label ?? '').trim(); return !l || /^s[ée]ance$/i.test(l); };
+function planAiMergePages(parts) {
+  const list = (Array.isArray(parts) ? parts : []).filter(d => d && Array.isArray(d.sessions));
+  if (!list.length) return null;
+  const out = { title: list.find(d => d.title)?.title || null, sessions: [], lines: [], notes: [], cut: { text: false, items: false, sessions: false } };
+  list.forEach((d, p) => {
+    const tag = `p${p + 1}-`;
+    d.sessions.forEach((s, k) => {
+      const items = (s.items || []).map(it => ({ ...it, id: tag + it.id, ...(it.ss ? { ss: tag + it.ss } : {}) }));
+      const last = out.sessions[out.sessions.length - 1];
+      if (p > 0 && k === 0 && last && paiUntitled(s.label)) last.items.push(...items);
+      else out.sessions.push({ ...s, items });
+    });
+    out.lines.push(...(Array.isArray(d.lines) ? d.lines : []));
+    out.notes.push(...(Array.isArray(d.notes) ? d.notes : []));
+    for (const c of ['text', 'items', 'sessions']) out.cut[c] = out.cut[c] || !!d.cut?.[c];
+  });
+  out.sessions = out.sessions.filter(s => s.items.length);
+  planAiStats(out);
+  return out;
+}
+
+// Lot de photos : send(photo, i) → { ok, data } ou { ok: false, kind } pour chaque photo qui a une copie, dans l'ordre ;
+// arrêt au premier refus (le reste ne part pas). onRead(n) après chaque photo lue (progression « photo 2 sur 4 »).
+// → { drafts (brouillon de l'IA par page, null si elle ne l'a pas lue), read, total, stop (kind du refus ou null), items,
+// limit? (quota du jour redit par le serveur) }
+async function planAiPhotoBatch(photos, send, { learned = null, onRead } = {}) {
+  const list = Array.isArray(photos) ? photos : [];
+  const drafts = list.map(() => null);
+  const total = list.filter(p => p?.image).length;
+  let read = 0, items = 0, stop = null, limit;
+  for (let i = 0; i < list.length; i++) {
+    if (!list[i]?.image) continue;
+    const r = await send(list[i], i);
+    if (!r?.ok) { stop = r?.kind || 'failed'; limit = Number.isInteger(r?.limit) ? r.limit : undefined; break; }
+    const d = planAiAdopt(r.data?.draft, learned, { image: true });
+    if (d?.sessions.length) { drafts[i] = d; items += d.stats.items; }
+    read++;
+    onRead?.(read);
+  }
+  return { drafts, read, total, stop: read < total ? stop || 'failed' : null, items, ...(limit ? { limit } : {}) };
+}
+// Brouillon final d'un lot : la lecture de l'IA pour chaque page lue, celle du moteur (texte de la page) pour les autres
+function planAiPhotosDraft(photos, drafts, learned = null) {
+  return planAiMergePages((photos || []).map((p, i) => drafts?.[i] || planParse(String(p?.text || ''), { learned })));
+}
+
