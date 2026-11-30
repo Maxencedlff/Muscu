@@ -43,8 +43,8 @@ export default function shareTests({ test, app, run, reset, sameJSON, nativeCont
     reset();
     run(`const e = data.programmes.ppl.exercises.push[0]; e.tempo = '3-1-1-0'; e.rest = 120; e.target = 80`);
     const text = app.programmeShareText(app.programmeSharePayload('ppl'));
-    assert.match(text, /^Mon programme « Pousser, tirer, jambes » sur MDLF Training\n\nPush\n• Développé couché haltères : 4 séries, tempo 3-1-1, repos 2:00\n/);
-    assert.match(text, /\n\nLegs\n• Squat barre : 4 séries/);
+    assert.match(text, /^Mon programme « Pousser, tirer, jambes » sur MDLF Training\n\nPousser\n• Développé couché haltères : 4 séries, tempo 3-1-1, repos 2:00\n/);
+    assert.match(text, /\n\nJambes\n• Squat barre : 4 séries/);
     assert.doesNotMatch(text, /80|MDLF-PROG|Importer/, 'ni charge, ni code, ni mode d\'emploi');
   });
 

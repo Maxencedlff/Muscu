@@ -9,7 +9,7 @@
 // m mesure, t tempo, f reps fixes }] }] }
 function programmeSharePayload(progId) {
   const sessions = sessionKeys(progId).map(cat => ({
-    label: rawLabel(cat, progId),
+    label: sessionTitle(cat, progId),   // « Pousser », comme partout dans l'app (test des 209 fonctions, 01/12)
     ex: (data.programmes[progId]?.exercises?.[cat] || []).map(e => {
       const o = { n: e.name, s: e.sets };
       if (e.rest) o.r = e.rest;

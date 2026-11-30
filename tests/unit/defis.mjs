@@ -233,10 +233,10 @@ export default function ({ test, run, reset, assert, sameJSON }) {
     run(`data.history = [{ id: 'h1', date: 1, programme: 'ppl', category: 'push', exercises: [] }]; data.weeklyGoal = 3; sanitizeData(data)`);
     run(`__meta = emptySyncMeta('u'); __meta.profileHash = syncHash(profilePayload(data)); __meta.profileCore = profileCoreHash(profilePayload(data))`);
     run(`__remote = JSON.parse(JSON.stringify(profilePayload(data))); __remote.weeklyGoal = 5`);   // l'iPad : 5 séances
-    run(`defiAdd(data, '${id}', 10, localISO(), Date.now())`);                                      // l'iPhone, hors ligne : +10
+    run(`defiAdd(data, '${id}', 10, '2026-11-15', ${T(2026, 11, 15, 10)})`);   // date fixe : le test ne dépend plus du jour où il tourne                                      // l'iPhone, hors ligne : +10
     run(`applyRemoteProfile(data, { doc: __remote, updated_at: '2026-11-24T10:00:00Z' }, __meta)`);
     assert.equal(run('data.weeklyGoal'), 5, 'weeklyGoal de l\'iPad gardé');
-    assert.equal(run(`defiDayTotal(data.defis['${id}'], localISO())`), 10, 'le +10 reste');
+    assert.equal(run(`defiDayTotal(data.defis['${id}'], '2026-11-15')`), 10, 'le +10 reste');
   });
 
   test('défis (audit B2) : un défi de 30 jours se ferme, plus rien noté après son dernier jour', () => {
