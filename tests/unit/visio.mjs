@@ -332,4 +332,80 @@ export default function ({ test, run, assert, sameJSON }) {
     assert.equal(coach.state().phase, 'live');
     assert.ok(h.pcs[0].closed, 'ancienne liaison du coach fermée');
   });
+
+  test('visio (relecture du 01/12) : raccroché pendant la demande d\'accès → caméra et micro reçus ensuite arrêtés', async () => {
+    const h = run(`${harness}`);
+    let give;
+    const slow = { getUserMedia: () => new Promise(r => { give = r; }) };
+    const call = run('visioCallOpen')({ callId: ID, asCoach: true, transport: h.transport([]), fetchIce: async () => null, media: slow, makePc: c => new h.FakePc(c), timers: h.timers() });
+    await call.hangup();
+    assert.equal(call.state().phase, 'ended');
+    const tracks = [{ kind: 'video', stop() { this.stopped = true; } }, { kind: 'audio', stop() { this.stopped = true; } }];
+    give({ getTracks: () => tracks, getAudioTracks: () => [tracks[1]], getVideoTracks: () => [tracks[0]] });
+    await call.ready;
+    assert.ok(tracks.every(t => t.stopped), 'pistes arrêtées');
+    assert.equal(call.localStream(), null);
+  });
+
+  test('visio (relecture du 01/12) : offre perdue → refaite au bout de 10 s ; reprise jamais doublée', async () => {
+    const h = run(`${harness}`);
+    const tc = h.timers(), ts = h.timers();
+    // Canal qui perd la première offre du coach
+    const base = h.transport([]);
+    let dropped = 0;
+    const lossy = { open(topic, on) { const c = base.open(topic, on); return { ...c, send: p => (p.t === 'offer' && !dropped++ ? Promise.resolve('ok') : c.send(p)) }; } };
+    const student = run('visioCallOpen')({ callId: ID, asCoach: false, transport: h.transport([]), fetchIce: async () => null, media: h.media(), makePc: c => new h.FakePc(c), timers: ts });
+    await student.ready;
+    const coach = run('visioCallOpen')({ callId: ID, asCoach: true, transport: lossy, fetchIce: async () => null, media: h.media(), makePc: c => new h.FakePc(c), timers: tc });
+    await coach.ready;
+    await h.settle();
+    assert.equal(student.state().phase, 'connecting', 'bloqué sans l\'offre');
+    assert.ok(tc.list.some(t => t.ms === 10_000), 'minuterie de négociation armée');
+    tc.fire(10_000);
+    await h.settle();
+    assert.equal(coach.state().phase, 'live');
+    assert.equal(student.state().phase, 'live');
+    // Une demande de reprise pendant qu'une offre est en route n'en refait pas une deuxième
+    const pc = h.pcs[0];
+    pc.signalingState = 'have-local-offer';
+    let offers = 0; const orig = pc.createOffer.bind(pc); pc.createOffer = async o => { offers++; return orig(o); };
+    pc.cut('failed');
+    await h.settle();
+    assert.equal(offers, 0, 'reprise ignorée tant qu\'une offre est en route');
+    // Toujours rien au bout de 30 s : abandon
+    tc.fire(30_000);
+    assert.equal(coach.state().reason, 'failed');
+  });
+
+  test('visio (relecture du 01/12) : l\'autre a décroché → plus de « Pas de réponse » à 45 s, 60 s de plus pour arriver', async () => {
+    const h = run(`${harness}`);
+    const tm = h.timers();
+    const call = run('visioCallOpen')({ callId: ID, asCoach: true, transport: h.transport([]), fetchIce: async () => null, media: h.media(), makePc: c => new h.FakePc(c), timers: tm, instant: true });
+    await call.ready;
+    call.answered();
+    assert.ok(!tm.list.some(t => t.ms === 45_000) && tm.list.some(t => t.ms === 60_000));
+    tm.fire(45_000);
+    assert.equal(call.state().phase, 'waiting');
+    tm.fire(60_000);
+    assert.equal(call.state().reason, 'no-answer');
+  });
+
+  test('visio (relecture du 01/12) : identifiants TURN renouvelés toutes les 15 min sans couper la liaison', async () => {
+    const h = run(`${harness}`);
+    const tc = h.timers();
+    let n = 0;
+    const ice = async () => ({ iceServers: [{ urls: ['turn:turn.cloudflare.com:3478'], username: 'u' + (++n), credential: 'c' }], policy: 'all' });
+    const student = run('visioCallOpen')({ callId: ID, asCoach: false, transport: h.transport([]), fetchIce: ice, media: h.media(), makePc: c => new h.FakePc(c), timers: h.timers() });
+    await student.ready;
+    const coach = run('visioCallOpen')({ callId: ID, asCoach: true, transport: h.transport([]), fetchIce: ice, media: h.media(), makePc: c => new h.FakePc(c), timers: tc });
+    await coach.ready;
+    await h.settle();
+    const pc = h.pcs[0];
+    let set = null; pc.getConfiguration = () => pc.cfg; pc.setConfiguration = c => { set = c; };
+    tc.fire(15 * 60_000);
+    await h.settle();
+    assert.equal(set?.iceServers[0].username, 'u3', 'nouveaux identifiants posés');
+    assert.ok(tc.list.some(t => t.ms === 15 * 60_000), 'renouvellement suivant armé');
+    assert.equal(coach.state().phase, 'live');
+  });
 }

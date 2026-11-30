@@ -98,7 +98,7 @@ FAKE_VISIO = r"""
     const c = vi.calls.find(x => x.id === body.call_id && (x.student === sb.meId() || x.coach === sb.meId()));
     if (!c || !joinable(c)) return fail(404, { error: 'not_found' });
     vi.turn++;
-    return { data: { iceServers: [{ urls: ['turn:127.0.0.1:9?transport=udp'], username: 'faux-utilisateur', credential: 'faux-mot-de-passe' }], policy: 'all', ttl: 14400 }, error: null };
+    return { data: { iceServers: [{ urls: ['turn:127.0.0.1:9?transport=udp'], username: 'faux-utilisateur', credential: 'faux-mot-de-passe' }], policy: 'all', ttl: 1200 }, error: null };
   } };
   // Canaux Realtime : mêmes droits que visio_rls.can_listen / can_send ; messages relayés par le test
   window.__visioOutbox = [];

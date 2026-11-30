@@ -7,7 +7,7 @@
 //    participants d'un appel joignable (coach encore coach, élève lié, aucun blocage), 30 demandes par heure. 404
 //    { error: 'not_found' } ou 429 { error: 'rate_limited' } sinon. Rien n'est demandé à Cloudflare avant.
 // 4. Cloudflare Realtime TURN : POST …/turn/keys/<CLOUDFLARE_TURN_KEY_ID>/credentials/generate-ice-servers avec le
-//    jeton CLOUDFLARE_TURN_API_TOKEN (secrets de la fonction, jamais dans le dépôt ni chez le client), ttl de 4 h.
+//    jeton CLOUDFLARE_TURN_API_TOKEN (secrets de la fonction, jamais dans le dépôt ni chez le client), ttl de 20 min (renouvelés par l'app pendant l'appel).
 //    Clé absente : 503 { error: 'not_configured' } ; Cloudflare en panne ou réponse inutilisable : 502.
 // 5. Réponse : { iceServers, policy, ttl } ; serveurs nettoyés (Cloudflare seulement, sans le port 53), policy
 //    'relay' si VISIO_RELAY_ONLY vaut 1. Aucun journal du contenu (ni identifiant, ni appelant).

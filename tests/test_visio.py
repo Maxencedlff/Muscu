@@ -109,7 +109,7 @@ def run(theme, base, desk_url, pw):
         desk.click('[data-vs="call"]')
         check(relay.wait(lambda: app.locator('.vring').count() == 1, 15), f'{t} ça sonne dans l\'app quand le coach appelle')
         check('max.coach' in app.locator('.vring__title').inner_text(), f'{t} nom du coach sur l\'appel qui sonne')
-        check(phase(desk) in ('waiting', 'joining'), f'{t} site : en attente de Léa ({phase(desk)})')
+        check(relay.wait(lambda: phase(desk) == 'waiting', 15), f'{t} site : en attente de Léa ({phase(desk)})')
         shot(app, f'2-ca-sonne-app-{t}')
         shot(desk, f'2-attente-site-{t}')
         app.click('.vring [data-r="yes"]')
@@ -133,6 +133,8 @@ def run(theme, base, desk_url, pw):
         app.evaluate("""() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
             document.dispatchEvent(new Event('visibilitychange')); }""")
         check(relay.wait(lambda: 'quitté l\'app' in desk.locator('.vcall__veil').inner_text(), 8), f'{t} arrière-plan : le coach est prévenu')
+        # Comme iOS : la caméra est arrêtée pendant l'arrière-plan (la fausse caméra de Chromium, elle, continuerait)
+        app.evaluate("() => visioLive.call.localStream().getVideoTracks()[0].stop()")
         app.evaluate("""() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
             document.dispatchEvent(new Event('visibilitychange')); }""")
         check(relay.wait(lambda: desk.locator('.vcall__veil').inner_text() == '' and app.locator('.vcall__note:not([hidden])').count() == 1, 8),

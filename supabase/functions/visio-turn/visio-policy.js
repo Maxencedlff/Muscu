@@ -1,9 +1,9 @@
 // Règles pures de la fonction visio-turn (docs/VISIO.md), sans réseau ni Deno : testées par tests/unit/visio.mjs
 // (Node) et, à travers la fonction, par tests/deno/visio_turn.test.ts.
 
-// Durée de vie des identifiants TURN : plus longue que l'appel le plus long (3 h, private.visio_state), assez courte
-// pour qu'un identifiant volé ne serve plus le lendemain
-export const TURN_TTL_S = 4 * 3600;
+// Durée de vie des identifiants TURN : 20 min, renouvelés toutes les 15 min pendant l'appel (js/data/visio-rtc.js) ;
+// un identifiant obtenu pour un appel qui sonne 45 s ne sert donc pas des heures de relais facturé
+export const TURN_TTL_S = 20 * 60;
 export const CF_TURN_API = 'https://rtc.live.cloudflare.com/v1/turn/keys';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

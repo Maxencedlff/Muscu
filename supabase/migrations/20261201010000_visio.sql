@@ -44,6 +44,7 @@ create table public.visio_calls (
 );
 create index visio_calls_pair on public.visio_calls (student_id, coach_id, starts_at);
 create index visio_calls_coach on public.visio_calls (coach_id, starts_at);
+create index visio_calls_created on public.visio_calls (created_at);
 alter table public.visio_calls enable row level security;
 revoke all on table public.visio_calls from public, anon, authenticated, service_role;
 
@@ -357,6 +358,17 @@ create policy visio_listen on realtime.messages for select to authenticated
   using (realtime.messages.extension = 'broadcast' and visio_rls.can_listen((select realtime.topic())));
 create policy visio_send on realtime.messages for insert to authenticated
   with check (realtime.messages.extension = 'broadcast' and visio_rls.can_send((select realtime.topic())));
+
+-- Purge quotidienne (03:27 UTC) avec pg_cron, en plus de celle de chaque création : « 30 jours » tenu même sans
+-- nouvel appel (privacy.html). Sans l'extension (Postgres local des tests), seule la purge à la création reste.
+do $cron$
+begin
+  if exists (select 1 from pg_catalog.pg_available_extensions where name = 'pg_cron') then
+    create extension if not exists pg_cron;
+    perform cron.schedule('purge-visio-30-jours', '27 3 * * *', $job$select private.visio_purge()$job$);
+  end if;
+end
+$cron$;
 
 -- ── Droits ───────────────────────────────────────────────
 

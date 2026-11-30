@@ -4,7 +4,7 @@
 //  - Média : directement d'un appareil à l'autre (DTLS-SRTP, chiffré de bout en bout), ou par le relais TURN de
 //    Cloudflare quand le réseau empêche la liaison directe (le relais transmet des paquets qu'il ne peut pas lire).
 //    Rien n'est enregistré, ni ici ni sur un serveur.
-//  - Identifiants TURN : fonction Edge visio-turn (4 h, demandés pour CET appel). Sans eux (clé pas encore créée,
+//  - Identifiants TURN : fonction Edge visio-turn (20 min, demandés pour CET appel, renouvelés toutes les 15 min). Sans eux (clé pas encore créée,
 //    panne de Cloudflare), STUN seul : la liaison directe marche sur la plupart des réseaux.
 //  - Signalisation : canal Realtime privé « visio:<id de l'appel> » (supabase-js), ouvert aux deux participants
 //    seulement (politiques de realtime.messages). Messages { t, from, … } : hello, offer, answer, ice, media
@@ -24,6 +24,9 @@ const VISIO_MAX_BITRATE = 1_200_000;      // vidéo, bit/s (1 à 1,5 Mbit/s d'ap
 const VISIO_WAIT_MS = 45_000;             // appel immédiat : personne au bout de 45 s → « Pas de réponse »
 const VISIO_RESTART_MS = 4_000;           // liaison coupée depuis 4 s : reprise ICE
 const VISIO_GIVE_UP_MS = 30_000;          // toujours coupée au bout de 30 s : appel perdu
+const VISIO_NEGO_MS = 10_000;             // l'autre est là mais rien ne se relie en 10 s : l'offre est refaite
+const VISIO_ANSWERED_WAIT_MS = 60_000;    // l'autre a décroché (accès à la caméra en cours) : on l'attend 60 s de plus
+const VISIO_ICE_REFRESH_MS = 15 * 60_000; // identifiants TURN de 20 min, renouvelés toutes les 15 min pendant l'appel
 const VISIO_STUN_ONLY = [{ urls: ['stun:stun.cloudflare.com:3478'] }];
 const VISIO_SIG_TYPES = ['hello', 'offer', 'answer', 'ice', 'media', 'restart', 'bye'];
 
@@ -131,7 +134,7 @@ function visioCallOpen(opts) {
   const me = opts.peerId || visioPeerId();
   let s = visioInitial(now());
   let local = null, remote = null, pc = null, pcPeer = null, chan = null, remotePeer = null, facing = 'user', ice = null;
-  let pending = [], waitTimer = null, lostTimer = null, giveUpTimer = null, closed = false;
+  let pending = [], waitTimer = null, lostTimer = null, giveUpTimer = null, negoTimer = null, iceTimer = null, closed = false;
 
   const emit = () => { try { onChange(snapshot()); } catch { /* écran absent */ } };
   const dispatch = e => { const before = s; s = visioReduce(s, e); if (s !== before) { if (s.phase === 'ended') cleanup(); emit(); } };
@@ -143,7 +146,7 @@ function visioCallOpen(opts) {
   function cleanup() {
     if (closed) return;
     closed = true;
-    waitTimer = clear(waitTimer); lostTimer = clear(lostTimer); giveUpTimer = clear(giveUpTimer);
+    waitTimer = clear(waitTimer); lostTimer = clear(lostTimer); giveUpTimer = clear(giveUpTimer); negoTimer = clear(negoTimer); iceTimer = clear(iceTimer);
     try { pc?.close(); } catch { /* déjà fermé */ }
     for (const t of local?.getTracks?.() || []) { try { t.stop(); } catch { /* déjà arrêté */ } }
     try { chan?.close(); } catch { /* déjà fermé */ }
@@ -163,16 +166,47 @@ function visioCallOpen(opts) {
     } catch { /* navigateur sans réglage : WebRTC s'adapte seul */ }
   }
 
+  // Reprise : le coach refait l'offre (iceRestart), seulement si aucune n'est déjà en route ; l'élève la demande
+  function restart() {
+    if (closed) return;
+    if (!asCoach) { send({ t: 'restart' }); return; }
+    if (pc && pc.signalingState === 'stable') negotiate(true);
+  }
+  // L'autre est là : 10 s pour se relier, sinon l'offre est refaite (offre ou réponse perdue), puis abandon à 30 s
+  function armNegotiation() {
+    negoTimer = clear(negoTimer);
+    if (!giveUpTimer) giveUpTimer = T.setTimeout(() => { giveUpTimer = null; dispatch({ type: 'failed' }); }, VISIO_GIVE_UP_MS);
+    negoTimer = T.setTimeout(() => {
+      negoTimer = null;
+      if (s.phase !== 'connecting' && s.phase !== 'reconnecting') return;
+      if (asCoach && pc) negotiate(true); else restart();
+    }, VISIO_NEGO_MS);
+  }
+  // Identifiants TURN renouvelés pendant l'appel (ils ne valent que 20 min : un identifiant obtenu pour un appel qui
+  // sonne ne sert pas des heures), pris par la liaison sans la couper (setConfiguration)
+  function armIceRefresh() {
+    iceTimer = clear(iceTimer);
+    if (!ice?.turn) return;
+    iceTimer = T.setTimeout(async () => {
+      iceTimer = null;
+      if (closed) return;
+      try {
+        const next = visioIceConfig(await fetchIce(callId));
+        if (next.turn && !closed) { ice = next; pc?.setConfiguration?.({ ...pc.getConfiguration?.(), iceServers: next.iceServers, iceTransportPolicy: next.iceTransportPolicy }); }
+      } catch { /* appel plus joignable ou panne : la liaison en cours continue */ }
+      armIceRefresh();
+    }, VISIO_ICE_REFRESH_MS);
+  }
+
   function onConnState() {
     const st = pc?.connectionState;
     if (st === 'connected') {
-      lostTimer = clear(lostTimer); giveUpTimer = clear(giveUpTimer);
+      lostTimer = clear(lostTimer); giveUpTimer = clear(giveUpTimer); negoTimer = clear(negoTimer);
       dispatch({ type: 'connected', at: now() });
       capBitrate();
       sendMedia();
     } else if (st === 'disconnected' || st === 'failed') {
       dispatch({ type: 'lost' });
-      const restart = () => (asCoach ? negotiate(true) : send({ t: 'restart' }));
       if (st === 'failed') restart();
       else if (!lostTimer) lostTimer = T.setTimeout(() => { lostTimer = null; restart(); }, VISIO_RESTART_MS);
       if (!giveUpTimer) giveUpTimer = T.setTimeout(() => { giveUpTimer = null; dispatch({ type: 'failed' }); }, VISIO_GIVE_UP_MS);
@@ -214,13 +248,14 @@ function visioCallOpen(opts) {
         remotePeer = m.from;
         waitTimer = clear(waitTimer);
         dispatch({ type: 'peer' });
+        armNegotiation();
         if (asCoach) { freshPc(m.from); await negotiate(); }
       }
       return;
     }
     if (m.from !== remotePeer && m.t !== 'offer') return;   // message d'un pair d'avant (page rechargée)
     if (m.t === 'offer' && !asCoach) {
-      if (m.from !== remotePeer) { remotePeer = m.from; waitTimer = clear(waitTimer); dispatch({ type: 'peer' }); }
+      if (m.from !== remotePeer) { remotePeer = m.from; waitTimer = clear(waitTimer); dispatch({ type: 'peer' }); armNegotiation(); }
       if (!pc || pcPeer !== m.from) freshPc(m.from);
       try {
         await pc.setRemoteDescription(m.sdp);
@@ -234,17 +269,25 @@ function visioCallOpen(opts) {
     } else if (m.t === 'ice' && pc && pcPeer === m.from) {
       if (pc.remoteDescription) { try { await pc.addIceCandidate(m.candidate); } catch { /* candidat périmé */ } } else pending.push(m.candidate);
     } else if (m.t === 'media') dispatch({ type: 'remote-media', mic: m.mic, cam: m.cam, away: m.away });
-    else if (m.t === 'restart' && asCoach) negotiate(true);
+    else if (m.t === 'restart' && asCoach) restart();
     else if (m.t === 'bye') dispatch({ type: 'bye' });
   }
 
+  // Raccroché pendant la demande d'accès (le navigateur ne bloque pas la page) : la caméra et le micro reçus ensuite
+  // sont arrêtés aussitôt, jamais laissés allumés
+  const keep = stream => {
+    if (!closed) { local = stream; return true; }
+    for (const t of stream?.getTracks?.() || []) { try { t.stop(); } catch { /* déjà arrêté */ } }
+    return false;
+  };
   async function getLocal() {
     if (!media?.getUserMedia) { dispatch({ type: 'media-error' }); return false; }
-    try { local = await media.getUserMedia(visioConstraints(facing)); dispatch({ type: 'media-ok', video: true }); return true; }
+    try { if (!keep(await media.getUserMedia(visioConstraints(facing)))) return false; dispatch({ type: 'media-ok', video: true }); return true; }
     catch (e) {
+      if (closed) return false;
       if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') { dispatch({ type: 'media-denied' }); return false; }
       // Pas de caméra (ordinateur sans webcam) : le son seul
-      try { local = await media.getUserMedia({ audio: visioConstraints().audio, video: false }); dispatch({ type: 'media-ok', video: false }); return true; }
+      try { if (!keep(await media.getUserMedia({ audio: visioConstraints().audio, video: false }))) return false; dispatch({ type: 'media-ok', video: false }); return true; }
       catch (e2) { dispatch({ type: e2?.name === 'NotAllowedError' ? 'media-denied' : 'media-error' }); return false; }
     }
   }
@@ -263,6 +306,7 @@ function visioCallOpen(opts) {
     dispatch({ type: 'joined' });
     if (instant) waitTimer = T.setTimeout(() => { waitTimer = null; dispatch({ type: 'timeout' }); }, VISIO_WAIT_MS);
     send({ t: 'hello', coach: asCoach });
+    armIceRefresh();
   })();
 
   return {
@@ -280,13 +324,21 @@ function visioCallOpen(opts) {
     },
     // App en arrière-plan : iOS coupe la caméra ; l'autre est prévenu
     suspend() { if (closed) return; dispatch({ type: 'away', on: true }); sendMedia(); },
-    // Retour au premier plan : caméra reprise si iOS l'a arrêtée, puis l'autre est prévenu
+    // Retour au premier plan : caméra reprise si iOS l'a arrêtée, puis l'autre est prévenu. true si elle a été reprise
     async resume() {
-      if (closed) return;
+      if (closed) return false;
       const v = local?.getVideoTracks?.()[0];
-      if (s.hasCam && (!v || v.readyState === 'ended' || v.muted)) await replaceVideo(facing);
+      const restarted = s.hasCam && (!v || v.readyState === 'ended' || v.muted) ? await replaceVideo(facing) : false;
       dispatch({ type: 'away', on: false });
       sendMedia();
+      return restarted;
+    },
+    // L'autre a décroché (« ça sonne » answered, ou liste relue) : plus de « Pas de réponse » à 45 s ; il a encore 60 s
+    // pour arriver (demande d'accès à la caméra la première fois)
+    answered() {
+      if (closed || s.phase !== 'waiting' || !waitTimer) return;
+      waitTimer = clear(waitTimer);
+      waitTimer = T.setTimeout(() => { waitTimer = null; dispatch({ type: 'timeout' }); }, VISIO_ANSWERED_WAIT_MS);
     },
     // Raccrocher : « bye » envoyé à l'autre (1,5 s au plus), puis tout est fermé
     async hangup() {

@@ -2,6 +2,14 @@
 -- Avant : supprimer la fonction Edge visio-turn et ses secrets (CLOUDFLARE_TURN_KEY_ID, CLOUDFLARE_TURN_API_TOKEN,
 -- VISIO_RELAY_ONLY) ; l'app cache alors « Appel vidéo » (fonction absente, PGRST202). EFFACE les visios planifiées
 -- et l'historique des appels (métadonnées seulement : aucun média n'a jamais été gardé). Rejouable.
+do $cron$
+begin
+  if exists (select 1 from pg_catalog.pg_extension where extname = 'pg_cron') then
+    perform cron.unschedule('purge-visio-30-jours');
+  end if;
+exception when others then null;   -- tâche déjà retirée
+end
+$cron$;
 drop policy if exists visio_send on realtime.messages;
 drop policy if exists visio_listen on realtime.messages;
 drop function if exists visio_rls.can_send(text);

@@ -38,7 +38,7 @@ fonction Edge `visio-turn` écrite et testée, build iOS nécessaire.
 |---|---|
 | `supabase/migrations/20261201010000_visio.sql` | table `visio_calls`, RPC `visio_*`, `visio_turn_grant`, schéma `visio_rls`, politiques `visio_listen` / `visio_send` |
 | `supabase/rollback/20261201010000_visio_down.sql` | retour arrière (vérifié par `tests/sql/visio_rollback_test.sh`) |
-| `supabase/functions/visio-turn/` | identifiants TURN de 4 h (`index.ts`), règles pures (`visio-policy.js`) |
+| `supabase/functions/visio-turn/` | identifiants TURN de 20 min (`index.ts`), règles pures (`visio-policy.js`) |
 | `js/data/visio.js` | lignes du serveur, règles de temps, machine d'états de l'appel, RPC (`coachRpc` ou `{ rpc: deskRpc }`) |
 | `js/data/visio-rtc.js` | l'appel WebRTC (`visioCallOpen`), canal Realtime, « ça sonne » |
 | `js/ui/visio-view.js`, `css/visio.css` | écran d'appel et appel qui sonne, communs à l'app et au site |
@@ -93,7 +93,7 @@ le canal au prochain abonnement (le média, lui, est déjà en pair à pair ; un
 
 `POST { call_id }` avec le jeton de session (`verify_jwt = false`, jeton relu par `auth.getUser`, 401 sinon). Ordre :
 corps (400) → `visio_turn_grant` (404, 429) → Cloudflare `POST https://rtc.live.cloudflare.com/v1/turn/keys/<CLOUDFLARE_TURN_KEY_ID>/credentials/generate-ice-servers`
-avec `Authorization: Bearer <CLOUDFLARE_TURN_API_TOKEN>` et `{ "ttl": 14400 }` (503 sans clé, 502 si Cloudflare échoue).
+avec `Authorization: Bearer <CLOUDFLARE_TURN_API_TOKEN>` et `{ "ttl": 1200 }` (503 sans clé, 502 si Cloudflare échoue).
 Réponse `{ iceServers, policy, ttl }`, `Cache-Control: no-store` : serveurs filtrés (seulement `stun:`, `turn:`, `turns:`
 sur `stun.cloudflare.com` / `turn.cloudflare.com`, **sans le port 53** que les navigateurs bloquent), jamais la clé.
 `policy` = `relay` si le secret `VISIO_RELAY_ONLY` vaut `1` (tout par le relais : aucune adresse IP échangée entre les
@@ -154,7 +154,7 @@ En-têtes (`coach-web/vercel.json`, seule source, traduits en `_headers` pour Cl
 | Appel malgré un blocage | `private.blocked_between` dans `visio_pair_ok` (RPC, canaux, TURN) ; avec 20261127010000, le lien et ses appels disparaissent |
 | Écoute de la signalisation par un tiers | canal privé, RLS ; la signalisation ne contient que des SDP et candidats (pas de média) |
 | Lecture du média par un serveur | DTLS-SRTP de bout en bout ; TURN ne fait que relayer ; aucun SFU |
-| Vol de la clé TURN | clé dans les secrets de la fonction Edge, jamais chez le client ; identifiants de 4 h par appel ; 30 par heure et par compte |
+| Vol de la clé TURN | clé dans les secrets de la fonction Edge, jamais chez le client ; identifiants de 20 min par appel, renouvelés pendant l'appel ; 30 par heure et par compte |
 | Abus de TURN (bande passante) | identifiants seulement pour un appel joignable ; quota par compte ; suivi mensuel des Go chez Cloudflare |
 | Adresse IP visible de l'autre | dit dans privacy.html ; `VISIO_RELAY_ONLY=1` la cache (tout par le relais) sans OTA |
 | Caméra ouverte par un cadre ou une autre origine | `MediaCaptureGate` (iOS), `Permissions-Policy: camera=(self)` (site) |

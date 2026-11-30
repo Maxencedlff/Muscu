@@ -300,8 +300,11 @@ do $$ begin
   if pg_temp.verr('select public.visio_call(null)') <> 'not_found' then raise 'appel de T malgré son blocage'; end if;
 end $$;
 delete from public.blocks where blocker_id = pg_temp.vu('t');
+-- Avec 20261127010000_blocage_coupe_coach.sql (déclencheur blocks_cut_coach), le blocage a coupé le lien : ses appels
+-- sont partis avec (cascade). Sans elle (retour arrière seul), le lien reste et seule la règle ci-dessus vaut.
 do $$ begin
-  if exists (select 1 from public.visio_calls where student_id = pg_temp.vu('t')) then raise 'appels de T gardés après le blocage'; end if;
+  if exists (select 1 from pg_trigger where tgname = 'blocks_cut_coach')
+     and exists (select 1 from public.visio_calls where student_id = pg_temp.vu('t')) then raise 'appels de T gardés après le blocage'; end if;
 end $$;
 
 -- Lien rompu (l'élève quitte) : ses appels sont effacés

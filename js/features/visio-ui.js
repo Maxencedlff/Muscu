@@ -96,18 +96,26 @@ async function visioReportFlow() {
   live.view.note(r.ok ? 'Signalement envoyé. Il sera traité sous 24 heures.' : r.kind === 'report_rate' ? socialErrorText(r.kind) : coachErrorText(r.kind));
   if (r.ok) haptic('success');
 }
-// Bloquer depuis l'appel : raccroche d'abord, puis le parcours de blocage du coach (le lien est coupé)
+// Bloquer depuis l'appel : d'abord la question (rien n'est coupé si on annule), puis l'appel raccroché et le blocage
+// fait (le serveur coupe aussi le suivi, 20261127010000_blocage_coupe_coach.sql)
 async function visioBlockFlow() {
   const live = visioLive;
   if (!live) return;
+  const ok = await blockCoachFlow(live.other, live.key);
+  if (!ok || visioLive !== live) return;
   await live.call.hangup();
-  setTimeout(() => blockCoachFlow(live.other, live.key), 1600);
+  const r = await socialBlock(live.other);
+  socialToast(r, `${live.name} bloqué, suivi arrêté`);
+  coachRefresh();
 }
 
 // Lancer un appel immédiat
+let visioStarting = false;   // double toucher : un seul appel
 async function visioStartFlow(key) {
-  if (visioLive) return;
-  const r = await visioStart(key);
+  if (visioLive || visioStarting) return;
+  visioStarting = true;
+  let r;
+  try { r = await visioStart(key); } finally { visioStarting = false; }
   if (!r.ok || !r.call) { showToast(visioErrorText(r.kind), { error: true }); return; }
   visioRingSend(sb, r.call.with, { t: 'ring', call: r.call.id });
   visioOpen(r.call, { instant: true });
@@ -124,13 +132,17 @@ function visioRingShow(row) {
   ring.view = visioRingMount(el, { name: visioName(key),
     onAccept: () => visioRingAnswer(row, true), onDecline: () => visioRingAnswer(row, false) });
   ring.timer = setTimeout(() => { if (visioRinging === ring) visioRingHide(); }, Math.max(1000, VISIO_RING_MS - (Date.now() - row.createdAt)));
-  haptic('medium');
+  // Sonnerie : les bips de l'app (réglage Son respecté) et une vibration, toutes les 3 s tant que ça sonne
+  const tone = () => { haptic('medium'); playMelody('restCount'); };
+  tone();
+  ring.tone = setInterval(tone, 3000);
   announce(`${visioName(key)} t'appelle en vidéo`);
 }
 function visioRingHide() {
   const ring = visioRinging;
   if (!ring) return;
   clearTimeout(ring.timer);
+  clearInterval(ring.tone);
   ring.view.destroy();
   visioRinging = null;
   visioUnlayer();
@@ -144,10 +156,18 @@ async function visioRingAnswer(row, accept) {
 }
 
 // Message sur mon canal « ça sonne » : rien n'est cru, la liste est relue
-async function visioOnRing(msg) {
+let visioRingRefreshAt = 0, visioRingRefreshTimer = null;
+function visioRingRefresh() {
+  const wait = visioRingRefreshAt + 3000 - Date.now();
+  if (wait > 0) { if (!visioRingRefreshTimer) visioRingRefreshTimer = setTimeout(() => { visioRingRefreshTimer = null; visioRingRefresh(); }, wait); return; }
+  visioRingRefreshAt = Date.now();
+  visioRefresh();
+}
+function visioOnRing(msg) {
   if (msg.t === 'declined' && visioLive?.id === msg.call) { visioLive.call.end('declined'); return; }
+  if (msg.t === 'answered' && visioLive?.id === msg.call) visioLive.call.answered();
   if (msg.t === 'cancel' && visioRinging?.id === msg.call) visioRingHide();
-  await visioRefresh();
+  visioRingRefresh();
 }
 function visioCheckIncoming() {
   const row = visioAvailable() ? visioIncoming(visio.calls) : null;
@@ -172,7 +192,7 @@ document.addEventListener('visibilitychange', () => {
   const live = visioLive;
   if (live && !live.closing) {
     if (document.visibilityState === 'hidden') live.call.suspend();
-    else live.call.resume().then(() => { if (Native.isNative) live.view.note('Ta caméra s\'est coupée pendant que l\'app était en arrière-plan. Elle a repris.'); });
+    else live.call.resume().then(back => { if (back) live.view.note('Ta caméra s\'est coupée pendant que l\'app était en arrière-plan. Elle a repris.'); });
   }
   visioSyncRing();
   if (document.visibilityState === 'visible' && account.user) visioRefresh({ minAge: 15_000 });
@@ -189,6 +209,8 @@ onAccountChange(() => {
 // État du coach relu (premier plan, onglet) : la visio suit, la cellule et l'écoute aussi
 onCoachChange(() => {
   visioCheckIncoming();
+  // L'autre a décroché (liste relue) : l'appel ne finit plus en « Pas de réponse »
+  if (visioLive && visio.calls.some(c => c.id === visioLive.id && c.state === 'live')) visioLive.call.answered();
   visioSyncRing();
   // Première lecture seulement (jamais en boucle : une erreur attend le prochain premier plan)
   if (account.user && visio.available === null && !visio.loading && !visio.loadedAt && !visio.error && (coachRole().isCoach || coachRole().hasCoach)) visioRefresh();

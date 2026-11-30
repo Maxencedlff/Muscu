@@ -104,7 +104,7 @@ function deskVisioOpen(row, { instant }) {
   const live = deskVs.live = { id: row.id, other: row.with, name, el: deskVisioLayer(), call: null, view: null };
   live.view = visioViewMount(live.el, { name, canFlip: false, canBlock: true,
     onHangup: () => live.call.hangup(), onReport: () => deskVisioReport(), onBlock: () => deskVisioBlock() });
-  live.call = visioCallOpen({ callId: row.id, asCoach: true, instant, transport: visioRealtimeTransport(deskClient()), fetchIce: deskVisioIce,
+  live.call = visioCallOpen({ callId: row.id, asCoach: row.asCoach, instant, transport: visioRealtimeTransport(deskClient()), fetchIce: deskVisioIce,
     onChange: st => { live.view.update(st); if (st.phase === 'ended') deskVisioClosing(live, st); } });
   live.view.attach(live.call);
   live.view.update(live.call.state());
@@ -124,8 +124,10 @@ function deskVisioClosing(live, st) {
 }
 
 async function deskVisioCall(id) {
-  if (deskVs.live) return;
-  const r = await visioStart(id, deskVisioOpts);
+  if (deskVs.live || deskVs.starting) return;
+  deskVs.starting = true;
+  let r;
+  try { r = await visioStart(id, deskVisioOpts); } finally { deskVs.starting = false; }
   if (!r.ok || !r.call) { if (r.kind === 'signed_out') return deskEndSession(); deskToast(visioErrorText(r.kind)); return; }
   visioRingSend(deskClient(), r.call.with, { t: 'ring', call: r.call.id });
   deskVisioOpen(r.call, { instant: true });
@@ -165,12 +167,17 @@ function deskVisioRingShow(row) {
   ring.view = visioRingMount(ring.el, { name: deskVisioName(row.with),
     onAccept: () => deskVisioAnswer(row, true), onDecline: () => deskVisioAnswer(row, false) });
   ring.timer = setTimeout(() => { if (deskVs.ring === ring) deskVisioRingHide(); }, Math.max(1000, VISIO_RING_MS - (Date.now() - row.createdAt)));
+  // Onglet derrière une autre fenêtre : son titre alterne « Appel de lea » tant que ça sonne
+  ring.title = document.title;
+  ring.blink = setInterval(() => { document.title = document.title === ring.title ? `Appel de ${deskVisioName(row.with)}` : ring.title; }, 1000);
   deskAnnounce(`${deskVisioName(row.with)} t'appelle en vidéo`);
 }
 function deskVisioRingHide() {
   const ring = deskVs.ring;
   if (!ring) return;
   clearTimeout(ring.timer);
+  clearInterval(ring.blink);
+  document.title = ring.title;
   ring.view.destroy();
   deskVs.ring = null;
   deskVisioUnlayer();
@@ -182,15 +189,25 @@ async function deskVisioAnswer(row, accept) {
   visioRingSend(deskClient(), row.with, { t: accept ? 'answered' : 'declined', call: row.id });
   if (accept) deskVisioOpen(r.call || row, { instant: false });
 }
+// Le site est celui du coach : seuls les appels de SES élèves y sonnent (un coach qui a lui-même un coach répond dans l'app)
 function deskVisioCheck() {
-  const row = deskVisioOn() ? visioIncoming(visio.calls) : null;
+  const row = deskVisioOn() ? visioIncoming(visio.calls.filter(c => c.asCoach)) : null;
+  if (deskVs.live && visio.calls.some(c => c.id === deskVs.live.id && c.state === 'live')) deskVs.live.call.answered();
   if (row) deskVisioRingShow(row);
   else if (deskVs.ring && !visio.calls.some(c => c.id === deskVs.ring.id && c.state === 'ringing')) deskVisioRingHide();
 }
-async function deskVisioOnRing(msg) {
+// Relecture sur « ça sonne » : au plus toutes les 3 s, la dernière jamais perdue (un flot de messages n'épuise pas le quota)
+function deskVisioRingRefresh() {
+  const wait = (deskVs.refreshAt || 0) + 3000 - Date.now();
+  if (wait > 0) { if (!deskVs.refreshTimer) deskVs.refreshTimer = setTimeout(() => { deskVs.refreshTimer = null; deskVisioRingRefresh(); }, wait); return; }
+  deskVs.refreshAt = Date.now();
+  visioRefresh(deskVisioOpts);
+}
+function deskVisioOnRing(msg) {
   if (msg.t === 'declined' && deskVs.live?.id === msg.call) { deskVs.live.call.end('declined'); return; }
+  if (msg.t === 'answered' && deskVs.live?.id === msg.call) deskVs.live.call.answered();
   if (msg.t === 'cancel' && deskVs.ring?.id === msg.call) deskVisioRingHide();
-  await visioRefresh(deskVisioOpts);
+  deskVisioRingRefresh();
 }
 // Écoute de mon canal « ça sonne » tant que je suis connecté et l'onglet visible ; liste relue toutes les 30 s (un
 // appel manqué par une coupure du canal sonne quand même)
@@ -211,11 +228,8 @@ function deskVisioTimer() {
     if (deskVs.ringUser && !deskVs.live) visioRefresh({ ...deskVisioOpts, minAge: 29_000 });
   }, 5000);
 }
-document.addEventListener('visibilitychange', () => {
-  deskVisioSync();
-  const live = deskVs.live;
-  if (live && !live.closing) { if (document.visibilityState === 'hidden') live.call.suspend(); else live.call.resume(); }
-});
+// Sur ordinateur, changer d'onglet ne coupe pas la caméra : l'élève n'est pas prévenu d'une absence qui n'en est pas une
+document.addEventListener('visibilitychange', () => deskVisioSync());
 // Liste relue : appel qui sonne, et bouton de la fiche montré ou caché selon que le serveur a la visio
 let deskVsAvail = null;
 onCoachChange(() => {

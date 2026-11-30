@@ -28,7 +28,7 @@ Deno.test('visio-turn : participant d\'un appel joignable → serveurs de Cloudf
   assert.deepEqual(b.iceServers[0].urls, ['stun:stun.cloudflare.com:3478'], 'port 53 retiré');
   assert.deepEqual(b.iceServers[1].urls, ['turn:turn.cloudflare.com:3478?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp'], 'port 53 et serveur étranger retirés');
   assert.equal(b.policy, 'all');
-  assert.equal(b.ttl, 14400);
+  assert.equal(b.ttl, 1200);
   assert.ok(!JSON.stringify(body).includes(TOKEN) && !JSON.stringify(body).includes(KEY_ID), 'clé ou jeton dans la réponse');
   // La base d'abord (avec l'appelant relu sur le serveur), puis Cloudflare avec le jeton de la clé
   const order = calls.map((c) => `${c.method} ${c.path}`);
@@ -36,7 +36,7 @@ Deno.test('visio-turn : participant d\'un appel joignable → serveurs de Cloudf
   assert.ok(g >= 0 && cf > g, order.join(' | '));
   assert.deepEqual(JSON.parse(calls[g].body), { p_user: USER_ID, p_call: CALL });
   assert.equal(calls[cf].auth, `Bearer ${TOKEN}`);
-  assert.deepEqual(JSON.parse(calls[cf].body), { ttl: 14400 });
+  assert.deepEqual(JSON.parse(calls[cf].body), { ttl: 1200 });
 });
 
 Deno.test('visio-turn : sans jeton, mauvais corps, appel refusé ou trop de demandes → Cloudflare jamais appelé', async () => {
