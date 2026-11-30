@@ -139,8 +139,9 @@ def journeys(browser, url, engine):
     page.evaluate("location.hash = '#/reglages'")
     page.click('[data-action=signout]')
     page.wait_for_selector('#login-email')
+    # Reste seulement mdlf_coach_install_seen : rappel d'installation déjà vu sur cet appareil (rien du coach ni des élèves)
     left = page.evaluate("Object.keys(localStorage).filter(k => !k.startsWith('mdlf_push_')).concat(Object.keys(sessionStorage))")
-    check(left == [], f'déconnexion : il reste {left}')
+    check(left == ['mdlf_coach_install_seen'], f'déconnexion : il reste {left}')
     check(not page.errors, f'parcours : erreurs {page.errors}')
     ctx.close()
 
