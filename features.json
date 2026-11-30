@@ -368,6 +368,10 @@
     "shop-share"
    ],
    "desc": "Liste de courses tirée du plan de nutrition suivi : période (cette semaine, 7 jours, jours au choix), quantités additionnées et arrondies par rayon, articles cochés, ajoutés ou retirés, partage en texte ; aperçu sur le site du coach"
+  },
+  {
+   "id": "coach.nouveau-programme-eleve",
+   "desc": "Appli web du coach (site et mode coach grand écran de l'app) : « + Nouveau programme pour <élève> » depuis la fiche, programme vide, séances ajoutées, envoyé à l'élève sans rien écrire sur le compte du coach"
   }
  ]
 }

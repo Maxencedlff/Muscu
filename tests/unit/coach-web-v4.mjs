@@ -96,6 +96,25 @@ export default function ({ test, assert, ROOT }) {
     { name: 'Développé couché', sets: 4, repMin: 6, repMax: 8, loads: [45, 40, 40, 40], intens: 'topback', rest: 150, consigne: '2 reps en réserve' },
     { name: 'Élévations latérales', sets: 3, repMin: 12, repMax: 15, load: 6, intens: 'drop-last' }] }] };
 
+  test('coach web v4 : « + Nouveau programme pour <élève> », vide, séances ajoutées, identifiant valide', () => {
+    const b = run(`deskPgBlank('Léa', 1764500000000, 0.5)`);
+    assert.equal(b.data.name, 'Programme de Léa');
+    assert.match(b.id, /^w_[a-z0-9]+$/); assert.ok(run(`COACH_PROG_ID_RE.test(${J(b.id)})`), 'identifiant accepté par l\'envoi');
+    assert.equal(run(`deskPgBlank('Léa', 1764500000000, 0.5).id`), b.id, 'même instant, même hasard : même identifiant');
+    assert.equal(b.data.sessions.length, 1); assert.equal(b.data.sessions[0].label, 'Séance A');
+    assert.equal(run(`deskPgBlank('${'x'.repeat(60)}').data.name.length`), 40, 'nom borné à 40 caractères');
+    assert.equal(run(`deskPgBlank('  ').data.name`), 'Programme de mon élève');
+    run(`window.__b = deskPgDraft(deskPgBlank('Tom').data)`);
+    assert.equal(run(`deskPgEmptySession(__b).label`), 'Séance A', 'séance vide repérée avant l\'envoi');
+    assert.equal(run(`deskPgAddSession(__b).label`), 'Séance B');
+    for (let i = 0; i < 5; i++) run(`deskPgAddSession(__b)`);
+    assert.equal(run(`__b.sessions.length`), 7); assert.equal(run(`deskPgAddSession(__b)`), null, '7 séances au plus');
+    run(`__b.sessions.forEach(s => s.exercises.push(deskPgNewExercise('Squat barre')))`);
+    assert.equal(run(`deskPgEmptySession(__b)`), null);
+    const v = run(`deskPgPayload(__b, ${J(b.id)})`);
+    assert.ok(v.ok, 'format de l\'app'); assert.equal(J(v.data.sessions.map(s => s.label)), J(['Séance A', 'Séance B', 'Séance C', 'Séance D', 'Séance E', 'Séance F', 'Séance G']));
+  });
+
   test('coach web v4 : éditeur, chaque champ ramené aux règles de l\'app', () => {
     run(`window.__d = deskPgDraft(cleanSentProgramme(${J(SENT)})); window.__e = __d.sessions[0].exercises[0]; window.__l = __d.sessions[0].exercises[1];`);
     assert.ok(run('__e._k && __l._k && __e._k !== __l._k'));
