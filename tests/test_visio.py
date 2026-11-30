@@ -159,6 +159,41 @@ def run(theme, base, desk_url, pw):
         check('Appel refusé' in (app.locator('.vcall__veil').inner_text() if app.locator('.vcall').count() else ''), f'{t} « Appel refusé »')
         relay.wait(lambda: app.locator('.vcall').count() == 0, 5)
 
+        # ── 3. Visio planifiée : le coach propose sur le site, Léa accepte dans l'app, les deux la rejoignent ──
+        app.evaluate("() => { window.__rem = []; const f = Native.scheduleVisioReminders; Native.scheduleVisioReminders = l => { __rem.push(l); return f(l); }; }")
+        desk.click('[data-vs="propose"]')
+        desk.wait_for_selector('dialog.vs-dlg')
+        shot(desk, f'8-proposer-site-{t}')
+        # Dans 6 minutes : déjà dans la fenêtre pour rejoindre (10 min avant)
+        day, hm = desk.evaluate("() => { const d = new Date(Date.now() + 6 * 60000); return [localISO(d.getTime()), `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`]; }")
+        desk.fill('#vs-day', day)
+        desk.fill('#vs-time', hm)
+        desk.select_option('#vs-dur', '15')
+        desk.click('dialog.vs-dlg button[type="submit"]')
+        ok = relay.wait(lambda: desk.locator('dialog.vs-dlg').count() == 0 and desk.locator('.vs-plan').count() == 1, 8)
+        check(ok, f'{t} site : visio proposée, listée sous l\'en-tête' + ('' if ok else f" ({desk.evaluate('() => [document.querySelector(`#vs-err`)?.textContent, document.querySelectorAll(`dialog.vs-dlg`).length, JSON.stringify(visio.calls), location.hash, __sb.calls.filter(c => c[1] && c[1].startsWith(`visio_p`)).map(c => c.join(` `))]')!r}, {day} {hm})"))
+        if not ok:
+            raise SystemExit(1)
+        check('En attente de réponse' in desk.locator('.vs-plan').inner_text(), f'{t} site : « En attente de réponse »')
+        check(relay.wait(lambda: app.locator('[data-action="visio-accept"]').count() == 1, 10), f'{t} app : proposition reçue, « Accepter »')
+        app.locator('.visio-slot').first.scroll_into_view_if_needed()
+        shot(app, f'9-proposition-app-{t}')
+        app.click('[data-action="visio-accept"]')
+        check(relay.wait(lambda: app.locator('[data-action="visio-join"]').count() == 1, 8), f'{t} app : acceptée, « Rejoindre la visio »')
+        rem = app.evaluate('window.__rem.at(-1) || []')
+        check(len(rem) == 1 and rem[0]['title'] == 'Visio avec max.coach maintenant', f'{t} rappel local à l\'heure (10 min avant : déjà passé) {[r["title"] for r in rem]}')
+        check(relay.wait(lambda: desk.locator('.vs-plan [data-vs="join"]').count() == 1, 8), f'{t} site : « Rejoindre » une fois acceptée')
+        shot(desk, f'10-visio-confirmee-site-{t}')
+        app.click('[data-action="visio-join"]')
+        desk.click('.vs-plan [data-vs="join"]')
+        check(relay.wait(lambda: phase(app) == 'live' and phase(desk) == 'live' and remote_playing(app) and remote_playing(desk), 25), f'{t} visio planifiée : les deux se retrouvent, image des deux côtés')
+        app.click('.vcall [data-v="end"]')
+        check(relay.wait(lambda: app.locator('.vcall').count() == 0, 8), f'{t} Léa raccroche : écran refermé')
+        # Une visio planifiée raccrochée se rejoint de nouveau pendant son créneau
+        check(relay.wait(lambda: app.locator('[data-action="visio-join"]').count() == 1, 8), f'{t} visio raccrochée : de nouveau « Rejoindre » pendant le créneau')
+        desk.click('.vcall [data-v="end"]') if desk.locator('.vcall [data-v="end"]').count() else None
+        relay.wait(lambda: desk.locator('.vcall').count() == 0, 8)
+
         # ── 4. Blocage : le serveur refuse l'appel ──
         app.evaluate("() => __sb.block(__sb.meId(), myCoach().user_id)")
         app.click('.visio-call-cell')

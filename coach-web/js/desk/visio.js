@@ -12,10 +12,77 @@ const deskVs = { live: null, ring: null, ringOff: null, ringUser: null, timer: n
 const deskVisioOn = () => !!desk.user && !deskHosted() && visio.available !== false && typeof RTCPeerConnection === 'function';
 const deskVisioName = uid => view.dash?.rows?.find(r => r.id === uid)?.name || 'ton élève';
 
-// Bouton de l'en-tête de la fiche (à côté d'« Écrire »)
+// Boutons de l'en-tête de la fiche (à côté d'« Écrire »)
 function deskVisioBtnHtml(r) {
   if (!deskVisioOn() || !r) return '';
-  return `<button type="button" class="btn" data-vs="call" data-id="${esc(r.id)}">${deskIcon('video', 'sm')}Appel vidéo</button>`;
+  return `<button type="button" class="btn" data-vs="call" data-id="${esc(r.id)}">${deskIcon('video', 'sm')}Appel vidéo</button>
+      <button type="button" class="btn" data-vs="propose" data-id="${esc(r.id)}">${deskIcon('calendar', 'sm')}Proposer une visio</button>`;
+}
+// Visios prévues avec cet élève, sous l'en-tête de la fiche (mêmes règles que l'app : visioScheduled, visioStateText)
+function deskVisioPlanHtml(r, now = Date.now()) {
+  if (!deskVisioOn() || !r) return '';
+  const list = visioScheduled(visio.calls, r.id, now).slice(0, 5);
+  if (!list.length) return '';
+  const rows = list.map(c => {
+    const join = ['accepted', 'live'].includes(c.state) && visioJoinWindow(c, now)
+      ? `<button type="button" class="btn fill" data-vs="join" data-id="${esc(c.id)}">${deskIcon('video', 'sm')}Rejoindre</button>` : '';
+    const cancel = ['proposed', 'accepted'].includes(c.state) ? `<button type="button" class="btn link" data-vs="cancel" data-id="${esc(c.id)}">Annuler</button>` : '';
+    return `<li><div class="row"><span class="grow"><span class="strong num">${esc(visioWhenText(c, now))}</span> <span class="t2">${esc(visioStateText(c, now))}</span></span>${join}${cancel}</div></li>`;
+  }).join('');
+  return `<section class="vs-plan" aria-labelledby="vs-plan-h"><h2 class="gh" id="vs-plan-h">Visios prévues</h2><ul class="group">${rows}</ul></section>`;
+}
+
+// Proposer un créneau : jour, heure, durée (dialogue modal, Échap annule) ; demain à la même heure ronde par défaut
+function deskVisioPropose(id) {
+  const name = deskVisioName(id);
+  const d = new Date(Date.now() + 86400_000);
+  d.setMinutes(0, 0, 0);
+  const dlg = document.createElement('dialog');
+  dlg.className = 'confirm vs-dlg';
+  dlg.setAttribute('aria-labelledby', 'vs-dlg-t');
+  dlg.innerHTML = `<h2 id="vs-dlg-t" class="dlg-t">Proposer une visio à ${esc(name)}</h2>
+    <form class="vs-form" method="dialog">
+      <label class="fld"><span>Jour</span><input type="date" id="vs-day" required value="${localISO(d.getTime())}" min="${localISO(Date.now())}"></label>
+      <label class="fld"><span>Heure</span><input type="time" id="vs-time" required value="${String(d.getHours()).padStart(2, '0')}:00"></label>
+      <label class="fld"><span>Durée</span><select id="vs-dur" class="vs-sel">${VISIO_DURATIONS.map(m => `<option value="${m}"${m === 30 ? ' selected' : ''}>${m} min</option>`).join('')}</select></label>
+      <p class="dlg-p" id="vs-err" role="alert"></p>
+      <p class="dlg-p muted">${esc(name)} reçoit la proposition dans l'app et l'accepte ou la refuse. Une fois acceptée, un rappel lui arrive 10 minutes avant.</p>
+      <div class="dlg-f"><button type="button" class="btn" data-cf="no">Annuler</button><button type="submit" class="btn fill">Proposer</button></div>
+    </form>`;
+  document.body.appendChild(dlg);
+  const err = dlg.querySelector('#vs-err');
+  dlg.addEventListener('click', e => { if (e.target.closest('[data-cf="no"]')) dlg.close(); });
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.querySelector('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const [y, mo, da] = dlg.querySelector('#vs-day').value.split('-').map(Number), [h, mi] = dlg.querySelector('#vs-time').value.split(':').map(Number);
+    const at = new Date(y, (mo || 1) - 1, da || 1, h || 0, mi || 0).getTime(), dur = Number(dlg.querySelector('#vs-dur').value);
+    const problem = visioSlotProblem(at, dur, visio.calls);
+    if (problem) { err.textContent = visioErrorText(problem === 'overlap' ? 'overlap' : 'invalid_slot'); return; }
+    const r = await visioPropose(id, at, dur, deskVisioOpts);
+    if (!r.ok) { if (r.kind === 'signed_out') return deskEndSession(); err.textContent = visioErrorText(r.kind); return; }
+    visioRingSend(deskClient(), id, { t: 'answered', call: r.call.id });
+    dlg.close();
+    deskToast(`Visio proposée à ${name}`);
+    deskRender();
+  });
+  dlg.showModal();
+  dlg.querySelector('#vs-day').focus();
+}
+async function deskVisioCancel(callId) {
+  const c = visio.calls.find(x => x.id === callId);
+  if (!c || !(await deskConfirm({ title: 'Annuler cette visio ?', text: `${visioWhenText(c)}. ${deskVisioName(c.with)} le verra dans l'app.`, ok: 'Annuler la visio', danger: true }))) return;
+  const r = await visioCancel(callId, deskVisioOpts);
+  if (!r.ok) { deskToast(visioErrorText(r.kind)); return; }
+  visioRingSend(deskClient(), c.with, { t: 'answered', call: callId });
+  deskRender();
+}
+async function deskVisioJoin(callId) {
+  if (deskVs.live) return;
+  const r = await visioJoin(callId, deskVisioOpts);
+  if (!r.ok || !r.call) { deskToast(visioErrorText(r.kind)); visioRefresh(deskVisioOpts); return; }
+  visioRingSend(deskClient(), r.call.with, { t: 'answered', call: callId });
+  deskVisioOpen(r.call, { instant: false });
 }
 
 async function deskVisioIce(callId) {
@@ -154,10 +221,17 @@ let deskVsAvail = null;
 onCoachChange(() => {
   if (desk.user) { deskVisioTimer(); deskVisioSync(); }
   deskVisioCheck();
-  if (visio.available !== deskVsAvail) { deskVsAvail = visio.available; if (desk.user) deskRender(); }
+  // Liste changée (une visio acceptée, refusée…) : la fiche ouverte est redessinée
+  const sig = visio.available + JSON.stringify(visio.calls.map(c => [c.id, c.state]));
+  if (sig !== deskVsAvail) { deskVsAvail = sig; if (desk.user && !deskVs.live) deskRender(); }
 });
 
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-vs="call"]');
-  if (el) deskVisioCall(el.dataset.id);
+  const el = e.target.closest('[data-vs]');
+  if (!el || el.closest('.vcall, .vring')) return;
+  const a = el.dataset.vs, id = el.dataset.id;
+  if (a === 'call') deskVisioCall(id);
+  else if (a === 'propose') deskVisioPropose(id);
+  else if (a === 'join') deskVisioJoin(id);
+  else if (a === 'cancel') deskVisioCancel(id);
 });

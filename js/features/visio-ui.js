@@ -30,7 +30,9 @@ function visioCellHtml(key) {
   return `
         <div class="group visio-group">
           <button class="cell cell--action visio-call-cell" data-action="visio-call" data-key="${esc(key)}">${icon('video', 20)}<span>Appel vidéo</span></button>
+          ${key === CHAT_COACH ? '' : `<button class="cell cell--action visio-propose-cell" data-action="visio-propose" data-key="${esc(key)}">${icon('calendar', 20)}<span>Proposer une visio</span></button>`}
         </div>
+        ${visioPlanHtml(key)}
         <div class="group-foot">Ça sonne chez ${name} si ${key === CHAT_COACH ? 'l\'app ou son site de coach est ouvert' : 'l\'app est ouverte'}. La vidéo va directement de ton appareil au sien, chiffrée de bout en bout, et n'est jamais enregistrée.</div>`;
 }
 

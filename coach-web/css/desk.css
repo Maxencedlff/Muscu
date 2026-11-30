@@ -773,3 +773,12 @@ dialog.phz.zoomed .phz-view { cursor: grab; }
 /* Écart entre la charge prescrite et la dernière fois (juges du 26/11), et la charge proposée en un toucher */
 .pg-gap { font-size: 13px; margin-top: 4px; }
 .pg-next { padding: 10px 0; min-height: 44px; font-size: 14px; text-align: left; }
+
+/* Visio (docs/VISIO.md) : visios prévues sous l'en-tête de la fiche, dialogue « Proposer une visio » */
+.vs-plan { margin: 0 0 16px; }
+.vs-plan .row .btn { min-height: 40px; }
+.vs-form { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.vs-form input[type="date"], .vs-form input[type="time"] { min-height: 50px; }
+.vs-sel { min-height: 50px; border-radius: 12px; border: 1px solid var(--sep); background: var(--cell); padding: 0 12px; font: inherit; font-size: 17px; color: var(--label); }
+.vs-sel:focus { outline: 3px solid var(--accent); outline-offset: 1px; }
+
