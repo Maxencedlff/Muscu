@@ -194,6 +194,14 @@ function summaryOrderHtml(sm, h) {
         </div>`;
 }
 
+// Personnage face et dos en tête du bilan, muscles de la séance en rouge (même composant que l'historique et l'image
+// partagée) : le moment le plus gratifiant n'est plus tout en texte (panel efficacité-design du 30/11). '' quand l'app ne
+// connaît aucun muscle de la séance. Décoratif pour VoiceOver : les muscles sont dits par la liste des exercices.
+function summaryBodyHtml(h) {
+  const levels = h ? sessionMuscleLevels(h) : {};
+  return Object.keys(levels).length ? bodyMapHtml(levels, { view: 'both', className: 'sum-hero__body' }) : '';
+}
+
 function renderSummary() {
   const sm = lastSummary;
   if (!sm) return renderDashboard();
@@ -211,11 +219,11 @@ function renderSummary() {
           <div class="sum-date">${esc(date)}</div>
           <p class="sum-line">${sm.recordCount ? medalSvg(18) : ''}<span>${esc(summaryLine(sm))}</span></p>
         </div>
-        <div class="sum-tiles">
+        <div class="sum-tiles sum-tiles--hero">
           <div class="sum-tile"><div class="sum-tile__label">Durée</div><div class="sum-tile__value num">${sumDurationHtml(sm.duration)}</div></div>
           ${sm.volume > 0 || !sm.reps
-            ? `<div class="sum-tile"><div class="sum-tile__label">Soulevé</div><div class="sum-tile__value num">${sumTileValueHtml(fmtVolume(sm.volume))}</div>${summaryDeltaHtml(sm.delta, sm.volume)}</div>`
-            : `<div class="sum-tile"><div class="sum-tile__label">Reps</div><div class="sum-tile__value num">${sm.reps}</div></div>`}
+            ? `<div class="sum-tile sum-tile--hero">${summaryBodyHtml(h)}<div class="sum-tile__label">Soulevé</div><div class="sum-tile__value num">${sumTileValueHtml(fmtVolume(sm.volume))}</div>${summaryDeltaHtml(sm.delta, sm.volume)}</div>`
+            : `<div class="sum-tile sum-tile--hero">${summaryBodyHtml(h)}<div class="sum-tile__label">Reps</div><div class="sum-tile__value num">${sm.reps}</div></div>`}
           <div class="sum-tile"><div class="sum-tile__label">Séries</div><div class="sum-tile__value num">${sm.sets}</div></div>
         </div>
         ${sm.needsBodyKg ? `<button class="sum-hint" data-action="set-body-weight">Ajoute ton poids pour compter les exercices au poids du corps ${icon('chevron.right', 14)}</button>` : ''}

@@ -6,20 +6,20 @@
    (mêmes valeurs que --bg, --label, --accent-text et --sep de coach-web/css/desk.css).
    Sous les feuilles (900) et les alertes (1000) de l'app, sous l'écran qui masque les photos (10000). */
 .coach-desk {
-  --cd-bg: #000000; --cd-label: #FFFFFF; --cd-accent: #FF8A33; --cd-sep: rgba(84,84,88,.6);
+  --cd-bg: #000000; --cd-label: #FFFFFF; --cd-accent: #FFFFFF; --cd-sep: rgba(84,84,88,.6);
   position: fixed; inset: 0; z-index: 800;
   display: flex; flex-direction: column;   /* colonne flexible : en grille, WebKit faisait déborder le cadre sous la barre d'accueil */
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   background: var(--cd-bg); color: var(--cd-label);
 }
 @media (prefers-color-scheme: light) {
-  .coach-desk { --cd-bg: #F2F2F7; --cd-label: #000000; --cd-accent: #A85400; --cd-sep: rgba(60,60,67,.2); }
+  .coach-desk { --cd-bg: #F2F2F7; --cd-label: #000000; --cd-accent: #000000; --cd-sep: rgba(60,60,67,.2); }
 }
 .coach-desk__bar { display: flex; align-items: center; min-height: 44px; padding: 0 8px; border-bottom: .5px solid var(--cd-sep); }
 .coach-desk__bar[hidden] { display: none; }
 .coach-desk__back {
   display: inline-flex; align-items: center; gap: 4px; min-height: 44px; min-width: 44px; padding: 0 8px;
-  background: none; border: 0; color: var(--cd-accent); font: inherit; font-size: 17px;
+  background: none; border: 0; color: var(--cd-accent); font: inherit; font-size: 17px; font-weight: 600;   /* lien en couleur du texte, demi-gras (l'orange : boutons pleins seulement) */
 }
 .coach-desk__frame { display: block; flex: 1 1 0; width: 100%; height: auto; min-height: 0; border: 0; background: var(--cd-bg); }
 /* L'app reste dessous, figée et cachée aux lecteurs d'écran (inert). Jamais overflow: hidden sur body (marges de

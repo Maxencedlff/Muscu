@@ -130,7 +130,7 @@ const AUTH_STEPS = {
         <h1 class="auth__title auth__title--welcome" id="authTitle" tabindex="-1">Un compte pour enregistrer</h1>
         <p class="auth__lead">Il faut un compte pour enregistrer des séances. L'abonnement et l'essai gratuit passent par lui.</p>
       </div>
-      <div class="auth-buttons">${signInButtonsHtml()}</div>
+      ${welcomeSignInHtml()}
       <p class="auth__again">Déjà un compte ? Utilise le même moyen qu'avant.</p>
       <p class="auth__foot">Les séances déjà faites restent sur ${thisPhone()}, consultables et exportables. <button class="link-inline" data-action="account-privacy">Confidentialité</button></p>
       <p class="auth__error" id="authError" role="alert"></p>` : `
@@ -140,7 +140,7 @@ const AUTH_STEPS = {
         <p class="auth__tagline">Le carnet de muscu qui te dit quoi soulever pour progresser.</p>
         <p class="auth__lead">Crée un compte pour retrouver tes séances sur un ${newPhone()}.</p>
       </div>
-      <div class="auth-buttons">${signInButtonsHtml()}</div>
+      ${welcomeSignInHtml()}
       <p class="auth__again">Déjà un compte ? Utilise le même moyen qu'avant.</p>
       <button class="auth__skip" data-action="auth-skip" aria-describedby="authSkipNote">Commencer sans compte</button>
       <p class="auth__foot" id="authSkipNote">Facultatif, sans publicité. Tu pourras créer un compte plus tard dans Réglages. <button class="link-inline" data-action="account-privacy">Confidentialité</button></p>

@@ -1,23 +1,26 @@
 /* ═══════════════════════════════════════════════
    Récaps (semaine, mois, année) : carte de l'accueil, écrans façon story
-   Direction « sobre » : deux aplats, l'orange MDLF (accent : chiffres de la période, résumé) et le noir (night :
-   profil, records, exercice, palier). Plus de citron vert ni de violet. L'aplat suit le bouton plein de l'app
-   (--tint-fill, css/theme-sobre.css) : orange brique #B8460F à texte blanc (5,4:1) dans les deux thèmes ; design « Bleu » :
-   #0A6CDB en sombre (5,0:1), #0066CC en clair (5,6:1). Jamais de texte noir sur l'orange. Blanc sur noir 21:1.
+   Direction « sobre » : deux aplats, le gris foncé (accent : chiffres de la période, résumé) et le noir (night :
+   profil, records, exercice, palier). Plus de citron vert ni de violet. 30/11 : plus d'orange en aplat (l'orange est
+   réservé aux boutons pleins, règle de Maxence du 27/11) : #1C1C1E à texte blanc (17:1) dans les deux thèmes, muscles
+   dans le rouge du noir ; design « Bleu » : #0A6CDB en sombre (5,0:1), #0066CC en clair (5,6:1). Blanc sur noir 21:1.
    Mêmes couleurs que l'image partagée (js/features/recap-canvas.js, RECAP_TONE_COLORS).
 ═══════════════════════════════════════════════ */
 
 :root {
-  --rc-accent: #B8460F; --rc-on-accent: #FFF; --rc-night: #000; --rc-on-night: #FFF; --rc-night-heat: #C94A3F;
+  --rc-accent: #1C1C1E; --rc-on-accent: #FFF; --rc-night: #000; --rc-on-night: #FFF; --rc-night-heat: #C94A3F;
 }
 body.design-bleu { --rc-accent: #0A6CDB; }
 body.light.design-bleu { --rc-accent: #0066CC; }
 .tone-accent { --rc-bg: var(--rc-accent); --rc-fg: var(--rc-on-accent); --rc-heat: #000; }   /* muscles en noir sur la silhouette claire, dans les deux thèmes */
 .tone-night  { --rc-bg: var(--rc-night);  --rc-fg: var(--rc-on-night);  --rc-heat: var(--rc-night-heat); }
+/* Aplat gris (design « Orange ») : muscles et pastilles comme sur le noir */
+body:not(.design-bleu) .tone-accent { --rc-heat: var(--rc-night-heat); }
+body:not(.design-bleu) .tone-accent .rp-pill i { color: #000; }
 /* Écran noir, même en thème clair : la silhouette garde le rouge des muscles du sombre (Progrès,
    theme-sobre-progres.css), sinon le palier le plus haut, le plus foncé en clair, serait le moins visible sur le noir.
    Paliers : ceux de Progrès en sombre (--body-tier-1 et 2, theme-sobre-progres.css), même ordre de couleurs */
-.tone-night {
+.tone-night, body:not(.design-bleu) .tone-accent {
   --body-skin: #2C2C2E; --body-zone: #48484A; --body-heat: #C94A3F; --body-heat-max: var(--body-tier-2); --body-heat-sec: #9E5A50;
   --body-tier-1: #FFB8AC; --body-tier-2: #FF453A; --body-tier-dot-1: #FAB4A8; --body-tier-dot-2: #F95C51;
 }

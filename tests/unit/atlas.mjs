@@ -285,13 +285,13 @@ export default function atlasTests({ test, app, run, sameJSON, assert, ROOT }) {
     const canvas = fs.readFileSync(path.join(ROOT, 'js', 'features', 'recap-canvas.js'), 'utf8');
     const body = JSON.parse(canvas.match(/const RECAP_BODY = (\{[^}]+\})/)[1].replace(/(\w+):/g, '"$1":').replace(/'/g, '"'));
     for (const n of ['body-tier-1', 'body-tier-2', 'body-tier-dot-1', 'body-tier-dot-2']) {
-      assert.equal(tok(recap, '.tone-night {', n), tok(prog, ':root {', n), `écran du récap : ${n} = Progrès`);
+      assert.equal(tok(recap, '.tone-night, body:not(.design-bleu) .tone-accent {', n), tok(prog, ':root {', n), `écran du récap : ${n} = Progrès`);
     }
     assert.equal(body.tier1, tok(prog, ':root {', 'body-tier-1'), 'image partagée : Sous l\'objectif = Progrès');
     assert.equal(body.tier2, tok(prog, ':root {', 'body-tier-2'), 'image partagée : Objectif atteint = Progrès');
     assert.equal(body.dot1, tok(prog, ':root {', 'body-tier-dot-1'));
     assert.equal(body.dot2, tok(prog, ':root {', 'body-tier-dot-2'));
-    assert.equal(tok(recap, '.tone-night {', 'body-heat-max'), 'var(--body-tier-2)', 'palier du haut : le rouge plein, jamais le rose pâle');
+    assert.equal(tok(recap, '.tone-night, body:not(.design-bleu) .tone-accent {', 'body-heat-max'), 'var(--body-tier-2)', 'palier du haut : le rouge plein, jamais le rose pâle');
   });
 
   test('fiche (variante E) : deux lignes classées, « + N autres » au-delà de 4 noms', () => {

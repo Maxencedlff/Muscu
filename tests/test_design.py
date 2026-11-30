@@ -106,8 +106,10 @@ def t_design(bench, eng, dev, theme):
         R.check(css_var(page, '--tint-fill') == want_fill, f'{t} bouton bleu ({css_var(page, "--tint-fill")})')
         d = page.evaluate("JSON.parse(localStorage.getItem('ppl_v2')).design")
         R.check(d and d.get('accent') == 'bleu' and d.get('at', 0) > 0, f'{t} enregistré, daté ({d})')
-        R.check(page.evaluate("getComputedStyle(document.querySelector('.design-opt[data-val=\"bleu\"] .design-opt__check')).backgroundColor") == want_fill,
-                f'{t} la coche prend déjà le bleu')
+        # Coche du choix dans la couleur du texte (30/11 : l'accent est réservé aux boutons pleins), dans les deux designs
+        want_check = 'rgb(0, 0, 0)' if light else 'rgb(255, 255, 255)'
+        R.check(page.evaluate("getComputedStyle(document.querySelector('.design-opt[data-val=\"bleu\"] .design-opt__check')).backgroundColor") == want_check,
+                f'{t} la coche dans la couleur du texte')
         shot(page, LOT, f'design-bleu-{t}')
         page.click('[data-action="back"]')
         settle(page)

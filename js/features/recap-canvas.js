@@ -6,23 +6,24 @@
 // Même mise en page que l'écran (js/features/recap.js) : aplat de la couleur de l'écran (css/recap.css),
 // chiffre géant, puis les blocs de l'écran (tuiles, avant → après, courbe, frise, personnage…), et la signature
 // « MDLF Training » au même endroit sur toutes les stories : c'est elle qui fait connaître l'app à chaque
-// partage. Direction « sobre » : deux aplats seulement, l'orange MDLF (accent) et le noir (night), aucun violet
-// ni citron vert ; l'aplat suit le bouton plein de l'app (css/recap.css, --rc-accent) : orange brique #B8460F à texte
-// blanc dans les deux thèmes, ou le bleu du design « Bleu » (js/data/design.js) ; jamais de texte noir sur l'orange.
+// partage. Direction « sobre » : deux aplats seulement, le gris foncé (accent) et le noir (night), aucun violet
+// ni citron vert ; plus d'orange en aplat depuis le 30/11 (réservé aux boutons pleins, css/recap.css, --rc-accent) :
+// #1C1C1E à texte blanc dans les deux thèmes, ou le bleu du design « Bleu » (js/data/design.js).
 // Le noir est le même partout. Zones d'Instagram (STORY.TOP, STORY.BOTTOM, share-canvas.js) laissées
 // vides ; rien sous 36 px (lisible en vignette). Jamais de poids du corps ni de mensuration dans l'image.
 const RECAP_TONE_COLORS = {
-  accent: { bg: '#B8460F', fg: '#FFFFFF', heat: '#000000', box: '#000000', boxText: '#FFFFFF' },
+  accent: { bg: '#1C1C1E', fg: '#FFFFFF', heat: '#C94A3F', box: '#000000', boxText: '#FFFFFF' },
   night:  { bg: '#000000', fg: '#FFFFFF', heat: '#C94A3F', box: '#1C1C1E', boxText: '#FFFFFF' },
 };
-const RECAP_TONE_LIGHT = { accent: { bg: '#B8460F', fg: '#FFFFFF', heat: '#000000', box: '#FFFFFF', boxText: '#000000' } };
-// Design « Bleu » : seul le fond de l'aplat change (mêmes valeurs que css/recap.css)
-const RECAP_ACCENT_BLEU = { dark: '#0A6CDB', light: '#0066CC' };
+// Design « Bleu » : l'aplat bleu, muscles en noir sur la silhouette claire (mêmes valeurs que css/recap.css)
+const RECAP_ACCENT_BLEU = {
+  dark:  { bg: '#0A6CDB', fg: '#FFFFFF', heat: '#000000', box: '#000000', boxText: '#FFFFFF' },
+  light: { bg: '#0066CC', fg: '#FFFFFF', heat: '#000000', box: '#FFFFFF', boxText: '#000000' },
+};
 // Couleurs d'un écran dans le thème de l'app (light : thème clair) et le design choisi ; ton inconnu : l'aplat d'accent
 function recapToneColors(tone, light, accent = 'orange') {
   const t = Object.hasOwn(RECAP_TONE_COLORS, tone) ? tone : 'accent';
-  const c = (light && RECAP_TONE_LIGHT[t]) || RECAP_TONE_COLORS[t];
-  return t === 'accent' && accent === 'bleu' ? { ...c, bg: RECAP_ACCENT_BLEU[light ? 'light' : 'dark'] } : c;
+  return t === 'accent' && accent === 'bleu' ? RECAP_ACCENT_BLEU[light ? 'light' : 'dark'] : RECAP_TONE_COLORS[t];
 }
 // Personnage du profil (écran noir) : les paliers de Progrès en sombre, mêmes couleurs que l'écran (css/recap.css,
 // .tone-night) : « Sous l'objectif » en rouge pâle, « Objectif atteint » en rouge plein (tests/unit/recap.mjs)

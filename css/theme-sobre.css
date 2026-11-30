@@ -137,6 +137,26 @@ html.type-xl .sum-tile + .sum-tile { border-left: 0; padding-top: 10px; border-t
 /* Tuiles empilées : même retrait pour les trois chiffres (panel vague 4 : « 52 min » à 4 px, les deux autres à 12 px) */
 html.type-xl .sum-tile { padding-left: 4px; padding-right: 4px; }
 .sum-section-title { padding: 24px 16px 7px; }
+/* Bilan, panel efficacité-design du 30/11 : le personnage aux muscles de la séance en rouge et le tonnage en très gros, en
+   tête (le moment le plus gratifiant était tout en texte). La tuile « Soulevé » (ou « Reps ») passe sur toute la largeur,
+   Durée et Séries dessous ; l'ordre du DOM reste Durée, Soulevé, Séries (VoiceOver lit comme avant) */
+.sum-tiles--hero, .sum-tiles--hero:has(.sum-tile:nth-child(3)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: 14px; }
+.sum-tiles--hero .sum-tile--hero { grid-column: 1 / -1; grid-row: 1; border-left: 0; padding: 0 4px 14px; border-bottom: .5px solid var(--sep); }
+.sum-tiles--hero .sum-tile:first-child { grid-row: 2; }
+.sum-tile--hero:has(.sum-hero__body) {
+  display: grid; grid-template-columns: minmax(0, 44%) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; column-gap: 16px; row-gap: 2px;
+}
+.sum-tile--hero .sum-hero__body { grid-column: 1; grid-row: 1 / -1; width: 100%; max-width: 210px; justify-self: center; align-self: center; }
+.sum-tile--hero .sum-tile__value { grid-column: 2; grid-row: 2; }
+.sum-tile--hero .sum-tile__label { grid-column: 2; grid-row: 3; font-size: var(--fs-subhead); line-height: 1.3; }
+.sum-tile--hero .sum-tile__delta { grid-column: 2; grid-row: 4; align-self: start; margin-top: 4px; }
+html:not(.type-xl) .sum-tile--hero .sum-tile__value { font-size: clamp(2.1rem, 10.5vw, 3rem); line-height: 1.05; font-weight: 800; letter-spacing: -.02em; }
+html.type-xl .sum-tiles--hero .sum-tile--hero { grid-row: 1; border-top: 0; padding-top: 0; }
+html.type-xl .sum-tile--hero:has(.sum-hero__body) { grid-template-columns: 1fr; grid-template-rows: auto; }
+html.type-xl .sum-tile--hero .sum-hero__body, html.type-xl .sum-tile--hero .sum-tile__value,
+html.type-xl .sum-tile--hero .sum-tile__label, html.type-xl .sum-tile--hero .sum-tile__delta { grid-column: 1; grid-row: auto; }
+html.type-xl .sum-tile--hero .sum-hero__body { max-width: 240px; margin-bottom: 8px; }
+html.type-xl .sum-tiles--hero .sum-tile:first-child { grid-row: auto; }
 
 /* ── Progrès ── */
 html:not(.type-xl) .stat-pair__val { font-size: 1.882rem; line-height: 2.2rem; }
@@ -227,3 +247,23 @@ html:not(.type-xl) .team-week__tile { white-space: nowrap; }
 .bump-chip, .rs__done:not(.rs__done--primary) { color: var(--tint-on-fill); }
 /* Coche d'une série en correction : la même verte que « validée » (26/11), comme .set-check--done */
 .set-check--edit { background: var(--green); }
+
+/* ── Orange réservé aux boutons pleins à texte blanc (règle de Maxence du 27/11, panel efficacité-design du 30/11) ──
+   Ce qui le portait encore sans être un bouton passe en neutre, dans les deux thèmes :
+   - avertissements (« à surveiller », sel dépassé, douleur notée, note d'un ami) : couleur du texte, en demi-gras ;
+   - texte des records : couleur du texte, l'or reste à la médaille (« or = record, icône seulement », en tête de fichier ;
+     en clair, l'or foncé #A05A00 des « 4 records » se lisait comme un second orange) ;
+   - teinte « orange » des pastilles et icônes (repères, guide, barre du sel) : gris système ;
+   - coches et cases cochées : couleur du texte, coche en négatif (comme les cases de Rappels) ;
+   - étiquettes : gris de remplissage ; non-lus : rouge des notifications (--sb-badge) ;
+   - mes bulles de messages : couleur du texte, texte en négatif (les bulles reçues restent grises). */
+:root, body, body.light { --orange-text: var(--label); --gold-text: var(--label); --orange: #8E8E93; }
+.txt-warn, .pl__warn, .strava-warn, .comment__note, .progress-sig--warn, .team-week__tile--warn .team-week__val,
+.review-notes--pain .review-notes__head, .diet-salt--over .diet-salt__note { font-weight: 600; }
+.coach-tag { background: var(--fill); color: var(--label); }
+.chat-count { background: var(--sb-badge); color: #FFFFFF; }
+.chat-msg--mine .chat-msg__bubble { background: var(--label); color: var(--bg); }
+.cphs__item--on .cphs__check, .coach-pick--on .coach-pick__box, .ckc__check--on .ckc__box,
+.mgc--pick[aria-checked="true"] .mgc__check, .app-icon__check, .design-opt__check { background: var(--label); border-color: var(--label); color: var(--bg); }
+.sound-diag__mark--info { background: var(--label2); color: var(--bg); }
+.pv-entry__glyph { background: #8E8E93; color: #FFFFFF; }

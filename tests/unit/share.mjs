@@ -273,6 +273,9 @@ export default function shareTests({ test, app, run, reset, sameJSON, nativeCont
     assert.equal(out.rows, 4, 'les 4 exercices');
     assert.ok(!out.more, 'aucun « + N autres »');
     assert.ok(out.map, 'silhouette gardée (en-tête plus compact)');
+    // Gros chiffre du personnage : le tonnage, la durée et les séries en petit dessous
+    sameJSON(app.storyHeroStats({ ...st, volume: '3 412 kg' }).big, ['Soulevé', '3 412 kg']);
+    sameJSON(app.storyHeroStats({ ...st, volume: null }).big[0], 'Durée');
     const total = out.blocks.reduce((a, [, h, gap]) => a + h + gap, 0);
     const Z = run('STORY');
     assert.ok(total <= Z.H - Z.TOP - Z.BOTTOM, `tient dans la zone sûre (${total})`);
@@ -354,9 +357,17 @@ export default function shareTests({ test, app, run, reset, sameJSON, nativeCont
           const next = out.blocks[i + 1];
           if (next) assert.ok(out.at[b] + h <= out.at[next[0]], `${tag} : ${b} ne chevauche pas ${next[0]}`);
         });
-        if (name !== 'séance énorme') {
+        // Personnage jamais retiré (panel efficacité-design du 30/11) : une très grosse séance perd alors ses derniers exercices
+        // hors superset dans « + N autres » plutôt que la silhouette
+        if (map) assert.ok(out.map && out.heroH >= 320, `${tag} : personnage gardé (${out.heroH})`);
+        if (name !== 'séance énorme' && !(map && name === 'grosse séance, circuit')) {
           assert.equal(out.list.length, highlights.length, `${tag} : tous les exercices`);
           assert.equal(out.more, false);
+        } else {
+          const hidden = highlights.filter(r => !out.list.includes(r));
+          // Les exercices hors superset partent d'abord ; un bloc ne part qu'une fois tous ceux-là partis (et en entier, plus bas)
+          const soloLeft = out.list.some(r => r.group == null);
+          assert.ok((hidden.every(r => r.group == null) || !soloLeft) && out.more === hidden.length > 0, `${tag} : hors superset d'abord dans « + N autres »`);
         }
         if (highlights.some(r => r.group != null)) {
           const g = app.groupMetrics(out.rowH, out.air);

@@ -64,9 +64,10 @@ export default function ({ test, run, reset, assert, sameJSON, ROOT }) {
     assert.equal(run('designAccent(data)'), 'bleu', 'choix plus ancien du compte ignoré');
   });
 
-  test('design : image du récap, aplat d\'accent à texte blanc (orange brique ou bleu), jamais de noir sur l\'orange', () => {
-    sameJSON(run('recapToneColors("accent", false)'), { bg: '#B8460F', fg: '#FFFFFF', heat: '#000000', box: '#000000', boxText: '#FFFFFF' });
-    assert.equal(run('recapToneColors("accent", true).bg'), '#B8460F');
+  test('design : image du récap, aplat d\'accent à texte blanc (gris foncé ou bleu), plus d\'orange en aplat', () => {
+    // 30/11 : l'orange est réservé aux boutons pleins, l'aplat du récap passe en gris foncé (muscles en rouge, comme le noir)
+    sameJSON(run('recapToneColors("accent", false)'), { bg: '#1C1C1E', fg: '#FFFFFF', heat: '#C94A3F', box: '#000000', boxText: '#FFFFFF' });
+    assert.equal(run('recapToneColors("accent", true).bg'), '#1C1C1E');
     assert.equal(run('recapToneColors("accent", false, "bleu").bg'), '#0A6CDB');
     assert.equal(run('recapToneColors("accent", true, "bleu").bg'), '#0066CC');
     assert.equal(run('recapToneColors("night", false, "bleu").bg'), '#000000', 'le noir reste noir');
@@ -98,7 +99,7 @@ export default function ({ test, run, reset, assert, sameJSON, ROOT }) {
     // Plus jamais de texte noir sur un aplat d'accent, ni l'orange vif en aplat
     assert.ok(!/--on-tint:\s*#000/i.test(s) && !/--tint-fill:\s*#FF7A1A/i.test(s));
     const r = css('recap.css');
-    assert.ok(!/--rc-on-accent:\s*#000/i.test(r) && /--rc-accent:\s*#(B8460F|CA4D10)/.test(r));
+    assert.ok(!/--rc-on-accent:\s*#000/i.test(r) && /--rc-accent:\s*#1C1C1E/.test(r), 'aplat du récap en gris foncé, plus en orange (30/11)');
     // Jetons tirés de --tint redéclarés sur body : ils suivent le design « Bleu » posé sur body
     assert.match(s, /:root, body \{ --sb-ring: var\(--tint\);[^}]*--tab-on: var\(--label\); \}/);
   });

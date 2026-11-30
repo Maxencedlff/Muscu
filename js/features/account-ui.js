@@ -35,6 +35,24 @@ function signInButtonsHtml() {
   return PT.signInProviders.map(p => SIGN_IN_BUTTONS[p]()).join('');
 }
 
+// Bienvenue (premier lancement, invitation du verrou) : un seul bouton principal, le premier moyen du système (Apple sur
+// iPhone, Google sur Android), puis les autres en petit, côte à côte, sous « Ou continuer avec » (panel efficacité-design
+// du 30/11 : trois gros boutons empilés faisaient un « mur de comptes »). Charte Apple : « Continuer avec Apple » jamais
+// plus petit qu'un autre moyen. Le nom lu par VoiceOver reprend la phrase entière (WCAG 2.5.3 : il contient le texte vu)
+const SIGN_IN_ALT = {
+  apple: () => `<button class="auth-btn auth-btn--alt auth-btn--apple" data-action="auth-provider" data-provider="apple" aria-label="Continuer avec Apple">${APPLE_LOGO}<span>Apple</span></button>`,
+  google: () => `<button class="auth-btn auth-btn--alt auth-btn--google" data-action="auth-provider" data-provider="google" aria-label="Continuer avec Google">${GOOGLE_LOGO}<span>Google</span></button>`,
+  email: () => `<button class="auth-btn auth-btn--alt auth-btn--mail" data-action="auth-email" aria-label="Continuer avec un e‑mail">${MAIL_ICON}<span>E‑mail</span></button>`,
+};
+function welcomeSignInHtml() {
+  const [main, ...alt] = PT.signInProviders.filter(p => p !== 'google' || account.google);
+  if (!main) return '';
+  const others = alt.length ? `
+      <p class="auth-alt__title" id="authAltTitle">Ou continuer avec</p>
+      <div class="auth-alt" role="group" aria-labelledby="authAltTitle">${alt.map(p => SIGN_IN_ALT[p]()).join('')}</div>` : '';
+  return `<div class="auth-buttons">${SIGN_IN_BUTTONS[main]()}</div>${others}`;
+}
+
 // Pastille d'avatar : l'emoji choisi, sinon l'initiale du pseudo sur un disque gris (comme Contacts),
 // sinon (déconnecté ou sans pseudo) une silhouette dans un cercle, comme Réglages d'iOS (l'haltère est l'onglet Entraînement).
 // uid (compte montré, le mien par défaut) : sa photo de profil, si je peux la voir, est posée PAR-DESSUS

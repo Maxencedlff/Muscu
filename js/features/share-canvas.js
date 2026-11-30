@@ -44,7 +44,9 @@ const STORY = {
   NAME_MIN: 30,      // avec des supersets : nom jamais plus petit (tronqué au-delà)
   DETAIL_MIN: 22,    // détail des séries d'un superset (« 30 kg × 10 · 10 · 9 »)
   TILES: 214,        // tuiles côte à côte (sans silhouette)
-  TILES_MAP: 356,    // chiffres en colonne + silhouette
+  // Personnage et gros chiffre (drawHero, panel efficacité-design du 30/11 : la story était tout en texte) : hauteur
+  // du bloc, réduite d'abord quand la séance manque de place ; le personnage n'est jamais retiré
+  HERO: 470, HERO_MID: 390, HERO_MIN: 320,
   CHIP: 76,          // pastille des records
   SIGNATURE: 84,     // icône de la signature
 };
@@ -229,23 +231,44 @@ function drawTilesRow(ctx, p, st, y, h = STORY.TILES, left = STORY.SIDE, width =
   });
 }
 
-// Chiffres en tableau à gauche (libellé, valeur ferrée à droite), silhouette des muscles à droite
-function drawTilesWithMap(ctx, p, st, y, image) {
-  const { SIDE, W, TILES_MAP: h } = STORY, colW = 440, padX = 44, step = 92;
-  drawCard(ctx, p, SIDE, y, W - 2 * SIDE, h);
-  const left = SIDE + padX, right = SIDE + colW;
-  // Valeur en gras à gauche, libellé gris à sa droite (« 52 min  Durée ») : la valeur d'abord
-  storyTiles(st).forEach(([label, value], i) => {
-    const base = y + 40 + i * step + 64;
-    if (i) drawRule(ctx, p, left, y + 40 + i * step, right - left, 2);
-    fitSize(ctx, value, colW - padX - 150, 60, 40, s => storyFont(700, s, true, p));
+// Gros chiffre du personnage : le tonnage (« Soulevé »), sinon la durée ; les deux autres chiffres en petit dessous
+function storyHeroStats(st) {
+  const tiles = storyTiles(st), big = st.volume ? tiles[1] : tiles[0];
+  return { big, rest: tiles.filter(t => t !== big) };
+}
+
+// Bloc du personnage : à gauche le gros chiffre (jusqu'à 150 px) et son libellé, puis les deux autres chiffres en
+// ligne sous un filet ; à droite le personnage face et dos, muscles de la séance en rouge. h : STORY.HERO à HERO_MIN
+function drawHero(ctx, p, st, y, h, image) {
+  const { SIDE, W, HERO } = STORY, k = h / HERO, padX = 44, cardW = W - 2 * SIDE;
+  const colW = Math.round(cardW * .5), left = SIDE + padX, maxW = colW - padX;
+  drawCard(ctx, p, SIDE, y, cardW, h);
+  const { big, rest } = storyHeroStats(st);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  const size = fitSize(ctx, big[1], maxW, Math.round(150 * k), 64, z => storyFont(800, z, true, p));
+  const top = y + Math.round(34 * k);
+  ctx.fillStyle = rgbaCss(p.label); setTracking(ctx, -size * .02);
+  ctx.fillText(big[1], left - 4, top + size * .8);
+  setTracking(ctx, 0);
+  const capSize = Math.max(30, Math.round(38 * k)), capBase = top + size * .8 + Math.round(capSize * 1.35);
+  ctx.fillStyle = rgbaCss(p.label2); ctx.font = storyFont(600, capSize, false, p);
+  ctx.fillText(big[0], left, capBase);
+  // Les deux autres chiffres : valeur en gras, libellé gris à sa droite (« 52 min  Durée »), un par ligne
+  let ry = capBase + Math.round(30 * k);
+  const step = (y + h - Math.round(22 * k) - ry) / Math.max(1, rest.length);
+  rest.forEach(([label, value]) => {
+    drawRule(ctx, p, left, ry, maxW, 2);
+    const vs = fitSize(ctx, value, maxW - 150, Math.min(56, Math.round(step * .5)), 32, z => storyFont(700, z, true, p));
+    const base = ry + step / 2 + vs * .36;
     ctx.fillStyle = rgbaCss(p.label);
     ctx.fillText(value, left - 2, base);
     const vw = ctx.measureText(value).width;
-    ctx.fillStyle = rgbaCss(p.label2); ctx.font = storyFont(500, 30, false, p);
-    ctx.fillText(label, left + vw + 18, base);
+    ctx.fillStyle = rgbaCss(p.label2); ctx.font = storyFont(500, Math.max(28, Math.round(vs * .58)), false, p);
+    ctx.fillText(label, left + vw + 16, base);
+    ry += step;
   });
-  drawMuscleMap(ctx, right + 24, y + 28, W - SIDE - right - 24 - 28, h - 56, image);
+  const fx = SIDE + colW + 12;
+  drawMuscleMap(ctx, fx, y + Math.round(24 * k), SIDE + cardW - 28 - fx, h - Math.round(48 * k), image);
 }
 
 // Mesures d'un bloc de superset selon la hauteur de ligne : pleine (ROW) ou compacte.
@@ -433,7 +456,7 @@ function drawSignature(ctx, p, icon, y) {
 
 // Hauteurs de chaque bloc et place des exercices, puis bloc entier centré dans la zone sûre.
 // Tous les exercices doivent figurer : lignes complètes si elles tiennent, sinon lignes compactes,
-// sinon la silhouette laisse sa place aux chiffres en ligne, sinon lignes resserrées (ROW_MIN) ;
+// sinon le bloc du personnage rapetisse (il n'est jamais retiré), sinon lignes resserrées (ROW_MIN) ;
 // seulement au-delà, les derniers passent dans « + N autres exercices ».
 function storyLayout(ctx, p, st, hasMap) {
   const units = shareUnits(st.highlights);
@@ -442,27 +465,28 @@ function storyLayout(ctx, p, st, hasMap) {
   const { W, H, TOP, BOTTOM, SIDE, ROW, ROW_COMPACT, ROW_MIN } = STORY;
   const titleSize = fitSize(ctx, st.title, W - 2 * SIDE, 150, 96, s => storyFont(800, s, false, p));
   const n = st.highlights.length;
-  const plan = map => {
+  const plan = (map, heroH = STORY.HERO) => {
     const blocks = [
       ['header', 52 + titleSize * 1.1, 36],
       st.records ? ['chip', STORY.CHIP, 28] : null,
-      ['tiles', map ? STORY.TILES_MAP : STORY.TILES, 32],
+      ['tiles', map ? heroH : STORY.TILES, 32],
       ['highlights', 0, 48],
       ['signature', STORY.SIGNATURE, 0],
     ].filter(Boolean);
     const room = H - TOP - BOTTOM - blocks.reduce((a, [, h, gap]) => a + h + gap, 0) - STORY.CARD_HEAD - STORY.CARD_FOOT;
-    return { blocks, room, map };
+    return { blocks, room, map, heroH: map ? heroH : 0 };
   };
-  // Premier essai qui montre tout, dans l'ordre de préférence
-  const tries = [[hasMap, ROW], [hasMap, ROW_COMPACT], [false, ROW_COMPACT]];
+  // Premier essai qui montre tout, dans l'ordre de préférence. Le personnage reste toujours (panel du 30/11) : son bloc
+  // rapetisse, puis les lignes se resserrent, puis les derniers exercices passent dans « + N autres »
+  const { HERO, HERO_MID, HERO_MIN } = STORY;
+  const tries = hasMap ? [[HERO, ROW], [HERO, ROW_COMPACT], [HERO_MID, ROW_COMPACT], [HERO_MIN, ROW_COMPACT]] : [[0, ROW], [0, ROW_COMPACT]];
   let chosen = null;
-  for (const [map, rowH] of tries) {
-    if (map !== hasMap && map) continue;
-    const pl = plan(map);
+  for (const [heroH, rowH] of tries) {
+    const pl = plan(hasMap, heroH);
     if (n * rowH <= pl.room) { chosen = { ...pl, rowH, rows: n }; break; }
   }
   if (!chosen) {
-    const pl = plan(false);
+    const pl = plan(hasMap, HERO_MIN);
     const rowH = Math.max(ROW_MIN, Math.min(ROW_COMPACT, Math.floor(pl.room / Math.max(1, n))));
     chosen = { ...pl, rowH, rows: Math.max(0, Math.min(n, Math.floor(pl.room / rowH))) };
   }
@@ -479,12 +503,12 @@ function storyLayout(ctx, p, st, hasMap) {
   let y = TOP + Math.max(0, (H - TOP - BOTTOM - total) / 2);
   const at = {};
   blocks.forEach(([name, h, gap]) => { at[name] = y; y += h + gap; });
-  return { at, titleSize, rows, more, rowH, map: chosen.map, list: st.highlights.slice(0, rows), blocks };
+  return { at, titleSize, rows, more, rowH, map: chosen.map, heroH: chosen.heroH, list: st.highlights.slice(0, rows), blocks };
 }
 
 // Séance avec supersets : tous les exercices et tout le détail de chaque bloc, entre TOP (barre de
 // profil d'Instagram) et BOTTOM (zone de réponse), signature comprise. On part de la mise en page aérée
-// et on ne récupère de la place que s'il le faut, dans cet ordre : silhouette retirée, en-tête plus
+// et on ne récupère de la place que s'il le faut, dans cet ordre : bloc du personnage réduit (jamais retiré), en-tête plus
 // compact (titre, pastille des records, tuiles), espacements réduits, puis texte réduit jusqu'aux
 // minimums lisibles (lignes de ROW_MIN_SS, nom de NAME_MIN, détail de DETAIL_MIN). En dernier recours
 // seulement (séance énorme), les derniers exercices hors superset passent dans « + N autres » ;
@@ -493,28 +517,29 @@ const STORY_SS_AIRY  = { titleMax: 150, headerGap: 36, chipH: 76, chipGap: 28, t
 const STORY_SS_TIGHT = { titleMax: 116, headerGap: 24, chipH: 60, chipGap: 18, tilesH: 168, tilesGap: 22, cardGap: 32 };
 const STORY_SS_ULTRA = { titleMax: 96, headerGap: 16, chipH: 52, chipGap: 12, tilesH: 140, tilesGap: 16, cardGap: 24 };
 
-// Mises en page essayées dans l'ordre, de la plus aérée à la plus serrée : silhouette, lignes complètes
-// puis compactes ; en-tête compact ; espacements réduits ; texte réduit (rowH : nom à 60 %)
+// Mises en page essayées dans l'ordre, de la plus aérée à la plus serrée : lignes complètes puis compactes ; en-tête
+// compact ; espacements réduits ; texte réduit (rowH : nom à 60 %). Avec le personnage (hasMap), il n'est jamais retiré
+// (panel du 30/11) : son bloc passe de HERO à HERO_MIN là où l'ancienne mise en page le retirait
 function storySsPresets(hasMap) {
-  const { ROW, ROW_COMPACT, ROW_MIN_SS } = STORY;
-  const airy = STORY_SS_AIRY, ultra = { ...airy, ...STORY_SS_ULTRA, map: false };
-  const tightMap = { ...airy, ...STORY_SS_TIGHT, map: hasMap };
+  const { ROW, ROW_COMPACT, ROW_MIN_SS, HERO, HERO_MID, HERO_MIN } = STORY;
+  const hero = h => ({ map: hasMap, heroH: hasMap ? h : 0 });
+  const airy = STORY_SS_AIRY, ultra = { ...airy, ...STORY_SS_ULTRA, ...hero(HERO_MIN) };
+  const tightMap = { ...airy, ...STORY_SS_TIGHT, ...hero(HERO_MID) };
   const out = [
-    { ...airy, map: hasMap, rowH: ROW },
-    { ...airy, map: hasMap, rowH: ROW_COMPACT },
-    // La silhouette reste tant qu'un en-tête plus compact suffit à la garder
+    { ...airy, ...hero(HERO), rowH: ROW },
+    { ...airy, ...hero(HERO), rowH: ROW_COMPACT },
     { ...tightMap, rowH: ROW },
     { ...tightMap, rowH: ROW, air: 0.5 },
     { ...tightMap, rowH: ROW_COMPACT, air: 0.5 },
-    { ...airy, map: false, rowH: ROW },
-    { ...airy, map: false, rowH: ROW_COMPACT },
-    { ...airy, ...STORY_SS_TIGHT, map: false, rowH: ROW_COMPACT },
+    { ...airy, ...hero(HERO_MIN), rowH: ROW },
+    { ...airy, ...hero(HERO_MIN), rowH: ROW_COMPACT },
+    { ...airy, ...STORY_SS_TIGHT, ...hero(HERO_MIN), rowH: ROW_COMPACT },
     { ...ultra, rowH: ROW_COMPACT },
     { ...ultra, rowH: ROW_COMPACT, air: 0.5 },
     { ...ultra, rowH: ROW_COMPACT, air: 0 },
   ];
   for (let rowH = ROW_COMPACT - 2; rowH >= ROW_MIN_SS; rowH -= 2) out.push({ ...ultra, rowH, air: 0 });
-  return out.filter(pr => !pr.map || hasMap);
+  return out;
 }
 
 function storyLayoutGrouped(ctx, p, st, hasMap, units) {
@@ -525,7 +550,7 @@ function storyLayoutGrouped(ctx, p, st, hasMap, units) {
     const blocks = [
       ['header', 52 + titleSize * 1.1, pr.headerGap],
       st.records ? ['chip', pr.chipH, pr.chipGap] : null,
-      ['tiles', pr.map ? STORY.TILES_MAP : pr.tilesH, pr.tilesGap],
+      ['tiles', pr.map ? pr.heroH : pr.tilesH, pr.tilesGap],
       ['highlights', card, card ? pr.cardGap : 0],
       ['signature', STORY.SIGNATURE, 0],
     ].filter(Boolean);
@@ -553,7 +578,7 @@ function storyLayoutGrouped(ctx, p, st, hasMap, units) {
   const at = {};
   blocks.forEach(([name, h, gap]) => { at[name] = y; y += h + gap; });
   return { at, titleSize, rows: list.length, more, rowH: pr.rowH, map: pr.map, list, air: pr.air,
-           chipH: pr.chipH, tilesH: pr.tilesH, blocks };
+           chipH: pr.chipH, tilesH: pr.tilesH, heroH: pr.map ? pr.heroH : 0, blocks };
 }
 
 // ── Image complète ──────────────────────────────────────────
@@ -563,13 +588,13 @@ function storyLayoutGrouped(ctx, p, st, hasMap, units) {
 function drawStory(canvas, st, palette, assets = {}) {
   canvas.width = STORY.W; canvas.height = STORY.H;
   const ctx = canvas.getContext('2d'), p = palette;
-  const { at, titleSize, rows, more, rowH, map, list, air = 1, chipH, tilesH } = storyLayout(ctx, p, st, !!assets.muscle?.width);
+  const { at, titleSize, rows, more, rowH, map, heroH, list, air = 1, chipH, tilesH } = storyLayout(ctx, p, st, !!assets.muscle?.width);
   // Exercices montrés (avec des supersets, pas forcément les premiers) ; les autres vont dans « + N autres »
   const shown = { ...st, highlights: list, others: st.others + st.highlights.length - list.length };
   drawBackground(ctx, p);
   drawHeader(ctx, p, st, at.header, titleSize);
   if (st.records) drawRecordsChip(ctx, p, st, at.chip, chipH);
-  if (map) drawTilesWithMap(ctx, p, st, at.tiles, assets.muscle);
+  if (map) drawHero(ctx, p, st, at.tiles, heroH, assets.muscle);
   else drawTilesRow(ctx, p, st, at.tiles, tilesH);
   if (rows) drawHighlights(ctx, p, shown, at.highlights, rows, more, rowH, air);
   drawSignature(ctx, p, assets.icon, at.signature);
