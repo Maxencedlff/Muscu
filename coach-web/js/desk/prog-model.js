@@ -155,6 +155,32 @@ function deskPgToggleSet(where, n, sets) {
   return next.length ? next : cur;
 }
 
+// « + Nouveau programme pour <élève> » (fiche, panel efficacité-design du 30/11 : le coach ne pouvait envoyer qu'un de
+// ses programmes, à créer d'abord dans l'app) : programme vide, une séance « Séance A », nommé pour l'élève. Il ne vit que
+// dans l'éditeur jusqu'à l'envoi (rien n'est écrit sur le compte du coach) ; son identifiant (w_…) suit COACH_PROG_ID_RE
+const DESK_PG_SESS_MAX = 7;   // séances d'un programme créé ici (une par jour de la semaine)
+const DESK_PG_SESS_KEYS = 'ABCDEFG';
+function deskPgBlank(studentName, now = Date.now(), rand = Math.random()) {
+  const name = `Programme de ${String(studentName || '').trim() || 'mon élève'}`.slice(0, 40).trim();
+  const id = `w_${now.toString(36)}${Math.floor(rand * 36 ** 4).toString(36).padStart(4, '0')}`;
+  return { id, data: { name, sessions: [deskPgNewSession(0)] } };
+}
+function deskPgNewSession(i) {
+  const k = DESK_PG_SESS_KEYS[i] || String(i + 1);
+  return { key: `s${k}`, label: `Séance ${k}`, color: '#8E8E93', exercises: [] };
+}
+// Séance ajoutée au programme créé ici : la lettre suivante libre ; null au-delà de DESK_PG_SESS_MAX
+function deskPgAddSession(draft) {
+  if (!draft || draft.sessions.length >= DESK_PG_SESS_MAX) return null;
+  const used = new Set(draft.sessions.map(s => s.key));
+  const i = [...DESK_PG_SESS_KEYS].findIndex((_, j) => !used.has(deskPgNewSession(j).key));
+  const s = deskPgNewSession(i < 0 ? draft.sessions.length : i);
+  draft.sessions.push(s);
+  return s;
+}
+// Envoi d'un programme créé ici : chaque séance a au moins un exercice (une séance vide arriverait vide chez l'élève)
+function deskPgEmptySession(draft) { return draft?.sessions.find(s => !s.exercises.length) || null; }
+
 // Nouvel exercice : valeurs de l'app (3 séries, 8 à 12 reps, repos de l'élève)
 function deskPgNewExercise(name) {
   const n = String(name || '').trim().slice(0, 80);

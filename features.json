@@ -342,6 +342,10 @@
    "screens": [
     "plan-aliases"
    ]
+  },
+  {
+   "id": "coach.nouveau-programme-eleve",
+   "desc": "Appli web du coach (site et mode coach grand écran de l'app) : « + Nouveau programme pour <élève> » depuis la fiche, programme vide, séances ajoutées, envoyé à l'élève sans rien écrire sur le compte du coach"
   }
  ]
 }

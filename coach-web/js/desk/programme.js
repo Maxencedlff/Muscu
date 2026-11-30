@@ -12,14 +12,14 @@
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
-const pg = { id: null, loading: false, kind: null, via: null, list: [], progId: null, fresh: false, draft: null, saved: '', sel: 0, open: null, busy: false, at: 0 };
+const pg = { id: null, loading: false, kind: null, via: null, list: [], progId: null, fresh: false, blank: false, draft: null, saved: '', sel: 0, open: null, busy: false, at: 0 };
 const deskDocCache = { data: undefined, kind: null, at: 0 };
 
 const deskPgDirty = () => !!pg.draft && (pg.fresh || deskPgSnapshot(pg.draft, pg.progId) !== pg.saved);
 // Serveur sans coach_student_programmes : un programme déjà envoyé se lit seulement (sa version du compte n'a pas les
 // charges prescrites depuis l'iPhone : la renvoyer les effacerait chez l'élève) ; un programme pas encore envoyé part
 const deskPgReadOnly = () => pg.via === 'doc' && !pg.fresh;
-function deskPgReset() { Object.assign(pg, { id: null, draft: null, saved: '', list: [], progId: null, fresh: false, open: null, at: 0 }); }
+function deskPgReset() { Object.assign(pg, { id: null, draft: null, saved: '', list: [], progId: null, fresh: false, blank: false, open: null, at: 0 }); }
 async function deskPgLeaveOk() {
   if (!deskPgDirty()) return true;
   return deskConfirm({ title: 'Quitter sans envoyer le programme ?', text: 'Tes changements seront perdus. Touche « Envoyer » pour que ton élève les reçoive.', ok: 'Quitter sans envoyer', danger: true });
@@ -35,7 +35,7 @@ async function deskDoc({ force = false } = {}) {
 
 async function deskPgOpen(id, { force = false } = {}) {
   if (!force && pg.id === id && (pg.loading || pg.draft || Date.now() - pg.at < DESK_REFRESH_MS)) { deskPgSyncSel(); deskRender(); return; }
-  Object.assign(pg, { id, loading: true, kind: null, draft: null, list: [], at: Date.now(), open: null, fresh: false });
+  Object.assign(pg, { id, loading: true, kind: null, draft: null, list: [], at: Date.now(), open: null, fresh: false, blank: false });
   deskRender();
   const [sent, doc] = await Promise.all([deskLoadSentProgs(id), deskDoc()]);
   if (pg.id !== id) return;
@@ -55,11 +55,13 @@ async function deskPgOpen(id, { force = false } = {}) {
   deskRender();
 }
 // Programme mis dans l'éditeur (p : un envoi de la liste, ou un de mes programmes pas encore envoyé, fresh)
-function deskPgUse(p, { fresh = false } = {}) {
+function deskPgUse(p, { fresh = false, blank = false } = {}) {
+  if ((p?.id || null) !== pg.progId) pg.sel = 0;   // autre programme : sa première séance (pas le rang de la séance d'avant)
   pg.progId = p?.id || null;
   pg.draft = p ? deskPgDraft(p.data) : null;
   pg.saved = p && !fresh ? deskPgSnapshot(pg.draft, p.id) : '';
   pg.fresh = fresh;
+  pg.blank = blank;   // créé ici, vide (deskPgBlank) : nom et séances modifiables
   pg.open = null;
   deskPgSyncSel();
 }
@@ -144,8 +146,9 @@ function deskPgHtml(r) {
   if (pg.kind) return `<div class="empty" role="alert">${esc(deskErrorText(pg.kind))}<br><button type="button" class="btn tint" data-pg="retry">Réessayer</button></div>`;
   const mine = deskSendableProgs(deskDocCache.data);
   if (!pg.draft) {
-    return `<div class="empty"><b>${esc(`Aucun programme envoyé à ${name} pour l'instant.`)}</b><br>${mine.length ? 'Choisis un de tes programmes : tu pourras régler ses séances ici avant de l\'envoyer.' : 'Crée d\'abord un programme dans l\'app iPhone (onglet Programme) : il arrivera ici avec ton compte.'}
-      ${mine.length ? '<br><button type="button" class="btn tint" data-pg="send-mine">Choisir un de mes programmes</button>' : ''}</div>`;
+    return `<div class="empty"><b>${esc(`Aucun programme envoyé à ${name} pour l'instant.`)}</b><br>${mine.length ? 'Crée-lui un programme, ou choisis un des tiens : tu règles ses séances ici avant de l\'envoyer.' : 'Crée-lui un programme : tu ajoutes ses séances et ses exercices ici, puis tu l\'envoies.'}
+      <br><button type="button" class="btn tint" data-pg="new">${deskIcon('plus', 'sm')}${esc(`Nouveau programme pour ${name}`)}</button>
+      ${mine.length ? '<button type="button" class="btn" data-pg="send-mine">Choisir un de mes programmes</button>' : ''}</div>`;
   }
   const d = pg.draft, s = d.sessions[pg.sel] || d.sessions[0];
   const cur = pg.list.find(p => p.id === pg.progId);
@@ -160,8 +163,11 @@ function deskPgHtml(r) {
       ${s.exercises.map((e, i) => deskPgRowHtml(e, i, s.exercises.length, rows, name, s.exercises)).join('')}</ul>`
     : `<div class="empty">Aucun exercice dans cette séance.</div>`;
   const dirty = deskPgDirty();
-  return `<div class="head pg-head"><div class="seg" role="radiogroup" aria-label="Séance">${sessTabs}</div>${progSel}
-      <div class="grow sub pg-info">${esc(info)}</div></div>${note}
+  // Programme créé ici : séances ajoutées une à une, nom modifiable
+  const addSess = pg.blank && d.sessions.length < DESK_PG_SESS_MAX ? `<button type="button" class="btn link" data-pg="add-session">${deskIcon('plus', 'sm')}Séance</button>` : '';
+  const nameFld = pg.blank ? `<div class="fld sm pg-name"><label for="pg-name">Nom du programme</label><input id="pg-name" class="in wide" data-pg-f="name" maxlength="40" autocomplete="off" value="${esc(d.name)}"></div>` : '';
+  return `<div class="head pg-head"><div class="seg" role="radiogroup" aria-label="Séance">${sessTabs}</div>${addSess}${progSel}
+      <div class="grow sub pg-info">${esc(info)}</div></div>${note}${nameFld}
     ${list}
     <form class="pg-add" data-pg-form="add"><label class="sr" for="pg-add">Ajouter un exercice à ${esc(s?.label || 'la séance')}</label>
       <input id="pg-add" class="in wide" list="pg-names" placeholder="Ajouter un exercice" autocomplete="off" maxlength="80" ${s && s.exercises.length >= DESK_PG_EX_MAX ? 'disabled' : ''}>
@@ -181,14 +187,25 @@ function deskPgHtml(r) {
 // en compte avant l'envoi, comme si le coach l'avait quitté
 function deskPgCommitFocused() {
   const t = document.activeElement, f = t?.dataset?.pgF;
+  if (f === 'name' && pg.blank && pg.draft) { pg.draft.name = t.value.trim().slice(0, 40) || pg.draft.name; return; }
   if (!f || f === 'prog' || !t.dataset.k) return;
   const x = deskPgEx(t.dataset.k);
   if (x) deskPgPatch(x.e, f, t.value);
+}
+// Programme créé ici : une séance sans exercice n'est pas envoyée (elle arriverait vide chez l'élève)
+function deskPgBlankOk() {
+  const empty = pg.blank && deskPgEmptySession(pg.draft);
+  if (!empty) return true;
+  pg.sel = pg.draft.sessions.indexOf(empty); deskRender();
+  deskToast(`Ajoute au moins un exercice à « ${empty.label} » avant d'envoyer.`);
+  document.getElementById('pg-add')?.focus();
+  return false;
 }
 async function deskPgSend() {
   const id = pg.id, name = deskChatRow(id)?.name || 'ton élève';
   if (!pg.draft || pg.busy) return;
   deskPgCommitFocused();
+  if (!deskPgBlankOk()) return;
   const v = deskPgPayload(pg.draft, pg.progId);
   if (!v.ok) { deskToast(coachErrorText(v.kind)); return; }
   pg.busy = true; deskRender();
@@ -204,7 +221,7 @@ async function deskPgSend() {
 function deskPgSent(data) {
   const entry = { id: pg.progId, data, sentAt: Date.now(), seen: false, src: 'sent' };
   pg.list = [entry, ...pg.list.filter(p => p.id !== pg.progId)];
-  pg.fresh = false;
+  pg.fresh = false; pg.blank = false;
   pg.saved = deskPgSnapshot(pg.draft, pg.progId);
 }
 
@@ -250,6 +267,7 @@ async function deskPgSendMany() {
   const id = pg.id, progId = pg.progId;
   if (!pg.draft || pg.busy) return;
   deskPgCommitFocused();
+  if (!deskPgBlankOk()) return;
   const v = deskPgPayload(pg.draft, progId);
   if (!v.ok) { deskToast(coachErrorText(v.kind)); return; }
   const ids = await deskPickStudents({ title: `Envoyer « ${pg.draft.name} »`,
@@ -280,20 +298,34 @@ async function deskPgSendMany() {
   deskRefresh({ force: true });
 }
 
-// « Envoyer un programme » (en-tête de la fiche) : un de mes programmes, mis dans l'éditeur avant l'envoi
+// Onglet Programme de la fiche ouvert et chargé (depuis un autre onglet : il s'ouvre d'abord)
+async function deskPgReady(id) {
+  if (deskRoute().tab !== 'programme' || deskRoute().id !== id) { location.hash = `#/eleve/${encodeURIComponent(id)}/programme`; await deskPgOpen(id); }
+  if (pg.loading) await new Promise(res => { const t = setInterval(() => { if (!pg.loading) { clearInterval(t); res(); } }, 50); });
+}
+// « + Nouveau programme pour <élève> » : programme vide dans l'éditeur, séance A prête à recevoir ses exercices
+async function deskPgNew(id) {
+  if (deskPgDirty() && pg.id === id && !(await deskPgLeaveOk())) return;
+  await deskPgReady(id);
+  const b = deskPgBlank(deskChatRow(id)?.name);
+  deskPgUse({ id: b.id, data: b.data }, { fresh: true, blank: true });
+  deskRender();
+  deskAnnounce(`« ${b.data.name} » créé, pas encore envoyé : ajoute ses exercices`);
+  document.getElementById('pg-add')?.focus();
+}
+// « Envoyer un programme » (en-tête de la fiche) : un nouveau pour l'élève, ou un de mes programmes, mis dans l'éditeur
+// avant l'envoi
 async function deskPgPickMine(id) {
   if (deskPgDirty() && pg.id === id && !(await deskPgLeaveOk())) return;
   const doc = await deskDoc();
-  const mine = deskSendableProgs(doc.data);
-  if (!mine.length) {
-    deskToast(doc.kind ? deskErrorText(doc.kind) : 'Aucun programme sur ton compte : crée-en un dans l\'app iPhone (onglet Programme).');
-    return;
-  }
-  const choice = await deskChoose({ title: 'Envoyer un programme', text: `Choisis un de tes programmes pour ${deskChatRow(id)?.name || 'ton élève'} : tu règles ses séances, puis tu l'envoies.`,
-    options: mine.map(p => [p.id, p.name, plural(p.sessions, 'séance', 'séances')]), ok: 'Ouvrir dans l\'éditeur' });
+  const mine = deskSendableProgs(doc.data), who = deskChatRow(id)?.name || 'ton élève';
+  if (!mine.length) { deskPgNew(id); return; }
+  const NEW = '+new';   // jamais un identifiant de programme (COACH_PROG_ID_RE)
+  const choice = await deskChoose({ title: 'Envoyer un programme', text: `Un nouveau programme pour ${who}, ou un des tiens : tu règles ses séances, puis tu l'envoies.`,
+    options: [[NEW, `Nouveau programme pour ${who}`, 'Vide : tu ajoutes ses séances et ses exercices'], ...mine.map(p => [p.id, p.name, plural(p.sessions, 'séance', 'séances')])], ok: 'Ouvrir dans l\'éditeur' });
   if (!choice) return;
-  if (deskRoute().tab !== 'programme' || deskRoute().id !== id) { location.hash = `#/eleve/${encodeURIComponent(id)}/programme`; await deskPgOpen(id); }
-  if (pg.loading) await new Promise(res => { const t = setInterval(() => { if (!pg.loading) { clearInterval(t); res(); } }, 50); });
+  if (choice === NEW) { deskPgNew(id); return; }
+  await deskPgReady(id);
   const sent = pg.list.find(p => p.id === choice);
   if (sent) deskPgUse(sent);
   else deskPgUse(mine.find(p => p.id === choice), { fresh: true });
@@ -306,10 +338,17 @@ document.addEventListener('click', async e => {
   if (!el) return;
   const a = el.dataset.pg, route = deskRoute();
   if (a === 'send-mine') { if (route.name === 'student') deskPgPickMine(route.id); return; }
+  if (a === 'new') { if (route.name === 'student') deskPgNew(route.id); return; }
   if (route.tab !== 'programme' || el.getAttribute('aria-disabled') === 'true') return;
   const x = el.dataset.k ? deskPgEx(el.dataset.k) : null;
   const say = t => deskAnnounce(t);
   if (a === 'retry') { deskPgOpen(route.id, { force: true }); return; }
+  if (a === 'add-session' && pg.blank) {
+    const s = deskPgAddSession(pg.draft);
+    if (!s) return;
+    pg.sel = pg.draft.sessions.length - 1; pg.open = null; deskRender();
+    say(`${s.label} ajoutée : ajoute ses exercices`); document.getElementById('pg-add')?.focus(); return;
+  }
   if (a === 'session') { pg.sel = Number(el.dataset.v) || 0; pg.open = null; history.replaceState(null, '', `#/eleve/${encodeURIComponent(route.id)}/programme/${encodeURIComponent(pg.draft.sessions[pg.sel].key)}`); deskRender(); document.querySelector(`[data-pg="session"][data-v="${pg.sel}"]`)?.focus(); return; }
   if (a === 'open' && x) { pg.open = pg.open === x.e._k ? null : x.e._k; deskRender(); document.getElementById(`pg-open-${x.e._k}`)?.focus(); return; }
   if ((a === 'reps-mode' || a === 'load-mode' || a === 'where' || a === 'role') && x) {
@@ -342,6 +381,11 @@ document.addEventListener('click', async e => {
 document.addEventListener('change', e => {
   const t = e.target, f = t.dataset?.pgF;
   if (!f || deskRoute().tab !== 'programme') return;
+  if (f === 'name') {
+    if (pg.blank && pg.draft) pg.draft.name = t.value.trim().slice(0, 40) || pg.draft.name;
+    deskPgRenderSafe();
+    return;
+  }
   if (f === 'prog') {
     const p = pg.list.find(x => x.id === t.value);
     (async () => { if (!p || (deskPgDirty() && !(await deskPgLeaveOk()))) { deskRender(); return; } deskPgUse(p); deskRender(); document.getElementById('pg-prog')?.focus(); })();

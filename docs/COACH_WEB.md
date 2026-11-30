@@ -653,6 +653,13 @@ la barre latérale tant qu'ils ne sont pas ouverts (Plans diète y est depuis le
 | `#/eleve/<id>/programme[/<séance>]` | éditeur des séances envoyées à l'élève |
 | `#/eleve/<id>/nutrition` | plan diète envoyé, semaine cochée |
 
+**« + Nouveau programme pour <élève> »** (30/11, panel efficacité-design) : dans la fiche vide de l'onglet Programme et en
+tête des choix de « Envoyer un programme ». Programme vide (`deskPgBlank`, `js/desk/prog-model.js`) nommé « Programme de
+<élève> », séance A ; « + Séance » jusqu'à 7 et le nom se modifient tant qu'il n'est pas envoyé ; une séance sans exercice
+bloque l'envoi. Rien n'est écrit sur le compte du coach : le programme n'existe que chez l'élève (identifiant `w_…`),
+puis se modifie comme tout programme envoyé. Fonction nouvelle : déclarée dans `features.json`
+(`coach.nouveau-programme-eleve`), elle part avec une build pour le mode coach grand écran de l'app (copie embarquée).
+
 ### Messages
 
 - **Mêmes RPC et mêmes règles que l'app** : les fonctions de `js/data/coach-chat.js` sont appelées telles quelles, avec
