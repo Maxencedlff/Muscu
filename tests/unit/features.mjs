@@ -28,7 +28,8 @@ export default function ({ test, assert, ROOT }) {
     assert.deepEqual(newFeatures({ features: [{ id: 'a' }] }, {}), ['a']);
     // Build 184 approuvée le 30/11/2026 : l'import d'un programme fait désormais partie de la dernière build examinée
     assert.ok(last.features.includes('programme.import-texte-pdf'));
-    assert.ok(newFeatures(features, last).includes('coach.visio-appel'), 'visio : build nécessaire (docs/VISIO.md)');
+    // Build 193 approuvée le 30/11/2026 : la visio fait désormais partie de la dernière build examinée
+    assert.ok(last.features.includes('coach.visio-appel'), 'visio : dans la build 193 approuvée');
     for (const id of last.features) assert.ok(features.features.some(f => f.id === id), `${id} : dans la dernière build mais plus déclaré`);
   });
 }
