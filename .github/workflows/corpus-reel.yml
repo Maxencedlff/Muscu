@@ -36,7 +36,9 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
       - name: Préparer (vocabulaire de l'app, liste des documents, scripts de dictée)
         run: |
@@ -153,7 +155,7 @@ jobs:
           cp work/sorties/*.json tests/fixtures/plans/reels/sorties/ 2>/dev/null || true
           node tools/plan-corpus/mesure-reel.mjs --markdown | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: corpus-reel-sorties
           path: work/sorties/
