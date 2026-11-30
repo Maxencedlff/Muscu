@@ -200,8 +200,14 @@ def t_video(bench, eng, dev, theme):
         R.check(page.evaluate("document.querySelector('.defi-view video').currentTime") != t1, f'{t} défi tractions : currentTime avance')
         shot(page, LOT, f'7-video-tractions-{t}')
         page.click('.defi-view .exvideo__play')
-        R.check(page.evaluate("document.querySelector('.defi-view video').paused")
-                and page.get_attribute('.defi-view .exvideo__play', 'aria-label').startswith('Lire'), f'{t} toucher : pause, bouton « Lire »')
+        # L'événement « pause » arrive après le toucher (tâche suivante) : le bouton change alors de nom
+        try:
+            page.wait_for_function("""() => document.querySelector('.defi-view video').paused
+                && document.querySelector('.defi-view .exvideo__play').getAttribute('aria-label').startsWith('Lire')""", timeout=3000)
+            ok = True
+        except Exception:
+            ok = False
+        R.check(ok, f'{t} toucher : pause, bouton « Lire »')
         names = page.evaluate("""() => [...new Set([...DEFI_SUGGESTIONS.map(s => s.name), ...Object.keys(EXERCISE_ANIMS), ...exerciseVideos.keys()])]""")
         with_media = 0
         for name in names:
