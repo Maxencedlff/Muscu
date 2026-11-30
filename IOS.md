@@ -372,7 +372,7 @@ fonction ne lève : `{ ok: true, … }` ou `{ ok: false, reason, message }` (mes
 | Pont (`PlanReader.*`) | Module Swift | Réponse |
 |---|---|---|
 | `sources()` | `MdlfPlanReader.sources` | `{ photos, camera, scan }` (simulateur : photos seul) |
-| `pick(source, { limit, customWords })` | `pick` : `photos` (PHPicker, sans autorisation, 1 à 10), `camera` (UIImagePickerController), `scan` (VNDocumentCameraViewController : feuille détourée et redressée, 30 pages au plus) | `{ ok, source, pages }` |
+| `pick(source, { limit, customWords })` | `pick` : `photos` (PHPicker, sans autorisation, 1 à 10 ; l'app demande 10, `PlanReader.PHOTOS_MAX` ; plus de 10 pages rendues : `reason: 'too_many'`, « 10 photos au plus par import ; fais un second import pour la suite »), `camera` (UIImagePickerController), `scan` (VNDocumentCameraViewController : feuille détourée et redressée, 30 pages au plus) | `{ ok, source, pages }` |
 | `readImage({ path \| base64, customWords })` | `readImage` | `{ ok, pages: [page] }` |
 | `readPdfScan({ path \| base64, maxPages, customWords })` | `readPdfScan` : chaque page rendue (PDFKit, ~300 ppp) puis lue | `{ ok, pages, pageCount, truncated, hasTextLayer }` |
 | `readFile(file, opts)` | `readImage` ou `readPdfScan` | fichier d'un `<input type="file">`, envoyé en base64 (40 Mo au plus) |

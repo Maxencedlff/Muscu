@@ -87,6 +87,26 @@ export default function ({ test, assert, sameJSON, ROOT }) {
     sameJSON(plain(r.pages[1]), { width: 0, height: 0, text: '', lines: [] });
   });
 
+  test('plan-reader : 10 photos par défaut (retour des testeurs : bloqué à 5) ; au-delà, refus dit en clair', async () => {
+    const page = { width: 10, height: 10, lines: [{ text: 'Squat 5x5', confidence: 1, box: { x: 0, y: 0, w: 1, h: 0.1 } }] };
+    const many = n => ({ reader: { pick: o => ({ source: o.source, pages: Array.from({ length: n }, () => page) }) } });
+    const seven = load(many(7));
+    assert.equal(seven.PR.PHOTOS_MAX, 10);
+    const r = await seven.PR.pick('photos');
+    assert.equal(seven.calls[0][2].limit, 10, 'limite par défaut : 10 (avant : 5)');
+    assert.equal(r.ok, true);
+    assert.equal(r.pages.length, 7, '7 photos lues');
+    const twelve = await load(many(12)).PR.pick('photos', { limit: 10 });
+    sameJSON(plain(twelve), { ok: false, reason: 'too_many', message: '10 photos au plus par import ; fais un second import pour la suite' });
+    // La numérisation n'est pas bornée à 10 (30 pages côté Swift) : 12 pages passent
+    assert.equal((await load(many(12)).PR.pick('scan')).pages.length, 12);
+    const swiftSrc = read('ios/App/App/PlanReaderPlugin.swift');
+    assert.match(swiftSrc, /static let maxPhotos = 10\b/, 'même borne que le Swift');
+    assert.match(swiftSrc, /config\.selectionLimit = limit/, 'PHPicker borné par limit');
+    assert.match(swiftSrc, /static let maxScanPages = (\d+)/);
+    assert.ok(Number(swiftSrc.match(/static let maxScanPages = (\d+)/)[1]) >= 20, 'numérisation : 20 pages au moins');
+  });
+
   test('plan-reader : codes de rejet du Swift traduits, source inconnue refusée sans appel', async () => {
     const codes = { CANCELED: 'canceled', DENIED: 'denied', UNAVAILABLE: 'unavailable', BUSY: 'busy', INVALID: 'invalid',
       LOCKED: 'locked', UNIMPLEMENTED: 'outdated', AUTRE: 'failed' };

@@ -30,7 +30,12 @@ dédié à l'import) vient de la branche `import-natif`, réunie avec l'écran e
 `{ text, x, y, w, h }` ; le texte rendu garde les cases d'un tableau séparées par des tabulations. L'écran propose
 « Photo », « Scanner une feuille » et « Dicter » **en haut**, au-dessus de la zone de texte, seulement quand
 `PlanReader.available` (et, pour Dicter, `PlanReader.dictation.available` ET `status().onDevice` : la dictée hors
-ligne doit être possible sur l'appareil) ; sinon il reste sur Coller et Choisir un fichier. Une lecture de plusieurs
+ligne doit être possible sur l'appareil) ; sinon il reste sur Coller et Choisir un fichier. « Choisir dans Photos »
+prend **10 photos au plus** par import (`PlanReader.PHOTOS_MAX`, la borne de PHPicker ; avant le 30/11 l'app n'en
+demandait que 5, et le sélecteur d'iOS bloquait la 6e sans rien dire, retour des testeurs) ; la ligne le dit, et un
+module qui en rendrait plus est refusé par une alerte : « 10 photos au plus par import ; fais un second import pour la
+suite ». La numérisation prend 30 pages au plus (`maxScanPages`), un PDF scanné 20 pages (`maxPages`, 50 au plus,
+coupure dite à l'écran). Une lecture de plusieurs
 pages montre « Page N sur M » et un bouton Annuler (`onProgress`, `PlanReader.cancelRead`) ; Vision lit des
 miniatures bornées à 3 000 px (`CGImageSourceCreateThumbnailAtIndex`), pas l'image entière. Un PDF sans texte passe par
 `PlanReader.readFile` (scan). Dictée : « Dicter » lance directement le **pas à pas** (« Quel exercice ? » puis

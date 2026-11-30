@@ -377,7 +377,9 @@ async function pimpReading(task, eager = false) {
 // keepImage : le module rend aussi une copie réduite (JPEG, 1600 px) d'une image seule, gardée en mémoire le temps de
 // l'import pour « Envoyer la photo » sans rouvrir de sélecteur (plusieurs pages : pas de photo, le texte seul part)
 async function pimpFromReader(source) {
-  const r = await pimpReading(onProgress => PlanReader.pick(source, { limit: 5, customWords: planDictationWords('exercice'), onProgress, keepImage: true }));
+  const r = await pimpReading(onProgress => PlanReader.pick(source, { limit: PlanReader.PHOTOS_MAX, customWords: planDictationWords('exercice'), onProgress, keepImage: true }));
+  // Trop de photos : dit dans une alerte (jamais une lecture coupée sans rien dire), rien n'est lu
+  if (r.reason === 'too_many') { await dialog({ title: 'Trop de photos', message: `${r.message}.`, actions: [{ label: 'OK', style: 'preferred' }] }); return; }
   if (!r.ok) { if (r.message) showToast(r.message, { error: r.reason !== 'canceled' }); return; }
   const text = planTextFromPages(r.pages);
   if (!text.trim()) { showToast('Aucun texte lu sur cette image'); return; }
@@ -436,7 +438,7 @@ let pimpDictEnd = false;
 registerActions({
   'pimp-photo': async () => {
     const v = await dialog({ type: 'sheet', title: 'Photo du programme', actions: [{ label: 'Prendre une photo', value: 'camera', style: 'preferred' },
-      { label: 'Choisir dans Photos', value: 'photos' }, { label: 'Annuler', style: 'cancel' }] });
+      { label: 'Choisir dans Photos', value: 'photos', sub: `${PlanReader.PHOTOS_MAX} photos au plus par import` }, { label: 'Annuler', style: 'cancel' }] });
     if (v) await pimpFromReader(v);
   },
   'pimp-scan': () => pimpFromReader('scan'),

@@ -22,11 +22,12 @@ export default function ({ test, assert, ROOT }) {
       assert.ok(code.includes(`'${a}'`), `${f.id} : action ${a} introuvable dans js/`);
   });
 
-  test('features.json : l\'import d\'un programme est une fonction nouvelle, refusée en mise à jour à chaud', () => {
+  test('features.json : une fonction absente de la dernière build est refusée en mise à jour à chaud', () => {
     assert.deepEqual(newFeatures({ features: [{ id: 'a' }, { id: 'b' }] }, { features: ['a'] }), ['b']);
     assert.deepEqual(newFeatures({ features: [{ id: 'a' }] }, { features: ['a', 'z'] }), []);
     assert.deepEqual(newFeatures({ features: [{ id: 'a' }] }, {}), ['a']);
-    assert.ok(newFeatures(features, last).includes('programme.import-texte-pdf'));
+    // Build 184 approuvée le 30/11/2026 : l'import y est, il peut recevoir des corrections à chaud
+    assert.ok(!newFeatures(features, last).includes('programme.import-texte-pdf'), 'import : dans la dernière build examinée');
     for (const id of last.features) assert.ok(features.features.some(f => f.id === id), `${id} : dans la dernière build mais plus déclaré`);
   });
 }

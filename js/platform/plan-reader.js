@@ -12,8 +12,10 @@
 //   'unsupported' app Android (pas encore de module)
 //   'outdated'    app iPhone d'avant ces modules (une mise à jour à chaud peut arriver avant la build)
 //   'canceled' | 'denied' | 'unavailable' | 'busy' | 'invalid' | 'locked' | 'offline' | 'failed'
+//   'too_many'    plus de PHOTOS_MAX photos rendues par le module (PHPicker les borne déjà ; une coquille qui ne les
+//                 borne pas est refusée avec la phrase à dire, jamais coupée sans rien dire)
 //
-// Lecture : pick(source, { limit, customWords, keepImage }), readImage({ path | base64 }), readPdfScan({ path | base64, maxPages }),
+// Lecture : pick(source, { limit = PHOTOS_MAX, customWords, keepImage }), readImage({ path | base64 }), readPdfScan({ path | base64, maxPages }),
 // readFile(file) (fichier d'un <input type="file"> : image ou PDF) → { ok, pages, … } ; page = { width, height, text,
 // lines: [{ text, confidence, box: { x, y, w, h }, words: [{ text, box }] }] }, boîtes de 0 à 1, origine en haut à gauche.
 // Toutes acceptent onProgress({ done, total }) : appelé au début (done 0) puis après chaque page lue (événement
@@ -34,6 +36,7 @@ const PlanReader = (() => {
   const Dictation = hasDictation ? cap.registerPlugin('MdlfPlanDictation') : null;
 
   const SOURCES = ['photos', 'camera', 'scan'];
+  const PHOTOS_MAX = 10;               // PHPicker : 1 à 10 images (maxPhotos de PlanReaderPlugin.swift)
   const MAX_WORDS = 300, MAX_WORD = 60;
   const MAX_FILE = 40 * 1024 * 1024;   // même borne que PlanReaderPlugin.swift (maxInputBytes)
   const MAX_KEPT = 2_000_000;          // copie réduite gardée (keptMaxBytes du Swift, imageBytes du serveur)
@@ -50,6 +53,7 @@ const PlanReader = (() => {
     locked: 'Ce PDF est protégé par un mot de passe',
     offline: OFFLINE,
     failed: 'La lecture a échoué, réessaie',
+    too_many: `${PHOTOS_MAX} photos au plus par import ; fais un second import pour la suite`,
   };
   const CODES = { CANCELED: 'canceled', DENIED: 'denied', UNAVAILABLE: 'unavailable', BUSY: 'busy', INVALID: 'invalid',
     LOCKED: 'locked', OFFLINE_UNAVAILABLE: 'offline', UNIMPLEMENTED: 'outdated' };
@@ -138,14 +142,15 @@ const PlanReader = (() => {
     return /^[A-Za-z0-9+/]+={0,2}$/.test(d) ? { media_type: 'image/jpeg', data: d } : null;
   }
 
-  async function pick(source, { limit = 5, customWords = [], onProgress, keepImage = false } = {}) {
+  async function pick(source, { limit = PHOTOS_MAX, customWords = [], onProgress, keepImage = false } = {}) {
     if (!hasReader) return absent();
     if (!SOURCES.includes(source)) return fail('invalid');
-    const n = Math.min(10, Math.max(1, Math.round(Number(limit)) || 1));
+    const n = Math.min(PHOTOS_MAX, Math.max(1, Math.round(Number(limit)) || 1));
     try {
       const r = await withProgress(onProgress, () => Reader.pick({ source, limit: n, customWords: vocabulary(customWords), keepImage: keepImage === true }));
       const pages = cleanPages(r);
       if (!pages.length) return fail('failed');
+      if (source === 'photos' && pages.length > n) return fail('too_many');
       const image = keepImage === true && pages.length === 1 ? cleanKept(r?.image) : null;
       return image ? { ok: true, source, pages, image } : { ok: true, source, pages };
     } catch (e) { return fromError(e); }
@@ -269,7 +274,7 @@ const PlanReader = (() => {
 
   return {
     get available() { return hasReader; },
-    sources, pick, readImage, readPdfScan, readFile, cancelRead, dictation, vocabulary,
+    PHOTOS_MAX, sources, pick, readImage, readPdfScan, readFile, cancelRead, dictation, vocabulary,
     OFFLINE_MESSAGE: OFFLINE,
   };
 })();
