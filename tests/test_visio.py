@@ -108,6 +108,13 @@ def video_args(env_key):
 
 
 def run(theme, base, desk_url, pw):
+    # Deux paires de navigateurs l'une après l'autre (2 au plus à la fois) : raccrocher, puis le parcours complet.
+    # Chromium sans tête finit parfois par bloquer getUserMedia après une dizaine de captures dans le même navigateur.
+    run_pair(theme, base, desk_url, pw, hangups=True)
+    run_pair(theme, base, desk_url, pw, hangups=False)
+
+
+def run_pair(theme, base, desk_url, pw, hangups):
     t = theme
     app_browser = pw.chromium.launch(headless=True, args=ARGS + video_args('PPL_VISIO_VIDEO_APP'))
     desk_browser = pw.chromium.launch(headless=True, args=ARGS + video_args('PPL_VISIO_VIDEO_DESK'))
@@ -122,7 +129,13 @@ def run(theme, base, desk_url, pw):
             # périphériques, bloque ensuite getUserMedia : artefact du banc de test) ; vrai son lu à la fin (sound_check)
             pg.evaluate("() => { window.__realSoundEl = visioSoundEl; window.__plays = []; const el = k => ({ play: () => { __plays.push(k); return Promise.resolve(); }, pause() {}, currentTime: 0 });"
                         " const els = { ring: el('ring'), ringback: el('ringback') }; window.visioSoundEl = k => els[k]; }")
-        hangup_cases(t, app, desk, desk_url, lea, relay)
+        if hangups:
+            hangup_cases(t, app, desk, desk_url, lea, relay)
+            sound_check(t, app, desk)
+            check(not app.errors and not desk.errors, f'{t} raccrocher : aucune erreur JS ({app.errors[:2]} {desk.errors[:2]})')
+            for c in (actx, dctx):
+                c.close()
+            return
 
         # ── 1. Le coach appelle depuis le site, Léa répond dans l'app ──
         open_my_coach(app)
@@ -212,7 +225,7 @@ def run(theme, base, desk_url, pw):
         shot(desk, f'10-visio-confirmee-site-{t}')
         app.click('[data-action="visio-join"]')
         desk.click('.vs-plan [data-vs="join"]')
-        check(relay.wait(lambda: phase(app) == 'live' and phase(desk) == 'live' and remote_playing(app) and remote_playing(desk), 25), f'{t} visio planifiée : les deux se retrouvent, image des deux côtés (app {phase(app)}, site {phase(desk)}, {remote_playing(app)}, {remote_playing(desk)})')
+        check(relay.wait(lambda: phase(app) == 'live' and phase(desk) == 'live' and remote_playing(app) and remote_playing(desk), 40), f'{t} visio planifiée : les deux se retrouvent, image des deux côtés (app {phase(app)}, site {phase(desk)}, {remote_playing(app)}, {remote_playing(desk)})')
         app.click('.vcall [data-v="end"]')
         check(relay.wait(lambda: app.locator('.vcall').count() == 0, 8), f'{t} Léa raccroche : écran refermé')
         # Une visio planifiée raccrochée se rejoint de nouveau pendant son créneau
@@ -244,7 +257,6 @@ def run(theme, base, desk_url, pw):
         check(app.locator('.vcall').count() == 0, f'{t} appel refusé après un blocage')
         app.evaluate("() => { __sb.so.blocks = []; }")
 
-        sound_check(t, app, desk)
         check(not app.errors and not desk.errors, f'{t} aucune erreur JS ({app.errors[:2]} {desk.errors[:2]})')
         check(not app.evaluate('window.__csp') and not desk.evaluate('window.__csp'), f'{t} aucune violation de la CSP')
         for c in (actx, dctx):

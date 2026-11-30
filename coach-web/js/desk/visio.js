@@ -285,12 +285,15 @@ visioSoundUnlockOnGesture();
 // Sur ordinateur, changer d'onglet ne coupe pas la caméra : l'élève n'est pas prévenu d'une absence qui n'en est pas une
 document.addEventListener('visibilitychange', () => deskVisioSync());
 // Liste relue : appel qui sonne, et bouton de la fiche montré ou caché selon que le serveur a la visio
-let deskVsAvail = null;
+// Signature de ce que la fiche montre : boutons (visio.available !== false) et visios. Serveur lu pour la première fois
+// sans rien de neuf (null → true, liste vide) : même signature, rien n'est redessiné sous les doigts du coach
+const deskVisioSig = () => String(visio.available !== false) + JSON.stringify(visio.calls.map(c => [c.id, c.state]));
+let deskVsAvail = deskVisioSig();
 onCoachChange(() => {
   if (desk.user) { deskVisioTimer(); deskVisioSync(); }
   deskVisioCheck();
   // Liste changée (une visio acceptée, refusée…) : la fiche ouverte est redessinée
-  const sig = visio.available + JSON.stringify(visio.calls.map(c => [c.id, c.state]));
+  const sig = deskVisioSig();
   if (sig !== deskVsAvail) { deskVsAvail = sig; if (desk.user && !deskVs.live) deskRender(); }
 });
 
