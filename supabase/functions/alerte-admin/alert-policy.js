@@ -1,0 +1,67 @@
+// Règles pures de la fonction alerte-admin (docs/ALERTE_MAIL.md) : quelles alertes partent par e-mail, et leur texte.
+// Testées par tests/deno/alerte_admin.test.ts. Aucune donnée d'élève : seulement le nom de l'alerte et des sommes
+// rendues par public.srv_admin_alert_claim (octets du stockage, Go du relais de la visio).
+
+export const ALERT_NAMES = ['StorageQuotaNear', 'StorageQuotaFull', 'VisioQuotaTurnNear', 'VisioQuotaTurn', 'AlerteEssai'];
+export const STORAGE_LIMIT_BYTES = 1_000_000_000;   // 1 Go du plan gratuit, compté comme la garde (puissances de 10)
+const BILLING = 'supabase.com/dashboard › Billing';
+
+export const isAlertName = (n) => typeof n === 'string' && ALERT_NAMES.includes(n);
+
+// Nombre fini et positif, sinon null (un chiffre absent ou illisible ne s'affiche pas)
+const num = (v) => {
+  const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+  return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : null;
+};
+const fr = (n) => String(n).replace('.', ',');
+const round1 = (n) => Math.round(n * 10) / 10;
+
+export function storageLine(figures) {
+  const used = num(figures?.used_bytes);
+  if (used === null) return 'Stockage Supabase : taille actuelle illisible.';
+  const pct = Math.round((used / STORAGE_LIMIT_BYTES) * 100);
+  return `Stockage Supabase à ${pct} % (${Math.round(used / 1_000_000)} Mo sur 1 Go).`;
+}
+
+export function visioLine(figures) {
+  const used = num(figures?.used_gb), cap = num(figures?.cap_gb);
+  if (used === null || cap === null || cap === 0) return 'Relais de la visio : consommation du mois illisible.';
+  return `Relais de la visio à ${Math.round((used / cap) * 100)} % du plafond du mois (${fr(round1(used))} Go sur ${fr(round1(cap))} Go).`;
+}
+
+// { subject, text } de l'e-mail pour l'alerte name et les chiffres rendus par srv_admin_alert_claim
+export function alertEmail(name, figures = {}) {
+  switch (name) {
+    case 'StorageQuotaNear':
+      return {
+        subject: 'MDLF : stockage Supabase bientôt plein',
+        text: `${storageLine(figures)} Passe au plan Pro : ${BILLING}.`,
+      };
+    case 'StorageQuotaFull':
+      return {
+        subject: 'MDLF : stockage Supabase plein, vidéos et vocaux des bilans coupés',
+        text: `${storageLine(figures)} Les vidéos et vocaux des bilans sont coupés (checkin_media_on), les photos restent possibles.\n`
+          + `Passe au plan Pro : ${BILLING}, puis rallume checkin_media_on.`,
+      };
+    case 'VisioQuotaTurnNear':
+      return {
+        subject: 'MDLF : relais de la visio bientôt au plafond',
+        text: `${visioLine(figures)} Au plafond, plus de nouveaux appels jusqu'au mois prochain.\n`
+          + 'Plafond réglable par le secret VISIO_TURN_CAP_GB (1000 Go gratuits par mois chez Cloudflare).',
+      };
+    case 'VisioQuotaTurn':
+      return {
+        subject: 'MDLF : relais de la visio au plafond, nouveaux appels refusés',
+        text: `${visioLine(figures)} Les nouveaux appels sont refusés jusqu'au mois prochain.\n`
+          + 'Plafond réglable par le secret VISIO_TURN_CAP_GB (1000 Go gratuits par mois chez Cloudflare).',
+      };
+    case 'AlerteEssai':
+      return {
+        subject: "MDLF : essai de l'alerte automatique",
+        text: "Essai de l'alerte automatique du serveur MDLF Training : les alertes de stockage et de visio arriveront à cette adresse, au plus une par jour et par type.\n"
+          + `État actuel : ${storageLine(figures)}`,
+      };
+    default:
+      return null;
+  }
+}

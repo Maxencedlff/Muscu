@@ -67,3 +67,8 @@ verify_jwt = false
 # Identifiants TURN de la visio (docs/VISIO.md) : même choix que delete-account, jeton vérifié dans le code (caller,
 # _shared/auth-guard.js), 401 sinon ; secrets CLOUDFLARE_TURN_KEY_ID et CLOUDFLARE_TURN_API_TOKEN, jamais dans le dépôt
 verify_jwt = false
+
+[functions.alerte-admin]
+# Appelée par le déclencheur error_reports_admin_alert (pg_net, docs/ALERTE_MAIL.md), jamais par l'app : pas de jeton
+# de session, un secret partagé ADMIN_ALERT_SECRET vérifié dans le code (en-tête x-alerte-secret)
+verify_jwt = false

@@ -1,4 +1,4 @@
-// Tests de comportement des 14 fonctions Edge (audit du 12/11, M7) : chaque handler exporté par
+// Tests de comportement des 15 fonctions Edge (audit du 12/11, M7) : chaque handler exporté par
 // supabase/functions/*/index.ts est appelé pour de vrai, avec un faux réseau et de fausses variables
 // d'environnement (tests/deno/fake.ts). Ils vérifient les refus d'entrée (méthode, CORS, jeton de session,
 // secret partagé, signature d'Apple, corps invalide) et, pour delete-account, la règle de connexion récente.
@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { call, fakeJwt, fakeUser, jsonResponse, nowS, request, USER_ID, type Handler } from './fake.ts';
 
+import { handler as alerteAdmin } from '../../supabase/functions/alerte-admin/index.ts';
 import { handler as appstoreNotify } from '../../supabase/functions/appstore-notify/index.ts';
 import { handler as coachPromoOffer } from '../../supabase/functions/coach-promo-offer/index.ts';
 import { handler as coachPhotosPurge } from '../../supabase/functions/coach-photos-purge/index.ts';
@@ -23,7 +24,7 @@ import { handler as stravaExport } from '../../supabase/functions/strava-export/
 import { handler as verifyPurchase } from '../../supabase/functions/verify-purchase/index.ts';
 
 const ALL: Record<string, Handler> = {
-  'appstore-notify': appstoreNotify, 'coach-photos-purge': coachPhotosPurge, 'coach-promo-offer': coachPromoOffer,
+  'alerte-admin': alerteAdmin, 'appstore-notify': appstoreNotify, 'coach-photos-purge': coachPhotosPurge, 'coach-promo-offer': coachPromoOffer,
   'coach-request-alert': coachRequestAlert, 'coach-web-orphan': coachWebOrphan,
   'delete-account': deleteAccount, 'error-report': errorReport, 'push-send': pushSend, report, 'revoke-apple': revokeApple,
   'strava-connect': stravaConnect, 'strava-disconnect': stravaDisconnect, 'strava-export': stravaExport,
@@ -38,9 +39,11 @@ const WITH_SESSION: Record<string, Handler> = {
 // Appelées par la planification de la base, avec un secret partagé
 const PUSH_SECRET = 'faux-secret-push-de-test-0123456789';   // faux, pour les tests gitleaks:allow
 const PURGE_SECRET = 'faux-secret-purge-de-test-0123456789'; // faux, pour les tests gitleaks:allow
+const ALERT_SECRET = 'faux-secret-alerte-de-test-0123456789'; // faux, pour les tests gitleaks:allow
 const WITH_SECRET = {
   'push-send': { handler: pushSend, env: 'PUSH_CRON_SECRET', header: 'x-push-secret', secret: PUSH_SECRET },
   'coach-photos-purge': { handler: coachPhotosPurge, env: 'PHOTOS_PURGE_SECRET', header: 'x-purge-secret', secret: PURGE_SECRET },
+  'alerte-admin': { handler: alerteAdmin, env: 'ADMIN_ALERT_SECRET', header: 'x-alerte-secret', secret: ALERT_SECRET },
 };
 
 const GOOD = fakeJwt({ sub: USER_ID, role: 'authenticated', exp: nowS() + 3600 });
@@ -124,7 +127,7 @@ Deno.test('jeton valable mais serveur d\'authentification en panne → 401 (jama
   assert.equal(res.status, 401);
 });
 
-Deno.test('secret partagé (push-send, coach-photos-purge) : absent, faux ou non configuré → 401, sans rien appeler', async () => {
+Deno.test('secret partagé (push-send, coach-photos-purge, alerte-admin) : absent, faux ou non configuré → 401, sans rien appeler', async () => {
   for (const [name, s] of Object.entries(WITH_SECRET)) {
     const cases: { env?: string; header?: string; why: string }[] = [
       { env: s.secret, why: 'en-tête absent' },
