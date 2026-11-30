@@ -20,6 +20,7 @@ on:
     paths:
       - '.github/workflows/android-release.yml'
       - 'android/app/build.gradle'
+      - 'android/variables.gradle'
   workflow_dispatch:
     inputs:
       play:
