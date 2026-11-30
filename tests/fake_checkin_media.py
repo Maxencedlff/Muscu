@@ -26,19 +26,20 @@ FAKE_CHECKIN_MEDIA = r"""
   const err = message => ({ data: null, error: { code: 'P0001', message, details: null, hint: null } });
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, PUB = /^B[A-P][A-Za-z0-9+/]{84}[AEIMQUYcgkosw048]=$/;
   const LIM = { video: { per: 2, max: 60000, bytes: 20000016 }, voice: { per: 1, max: 120000, bytes: 2000016 } };
-  const md = sb.md = { media: [], objs: {}, on: true, signed: [] };
+  const md = sb.md = { media: [], objs: {}, on: true, signed: [], removed: [] };
   const path = m => `${m.student}/${m.id}`;
   const json = m => ({ id: m.id, request_id: m.request, kind: m.kind, duration_ms: m.duration_ms, bytes: m.bytes, sent_at: m.sent_at });
   const reqOf = id => (sb.ck?.requests || []).find(r => r.id === id);
   const drop = pred => { md.media = md.media.filter(m => !pred(m)); };
-  (sb.onUnlink ||= []).push(student => drop(m => m.student === student));
+  (sb.onUnlink ||= []).push(student => { drop(m => m.student === student); md.removed = md.removed.filter(x => x.student !== student); });
   sb.extraRpc ||= {};
   Object.assign(sb.extraRpc, {
     student_media_state: me => {
       const l = sb.linkOf(me), k = l && co.coachAt[l.coach] ? co.pkeys[l.coach] : null;
       return { coach: !!l, enabled: md.on, ready: !!k, adult: !!co.adults[me], key: k ? { key_id: k.key_id, public_key: k.public_key } : null,
         limits: { video: { per_request: 2, max_ms: 60000, max_bytes: 20000000 }, voice: { per_request: 1, max_ms: 120000, max_bytes: 2000000 }, total: 24 },
-        media: l ? md.media.filter(m => m.student === me && m.coach === l.coach && m.state === 'ready').sort((a, b) => b.sent_at.localeCompare(a.sent_at)).map(json) : [] };
+        media: l ? md.media.filter(m => m.student === me && m.coach === l.coach && m.state === 'ready' && md.objs[path(m)]).sort((a, b) => b.sent_at.localeCompare(a.sent_at)).map(json) : [],
+        removed: l ? md.removed.filter(x => x.student === me && x.coach === l.coach).map(x => ({ id: x.id, request_id: x.request, kind: x.kind, duration_ms: x.duration_ms, removed_at: x.at })) : [] };
     },
     student_media_prepare: (me, a) => {
       if (!md.on) return err('disabled');
@@ -63,6 +64,8 @@ FAKE_CHECKIN_MEDIA = r"""
       if (!m) return err('not_found');
       if (m.state === 'ready') return json(m);
       if (!md.on) return err('disabled');
+      const rq = reqOf(m.request);
+      if (rq && (rq.answered_at || rq.cancelled_at)) return err('closed');
       const o = md.objs[path(m)];
       if (!o || o.size < 32 || o.size > LIM[m.kind].bytes) return err('not_uploaded');
       Object.assign(m, { state: 'ready', bytes: o.size, sent_at: iso(now()) });
@@ -74,10 +77,16 @@ FAKE_CHECKIN_MEDIA = r"""
       if (!l || l.coach !== me || !co.coachAt[me] || sb.blockedBetween(me, student)) return err('not_found');
       if (!md.on) return err('disabled');
       const key = co.pkeys[me]?.key_id;
-      return { media: md.media.filter(m => m.student === student && m.coach === me && m.state === 'ready' && m.key_id === key && reqOf(m.request)?.answered_at)
+      return { media: md.media.filter(m => m.student === student && m.coach === me && m.state === 'ready' && m.key_id === key && reqOf(m.request)?.answered_at && md.objs[path(m)])
         .map(m => ({ ...json(m), path: path(m), epk: m.epk, iv: m.iv, key_id: m.key_id })) };
     },
-    coach_media_hide: (me, { media }) => { if (!co.coachAt[me]) return err('not_found'); drop(m => m.id === media && m.coach === me); return null; },
+    coach_media_hide: (me, { media }) => {
+      if (!co.coachAt[me]) return err('not_found');
+      md.media.filter(m => m.id === media && m.coach === me && m.state === 'ready')
+        .forEach(m => md.removed.push({ id: m.id, student: m.student, coach: m.coach, request: m.request, kind: m.kind, duration_ms: m.duration_ms, at: iso(now()) }));
+      drop(m => m.id === media && m.coach === me);
+      return null;
+    },
   });
   // Compartiment privé : dépôt d'un envoi préparé par moi, lecture de mon dossier ou d'un fichier prêt d'un bilan répondu
   // qui m'est destiné, effacement de mon dossier
@@ -116,7 +125,7 @@ FAKE_CHECKIN_MEDIA = r"""
   };
 
   // ── Faux module natif ──
-  const fm = window.__fakeMedia = { calls: [], discarded: [], level: () => {}, end: () => {}, video: { durationMs: 2000 }, voice: { durationMs: 3000 }, deny: null, n: 0 };
+  const fm = window.__fakeMedia = { calls: [], discarded: [], level: () => {}, end: () => {}, video: { durationMs: 2000 }, voice: { durationMs: 3000 }, deny: null, hold: false, release: null, n: 0 };
   document.addEventListener('DOMContentLoaded', () => {
     if (typeof NativeMedia === 'undefined' || window.__noFakeMedia) return;
     const levels = new Set(), ends = new Set();
@@ -126,7 +135,8 @@ FAKE_CHECKIN_MEDIA = r"""
     Object.assign(NativeMedia, {
       available: true,
       async status() { return { camera: 'authorized', microphone: 'authorized' }; },
-      async pickVideo(o) { fm.calls.push(['pickVideo', o]); if (fm.deny === 'camera') return { denied: true };
+      async pickVideo(o) { fm.calls.push(['pickVideo', o]); if (fm.deny === 'camera') return { denied: true }; if (fm.deny === 'busy') return { busy: true };
+        if (fm.hold) await new Promise(r => { fm.release = r; });
         return { path: `/tmp/mdlf-media/v${++fm.n}.mp4`, durationMs: fm.video.durationMs, bytes: 40000, width: 320, height: 180, mime: 'video/mp4' }; },
       async startVoice(o) { fm.calls.push(['startVoice', o]); if (fm.deny === 'mic') return { denied: true }; rec = true; return { started: true }; },
       async stopVoice() { fm.calls.push(['stopVoice']); if (!rec) return { failed: true }; rec = false;

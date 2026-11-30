@@ -259,7 +259,7 @@ function cphSetupGroupHtml() {
         <div class="group">
           <button class="cell cell--action" data-action="cph-setup" ${cphCoach.busy ? 'disabled' : ''}><span>Recevoir les photos de bilan</span></button>
         </div>
-        <div class="group-foot">Tes élèves pourront t'envoyer des photos chiffrées pour toi uniquement. Tu les ouvres avec Face ID. Une seule activation pour tous tes élèves.</div>`;
+        <div class="group-foot">Tes élèves pourront t'envoyer des photos, et dans leurs bilans une courte vidéo et un message vocal, chiffrés pour toi uniquement. Tu les ouvres avec Face ID. Une seule activation pour tous tes élèves.</div>`;
 }
 // Mes élèves : l'entrée tant que la réception n'est pas activée, puis son état, durable (panel v4 t1 : la ligne
 // disparaissait, et seul un toast disait que c'était fait)
@@ -271,7 +271,7 @@ function cphTeamSetupHtml(students) {
         <div class="group">
           <div class="cell">${icon('lock', 20)}<span class="cell__body"><span class="cell__title">Réception des photos</span></span><span class="cell__value">Activée</span></div>${plinkCellHtml()}
         </div>
-        <div class="group-foot">Chaque élève choisit les photos qu'il t'envoie. Tu les ouvres avec Face ID depuis sa fiche.</div>`;
+        <div class="group-foot">Chaque élève choisit les photos, vidéos et vocaux qu'il t'envoie. Tu les ouvres avec Face ID depuis sa fiche.</div>`;
 }
 function cphCoachGroupHtml(uid) {
   if (!cphCoachShown()) return '';

@@ -70,7 +70,7 @@ insert into public.coach_photo_adults (user_id) values (pg_temp.mu('s')), (pg_te
 do $$
 declare f text; r text;
 begin
-  foreach f in array array['public.checkin_media', 'private.checkin_media_trash'] loop
+  foreach f in array array['public.checkin_media', 'public.checkin_media_removed', 'private.checkin_media_trash'] loop
     if not (select c.relrowsecurity from pg_class c where c.oid = f::regclass) then raise 'RLS désactivée : %', f; end if;
     if exists (select 1 from pg_policies p where p.schemaname || '.' || p.tablename = f) then raise 'politique inattendue : %', f; end if;
     foreach r in array array['anon', 'authenticated', 'service_role'] loop
@@ -103,8 +103,11 @@ begin
      is distinct from row(false, 20971520::bigint, array['application/octet-stream'])::text then raise 'compartiment : %', (select row(b.*) from storage.buckets b where b.id = 'checkin-media'); end if;
   if (select array_agg(p.cmd || ':' || p.roles::text order by p.cmd) from pg_policies p where p.schemaname = 'storage' and p.tablename = 'objects' and p.policyname like 'checkin_media_%')
      <> array['DELETE:{authenticated}', 'INSERT:{authenticated}', 'SELECT:{authenticated}'] then raise 'politiques du compartiment'; end if;
-  if (select c.value from public.app_config c where c.key = 'checkin_media_on') is distinct from 'true'::jsonb then raise 'interrupteur : pas allumé à l''installation'; end if;
+  -- Production sur le plan gratuit de Supabase : éteint à l'installation, allumé à la main après le passage au plan Pro
+  if (select c.value from public.app_config c where c.key = 'checkin_media_on') is distinct from 'false'::jsonb then raise 'interrupteur : pas éteint à l''installation'; end if;
 end $$;
+-- Le reste des tests : fonction allumée, comme après « Allumer la fonction » (docs/BILANS_MEDIA.md)
+update public.app_config set value = 'true'::jsonb where key = 'checkin_media_on';
 
 set role anon;
 do $$ begin
@@ -262,6 +265,11 @@ begin
   if pg_temp.mvisible(pg_temp.mpath('s', 1)) or pg_temp.mcount('s') <> 0 then raise 'masqué : encore lisible'; end if;
   perform pg_temp.mlogin('s');
   if jsonb_array_length(public.student_media_state() -> 'media') <> 0 then raise 'masqué : encore listé'; end if;
+  -- L'élève est prévenu : sorte et durée du fichier supprimé, rien d'autre
+  if (select count(*) from jsonb_array_elements(public.student_media_state() -> 'removed') x
+      where x ->> 'id' = pg_temp.mid('s', 1)::text and x ? 'kind' and x ? 'duration_ms' and x ? 'removed_at' and not x ? 'epk') <> 1 then
+    raise 'masqué : élève pas prévenu (%)', public.student_media_state() -> 'removed'; end if;
+  if pg_temp.merr($q$ select * from public.checkin_media_removed $q$) not like 'permission denied%' then raise 'avis de suppression lisible en direct'; end if;
 end $$;
 reset role;
 do $$ begin
@@ -396,6 +404,80 @@ do $$ begin
   if exists (select 1 from public.checkin_media m where m.id = pg_temp.mid('u', 1)) then raise 'bilan purgé : fichier resté'; end if;
   if not exists (select 1 from private.checkin_media_trash t where t.path = pg_temp.mpath('u', 1)) then raise 'bilan purgé : pas en file'; end if;
 end $$;
+
+-- ── Sondes de l'audit RSSI du 30/11/2026, reprises en tests ──
+insert into public.coach_checkin_requests (id, coach_id, student_id, name, items, period_start)
+  values (pg_temp.rid('s', 5), pg_temp.mu('k'), pg_temp.mu('s'), 'Hebdo', '[{"key": "weight"}]'::jsonb, date '2026-11-30'),
+         (pg_temp.rid('s', 6), pg_temp.mu('k'), pg_temp.mu('s'), 'Hebdo', '[{"key": "weight"}]'::jsonb, date '2026-11-30');
+-- P1 : préparé sur un bilan ouvert, bilan envoyé avant la validation : closed, rien de visible
+set role authenticated;
+do $$ begin
+  perform pg_temp.mlogin('s');
+  if pg_temp.mprep('s', 21, 5, kid => repeat('d', 32)) <> pg_temp.mpath('s', 21) then raise 'P1 : préparation'; end if;
+  if pg_temp.mupload(pg_temp.mpath('s', 21)) <> 'ok' then raise 'P1 : dépôt'; end if;
+end $$;
+reset role;
+update public.coach_checkin_requests set answered_at = now() where id = pg_temp.rid('s', 5);
+set role authenticated;
+do $$ begin
+  perform pg_temp.mlogin('s');
+  if pg_temp.merr(format('select public.student_media_commit(%L)', pg_temp.mid('s', 21))) not like '%closed%' then raise 'P1 : validation après l''envoi du bilan acceptée'; end if;
+  perform pg_temp.mlogin('k');
+  if exists (select 1 from jsonb_array_elements(public.coach_checkin_media(pg_temp.mu('s')) -> 'media') x where x ->> 'id' = pg_temp.mid('s', 21)::text) then raise 'P1 : le coach le voit'; end if;
+end $$;
+-- P2 : fichier prêt d'un bilan envoyé, l'élève l'efface du stockage (sa politique DELETE) : plus listé ni chez lui ni chez
+-- le coach, pas de nouveau dépôt possible, la purge efface la ligne
+do $$ begin
+  perform pg_temp.mlogin('s');
+  if pg_temp.mprep('s', 22, 6, kid => repeat('d', 32)) <> pg_temp.mpath('s', 22) then raise 'P2 : préparation'; end if;
+  if pg_temp.mupload(pg_temp.mpath('s', 22)) <> 'ok' then raise 'P2 : dépôt'; end if;
+  perform public.student_media_commit(pg_temp.mid('s', 22));
+end $$;
+reset role;
+update public.coach_checkin_requests set answered_at = now() where id = pg_temp.rid('s', 6);
+set role authenticated;
+do $$ begin
+  perform pg_temp.mlogin('k');
+  if not exists (select 1 from jsonb_array_elements(public.coach_checkin_media(pg_temp.mu('s')) -> 'media') x where x ->> 'id' = pg_temp.mid('s', 22)::text) then raise 'P2 : le coach ne voit pas le fichier prêt'; end if;
+  perform pg_temp.mlogin('s');
+  perform set_config('storage.allow_delete_query', 'true', true);
+  delete from storage.objects o where o.bucket_id = 'checkin-media' and o.name = pg_temp.mpath('s', 22);
+  perform set_config('storage.allow_delete_query', 'false', true);
+  if pg_temp.mvisible(pg_temp.mpath('s', 22)) then raise 'P2 : fichier pas effacé'; end if;
+  if (public.student_media_state() -> 'media')::text like '%' || pg_temp.mid('s', 22)::text || '%' then raise 'P2 : encore listé chez l''élève'; end if;
+  if pg_temp.mupload(pg_temp.mpath('s', 22)) not like '%row-level security%' then raise 'P2 : nouveau dépôt accepté sur une ligne prête'; end if;
+  perform pg_temp.mlogin('k');
+  if exists (select 1 from jsonb_array_elements(public.coach_checkin_media(pg_temp.mu('s')) -> 'media') x where x ->> 'id' = pg_temp.mid('s', 22)::text) then raise 'P2 : encore listé chez le coach'; end if;
+end $$;
+reset role;
+update public.checkin_media set sent_at = now() - interval '2 hours' where id = pg_temp.mid('s', 22);
+select count(*) from public.srv_checkin_media_purge_claim(100);
+do $$ begin
+  if exists (select 1 from public.checkin_media m where m.id = pg_temp.mid('s', 22)) then raise 'P2 : la purge garde une ligne sans fichier'; end if;
+end $$;
+-- P3 : clé du coach changée sur place (key_id modifié par UPDATE) : ce qui était chiffré pour l'ancienne part, en file
+set role authenticated;
+do $$ begin
+  perform pg_temp.mlogin('s');
+  if pg_temp.mprep('s', 23, 6, kid => repeat('d', 32)) <> 'closed' then raise 'P3 : bilan envoyé'; end if;
+end $$;
+reset role;
+insert into public.coach_checkin_requests (id, coach_id, student_id, name, items, period_start)
+  values (pg_temp.rid('s', 7), pg_temp.mu('k'), pg_temp.mu('s'), 'Hebdo', '[{"key": "weight"}]'::jsonb, date '2026-11-30');
+set role authenticated;
+do $$ begin
+  perform pg_temp.mlogin('s');
+  if pg_temp.mprep('s', 24, 7, kid => repeat('d', 32)) <> pg_temp.mpath('s', 24) then raise 'P3 : préparation'; end if;
+end $$;
+reset role;
+update public.coach_photo_keys set wrap_iv = repeat('B', 16) where coach_id = pg_temp.mu('k');
+do $$ begin if not exists (select 1 from public.checkin_media m where m.id = pg_temp.mid('s', 24)) then raise 'P3 : autre colonne changée, fichier effacé'; end if; end $$;
+update public.coach_photo_keys set key_id = repeat('e', 32) where coach_id = pg_temp.mu('k');
+do $$ begin
+  if exists (select 1 from public.checkin_media m where m.coach_id = pg_temp.mu('k') and m.key_id = repeat('d', 32)) then raise 'P3 : fichiers de l''ancienne clé restés'; end if;
+  if not exists (select 1 from private.checkin_media_trash t where t.path = pg_temp.mpath('s', 24)) then raise 'P3 : pas en file'; end if;
+end $$;
+update public.coach_photo_keys set key_id = repeat('d', 32) where coach_id = pg_temp.mu('k');
 
 -- ── Lien rompu, compte supprimé ──────────────────────────
 insert into public.coach_checkin_requests (id, coach_id, student_id, name, items, period_start)

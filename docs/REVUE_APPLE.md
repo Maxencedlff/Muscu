@@ -304,8 +304,9 @@ Fonction nouvelle avec un module natif (`MdlfCheckinMedia`, ios/App/App/CheckinM
 d'accès changés (micro, appareil photo, photothèque) : **build** obligatoire, jamais à chaud. Déclarée dans
 `features.json` (`bilan.video-vocal`), à ajouter à `store/derniere-build.json` à l'approbation. Note d'examen :
 paragraphe « Video and voice message in a check-in » (section 2). App Privacy : **Audio Data** et **Photos or Videos**
-(docs/revue/SOUMISSION.md, section 5). Interrupteur `app_config.checkin_media_on`, allumé dans la build examinée
-(règle 2.5.19). Contrat : docs/BILANS_MEDIA.md.
+(docs/revue/SOUMISSION.md, section 5). Interrupteur `app_config.checkin_media_on` **éteint à l'installation** (production sur le
+plan gratuit de Supabase) : l'allumer après le passage au plan Pro et **avant** de soumettre la build qui décrit la
+fonction (règle 2.5.19 : examinée allumée), sinon retirer le paragraphe de la note d'examen. Contrat : docs/BILANS_MEDIA.md.
 
 ### 6.8 Import aidé par l'IA : envoi à un tiers, accord à chaque fois (27/11/2026, branche `import-ia`)
 

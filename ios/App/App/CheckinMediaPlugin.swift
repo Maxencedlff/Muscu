@@ -30,7 +30,7 @@ import UniformTypeIdentifiers
 /// JS appelle alors stopVoice pour avoir le fichier).
 /// Rejets : CANCELED, DENIED (caméra ou micro refusés), TOO_BIG, BUSY, UNAVAILABLE (pas de caméra), FAILED.
 @objc(CheckinMediaPlugin)
-public class CheckinMediaPlugin: CAPPlugin, CAPBridgedPlugin, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+public class CheckinMediaPlugin: CAPPlugin, CAPBridgedPlugin, UIImagePickerControllerDelegate, UINavigationControllerDelegate, UIAdaptivePresentationControllerDelegate {
     public let identifier = "CheckinMediaPlugin"
     public let jsName = "MdlfCheckinMedia"
     public let pluginMethods: [CAPPluginMethod] = [
@@ -165,7 +165,27 @@ public class CheckinMediaPlugin: CAPPlugin, CAPBridgedPlugin, UIImagePickerContr
         pickMax = maxSeconds
         var top: UIViewController = host
         while let p = top.presentedViewController { top = p }
+        // iPad : la photothèque DOIT être présentée dans une fenêtre surgissante (sinon UIKit lève une exception) ; la
+        // caméra en plein écran, comme Apple le recommande (documentation de UIImagePickerController, « On iPad… »)
+        if !camera && UIDevice.current.userInterfaceIdiom == .pad {
+            picker.modalPresentationStyle = .popover
+            if let pop = picker.popoverPresentationController {
+                pop.sourceView = top.view
+                pop.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 1, height: 1)
+                pop.permittedArrowDirections = []
+            }
+        } else {
+            picker.modalPresentationStyle = .fullScreen
+        }
+        // Fenêtre surgissante fermée d'un toucher à côté : le sélecteur n'appelle pas imagePickerControllerDidCancel
+        picker.presentationController?.delegate = self
         top.present(picker, animated: true)
+    }
+
+    public func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        let call = pickCall
+        pickCall = nil
+        call?.reject("Annulé", "CANCELED")
     }
 
     public func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
@@ -403,7 +423,7 @@ public class CheckinMediaPlugin: CAPPlugin, CAPBridgedPlugin, UIImagePickerContr
         let session = AVAudioSession.sharedInstance()
         savedAudio = (session.category, session.mode, session.categoryOptions)
         do {
-            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
+            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP])
             try session.setActive(true, options: .notifyOthersOnDeactivation)
             let url = try CheckinMediaPlugin.newFile("m4a")
             let r = try AVAudioRecorder(url: url, settings: [

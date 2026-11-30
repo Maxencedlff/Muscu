@@ -52,6 +52,11 @@ export default function ({ test, run, assert, app, sameJSON, ROOT }) {
     assert.equal(app.mp4MetaFree(tail), true, 'mdat de taille 0 en dernier');
     const big = mp4(ftyp, box('moov', mvhd), [0, 0, 0, 1, ...ascii('mdat'), 0, 0, 0, 0, 0, 0, 0, 20, 9, 9, 9, 9]);
     assert.equal(app.mp4MetaFree(big), true, 'mdat en taille 64 bits');
+    // Pistes : image et son seulement ; une piste de métadonnées (mebx, meta), de texte ou sans hdlr : refusé
+    const trakOf = h => box('trak', tkhd, box('mdia', box('mdhd', new Array(24).fill(0)), box('hdlr', ascii(`\0\0\0\0\0\0\0\0${h}`), new Array(12).fill(0))));
+    assert.equal(app.mp4MetaFree(mp4(ftyp, box('moov', mvhd, trakOf('vide'), trakOf('soun')), mdat)), true, 'image et son');
+    for (const h of ['meta', 'mebx', 'text', 'sbtl', 'tmcd']) assert.equal(app.mp4Scrub(mp4(ftyp, box('moov', mvhd, trakOf('vide'), trakOf(h)), mdat)), null, `piste « ${h} » refusée`);
+    assert.equal(app.mp4MetaFree(mp4(ftyp, box('moov', mvhd, box('trak', tkhd)), mdat)), false, 'piste sans mdia');
     // M4A d'un vocal (AAC) : même forme
     assert.equal(app.mp4MetaFree(mp4(box('ftyp', ascii('M4A '), u32(0)), mdat, box('moov', mvhd, box('trak', tkhd, mdia)))), true, 'M4A, moov après mdat');
   });
@@ -96,6 +101,8 @@ export default function ({ test, run, assert, app, sameJSON, ROOT }) {
     sameJSON(st.media[0], { id: ID, requestId: REQ, kind: 'video', durationMs: 42_000, bytes: 9_000_000, sentAt: Date.parse('2026-11-30T10:00:00Z') });
     assert.equal(app.cleanStudentMedia({ ready: true, key: null }).ready, false, 'prêt seulement avec une clé');
     assert.equal(app.cleanStudentMedia({}).enabled, true, 'seul un false explicite éteint');
+    const rm = app.cleanStudentMedia({ removed: [{ id: ID, request_id: REQ, kind: 'voice', duration_ms: 3000, removed_at: '2026-11-30T11:00:00Z' }, { id: 'x', request_id: REQ, kind: 'voice', duration_ms: 1 }, { id: ID, request_id: REQ, kind: 'photo', duration_ms: 3000 }] }).removed;
+    sameJSON(rm, [{ id: ID, requestId: REQ, kind: 'voice', durationMs: 3000, at: Date.parse('2026-11-30T11:00:00Z') }], 'supprimés par le coach : nettoyés');
     const epk = 'B' + 'A'.repeat(86) + '=', iv = 'A'.repeat(16);
     const row = { ...good, path: `${STUDENT}/${ID}`, epk, iv, key_id: KEY_ID };
     assert.equal(app.cleanCoachMedia({ media: [row] }, STUDENT).length, 1);
@@ -114,7 +121,7 @@ export default function ({ test, run, assert, app, sameJSON, ROOT }) {
   });
 
   // Parcours d'envoi : faux serveur (RPC et Storage) et faux module natif, dans le contexte de l'app
-  async function attach({ commitError = null, adult = true, ageBand = undefined, media = [], file = { path: '/tmp/mdlf-media/a.mp4', durationMs: 42_000, bytes: 0 } } = {}) {
+  async function attach({ commitError = null, adult = true, ageBand = undefined, media = [], pin = null, file = { path: '/tmp/mdlf-media/a.mp4', durationMs: 42_000, bytes: 0 } } = {}) {
     const coach = await pair();
     const bytes = dirty();
     const calls = [], discarded = [], uploads = [], removed = [];
@@ -136,6 +143,7 @@ export default function ({ test, run, assert, app, sameJSON, ROOT }) {
       };
       ckm.state = cleanStudentMedia({ coach: true, enabled: true, ready: true, adult: __ckm.adult, key: { key_id: '${KEY_ID}', public_key: __ckm.coachPub }, media: __ckm.media });
     `);
+    if (pin) run(`cph.userId = '${STUDENT}'; cphPinKey(${JSON.stringify(pin)}, '${COACH}');`);
     if (ageBand !== undefined) run(`ageRange.stored = ${JSON.stringify({ communicationLimits: false, at: Date.now(), ...ageBand })};`);
     app.__ckm.file = file;
     try {
@@ -182,6 +190,9 @@ export default function ({ test, run, assert, app, sameJSON, ROOT }) {
     const many = Array.from({ length: 24 }, (_, i) => ({ id: `0d9c3f0e-6a52-4bfb-9a51-6b1f6d9e2a${String(i).padStart(2, '0')}`, request_id: '11111111-2222-4333-8444-5555555555aa', kind: 'video', duration_ms: 5000, bytes: 1, sent_at: null }));
     t = await attach({ media: many });
     assert.equal(t.r.kind, 'too_many', '24 vidéos par élève');
+    // Clé du coach autre que celle retenue au dernier envoi : rien ne part tant que l'élève ne l'a pas acceptée
+    t = await attach({ pin: 'BP' + 'A'.repeat(84) + 'A=' });
+    assert.equal(t.r.kind, 'key_changed', 'clé retenue différente'); assert.equal(t.calls.length, 0); assert.equal(t.uploads.length, 0);
     t = await attach({ file: { path: '/tmp/mdlf-media/b.mp4', durationMs: 61_000, bytes: 1 } });
     assert.equal(t.r.kind, 'too_long'); assert.equal(t.calls.length, 0); sameJSON(t.discarded, ['/tmp/mdlf-media/b.mp4']);
   });

@@ -12,7 +12,8 @@
 --  3. coach-photos-purge et delete-account peuvent rester : elles ignorent un compartiment ou une fonction absents
 --     (chaque compartiment est traité à part).
 --
---  Effet : les fichiers joints aux bilans (public.checkin_media, ce qui sert à les déchiffrer) et leur file de purge
+--  Effet : les fichiers joints aux bilans (public.checkin_media, ce qui sert à les déchiffrer), les avis de suppression
+--  par le coach (public.checkin_media_removed) et leur file de purge
 --  sont SUPPRIMÉS, avec l'interrupteur app_config « checkin_media_on », le compartiment vide, ses trois politiques et
 --  le schéma checkin_media_rls. Les lignes « checkin_media » du journal private.social_rate sont retirées. Rien n'est
 --  mis de côté (données de santé). Photos de bilan, clés des coachs et bilans intacts.
@@ -61,6 +62,7 @@ end $$;
 drop function private.checkin_media_request_gone();
 drop function private.checkin_media_key_gone();
 drop table public.checkin_media;   -- son déclencheur part avec elle
+drop table public.checkin_media_removed;
 drop table private.checkin_media_trash;
 drop function private.checkin_media_trashed();
 drop function private.checkin_media_path(uuid, uuid);

@@ -7,8 +7,8 @@
 //  - Ouverture avec Face ID (la session des photos : déjà ouverte, rien à refaire), refermée comme elles : écran quitté,
 //    arrière-plan, une minute sans geste (sauf pendant la lecture). Rien n'est déchiffré d'avance : un fichier ne l'est
 //    qu'au toucher de « Lire », en mémoire (blob:), libéré à la fermeture.
-//  - Lecteur sobre : celui d'iOS, sans téléchargement ni image dans l'image, appui long sans menu. « Ne plus voir »
-//    efface le fichier de chez le coach et du serveur.
+//  - Lecteur sobre : celui d'iOS, sans téléchargement ni image dans l'image, appui long sans menu. « Supprimer » efface
+//    le fichier de chez le coach et du serveur ; l'élève en est prévenu dans son bilan.
 //  Tout texte venu du serveur passe par esc(). Rien au pointerdown : actions au clic seulement.
 // ═══════════════════════════════════════════════════════════
 'use strict';
@@ -146,8 +146,8 @@ async function ckmCoachPlay(id) {
     : `<audio class="ckm-audio" src="${esc(url)}" controls preload="metadata" controlslist="nodownload" aria-label="${esc(label)}"></audio>`;
   const p = sheet({ title: ckmItemLabel(m), cancel: 'Fermer', confirm: '', body: `
     <div class="ckm-big">${player}</div>
-    <button class="btn btn--danger btn--full" data-action="ckm-coach-hide" data-id="${esc(m.id)}">${m.kind === 'video' ? 'Ne plus voir cette vidéo' : 'Ne plus garder ce vocal'}</button>
-    <p class="mpick__foot">${m.kind === 'video' ? 'Elle est supprimée' : 'Il est supprimé'} de chez toi et du serveur. Contenu inapproprié ? Ouvre vos messages, touche ⋯ puis Signaler.</p>` });
+    <button class="btn btn--danger btn--full" data-action="ckm-coach-hide" data-id="${esc(m.id)}">${m.kind === 'video' ? 'Supprimer cette vidéo' : 'Supprimer ce vocal'}</button>
+    <p class="mpick__foot">${m.kind === 'video' ? 'Elle est supprimée' : 'Il est supprimé'} de chez toi et du serveur ; ton élève le voit dans son bilan. Contenu inapproprié ? Ouvre vos messages, touche ⋯ puis Signaler.</p>` });
   // Lecture en cours : la session ne se referme pas pour inactivité (une vidéo de 60 s se regarde sans toucher)
   const root = [...document.querySelectorAll('.sheet-root')].pop();
   root?.querySelector('video, audio')?.addEventListener('timeupdate', () => cphTouch());
@@ -179,7 +179,7 @@ registerActions({
   'ckm-coach-play': (e, el) => ckmCoachPlay(el.dataset.id),
   'ckm-coach-hide': async (e, el) => {
     const id = el.dataset.id, uid = ckmView.uid;
-    if (!(await confirmSheet('Supprimer ce fichier ?', `Il sera supprimé de ton ${phoneName()} et du serveur. Ton élève pourra te le renvoyer dans un prochain bilan.`, 'Supprimer'))) return;
+    if (!(await confirmSheet('Supprimer ce fichier ?', `Il sera supprimé de ton ${phoneName()} et du serveur. Ton élève le verra dans son bilan et pourra t'en envoyer un autre au prochain.`, 'Supprimer'))) return;
     const r = await ckmCoachHide(uid, id);
     if (!r.ok) { showToast(coachErrorText(r.kind), { error: true }); return; }
     document.querySelectorAll('.sheet-root').forEach(x => { if (x.querySelector('.ckm-big')) x._close?.(null); });

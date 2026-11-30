@@ -30,9 +30,10 @@ const CKM_TOTAL = 24;                   // par sorte et par élève, chez ce coa
 const CKM_MIN_MS = 1000;
 const CKM_URL_TTL_S = 60;               // URL signée : lue aussitôt, jamais affichée
 const CKM_RETRY_MS = 10 * 60_000;       // serveur sans la fonction : nouvel essai après 10 min
-const CKM_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const CKM_PUB_RE = /^B[A-P][A-Za-z0-9+/]{84}[AEIMQUYcgkosw048]=$/;
-const CKM_IV_RE = /^[A-Za-z0-9+/]{16}$/;
+// Formes reprises des photos de bilan (js/data/coach-photos.js, chargé avant) : une seule définition
+const CKM_ID_RE = CPH_ID_RE;
+const CKM_PUB_RE = CPH_PUB_RE;
+const CKM_IV_RE = CPH_IV_RE;
 const ckmEnc = new TextEncoder();
 
 // ── Métadonnées d'un MP4 / M4A (logique pure) ───────────────
@@ -63,6 +64,19 @@ function mp4Boxes(b, start = 0, end = b.length) {
 // Boîtes qui portent des métadonnées (lieu ©xyz, appareil, date, XMP) : au premier niveau, dans moov et dans chaque trak
 const MP4_META_TYPES = new Set(['udta', 'meta', 'uuid']);
 const MP4_DESCEND = new Set(['moov', 'trak']);
+// Pistes permises : image et son. Toute autre (piste de métadonnées « meta » / « mebx » qui porterait un lieu, sous-titres,
+// minutage) fait refuser le fichier : l'iPhone n'en écrit pas, rien ne doit en passer
+const MP4_HANDLERS = new Set(['vide', 'soun']);
+// Type de la piste (hdlr de son mdia), ou null si elle n'en a pas de lisible
+function mp4TrakHandler(b, trak) {
+  const kids = mp4Boxes(b, trak.start + trak.head, trak.start + trak.size);
+  const mdia = kids?.find(x => x.type === 'mdia');
+  const inner = mdia && mp4Boxes(b, mdia.start + mdia.head, mdia.start + mdia.size);
+  const h = inner?.find(x => x.type === 'hdlr');
+  if (!h || h.size < h.head + 12) return null;
+  const i = h.start + h.head + 8;   // version et drapeaux (4), pre_defined (4), puis le type
+  return String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
+}
 // Toutes les boîtes à neutraliser, ou null si le fichier n'est pas un MP4 bien formé (ftyp en tête, moov et mdat)
 function mp4MetaBoxes(bytes) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
@@ -72,6 +86,7 @@ function mp4MetaBoxes(bytes) {
   const walk = (list, depth) => {
     for (const x of list) {
       if (MP4_META_TYPES.has(x.type)) { found.push(x); continue; }
+      if (x.type === 'trak' && !MP4_HANDLERS.has(mp4TrakHandler(b, x))) return false;
       if (MP4_DESCEND.has(x.type) && depth < 3) {
         const kids = mp4Boxes(b, x.start + x.head, x.start + x.size);
         if (!kids) return false;
@@ -149,12 +164,17 @@ function ckmCleanItem(m) {
   return m && CKM_ID_RE.test(m.id) && CKM_ID_RE.test(m.request_id) && ckmDurOk(m.kind, m.duration_ms)
     ? { id: m.id, requestId: m.request_id, kind: m.kind, durationMs: m.duration_ms, bytes: Number.isInteger(m.bytes) ? m.bytes : 0, sentAt: ckmTime(m.sent_at) } : null;
 }
-// student_media_state() → { coach, enabled, ready, adult, key, media: [{ id, requestId, kind, durationMs, bytes, sentAt }] }
+// student_media_state() → { coach, enabled, ready, adult, key, media: [{ id, requestId, kind, durationMs, bytes, sentAt }],
+// removed: [{ id, requestId, kind, durationMs, at }] }
 function cleanStudentMedia(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
   const k = r.key && typeof r.key === 'object' && /^[0-9a-f]{32}$/.test(r.key.key_id) && CKM_PUB_RE.test(r.key.public_key) ? { key_id: r.key.key_id, public_key: r.key.public_key } : null;
   const media = (Array.isArray(r.media) ? r.media : []).slice(0, 2 * CKM_TOTAL).map(ckmCleanItem).filter(Boolean);
-  return { coach: r.coach === true, enabled: r.enabled !== false, ready: r.ready === true && !!k, adult: r.adult === true, key: k, media };
+  // Supprimés par le coach : l'élève en est prévenu dans le bilan (sorte et durée)
+  const removed = (Array.isArray(r.removed) ? r.removed : []).slice(0, 4 * CKM_TOTAL)
+    .filter(x => x && CKM_ID_RE.test(x.id) && CKM_ID_RE.test(x.request_id) && ckmKindOk(x.kind) && Number.isInteger(x.duration_ms))
+    .map(x => ({ id: x.id, requestId: x.request_id, kind: x.kind, durationMs: x.duration_ms, at: ckmTime(x.removed_at) }));
+  return { coach: r.coach === true, enabled: r.enabled !== false, ready: r.ready === true && !!k, adult: r.adult === true, key: k, media, removed };
 }
 // coach_checkin_media() → [{ id, path, requestId, kind, durationMs, epk, iv, keyId, bytes, sentAt }] (chemin vérifié)
 function cleanCoachMedia(raw, student) {
@@ -239,6 +259,10 @@ async function ckmAttach(requestId, kind, file) {
     const st = ckm.state, coachId = myCoach()?.user_id, me = account.user?.id;
     if (!st?.key || !coachId || !me) return { ok: false, kind: 'not_ready' };
     if (!st.adult) return { ok: false, kind: 'not_adult' };
+    // Clé du coach autre que celle retenue au dernier envoi (photos ou fichiers) : l'élève doit d'abord l'accepter
+    // (js/features/checkin-media-ui.js, ckmChecks), comme pour les photos (cphSend)
+    const pin = typeof cphPinOf === 'function' ? cphPinOf() : null;
+    if (pin && pin !== st.key.public_key) return { ok: false, kind: 'key_changed' };
     const durationMs = Math.round(Number(file?.durationMs));
     if (!ckmDurOk(kind, durationMs)) return { ok: false, kind: durationMs > CKM_KINDS[kind].maxMs ? 'too_long' : 'too_short' };
     const raw = await ckmReadFile(file.path);
@@ -278,18 +302,9 @@ async function ckmAttach(requestId, kind, file) {
 }
 
 // Chiffré vers le compartiment privé (jamais de remplacement : upsert faux)
-async function ckmUpload(path, ct) {
-  if (!sb?.storage) return { ok: false, kind: 'server' };
-  try {
-    const { error } = await sb.storage.from(CKM_BUCKET).upload(path, new Blob([ct], { type: 'application/octet-stream' }),
-      { contentType: 'application/octet-stream', upsert: false, cacheControl: '60' });
-    return error ? { ok: false, kind: coachErrorKind(error) } : { ok: true };
-  } catch (e) { return { ok: false, kind: coachErrorKind(e) || 'server' }; }
-}
-async function ckmStorageRemove(paths) {
-  if (!sb?.storage || !paths.length) return false;
-  try { const { error } = await sb.storage.from(CKM_BUCKET).remove(paths); return !error; } catch { return false; }
-}
+// Dépôt et effacement : la brique commune des photos de bilan (e2eUpload, e2eRemove de js/data/coach-photos.js)
+function ckmUpload(path, ct) { return e2eUpload(CKM_BUCKET, path, ct); }
+function ckmStorageRemove(paths) { return e2eRemove(CKM_BUCKET, paths); }
 
 // Retirer : la ligne d'abord (le coach perd l'accès et ce qui sert à déchiffrer disparaît), puis le fichier (la
 // purge du serveur s'en charge aussi si l'appareil n'y arrive pas)

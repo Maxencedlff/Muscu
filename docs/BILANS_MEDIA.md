@@ -48,17 +48,18 @@ Bilan effacé (purge des 24 mois, retour arrière des bilans) et clé du coach c
 (`checkin_media_request_gone`, `checkin_media_key_gone`) plutôt que des clés étrangères, sur le modèle de
 20261127040000 : les retours arrière des bilans (−22) et des photos (−7) restent lançables seuls. Même effet qu'une
 cascade. Déclencheur après effacement : chemin en file dans `private.checkin_media_trash`. RLS sans politique, aucun GRANT.
-Interrupteur `app_config.checkin_media_on` (true à l'installation). Déclaration « 18 ans ou plus » :
+Interrupteur `app_config.checkin_media_on`, **éteint à l'installation** (`false`, audit RSSI B1 : la production est sur
+le plan gratuit de Supabase ; voir « Allumer la fonction »). Déclaration « 18 ans ou plus » :
 `coach_photo_adults` (celle des photos de bilan), exigée pour les deux sortes.
 
 | RPC | Qui | Rend / règles |
 |---|---|---|
-| `student_media_state()` | élève | `{ coach, enabled, ready, adult, key: { key_id, public_key } \| null, limits: { video: { per_request: 2, max_ms: 60000, max_bytes: 20000000 }, voice: { per_request: 1, max_ms: 120000, max_bytes: 2000000 }, total: 24 }, media: [{ id, request_id, kind, duration_ms, bytes, sent_at }] }` (prêts, chez mon coach actuel, du plus récent) |
+| `student_media_state()` | élève | `{ coach, enabled, ready, adult, key: { key_id, public_key } \| null, limits: { video: { per_request: 2, max_ms: 60000, max_bytes: 20000000 }, voice: { per_request: 1, max_ms: 120000, max_bytes: 2000000 }, total: 24 }, media: [{ id, request_id, kind, duration_ms, bytes, sent_at }], removed: [{ id, request_id, kind, duration_ms, removed_at }] }` (prêts et fichier encore présent, chez mon coach actuel, du plus récent ; `removed` : supprimés par le coach) |
 | `student_media_prepare(media uuid, request uuid, kind text, key_id text, duration_ms int, epk text, iv text)` | élève | `{ id, path }` ; `not_found` (pas de coach, bilan pas à moi, d'un autre coach, blocage), `disabled`, `not_ready` (coach sans clé ou plus coach), `key_changed`, `not_adult`, `closed` (bilan déjà envoyé ou fermé), `invalid_media`, `too_many` (par bilan, par élève), `rate_limited` |
-| `student_media_commit(media uuid)` | élève | `{ id, request_id, kind, duration_ms, bytes, sent_at }` ; fichier présent au bon chemin, 32 o au maximum de sa sorte (+16), sinon `not_uploaded` ; préparation de plus d'une heure : `not_found` ; déjà prêt : même réponse |
+| `student_media_commit(media uuid)` | élève | `{ id, request_id, kind, duration_ms, bytes, sent_at }` ; bilan envoyé ou fermé depuis la préparation : `closed` ; fichier présent au bon chemin, 32 o au maximum de sa sorte (+16), sinon `not_uploaded` ; préparation de plus d'une heure : `not_found` ; déjà prêt : même réponse |
 | `student_media_remove(media uuid)` | élève | silencieux, jamais limité, même éteint |
 | `coach_checkin_media(student uuid)` | coach | `{ media: [{ id, path, request_id, kind, duration_ms, epk, iv, key_id, bytes, sent_at }] }` : prêts, de **bilans envoyés** (`answered_at` non nul), pour ma clé actuelle ; `not_found`, `disabled` |
-| `coach_media_hide(media uuid)` | coach | efface un fichier reçu (comme un retrait) ; `not_found` si plus coach |
+| `coach_media_hide(media uuid)` | coach | « Supprimer » : efface un fichier reçu (comme un retrait) et laisse un avis à l'élève (`checkin_media_removed`) ; `not_found` si plus coach |
 | `srv_checkin_media_purge_claim(n)` / `srv_checkin_media_purge_done(paths)` | clé serveur | file de purge, comme les photos ; le tour efface aussi les envois pas aboutis (plus d'une heure) et les fichiers d'un bilan fermé sans avoir été envoyé |
 
 Politiques de `storage.objects` (schéma `checkin_media_rls`, non exposé) : INSERT seulement sur le chemin d'un envoi
@@ -94,7 +95,14 @@ Le fichier est lu par la vue web (`Capacitor.convertFileSrc(path)` puis `fetch`)
 | Taille | Vidéo réencodée sur l'iPhone (H.264 High, 1280 px, 2 Mbit/s, 30 i/s ; AAC 64 kbit/s) ; vocal AAC 48 kbit/s | 60 s ≈ 15,5 Mo, 2 min de vocal ≈ 0,7 Mo. H.264 plutôt que HEVC : lu par tous les navigateurs du coach (Chrome et Firefox sous Windows ne lisent pas toujours HEVC). |
 | Métadonnées | `writer.metadata = []` côté natif, puis `mp4Scrub` en JS (boîtes `udta`, `meta`, `uuid` renommées `free` et vidées, sans décaler les index), vérifié par `mp4MetaFree` avant l'envoi et après le déchiffrement | Défense en profondeur, comme `jpegMetaFree` pour les photos ; testé sur une vraie vidéo ffmpeg avec un lieu QuickTime. |
 | Enregistrement du vocal | **Toucher pour démarrer, toucher pour arrêter** (pas « maintenir ») | Maintenir demanderait d'agir au pointerdown, interdit dans l'app (un seul toucher sur iOS, VoiceOver) ; durée et niveau visibles, réécouter et Refaire avant de joindre. |
-| Choix de la vidéo | `UIImagePickerController` (caméra ou photothèque, hors processus) | Sélecteur système : aucun accès à la photothèque entière, découpe d'iOS au-delà de 60 s, pas d'autorisation Photos à demander. |
+| Choix de la vidéo | `UIImagePickerController` (caméra ou photothèque, hors processus) ; sur **iPad**, photothèque dans une **fenêtre surgissante** (popover), caméra en plein écran | Sélecteur système : aucun accès à la photothèque entière, découpe d'iOS au-delà de 60 s, pas d'autorisation Photos à demander. La documentation d'Apple (UIImagePickerController, « On iPad… ») : photothèque « Must use a popover » (sinon exception), caméra « Use full screen ». Fermée d'un toucher à côté : `presentationControllerDidDismiss` rend `CANCELED`. |
+| Préparation | « Préparation de la vidéo… » (bouton occupé, annonce VoiceOver) **avant** l'appel au module, qui choisit puis réencode ; `BUSY` dit à part | Au retour du sélecteur, le réencodage prend quelques secondes sans écran natif : rien ne doit sembler figé. |
+| Micro Bluetooth | `.allowBluetoothHFP` (nouveau nom d'`.allowBluetooth`, déprécié dans le SDK d'iOS 26) | Même option, nom actuel. |
+| Fichier supprimé par le coach | Une ligne dans le bilan de l'élève (« Vidéo · 0:42, Supprimée par alex le … ») ; table `checkin_media_removed` (sorte, durée, bilan, date, rien du fichier), effacée avec le bilan et le lien | L'élève sait pourquoi son fichier n'est plus là. |
+| Fichier effacé du stockage par l'élève (API, sa politique DELETE) | La ligne prête sans fichier n'est plus listée (élève et coach), aucun nouveau dépôt possible, la purge l'efface | Sondes de l'audit RSSI (P2), reprises dans `tests/sql/bilans_media_test.sql`. |
+| Validation après l'envoi du bilan | `student_media_commit` refuse `closed` | Rien ne se joint à un bilan déjà envoyé (sonde P1). |
+| Clé changée sur place | `checkin_media_key_gone` aussi `after update of key_id, coach_id` | Une clé modifiée par UPDATE efface ce qui était chiffré pour l'ancienne (sonde P3). |
+| Pistes du MP4 | `mp4MetaFree` refuse toute piste dont le `hdlr` n'est ni `vide` ni `soun` | Une piste de métadonnées (`mebx`, `meta`) pourrait porter un lieu. |
 | Après l'envoi | L'élève ne peut plus regarder son fichier (chiffré pour le coach seul) ; il voit sa sorte et sa durée et peut le retirer | Une copie lisible par l'élève demanderait une clé de l'élève : plus de surface pour peu de valeur. |
 | Vocal de réponse du coach | **Plus tard** | L'élève n'a pas de clé : il faudrait lui en créer une (trousseau, Face ID, nouvel iPhone), comme au coach. Le coach répond par écrit (réponse du bilan, messages) en attendant. |
 | iPad, mode grand écran | Comme les photos : le cadre isolé n'a pas la clé ; la section renvoie à l'app (fiche de l'élève, Face ID) ou à un ordinateur relié | Sur iPad hors mode grand écran, les écrans de l'app (`coach-media:UID`) marchent comme sur iPhone. `MDLF_COACH_HOST` pour les médias : piste suivante, avec celle des photos. |
@@ -129,8 +137,24 @@ l'élève retire d'anciens fichiers (ils partent aussi avec le bilan, au plus ta
 | App iPhone : module `MdlfCheckinMedia`, textes d'accès (micro, appareil photo, photothèque), manifeste de confidentialité | **BUILD iOS**, soumise à Apple, décrite dans la note d'examen (docs/REVUE_APPLE.md, section 2 et 6.9) ; jamais à chaud : `bilan.video-vocal` dans `features.json`, à ajouter à `store/derniere-build.json` à l'approbation. Une app d'avant le module ne propose rien (`available` faux). |
 | App Store Connect, confidentialité | **Avant la build** : ajouter **Données audio** (Audio Data) ; garder **Photos ou vidéos** (description complétée) ; liées à l'identité, Fonctionnalité de l'app, pas de suivi (docs/revue/SOUMISSION.md, section 5) |
 | privacy.html (FR et EN) | Paragraphes « Vidéo et message vocal dans un bilan » / « Video and voice message in a check-in » : publiés par le job `deploy` avec les pages juridiques, **avant** la build |
-| Site du coach (lecteur, CSP `media-src blob:`) | Déploiement Vercel du site (`npm run coach-web:build`), après la migration |
+| Site du coach (lecteur, CSP `media-src blob:`) | Job `coach-web-deploy` de tests.yml, au push sur `main` une fois tous les tests verts : `npm run coach-web:build` (dist-coach/, en-têtes `_headers` tirés de `coach-web/vercel.json`, CSP comprise) puis Cloudflare Pages (projet `mdlf-coach`, coach.mdlf.app) ; donc à la fusion dans `main`, après la migration. Vérifié : `dist-coach/_headers` contient `media-src blob:` |
+| Allumage | **Seulement après le passage au plan Pro de Supabase**, décidé par Maxence (voir « Allumer la fonction ») : tant qu'elle est éteinte, la build et le site ne proposent ni n'affichent rien de nouveau |
 | Registre RGPD | Maxence : ajouter le traitement (vidéos et vocaux, données de santé possibles, consentement 9.2.a) au registre, et à l'AIPD des photos de bilan |
+
+## Allumer la fonction (après le passage au plan Pro)
+
+La migration l'installe **éteinte** : la production est sur le plan gratuit de Supabase (1 Go de stockage, rempli par
+environ cinq élèves actifs). Une fois le projet passé au plan Pro (décision de Maxence), dans l'éditeur SQL (rôle
+`postgres`) :
+
+```sql
+update public.app_config set value = 'true'::jsonb, updated_at = now() where key = 'checkin_media_on';
+select value from public.app_config where key = 'checkin_media_on';   -- true
+```
+
+Effet à la relecture suivante de l'app et du site (ouverture d'un bilan) ; aucune build ni OTA. Pour la revue d'Apple,
+la build doit être examinée **allumée** (règle 2.5.19) : soumettre la build après l'allumage, ou dire dans la note
+d'examen que la fonction est éteinte et ne pas la décrire.
 
 ## Éteindre la fonction
 

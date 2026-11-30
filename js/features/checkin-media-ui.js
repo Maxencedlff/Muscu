@@ -19,6 +19,7 @@
 const ckmWho = () => esc(coachName() || myCoachWord('ton'));
 const CKM_LABEL = { video: 'Vidéo', voice: 'Message vocal' };
 const ckmItemLabel = m => `${CKM_LABEL[m.kind]}, ${ckmClock(m.durationMs)}`;
+let ckmPreparing = false;   // vidéo choisie, en cours de réencodage par le module natif (quelques secondes)
 
 // ── Rubrique du bilan ───────────────────────────────────────
 
@@ -33,15 +34,28 @@ function ckmRowHtml(m) {
             <button class="cph-remove" data-action="ckm-remove" data-id="${esc(m.id)}" aria-label="Retirer : ${esc(m.kind === 'video' ? 'vidéo' : 'message vocal')} de ${esc(ckmSpoken(m.durationMs))}">Retirer</button>
           </div>`;
 }
+// Fichier supprimé par le coach : une ligne dans le bilan, pour que l'élève le sache (rien d'autre n'en reste)
+function ckmRemovedHtml(x) {
+  const what = x.kind === 'video' ? 'Supprimée' : 'Supprimé';
+  return `
+          <div class="cell ckm-row ckm-row--gone">
+            <span class="ckm-ico" aria-hidden="true">${icon(x.kind === 'video' ? 'video' : 'mic', 20)}</span>
+            <span class="cell__body"><span class="cell__title">${CKM_LABEL[x.kind]} · <span class="num">${ckmClock(x.durationMs)}</span></span>
+              <span class="cell__sub">${what} par ${ckmWho()}${x.at ? ` le ${esc(fmtDate(x.at, 'short'))}` : ''}</span></span>
+          </div>`;
+}
+const ckmRemovedOf = reqId => (ckmListed() ? (ckm.state.removed || []).filter(x => x.requestId === reqId) : []);
+
 // Bouton « Ajouter » d'une sorte, ou rien (bilan plein pour elle)
 function ckmAddHtml(req, kind) {
   const can = ckmCanAdd(req.id, kind);
   if (!can.ok) return can.why === 'too_many'
     ? `<div class="cell"><span class="cell__body"><span class="cell__sub">${kind === 'video' ? `${CKM_TOTAL} vidéos envoyées à ${ckmWho()} : retires-en une dans ${myCoachWord('Mon')} pour en joindre une autre.` : `${CKM_TOTAL} vocaux envoyés à ${ckmWho()} : retires-en un dans ${myCoachWord('Mon')} pour en joindre un autre.`}</span></span></div>` : '';
-  const busy = ckm.busy === kind;
+  const busy = ckm.busy === kind, prep = kind === 'video' && ckmPreparing;
+  const label = prep ? 'Préparation de la vidéo…' : busy ? 'Envoi…' : kind === 'video' ? 'Ajouter une vidéo' : 'Ajouter un vocal';
   return `
-          <button class="cell cell--action ckm-add" data-action="${kind === 'video' ? 'ckm-video' : 'ckm-voice'}" data-id="${esc(req.id)}" ${ckm.busy ? 'disabled' : ''}${busy ? ' aria-busy="true"' : ''}>
-            ${icon(kind === 'video' ? 'video' : 'mic', 20)}<span>${busy ? 'Envoi…' : kind === 'video' ? 'Ajouter une vidéo' : 'Ajouter un vocal'}</span></button>`;
+          <button class="cell cell--action ckm-add" data-action="${kind === 'video' ? 'ckm-video' : 'ckm-voice'}" data-id="${esc(req.id)}" ${ckm.busy || ckmPreparing ? 'disabled' : ''}${busy || prep ? ' aria-busy="true"' : ''}>
+            ${icon(kind === 'video' ? 'video' : 'mic', 20)}<span>${label}</span></button>`;
 }
 // Rubrique « Pour <coach> » de l'écran d'un bilan ouvert (avant le texte « ce que voit le coach »)
 function ckmSectionHtml(req) {
@@ -56,7 +70,7 @@ function ckmSectionHtml(req) {
   if (!ckm.state) return ckm.missing ? '' : note(ckm.error === 'offline' ? 'Pas d\'Internet : la vidéo et le vocal s\'ajoutent avec du réseau.' : 'Chargement…');
   if (ckmDisabled()) return mine.length ? note('L\'ajout de vidéos et de vocaux est suspendu en ce moment. Tu peux retirer ce qui est déjà joint.') : '';
   if (!ckm.state.ready) return note(`${who} n'a pas encore activé la réception des photos et vidéos de bilan.`);
-  const byKind = k => mine.filter(m => m.kind === k).map(ckmRowHtml).join('');
+  const byKind = k => mine.filter(m => m.kind === k).map(ckmRowHtml).join('') + ckmRemovedOf(req.id).filter(x => x.kind === k).map(ckmRemovedHtml).join('');
   return `${head}
         <div class="group ckm-group">
           ${byKind('video')}${ckmAddHtml(req, 'video')}
@@ -66,9 +80,9 @@ function ckmSectionHtml(req) {
 }
 // Bilan envoyé (ou en attente du réseau) : ce qui est joint, retirable
 function ckmDoneHtml(req) {
-  const mine = ckmListed() ? ckmOfRequest(ckm.state.media, req.id) : [];
-  if (!mine.length) return '';
-  return `<h2 class="group-title">Joint au bilan</h2><div class="group">${mine.map(ckmRowHtml).join('')}</div>
+  const mine = ckmListed() ? ckmOfRequest(ckm.state.media, req.id) : [], gone = ckmRemovedOf(req.id);
+  if (!mine.length && !gone.length) return '';
+  return `<h2 class="group-title">Joint au bilan</h2><div class="group">${mine.map(ckmRowHtml).join('')}${gone.map(ckmRemovedHtml).join('')}</div>
         <p class="group-foot">${ckmWho()} peut les ouvrir. Retirés, ils sont effacés de chez ${ckmWho()} et du serveur.</p>`;
 }
 
@@ -114,6 +128,7 @@ const CKM_ERRORS = {
   denied_camera: 'L\'app n\'a pas accès à l\'appareil photo. Autorise-le dans Réglages › MDLF Training.',
   denied_mic: 'L\'app n\'a pas accès au micro. Autorise-le dans Réglages › MDLF Training.',
   failed: 'Enregistrement impossible. Réessaie.',
+  busy_video: 'Une vidéo est déjà en préparation : patiente quelques secondes, puis réessaie.',
 };
 function ckmErrorText(kind) { return CKM_ERRORS[kind] || coachErrorText(kind); }
 
@@ -129,16 +144,29 @@ async function ckmAttachFlow(reqId, kind, file) {
 
 // ── Vidéo ───────────────────────────────────────────────────
 
+// Rubrique redessinée en place (bouton occupé), position de l'écran gardée
+function ckmRepaintSection() {
+  if (currentView() !== 'checkin') return;
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+}
 async function ckmVideoFlow(reqId) {
-  if (ckm.busy || !ckmCanAdd(reqId, 'video').ok) return;
+  if (ckm.busy || ckmPreparing || !ckmCanAdd(reqId, 'video').ok) return;
   if (!(await ckmChecks())) return;
   let file = null;
   for (;;) {
     const src = await dialog({ type: 'sheet', title: 'Ajouter une vidéo', message: '60 secondes au plus : une série, une exécution à corriger.',
       actions: [{ label: 'Filmer', value: 'camera' }, { label: 'Choisir dans Photos', value: 'library' }, { label: 'Annuler', style: 'cancel' }] });
     if (src !== 'camera' && src !== 'library') return;
-    const r = await NativeMedia.pickVideo({ source: src, maxSeconds: CKM_KINDS.video.maxMs / 1000 });
+    // Le module choisit puis réencode (quelques secondes, sans écran natif) : l'état est dit AVANT l'appel, bouton
+    // occupé et annonce VoiceOver, pour que rien ne semble figé au retour du sélecteur
+    ckmPreparing = true;
+    ckmRepaintSection();
+    announce('Préparation de la vidéo');
+    let r;
+    try { r = await NativeMedia.pickVideo({ source: src, maxSeconds: CKM_KINDS.video.maxMs / 1000 }); }
+    finally { ckmPreparing = false; ckmRepaintSection(); }
     if (r?.canceled) continue;
+    if (r?.busy) { showToast(ckmErrorText('busy_video'), { error: true }); return; }
     if (!r?.path) {
       showToast(ckmErrorText(r?.denied ? 'denied_camera' : r?.tooBig ? 'too_big' : r?.outdated ? 'unavailable' : 'failed'), { error: true });
       return;

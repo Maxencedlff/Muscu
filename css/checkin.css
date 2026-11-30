@@ -159,6 +159,7 @@ html.type-xl .ck-seg { font-size: min(1rem, 26px); padding: 0; }
    niveau du micro est gris (une mesure, pas une action). Rien ne change au toucher sauf l'opacité.
 ═══════════════════════════════════════════════ */
 .ckm-row { gap: 12px; }
+.ckm-row--gone .cell__title { color: var(--label2); }
 .ckm-ico { flex: none; width: 22px; display: inline-flex; justify-content: center; color: var(--label2); }
 .ckm-ico .icon { width: 1.18em; height: 1.18em; }
 .ckm-add .icon { flex: none; }
@@ -174,7 +175,7 @@ html.type-xl .ck-seg { font-size: min(1rem, 26px); padding: 0; }
 
 /* Feuille d'enregistrement d'un vocal */
 .ckmv { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 0 4px; }
-.ckmv__time { margin: 0; font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.ckmv__time { margin: 0; font-size: var(--fs-large); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .ckmv__max { font-size: var(--fs-body); font-weight: 400; color: var(--label2); }
 .ckmv__meter { display: flex; align-items: center; justify-content: center; gap: 3px; height: 44px; width: 100%; max-width: 280px; }
 .ckmv__bar { flex: 1; max-width: 6px; height: 4px; border-radius: 3px; background: var(--label3); transition: height .1s linear; }

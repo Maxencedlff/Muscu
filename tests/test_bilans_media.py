@@ -7,7 +7,7 @@
    pointerdown ne change rien ; 2 vidéos et 1 vocal par bilan ; bilan envoyé : « Joint au bilan », retrait ; Mon coach ›
    Vidéos et vocaux ; 18 ans (déclaration demandée, tranche d'Apple 15-17 ans : rien) ; cibles de 44 pt, aucun texte coupé.
 2. App du coach (iPhone 13, WebKit) : fiche de l'élève › Vidéos et vocaux, Face ID simulé (clé des photos de bilan),
-   lecture déchiffrée au toucher (blob:), fermeture qui libère tout, « Ne plus voir ».
+   lecture déchiffrée au toucher (blob:), fermeture qui libère tout, « Supprimer » (l'élève en est prévenu).
 3. coach.mdlf.app (Chromium 1440 px sombre, WebKit 820 px clair) : section « Vidéo et vocal » du bilan, « Relier cet
    ordinateur » sans lien, « Afficher » sans session, lecteur déchiffré avec la session des photos, CSP sans violation.
 
@@ -169,7 +169,14 @@ def t_eleve(bench, eng, dev, theme):
         add_v.click()
         page.wait_for_selector('.ios-dialog')
         R.check('60 secondes' in page.inner_text('.ios-dialog'), f'{t} feuille vidéo : la limite dite')
+        # Le module choisit puis réencode : « Préparation de la vidéo… » dit avant l'appel (bouton occupé, annonce)
+        page.evaluate('__fakeMedia.hold = true')
         tap_dialog(page, 'Filmer')
+        page.wait_for_selector('[data-action="ckm-video"][aria-busy="true"]')
+        R.check('Préparation de la vidéo' in page.inner_text('[data-action="ckm-video"]') and page.locator('[data-action="ckm-voice"][disabled]').count() == 1,
+                f'{t} préparation : bouton occupé, l\'autre en attente')
+        capture(page, f'1b-eleve-preparation-{t}')
+        page.evaluate('__fakeMedia.hold = false; __fakeMedia.release()')
         page.wait_for_selector('.sheet .ckm-player')
         settle(page)
         R.check(page.evaluate("() => __fakeMedia.calls[0][1].source") == 'camera' and page.evaluate("() => __fakeMedia.calls[0][1].maxSeconds") == 60, f'{t} module : caméra, 60 s')
@@ -238,20 +245,32 @@ def t_eleve(bench, eng, dev, theme):
         R.check('Joint au bilan' in done and page.locator('.ck-view--done .ckm-row').count() == 2, f'{t} envoyé : « Joint au bilan », 2 lignes')
         page.locator('.ck-view--done .ckm-row').first.scroll_into_view_if_needed()
         capture(page, f'6-eleve-envoye-{t}')
+        # Mon coach › Vidéos et vocaux
+        page.evaluate("navigate('ckm-mine')")
+        page.wait_for_selector('.ckm-mine-view .ckm-row')
+        settle(page)
+        R.check(page.locator('.ckm-mine-view .ckm-row').count() == 2, f'{t} Mon coach › Vidéos et vocaux : la vidéo et le vocal')
+        layout(page, t, 'Mon coach', '.ckm-mine-view')
+        capture(page, f'7-eleve-mon-coach-{t}')
+        page.evaluate("id => navigate(makeRoute('checkin', id))", ids['req'])
+        page.wait_for_selector('.ck-view--done')
+        settle(page)
+        # Le coach supprime la vidéo : l'élève le voit dans son bilan (une ligne, sans le fichier)
+        page.evaluate("([ax, me]) => { const m = __sb.md.media.find(x => x.kind === 'video'); __sb.extraRpc.coach_media_hide(ax, { media: m.id }); }", [ids['alex'], ids['lea']])
+        page.evaluate('ckmRefresh()')
+        page.wait_for_selector('.ck-view--done .ckm-row--gone')
+        gone = page.inner_text('.ck-view--done .ckm-row--gone')
+        R.check('Supprimée par alex' in gone and '0:02' in gone, f'{t} supprimée par le coach : l\'élève est prévenu ({gone!r})')
+        page.locator('.ck-view--done .ckm-row--gone').scroll_into_view_if_needed()
+        capture(page, f'6b-eleve-supprimee-par-coach-{t}')
         # Retrait du vocal, après l'envoi
         page.locator('.ck-view--done .ckm-row [data-action="ckm-remove"]').last.click()
         page.wait_for_selector('.ios-dialog')
         R.check('Retirer ce message vocal' in page.inner_text('.ios-dialog'), f'{t} retrait : confirmation')
         tap_dialog(page, 'Retirer')
         page.wait_for_function("() => !__sb.md.media.some(m => m.kind === 'voice')")
-        R.check(page.evaluate("() => Object.keys(__sb.md.objs).length") == 1, f'{t} retrait : fichier effacé du compartiment')
-        # Mon coach › Vidéos et vocaux
-        page.evaluate("navigate('ckm-mine')")
-        page.wait_for_selector('.ckm-mine-view .ckm-row')
-        settle(page)
-        R.check(page.locator('.ckm-mine-view .ckm-row').count() == 1, f'{t} Mon coach › Vidéos et vocaux : la vidéo')
-        layout(page, t, 'Mon coach', '.ckm-mine-view')
-        capture(page, f'7-eleve-mon-coach-{t}')
+        R.check(page.evaluate("() => Object.keys(__sb.md.objs).length") == 1, f'{t} retrait : fichier du vocal effacé du compartiment (celui de la vidéo supprimée part à la purge)')
+        R.check(page.locator('.ck-view--done .ckm-row [data-action="ckm-remove"]').count() == 0, f'{t} plus rien à retirer')
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
 
@@ -267,6 +286,15 @@ def t_eleve_age(bench, eng, dev, theme):
         R.check('18 ans ou plus' in page.inner_text('.ios-dialog'), f'{t} sans déclaration : « As-tu 18 ans ou plus ? »')
         tap_dialog(page, 'Non')
         R.check(page.evaluate('__fakeMedia.calls.length') == 0, f'{t} « Non » : le module n\'est pas ouvert')
+        # Module occupé (une vidéo déjà en préparation) : dit à part, rien ne part
+        page.evaluate("() => { __sb.co.adults[__sb.meId()] = new Date().toISOString(); __fakeMedia.deny = 'busy'; }")
+        page.evaluate('ckmRefresh()')
+        settle(page)
+        page.locator('[data-action="ckm-video"]').click()
+        page.wait_for_selector('.ios-dialog')
+        tap_dialog(page, 'Filmer')
+        page.wait_for_function("() => [...document.querySelectorAll('.toast')].some(t => t.textContent.includes('déjà en préparation'))")
+        R.check(page.locator('[data-action="ckm-video"][aria-busy="true"]').count() == 0, f'{t} occupé : dit à part, bouton rendu')
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
     with bench.frozen_page(NOW, eng, dev, theme) as page:
         student_page(page, theme, band={'lowerBound': 15, 'upperBound': 17})
@@ -433,6 +461,18 @@ def t_site(bench):
             page.evaluate("deskPhLock('manual')")
             page.wait_for_selector('.md-sec [data-ph="show"]')
             R.check(page.evaluate('md.urls.size') == 0, f'{t} masqué : fichiers libérés')
+            # Liste relue à chaque ouverture du bilan ; erreur réseau dite et réessayable
+            page.evaluate("""() => { window.__mdOk = __sb.extraRpc.coach_checkin_media;
+                __sb.extraRpc.coach_checkin_media = () => ({ data: null, error: { message: 'TypeError: Failed to fetch', details: '', hint: '', code: '' } }); }""")
+            page.evaluate("location.hash = '#/'")
+            page.wait_for_timeout(300)
+            page.evaluate(f"location.hash = '#/eleve/{s['lea']}/bilans'")
+            page.wait_for_selector('.md-sec [data-md="retry"]', timeout=8000)
+            R.check('Réessayer' in page.inner_text('.md-sec'), f'{t} erreur réseau : dite, « Réessayer »')
+            page.evaluate('() => { __sb.extraRpc.coach_checkin_media = window.__mdOk; }')
+            page.click('.md-sec [data-md="retry"]')
+            page.wait_for_selector('.md-sec [data-ph="show"]', timeout=8000)
+            R.check(page.locator('.md-sec [data-md="retry"]').count() == 0, f'{t} réessayé : la section revient')
             csp = page.evaluate('window.__csp')
             R.check(not csp, f'{t} aucune violation de la CSP {csp}')
             R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')

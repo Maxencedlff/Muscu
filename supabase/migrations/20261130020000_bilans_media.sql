@@ -27,7 +27,9 @@
 --  120 s, 2 000 000 octets (+16), 1 par bilan ; 24 de chaque sorte par élève chez son coach ; 20 envois préparés par
 --  24 h (private.social_rate « checkin_media ») ; compartiment à 20 Mio par fichier, du chiffré seulement.
 --
---  Interrupteur : public.app_config « checkin_media_on » (true à l'installation). Faux : plus d'envoi ni de lecture par
+--  Interrupteur : public.app_config « checkin_media_on », ÉTEINT à l'installation (false) : la production est sur le
+--  plan gratuit de Supabase (1 Go), qu'une poignée d'élèves remplirait ; Maxence l'allume après le passage au plan Pro
+--  (docs/BILANS_MEDIA.md, « Allumer la fonction »). Faux : plus d'envoi ni de lecture par
 --  le coach (disabled) ; l'élève voit et retire ce qui est parti, la purge continue.
 --
 --  Réversible : supabase/rollback/20261130020000_bilans_media_down.sql (compartiment vidé d'abord par l'API). À
@@ -64,15 +66,31 @@ create table private.checkin_media_trash (
   at   timestamptz not null default now()
 );
 
+-- Fichier supprimé par le coach (coach_media_hide) : l'élève en est prévenu dans son bilan (« alex a supprimé ta
+-- vidéo »). Rien du fichier : sa sorte, sa durée, le bilan et la date. Effacé avec le bilan et avec le lien.
+create table public.checkin_media_removed (
+  id          uuid primary key,   -- identifiant du fichier supprimé
+  student_id  uuid not null,
+  coach_id    uuid not null,
+  request_id  uuid not null,
+  kind        text not null check (kind in ('video', 'voice')),
+  duration_ms int not null check (duration_ms between 1000 and 120000),
+  removed_at  timestamptz not null default now(),
+  foreign key (student_id, coach_id) references public.coach_links (student_id, coach_id) on delete cascade
+);
+create index checkin_media_removed_request on public.checkin_media_removed (request_id);
+
 alter table public.checkin_media enable row level security;
+alter table public.checkin_media_removed enable row level security;
 alter table private.checkin_media_trash enable row level security;
-revoke all on public.checkin_media, private.checkin_media_trash from public, anon, authenticated, service_role;
+revoke all on public.checkin_media, public.checkin_media_removed, private.checkin_media_trash from public, anon, authenticated, service_role;
 
 -- Compartiment privé : jamais public, 20 Mio par fichier, du chiffré seulement
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
   values ('checkin-media', 'checkin-media', false, 20971520, array['application/octet-stream']);
 
-insert into public.app_config (key, value) values ('checkin_media_on', 'true'::jsonb) on conflict (key) do nothing;
+-- Éteint à l'installation : allumé à la main après le passage au plan Pro (docs/BILANS_MEDIA.md)
+insert into public.app_config (key, value) values ('checkin_media_on', 'false'::jsonb) on conflict (key) do nothing;
 
 -- ── Briques privées ──────────────────────────────────────
 
@@ -108,22 +126,25 @@ create function private.checkin_media_request_gone() returns trigger
 $$
 begin
   delete from public.checkin_media m where m.request_id = old.id;
+  delete from public.checkin_media_removed x where x.request_id = old.id;
   return null;
 end
 $$;
 create trigger checkin_media_request_gone after delete on public.coach_checkin_requests
   for each row execute function private.checkin_media_request_gone();
 
--- Clé du coach effacée (remplacée, republiée, compte supprimé) : ce qui était chiffré pour elle part
+-- Clé du coach effacée (remplacée, republiée, compte supprimé) ou changée sur place (key_id modifié) : ce qui était
+-- chiffré pour l'ancienne part
 create function private.checkin_media_key_gone() returns trigger
   language plpgsql security definer set search_path = '' as
 $$
 begin
+  if tg_op = 'UPDATE' and new.key_id = old.key_id and new.coach_id = old.coach_id then return null; end if;
   delete from public.checkin_media m where m.coach_id = old.coach_id and m.key_id = old.key_id;
   return null;
 end
 $$;
-create trigger checkin_media_key_gone after delete on public.coach_photo_keys
+create trigger checkin_media_key_gone after delete or update of key_id, coach_id on public.coach_photo_keys
   for each row execute function private.checkin_media_key_gone();
 
 -- ── Politiques du compartiment (schéma checkin_media_rls, non exposé) ──
@@ -169,7 +190,8 @@ create policy checkin_media_delete on storage.objects for delete to authenticate
 -- ── Fonctions RPC (authenticated seulement) ──────────────
 
 -- Élève : { coach, enabled, ready, adult, key: { key_id, public_key } | null, limits, media: [{ id, request_id, kind,
--- duration_ms, bytes, sent_at }] } (prêts, chez mon coach actuel, du plus récent). Jamais la clé enveloppée.
+-- duration_ms, bytes, sent_at }] } (prêts, fichier encore là, chez mon coach actuel, du plus récent), removed: [{ id, request_id, kind,
+-- duration_ms, removed_at }] (supprimés par le coach). Jamais la clé enveloppée.
 create function public.student_media_state() returns jsonb
   language sql stable security definer set search_path = '' as
 $$
@@ -188,7 +210,13 @@ $$
                                                            'duration_ms', m.duration_ms, 'bytes', m.bytes, 'sent_at', m.sent_at)
                                         order by m.sent_at desc, m.id)
                        from l join public.checkin_media m on m.student_id = l.student_id and m.coach_id = l.coach_id
-                       where m.state = 'ready'), '[]'::jsonb))
+                       where m.state = 'ready'
+                         and exists (select 1 from storage.objects o where o.bucket_id = 'checkin-media'
+                                     and o.name = private.checkin_media_path(m.student_id, m.id))), '[]'::jsonb),
+    'removed', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'request_id', x.request_id, 'kind', x.kind,
+                                                             'duration_ms', x.duration_ms, 'removed_at', x.removed_at)
+                                          order by x.removed_at desc, x.id)
+                         from l join public.checkin_media_removed x on x.student_id = l.student_id and x.coach_id = l.coach_id), '[]'::jsonb))
 $$;
 
 -- Élève : préparer l'envoi d'un fichier joint à un bilan ouvert. → { id, path } ; le chiffré va ensuite à
@@ -258,6 +286,11 @@ begin
   if m.state = 'pending' then
     if m.created_at <= now() - interval '1 hour' then raise exception 'not_found' using errcode = 'P0001'; end if;
     if not private.checkin_media_on() then raise exception 'disabled' using errcode = 'P0001'; end if;
+    -- Bilan envoyé ou fermé entre la préparation et la validation : plus rien ne s'y joint
+    if exists (select 1 from public.coach_checkin_requests r
+               where r.id = m.request_id and (r.answered_at is not null or r.cancelled_at is not null)) then
+      raise exception 'closed' using errcode = 'P0001';
+    end if;
     select (o.metadata ->> 'size')::bigint into size from storage.objects o
       where o.bucket_id = 'checkin-media' and o.name = private.checkin_media_path(me, media);
     if size is null or size < 32 or size > (private.checkin_media_limits() -> m.kind ->> 'max_bytes')::bigint + 16 then
@@ -294,7 +327,10 @@ begin
     from public.checkin_media m
     join public.coach_checkin_requests r on r.id = m.request_id
     join public.coach_photo_keys k on k.coach_id = me and k.key_id = m.key_id
-    where m.student_id = student and m.coach_id = me and m.state = 'ready' and r.answered_at is not null), '[]'::jsonb));
+    where m.student_id = student and m.coach_id = me and m.state = 'ready' and r.answered_at is not null
+      -- Fichier effacé du stockage par l'élève (politique DELETE de son dossier) : la ligne n'est plus montrée, la purge l'efface
+      and exists (select 1 from storage.objects o where o.bucket_id = 'checkin-media'
+                  and o.name = private.checkin_media_path(m.student_id, m.id))), '[]'::jsonb));
 end
 $$;
 
@@ -305,6 +341,11 @@ $$
 declare me uuid := (select auth.uid());
 begin
   if me is null or not private.is_coach(me) then raise exception 'not_found' using errcode = 'P0001'; end if;
+  -- L'élève le saura dans son bilan (sorte et durée seulement) ; un fichier pas encore envoyé ne laisse rien
+  insert into public.checkin_media_removed (id, student_id, coach_id, request_id, kind, duration_ms)
+    select m.id, m.student_id, m.coach_id, m.request_id, m.kind, m.duration_ms from public.checkin_media m
+    where m.id = media and m.coach_id = me and m.state = 'ready'
+    on conflict (id) do nothing;
   delete from public.checkin_media m where m.id = media and m.coach_id = me;
 end
 $$;
@@ -321,6 +362,11 @@ begin
   delete from public.checkin_media m where m.state = 'pending' and m.created_at <= now() - interval '1 hour';
   delete from public.checkin_media m using public.coach_checkin_requests r
     where r.id = m.request_id and r.cancelled_at is not null and r.answered_at is null;
+  -- Prêt mais fichier effacé du stockage (par l'élève, directement par l'API) : la ligne ne sert plus à rien
+  delete from public.checkin_media m
+    where m.state = 'ready' and m.sent_at <= now() - interval '1 hour'
+      and not exists (select 1 from storage.objects o where o.bucket_id = 'checkin-media'
+                      and o.name = private.checkin_media_path(m.student_id, m.id));
   insert into private.checkin_media_trash (path)
     select o.name from storage.objects o
     where o.bucket_id = 'checkin-media' and o.created_at <= now() - interval '1 hour'
