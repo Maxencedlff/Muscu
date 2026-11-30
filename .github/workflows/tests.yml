@@ -221,6 +221,13 @@ jobs:
           PPL_ENGINES: ${{ matrix.engine }}
           HOME: /root
         run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_google.py
+      # Visio (docs/VISIO.md) : l'app et le site s'appellent pour de vrai (WebRTC entre deux Chromium, fausses caméras),
+      # sombre et clair ; Chromium seulement (seul moteur avec de faux périphériques de capture en ligne de commande)
+      - name: Visio coach ↔ élève, app contre site (WebRTC réel, fausses caméras)
+        if: matrix.engine == 'chromium'
+        env:
+          HOME: /root
+        run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_visio.py
       # Mode coach grand écran sur iPad (docs/COACH_IPAD.md) : l'app construite (dist/ avec dist/coach/), 1024 × 1366 et
       # 1366 × 1024, Chromium et WebKit (Firefox n'est pas un moteur d'iPad)
       - name: Mode coach grand écran sur iPad, ${{ matrix.engine }}
