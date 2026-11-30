@@ -15,6 +15,9 @@ import { writePagesFiles } from './pages-headers.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'coach-web');
 const OUT = path.join(ROOT, 'dist-coach');
+// Fichiers et balises du site installable (copiés pour le site, retirés de la copie embarquée)
+export const INSTALL_FILES = ['manifest.webmanifest', 'sw.js', 'offline.html', 'css/offline.css'];
+const INSTALL_TAGS = [/[ \t]*<link rel="manifest" [^>]*>\n/, /[ \t]*<link rel="icon" [^>]*>\n/, /[ \t]*<link rel="apple-touch-icon" [^>]*>\n/];
 
 // Construit l'appli web du coach dans `out` ; headers : 'pages' (_headers), 'vercel' (vercel.json) ou 'none'.
 // Rend le nombre de scripts partagés copiés
@@ -23,10 +26,24 @@ export function buildCoachWeb(out = OUT, { headers = 'pages' } = {}) {
   for (const entry of ['css', 'js']) fs.cpSync(path.join(SRC, entry), path.join(out, entry), { recursive: true });
   // 404.html : sans elle, Pages répondrait index.html en 200 à toute adresse inconnue (Vercel répond 404)
   if (headers !== 'none') fs.copyFileSync(path.join(SRC, '404.html'), path.join(out, '404.html'));
+  // Site installable (docs/COACH_WEB.md, « Installer sur cet appareil ») : manifeste, service worker, page hors ligne et
+  // icônes, sur le site seulement. La copie embarquée dans l'app n'en a pas l'usage : ni ces fichiers, ni leurs balises.
+  if (headers !== 'none') {
+    for (const f of INSTALL_FILES) fs.copyFileSync(path.join(SRC, f), path.join(out, f));
+    fs.mkdirSync(path.join(out, 'icons'), { recursive: true });
+    for (const f of fs.readdirSync(path.join(SRC, 'icons')).filter(f => !f.startsWith('source-'))) fs.copyFileSync(path.join(SRC, 'icons', f), path.join(out, 'icons', f));
+  }
   if (headers === 'vercel') fs.copyFileSync(path.join(SRC, 'vercel.json'), path.join(out, 'vercel.json'));
   else if (headers === 'pages') writePagesFiles(path.join(SRC, 'vercel.json'), out);
 
   let html = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
+  if (headers === 'none') {
+    for (const tag of INSTALL_TAGS) {
+      if (!tag.test(html)) throw new Error(`coach-web/index.html : balise d'installation introuvable (${tag.source})`);
+      html = html.replace(tag, '');
+    }
+    fs.rmSync(path.join(out, 'css', 'offline.css'));
+  }
   const shared = [...html.matchAll(/<script src="\.\.\/(js\/[^"]+)"><\/script>/g)].map(m => m[1]);
   if (shared.length < 30) throw new Error('coach-web/index.html : scripts partagés introuvables');
   for (const f of shared) {

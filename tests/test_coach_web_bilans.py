@@ -307,7 +307,7 @@ def matrix_case(browser, url, engine, w, h, touch, theme):
     try:
         review_flow(page, tag, theme, touch, w)
         editor_flow(page, tag, theme, touch, w)
-        keys = page.evaluate("Object.keys(localStorage).filter(k => !['mdlf_push_ask', 'mdlf_push_remind'].includes(k)).sort()")
+        keys = page.evaluate("Object.keys(localStorage).filter(k => !['mdlf_push_ask', 'mdlf_push_remind', 'mdlf_coach_install_seen'].includes(k)).sort()")
         check(keys == ['mdlf-coach-web-auth', 'mdlf_coach_web_active'], f'{tag} : localStorage {keys}')  # « Rester connecté », coché par défaut
         keys = page.evaluate("Object.keys(sessionStorage).sort()")
         check(keys == [], f'{tag} : sessionStorage {keys}')
@@ -442,7 +442,7 @@ def idle_end(browser, url, engine):
         check(page.get_attribute('#login-email', 'aria-invalid') is None, f'{engine} : champ e-mail marqué invalide')
         b = page.locator('#login-info').bounding_box(); f = page.locator('#login-email').bounding_box()
         check(b['y'] < f['y'], f'{engine} : information pas en haut du formulaire')
-        left = page.evaluate("Object.keys(sessionStorage).filter(k => k !== '__t').concat(Object.keys(localStorage).filter(k => !k.startsWith('mdlf_push_')))")
+        left = page.evaluate("Object.keys(sessionStorage).filter(k => k !== '__t').concat(Object.keys(localStorage).filter(k => !k.startsWith('mdlf_push_') && k !== 'mdlf_coach_install_seen'))")
         check(left == ['mdlf_coach_web_keep'] and page.evaluate("localStorage.getItem('mdlf_coach_web_keep')") == '0', f'{engine} : il reste {left}')
         check(page.get_attribute('#keep-login', 'aria-checked') == 'false', f'{engine} : décoche oubliée après la fin pour inactivité')
     finally:

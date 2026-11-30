@@ -1,0 +1,11 @@
+/* Page hors ligne (offline.html) : mêmes fonds que l'appli (noir pur en sombre), rien d'autre. */
+:root { color-scheme: light; --bg: #F2F2F7; --label: #000000; --label2: rgba(60,60,67,.78); }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --bg: #000000; --label: #FFFFFF; --label2: rgba(235,235,245,.66); } }
+* { box-sizing: border-box; margin: 0; }
+html, body { background: var(--bg); color: var(--label); }
+body { font: 15px/1.45 "SF Pro Text", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+main { max-width: 420px; text-align: center; }
+h1 { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+p { color: var(--label2); }
+p + p { margin-top: 18px; }
+a { color: var(--label); font-weight: 600; display: inline-block; min-height: 44px; padding: 11px 8px; }

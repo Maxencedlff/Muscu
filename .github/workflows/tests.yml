@@ -46,7 +46,7 @@ jobs:
           node-version: 22
           cache: npm
       - name: Syntaxe des scripts
-        run: for f in $(find js coach-web/js coach-embed -name '*.js') sw.js; do node --check "$f"; done
+        run: for f in $(find js coach-web/js coach-embed -name '*.js') sw.js coach-web/sw.js; do node --check "$f"; done
       # supabase-js et auth-js figés par package-lock : tests/unit/coach-web.mjs fait tourner le vrai auth-js (clés PKCE)
       - name: Dépendances pour les tests unitaires
         run: npm ci --ignore-scripts
@@ -219,6 +219,13 @@ jobs:
           PPL_ENGINES: ${{ matrix.engine }}
           HOME: /root
         run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_google.py
+      # Installer sur cet appareil (docs/COACH_WEB.md) : un clic dans Chromium, ligne vers l'appli sur iPhone et iPad,
+      # feuille « Ajouter au Dock » de Safari sur Mac, rien dans Firefox ; installabilité relevée par Chrome
+      - name: Installer sur cet appareil, ${{ matrix.engine }}
+        env:
+          PPL_ENGINES: ${{ matrix.engine }}
+          HOME: /root
+        run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_installer.py
       # Mode coach grand écran sur iPad (docs/COACH_IPAD.md) : l'app construite (dist/ avec dist/coach/), 1024 × 1366 et
       # 1366 × 1024, Chromium et WebKit (Firefox n'est pas un moteur d'iPad)
       - name: Mode coach grand écran sur iPad, ${{ matrix.engine }}

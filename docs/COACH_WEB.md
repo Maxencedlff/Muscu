@@ -34,6 +34,8 @@ coach-web/js/desk/prog-model.js, programme.js  vague 4 : onglet Programme (édit
 coach-web/js/desk/diet-model.js, nutrition.js  vague 4 : onglet Nutrition (plan envoyé, semaine cochée, envoi d'un plan)
 coach-web/js/desk/diet-edit-model.js, diet-editor.js  plans diète : logique pure, éditeur et envoi
 coach-web/js/desk/diet-lib.js, diet-pick.js           plans diète : liste (#/plans-diete) et Mes aliments ; dialogues (recherche Ciqual, code-barres, équivalents)
+coach-web/js/desk/install-model.js, install.js   installer le site sur cet appareil (section « Installer sur cet appareil »)
+coach-web/manifest.webmanifest, sw.js, offline.html, css/offline.css, icons/   site installable (même section)
 coach-web/js/desk/main.js   routes, gestes, clavier, inactivité, confirmation avant de quitter, démarrage (deskStart)
 coach-web/vercel.json       seule source des en-têtes : traduits en _headers (Cloudflare Pages) par la construction ;
                             garde aussi la redirection 308 de mdlf-coach.vercel.app vers coach.mdlf.app (copie de secours)
@@ -500,6 +502,45 @@ mêmes lectures une par une (séances par pages de 30 jusqu'au début de la fen�
 - **Design** (règles de Maxence) : SF Pro ou la pile système ; noir pur en sombre, clair selon le réglage du système ;
   un seul orange en accent, jamais en aplat sous un texte noir (boutons teintés : fond orange pâle, texte orange
   foncé) ; aucun dégradé, aucune lueur, aucun verre, aucune ombre de carte, pas de majuscules espacées.
+
+## Installer sur cet appareil (30/11, branche coach-install)
+
+Demande de Maxence : que les coachs mettent le site sur leur écran d'accueil ou leur bureau en un clic, avec le logo du
+raccourci « MDLF Coach » (chronomètre noir avec un M, fond crème).
+
+- **Icônes** : `coach-web/icons/source-1024.png` est le logo du raccourci, tel quel (identique pixel pour pixel au
+  fichier `MDLF Coach.ico`), et `source-petit-1024.png` sa variante pour 16 et 32 px. `python3 scripts/coach-icons.py`
+  ne fait que les réduire : 192 et 512 (coins transparents, comme le raccourci), 512 maskable et apple-touch-icon 180
+  (coins remplis de crème, le système découpe lui-même ; le script vérifie que le dessin tient dans la zone sûre),
+  favicon 32. Les sources ne sont pas publiées.
+- **Manifeste** (`manifest.webmanifest`) : « MDLF Coach », `start_url`, `scope` et `id` à `./` (donc
+  https://coach.mdlf.app/ en ligne, `/coach-web/` dans les tests), `standalone`, fond noir.
+- **Service worker** (`sw.js`) : il n'existe que parce que Chrome n'offre l'installation en un clic
+  (`beforeinstallprompt`) qu'à un site dont le service worker répond aux pages. Pages du site : toujours le réseau ;
+  hors ligne seulement, `offline.html` (fixe, sans script). Tout le reste (scripts, Supabase, Apple, Google, Open Food
+  Facts, photos) n'est jamais touché. Seuls `offline.html` et `css/offline.css` sont en cache : rien des élèves, aucune
+  réponse du serveur. Enregistré par `js/desk/install.js`, sur le site seulement. CSP : `worker-src 'self'` (page et
+  en-têtes), `manifest-src 'self'` existait déjà.
+- **Ce que voit le coach** (`js/desk/install-model.js`, logique pure ; `js/desk/install.js`, l'écran) :
+  - Chrome, Edge, Android : Réglages › Cet appareil › « Installer sur cet appareil » ouvre la fenêtre d'installation du
+    navigateur, un clic ;
+  - Safari sur Mac (17 et plus) : le même bouton ouvre une feuille en 2 étapes illustrées (menu Fichier, puis
+    « Ajouter au Dock… ») : Safari n'offre aucune installation par le code ;
+  - iPhone et iPad : pas d'installation, le coach a déjà l'appli native. Une ligne l'y renvoie, sur iPhone « Sur
+    iPhone, utilise l'onglet Coach de l'appli MDLF Training. », sur iPad « Sur iPad, ouvre l'appli MDLF Training ›
+    Coach › Mode grand écran : c'est ce même site, dans l'appli. ». Safari sur iPad se présente comme un Mac : il se
+    reconnaît à `navigator.maxTouchPoints > 1` ;
+  - rien quand le site est déjà installé (`display-mode: standalone`), dans un navigateur qui ne le permet pas
+    (Firefox), ni dans la copie embarquée de l'app (la construction en retire aussi le manifeste et les icônes) ;
+  - **rappel** : une seule fois sur l'appareil, juste après la connexion, une carte discrète en bas à droite (le même
+    texte, le bouton « Installer » ou « Comment faire », une croix). `mdlf_coach_install_seen` dans localStorage (une
+    préférence d'affichage, rien des élèves, gardée après « Se déconnecter » : une fois par appareil). Les autres
+    tests E2E la posent d'avance et bloquent le service worker (`open_desk(install=False)`).
+- Tests : `tests/unit/coach-web-installer.mjs` (appareils, offres, manifeste, icônes, service worker, CSP,
+  construction) ; `python3 tests/test_coach_web_installer.py` (Chromium : rappel et bouton, fenêtre simulée, caché une
+  fois installé ou en standalone, installabilité relevée par Chrome lui-même avec `Page.getInstallabilityErrors`, page
+  hors ligne, cache sans donnée ; WebKit : iPhone, iPad, Safari sur Mac ; Firefox : rien ; sombre et clair). Étape du
+  job `coach-web` de `tests.yml`.
 
 ## Tests
 

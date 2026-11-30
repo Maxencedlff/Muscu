@@ -47,6 +47,9 @@ const DESK_ICONS = {
   photo: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17 4.5-4 3.5 3 3-2.5 5 4"/>',
   steps: '<path d="M8 4c1.8 0 2.5 2.5 2.2 5S8.5 12.5 7 12 5 9.5 5.3 7.5 6.5 4 8 4zM16 9c1.5 0 2.7 2.5 2.4 4.6s-1.6 3.4-3 3-2-2.6-1.7-4.6S14.5 9 16 9zM6.5 14.5l3.2.6-.4 2.6a1.6 1.6 0 0 1-3.2-.6zM14.3 19l3.1.5-.3 1.4a1.6 1.6 0 0 1-3.1-.5z"/>',
   flag: '<path d="M6 21V4M6 4h11l-2 4 2 4H6"/>',
+  // Installer sur cet appareil (js/desk/install.js) : flèche qui descend dans un plateau ; fermer : croix
+  install: '<path d="M12 4v10M7.5 9.5 12 14l4.5-4.5M5 15.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2.5"/>',
+  close: '<path d="m7 7 10 10M17 7 7 17"/>',
   bandage: '<rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-45 12 12)"/><path d="M11 11h.01M13 13h.01M13 11h.01M11 13h.01"/>',
 };
 function deskIcon(name, cls = '') { return `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${DESK_ICONS[name] || ''}</svg>`; }

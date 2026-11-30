@@ -270,7 +270,7 @@ def web_journey(browser, url, engine):
             check(page.evaluate("(async () => { try { await crypto.subtle.exportKey('pkcs8', ph.session.priv); return 'exportée'; } catch { return 'refusée'; } })()") == 'refusée', f'{tag} : clé du coach exportable')
             # « Rester connecté » coché par défaut (26/11/2026) : seules la session et l'heure du dernier geste, dans
             # localStorage ; rien dans l'onglet (hors état du faux serveur, « __… »)
-            keys = page.evaluate("Object.keys(localStorage).filter(k => !k.startsWith('mdlf_push_')).sort()")
+            keys = page.evaluate("Object.keys(localStorage).filter(k => !k.startsWith('mdlf_push_') && k !== 'mdlf_coach_install_seen').sort()")
             check(keys == ['mdlf-coach-web-auth', 'mdlf_coach_web_active'], f'{tag} : localStorage {keys}')
             keys = page.evaluate("Object.keys(sessionStorage).filter(k => !k.startsWith('__')).sort()")
             check(keys == [], f'{tag} : sessionStorage {keys}')

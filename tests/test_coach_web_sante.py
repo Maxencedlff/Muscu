@@ -83,7 +83,7 @@ def common(page, tag, theme):
     check(not small, f'{tag} : cibles de moins de 44 px {small[:5]}')
     check(not page.evaluate('window.__csp || []'), f'{tag} : CSP {page.evaluate("window.__csp")}')
     check(not page.errors, f'{tag} : erreurs {page.errors}')
-    keys = page.evaluate("Object.keys(localStorage).filter(k => !['mdlf_push_ask', 'mdlf_push_remind'].includes(k)).sort()")
+    keys = page.evaluate("Object.keys(localStorage).filter(k => !['mdlf_push_ask', 'mdlf_push_remind', 'mdlf_coach_install_seen'].includes(k)).sort()")
     # Rien des élèves : seules la session et l'heure du dernier geste (embarquée : pas même la session)
     check(set(keys) <= {'mdlf-coach-web-auth', 'mdlf_coach_web_active'}, f'{tag} : localStorage {keys}')
 
