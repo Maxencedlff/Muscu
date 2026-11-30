@@ -299,6 +299,51 @@ def t_photo_dictee(bench):
             ctx.__exit__(None, None, None)
 
 
+def t_photos_dix(bench):
+    """Retour des testeurs (« l'import bloque à 5 images ») : « Choisir dans Photos » demande 10 photos au module et le
+    dit ; 7 photos sont toutes lues ; 12 photos (coquille qui ne borne pas) : alerte claire, rien n'est lu."""
+    for theme in ('light', 'dark'):
+        ctx, page = open_native(bench, theme, {'pages': [PHOTO_PAGE] * 7})
+        try:
+            page.wait_for_selector('[data-action="pimp-photo"]')
+            page.click('[data-action="pimp-photo"]')
+            page.wait_for_selector('.ios-dialog')
+            sheet_text = page.locator('.ios-dialog').inner_text()
+            R.check('10 photos au plus' in sheet_text, f'{theme} la feuille dit la limite : « {sheet_text[:120]} »')
+            if theme == 'light':
+                shot(page, LOT, 'photos-limite-iPhone_13-light')
+            page.locator('.ios-dialog button', has_text='Choisir dans Photos').click()
+            page.wait_for_selector('.pimp-row')
+            settle(page)
+            pick = [c for c in page.evaluate('__pr.calls') if c[1] == 'pick'][-1][2]
+            R.check(pick['source'] == 'photos' and pick['limit'] == 10, f'{theme} 10 photos demandées au module (avant : 5) {pick.get("limit")}')
+            R.check(page.evaluate('__pr.progress')[-1] == [7, 7], f'{theme} 7 photos toutes lues {page.evaluate("__pr.progress")[-1]}')
+            R.check(page.locator('.pimp-row').count() >= 7, f'{theme} 7 photos : les exercices de chaque page ({page.locator(".pimp-row").count()})')
+            # Second import, 12 photos : refusé avec le message, jamais coupé sans rien dire
+            page.evaluate("__pr.pages = Array.from({ length: 12 }, () => __pr.pages[0])")
+            page.click('[data-action="pimp-edit-text"]')
+            page.wait_for_selector('[data-action="pimp-photo"]')
+            settle(page)
+            page.click('[data-action="pimp-photo"]')
+            page.wait_for_selector('.ios-dialog')
+            page.locator('.ios-dialog button', has_text='Choisir dans Photos').click()
+            page.wait_for_selector('.ios-dialog--alert', timeout=5000)
+            alert = page.locator('.ios-dialog--alert').inner_text()
+            R.check('10 photos au plus par import ; fais un second import pour la suite' in alert, f'{theme} 12 photos : message clair « {alert[:160]} »')
+            check_layout(page, theme, '12 photos refusées')
+            shot(page, LOT, f'photos-trop-iPhone_13-{theme}')
+            page.locator('.ios-dialog--alert button', has_text='OK').click()
+            settle(page)
+            R.check(routeName_is(page, 'texte'), f'{theme} 12 photos : rien n\'est lu, l\'écran reste sur le texte')
+            R.check(not page.errors, f'{theme} photos : aucune erreur JS {page.errors}')
+        finally:
+            ctx.__exit__(None, None, None)
+
+
+def routeName_is(page, step):
+    return page.evaluate("() => { const r = currentRoute(); return routeName(r) === 'plan-import' && (routeParams(r)[0] || 'texte') === %s; }" % json.dumps(step))
+
+
 def t_limites_reglages(bench):
     """Texte trop long : « Programme incomplet » dit à l'écran ; matériel changé = à vérifier ; Réglages › Corrections
     retenues liste et oublie (pierre tombale) ; dictée sans reconnaissance hors ligne : Dicter n'est pas proposé."""
@@ -595,4 +640,4 @@ def t_aide_ia(bench):
         ctx.__exit__(None, None, None)
 
 
-run_main(R, [t_import_texte], once=[t_corriger_enregistrer, t_pdf, t_photo_dictee, t_limites_reglages, t_aide_ia, t_aide_ia_photo])
+run_main(R, [t_import_texte], once=[t_corriger_enregistrer, t_pdf, t_photo_dictee, t_photos_dix, t_limites_reglages, t_aide_ia, t_aide_ia_photo])
