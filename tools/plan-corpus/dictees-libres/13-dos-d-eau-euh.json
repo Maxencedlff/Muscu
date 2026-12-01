@@ -1,0 +1,46 @@
+{
+  "id": "13-dos-d-eau-euh",
+  "category": "dictee-libre",
+  "description": "Fautes : « d'eau » pour dos dans l'en-tête, « euh » laissés au milieu, « voilà c'est tout » en fin de dictée.",
+  "said": "donc séance dos euh tirage vertical prise large quatre séries de dix euh rowing haltère unilatéral trois séries de douze par bras après euh pull-over à la poulie trois fois quinze et pour finir extension lombaires trois fois quinze voilà c'est tout",
+  "text": "Donc séance d'eau, euh tirage vertical prise large quatre séries de 10 euh rowing haltère unilatéral trois séries de 12 par bras après euh pull-over à la poulie 3 × 15 et pour finir extension lombaires 3 × 15 voilà c'est tout",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "dos",
+        "exercises": [
+          {
+            "line": "tirage vertical prise large quatre séries de 10",
+            "name": "Tirage vertical prise large",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "rowing haltère unilatéral trois séries de 12",
+            "name": "Rowing haltère unilatéral",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12,
+            "uni": true
+          },
+          {
+            "line": "pull-over à la poulie 3 × 15",
+            "name": "Pull-over poulie",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "extension lombaires 3 × 15",
+            "name": "Extension lombaires",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          }
+        ]
+      }
+    ]
+  }
+}

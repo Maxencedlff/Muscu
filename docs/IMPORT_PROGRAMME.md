@@ -38,10 +38,10 @@ suite ». La numérisation prend 30 pages au plus (`maxScanPages`), un PDF scann
 coupure dite à l'écran). Une lecture de plusieurs
 pages montre « Page N sur M » et un bouton Annuler (`onProgress`, `PlanReader.cancelRead`) ; Vision lit des
 miniatures bornées à 3 000 px (`CGImageSourceCreateThumbnailAtIndex`), pas l'image entière. Un PDF sans texte passe par
-`PlanReader.readFile` (scan). Dictée : « Dicter » lance directement le **pas à pas** (« Quel exercice ? » puis
-« Combien de séries et de reps ? », vocabulaire réduit à chaque question, `planDictationWords`), sans feuille de
-choix ; le mode libre (« Tout d'un coup ») reste dans le code derrière la constante `PIMP_DICT_FREE`, éteinte (une
-dictée libre est presque toujours mal découpée sur le corpus réel). Annuler abandonne toute la dictée ; une réponse
+`PlanReader.readFile` (scan). Dictée : « Dicter » ouvre une feuille de choix, **« Pas à pas » en tête** et mis en avant (« Quel exercice ? »
+puis « Combien de séries et de reps ? », vocabulaire réduit à chaque question, `planDictationWords`), puis « Tout d'un
+coup » (depuis le 01/12/2026, build suivante : `programme.import-dictee-libre` ; voir « Dictée libre » plus bas) ;
+`PIMP_DICT_FREE` à false remet le pas à pas seul, sans feuille. Annuler abandonne toute la dictée ; une réponse
 vide repose la même question (rien ne se décale) ; « J'ai fini » lit ce qui est déjà dicté. Une photo prise ou
 choisie est aussi gardée en mémoire le temps de l'import, en copie réduite (`PlanReader.pick(…, { keepImage:
 true })`, JPEG de 1 600 px, une par page depuis la build 185, 10 au plus : `images`, alignée sur `pages`), avec le
@@ -170,6 +170,36 @@ photos de biais ou floues (Vision mêle ou perd les lignes), les mouvements Cros
 jump, wall ball, power clean, thruster à la barre, push press : un exercice demande ses sous-muscles sourcés,
 fichier généré `js/data/exercise-parts.js`, et sa fiche « Comment faire »), les choix d'interprétation d'une vérité
 (« Pull over » seul = haltère ou poulie, « Développé haltères » = couché ou militaire selon la séance).
+
+### Dictée libre « Tout d'un coup » (01/12/2026)
+
+La dictée d'iOS rend un seul bloc : ponctuation posée au hasard (« Presse. À cuisses »), nombres en lettres ou collés
+(« cinq ans », « 48 » pour « quatre huit », « T4, séries »), mots de passage, séances et jours, phrases de coach
+(« alors pour lundi tu vas faire »), corrections (« quatre séries de douze non dix », « développé Arnold non
+développé militaire »). `planDictationText` (`js/data/plan-dictation.js`) le remet en lignes, une séance ou un
+exercice par ligne, sur l'appareil et sans IA, puis `planParse` le lit comme un texte écrit et l'écran Vérifier
+habituel s'ouvre (« Modifier le texte » montre ces lignes). Règles générales de la langue parlée, jamais un cas du
+corpus ; ajouts au moteur : homophones « lit trust », « quête Lebel », « curl mat » (`plan-match.js`), en-tête collé
+au premier exercice coupé là où le nom est le mieux reconnu (« séance B leg curl machine », « mardi pile traction »,
+`planHeadSplit`). L'aide de l'IA est proposée comme pour un texte, quand le moteur hésite, sur les seules lignes
+douteuses (mode lines, un seul appel, accord à chaque fois) : rien de nouveau ne part au serveur, jamais l'audio.
+
+Corpus : `tools/plan-corpus/dictees-libres/` (48 dictées, 274 exercices, écrites à l'aveugle par un agent qui n'a pas
+lu le moteur, texte tel que SFSpeech le rendrait : homophones, chiffres collés, ponctuation au hasard), partagé en
+lots avant le réglage (`lots.json`, 60 % en apprentissage) ; plus les vraies sorties SFSpeechRecognizer des 15
+scripts réels. `node tools/plan-corpus/mesure-dictee.mjs`.
+
+| Corpus | Lot | Dictées | Moteur avant (main) | Moteur après | Appellent l'IA | Texte entier |
+|---|---|---|---|---|---|---|
+| dictées écrites | apprentissage | 29 | 74,1 % | 90,7 % | 38 % | 1 |
+| dictées écrites | contrôle | 19 | 79,1 % | 91,0 % | 26 % | 0 |
+| SFSpeech réel, voix claires (Thomas, Amélie) | apprentissage | 27 | 36,0 % | 57,5 % | 85 % | 6 |
+| SFSpeech réel, voix claires | contrôle | 18 | 28,6 % | 40,0 % | 100 % | 5 |
+| SFSpeech réel, voix robotiques (Eddy, Flo) | les deux | 45 | 1 % | 2 % | 100 % | 42 |
+
+Une dictée aidée envoie 1,2 ligne en moyenne (environ 730 caractères de question). Écart à la règle des lots : les
+textes réels du lot de contrôle et les dictées 45 à 48 ont été vus une fois pendant le travail (dit dans `lots.json`) ;
+aucune règle n'en vient. Seuils : `tests/unit/plan-dictation.mjs` (88 % sur chaque lot du corpus écrit).
 
 ## Notre propre IA (préparée, pas branchée)
 

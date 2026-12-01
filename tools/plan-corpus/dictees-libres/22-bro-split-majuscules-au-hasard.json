@@ -1,0 +1,91 @@
+{
+  "id": "22-bro-split-majuscules-au-hasard",
+  "category": "dictee-libre",
+  "description": "Majuscules au hasard sur chaque mot, aucun séparateur sauf les jours, « Pec Dec » pour pec deck, « Leg Curl » seul.",
+  "said": "lundi pectoraux développé couché barre quatre fois dix pec deck trois fois quinze dips trois fois douze mardi dos tractions quatre fois huit tirage horizontal câble trois fois douze rowing haltère unilatéral trois fois dix par bras mercredi jambes squat quatre fois dix presse à cuisses trois fois quinze leg curl trois fois douze",
+  "text": "Lundi Pectoraux Développé Couché Barre 4 × 10 Pec Dec 3 × 15 Dips 3 × 12 Mardi Dos Tractions 4 × 8 Tirage Horizontal câble 3 × 12 Rowing Haltère unilatéral 3 × 10 par bras Mercredi Jambes Squat 4 × 10 Presse à Cuisses 3 × 15 Leg Curl 3 × 12",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "lundi pectoraux",
+        "exercises": [
+          {
+            "line": "Développé Couché Barre 4 × 10",
+            "name": "Développé couché barre",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "Pec Dec 3 × 15",
+            "name": "Pec deck",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "Dips 3 × 12",
+            "name": "Dips",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          }
+        ]
+      },
+      {
+        "label": "mardi dos",
+        "exercises": [
+          {
+            "line": "Tractions 4 × 8",
+            "name": "Tractions pronation",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "Tirage Horizontal câble 3 × 12",
+            "name": "Tirage horizontal câble",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "Rowing Haltère unilatéral 3 × 10",
+            "name": "Rowing haltère unilatéral",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10,
+            "uni": true
+          }
+        ]
+      },
+      {
+        "label": "mercredi jambes",
+        "exercises": [
+          {
+            "line": "Squat 4 × 10",
+            "name": "Squat barre",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "Presse à Cuisses 3 × 15",
+            "name": "Presse à cuisses",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "Leg Curl 3 × 12",
+            "name": "Leg curl machine",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "id": "07-jambes-corrections-propre",
+  "category": "dictee-libre",
+  "description": "Propre mais avec deux corrections parlées : « quatre séries de douze non dix » et « trois séries attends non plutôt quatre séries de douze » ; la dernière valeur compte. Repos « deux minutes trente ».",
+  "said": "séance jambes squat barre quatre séries de douze non dix repos deux minutes trente presse à cuisses trois séries de quinze leg curl machine trois séries attends non plutôt quatre séries de douze mollets debout quatre fois vingt",
+  "text": "Séance jambes squat barre quatre séries de 12 non 10 repos deux minutes 30, presse à cuisses trois séries de 15, leg curl machine trois séries attends non plutôt quatre séries de 12, mollets debout 4 × 20.",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "jambes",
+        "exercises": [
+          {
+            "line": "squat barre quatre séries de 12 non 10",
+            "name": "Squat barre",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10,
+            "rest": 150
+          },
+          {
+            "line": "presse à cuisses trois séries de 15",
+            "name": "Presse à cuisses",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "leg curl machine trois séries",
+            "name": "Leg curl machine",
+            "sets": 4,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "mollets debout 4 × 20",
+            "name": "Mollets debout",
+            "sets": 4,
+            "repMin": 20,
+            "repMax": 20
+          }
+        ]
+      }
+    ]
+  }
+}

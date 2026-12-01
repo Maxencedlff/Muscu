@@ -1,0 +1,90 @@
+{
+  "id": "35-full-body-lundi-mercredi-vendredi",
+  "category": "dictee-libre",
+  "description": "Full body 5×5 sur trois jours nommés ; fautes « cinq ans » pour cinq (soulevé de terre une série), « développer couché ».",
+  "said": "lundi squat barre cinq fois cinq développé couché barre cinq fois cinq rowing barre cinq fois cinq mercredi squat barre cinq fois cinq développé militaire barre cinq fois cinq soulevé de terre une série de cinq vendredi squat barre cinq fois cinq développé couché barre cinq fois cinq rowing barre cinq fois cinq",
+  "text": "Lundi squat barre 5 × 5 développé couché barre 5 × 5 rowing barre 5 × 5 mercredi squat barre 5 × 5 développé militaire barre 5 × 5 soulevé de terre une série de cinq ans vendredi squat barre 5 × 5, développer couché barre 5 × 5, rowing barre 5 × 5",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "lundi",
+        "exercises": [
+          {
+            "line": "squat barre 5 × 5",
+            "name": "Squat barre",
+            "sets": 5,
+            "repMin": 5,
+            "repMax": 5
+          },
+          {
+            "line": "développé couché barre 5 × 5",
+            "name": "Développé couché barre",
+            "sets": 5,
+            "repMin": 5,
+            "repMax": 5
+          },
+          {
+            "line": "rowing barre 5 × 5",
+            "name": "Rowing barre",
+            "sets": 5,
+            "repMin": 5,
+            "repMax": 5
+          }
+        ]
+      },
+      {
+        "label": "mercredi",
+        "exercises": [
+          {
+            "line": "squat barre 5 × 5",
+            "name": "Squat barre",
+            "sets": 5,
+            "repMin": 5,
+            "repMax": 5
+          },
+          {
+            "line": "développé militaire barre 5 × 5",
+            "name": "Développé militaire barre",
+            "sets": 5,
+            "repMin": 5,
+            "repMax": 5
+          },
+          {
+            "line": "soulevé de terre une série de cinq ans",
+            "name": "Soulevé de terre",
+            "sets": 1,
+            "repMin": 5,
+            "repMax": 5
+          }
+        ]
+      },
+      {
+        "label": "vendredi",
+        "exercises": [
+          {
+            "line": "squat barre 5 × 5",
+            "name": "Squat barre",
+            "sets": 5,
+            "repMin": 5,
+            "repMax": 5
+          },
+          {
+            "line": "développer couché barre 5 × 5",
+            "name": "Développé couché barre",
+            "sets": 5,
+            "repMin": 5,
+            "repMax": 5
+          },
+          {
+            "line": "rowing barre 5 × 5",
+            "name": "Rowing barre",
+            "sets": 5,
+            "repMin": 5,
+            "repMax": 5
+          }
+        ]
+      }
+    ]
+  }
+}

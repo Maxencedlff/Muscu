@@ -1,0 +1,88 @@
+{
+  "id": "02-haut-bas-lundi-jeudi-propre",
+  "category": "dictee-libre",
+  "description": "Propre. Haut/bas du corps sur deux jours nommés (« lundi », « jeudi »), ponctuation automatique, « par bras » et « par jambe », repos sur un exercice.",
+  "said": "lundi haut du corps développé couché haltères quatre fois dix tirage vertical prise large quatre fois dix développé militaire haltères trois fois dix rowing haltère unilatéral trois fois douze par bras curl biceps barre trois fois douze jeudi bas du corps squat barre quatre fois six repos trois minutes soulevé de terre roumain trois fois huit fentes bulgares trois fois dix par jambe mollets assis quatre fois quinze",
+  "text": "Lundi haut du corps développé couché haltères 4 × 10, tirage vertical prise large 4 × 10, développé militaire haltères 3 × 10, rowing haltère unilatéral 3 × 12 par bras, curl biceps barre 3 × 12. Jeudi bas du corps squat barre 4 × 6 repos trois minutes, soulevé de terre roumain 3 × 8, fentes bulgares 3 × 10 par jambe, mollets assis 4 × 15.",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "lundi haut du corps",
+        "exercises": [
+          {
+            "line": "développé couché haltères 4 × 10",
+            "name": "Développé couché haltères",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "tirage vertical prise large 4 × 10",
+            "name": "Tirage vertical prise large",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "développé militaire haltères 3 × 10",
+            "name": "Développé militaire haltères",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "rowing haltère unilatéral 3 × 12",
+            "name": "Rowing haltère unilatéral",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12,
+            "uni": true
+          },
+          {
+            "line": "curl biceps barre 3 × 12",
+            "name": "Curl biceps barre",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          }
+        ]
+      },
+      {
+        "label": "jeudi bas du corps",
+        "exercises": [
+          {
+            "line": "squat barre 4 × 6",
+            "name": "Squat barre",
+            "sets": 4,
+            "repMin": 6,
+            "repMax": 6,
+            "rest": 180
+          },
+          {
+            "line": "soulevé de terre roumain 3 × 8",
+            "name": "Soulevé de terre roumain",
+            "sets": 3,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "fentes bulgares 3 × 10",
+            "name": "Fentes bulgares",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10,
+            "uni": true
+          },
+          {
+            "line": "mollets assis 4 × 15",
+            "name": "Mollets assis",
+            "sets": 4,
+            "repMin": 15,
+            "repMax": 15
+          }
+        ]
+      }
+    ]
+  }
+}

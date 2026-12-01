@@ -1,0 +1,49 @@
+{
+  "id": "37-quadriceps-charges-ax-squat",
+  "category": "dictee-libre",
+  "description": "Charges en kilos sur chaque exercice ; faute « Ax squat » pour hack squat.",
+  "said": "séance quadriceps hack squat quatre fois dix à cent kilos presse à cuisses quatre fois douze à deux cents kilos extension quadriceps trois fois quinze à cinquante kilos fentes marchées haltères trois fois douze par jambe",
+  "text": "Séance quadriceps Ax squat 4 × 10 à 100 kg, presse à cuisses 4 × 12 à 200 kg, extension quadriceps 3 × 15 à 50 kg, fentes marchées haltères 3 × 12 par jambe",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "quadriceps",
+        "exercises": [
+          {
+            "line": "Ax squat 4 × 10 à 100 kg",
+            "name": "Hack squat",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10,
+            "load": 100
+          },
+          {
+            "line": "presse à cuisses 4 × 12 à 200 kg",
+            "name": "Presse à cuisses",
+            "sets": 4,
+            "repMin": 12,
+            "repMax": 12,
+            "load": 200
+          },
+          {
+            "line": "extension quadriceps 3 × 15 à 50 kg",
+            "name": "Extension quadriceps",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15,
+            "load": 50
+          },
+          {
+            "line": "fentes marchées haltères 3 × 12",
+            "name": "Fentes marchées haltères",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12,
+            "uni": true
+          }
+        ]
+      }
+    ]
+  }
+}

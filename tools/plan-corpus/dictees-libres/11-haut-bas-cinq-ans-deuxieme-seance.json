@@ -1,0 +1,78 @@
+{
+  "id": "11-haut-bas-cinq-ans-deuxieme-seance",
+  "category": "dictee-libre",
+  "description": "Fautes : « cinq ans » pour « cinq » (deux fois), « deuxième séance » comme séparateur, « au max » sans reps.",
+  "said": "première séance haut du corps développé couché barre cinq séries de cinq rowing barre quatre fois huit développé militaire haltères trois fois dix tractions trois séries au max deuxième séance bas du corps squat barre cinq séries de cinq soulevé de terre roumain trois fois huit fentes marchées haltères trois fois douze par jambe mollets assis quatre fois quinze",
+  "text": "Première séance haut du corps développé couché barre cinq séries de cinq ans rowing barre 4 × 8 développé militaire haltères 3 × 10 tractions trois séries au max deuxième séance bas du corps squat barre cinq séries de cinq ans, soulevé de terre roumain 3 × 8 fentes marchées haltères 3 × 12 par jambe mollets assis 4 × 15",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "haut du corps",
+        "exercises": [
+          {
+            "line": "développé couché barre cinq séries de cinq ans",
+            "name": "Développé couché barre",
+            "sets": 5,
+            "repMin": 5,
+            "repMax": 5
+          },
+          {
+            "line": "rowing barre 4 × 8",
+            "name": "Rowing barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "développé militaire haltères 3 × 10",
+            "name": "Développé militaire haltères",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "tractions trois séries au max",
+            "name": "Tractions pronation",
+            "sets": 3,
+            "amrap": true
+          }
+        ]
+      },
+      {
+        "label": "bas du corps",
+        "exercises": [
+          {
+            "line": "squat barre cinq séries de cinq ans",
+            "name": "Squat barre",
+            "sets": 5,
+            "repMin": 5,
+            "repMax": 5
+          },
+          {
+            "line": "soulevé de terre roumain 3 × 8",
+            "name": "Soulevé de terre roumain",
+            "sets": 3,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "fentes marchées haltères 3 × 12",
+            "name": "Fentes marchées haltères",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12,
+            "uni": true
+          },
+          {
+            "line": "mollets assis 4 × 15",
+            "name": "Mollets assis",
+            "sets": 4,
+            "repMin": 15,
+            "repMax": 15
+          }
+        ]
+      }
+    ]
+  }
+}

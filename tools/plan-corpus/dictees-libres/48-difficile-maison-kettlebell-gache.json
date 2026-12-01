@@ -1,0 +1,51 @@
+{
+  "id": "48-difficile-maison-kettlebell-gache",
+  "category": "dictee-libre",
+  "description": "Difficile : « quête Lebel » pour kettlebell, nom « pompes » perdu (« quatre. Séries de 20 »), « bu P. » pour burpees, « gâche » pour gainage.",
+  "said": "à la maison swing kettlebell cinq séries de quinze squat gobelet kettlebell quatre fois douze pompes quatre séries de vingt burpees trois fois dix gainage trois fois une minute",
+  "text": "À la maison Swing, cinq séries de 15 gobelet à la quête Lebel 4 × 12, quatre. Séries de 20 et bu P. 3 × 10 gâche 3 × 1 minute.",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": null,
+        "exercises": [
+          {
+            "line": "Swing, cinq séries de 15",
+            "name": "Swing kettlebell",
+            "sets": 5,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "gobelet à la quête Lebel 4 × 12",
+            "name": "Squat gobelet kettlebell",
+            "sets": 4,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "quatre. Séries de 20",
+            "name": "Pompes",
+            "sets": 4,
+            "repMin": 20,
+            "repMax": 20
+          },
+          {
+            "line": "bu P. 3 × 10",
+            "name": "Burpees",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "gâche 3 × 1 minute",
+            "name": "Gainage (planche)",
+            "sets": 3,
+            "seconds": 60
+          }
+        ]
+      }
+    ]
+  }
+}

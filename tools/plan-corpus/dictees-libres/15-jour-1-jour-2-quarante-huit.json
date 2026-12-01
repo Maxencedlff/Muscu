@@ -1,0 +1,64 @@
+{
+  "id": "15-jour-1-jour-2-quarante-huit",
+  "category": "dictee-libre",
+  "description": "Fautes : « quatre huit » collé en « 48 » (deux fois). Séparateurs « jour 1 », « jour 2 ».",
+  "said": "jour un développé couché haltères quatre huit tirage vertical prise serrée quatre fois dix élévations latérales trois fois quinze jour deux squat avant quatre huit presse à cuisses trois fois douze leg curl machine trois fois douze",
+  "text": "Jour 1 développé couché haltères 48, tirage vertical prise serrée 4 × 10, élévations latérales 3 × 15. Jour 2 squat avant 48 presse à cuisses 3 × 12, leg curl machine 3 × 12",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "jour 1",
+        "exercises": [
+          {
+            "line": "développé couché haltères 48",
+            "name": "Développé couché haltères",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "tirage vertical prise serrée 4 × 10",
+            "name": "Tirage vertical prise serrée",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "élévations latérales 3 × 15",
+            "name": "Élévations latérales",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          }
+        ]
+      },
+      {
+        "label": "jour 2",
+        "exercises": [
+          {
+            "line": "squat avant 48",
+            "name": "Squat avant",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "presse à cuisses 3 × 12",
+            "name": "Presse à cuisses",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "leg curl machine 3 × 12",
+            "name": "Leg curl machine",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          }
+        ]
+      }
+    ]
+  }
+}

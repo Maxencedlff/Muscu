@@ -1,0 +1,48 @@
+{
+  "id": "20-haut-repos-minute-trente",
+  "category": "dictee-libre",
+  "description": "Repos sous trois formes : « une minute trente » (1 minute 30), « quatre-vingt-dix secondes », « une minute » ; faute « développé Arnaud ».",
+  "said": "séance haut du corps développé couché barre quatre fois huit repos une minute trente tractions quatre fois huit repos quatre-vingt-dix secondes développé arnold trois fois dix curl incliné trois fois douze repos une minute",
+  "text": "Séance haut du corps développé couché barre 4 × 8 repos 1 minute 30, Tractions 4 × 8 repos 90 secondes, développé Arnaud 3 × 10, curl incliné 3 × 12 repos une minute",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "haut du corps",
+        "exercises": [
+          {
+            "line": "développé couché barre 4 × 8",
+            "name": "Développé couché barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8,
+            "rest": 90
+          },
+          {
+            "line": "Tractions 4 × 8",
+            "name": "Tractions pronation",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8,
+            "rest": 90
+          },
+          {
+            "line": "développé Arnaud 3 × 10",
+            "name": "Développé Arnold",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "curl incliné 3 × 12",
+            "name": "Curl incliné",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12,
+            "rest": 60
+          }
+        ]
+      }
+    ]
+  }
+}

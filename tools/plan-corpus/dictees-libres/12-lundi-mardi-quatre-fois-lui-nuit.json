@@ -1,0 +1,64 @@
+{
+  "id": "12-lundi-mardi-quatre-fois-lui-nuit",
+  "category": "dictee-libre",
+  "description": "Fautes : « pouces » et « poule » pour push et pull, « bar » pour barre, « quatre fois lui » et « quatre fois nuit » pour quatre fois huit, « dit » pour dips.",
+  "said": "lundi push développé couché barre quatre fois huit dips trois fois dix élévations latérales quatre fois douze mardi pull tractions quatre fois six rowing barre quatre fois huit curl biceps haltères trois fois dix",
+  "text": "Lundi pouces développé couché bar quatre fois lui dit 3 × 10 élévations latérales 4 × 12 mardi poule tractions 4 × 6 Rowing barre quatre fois nuit curl biceps haltères 3 × 10",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "lundi push",
+        "exercises": [
+          {
+            "line": "développé couché bar quatre fois lui",
+            "name": "Développé couché barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "dit 3 × 10",
+            "name": "Dips",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "élévations latérales 4 × 12",
+            "name": "Élévations latérales",
+            "sets": 4,
+            "repMin": 12,
+            "repMax": 12
+          }
+        ]
+      },
+      {
+        "label": "mardi pull",
+        "exercises": [
+          {
+            "line": "tractions 4 × 6",
+            "name": "Tractions pronation",
+            "sets": 4,
+            "repMin": 6,
+            "repMax": 6
+          },
+          {
+            "line": "Rowing barre quatre fois nuit",
+            "name": "Rowing barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "curl biceps haltères 3 × 10",
+            "name": "Curl biceps haltères",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          }
+        ]
+      }
+    ]
+  }
+}

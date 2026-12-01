@@ -1,0 +1,52 @@
+{
+  "id": "45-difficile-push-congelateur",
+  "category": "dictee-libre",
+  "description": "Difficile (voix peu claire) : « C'est en ce pouce » pour séance push, « développé congélateur », « alterne » pour haltères, « extension tri poulie », « dit » pour dips.",
+  "said": "séance push développé couché barre quatre fois huit développé militaire haltères trois fois dix élévations latérales quatre fois quinze extension triceps poulie haute trois fois douze dips trois fois dix",
+  "text": "C'est en ce pouce développé congélateur, 4 × 8 développé militaire alterne 3 × 10 élévation latéral 4 × 15 extension tri poulie, 3 × 12 dit trois fois dix",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "push",
+        "exercises": [
+          {
+            "line": "développé congélateur, 4 × 8",
+            "name": "Développé couché barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "développé militaire alterne 3 × 10",
+            "name": "Développé militaire haltères",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "élévation latéral 4 × 15",
+            "name": "Élévations latérales",
+            "sets": 4,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "extension tri poulie, 3 × 12",
+            "name": "Extension triceps poulie haute",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "dit trois fois dix",
+            "name": "Dips",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          }
+        ]
+      }
+    ]
+  }
+}

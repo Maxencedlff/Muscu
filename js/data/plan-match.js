@@ -28,6 +28,8 @@ const PARSE_ABBREV = [
   [/\bmil(?:itary)?\.?\s*press\b/g, 'developpe militaire barre'], [/\bcln\b/g, 'clean'], [/\bp\.?\s*clean\b|\bpwr\s*clean\b/g, 'power clean'],
   // Homophones de la dictée (reconnaissance vocale d'iOS) : « lègue curl », « leg cœur l », « face poule », « squatte »
   [/\blegue\b/g, 'leg'], [/\b(?:coeur|cœur)\s*l\b|\bcoeurl\b/g, 'curl'], [/\bpoule\b/g, 'pull'], [/\bsquatte?s?\b/g, 'squat'],
+  // « lit trust » (hip thrust), « quête Lebel » (kettlebell), « curl mat » (marteau coupé), « face poule » plus haut
+  [/\bli[tp]s?\s+trusts?\b/g, 'hip thrust'], [/\b(?:quete|kettle|ketl?)\s*l?e?\s*bell?e?s?\b/g, 'kettlebell'], [/\bcurls?\s+mat\b/g, 'curl marteau'],
   [/\broming\b/g, 'rowing'], [/\bdeveloppee?r?s?\b/g, 'developpe'], [/\bcoucher?s?\b/g, 'couche'], [/\bhips?\s+trust\b/g, 'hip thrust'],
   [/\bpresses?\s+a\s+cuisses?\b/g, 'presse a cuisses'], [/\btirages\b/g, 'tirage'],
 ];

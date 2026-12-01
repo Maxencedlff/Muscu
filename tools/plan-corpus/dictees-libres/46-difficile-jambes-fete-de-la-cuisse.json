@@ -1,0 +1,52 @@
+{
+  "id": "46-difficile-jambes-fete-de-la-cuisse",
+  "category": "dictee-libre",
+  "description": "Difficile : « romain 308 » pour « roumain 3 × 8 », « fête de la cuisse » pour presse à cuisses, « le cure six » pour leg curl, « Molet, debout ».",
+  "said": "jambes squat avant quatre fois six soulevé de terre roumain trois fois huit presse à cuisses trois séries de douze leg curl machine trois fois douze mollets debout quatre fois quinze",
+  "text": "Jambe squat avant 4 × 6 Soulevé de terre, romain 308 fête de la cuisse trois séries de 12 le cure six 3 × 12 Molet, debout, 4 × 15",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "jambes",
+        "exercises": [
+          {
+            "line": "squat avant 4 × 6",
+            "name": "Squat avant",
+            "sets": 4,
+            "repMin": 6,
+            "repMax": 6
+          },
+          {
+            "line": "Soulevé de terre, romain 308",
+            "name": "Soulevé de terre roumain",
+            "sets": 3,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "fête de la cuisse trois séries de 12",
+            "name": "Presse à cuisses",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "le cure six 3 × 12",
+            "name": "Leg curl machine",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "Molet, debout, 4 × 15",
+            "name": "Mollets debout",
+            "sets": 4,
+            "repMin": 15,
+            "repMax": 15
+          }
+        ]
+      }
+    ]
+  }
+}

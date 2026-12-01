@@ -1,0 +1,55 @@
+{
+  "id": "29-jambes-unilateral-font-bulgare",
+  "category": "dictee-libre",
+  "description": "Exercices unilatéraux « par jambe » ; faute « font bulgare » pour fentes bulgares.",
+  "said": "séance jambes fentes bulgares trois fois dix par jambe pistol squat assisté trois fois six par jambe montées sur banc haltères trois fois douze par jambe leg curl machine quatre fois douze mollets debout quatre fois quinze",
+  "text": "Séance jambes font bulgare 3 × 10 par jambe, Pistol squat assisté 3 × 6 par jambe, montées sur banc haltères 3 × 12 par jambe, leg curl machine 4 × 12, mollets debout 4 × 15",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "jambes",
+        "exercises": [
+          {
+            "line": "font bulgare 3 × 10",
+            "name": "Fentes bulgares",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10,
+            "uni": true
+          },
+          {
+            "line": "Pistol squat assisté 3 × 6",
+            "name": "Pistol squat assisté",
+            "sets": 3,
+            "repMin": 6,
+            "repMax": 6,
+            "uni": true
+          },
+          {
+            "line": "montées sur banc haltères 3 × 12",
+            "name": "Montées sur banc haltères",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12,
+            "uni": true
+          },
+          {
+            "line": "leg curl machine 4 × 12",
+            "name": "Leg curl machine",
+            "sets": 4,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "mollets debout 4 × 15",
+            "name": "Mollets debout",
+            "sets": 4,
+            "repMin": 15,
+            "repMax": 15
+          }
+        ]
+      }
+    ]
+  }
+}

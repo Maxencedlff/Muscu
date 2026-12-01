@@ -392,10 +392,12 @@ async function pimpFromReader(source) {
 }
 // La photo gardée change l'offre de l'aide de l'IA (« Envoyer la photo ») : l'écran Vérifier est redessiné
 function pimpRefreshAi() { if (routeName(currentRoute()) === 'plan-import') render(); }
-// Dictée « Pas à pas » : l'app demande « Quel exercice ? » puis « Combien de séries et de reps ? », avec un vocabulaire
-// réduit à chaque question (dictée plus fiable). Le mode libre (« Tout d'un coup », tout le texte au fil de la voix)
-// reste derrière PIMP_DICT_FREE, éteint : sur le corpus réel, une dictée libre est presque toujours mal découpée
-const PIMP_DICT_FREE = false;
+// Dictée : feuille de choix, « Pas à pas » en tête (l'app demande « Quel exercice ? » puis « Combien de séries et de
+// reps ? », vocabulaire réduit à chaque question : la plus fiable), puis « Tout d'un coup » (tout le programme d'une
+// traite ; le bloc dicté est remis en lignes, une séance ou un exercice par ligne, par planDictationText, js/data/
+// plan-dictation.js, avant l'écran Vérifier habituel ; l'aide de l'IA y est proposée comme ailleurs quand le moteur
+// hésite). PIMP_DICT_FREE : interrupteur de la feuille de choix (false : pas à pas seul, sans feuille)
+const PIMP_DICT_FREE = true;
 const PIMP_STEPS = [{ q: 'Quel exercice ?', words: 'exercice', hint: 'Exemple : développé couché' },
   { q: 'Combien de séries et de reps ?', words: 'prescription', hint: 'Exemple : 4 séries de 10, repos 2 minutes' }];
 async function pimpDictate() {
@@ -435,7 +437,8 @@ async function pimpDictate() {
   }
   pimpDictEnd = false;
   if (!lines.length) return;
-  pimpRead(lines.join('\n'), 'dictee');
+  // Tout d'un coup : un seul bloc, remis en lignes (la zone « Modifier le texte » montre ces lignes, faciles à corriger)
+  pimpRead(mode === 'guide' ? lines.join('\n') : planDictationText(lines.join(' ')), 'dictee');
 }
 let pimpDictEnd = false;
 

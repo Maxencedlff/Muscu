@@ -1,0 +1,51 @@
+{
+  "id": "41-echauffement-corde-pull",
+  "category": "dictee-libre",
+  "description": "Échauffement dit : corde à sauter 5 minutes (optional) et mobilité d'épaules à ignorer ; fautes « Rowing bar T », « face poule ».",
+  "said": "échauffement cinq minutes de corde à sauter et un peu de mobilité des épaules ensuite séance pull tractions supination quatre fois huit rowing barre T quatre fois dix face pull trois fois quinze curl incliné trois fois douze",
+  "text": "Échauffement cinq minutes de corde à sauter et un peu de mobilité des épaules. Ensuite séance pull tractions supination 4 × 8 Rowing bar T 4 × 10 face poule 3 × 15 curl incliné 3 × 12",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "pull",
+        "exercises": [
+          {
+            "line": "cinq minutes de corde à sauter",
+            "name": "Corde à sauter",
+            "seconds": 300,
+            "optional": true
+          },
+          {
+            "line": "tractions supination 4 × 8",
+            "name": "Tractions supination",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "Rowing bar T 4 × 10",
+            "name": "Rowing barre T",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "face poule 3 × 15",
+            "name": "Face pull",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "curl incliné 3 × 12",
+            "name": "Curl incliné",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "id": "30-debutant-machines-seance-a-b",
+  "category": "dictee-libre",
+  "description": "Débutant machines, « séance A » et « séance B » ; fautes « presse à cuisse », « lègue extension », « tirage vertical » seul.",
+  "said": "séance A presse à cuisses trois fois douze développé couché machine trois fois douze tirage vertical trois fois douze leg extension trois fois quinze séance B leg curl machine trois fois douze développé épaules machine trois fois douze rowing machine trois fois douze crunch machine trois fois vingt",
+  "text": "Séance A presse à cuisse 3 × 12 développé couché machine 3 × 12 tirage vertical 3 × 12 lègue extension 3 × 15 séance B leg curl machine 3 × 12 développé épaules machine 3 × 12 rowing machine 3 × 12 crunch machine 3 × 20",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "A",
+        "exercises": [
+          {
+            "line": "presse à cuisse 3 × 12",
+            "name": "Presse à cuisses",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "développé couché machine 3 × 12",
+            "name": "Développé couché machine",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "tirage vertical 3 × 12",
+            "name": "Tirage vertical prise large",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "lègue extension 3 × 15",
+            "name": "Extension quadriceps",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          }
+        ]
+      },
+      {
+        "label": "B",
+        "exercises": [
+          {
+            "line": "leg curl machine 3 × 12",
+            "name": "Leg curl machine",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "développé épaules machine 3 × 12",
+            "name": "Développé épaules machine",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "rowing machine 3 × 12",
+            "name": "Rowing machine",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "crunch machine 3 × 20",
+            "name": "Crunch machine",
+            "sets": 3,
+            "repMin": 20,
+            "repMax": 20
+          }
+        ]
+      }
+    ]
+  }
+}

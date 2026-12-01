@@ -1,0 +1,64 @@
+{
+  "id": "40-mardi-jeudi-on-commence-par",
+  "category": "dictee-libre",
+  "description": "Coach qui parle (« bon alors », « on commence par », « voilà »), deux jours, « quatre fois 10 » à moitié en lettres ; faute « lègue curl » seul.",
+  "said": "bon alors mardi haut du corps on commence par le développé couché haltères quatre fois dix après le rowing barre quatre fois dix ensuite développé militaire haltères trois fois douze et jeudi bas du corps on commence par le squat barre quatre fois huit après la presse à cuisses trois fois quinze et le leg curl trois fois douze voilà",
+  "text": "Bon alors mardi haut du corps on commence par le développé couché haltères quatre fois 10 après le rowing barre quatre fois 10 ensuite développé militaire haltères trois fois 12 et jeudi bas du corps on commence par le squat barre quatre fois huit après la presse à cuisses trois fois 15 et le lègue curl trois fois 12 voilà",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "mardi haut du corps",
+        "exercises": [
+          {
+            "line": "le développé couché haltères quatre fois 10",
+            "name": "Développé couché haltères",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "le rowing barre quatre fois 10",
+            "name": "Rowing barre",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "développé militaire haltères trois fois 12",
+            "name": "Développé militaire haltères",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          }
+        ]
+      },
+      {
+        "label": "jeudi bas du corps",
+        "exercises": [
+          {
+            "line": "le squat barre quatre fois huit",
+            "name": "Squat barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "la presse à cuisses trois fois 15",
+            "name": "Presse à cuisses",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "le lègue curl trois fois 12",
+            "name": "Leg curl machine",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          }
+        ]
+      }
+    ]
+  }
+}

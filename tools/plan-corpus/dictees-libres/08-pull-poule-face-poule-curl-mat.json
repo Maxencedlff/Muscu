@@ -1,0 +1,52 @@
+{
+  "id": "08-pull-poule-face-poule-curl-mat",
+  "category": "dictee-libre",
+  "description": "Fautes : « poule » pour pull (en-tête), « Rowing bar », « face poule », « curl mat » pour curl marteau ; « poulie basse » = Tirage horizontal câble.",
+  "said": "séance pull tractions quatre fois huit rowing barre quatre fois dix tirage horizontal à la poulie basse trois séries de douze face pull trois fois quinze curl marteau trois fois douze",
+  "text": "Séance poule tractions 4 × 8, Rowing bar 4 × 10, tirage horizontal à la poulie basse trois séries de 12 face poule 3 × 15, curl mat 3 × 12",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "pull",
+        "exercises": [
+          {
+            "line": "tractions 4 × 8",
+            "name": "Tractions pronation",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "Rowing bar 4 × 10",
+            "name": "Rowing barre",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "tirage horizontal à la poulie basse trois séries de 12",
+            "name": "Tirage horizontal câble",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "face poule 3 × 15",
+            "name": "Face pull",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "curl mat 3 × 12",
+            "name": "Curl marteau",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          }
+        ]
+      }
+    ]
+  }
+}

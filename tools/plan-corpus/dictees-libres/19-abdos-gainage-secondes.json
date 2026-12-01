@@ -1,0 +1,51 @@
+{
+  "id": "19-abdos-gainage-secondes",
+  "category": "dictee-libre",
+  "description": "Abdos en durée (« une minute », « trente secondes par côté ») et en reps ; faute « Crunch à la police ».",
+  "said": "abdos gainage trois fois une minute gainage latéral trois fois trente secondes par côté crunch à la poulie trois séries de quinze relevés de genoux suspendu trois fois douze roue abdominale trois fois dix",
+  "text": "Abdos gainage trois fois 1 minute, gainage latéral trois fois 30 secondes par côté, Crunch à la police trois séries de 15 relevés de genoux suspendu 3 × 12 roue abdominale 3 × 10",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "abdos",
+        "exercises": [
+          {
+            "line": "gainage trois fois 1 minute",
+            "name": "Gainage (planche)",
+            "sets": 3,
+            "seconds": 60
+          },
+          {
+            "line": "gainage latéral trois fois 30 secondes",
+            "name": "Gainage latéral",
+            "sets": 3,
+            "seconds": 30,
+            "uni": true
+          },
+          {
+            "line": "Crunch à la police trois séries de 15",
+            "name": "Crunch poulie",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "relevés de genoux suspendu 3 × 12",
+            "name": "Relevés de genoux suspendu",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "roue abdominale 3 × 10",
+            "name": "Roue abdominale",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          }
+        ]
+      }
+    ]
+  }
+}

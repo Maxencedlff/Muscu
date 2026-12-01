@@ -1,0 +1,51 @@
+{
+  "id": "44-jambes-et-pour-finir-tapis",
+  "category": "dictee-libre",
+  "description": "« et pour finir » suivi d'un cardio de retour au calme (tapis, optional) ; faute « Lèg curl ».",
+  "said": "séance jambes squat barre quatre fois huit presse à cuisses quatre fois douze soulevé de terre roumain trois fois dix leg curl trois fois douze et pour finir quinze minutes de tapis de course",
+  "text": "Séance jambes squat barre 4 × 8 presse à cuisses 4 × 12 soulevé de terre roumain 3 × 10 Lèg curl 3 × 12 et pour finir 15 minutes de tapis de course",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "jambes",
+        "exercises": [
+          {
+            "line": "squat barre 4 × 8",
+            "name": "Squat barre",
+            "sets": 4,
+            "repMin": 8,
+            "repMax": 8
+          },
+          {
+            "line": "presse à cuisses 4 × 12",
+            "name": "Presse à cuisses",
+            "sets": 4,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "soulevé de terre roumain 3 × 10",
+            "name": "Soulevé de terre roumain",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "Lèg curl 3 × 12",
+            "name": "Leg curl machine",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "15 minutes de tapis de course",
+            "name": "Tapis de course",
+            "seconds": 900,
+            "optional": true
+          }
+        ]
+      }
+    ]
+  }
+}

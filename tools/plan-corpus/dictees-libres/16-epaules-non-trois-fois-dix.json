@@ -1,0 +1,45 @@
+{
+  "id": "16-epaules-non-trois-fois-dix",
+  "category": "dictee-libre",
+  "description": "Fautes : « non 3 × 10 » collé en « 93 × 10 » (correction : la dernière valeur compte), « bar », « face poule ».",
+  "said": "séance épaules développé militaire barre quatre fois dix non trois fois dix élévations latérales quatre fois quinze oiseau trois fois quinze face pull trois fois quinze",
+  "text": "Séance épaules développé militaire bar 4 × 10 93 × 10 élévations latérales 4 × 15 oiseau 3 × 15 face poule 3 × 15",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "épaules",
+        "exercises": [
+          {
+            "line": "développé militaire bar 4 × 10",
+            "name": "Développé militaire barre",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "élévations latérales 4 × 15",
+            "name": "Élévations latérales",
+            "sets": 4,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "oiseau 3 × 15",
+            "name": "Oiseau (élévations arrière)",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "face poule 3 × 15",
+            "name": "Face pull",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          }
+        ]
+      }
+    ]
+  }
+}

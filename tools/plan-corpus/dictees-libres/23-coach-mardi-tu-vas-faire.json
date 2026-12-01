@@ -1,0 +1,47 @@
+{
+  "id": "23-coach-mardi-tu-vas-faire",
+  "category": "dictee-libre",
+  "description": "Coach à son élève (« alors pour mardi tu vas faire », « tu enchaînes sur », « tu finis par »), charge 120 kg ; fautes « soulever de terre », « prise série » pour prise serrée.",
+  "said": "alors pour mardi tu vas faire du soulevé de terre quatre séries de cinq avec cent vingt kilos repos trois minutes ensuite tu enchaînes sur du tirage vertical prise serrée trois fois dix et après tu fais du rowing haltères buste penché trois fois douze et tu finis par des haussements d'épaules haltères trois fois quinze",
+  "text": "Alors pour mardi tu vas faire du soulever de terre quatre séries de cinq avec 120 kg repos trois minutes. Ensuite tu enchaînes sur du tirage vertical prise série 3 × 10, et après tu fais du rowing haltères buste penché 3 × 12 et tu finis par des haussements d'épaules haltères 3 × 15.",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "mardi",
+        "exercises": [
+          {
+            "line": "du soulever de terre quatre séries de cinq",
+            "name": "Soulevé de terre",
+            "sets": 4,
+            "repMin": 5,
+            "repMax": 5,
+            "load": 120,
+            "rest": 180
+          },
+          {
+            "line": "du tirage vertical prise série 3 × 10",
+            "name": "Tirage vertical prise serrée",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          },
+          {
+            "line": "du rowing haltères buste penché 3 × 12",
+            "name": "Rowing haltères buste penché",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "des haussements d'épaules haltères 3 × 15",
+            "name": "Haussements d'épaules haltères",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15
+          }
+        ]
+      }
+    ]
+  }
+}

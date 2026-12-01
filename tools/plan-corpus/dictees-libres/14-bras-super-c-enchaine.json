@@ -1,0 +1,49 @@
+{
+  "id": "14-bras-super-c-enchaine",
+  "category": "dictee-libre",
+  "description": "Deux supersets dits : « en superset » entendu « en Super C » (A, prescription commune « chacun ») puis « enchaîné avec » (B).",
+  "said": "séance bras en superset curl biceps barre et barre au front quatre séries de dix chacun ensuite curl marteau trois fois douze enchaîné avec extension triceps poulie haute trois fois douze",
+  "text": "Séance bras en Super C curl biceps barre et barre au front quatre séries de 10 chacun ensuite curl marteau 3 × 12 enchaîné avec extension triceps poulie haute 3 × 12",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": "bras",
+        "exercises": [
+          {
+            "line": "curl biceps barre",
+            "name": "Curl biceps barre",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10,
+            "ss": "A"
+          },
+          {
+            "line": "barre au front quatre séries de 10",
+            "name": "Barre au front",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10,
+            "ss": "A"
+          },
+          {
+            "line": "curl marteau 3 × 12",
+            "name": "Curl marteau",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12,
+            "ss": "B"
+          },
+          {
+            "line": "extension triceps poulie haute 3 × 12",
+            "name": "Extension triceps poulie haute",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12,
+            "ss": "B"
+          }
+        ]
+      }
+    ]
+  }
+}

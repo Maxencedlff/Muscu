@@ -1,0 +1,59 @@
+{
+  "id": "05-maison-poids-du-corps-sans-separateur",
+  "category": "dictee-libre",
+  "description": "Propre. Maison au poids du corps, aucun séparateur entre les exercices (chacun collé au précédent), gainage en secondes.",
+  "said": "à la maison pompes quatre séries de quinze squat poids du corps quatre fois vingt fentes trois fois douze par jambe dips sur chaise trois fois douze gainage trois fois quarante-cinq secondes et pour finir burpees trois fois dix",
+  "text": "À la maison pompes quatre séries de 15 squat poids du corps 4 × 20 fentes 3 × 12 par jambe dips sur chaise 3 × 12 gainage trois fois 45 secondes et pour finir burpees 3 × 10",
+  "expected": {
+    "title": null,
+    "sessions": [
+      {
+        "label": null,
+        "exercises": [
+          {
+            "line": "pompes quatre séries de 15",
+            "name": "Pompes",
+            "sets": 4,
+            "repMin": 15,
+            "repMax": 15
+          },
+          {
+            "line": "squat poids du corps 4 × 20",
+            "name": "Squat poids du corps",
+            "sets": 4,
+            "repMin": 20,
+            "repMax": 20
+          },
+          {
+            "line": "fentes 3 × 12",
+            "name": "Fentes",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12,
+            "uni": true
+          },
+          {
+            "line": "dips sur chaise 3 × 12",
+            "name": "Dips sur chaise",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "gainage trois fois 45 secondes",
+            "name": "Gainage (planche)",
+            "sets": 3,
+            "seconds": 45
+          },
+          {
+            "line": "burpees 3 × 10",
+            "name": "Burpees",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10
+          }
+        ]
+      }
+    ]
+  }
+}
