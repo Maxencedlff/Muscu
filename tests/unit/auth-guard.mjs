@@ -101,7 +101,8 @@ export default function ({ test, assert, sameJSON, ROOT }) {
       if (REVIEW.includes(f)) {
         const src = read(`supabase/functions/${f}/index.ts`);
         const handler = src.slice(src.indexOf('export async function handler(req: Request): Promise<Response> {'));
-        assert.ok(!/caller\(|[Aa]uthorization|getUser/.test(handler), `${f} : lit un jeton`);
+        // getUserById relit le compte rendu par la base (adresse du lien) : ce n'est pas lire le jeton de l'appelant
+        assert.ok(!/caller\(|[Aa]uthorization|\bgetUser\(/.test(handler), `${f} : lit un jeton`);
         const db = handler.indexOf('adminClient()');
         assert.ok(db > 0 && handler.indexOf('reviewInput(') < db && handler.indexOf('pepperOk(') < db && handler.indexOf('reviewInput(') > 0, `${f} : base touchée avant la validation`);
         continue;

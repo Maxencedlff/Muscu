@@ -100,6 +100,8 @@ jobs:
         run: bash tests/sql/visio_rollback_test.sh
       - name: Retour arrière du push VoIP de la visio, sonnerie app fermée (préparé, pas appliqué)
         run: bash tests/sql/visio_voip_rollback_test.sh
+      - name: Retour arrière des comptes de démo de l'examen d'Apple (préparé, pas appliqué)
+        run: bash tests/sql/revue_apple_rollback_test.sh
       - name: Retour arrière de la vidéo et du vocal des bilans (préparé, pas appliqué)
         run: bash tests/sql/bilans_media_rollback_test.sh
       - name: Retour arrière de la garde du stockage du plan gratuit (préparée, pas appliquée)

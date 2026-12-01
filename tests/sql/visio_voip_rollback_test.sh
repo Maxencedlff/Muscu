@@ -20,7 +20,9 @@ psql() { db=$1; shift; command psql -X -q -v ON_ERROR_STOP=1 -h "$tmp" -p "$port
 dump() { "$bin/pg_dump" -h "$tmp" -p "$port" -U postgres --schema-only --no-owner "$1" | grep -v -e '^--' -e '^$' -e '^\\'; }
 command psql -X -q -h "$tmp" -p "$port" -U postgres -d postgres -c "create database avant"
 psql avant -f "$here/supabase_stub.sql"
-for m in "$root"/supabase/migrations/*.sql; do [ "$m" = "$mine" ] || psql avant -f "$m"; done
+# Seulement les migrations d'avant : celles d'après (20261203020000, comptes de démo, qui étend la même liste d'alertes) se
+# démontent avant celle-ci (supabase/rollback/ORDRE.md, du plus récent au plus ancien)
+for m in "$root"/supabase/migrations/*.sql; do [ "$m" = "$mine" ] || [[ "$m" > "$mine" ]] || psql avant -f "$m"; done
 command psql -X -q -h "$tmp" -p "$port" -U postgres -d postgres -c "create database apres template avant"
 psql apres -f "$mine"
 # Un iPhone inscrit, un appel qui sonne (ring en file), un compte de débit : le retour arrière retire tout, le schéma

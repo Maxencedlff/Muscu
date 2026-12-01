@@ -6,7 +6,8 @@
 export { sameSecret } from '../_shared/same-secret.js';
 
 // VoipTopicRefused : push VoIP de la visio refusés en nombre par APNs (DeviceTokenNotForTopic), 20261203010000_visio_voip.sql
-export const ALERT_NAMES = ['StorageQuotaNear', 'StorageQuotaFull', 'VisioQuotaTurnNear', 'VisioQuotaTurn', 'AlerteEssai', 'VoipTopicRefused'];
+// ReviewAccessRevoked : accès de revue d'Apple révoqué tout seul (30 codes faux en 24 h), 20261203020000_revue_apple.sql
+export const ALERT_NAMES = ['StorageQuotaNear', 'StorageQuotaFull', 'VisioQuotaTurnNear', 'VisioQuotaTurn', 'AlerteEssai', 'VoipTopicRefused', 'ReviewAccessRevoked'];
 export const STORAGE_LIMIT_BYTES = 1_000_000_000;   // 1 Go du plan gratuit, compté comme la garde (puissances de 10)
 const BILLING = 'supabase.com/dashboard › Billing';
 
@@ -65,6 +66,12 @@ export function alertEmail(name, figures = {}) {
         text: "Apple refuse en nombre les push VoIP de la visio (DeviceTokenNotForTopic) : le topic est faux, pas les jetons, qui sont gardés.\n"
           + "Vérifier le secret APNS_TOPIC de push-send (absent ou com.mdlf.training, jamais avec .voip) et que la clé APNs est bien celle de l'équipe de l'app. "
           + "En attendant, les appels sonnent seulement app ouverte.",
+      };
+    case 'ReviewAccessRevoked':
+      return {
+        subject: "MDLF : accès de revue d'Apple révoqué (trop de codes faux)",
+        text: "Un compte de démo de l'examen d'Apple a reçu 30 codes faux en 24 h : son accès est révoqué, ses sessions sont fermées.\n"
+          + "Si l'examen est en cours, regarde le journal (creer_compte_revue.py --etat), puis recrée le code et l'accès (creer_compte_revue.py --ecrire).",
       };
     case 'AlerteEssai':
       return {

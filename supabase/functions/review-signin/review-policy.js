@@ -5,6 +5,18 @@
 // (js/data/account.js), jamais avec l'adresse d'un vrai utilisateur.
 export const REVIEW_DOMAIN = '@mdlf.app';
 
+// CORS restreint (audit RSSI du 01/12/2026) : l'app iOS (capacitor://localhost), l'app Android (https://localhost) et
+// l'app dans le navigateur. Une autre origine ne reçoit aucun en-tête Access-Control-Allow-Origin.
+export const REVIEW_ORIGINS = ['capacitor://localhost', 'https://localhost', 'https://muscu-eta.vercel.app'];
+export function reviewCors(origin) {
+  const base = {
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    Vary: 'Origin',
+  };
+  return REVIEW_ORIGINS.includes(origin) ? { ...base, 'Access-Control-Allow-Origin': origin } : base;
+}
+
 // Corps { email, code } : adresse de notre domaine (254 caractères au plus) et code à 6 chiffres, sinon null
 export function reviewInput(body) {
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';

@@ -95,6 +95,86 @@ do $$ begin
   if (select outcome from private.review_access_log order by id desc limit 1) <> 'revoked' then raise 'refus « revoked » non noté'; end if;
 end $$;
 
+-- ── Refus notés une fois par 5 minutes et par issue ; révocation : sessions et identités autres que l'e-mail parties ──
+do $$ declare n integer; begin
+  n := (select count(*) from private.review_access_log where outcome = 'revoked');
+  perform private.review_log('revue.test@exemple.invalid', 'revoked');
+  perform private.review_log('revue.test@exemple.invalid', 'revoked');
+  if (select count(*) from private.review_access_log where outcome = 'revoked') <> n then raise 'refus « revoked » noté deux fois en 5 min'; end if;
+  perform private.review_log('revue.test@exemple.invalid', 'off');
+  perform private.review_log('revue.test@exemple.invalid', 'off');
+  if (select count(*) from private.review_access_log where outcome = 'off' and at > now() - interval '5 minutes') <> 1 then raise 'refus « off » noté deux fois en 5 min'; end if;
+  n := (select count(*) from private.review_access_log where outcome = 'off');
+  update private.review_access_log set at = at - interval '6 minutes' where outcome = 'off';
+  perform private.review_log('revue.test@exemple.invalid', 'off');
+  if (select count(*) from private.review_access_log where outcome = 'off') <> n + 1 then raise 'refus « off » pas noté après 5 min'; end if;
+  n := (select count(*) from private.review_access_log where outcome = 'bad_code');
+  perform private.review_log('revue.test@exemple.invalid', 'bad_code');
+  perform private.review_log('revue.test@exemple.invalid', 'bad_code');
+  if (select count(*) from private.review_access_log where outcome = 'bad_code') <> n + 2 then raise 'codes faux regroupés'; end if;
+end $$;
+-- Alerte de la révocation automatique (error_reports absente quand 20261129010000 est démontée : rien à vérifier)
+do $$ declare found_alert boolean; begin
+  if to_regclass('public.error_reports') is not null then
+    execute $q$ select exists (select 1 from public.error_reports where name = 'ReviewAccessRevoked' and build = 'serveur') $q$ into found_alert;
+    if not found_alert then raise 'alerte ReviewAccessRevoked absente'; end if;
+  end if;
+end $$;
+-- Révocation à la main : sessions et identité Google supprimées, identité e-mail gardée. Les gardes ne s'appliquent
+-- qu'aux comptes de review_access : on pose les identités avant de rattacher le second compte
+insert into auth.users (id, email) values ('b0000000-0000-4000-8000-000000000003', 'revue.deux@exemple.invalid');
+insert into auth.identities (provider_id, user_id, provider) values
+  ('revue.deux@exemple.invalid', 'b0000000-0000-4000-8000-000000000003', 'email'),
+  ('google-faux-1', 'b0000000-0000-4000-8000-000000000003', 'google');
+insert into auth.sessions (user_id) values ('b0000000-0000-4000-8000-000000000003'), ('b0000000-0000-4000-8000-000000000003');
+insert into private.review_access (email, user_id, code_hash) values ('revue.deux@exemple.invalid', 'b0000000-0000-4000-8000-000000000003', repeat('d', 64));
+do $$ begin
+  if private.review_revoke('revue.deux@exemple.invalid') <> 1 then raise 'révocation : un accès attendu'; end if;
+  if exists (select 1 from auth.sessions where user_id = 'b0000000-0000-4000-8000-000000000003') then raise 'sessions gardées après révocation'; end if;
+  if exists (select 1 from auth.identities where user_id = 'b0000000-0000-4000-8000-000000000003' and provider <> 'email') then raise 'identité Google gardée'; end if;
+  if not exists (select 1 from auth.identities where user_id = 'b0000000-0000-4000-8000-000000000003' and provider = 'email') then raise 'identité e-mail retirée'; end if;
+  if (select revoked_at from private.review_access where email = 'revue.deux@exemple.invalid') is null then raise 'accès non marqué révoqué'; end if;
+  if exists (select 1 from auth.sessions where user_id = 'b0000000-0000-4000-8000-000000000002') is distinct from false then raise 'sessions d''un autre compte touchées'; end if;
+end $$;
+
+-- ── Gardes du compte de démo : ni identité Apple ou Google, ni changement d'adresse ──
+alter table auth.users add column if not exists email_change text default '';
+do $$ begin
+  if pg_temp.rerr($q$ insert into auth.identities (provider_id, user_id, provider) values ('apple-faux-1', 'b0000000-0000-4000-8000-000000000003', 'apple') $q$) not like '%review_account_locked%' then
+    raise 'identité Apple reliée à un compte de démo'; end if;
+  if pg_temp.rerr($q$ update auth.identities set provider = 'google' where user_id = 'b0000000-0000-4000-8000-000000000003' $q$) not like '%review_account_locked%' then
+    raise 'identité changée en Google'; end if;
+  if pg_temp.rerr($q$ update auth.users set email = 'pirate@exemple.invalid' where id = 'b0000000-0000-4000-8000-000000000003' $q$) not like '%review_account_locked%' then
+    raise 'adresse d''un compte de démo changée'; end if;
+  if pg_temp.rerr($q$ update auth.users set email_change = 'pirate@exemple.invalid' where id = 'b0000000-0000-4000-8000-000000000003' $q$) not like '%review_account_locked%' then
+    raise 'changement d''adresse demandé (updateUser)'; end if;
+  -- Le reste d'une mise à jour du compte passe (connexion : jetons, dates) ; un autre compte change d'adresse librement
+  if pg_temp.rerr($q$ update auth.users set email_change = '' where id = 'b0000000-0000-4000-8000-000000000003' $q$) <> 'ok' then raise 'mise à jour sans changement d''adresse refusée'; end if;
+  if pg_temp.rerr($q$ update auth.users set email = 'autre.nouveau@exemple.invalid' where id = 'b0000000-0000-4000-8000-000000000002' $q$) <> 'ok' then raise 'autre compte bloqué'; end if;
+  if pg_temp.rerr($q$ insert into auth.identities (provider_id, user_id, provider) values ('google-faux-2', 'b0000000-0000-4000-8000-000000000002', 'google') $q$) <> 'ok' then raise 'Google refusé à un autre compte'; end if;
+end $$;
+update auth.users set email = 'autre.test@exemple.invalid' where id = 'b0000000-0000-4000-8000-000000000002';
+delete from auth.identities where user_id = 'b0000000-0000-4000-8000-000000000002';
+
+-- ── Coach de démo : aucune invitation, 3 élèves au plus ──
+insert into auth.users (id, email) select ('b0000000-0000-4000-8000-00000000001' || i)::uuid, 'eleve' || i || '@exemple.invalid' from generate_series(0, 4) i;
+do $$ begin
+  if pg_temp.rerr($q$ insert into public.coach_invites (code, coach_id, expires_at) values ('ABCDEFGH', 'b0000000-0000-4000-8000-000000000003', now() + interval '1 day') $q$) not like '%review_account_locked%' then
+    raise 'invitation créée par un coach de démo'; end if;
+  for i in 0..2 loop
+    insert into public.coach_links (student_id, coach_id) values (('b0000000-0000-4000-8000-00000000001' || i)::uuid, 'b0000000-0000-4000-8000-000000000003');
+  end loop;
+  if pg_temp.rerr($q$ insert into public.coach_links (student_id, coach_id) values ('b0000000-0000-4000-8000-000000000013', 'b0000000-0000-4000-8000-000000000003') $q$) not like '%review_account_locked%' then
+    raise '4e élève accepté par un coach de démo'; end if;
+  -- Un élève de démo réinscrit (même élève) passe ; un autre coach n'est pas limité
+  if pg_temp.rerr($q$ update public.coach_links set coach_id = 'b0000000-0000-4000-8000-000000000003' where student_id = 'b0000000-0000-4000-8000-000000000010' $q$) <> 'ok' then raise 'élève de démo réinscrit refusé'; end if;
+  if pg_temp.rerr($q$ insert into public.coach_invites (code, coach_id, expires_at) values ('ABCDEFGJ', 'b0000000-0000-4000-8000-000000000002', now() + interval '1 day') $q$) <> 'ok' then raise 'invitation d''un autre coach refusée'; end if;
+end $$;
+delete from public.coach_invites where coach_id = 'b0000000-0000-4000-8000-000000000002';
+delete from auth.users where id::text like 'b0000000-0000-4000-8000-00000000001_' or id = 'b0000000-0000-4000-8000-000000000003';
+alter table auth.users drop column email_change;
+do $$ begin if to_regclass('public.error_reports') is not null then delete from public.error_reports where name = 'ReviewAccessRevoked'; end if; end $$;
+
 -- ── Journal purgé après 180 jours ; compte supprimé : accès et journal partent avec lui ──
 insert into private.review_access_log (email, outcome, at) values ('revue.test@exemple.invalid', 'ok', now() - interval '181 days');
 set role service_role;

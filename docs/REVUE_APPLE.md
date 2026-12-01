@@ -61,18 +61,26 @@ partagé ouvre aussi Gmail, Drive et tout le reste ; le code par e-mail arrive d
 **Fonctionnement.** L'examinateur choisit « Continuer avec un e-mail », tape l'adresse de démo, puis le code fixe. Le
 code normal de Supabase est d'abord essayé ; refusé, et seulement pour une adresse `@mdlf.app`, l'app appelle la
 fonction `review-signin` (js/data/account.js, `reviewSignIn`). La fonction calcule l'empreinte HMAC-SHA-256 du code
-(secret `REVIEW_CODE_PEPPER`), la base la compare (`public.review_signin_check`, migration 20261203010000), puis la
-fonction génère un lien magique pour CE compte (aucun e-mail envoyé) que l'app ouvre (`verifyOtp` par `token_hash`).
+(secret `REVIEW_CODE_PEPPER`), la base la compare (`public.review_signin_check`, migration 20261203020000), puis la
+fonction relit l'adresse du compte (`auth.admin.getUserById`) et génère un lien magique pour elle (aucun e-mail envoyé)
+que l'app ouvre (`verifyOtp` par `token_hash`). CORS limité à `capacitor://localhost`, `https://localhost` et
+`https://muscu-eta.vercel.app`.
 
-- **Deux comptes** : `revue@mdlf.app` (élève « nina.fit », sans rôle coach, liée au coach de démo, séances, programme
-  envoyé, messages, bilans) et `coach.revue@mdlf.app` (coach validé, nécessaire pour montrer le mode coach : élèves,
+- **Deux comptes**, à adresse non devinable (`revue-<8 caractères>@mdlf.app` et `coach-revue-<8 caractères>@mdlf.app`,
+  suffixe aléatoire rangé dans `~/.config/mdlf/revue_apple`, jamais dans le dépôt) : l'élève « nina.fit », sans rôle coach, liée au coach de démo, séances, programme
+  envoyé, messages, bilans) et le coach « coach.revue » (coach validé, nécessaire pour montrer le mode coach : élèves,
   bilans, visio ; ses seuls élèves sont nina.fit et deux élèves fictifs @example.com). Aucun lien avec le compte
   maxencedlf ni avec un vrai élève. Script : `~/.local/share/mdlf/demo/creer_compte_revue.py` (à blanc par défaut).
 - **Codes** : 6 chiffres tirés au hasard, dans `~/.config/mdlf/revue_apple` (600), jamais dans le dépôt ; seule
   l'empreinte va en base, et sans le secret de la fonction la base seule ne permet pas de retrouver le code.
 - **Garde-fous** : interrupteur `app_config.review_login_on` (livré éteint) ; 10 codes faux par heure et par adresse,
   révocation automatique au 30e en 24 h ; même réponse pour une adresse inconnue et un code faux ; journal
-  `private.review_access_log` (issue et heure, ni code ni IP, 180 jours). Révoquer : `creer_compte_revue.py --revoquer`.
+  `private.review_access_log` (issue et heure, ni code ni IP, 180 jours ; refus off, revoked et rate_limited notés une
+  fois par 5 minutes et par issue). Révocation (`private.review_revoke`, `creer_compte_revue.py --revoquer`) : accès
+  marqué, sessions supprimées (jetons de rafraîchissement compris), identités autres que l'e-mail retirées. La révocation
+  automatique fait de même et écrit l'alerte `ReviewAccessRevoked`, envoyée par e-mail par `alerte-admin`.
+- **Compte verrouillé** (audit RSSI du 01/12/2026) : déclencheurs qui refusent d'y relier une identité Apple ou Google et
+  d'en changer l'adresse (`updateUser`) ; le coach de démo ne crée aucune invitation et ne dépasse jamais 3 élèves.
 - **Mise à jour à chaud** : le changement de l'app ne crée ni écran ni action (`node scripts/check-features-ota.mjs` :
   « Aucune fonction nouvelle »), il peut partir en OTA ; il sera de toute façon dans la build de soumission.
 - Tests : `tests/sql/revue_apple_test.sql`, `tests/sql/revue_apple_rollback_test.sh`, `tests/deno/review_signin.test.ts`,

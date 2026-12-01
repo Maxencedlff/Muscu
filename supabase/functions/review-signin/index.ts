@@ -6,12 +6,17 @@
 // 3. Empreinte HMAC du code, vérifiée par public.review_signin_check (service_role seul) : interrupteur
 //    app_config.review_login_on, révocation, 10 codes faux par heure, révocation automatique au 30e en 24 h, journal.
 //    Toute erreur → 401 { error: 'invalid' }, la même réponse pour une adresse inconnue et un code faux.
-// 4. Lien magique généré par l'API d'administration (aucun e-mail envoyé) pour ce compte, et lui seul : l'app ouvre la
-//    session avec verifyOtp({ token_hash, type: 'magiclink' }). Le jeton n'est jamais journalisé.
-import { adminClient, CORS, env, json } from '../_shared/http.ts';
-import { pepperOk, reviewHash, reviewInput } from './review-policy.js';
+// 4. Adresse RELUE sur le compte rendu par la base (auth.admin.getUserById), puis lien magique généré pour cette adresse
+//    (aucun e-mail envoyé) et vérifié sur le même compte : l'app ouvre la session avec verifyOtp({ token_hash, type:
+//    'magiclink' }). Le jeton n'est jamais journalisé.
+// 5. CORS restreint aux origines de l'app (review-policy.js, REVIEW_ORIGINS).
+import { adminClient, env } from '../_shared/http.ts';
+import { pepperOk, reviewCors, reviewHash, reviewInput } from './review-policy.js';
 
 export async function handler(req: Request): Promise<Response> {
+  const CORS = reviewCors(req.headers.get('Origin') ?? '');
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
   let body: unknown = null;
@@ -26,7 +31,13 @@ export async function handler(req: Request): Promise<Response> {
   if (error) { console.error('review-signin: vérification refusée par la base', error.code); return json({ error: 'server' }, 500); }
   if (typeof userId !== 'string' || !userId) return json({ error: 'invalid' }, 401);
 
-  const { data: link, error: linkError } = await admin.auth.admin.generateLink({ type: 'magiclink', email: input.email });
+  const { data: found, error: userError } = await admin.auth.admin.getUserById(userId);
+  const email = found?.user?.email;
+  if (userError || found?.user?.id !== userId || typeof email !== 'string' || !email) {
+    console.error('review-signin: compte de démo introuvable', userError?.status ?? '');
+    return json({ error: 'server' }, 500);
+  }
+  const { data: link, error: linkError } = await admin.auth.admin.generateLink({ type: 'magiclink', email });
   const tokenHash = link?.properties?.hashed_token;
   if (linkError || !tokenHash || link?.user?.id !== userId) {
     console.error('review-signin: lien non généré ou autre compte', linkError?.status ?? '');
