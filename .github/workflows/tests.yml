@@ -178,6 +178,37 @@ jobs:
           path: ${{ runner.temp }}/ppl-tests/shots
           retention-days: 7
 
+  diag-webkit-google:
+    # TEMPORAIRE (branche fix-webkit) : reproduit le blocage du test Google en WebKit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.62.0-noble@sha256:aa81288e738725378becba5b3e06cb0f3a7f012a610e87e8d767a090ea3f740d
+      options: --ipc=host
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6]
+    defaults:
+      run:
+        shell: bash
+    env:
+      PLAYWRIGHT_VERSION: 1.62.0
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - run: bash tests/ci_conteneur.sh
+      - env:
+          PPL_ENGINES: webkit
+          HOME: /root
+        run: |
+          for i in 1 2 3 4; do
+            echo "=== essai $i"
+            if [ $(( ${{ matrix.n }} % 2 )) = 0 ]; then export DEBUG=pw:api; fi
+            PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_google.py || { echo "ÉCHEC essai $i"; exit 1; }
+          done
+
   coach-web:
     # Appli web du coach (docs/COACH_WEB.md) : trois moteurs, trois largeurs, deux thèmes, parcours au clavier, serveur
     # d'avant la migration 20261124010000 (repli), refus, déconnexion. Même conteneur officiel que e2e ; ~4 min.
