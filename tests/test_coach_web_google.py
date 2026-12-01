@@ -54,6 +54,13 @@ def until(page, expr, timeout=20000):
     raise AssertionError(f'toujours faux après {timeout} ms : {expr}')
 
 
+def google_click(page):
+    """« Se connecter avec Google » : le faux supabase-js « revient » sur la page avec ?code=… (redirection). On attend la
+    fin de ce chargement avant tout page.evaluate."""
+    with page.expect_navigation(wait_until='load', timeout=20000):
+        page.locator('#google-signin').click()
+
+
 def err_text(page):
     return page.evaluate("document.getElementById('login-err')?.innerText || ''")
 
@@ -71,7 +78,7 @@ def google_unknown(browser, url, engine):
     tag = f'{engine} Google inconnu'
     ctx, page = open_desk(browser, url, width=1440, login=False, pre="window.__googleSub = 'google-sub-inconnu';")
     try:
-        page.locator('#google-signin').click()
+        google_click(page)
         until(page, "document.getElementById('login-err')?.innerText.includes('relié à aucun compte MDLF')")
         check(err_text(page) == UNLINKED_G, f'{tag} : message {err_text(page)!r}')
         check(page.evaluate('__sb.orphans') == 1, f'{tag} : compte vide pas effacé')
@@ -85,7 +92,7 @@ def google_unknown(browser, url, engine):
         tag = f'{engine} Google inconnu, fonction serveur {fail}'
         ctx, page = open_desk(browser, url, width=1440, login=False, pre=f"window.__googleSub = 'google-sub-inconnu'; __sb.fail.orphan = '{fail}';")
         try:
-            page.locator('#google-signin').click()
+            google_click(page)
             until(page, "document.getElementById('login-err')?.innerText.includes('relié à aucun compte MDLF')")
             check(err_text(page) == UNLINKED_G, f'{tag} : message')
             check(not page.evaluate('__sb.orphans'), f'{tag} : effacé sans la fonction ?')
@@ -97,7 +104,7 @@ def google_unknown(browser, url, engine):
     tag = f'{engine} Google seul ancien, fonction serveur absente'
     ctx, page = open_desk(browser, url, width=1440, login=False, fake_opts={'oldAccounts': True}, pre="window.__googleSub = 'google-sub-inconnu'; __sb.fail.orphan = 'missing';")
     try:
-        page.locator('#google-signin').click()
+        google_click(page)
         page.wait_for_selector('text=Réservé aux coachs', timeout=20000)
         check('pas un compte coach validé' in page.inner_text('main'), f'{tag} : texte')
         check(any('coach-web-orphan' in c for c in page.evaluate('__sb.calls.map(String)')), f'{tag} : fonction serveur pas demandée')
@@ -106,7 +113,7 @@ def google_unknown(browser, url, engine):
     tag = f'{engine} Google neuf gardé par le serveur'
     ctx, page = open_desk(browser, url, width=1440, login=False, pre="window.__googleSub = 'google-sub-inconnu'; __sb.fail.orphan = 'kept';")
     try:
-        page.locator('#google-signin').click()
+        google_click(page)
         page.wait_for_selector('text=Réservé aux coachs', timeout=20000)
         check('pas encore de compte MDLF' in page.inner_text('main'), f'{tag} : texte du compte neuf')
         check(page.evaluate(GOOGLE_USERS) == 1 and not page.evaluate('__sb.orphans'), f'{tag} : compte effacé')
@@ -136,7 +143,7 @@ def google_linked_coach(browser, url, engine):
     # Compte du coach créé il y a 30 jours (oldAccounts) : gardé par le serveur, le coach entre
     ctx, page = open_desk(browser, url, width=1440, login=False, pre=pre, fake_opts={'oldAccounts': True})
     try:
-        page.locator('#google-signin').click()
+        google_click(page)
         page.wait_for_selector('.lst a.row', timeout=30000)
         check(page.locator('.lst a.row').count() == 10, f'{tag} : tableau de bord')
         check(not page.evaluate('__sb.orphans'), f'{tag} : effacement demandé')
