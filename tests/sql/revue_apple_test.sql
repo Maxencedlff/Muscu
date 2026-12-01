@@ -1,4 +1,4 @@
--- Vérifications de 20261203010000_revue_apple.sql (comptes de démo de l'examen d'Apple), lancées par tests/sql/run.sh.
+-- Vérifications de 20261203020000_revue_apple.sql (comptes de démo de l'examen d'Apple), lancées par tests/sql/run.sh.
 -- Rien n'est appliqué en production : Postgres local jetable. Empreintes FACTICES (répétitions de chiffres), jamais
 -- celle d'un vrai code.
 

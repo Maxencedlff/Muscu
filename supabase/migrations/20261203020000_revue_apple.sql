@@ -19,7 +19,7 @@
 --    update public.app_config set value = 'false', updated_at = now() where key = 'review_login_on';
 -- Révoquer un compte : update private.review_access set revoked_at = now() where email = '…';
 -- Droits : tables dans private (aucun rôle de l'API n'y accède) ; la fonction n'est exécutable que par service_role.
--- Retour arrière : supabase/rollback/20261203010000_revue_apple_down.sql.
+-- Retour arrière : supabase/rollback/20261203020000_revue_apple_down.sql.
 
 insert into public.app_config (key, value) values ('review_login_on', 'false'::jsonb) on conflict (key) do nothing;
 

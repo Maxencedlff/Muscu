@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Retour arrière des comptes de démo de l examen d Apple (supabase/rollback/20261203010000_revue_apple_down.sql) :
+# Retour arrière des comptes de démo de l examen d Apple (supabase/rollback/20261203020000_revue_apple_down.sql) :
 # après toutes les migrations, le retour arrière rend un schéma identique (pg_dump --schema-only) à celui où la migration
 # n'a jamais été appliquée, puis la migration repasse et ses vérifications aussi. Postgres local jetable, rien n'est envoyé
 # au projet Supabase.
@@ -7,8 +7,8 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
-mine="$root/supabase/migrations/20261203010000_revue_apple.sql"
-down="$root/supabase/rollback/20261203010000_revue_apple_down.sql"
+mine="$root/supabase/migrations/20261203020000_revue_apple.sql"
+down="$root/supabase/rollback/20261203020000_revue_apple_down.sql"
 bin=$(dirname "$(command -v initdb 2>/dev/null || ls -d /usr/lib/postgresql/*/bin/initdb | sort -V | tail -1)")
 tmp=$(mktemp -d)
 port=$(( 20000 + RANDOM % 20000 ))
