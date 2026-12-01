@@ -1039,8 +1039,10 @@ def t_demande_coach(bench, eng, dev, theme):
         settle(page)
         txt = page.inner_text('.coach-view')
         code = page.evaluate("coachPro.code")
-        R.check(code and len(code) == 12 and formatted(code) in txt and 'Code permanent' in txt and 'abonnement coach' in txt.lower(),
-                f'{t} coach validé : code permanent et abonnement ({code})')
+        # App iOS, verrou éteint (1.0 sans abonnement, payUiHidden) : pas de groupe « Abonnement coach » ; il revient verrou
+        # allumé (tests/test_payant.py, t_ios_sans_achat)
+        R.check(code and len(code) == 12 and formatted(code) in txt and 'Code permanent' in txt and 'abonnement coach' not in txt.lower(),
+                f'{t} coach validé : code permanent, sans abonnement verrou éteint ({code})')
         layout(page, t, 'Réglages › Coach validé')
         shot(page, LOT, f'32-coach-valide-{t}')
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
