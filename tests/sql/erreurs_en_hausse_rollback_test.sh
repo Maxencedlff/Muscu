@@ -20,7 +20,8 @@ psql() { db=$1; shift; command psql -X -q -v ON_ERROR_STOP=1 -h "$tmp" -p "$port
 dump() { "$bin/pg_dump" -h "$tmp" -p "$port" -U postgres --schema-only --no-owner "$1" | grep -v -e '^--' -e '^$' -e '^\\'; }
 command psql -X -q -h "$tmp" -p "$port" -U postgres -d postgres -c "create database avant"
 psql avant -f "$here/supabase_stub.sql"
-for m in "$root"/supabase/migrations/*.sql; do [ "$m" = "$mine" ] || psql avant -f "$m"; done
+# 20261203050000_rgpd_durees.sql s'appuie sur cette migration (alerte PurgeRgpd) et se défait avant elle (ORDRE.md) : hors de la base de comparaison
+for m in "$root"/supabase/migrations/*.sql; do [ "$m" = "$mine" ] || [ "$(basename "$m")" = 20261203050000_rgpd_durees.sql ] || psql avant -f "$m"; done
 command psql -X -q -h "$tmp" -p "$port" -U postgres -d postgres -c "create database apres template avant"
 psql apres -f "$mine"
 # Un passage noté et un e-mail pris dans l'heure : le retour arrière retire l'état, le schéma revient à l'identique ;

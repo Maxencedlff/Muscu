@@ -88,7 +88,7 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     sameJSON(decide({ status: 'none', paywall_on: false, can_write: false, server_now: NOW }).slice(0, 3), [true, false, 'none']);
   });
 
-  // Testeurs du verrou (supabase/migrations/20261202020000_testeurs_verrou.sql) : le serveur allume paywall_on dans
+  // Testeurs du verrou (supabase/migrations/20261203040000_testeurs_verrou.sql) : le serveur allume paywall_on dans
   // my_access() pour quelques comptes, le réglage public app_config.paywall_on restant éteint. Horloge fixée :
   // server_now est une date écrite, jamais l'heure de la machine.
   test('accès : testeur du verrou, l\'app suit paywall_on du compte même verrou public éteint', () => {

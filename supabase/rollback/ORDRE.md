@@ -8,9 +8,9 @@ Les fichiers `*_down.sql` de ce dossier défont une migration de `supabase/migra
 
 | # | Retour arrière | Dépend de (à démonter avant) | Peut se lancer seul sur la pile complète |
 |---|---|---|---|
-| −38 | `20261203030000_erreurs_en_hausse_down.sql` (alerte « erreurs en hausse » : tâche pg_cron `erreurs-en-hausse`, `private.error_spike_check` et son état retirés ; `srv_admin_alert_claim` / `srv_admin_alert_release` reprennent le texte de −35 ; rien d'autre effacé, `alerte-admin` peut rester) | rien | oui (vérifié par `tests/sql/erreurs_en_hausse_rollback_test.sh`) ; à défaire avant −35 (il réécrit ses fonctions) |
-| −37 | `20261202030000_rgpd_durees_down.sql` (durées de conservation RGPD : tâche pg_cron `purge-rgpd-horaire`, fonction `private.rgpd_purge` et déclencheur `visio_calls_forget_grants` retirés ; `private.visio_purge` (40 jours) et `private.visio_relay_estimate_gb` reprennent le texte de −33 ; rien n'est effacé ni rendu ; revenir aussi au texte d'avant de `privacy.html`, qui promet sinon plus que le code) | rien | oui (vérifié par `tests/sql/rgpd_durees_rollback_test.sh`) ; à défaire avant −33 (il réécrit `visio_purge`) |
-| −36 | `20261202020000_testeurs_verrou_down.sql` (testeurs du verrou payant : liste `private.paywall_testers` EFFACÉE, `private.access_paywall_on(uuid)` retirée ; `access_json`, `sessions_paywall`, `sessions_paywall_update`, `coach_student_limit` et `coach_tier_state` reprennent leur texte d'avant, verrou global seul) | rien | oui (vérifié par `tests/sql/testeurs_verrou_rollback_test.sh`) ; à défaire avant −13 et −10 (il réécrit leurs fonctions) |
+| −38 | `20261203050000_rgpd_durees_down.sql` (durées de conservation RGPD : tâche pg_cron `purge-rgpd-horaire`, fonction `private.rgpd_purge` et déclencheur `visio_calls_forget_grants` retirés ; `private.visio_purge` (40 jours) et `private.visio_relay_estimate_gb` reprennent le texte de −33 ; rien n'est effacé ni rendu ; revenir aussi au texte d'avant de `privacy.html`, qui promet sinon plus que le code) | rien | oui (vérifié par `tests/sql/rgpd_durees_rollback_test.sh`) ; à défaire avant −36, −35, −33 et −29 (il réécrit `srv_admin_alert_claim`, le déclencheur `error_reports_admin_alert` et `visio_purge`) |
+| −37 | `20261203040000_testeurs_verrou_down.sql` (testeurs du verrou payant : liste `private.paywall_testers` EFFACÉE, `private.access_paywall_on(uuid)` retirée ; `access_json`, `sessions_paywall`, `sessions_paywall_update`, `coach_student_limit` et `coach_tier_state` reprennent leur texte d'avant, verrou global seul) | rien | oui (vérifié par `tests/sql/testeurs_verrou_rollback_test.sh`) ; à défaire avant −13 et −10 (il réécrit leurs fonctions) |
+| −36 | `20261203030000_erreurs_en_hausse_down.sql` (alerte « erreurs en hausse » : tâche pg_cron `erreurs-en-hausse`, `private.error_spike_check` et son état retirés ; `srv_admin_alert_claim` / `srv_admin_alert_release` reprennent le texte de −35 ; rien d'autre effacé, `alerte-admin` peut rester) | rien | oui (vérifié par `tests/sql/erreurs_en_hausse_rollback_test.sh`) ; à défaire avant −35 (il réécrit ses fonctions) |
 | −35 | `20261202010000_alerte_mail_down.sql` (alerte par e-mail à Maxence : déclencheur `error_reports_admin_alert`, fonctions `srv_admin_alert_claim` / `srv_admin_alert_release` et journal `private.admin_alert_sent` retirés ; supprimer aussi à la main la fonction Edge `alerte-admin`, ses secrets et le secret du coffre `admin_alert_secret`) | rien | oui (vérifié par `tests/sql/alerte_mail_rollback_test.sh`) |
 | −34 | `20261201020000_alerte_stockage_down.sql` (garde du stockage sur le plan gratuit : tâche pg_cron `garde-stockage-quotidienne` et fonctions `private.storage_quota_check` / `storage_quota_alert` retirées ; rien d'effacé, lignes StorageQuota* d'error_reports gardées ; `checkin_media_on` garde sa valeur, à rallumer à la main si la garde l'a coupé) | rien | oui (vérifié par `tests/sql/alerte_stockage_rollback_test.sh`) ; à défaire avant −32 et −29 si on démonte aussi bilans-media ou error_reports (sinon sans effet) |
 | −33 | `20261201010000_visio_down.sql` (visio coach ↔ élève : supprimer d'abord la fonction Edge `visio-turn` et ses secrets ; visios planifiées et historique des appels EFFACÉS, métadonnées seulement, aucun média gardé ; politiques `visio_listen` et `visio_send` retirées de `realtime.messages` ; l'app cache « Appel vidéo ») | rien | oui (vérifié par `tests/sql/visio_rollback_test.sh`) |
@@ -182,20 +182,24 @@ Production simulée avec des données dans l'ordre ci-dessus, puis cette liste ;
     liste blanche). Indépendante de l'app : l'app d'aujourd'hui lit les deux champs s'ils arrivent, une version d'avant
     les ignore. Retour arrière : `20261129020000_seance_publique_blocs_down.sql`.
 
-23. `20261202020000_testeurs_verrou.sql` (testeurs du verrou payant, docs/PAYANT_V1.md « Testeurs du verrou ») :
+23. `20261203040000_testeurs_verrou.sql` (testeurs du verrou payant, docs/PAYANT_V1.md « Testeurs du verrou ») :
     PRÉPARÉE, PAS APPLIQUÉE. Ne dépend que du payant (en production) : APRÈS `20261117030000_grille_coach.sql`, dont elle
     reprend `coach_tier_state`. Aucune fonction Edge, aucune OTA : l'app suit déjà `paywall_on` rendu par `my_access()`.
     La liste est vide après la migration ; un compte s'y ajoute à la main
     (`insert into private.paywall_testers (user_id, note) values ('<uid>', 'achats de test');`). Contrôle après, verrou
     global toujours éteint : `select value from public.app_config where key = 'paywall_on';` (false). Retour arrière :
-    `20261202020000_testeurs_verrou_down.sql` (efface la liste).
+    `20261203040000_testeurs_verrou_down.sql` (efface la liste).
 
-24. `20261202030000_rgpd_durees.sql` (durées de conservation tenues par le serveur, relecture RGPD du 01/12/2026) :
+24. `20261203050000_rgpd_durees.sql` (durées de conservation tenues par le serveur, relecture RGPD du 01/12/2026) :
     PRÉPARÉE, PAS APPLIQUÉE. APRÈS toutes les migrations d'avant, visio (`20261201010000`), import aidé par l'IA
     (`20261130010000`), rapports d'erreur (`20261129010000`) et ordinateurs reliés (`20261127040000`) compris : elle
-    purge leurs tables. Avec elle, publier la version de `privacy.html` du même commit (elle décrit ces durées). Contrôle
+    purge leurs tables, et APRÈS `20261203030000_erreurs_en_hausse.sql` (elle reprend son `srv_admin_alert_claim`, avec
+    le nom `PurgeRgpd`). Redéployer `alerte-admin` (alert-policy.js connaît `PurgeRgpd`), sinon l'alerte d'une purge en
+    échec reste dans `error_reports` sans e-mail. Elle efface aussi les sessions Supabase Auth sans usage depuis 90 jours
+    (`auth.sessions`) : si le rôle postgres n'y a pas droit, l'étape échoue seule et l'alerte `PurgeRgpd` le dit.
+    Avec elle, publier la version de `privacy.html` du même commit (elle décrit ces durées). Contrôle
     après : `select jobname, schedule from cron.job where jobname = 'purge-rgpd-horaire';` (une ligne, `11 * * * *`).
-    Retour arrière : `20261202030000_rgpd_durees_down.sql` (rien n'est rendu), puis le texte d'avant de `privacy.html`.
+    Retour arrière : `20261203050000_rgpd_durees_down.sql` (rien n'est rendu), puis le texte d'avant de `privacy.html`.
 
 Mise en production de la vague 3 : `push-send` d'abord (une seule fonction Edge : `index.ts` et `push-policy.js` partent ensemble), puis 11, 12 et 13 dans cet ordre, puis l'OTA. Retour arrière : OTA d'avant, puis 13, 12, 11 défaits dans cet ordre (`push-send` peut rester).
 

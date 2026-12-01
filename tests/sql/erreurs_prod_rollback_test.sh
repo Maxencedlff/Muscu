@@ -21,7 +21,8 @@ dump() { "$bin/pg_dump" -h "$tmp" -p "$port" -U postgres --schema-only --no-owne
 command psql -X -q -h "$tmp" -p "$port" -U postgres -d postgres -c "create database avant"
 psql avant -f "$here/supabase_stub.sql"
 # Sans l alerte par e-mail (20261202010000), dont le déclencheur est posé sur error_reports et se démonte avant
-for m in "$root"/supabase/migrations/*.sql; do [ "$m" = "$mine" ] || [ "$(basename "$m")" = 20261202010000_alerte_mail.sql ] || psql avant -f "$m"; done
+# 20261203050000_rgpd_durees.sql s'appuie sur cette migration (alerte PurgeRgpd) et se défait avant elle (ORDRE.md) : hors de la base de comparaison
+for m in "$root"/supabase/migrations/*.sql; do [ "$m" = "$mine" ] || [ "$(basename "$m")" = 20261203050000_rgpd_durees.sql ] || [ "$(basename "$m")" = 20261202010000_alerte_mail.sql ] || psql avant -f "$m"; done
 command psql -X -q -h "$tmp" -p "$port" -U postgres -d postgres -c "create database apres template avant"
 psql apres -f "$mine"
 # Des rapports reçus : le retour arrière passe avec des lignes dans la table

@@ -1,4 +1,4 @@
--- Vérifications de 20261202020000_testeurs_verrou.sql (testeurs du verrou payant), lancées par tests/sql/run.sh.
+-- Vérifications de 20261203040000_testeurs_verrou.sql (testeurs du verrou payant), lancées par tests/sql/run.sh.
 -- Postgres local jetable, rien n'est envoyé au projet Supabase. Comptes simulés …00000000f7a0 à …f7a4 :
 -- T testeur, N non testeur, C coach testeur, K coach non testeur, E élève qui rejoint C.
 -- Aucune date en dur : tout est relatif à now() (le test ne dépend pas du jour où il tourne).

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Retour arrière des testeurs du verrou payant (supabase/rollback/20261202020000_testeurs_verrou_down.sql) : après toutes les migrations, le retour arrière rend un schéma
+# Retour arrière des testeurs du verrou payant (supabase/rollback/20261203040000_testeurs_verrou_down.sql) : après toutes les migrations, le retour arrière rend un schéma
 # identique (pg_dump --schema-only) à celui où la migration n'a jamais été appliquée, puis la migration repasse et ses
 # vérifications aussi. Postgres local jetable, rien n'est envoyé au projet Supabase.
 # Lancer : bash tests/sql/testeurs_verrou_rollback_test.sh   (Postgres 15+, comme tests/sql/run.sh)
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
-mine="$root/supabase/migrations/20261202020000_testeurs_verrou.sql"
-down="$root/supabase/rollback/20261202020000_testeurs_verrou_down.sql"
+mine="$root/supabase/migrations/20261203040000_testeurs_verrou.sql"
+down="$root/supabase/rollback/20261203040000_testeurs_verrou_down.sql"
 bin=$(dirname "$(command -v initdb 2>/dev/null || ls -d /usr/lib/postgresql/*/bin/initdb | sort -V | tail -1)")
 tmp=$(mktemp -d)
 port=$(( 20000 + RANDOM % 20000 ))

@@ -5,7 +5,7 @@
 // Comparaison en temps constant du secret partagé (_shared/same-secret.js, commune à push-send et coach-photos-purge)
 export { sameSecret } from '../_shared/same-secret.js';
 
-export const ALERT_NAMES = ['StorageQuotaNear', 'StorageQuotaFull', 'VisioQuotaTurnNear', 'VisioQuotaTurn', 'AlerteEssai', 'ErreursEnHausse'];
+export const ALERT_NAMES = ['StorageQuotaNear', 'StorageQuotaFull', 'VisioQuotaTurnNear', 'VisioQuotaTurn', 'AlerteEssai', 'ErreursEnHausse', 'PurgeRgpd'];
 export const STORAGE_LIMIT_BYTES = 1_000_000_000;   // 1 Go du plan gratuit, compté comme la garde (puissances de 10)
 const BILLING = 'supabase.com/dashboard › Billing';
 
@@ -78,6 +78,12 @@ export function alertEmail(name, figures = {}) {
       return {
         subject: "MDLF : erreurs de l'app en hausse",
         text: `${errorsLine(figures)}\nLire : node scripts/erreurs-prod.mjs --jours 1. Au plus un e-mail par heure.`,
+      };
+    case 'PurgeRgpd':
+      return {
+        subject: 'MDLF : purge RGPD en échec',
+        text: "Une étape de la purge horaire des durées de conservation (private.rgpd_purge) a échoué : des données peuvent dépasser la durée annoncée dans privacy.html.\n"
+          + "Lire : node scripts/erreurs-prod.mjs --jours 1 (ligne PurgeRgpd, l'étape est dans le message). Au plus un e-mail par jour.",
       };
     default:
       return null;

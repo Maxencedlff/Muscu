@@ -54,13 +54,16 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
   // Relecture RGPD du 01/12/2026 (écarts 9.1 à 9.11) : chaque durée annoncée est celle du code
   test('confidentialité : durées annoncées = durées du serveur (demande coach, badge, visio, purges horaires), FR et EN', () => {
     const page = read('privacy.html'), cut = page.indexOf('<hr>'), fr = page.slice(0, cut), en = page.slice(cut);
-    const mig = read('supabase/migrations/20261202030000_rgpd_durees.sql');
+    const mig = read('supabase/migrations/20261203050000_rgpd_durees.sql');
     const purge = mig.slice(mig.indexOf('create function private.rgpd_purge()'), mig.indexOf('revoke all on function private.visio_relay_estimate_gb()'));
     for (const [table, d] of [['public.error_reports', '90 days'], ['private.plan_ai_calls', '70 days'], ['private.plan_ai_cache', '30 days'],
       ['private.coach_tier_log', '30 days'], ['private.identity_events', '30 days'], ['public.appstore_notifications', '30 days'],
-      ['private.social_rate', '7 days'], ['private.push_outbox', '7 days'], ['private.coach_web_orphans', '30 days']]) {
+      ['private.social_rate', '7 days'], ['private.push_outbox', '7 days'], ['private.coach_web_orphans', '30 days'],
+      ['auth.audit_log_entries', '90 days']]) {
       assert.ok(new RegExp(`delete from ${table.replace('.', '\\.')} \\w+ where \\w+\\.\\w+ < now\\(\\) - interval '${d}'`).test(purge), `${table} : ${d} dans la purge horaire`);
     }
+    assert.ok(/delete from auth\.sessions s\s+where greatest\(s\.created_at, s\.updated_at, s\.refreshed_at at time zone 'UTC'\) < now\(\) - interval '90 days'/.test(purge), 'sessions : 90 jours sans usage');
+    assert.ok(fr.includes('une session qui n\'a pas servi depuis <strong>90 jours</strong>') && en.includes('a session unused for <strong>90 days</strong>'), 'sessions : texte');
     assert.ok(/cron\.schedule\('purge-rgpd-horaire', '11 \* \* \* \*'/.test(mig), 'purge lancée chaque heure');
     assert.ok(/coach_requests r\s+where r\.status in \('rejected', 'revoked'\) and r\.decided_at < now\(\) - interval '1 year'/.test(purge), 'demande coach : 1 an après refus ou retrait');
     assert.ok(fr.includes('puis 1 an après un refus ou un retrait du rôle') && en.includes('then 1 year after a refusal or removal of the role'), 'demande coach : texte');

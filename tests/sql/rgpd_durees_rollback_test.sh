@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Retour arrière des durées de conservation (RGPD) (supabase/rollback/20261202030000_rgpd_durees_down.sql) : après toutes les migrations, le retour arrière rend un schéma
+# Retour arrière des durées de conservation (RGPD) (supabase/rollback/20261203050000_rgpd_durees_down.sql) : après toutes les migrations, le retour arrière rend un schéma
 # identique (pg_dump --schema-only) à celui où la migration n'a jamais été appliquée, puis la migration repasse et ses
 # vérifications aussi. Postgres local jetable, rien n'est envoyé au projet Supabase.
 # Lancer : bash tests/sql/rgpd_durees_rollback_test.sh   (Postgres 15+, comme tests/sql/run.sh)
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
-mine="$root/supabase/migrations/20261202030000_rgpd_durees.sql"
-down="$root/supabase/rollback/20261202030000_rgpd_durees_down.sql"
+mine="$root/supabase/migrations/20261203050000_rgpd_durees.sql"
+down="$root/supabase/rollback/20261203050000_rgpd_durees_down.sql"
 bin=$(dirname "$(command -v initdb 2>/dev/null || ls -d /usr/lib/postgresql/*/bin/initdb | sort -V | tail -1)")
 tmp=$(mktemp -d)
 port=$(( 20000 + RANDOM % 20000 ))

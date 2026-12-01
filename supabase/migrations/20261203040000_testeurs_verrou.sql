@@ -1,14 +1,59 @@
--- Retour arrière de 20261202020000_testeurs_verrou.sql (testeurs du verrou payant, docs/PAYANT_V1.md).
--- Les fonctions reprennent leur texte d'avant (verrou global seul), puis la version par compte et la liste des
--- testeurs sont retirées. EFFACE la liste des testeurs (aucune autre donnée) : leurs comptes retrouvent le verrou
--- global (éteint), comme tous les autres. Rejouable.
+-- ═══════════════════════════════════════════════════════════
+--  Testeurs du verrou payant (01/12/2026, option A de docs/PAYANT_V1.md, « Testeurs du verrou »).
+--  PAS APPLIQUÉE EN PRODUCTION sans le feu vert de Maxence. Retour arrière :
+--  supabase/rollback/20261203040000_testeurs_verrou_down.sql.
+--
+--  But : tester les achats (TestFlight, Sandbox) avec le verrou ALLUMÉ pour quelques comptes seulement, sans
+--  toucher au réglage global app_config.paywall_on, qui reste éteint pour tout le monde.
+--
+--  1. private.paywall_testers : la liste des comptes testeurs. Aucun rôle de l'API n'y a accès (ni lecture ni
+--     écriture) ; elle se remplit à la main dans l'éditeur SQL (rôle postgres). La migration n'y met AUCUN compte.
+--       insert into private.paywall_testers (user_id, note) values ('<uid>', 'achats de test');
+--       delete from private.paywall_testers where user_id = '<uid>';            -- à la fin des tests
+--     Un compte supprimé quitte la liste (cascade).
+--  2. private.access_paywall_on(uid) : verrou vu par ce compte = verrou global OU compte dans la liste. La
+--     version sans argument (verrou global) ne change pas.
+--  3. Tout ce qui décide pour UN compte lit désormais la version par compte, sans autre changement de texte :
+--     private.access_json (my_access, access_state, réponses de verify-purchase et appstore-notify), les deux
+--     déclencheurs du verrou des séances (sessions_paywall, sessions_paywall_update), la limite d'élèves d'un coach
+--     (private.coach_student_limit, lue avec le compte du COACH : un coach testeur a la limite de son palier payé)
+--     et public.coach_tier_state.
+--  4. Pour un compte hors de la liste, verrou global éteint : réponses identiques à avant (paywall_on faux,
+--     can_write vrai, 50 élèves au moins pour un coach). Seule conséquence pour les autres : un élève qui rejoint un
+--     coach testeur est compté dans le palier de ce coach (tier_full s'il est plein), ce que les tests du palier
+--     demandent ; il garde lui-même l'accès ouvert.
+--  5. Sans compte (anon), l'app lit toujours la seule ligne paywall_on de app_config : rien ne change.
+--  L'app suit déjà la valeur rendue par my_access() pour le compte connecté (js/data/access.js, paywallOn()) :
+--  aucun changement de l'app n'est nécessaire.
+-- ═══════════════════════════════════════════════════════════
+
+create table private.paywall_testers (
+  user_id  uuid primary key references auth.users (id) on delete cascade,
+  added_at timestamptz not null default now(),
+  note     text check (char_length(note) <= 200)
+);
+alter table private.paywall_testers enable row level security;
+revoke all on table private.paywall_testers from public, anon, authenticated, service_role;
+
+-- Verrou vu par un compte : global, ou compte testeur. uid null (appel sans compte) : le verrou global seul.
+create function private.access_paywall_on(uid uuid) returns boolean
+  language sql stable security definer set search_path = '' as
+$$
+  select private.access_paywall_on()
+      or (uid is not null and exists (select 1 from private.paywall_testers t where t.user_id = uid))
+$$;
+revoke all on function private.access_paywall_on(uuid) from public, anon, authenticated, service_role;
+
+-- Les fonctions ci-dessous reprennent leur dernier texte (20261116030000_eleves_gratuits.sql pour access_json,
+-- 20261029000000_payant_modele_b.sql pour les déclencheurs, 20261030000000_payant_tarifs.sql pour
+-- coach_student_limit, 20261117030000_grille_coach.sql pour coach_tier_state) ; seul l'appel du verrou change.
 
 create or replace function private.access_json(uid uuid) returns jsonb
   language plpgsql stable security definer set search_path = '' as
 $$
 declare
   srv_now   timestamptz := now();
-  paywall   boolean := private.access_paywall_on();
+  paywall   boolean := private.access_paywall_on(uid);
   e         public.entitlements;
   started   boolean;
   life      boolean;
@@ -87,7 +132,7 @@ declare
   dur_ms  numeric;
   began   timestamptz;
 begin
-  if not private.access_paywall_on() then
+  if not private.access_paywall_on(new.user_id) then
     return new;
   end if;
   -- L'app corrige et met à la corbeille par upsert (insert … on conflict) : le déclencheur BEFORE
@@ -131,7 +176,7 @@ create or replace function private.sessions_paywall_update() returns trigger
   language plpgsql security definer set search_path = '' as
 $$
 begin
-  if not private.access_paywall_on() then
+  if not private.access_paywall_on(new.user_id) then
     return new;
   end if;
   if new.id is not distinct from old.id
@@ -151,7 +196,7 @@ create or replace function private.coach_student_limit(uid uuid) returns int
 $$
   select case
     when not private.is_coach(uid) then 0
-    when not private.access_paywall_on() then greatest(coalesce(private.coach_paid_limit(uid), 0), 50)
+    when not private.access_paywall_on(uid) then greatest(coalesce(private.coach_paid_limit(uid), 0), 50)
     else coalesce(private.coach_paid_limit(uid), 0)
   end
 $$;
@@ -176,7 +221,7 @@ begin
    order by private.coach_product_limit(c.product_id) desc, c.expires_at desc limit 1;
   return jsonb_build_object(
     'is_coach',     private.is_coach(me),
-    'paywall_on',   private.access_paywall_on(),
+    'paywall_on',   private.access_paywall_on(me),
     'product_id',   prod,
     'limit',        lim,
     'students',     n,
@@ -192,5 +237,10 @@ begin
 end
 $$;
 
-drop function if exists private.access_paywall_on(uuid);
-drop table if exists private.paywall_testers;
+-- create or replace garde les droits : on les repose quand même, comme les migrations d'origine
+revoke all on function private.access_json(uuid) from public, anon, authenticated, service_role;
+revoke all on function private.sessions_paywall() from public, anon, authenticated, service_role;
+revoke all on function private.sessions_paywall_update() from public, anon, authenticated, service_role;
+revoke all on function private.coach_student_limit(uuid) from public, anon, authenticated, service_role;
+revoke all on function public.coach_tier_state() from public, anon, authenticated;
+grant execute on function public.coach_tier_state() to authenticated;
