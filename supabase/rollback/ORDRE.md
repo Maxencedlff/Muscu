@@ -8,6 +8,8 @@ Les fichiers `*_down.sql` de ce dossier défont une migration de `supabase/migra
 
 | # | Retour arrière | Dépend de (à démonter avant) | Peut se lancer seul sur la pile complète |
 |---|---|---|---|
+| −40 | `20261203050000_rgpd_durees_down.sql` (durées de conservation RGPD : tâche pg_cron `purge-rgpd-horaire`, fonction `private.rgpd_purge` et déclencheur `visio_calls_forget_grants` retirés ; `private.visio_purge` (40 jours) et `private.visio_relay_estimate_gb` reprennent le texte de −33 ; rien n'est effacé ni rendu ; revenir aussi au texte d'avant de `privacy.html`, qui promet sinon plus que le code) | rien | oui (vérifié par `tests/sql/rgpd_durees_rollback_test.sh`) ; à défaire avant −38, −37, −36, −35, −33 et −29 (il réécrit `srv_admin_alert_claim`, le déclencheur `error_reports_admin_alert` et `visio_purge`) |
+| −39 | `20261203040000_testeurs_verrou_down.sql` (testeurs du verrou payant : liste `private.paywall_testers` EFFACÉE, `private.access_paywall_on(uuid)` retirée ; `access_json`, `sessions_paywall`, `sessions_paywall_update`, `coach_student_limit` et `coach_tier_state` reprennent leur texte d'avant, verrou global seul) | rien | oui (vérifié par `tests/sql/testeurs_verrou_rollback_test.sh`) ; à défaire avant −13 et −10 (il réécrit leurs fonctions) |
 | −38 | `20261203030000_erreurs_en_hausse_down.sql` (alerte « erreurs en hausse » : tâche pg_cron `erreurs-en-hausse`, `private.error_spike_check` et son état retirés ; `srv_admin_alert_claim` / `srv_admin_alert_release` reprennent le texte de −37 (avec VoipTopicRefused et ReviewAccessRevoked) ; rien d'autre effacé, `alerte-admin` peut rester) | rien | oui (vérifié par `tests/sql/erreurs_en_hausse_rollback_test.sh`) ; à défaire avant −37 (accès de revue) et −35 (alerte par e-mail) : il réécrit leurs fonctions |
 | −37 | `20261203020000_revue_apple_down.sql` (comptes de démo de l'examen d'Apple : `review_signin_check`, journal et accès retirés, gardes `identities_review_guard`, `users_review_guard`, `coach_invites_review_guard`, `coach_links_review_guard` retirées, `review_login_on` retiré ; lancer avant `creer_compte_revue.py --revoquer` pour fermer les sessions ; retirer aussi la fonction Edge `review-signin` et son secret `REVIEW_CODE_PEPPER` ; l'alerte par e-mail reprend la liste de −36, sans ReviewAccessRevoked) | rien | oui (vérifié par `tests/sql/revue_apple_rollback_test.sh`) ; à défaire avant −36 (push VoIP), qui étend la même liste d'alertes |
 | −36 | `20261203010000_visio_voip_down.sql` (la visio sonne app fermée, push VoIP et CallKit : déclencheurs `visio_calls_voip_ring` et `visio_calls_voip_end`, fonctions `push_voip_*` et `visio_voip_respond` retirées ; jetons VoIP des iPhones et file des push VoIP EFFACÉS ; l'app sonne de nouveau seulement ouverte ; `push-send` peut rester, sa passe VoIP ne trouve plus rien ; déclencheur `coach_links_voip_gone` et `srv_voip_alert` retirés ; l'alerte par e-mail reprend la liste de −35, sans VoipTopicRefused) | rien | oui (vérifié par `tests/sql/visio_voip_rollback_test.sh`) ; à défaire avant −35 (alerte par e-mail) et −33 (visio) |
@@ -181,6 +183,25 @@ Production simulée avec des données dans l'ordre ci-dessus, puis cette liste ;
     en attente du feu vert de Maxence. Réécrit `private.session_public` (texte de 20261120010000 plus `role` et `occ` en
     liste blanche). Indépendante de l'app : l'app d'aujourd'hui lit les deux champs s'ils arrivent, une version d'avant
     les ignore. Retour arrière : `20261129020000_seance_publique_blocs_down.sql`.
+
+23. `20261203040000_testeurs_verrou.sql` (testeurs du verrou payant, docs/PAYANT_V1.md « Testeurs du verrou ») :
+    PRÉPARÉE, PAS APPLIQUÉE. Ne dépend que du payant (en production) : APRÈS `20261117030000_grille_coach.sql`, dont elle
+    reprend `coach_tier_state`. Aucune fonction Edge, aucune OTA : l'app suit déjà `paywall_on` rendu par `my_access()`.
+    La liste est vide après la migration ; un compte s'y ajoute à la main
+    (`insert into private.paywall_testers (user_id, note) values ('<uid>', 'achats de test');`). Contrôle après, verrou
+    global toujours éteint : `select value from public.app_config where key = 'paywall_on';` (false). Retour arrière :
+    `20261203040000_testeurs_verrou_down.sql` (efface la liste).
+
+24. `20261203050000_rgpd_durees.sql` (durées de conservation tenues par le serveur, relecture RGPD du 01/12/2026) :
+    PRÉPARÉE, PAS APPLIQUÉE. APRÈS toutes les migrations d'avant, visio (`20261201010000`), import aidé par l'IA
+    (`20261130010000`), rapports d'erreur (`20261129010000`) et ordinateurs reliés (`20261127040000`) compris : elle
+    purge leurs tables, et APRÈS `20261203030000_erreurs_en_hausse.sql` (elle reprend son `srv_admin_alert_claim`, avec
+    le nom `PurgeRgpd`). Redéployer `alerte-admin` (alert-policy.js connaît `PurgeRgpd`), sinon l'alerte d'une purge en
+    échec reste dans `error_reports` sans e-mail. Elle efface aussi les sessions Supabase Auth sans usage depuis 90 jours
+    (`auth.sessions`) : si le rôle postgres n'y a pas droit, l'étape échoue seule et l'alerte `PurgeRgpd` le dit.
+    Avec elle, publier la version de `privacy.html` du même commit (elle décrit ces durées). Contrôle
+    après : `select jobname, schedule from cron.job where jobname = 'purge-rgpd-horaire';` (une ligne, `11 * * * *`).
+    Retour arrière : `20261203050000_rgpd_durees_down.sql` (rien n'est rendu), puis le texte d'avant de `privacy.html`.
 
 Mise en production de la vague 3 : `push-send` d'abord (une seule fonction Edge : `index.ts` et `push-policy.js` partent ensemble), puis 11, 12 et 13 dans cet ordre, puis l'OTA. Retour arrière : OTA d'avant, puis 13, 12, 11 défaits dans cet ordre (`push-send` peut rester).
 

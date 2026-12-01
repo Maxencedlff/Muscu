@@ -23,8 +23,9 @@ psql avant -f "$here/supabase_stub.sql"
 # Le push VoIP (20261203010000) étend l'alerte par e-mail (VoipTopicRefused) : il se démonte avant elle (ORDRE.md) et
 # a son propre test de retour arrière ; il reste hors des deux bases ici
 voip="$root/supabase/migrations/20261203010000_visio_voip.sql"
+# 20261203050000_rgpd_durees.sql s'appuie sur cette migration (alerte PurgeRgpd) et se défait avant elle (ORDRE.md) : hors de la base de comparaison
 # Sans l alerte des erreurs en hausse non plus (20261203030000) : elle réécrit les fonctions de celle-ci, et se démonte avant
-for m in "$root"/supabase/migrations/*.sql; do [ "$m" = "$mine" ] || [ "$m" = "$voip" ] || [ "$(basename "$m")" = 20261203030000_erreurs_en_hausse.sql ] || psql avant -f "$m"; done
+for m in "$root"/supabase/migrations/*.sql; do [ "$m" = "$mine" ] || [ "$m" = "$voip" ] || [ "$(basename "$m")" = 20261203030000_erreurs_en_hausse.sql ] || [ "$(basename "$m")" = 20261203050000_rgpd_durees.sql ] || psql avant -f "$m"; done
 command psql -X -q -h "$tmp" -p "$port" -U postgres -d postgres -c "create database apres template avant"
 psql apres -f "$mine"
 # Un e-mail déjà noté du jour : le retour arrière retire le journal, le schéma revient à l'identique

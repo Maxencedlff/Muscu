@@ -129,6 +129,27 @@ La gratuité des élèves (statut `coach_team`, 10 élèves gratuits par coach, 
 
 > MDLF Training can be used without an account: browsing programs, the exercise library, history, progress charts and data export never require one. An account is only required to record new workouts once the subscription is active, for three reasons. (1) The auto-renewable subscription (with its 3-month free trial offered by Apple) is attached to the user's account on our server, which verifies Apple's signed transactions and App Store Server Notifications; without an account there is nothing to attach the entitlement to, and no way to restore it on a new device. (2) Recorded workouts are synced to that account so they are not lost when the subscription is restored on another iPhone. (3) It lets a coach follow a student's workouts. Sign in with Apple is offered first, alongside Google and a one-time email code; no password is ever required. Users can delete their account and all its data from Settings › Account › Delete my account. Test account for review: [à remplir par Maxence].
 
+## Testeurs du verrou (01/12/2026, migration `20261203040000_testeurs_verrou.sql`, préparée, pas appliquée)
+
+Pour tester les achats (TestFlight, Sandbox) verrou allumé sans l'allumer pour tout le monde. `app_config.paywall_on`
+reste éteint ; `private.paywall_testers` (aucun accès par l'API, remplie à la main dans l'éditeur SQL) liste les
+comptes pour qui le serveur répond comme verrou allumé : `my_access()` et `access_state()` (`paywall_on` vrai,
+`can_write` selon le droit réel), les déclencheurs des séances (`paywall_locked`), la limite d'élèves d'un coach
+testeur (son palier payé) et `coach_tier_state()`. Les autres comptes ne voient rien changer ; seul effet de bord : un
+élève qui rejoint un coach testeur compte dans le palier de ce coach. Sans compte, l'app lit toujours le réglage
+public (éteint). L'app n'a pas changé : elle suit déjà `paywall_on` de `my_access()` pour le compte connecté
+(`paywallOn()`, test « testeur du verrou » de `tests/unit/access.mjs`).
+
+```sql
+insert into private.paywall_testers (user_id, note) values ('<uid>', 'achats de test');   -- ajouter
+delete from private.paywall_testers where user_id = '<uid>';                               -- retirer après les tests
+select t.user_id, p.username, t.added_at, t.note from private.paywall_testers t left join public.user_profiles p using (user_id);
+```
+
+La migration ne met aucun compte dans la liste. Tests : `tests/sql/testeurs_verrou_test.sql`, retour arrière
+`supabase/rollback/20261203040000_testeurs_verrou_down.sql` (efface la liste), vérifié par
+`tests/sql/testeurs_verrou_rollback_test.sh`.
+
 ## Codes cadeaux maison (28/10/2026)
 Fabriqués par Maxence en SQL, utilisés **dans l'app** (Réglages › Abonnement › « J'ai un code »).
 

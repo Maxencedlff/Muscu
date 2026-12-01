@@ -107,6 +107,8 @@ Deno.test('textes : français, sobres, chiffres arrondis, rien d\'autre que les 
   // Version hors format (texte libre) : jamais recopiée dans l'e-mail
   assert.ok(!alertEmail('ErreursEnHausse', { hits_15m: 60, top_build: '<a href=x>clic</a>' })!.text.includes('href'));
   assert.match(alertEmail('ErreursEnHausse', {})!.text, /illisible/);
+  // Purge RGPD (supabase/migrations/20261203050000_rgpd_durees.sql) : texte fixe, sans chiffre ni donnée
+  assert.match(alertEmail('PurgeRgpd', {})!.text, /private\.rgpd_purge/);
   assert.equal(alertEmail('TypeError', {}), null);
 });
 

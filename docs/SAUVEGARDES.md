@@ -36,6 +36,21 @@ lignes : il échoue si une table qui a des lignes en prod revient vide.
   `photos_purge_secret`, valeurs dans `~/.config/mdlf/`).
 - **Le code des fonctions Edge** : il est dans le dépôt (`supabase/functions/`).
 
+## Règle : jamais d'export en clair (01/12/2026)
+
+Aucune copie de la base de production, entière ou en partie (une table en JSON, un `\copy`, un `pg_dump` de
+travail avant une migration), ne reste en clair sur un disque, ni sur le PC ni dans un dépôt. Une copie de travail se
+chiffre dès sa création, avec la même phrase (`gpg --symmetric --cipher-algo AES256 --passphrase-file
+~/.config/mdlf/sauvegarde_cle`), en écrivant directement dans le chiffrement (`… | gpg … -o fichier.gpg`, jamais un
+fichier en clair chiffré ensuite), et s'efface au plus tard 90 jours après, comme les sauvegardes (`privacy.html`,
+« Jamais d'extraction en clair »). Une copie déchiffrée pour une restauration se fait dans un dossier jetable, effacé
+juste après.
+
+Garde : `tests/unit/juridique.mjs` (« jamais d'export en clair ») refuse tout script de `scripts/`, `tools/` ou
+`.github/workflows/` qui lance `pg_dump`, `pg_dumpall` ou `\copy` sans `gpg --symmetric`, et tout artefact GitHub
+d'un tel workflow qui ne finit pas par `.gpg`. Aucun script d'export de tables n'existe dans le dépôt aujourd'hui : les
+exports en clair de novembre (`prod_2026111*`, `prod_20261126_demo`) ont été effacés du PC.
+
 ## Où sont les clés
 
 - Phrase de déchiffrement : secret CI `SAUVEGARDE_CLE`, copie locale `~/.config/mdlf/sauvegarde_cle`

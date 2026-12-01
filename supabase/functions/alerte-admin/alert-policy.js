@@ -8,7 +8,8 @@ export { sameSecret } from '../_shared/same-secret.js';
 // VoipTopicRefused : push VoIP de la visio refusés en nombre par APNs (DeviceTokenNotForTopic), 20261203010000_visio_voip.sql
 // ReviewAccessRevoked : accès de revue d'Apple révoqué tout seul (30 codes faux en 24 h), 20261203020000_revue_apple.sql
 // ErreursEnHausse : erreurs de l'app en hausse (pg_cron toutes les 15 min), 20261203030000_erreurs_en_hausse.sql
-export const ALERT_NAMES = ['StorageQuotaNear', 'StorageQuotaFull', 'VisioQuotaTurnNear', 'VisioQuotaTurn', 'AlerteEssai', 'VoipTopicRefused', 'ReviewAccessRevoked', 'ErreursEnHausse'];
+// PurgeRgpd : purge des durées de conservation RGPD en échec, 20261203050000_rgpd_durees.sql
+export const ALERT_NAMES = ['StorageQuotaNear', 'StorageQuotaFull', 'VisioQuotaTurnNear', 'VisioQuotaTurn', 'AlerteEssai', 'VoipTopicRefused', 'ReviewAccessRevoked', 'ErreursEnHausse', 'PurgeRgpd'];
 export const STORAGE_LIMIT_BYTES = 1_000_000_000;   // 1 Go du plan gratuit, compté comme la garde (puissances de 10)
 const BILLING = 'supabase.com/dashboard › Billing';
 
@@ -94,6 +95,12 @@ export function alertEmail(name, figures = {}) {
       return {
         subject: "MDLF : erreurs de l'app en hausse",
         text: `${errorsLine(figures)}\nLire : node scripts/erreurs-prod.mjs --jours 1. Au plus un e-mail par heure.`,
+      };
+    case 'PurgeRgpd':
+      return {
+        subject: 'MDLF : purge RGPD en échec',
+        text: "Une étape de la purge horaire des durées de conservation (private.rgpd_purge) a échoué : des données peuvent dépasser la durée annoncée dans privacy.html.\n"
+          + "Lire : node scripts/erreurs-prod.mjs --jours 1 (ligne PurgeRgpd, l'étape est dans le message). Au plus un e-mail par jour.",
       };
     default:
       return null;

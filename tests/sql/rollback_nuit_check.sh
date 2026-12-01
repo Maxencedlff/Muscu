@@ -142,11 +142,11 @@ echo "OK : tarifs, modèle B et parrainage refusent tant que la migration du des
 # ── 5. Retours arrière indépendants, seuls sur la pile complète ──
 for pair in "20261130020000:bilans_media_test.sql" \
             "20261129020000:seance_publique_blocs_test.sql" \
-            "20261203030000:erreurs_en_hausse_test.sql" \
-            "20261129010000:erreurs_prod_test.sql alerte_stockage_test.sql alerte_mail_test.sql erreurs_en_hausse_test.sql" \
-            "20261128010000:compte_vide_site_coach_test.sql" \
+            "20261203030000:erreurs_en_hausse_test.sql rgpd_durees_test.sql" \
+            "20261129010000:erreurs_prod_test.sql alerte_stockage_test.sql alerte_mail_test.sql erreurs_en_hausse_test.sql rgpd_durees_test.sql" \
+            "20261128010000:compte_vide_site_coach_test.sql rgpd_durees_test.sql" \
             "20261127050000:sante_coach_test.sql" \
-            "20261127040000:photos_web_appairage_test.sql" \
+            "20261127040000:photos_web_appairage_test.sql rgpd_durees_test.sql" \
             "20261127030000:bilans_accord_majeur_test.sql" \
             "20261127010000:blocage_coupe_coach_test.sql push_messages_test.sql bilans_accord_majeur_test.sql" \
             "20261126010000:programmes_envoyes_coach_test.sql" \
@@ -159,7 +159,7 @@ for pair in "20261130020000:bilans_media_test.sql" \
             "20261117050000:messages_coach_test.sql reaction_jaime_test.sql bilans_coach_test.sql bilans_accord_majeur_test.sql" \
             "20261117020000:charge_coach_test.sql par_bras_test.sql seance_publique_blocs_test.sql" \
             "20261106100000:intensif_prise_test.sql charge_coach_test.sql par_bras_test.sql seance_publique_blocs_test.sql" \
-            "20261117090000:badge_carte_pro_test.sql" \
+            "20261117090000:badge_carte_pro_test.sql rgpd_durees_test.sql" \
             "20261116020000:push_seances_test.sql push_test.sql messages_coach_test.sql bilans_coach_test.sql bilans_accord_majeur_test.sql" \
             "20261031620000:strava_test.sql" \
             "20261031230000:newsletter_test.sql" \

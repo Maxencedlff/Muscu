@@ -29,7 +29,10 @@ alter table auth.users add column created_at timestamptz default now();
 create table auth.sessions (
   id         uuid primary key default gen_random_uuid(),
   user_id    uuid not null references auth.users(id) on delete cascade,
-  created_at timestamptz default now()
+  created_at timestamptz default now(),
+  -- Comme chez Supabase : dernière mise à jour, et dernier rafraîchissement du jeton (timestamp UTC sans fuseau)
+  updated_at   timestamptz default now(),
+  refreshed_at timestamp
 );
 grant usage on schema auth to supabase_auth_admin;
 grant select, insert, update, delete on auth.users, auth.identities, auth.sessions to supabase_auth_admin;

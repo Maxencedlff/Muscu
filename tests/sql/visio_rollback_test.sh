@@ -23,7 +23,9 @@ psql avant -f "$here/supabase_stub.sql"
 # Le push VoIP (20261203010000) s'appuie sur la visio : il a son propre test de retour arrière (visio_voip_rollback_test.sh)
 # et se démonte avant elle (supabase/rollback/ORDRE.md) ; il reste hors des deux bases ici
 voip="$root/supabase/migrations/20261203010000_visio_voip.sql"
-for m in "$root"/supabase/migrations/*.sql; do [ "$m" = "$mine" ] || [ "$m" = "$voip" ] || psql avant -f "$m"; done
+# 20261203050000_rgpd_durees.sql réécrit private.visio_purge : elle se défait avant la visio (supabase/rollback/ORDRE.md),
+# elle n'est donc pas dans la base de comparaison
+for m in "$root"/supabase/migrations/*.sql; do [ "$m" = "$mine" ] || [ "$m" = "$voip" ] || [ "$(basename "$m")" = 20261203050000_rgpd_durees.sql ] || psql avant -f "$m"; done
 command psql -X -q -h "$tmp" -p "$port" -U postgres -d postgres -c "create database apres template avant"
 psql apres -f "$mine"
 # Un appel et une visio planifiée : le retour arrière passe avec des lignes dans la table
