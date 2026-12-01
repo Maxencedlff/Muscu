@@ -119,7 +119,7 @@ jobs:
       - name: Architecture (couches, taille, ordre de chargement, doublons app / site, docs)
         run: node tools/archi/check.mjs && node --test tools/archi/check.test.mjs
       - name: Sonde Cloudflare (tools/sonde, logique d'alerte)
-        run: node --test tools/sonde/
+        run: node --test tools/sonde/*.test.mjs
 
   e2e:
     # Conteneur officiel de Playwright (navigateurs et dépendances système déjà dedans) : plus d'installation
