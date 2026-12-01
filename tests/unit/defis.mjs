@@ -139,6 +139,12 @@ export default function ({ test, run, reset, assert, sameJSON }) {
   });
 
   test('défis : synchro du profil, partent avec le profil et sont fusionnés dans toutes les branches', () => {
+    // Horloge de l'app figée au 1er novembre : applyRemoteProfile fusionne à Date.now(), et 60 jours après le
+    // 01/11 (dès le 31/12/2026) ce jour serait compacté (DEFI_COMPACT_DAYS) et l'ajout local disparaîtrait du total
+    run(`__realNow = Date.now; Date.now = () => ${T(2026, 11, 1, 12)}`);
+    try { syncDefisCase(); } finally { run('Date.now = __realNow'); }
+  });
+  const syncDefisCase = () => {
     const id = make();
     run(`defiAdd(data, '${id}', 30, '2026-11-01', ${T(2026, 11, 1, 8)})`);
     assert.equal(run(`'defis' in profilePayload(data)`), true);
@@ -155,7 +161,7 @@ export default function ({ test, run, reset, assert, sameJSON }) {
     run(`data.history = []`);
     run(`applyRemoteProfile(data, { doc: { defis: ${j(remote)} }, updated_at: '2026-11-01T13:00:00Z' }, emptySyncMeta('u'))`);
     assert.equal(run(`defiDayTotal(data.defis['${id}'], '2026-11-01')`), 85);
-  });
+  };
 
   test('défis : boutons de pas selon l\'objectif, textes, titre', () => {
     sameJSON(run('defiSteps(100)'), [5, 10, 20]);

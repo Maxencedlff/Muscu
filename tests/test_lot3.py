@@ -10,6 +10,9 @@ fixtures.REAL_ANIMATIONS = True   # vérifie des animations elles-mêmes : pas d
 
 LOT = 3
 R = Results(LOT)
+# Accueil : horloge figée un mercredi de mi-novembre, à l'heure de Paris. Sans elle, le 1er janvier, aucune séance
+# « ce mois » ni « cette année » : la ligne des cumuls (.week__line) n'est pas affichée et le test attendait 30 s.
+HOME_NOW = local_ms(2026, 11, 18, 18, 30, tz=PARIS)
 
 
 def tag(device, theme):
@@ -67,8 +70,8 @@ def heights_while_scrolling(page):
 # ─────────────────────────────────────────────────────────────
 
 def t_home(bench, eng, dev, theme):
-    with bench.page(eng, dev, theme) as page:
-        seed(page, theme, ppl_v2_today_json())
+    with bench.frozen_page(HOME_NOW, eng, dev, theme) as page:
+        seed(page, theme, ppl_v2_today_json(now_ms=HOME_NOW))
         t = tag(dev, theme)
         R.check(page.locator('.view.dashboard').count() == 1, f'{t} accueil affiché')
         tabs = page.locator('.tabbar [role="tab"]')
@@ -159,7 +162,7 @@ def t_home(bench, eng, dev, theme):
         page.click('.sheet__btn--confirm'); settle(page)
         R.check(page.locator('.sheet-root').count() == 0, f'{t} feuille fermée par OK')
         # Toutes les séances en récupération : « Démarrer quand même »
-        d = ppl_v2_today()
+        d = ppl_v2_today(now_ms=HOME_NOW)
         now = page.evaluate('Date.now()')
         for k in ('push', 'pull', 'legs'):
             d['programmes']['ppl']['timers'][k] = now - 3600_000 * {'push': 58, 'pull': 30, 'legs': 2}[k]
