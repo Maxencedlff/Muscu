@@ -159,6 +159,16 @@ export function voipMessage(row) {
   return { skip: 'unknown_kind' };
 }
 
+// Topic VoIP construit de façon sûre depuis APNS_TOPIC (identifiant de l'app ; secret absent au 01/12/2026) : espaces
+// retirés, « .voip » déjà présent pas doublé, forme d'identifiant d'app exigée (lettres, chiffres, tirets, points), sinon
+// l'identifiant de l'app. Un topic faux ferait refuser tous les push (DeviceTokenNotForTopic).
+export const APP_TOPIC = 'com.mdlf.training';
+const BUNDLE_RE = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
+export function voipTopic(raw) {
+  const base = String(raw ?? '').trim().replace(/\.voip$/, '');
+  return `${BUNDLE_RE.test(base) && base.length <= 155 ? base : APP_TOPIC}.voip`;
+}
+
 // Requête HTTP vers APNs pour un push VoIP (message déjà construit par voipMessage)
 export function apnsVoipRequest(row, msg, { topic, providerToken, nowS }) {
   const host = APNS_HOSTS[row.env] || APNS_HOSTS.production;
@@ -170,7 +180,7 @@ export function apnsVoipRequest(row, msg, { topic, providerToken, nowS }) {
       headers: {
         authorization: `bearer ${providerToken}`,
         'apns-push-type': 'voip',
-        'apns-topic': `${topic}.voip`,
+        'apns-topic': voipTopic(topic),
         'apns-priority': '10',
         'apns-expiration': String(Math.floor(nowS) + ttl),
         'content-type': 'application/json',
@@ -180,12 +190,28 @@ export function apnsVoipRequest(row, msg, { topic, providerToken, nowS }) {
   };
 }
 
-// Résultats d'une passe VoIP → arguments de push_voip_done : { sent: { "<id>": [jetons partis] }, dead_tokens }
-export function voipDoneArgs(results) {
+// Réponse d'APNs à un push VoIP → 'sent' | 'dead_token' | 'not_for_topic' | 'failed' (pas de nouvel essai)
+export function voipOutcome(status, reason = '') {
+  if (status === 400 && reason === 'DeviceTokenNotForTopic') return 'not_for_topic';
+  const o = apnsOutcome(status, reason);
+  return o === 'sent' || o === 'dead_token' ? o : 'failed';
+}
+
+// DeviceTokenNotForTopic : un jeton d'une autre app (rare) est retiré ; en nombre dans une passe, c'est le topic qui est
+// faux : aucun jeton retiré, alerte (audit RSSI du 01/12 : jamais de suppression en masse)
+export const VOIP_TOPIC_DEAD_MAX = 2;
+
+// Résultats d'une passe VoIP → arguments de push_voip_done { ids, sent: { "<id>": [jetons partis] }, dead_tokens } et
+// topicRefused (nombre de DeviceTokenNotForTopic au-delà du plafond : alerte, jetons gardés ; 0 sinon)
+export function voipDoneArgs(results, { topicDeadMax = VOIP_TOPIC_DEAD_MAX } = {}) {
   const sent = {};
   for (const r of results) if (r.outcome === 'sent' && r.token) (sent[String(r.id)] ||= []).push(r.token);
-  const dead = [...new Set(results.filter((r) => r.outcome === 'dead_token' && r.token).map((r) => r.token))];
-  return { sent, dead_tokens: dead };
+  const dead = new Set(results.filter((r) => r.outcome === 'dead_token' && r.token).map((r) => r.token));
+  const wrongTopic = [...new Set(results.filter((r) => r.outcome === 'not_for_topic' && r.token).map((r) => r.token))];
+  const mass = wrongTopic.length > topicDeadMax;
+  if (!mass) for (const t of wrongTopic) dead.add(t);
+  const ids = [...new Set(results.map((r) => r.id))];
+  return { args: { ids, sent, dead_tokens: [...dead] }, topicRefused: mass ? wrongTopic.length : 0 };
 }
 
 // Réponse d'APNs → 'sent' | 'dead_token' | 'retry' | 'drop'

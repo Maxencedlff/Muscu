@@ -5,7 +5,8 @@
 // Comparaison en temps constant du secret partagé (_shared/same-secret.js, commune à push-send et coach-photos-purge)
 export { sameSecret } from '../_shared/same-secret.js';
 
-export const ALERT_NAMES = ['StorageQuotaNear', 'StorageQuotaFull', 'VisioQuotaTurnNear', 'VisioQuotaTurn', 'AlerteEssai'];
+// VoipTopicRefused : push VoIP de la visio refusés en nombre par APNs (DeviceTokenNotForTopic), 20261203010000_visio_voip.sql
+export const ALERT_NAMES = ['StorageQuotaNear', 'StorageQuotaFull', 'VisioQuotaTurnNear', 'VisioQuotaTurn', 'AlerteEssai', 'VoipTopicRefused'];
 export const STORAGE_LIMIT_BYTES = 1_000_000_000;   // 1 Go du plan gratuit, compté comme la garde (puissances de 10)
 const BILLING = 'supabase.com/dashboard › Billing';
 
@@ -57,6 +58,13 @@ export function alertEmail(name, figures = {}) {
         subject: 'MDLF : relais de la visio au plafond, nouveaux appels refusés',
         text: `${visioLine(figures)} Les nouveaux appels sont refusés jusqu'au mois prochain.\n`
           + 'Plafond réglable par le secret VISIO_TURN_CAP_GB (1000 Go gratuits par mois chez Cloudflare).',
+      };
+    case 'VoipTopicRefused':
+      return {
+        subject: "MDLF : la visio ne sonne plus app fermée (topic VoIP refusé par Apple)",
+        text: "Apple refuse en nombre les push VoIP de la visio (DeviceTokenNotForTopic) : le topic est faux, pas les jetons, qui sont gardés.\n"
+          + "Vérifier le secret APNS_TOPIC de push-send (absent ou com.mdlf.training, jamais avec .voip) et que la clé APNs est bien celle de l'équipe de l'app. "
+          + "En attendant, les appels sonnent seulement app ouverte.",
       };
     case 'AlerteEssai':
       return {

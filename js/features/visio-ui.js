@@ -297,10 +297,29 @@ function visioNativeFlush() {
 }
 Native.visioCall?.onEvent?.(visioNativeEvent);
 
-// Jeton VoIP voulu ici : mêmes règles que l'écoute de « ça sonne » (compte lié, serveur à jour, pas de contrôle parental)
-function visioVoipWanted() {
+// Visio possible avec l'écran d'iOS ici : mêmes règles que l'écoute de « ça sonne » (compte lié, serveur à jour, pas de
+// contrôle parental)
+function visioVoipPossible() {
   const role = typeof coachRole === 'function' ? coachRole() : {};
   return !!(Native.visioCall?.available && account.user && visio.available === true && !chatHiddenByAge() && (role.isCoach || role.hasCoach));
+}
+// Jeton VoIP voulu : possible, et « Sonner quand l'app est fermée » allumé sur cet iPhone
+function visioVoipWanted() { return visioVoipPossible() && voipRingOn(); }
+
+// Réglages › Notifications : « Sonner quand l'app est fermée » (allumé par défaut ; éteint, le jeton VoIP quitte le compte)
+function visioVoipSettingsHtml() {
+  if (!visioVoipPossible()) return '';
+  const on = voipRingOn();
+  return `
+        <div class="group-title">Appels vidéo</div>
+        <div class="group">
+          <button class="cell" data-action="voip-ring-toggle" role="switch" aria-checked="${on}">
+            <span class="cell__body"><span class="cell__title">Sonner quand l'app est fermée</span>
+              <span class="cell__sub">Un appel de ${coachRole().isCoach ? 'tes élèves' : myCoachWord('ton')} sonne comme un appel téléphonique.</span></span>
+            ${switchHtml(on)}
+          </button>
+        </div>
+        <div class="group-foot">Éteint, l'appel sonne seulement quand l'app est ouverte. Il n'apparaît jamais dans l'historique de Téléphone.</div>`;
 }
 
 // Message sur mon canal « ça sonne » : rien n'est cru, la liste est relue
@@ -392,4 +411,13 @@ onCoachChange(() => {
 
 registerActions({
   'visio-call': (e, el) => { visioStartFlow(el.dataset.key); },
+  'voip-ring-toggle': () => {
+    haptic();
+    voipSetRingOn(!voipRingOn());
+    voip.registered = false;   // rallumé : réinscrit tout de suite
+    voipSync(visioVoipWanted());
+    if (typeof notifyPush === 'function') notifyPush();   // l'écran Notifications se redessine
+  },
 });
+// Tranche d'âge d'Apple reçue ou changée (« Limites de communication ») : le jeton VoIP suit (audit RSSI, mineur 1)
+if (typeof onAgeRangeChange === 'function') onAgeRangeChange(() => voipSync(visioVoipWanted()));

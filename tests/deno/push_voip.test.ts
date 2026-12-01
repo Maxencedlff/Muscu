@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { call, jsonResponse, request } from './fake.ts';
 import { handler as pushSend } from '../../supabase/functions/push-send/index.ts';
-import { apnsVoipRequest, voipDoneArgs, voipMessage } from '../../supabase/functions/push-send/push-policy.js';
+import { apnsVoipRequest, voipDoneArgs, voipMessage, voipTopic } from '../../supabase/functions/push-send/push-policy.js';
 
 const PUSH_SECRET = 'faux-secret-push-de-test-0123456789';   // faux, pour les tests gitleaks:allow
 const PHONE = '7'.repeat(64);
@@ -28,6 +28,7 @@ async function pass({ body, file = {}, apns = {}, claimMissing = false }: {
 } = {}) {
   const claims: string[] = [];
   const done: unknown[] = [];
+  const alerts: unknown[] = [];
   let regular = 0;
   const routes: Record<string, (c: { body: string }) => Response> = {
     'POST /rest/v1/rpc/push_voip_claim': (c) => {
@@ -39,6 +40,7 @@ async function pass({ body, file = {}, apns = {}, claimMissing = false }: {
       return jsonResponse(rows);
     },
     'POST /rest/v1/rpc/push_voip_done': (c) => { done.push(JSON.parse(c.body)); return jsonResponse(null); },
+    'POST /rest/v1/rpc/srv_voip_alert': (c) => { alerts.push(JSON.parse(c.body)); return jsonResponse(null); },
     'POST /rest/v1/rpc/push_claim': () => { regular++; return jsonResponse([]); },
     'POST /rest/v1/rpc/push_auth_get': () => jsonResponse(null),
     'POST /rest/v1/rpc/push_auth_swap': (c) => jsonResponse(JSON.parse(c.body)),
@@ -51,7 +53,7 @@ async function pass({ body, file = {}, apns = {}, claimMissing = false }: {
     routes,
   });
   const sentToApns = calls.filter((c) => c.url.startsWith(APNS));
-  return { res, out, claims, done, regular, sentToApns };
+  return { res, out, claims, done, alerts, regular, sentToApns };
 }
 
 Deno.test('push VoIP : ring envoyé en voip au topic .voip, avec l\'id de l\'appel et le pseudo seulement', async () => {
@@ -62,7 +64,7 @@ Deno.test('push VoIP : ring envoyé en voip au topic .voip, avec l\'id de l\'app
   assert.equal(regular, 0, 'réveil VoIP : la file des notifications attend la minute suivante');
   assert.equal(sentToApns.length, 1);
   assert.deepEqual(JSON.parse(sentToApns[0].body), { mdlf_voip: { kind: 'ring', call: CALL, name: 'kevin' } });
-  assert.deepEqual(done, [{ sent: { '1': [PHONE] }, dead_tokens: [] }], 'jeton parti noté pour le end');
+  assert.deepEqual(done, [{ ids: [1], sent: { '1': [PHONE] }, dead_tokens: [] }], 'jeton parti noté pour le end, ring soldé');
 });
 
 Deno.test('push VoIP : en-têtes (push-type voip, topic de l\'app + .voip, priorité 10, expiration courte)', () => {
@@ -101,11 +103,11 @@ Deno.test('push VoIP : jeton mort retiré, échec d\'APNs sans nouvel essai, end
   });
   assert.equal(sentToApns.length, 3, 'deux ring et un end ; la ligne plus voulue ne part pas');
   assert.deepEqual(out, { voip: { sent: 2, dead: 1, skipped: 1, failed: 0 } });
-  assert.deepEqual(done, [{ sent: { '1': [PHONE] }, dead_tokens: [IPAD] }, { sent: { '4': [PHONE] }, dead_tokens: [] }]);
+  assert.deepEqual(done, [{ ids: [1, 3], sent: { '1': [PHONE] }, dead_tokens: [IPAD] }, { ids: [4], sent: { '4': [PHONE] }, dead_tokens: [] }]);
   // APNs en panne : compté, soldé quand même (la sonnerie ne dure que 45 s)
   const down = await pass({ body: { voip: true }, file: { ring: [ring()] }, apns: { [PHONE]: [503, 'ServiceUnavailable'] } });
   assert.deepEqual(down.out, { voip: { sent: 0, dead: 0, skipped: 0, failed: 1 } });
-  assert.deepEqual(down.done, [{ sent: {}, dead_tokens: [] }]);
+  assert.deepEqual(down.done, [{ ids: [1], sent: {}, dead_tokens: [] }], 'soldé quand même : le end peut partir');
 });
 
 Deno.test('push VoIP : la planification de chaque minute fait aussi la passe VoIP, la réponse d\'avant sans file VoIP', async () => {
@@ -122,9 +124,31 @@ Deno.test('push VoIP : la planification de chaque minute fait aussi la passe VoI
   assert.deepEqual(oldWake.out, {});
 });
 
-Deno.test('push VoIP : voipDoneArgs regroupe les jetons partis par ligne', () => {
+Deno.test('push VoIP : voipDoneArgs regroupe les jetons partis par ligne et solde toutes les lignes', () => {
   assert.deepEqual(voipDoneArgs([
     { id: 1, outcome: 'sent', token: PHONE }, { id: 1, outcome: 'sent', token: IPAD }, { id: 2, outcome: 'dead_token', token: IPAD },
     { id: 3, outcome: 'skip' }, { id: 4, outcome: 'failed', token: PHONE },
-  ]), { sent: { '1': [PHONE, IPAD] }, dead_tokens: [IPAD] });
+  ]), { args: { ids: [1, 2, 3, 4], sent: { '1': [PHONE, IPAD] }, dead_tokens: [IPAD] }, topicRefused: 0 });
+});
+
+Deno.test('push VoIP : topic construit de façon sûre depuis APNS_TOPIC', () => {
+  assert.equal(voipTopic(undefined), 'com.mdlf.training.voip', 'secret absent (cas du 01/12/2026)');
+  assert.equal(voipTopic(' com.mdlf.training '), 'com.mdlf.training.voip');
+  assert.equal(voipTopic('com.mdlf.training.voip'), 'com.mdlf.training.voip', '.voip jamais doublé');
+  for (const bad of ['', 'com', 'com.mdlf training', 'com.mdlf.training\n', 'https://x.y', 'com..mdlf']) {
+    assert.equal(voipTopic(bad), 'com.mdlf.training.voip', JSON.stringify(bad));
+  }
+});
+
+Deno.test('push VoIP : DeviceTokenNotForTopic — un ou deux jetons retirés ; en nombre, aucun retiré et alerte', async () => {
+  const toks = ['1', '2', '3'].map((d) => d.repeat(64));
+  const few = await pass({ body: { voip: true }, file: { ring: [ring({ token: toks[0] })] }, apns: { [toks[0]]: [400, 'DeviceTokenNotForTopic'] } });
+  assert.deepEqual(few.done, [{ ids: [1], sent: {}, dead_tokens: [toks[0]] }]);
+  assert.deepEqual(few.alerts, []);
+  const many = await pass({
+    body: { voip: true }, file: { ring: toks.map((t, i) => ring({ id: i + 1, token: t })) },
+    apns: Object.fromEntries(toks.map((t) => [t, [400, 'DeviceTokenNotForTopic'] as [number, string]])),
+  });
+  assert.deepEqual(many.done, [{ ids: [1, 2, 3], sent: {}, dead_tokens: [] }], 'jamais de suppression en masse');
+  assert.deepEqual(many.alerts, [{ p_count: 3 }]);
 });

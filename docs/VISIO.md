@@ -214,6 +214,29 @@ Demande de Maxence : que la visio sonne quand l'app est fermée ou en arrière-p
   40 caractères), end `{ mdlf_voip: { kind: 'end', call, reason } }`. En-têtes : `apns-push-type: voip`,
   `apns-topic: com.mdlf.training.voip` (`APNS_TOPIC` + `.voip`), priorité 10, expiration 30 s (ring) ou 60 s (end).
 
+**Corrections de l'audit RSSI du 01/12/2026 (branche `build-next`, avant la build) :**
+- **M1** : un end n'est pris que si le ring du même appel est soldé (`sent_at`, posé par `push_voip_done` pour toutes
+  les lignes traitées, ou par `push_voip_claim` pour un ring sans iPhone) ; sinon il reste en file (`claimed_at` nul)
+  pour la passe suivante. Un ring pris mais jamais soldé (passe tombée en panne) ne bloque plus au-delà de 30 s. Avant :
+  un appel annulé pendant l'envoi du ring pouvait sonner 45 s.
+- **M2** : `visio_voip_respond` note l'iPhone qui répond (réglage de transaction `mdlf.voip_responder`, recopié dans
+  `voip_outbox.skip_token`) : le end ne lui est pas envoyé. Côté iPhone, un end pour un appel inconnu ou déjà fini ici
+  est signalé de la façon la plus discrète qu'iOS accepte : appel neuf (UUID tiré sur place, jamais celui d'un appel
+  terminé), audio seul, fermé dans le rappel même de `reportNewIncomingCall` (`reportAndClose`), aucun événement au JS.
+- **M3, harcèlement** : par couple appelant → appelé, 5 sonneries par 10 minutes et 10 par heure (`voip_outbox.caller`,
+  compté par le déclencheur). Au-delà, l'appel reste possible et sonne app ouverte, mais aucun push VoIP ne part.
+  Réglage **« Sonner quand l'app est fermée »** (Réglages › Social et coach › Notifications, groupe « Appels vidéo »,
+  allumé par défaut, propre à cet iPhone : `mdlf_voip_ring`) : éteint, le jeton VoIP quitte le compte.
+- **Mineur 1** : le jeton suit aussi la tranche d'âge d'Apple (`onAgeRangeChange`).
+- **Mineur 5** : `APNS_TOPIC` n'existe pas dans les secrets (vérifié par son nom le 01/12/2026) : topic par défaut
+  `com.mdlf.training`. Topic VoIP construit par `voipTopic` (espaces retirés, `.voip` jamais doublé, forme
+  d'identifiant d'app exigée, sinon `com.mdlf.training`). DeviceTokenNotForTopic : un ou deux jetons d'une passe
+  retirés ; au-delà (`VOIP_TOPIC_DEAD_MAX` = 2), aucun jeton retiré et alerte `VoipTopicRefused` dans `error_reports`
+  (`srv_voip_alert`), envoyée par e-mail par `alerte-admin` (nom ajouté au journal, au jeton du jour et au déclencheur
+  de 20261202010000).
+- **Mineur 6** : lien coach ↔ élève rompu (`coach_links_voip_gone`) : les jetons VoIP de qui n'a plus aucun lien sont
+  retirés (privacy.html dit vrai).
+
 **Fonction `push-send`** (la fonction APNs existante, `supabase/functions/push-send/`) : à chaque appel, une passe VoIP
 (ring puis end) avant la file des notifications ; corps `{ "voip": true }` (réveil par le déclencheur) : cette passe
 seulement. Serveur sans la migration : passe sautée sans bruit. Même jeton du fournisseur (la clé .p8 marche pour la VoIP

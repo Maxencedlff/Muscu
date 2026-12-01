@@ -363,12 +363,26 @@ final class VisioCallCenter: NSObject, PKPushRegistryDelegate, CXProviderDelegat
         }
     }
 
-    /// Push sans appel qui sonne : signalé (règle d'iOS), puis fermé aussitôt
-    private func reportAndClose(_ id: UUID, completion: @escaping () -> Void) {
-        provider?.reportNewIncomingCall(with: id, update: update(name: "MDLF Training")) { [weak self] (error: Error?) -> Void in
+    /// Push sans appel qui sonne ici (push « fin » d'un appel inconnu ou déjà terminé localement, appel déjà fini, contenu
+    /// illisible) : iOS exige quand même un reportNewIncomingCall avant de rendre la main à PushKit. Façon la plus
+    /// discrète qu'iOS accepte (audit RSSI du 01/12/2026, M2) : un appel neuf (UUID tiré ici, jamais celui d'un appel
+    /// terminé, que CallKit pourrait rouvrir), audio seul, fermé DANS le rappel de reportNewIncomingCall, sans repasser
+    /// par le fil principal : iOS le retire avant de dessiner l'écran d'appel. Aucun événement n'est envoyé au JS. Le
+    /// serveur évite déjà ce cas (end vers les seuls iPhones qui ont reçu le ring, sauf celui qui a répondu).
+    private func reportAndClose(_ known: UUID, completion: @escaping () -> Void) {
+        let silent = UUID()
+        let u = CXCallUpdate()
+        u.localizedCallerName = "MDLF Training"
+        u.hasVideo = false
+        u.supportsHolding = false
+        u.supportsGrouping = false
+        u.supportsUngrouping = false
+        u.supportsDTMF = false
+        guard let provider = provider else { completion(); return }
+        provider.reportNewIncomingCall(with: silent, update: u) { [weak self] (error: Error?) -> Void in
+            if error == nil { provider.reportCall(with: silent, endedAt: nil, reason: .remoteEnded) }
             DispatchQueue.main.async { () -> Void in
-                if error == nil { self?.provider?.reportCall(with: id, endedAt: nil, reason: .remoteEnded) }
-                self?.recentlyEnded[id] = Date()
+                self?.recentlyEnded[known] = Date()
                 completion()
             }
         }

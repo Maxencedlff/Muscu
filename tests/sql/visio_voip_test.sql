@@ -40,7 +40,7 @@ do $$ begin
      or not has_function_privilege('authenticated', 'public.push_voip_register(text, text, text)', 'execute') then raise 'inscription : authenticated seulement'; end if;
   if not has_function_privilege('anon', 'public.visio_voip_respond(text, text, uuid, boolean)', 'execute') then raise 'réponse de l''écran d''iOS sans session'; end if;
   if has_function_privilege('authenticated', 'public.push_voip_claim(integer, text)', 'execute')
-     or has_function_privilege('anon', 'public.push_voip_done(jsonb, text[])', 'execute')
+     or has_function_privilege('anon', 'public.push_voip_done(bigint[], jsonb, text[])', 'execute')
      or not has_function_privilege('service_role', 'public.push_voip_claim(integer, text)', 'execute') then raise 'file : service_role seulement'; end if;
   if has_function_privilege('authenticated', 'private.voip_wake()', 'execute') or has_function_privilege('service_role', 'private.visio_voip_enqueue()', 'execute') then
     raise 'fonctions privées exécutables par l''API'; end if;
@@ -136,7 +136,7 @@ begin
     raise 'clés de la ligne : %', j -> 0; end if;
   -- Déjà pris : plus rendu
   if jsonb_array_length(public.push_voip_claim(10, 'ring')) <> 0 then raise 'ring pris deux fois'; end if;
-  perform public.push_voip_done(jsonb_build_object((j -> 0 ->> 'id'), jsonb_build_array(pg_temp.tok(1), 'pas-un-jeton')), '{}');
+  perform public.push_voip_done(array[(j -> 0 ->> 'id')::bigint], jsonb_build_object((j -> 0 ->> 'id'), jsonb_build_array(pg_temp.tok(1), 'pas-un-jeton')), '{}');
 end $$;
 reset role;
 do $$ begin
@@ -183,7 +183,7 @@ set role service_role;
 do $$
 declare j jsonb := public.push_voip_claim(10, 'ring');
 begin
-  perform public.push_voip_done(jsonb_build_object((j -> 0 ->> 'id'), jsonb_build_array(pg_temp.tok(1))), '{}');
+  perform public.push_voip_done(array[(j -> 0 ->> 'id')::bigint], jsonb_build_object((j -> 0 ->> 'id'), jsonb_build_array(pg_temp.tok(1))), '{}');
 end $$;
 set role authenticated;
 do $$ begin
@@ -231,7 +231,7 @@ do $$
 declare j jsonb := public.push_voip_claim(10, 'ring');
 begin
   if jsonb_array_length(j) <> 1 or (j -> 0 ->> 'call')::uuid <> current_setting('test.call4')::uuid then raise 'ring de l''appel 4 : %', j; end if;
-  perform public.push_voip_done(jsonb_build_object((j -> 0 ->> 'id'), jsonb_build_array(pg_temp.tok(1))), '{}');
+  perform public.push_voip_done(array[(j -> 0 ->> 'id')::bigint], jsonb_build_object((j -> 0 ->> 'id'), jsonb_build_array(pg_temp.tok(1))), '{}');
 end $$;
 reset role;
 delete from realtime.messages where topic = 'visio-u:' || pg_temp.pu('c');
@@ -272,6 +272,9 @@ do $$ begin
 end $$;
 
 -- ── Lien rompu pendant que ça sonne (blocage) : appel effacé, end « ended » ; plus voulu ensuite ──
+-- (sonneries déjà envoyées vieillies : la limite par couple, testée plus bas, ne joue pas ici)
+reset role;
+update private.voip_outbox set created_at = created_at - interval '2 hours' where claimed_at is not null;
 set role authenticated;
 do $$ begin
   perform pg_temp.plogin('c');
@@ -281,17 +284,22 @@ set role service_role;
 do $$
 declare j jsonb := public.push_voip_claim(10, 'ring');
 begin
-  perform public.push_voip_done(jsonb_build_object((j -> 0 ->> 'id'), jsonb_build_array(pg_temp.tok(1))), '{}');
+  perform public.push_voip_done(array[(j -> 0 ->> 'id')::bigint], jsonb_build_object((j -> 0 ->> 'id'), jsonb_build_array(pg_temp.tok(1))), '{}');
 end $$;
 reset role;
 delete from public.coach_links where student_id = pg_temp.pu('e') and coach_id = pg_temp.pu('c');
 do $$ begin
   if (select reason from private.voip_outbox o where o.call_id = current_setting('test.call6')::uuid and o.kind = 'end') <> 'ended' then raise 'end au lien rompu'; end if;
+  -- Plus aucun lien pour E : son jeton VoIP est retiré (privacy.html) ; C garde le sien (il suit encore F)
+  if exists (select 1 from public.push_voip_devices where user_id = pg_temp.pu('e')) then raise 'jeton VoIP gardé sans aucun lien'; end if;
+  if not exists (select 1 from public.push_voip_devices where user_id = pg_temp.pu('c')) then raise 'jeton du coach retiré alors qu''il suit encore un élève'; end if;
 end $$;
 -- Ring encore en file au moment du blocage : plus voulu
 insert into public.coach_links (student_id, coach_id) values (pg_temp.pu('e'), pg_temp.pu('c'));
 set role authenticated;
 do $$ begin
+  perform pg_temp.plogin('e');
+  perform public.push_voip_register(pg_temp.tok(1), 'production', pg_temp.sec(1));
   perform pg_temp.plogin('c');
   perform set_config('test.call7', public.visio_call(pg_temp.pu('e')) ->> 'id', false);
 end $$;
@@ -307,9 +315,153 @@ end $$;
 reset role;
 delete from public.blocks where blocker_id = pg_temp.pu('e');
 
+-- Couple de nouveau lié, E avec deux iPhones (tok 1 et 5) ; file vidée
+insert into public.coach_links (student_id, coach_id) select pg_temp.pu('e'), pg_temp.pu('c')
+  where not exists (select 1 from public.coach_links where student_id = pg_temp.pu('e') and coach_id = pg_temp.pu('c'));
+delete from private.voip_outbox;
+set role authenticated;
+do $$ begin
+  perform pg_temp.plogin('e');
+  perform public.push_voip_register(pg_temp.tok(1), 'production', pg_temp.sec(1));
+  perform public.push_voip_register(pg_temp.tok(5), 'production', pg_temp.sec(5));
+end $$;
+
+-- ── M1 : un end attend que le ring du même appel soit soldé ──
+set role authenticated;
+do $$ begin
+  perform pg_temp.plogin('c');
+  perform set_config('test.call8', public.visio_call(pg_temp.pu('e')) ->> 'id', false);
+end $$;
+set role service_role;
+do $$ declare j jsonb := public.push_voip_claim(10, 'ring');
+begin
+  if jsonb_array_length(j) <> 2 then raise 'ring vers les deux iPhones : %', j; end if;
+  perform set_config('test.ring8', j -> 0 ->> 'id', false);   -- pris, envoi en cours (pas encore soldé)
+end $$;
+set role authenticated;
+do $$ begin perform pg_temp.plogin('c'); perform public.visio_hangup(current_setting('test.call8')::uuid); end $$;
+set role service_role;
+do $$ begin
+  if jsonb_array_length(public.push_voip_claim(10, 'end')) <> 0 then raise 'end pris pendant l''envoi du ring'; end if;
+end $$;
+reset role;
+do $$ begin
+  if (select claimed_at from private.voip_outbox where call_id = current_setting('test.call8')::uuid and kind = 'end') is not null then
+    raise 'end retiré de la file au lieu d''attendre'; end if;
+end $$;
+set role service_role;
+do $$
+declare j jsonb;
+begin
+  perform public.push_voip_done(array[current_setting('test.ring8')::bigint],
+    jsonb_build_object(current_setting('test.ring8'), jsonb_build_array(pg_temp.tok(1), pg_temp.tok(5))), '{}');
+  j := public.push_voip_claim(10, 'end');
+  if jsonb_array_length(j) <> 2 or j -> 0 ->> 'reason' <> 'ended' then raise 'end après le ring soldé : %', j; end if;
+end $$;
+reset role;
+-- Ring pris mais jamais soldé (passe tombée en panne) : le end part quand même au bout de 30 s
+set role authenticated;
+do $$ begin
+  perform pg_temp.plogin('c');
+  perform set_config('test.call8b', public.visio_call(pg_temp.pu('e')) ->> 'id', false);
+end $$;
+set role service_role;
+do $$ begin perform public.push_voip_claim(10, 'ring'); end $$;
+set role authenticated;
+do $$ begin perform pg_temp.plogin('c'); perform public.visio_hangup(current_setting('test.call8b')::uuid); end $$;
+reset role;
+update private.voip_outbox set claimed_at = now() - interval '31 seconds' where call_id = current_setting('test.call8b')::uuid and kind = 'ring';
+set role service_role;
+do $$ begin
+  -- Aucun jeton noté pour ce ring : rien à fermer, mais la ligne est prise (plus jamais bloquée)
+  perform public.push_voip_claim(10, 'end');
+end $$;
+reset role;
+do $$ begin
+  if (select claimed_at from private.voip_outbox where call_id = current_setting('test.call8b')::uuid and kind = 'end') is null then
+    raise 'end bloqué par un ring jamais soldé'; end if;
+end $$;
+
+-- ── M2 : le end « declined » ne part pas à l'iPhone qui a refusé ──
+set role authenticated;
+do $$ begin
+  perform pg_temp.plogin('c');
+  perform set_config('test.call9', public.visio_call(pg_temp.pu('e')) ->> 'id', false);
+end $$;
+set role service_role;
+do $$ declare j jsonb := public.push_voip_claim(10, 'ring');
+begin
+  perform public.push_voip_done(array[(j -> 0 ->> 'id')::bigint],
+    jsonb_build_object(j -> 0 ->> 'id', jsonb_build_array(pg_temp.tok(1), pg_temp.tok(5))), '{}');
+end $$;
+set role anon;
+do $$ begin perform public.visio_voip_respond(pg_temp.tok(1), pg_temp.sec(1), current_setting('test.call9')::uuid, false); end $$;
+set role service_role;
+do $$ declare j jsonb := public.push_voip_claim(10, 'end');
+begin
+  if jsonb_array_length(j) <> 1 or j -> 0 ->> 'token' <> pg_temp.tok(5) or j -> 0 ->> 'reason' <> 'declined' then
+    raise 'end « declined » : seulement l''autre iPhone : %', j; end if;
+end $$;
+reset role;
+
+-- ── M3 : 5 sonneries par 10 minutes et 10 par heure pour un même couple ; au-delà, aucun push VoIP ──
+delete from private.voip_outbox;
+set role authenticated;
+do $$ begin
+  perform pg_temp.plogin('c');
+  for i in 1..6 loop perform public.visio_call(pg_temp.pu('e')); end loop;
+  -- L'autre sens (E appelle C) est un autre couple
+  perform pg_temp.plogin('e');
+  perform public.visio_call(null);
+end $$;
+reset role;
+do $$ begin
+  if (select count(*) from private.voip_outbox where kind = 'ring' and recipient = pg_temp.pu('e')) <> 5 then raise '10 minutes : plus de 5 sonneries'; end if;
+  if (select count(*) from private.voip_outbox where kind = 'ring' and recipient = pg_temp.pu('c')) <> 1 then raise 'autre couple bloqué'; end if;
+end $$;
+update private.voip_outbox set created_at = created_at - interval '11 minutes';
+set role authenticated;
+do $$ begin
+  perform pg_temp.plogin('c');
+  for i in 1..6 loop perform public.visio_call(pg_temp.pu('e')); end loop;
+end $$;
+reset role;
+do $$ begin
+  if (select count(*) from private.voip_outbox where kind = 'ring' and recipient = pg_temp.pu('e')) <> 10 then raise 'heure : plus de 10 sonneries'; end if;
+end $$;
+update private.voip_outbox set created_at = created_at - interval '11 minutes';
+set role authenticated;
+do $$ begin
+  perform pg_temp.plogin('c');
+  -- L'appel lui-même reste possible (il sonne app ouverte) ; seul le push VoIP ne part pas
+  perform set_config('test.call10', public.visio_call(pg_temp.pu('e')) ->> 'id', false);
+end $$;
+reset role;
+do $$ begin
+  if nullif(current_setting('test.call10'), '') is null then raise 'appel refusé au-delà de la limite'; end if;
+  if exists (select 1 from private.voip_outbox where call_id = current_setting('test.call10')::uuid) then raise 'push VoIP au-delà de 10 par heure'; end if;
+end $$;
+delete from private.social_rate where action = 'visio_call';
+
+-- ── Alerte « mauvais topic » : error_reports, puis e-mail ──
+set role service_role;
+do $$ begin
+  perform public.srv_voip_alert(3);
+  if (public.srv_admin_alert_claim('VoipTopicRefused') ->> 'claimed') is null then raise 'jeton du jour de VoipTopicRefused'; end if;
+end $$;
+reset role;
+do $$ begin
+  if to_regclass('public.error_reports') is not null
+     and not exists (select 1 from public.error_reports where name = 'VoipTopicRefused' and build = 'serveur') then raise 'alerte VoipTopicRefused non écrite'; end if;
+  if pg_get_triggerdef((select oid from pg_trigger where tgname = 'error_reports_admin_alert')) not like '%VoipTopicRefused%' then
+    raise 'VoipTopicRefused ne part pas par e-mail'; end if;
+  if has_function_privilege('authenticated', 'public.srv_voip_alert(integer)', 'execute') then raise 'srv_voip_alert ouverte à l''API'; end if;
+end $$;
+delete from private.admin_alert_sent where name = 'VoipTopicRefused';
+
 -- ── Jetons morts retirés, suppression du compte ─────────
 set role service_role;
-do $$ begin perform public.push_voip_done('{}'::jsonb, array[pg_temp.tok(21)]); end $$;
+do $$ begin perform public.push_voip_done('{}', '{}'::jsonb, array[pg_temp.tok(21)]); end $$;
 reset role;
 do $$ begin
   if exists (select 1 from public.push_voip_devices where token = pg_temp.tok(21)) then raise 'jeton mort gardé'; end if;

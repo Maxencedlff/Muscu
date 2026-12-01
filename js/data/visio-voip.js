@@ -16,6 +16,7 @@
 'use strict';
 
 const VOIP_KEY = 'mdlf_voip';
+const VOIP_RING_KEY = 'mdlf_voip_ring';   // 'off' : « Sonner quand l'app est fermée » éteint sur cet iPhone (allumé par défaut)
 const VISIO_VOIP_GRACE_MS = 3000;   // app ouverte : l'écran d'iOS a 3 s pour arriver avant la sonnerie de l'app
 const VOIP_EVENT_TYPES = ['incoming', 'answer', 'end', 'mute', 'audio', 'reset'];
 const VOIP_END_REASONS = ['declined', 'hangup', 'unanswered', 'remote', 'failed'];
@@ -27,6 +28,11 @@ function voipStored() {
   try { const v = JSON.parse(localStorage.getItem(VOIP_KEY)); return v && typeof v.token === 'string' && typeof v.userId === 'string' ? v : null; } catch { return null; }
 }
 function voipStore(v) { try { if (v) localStorage.setItem(VOIP_KEY, JSON.stringify(v)); else localStorage.removeItem(VOIP_KEY); } catch { /* rien */ } }
+
+// Réglages › Notifications › « Sonner quand l'app est fermée » : réglage de cet iPhone, allumé par défaut. Éteint, le
+// jeton VoIP quitte le compte (voipSync(false)) : l'appel sonne seulement app ouverte.
+function voipRingOn() { try { return localStorage.getItem(VOIP_RING_KEY) !== 'off'; } catch { return true; } }
+function voipSetRingOn(on) { try { if (on) localStorage.removeItem(VOIP_RING_KEY); else localStorage.setItem(VOIP_RING_KEY, 'off'); } catch { /* rien */ } }
 
 // L'écran d'iOS sonne ici pour ce compte (jeton inscrit par ce compte sur cet iPhone)
 function voipActive(uid = account.user?.id) { return !!Native.visioCall?.available && !!uid && voipStored()?.userId === uid; }

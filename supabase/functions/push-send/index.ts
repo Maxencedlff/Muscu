@@ -15,13 +15,14 @@
 // 5. Réponse : { sent, dead, retry, dropped, skipped } ; aucun jeton ni contenu dans les journaux.
 // 6. Push VoIP de la visio (docs/VISIO.md, 5 ter ; file : 20261203010000_visio_voip.sql) : à chaque appel, d'abord les
 //    ring puis les end (public.push_voip_claim, une ligne par iPhone), envoyés tout de suite (topic <APNS_TOPIC>.voip,
-//    push-type voip), soldés par public.push_voip_done (jetons partis gardés pour le end, jetons morts retirés), sans
+//    push-type voip, topic sûr : voipTopic), soldés par public.push_voip_done (jetons partis gardés pour le end, jetons
+//    morts retirés ; DeviceTokenNotForTopic en nombre : jetons gardés, alerte srv_voip_alert), sans
 //    nouvel essai. Corps { "voip": true } (réveil par le déclencheur de visio_calls, pg_net) : cette passe seulement,
 //    pour que ça sonne en une seconde. Serveur sans la migration (PGRST202) : passe sautée sans bruit. La réponse ne
 //    porte la clé voip que si un push VoIP a été traité.
 import { adminClient, env, json } from '../_shared/http.ts';
 import { apnsOutcome, apnsRequest, apnsVoipRequest, FORM_KINDS, providerToken, providerTokenCache, pushMessage, sameSecret, settledIds, voipDoneArgs,
-  voipMessage, withActorForms } from './push-policy.js';
+  voipMessage, voipOutcome, withActorForms } from './push-policy.js';
 
 // reaction et label (réaction) ; label et minutes (séance d'un élève) : relus par push_claim, facultatifs
 type ClaimRow = { id: number; kind: string; ref: string; token: string | null; env: string | null; actor_name: string | null; wanted: boolean;
@@ -93,9 +94,9 @@ async function sendVoipOne(row: VoipRow, topic: string): Promise<{ id: number; o
     if (res.status !== 200) { try { reason = String((await res.json())?.reason ?? ''); } catch { /* corps vide */ } }
     else await res.body?.cancel();
     if (res.status === 403) apnsAuth().refused(jwt, reason);
-    const outcome = apnsOutcome(res.status, reason);
+    const outcome = voipOutcome(res.status, reason);
     if (outcome !== 'sent' && outcome !== 'dead_token') console.error('push-send: APNs VoIP', res.status, reason, row.kind);
-    return { id: row.id, outcome: outcome === 'sent' || outcome === 'dead_token' ? outcome : 'failed', token: row.token ?? undefined };
+    return { id: row.id, outcome, token: row.token ?? undefined };
   } catch (e) {
     console.error('push-send: APNs VoIP injoignable', e instanceof Error ? e.name : 'erreur');
     return { id: row.id, outcome: 'failed' };
@@ -126,8 +127,15 @@ async function sendVoip(admin: ReturnType<typeof adminClient>, topic: string): P
       else if (r.outcome === 'skip') total.skipped++;
       else total.failed++;
     }
-    const { error: doneErr } = await admin.rpc('push_voip_done', voipDoneArgs(results));
+    const { args, topicRefused } = voipDoneArgs(results);
+    const { error: doneErr } = await admin.rpc('push_voip_done', args);
     if (doneErr) console.error('push-send: push_voip_done', doneErr.code);
+    if (topicRefused) {
+      // Topic faux (APNS_TOPIC) : jetons gardés, Maxence prévenu (error_reports, puis e-mail par alerte-admin)
+      console.error('push-send: DeviceTokenNotForTopic en nombre, jetons VoIP gardés', topicRefused);
+      const { error: alertErr } = await admin.rpc('srv_voip_alert', { p_count: topicRefused });
+      if (alertErr) console.error('push-send: srv_voip_alert', alertErr.code);
+    }
   }
   return seen ? total : null;
 }

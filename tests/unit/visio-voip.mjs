@@ -21,6 +21,17 @@ export default function ({ test, run, assert, sameJSON, nativeContext, ROOT }) {
     sameJSON(plan({ uid: null, wanted: false, stored: { userId: 'u1', token: TOKEN } }), { release: null, unregister: null, register: false }, 'sans compte : rien (pas de session)');
   });
 
+  test('visio VoIP : « Sonner quand l\'app est fermée » allumé par défaut, éteint gardé sur cet iPhone', () => {
+    run("localStorage.removeItem('mdlf_voip_ring')");
+    assert.equal(run('voipRingOn()'), true);
+    run('voipSetRingOn(false)');
+    assert.equal(run('voipRingOn()'), false);
+    assert.equal(run("localStorage.getItem('mdlf_voip_ring')"), 'off');
+    run('voipSetRingOn(true)');
+    assert.equal(run('voipRingOn()'), true);
+    assert.equal(run("localStorage.getItem('mdlf_voip_ring')"), null);
+  });
+
   test('visio VoIP : événements de l\'écran d\'iOS nettoyés, rien d\'inconnu ne passe', () => {
     const clean = e => run(`voipCleanEvent(${JSON.stringify(e)})`);
     sameJSON(clean({ type: 'incoming', call: CALL.toUpperCase() }), { type: 'incoming', call: CALL });
@@ -196,6 +207,7 @@ export default function ({ test, run, assert, sameJSON, nativeContext, ROOT }) {
     for (const im of icon.images) assert.ok(fs.existsSync(path.join(ROOT, 'ios/App/App/Assets.xcassets/CallKitIcon.imageset', im.filename)), im.filename);
     // Topic VoIP et push-type voip côté serveur ; rien d'autre que l'id et le pseudo dans un ring
     const policy = read('supabase/functions/push-send/push-policy.js');
-    assert.match(policy, /'apns-push-type': 'voip'/); assert.match(policy, /`\$\{topic\}\.voip`/);
+    assert.match(policy, /'apns-push-type': 'voip'/); assert.match(policy, /'apns-topic': voipTopic\(topic\)/);
+    assert.match(policy, /VOIP_TOPIC_DEAD_MAX = 2/, 'jamais de suppression en masse sur DeviceTokenNotForTopic');
   });
 }

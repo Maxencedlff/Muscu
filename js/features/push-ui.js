@@ -68,7 +68,7 @@ function renderPushSettings() {
         <div class="group-title">M'avertir</div>
         <div class="group${blocked ? ' group--disabled' : ''}">${rows}
         </div>
-        <div class="group-foot">Tout est éteint au départ. La notification montre le pseudo, jamais le texte d'un commentaire ou d'un message. Séance d'un élève : son nom et sa durée, sans les charges. Le rappel de fin de repos ne dépend pas de ces réglages.</div>
+        <div class="group-foot">Tout est éteint au départ. La notification montre le pseudo, jamais le texte d'un commentaire ou d'un message. Séance d'un élève : son nom et sa durée, sans les charges. Le rappel de fin de repos ne dépend pas de ces réglages.</div>${typeof visioVoipSettingsHtml === 'function' ? visioVoipSettingsHtml() : ''}
       </div></div>`;
 }
 
