@@ -1,11 +1,20 @@
 # Visio coach ↔ élève : contrat, conception, mise en production
 
+> **ACTION OBLIGATOIRE DE MAXENCE, avant de soumettre à Apple une build avec la sonnerie app fermée (CallKit, section
+> 5 ter)** : retirer la **Chine continentale** des pays de vente. App Store Connect › MDLF Training › **Tarifs et
+> disponibilité** › Disponibilité des pays ou régions › décocher **Chine continentale** › Enregistrer. CallKit y est
+> interdit (règle 5.0 d'Apple, demande du MIIT) : une app qui l'utilise et reste proposée en Chine est refusée.
+> L'app coupe aussi CallKit d'elle-même dans le magasin chinois (`Storefront.countryCode == "CHN"`), ce qui ne dispense
+> pas du retrait. Voir aussi docs/REVUE_APPLE.md, 6.10.
+
 Décision de Maxence (01/12/2026, d'après l'étude `~/.local/share/mdlf/visio/etude.md`) : ses coachs veulent la visio.
 On construit la **vraie visio dans l'app** : WebRTC en pair à pair, relais TURN de Cloudflare Realtime, signalisation
 par Supabase Realtime, visios planifiées et appel immédiat, sur l'iPhone et sur coach.mdlf.app.
 
 **État** : branche `visio`. Rien n'est appliqué ni déployé : migration `20261201010000_visio.sql` écrite et testée,
 fonction Edge `visio-turn` écrite et testée, build iOS nécessaire.
+Sonnerie app fermée (branche `visio-callkit`, section 5 ter) : migration `20261203010000_visio_voip.sql` et passe VoIP de
+`push-send` écrites et testées, ni appliquées ni déployées ; build iOS nécessaire (PushKit, CallKit).
 
 ## 1. Conception en une page
 
@@ -29,8 +38,9 @@ fonction Edge `visio-turn` écrite et testée, build iOS nécessaire.
   l'appel n'est ouvert qu'aux deux participants d'un appel joignable (politiques RLS sur `realtime.messages`).
 - **Rôles fixes dans la négociation** : le coach fait l'offre, l'élève répond (jamais deux offres croisées) ; l'élève
   demande une reprise (`restart`) quand la liaison tombe, le coach relance ICE (`iceRestart`).
-- **Pas de push VoIP ni de CallKit** dans cette version (à faire plus tard, voir section 9) : l'appel immédiat sonne si
-  l'autre a l'app (au premier plan) ou le site ouvert ; sinon, on planifie.
+- **Ça sonne app fermée** (branche `visio-callkit`, section 5 ter) : push VoIP (PushKit) et écran d'appel d'iOS
+  (CallKit) sur l'iPhone de l'appelé. Sans cette build, ou sans la migration `20261203010000_visio_voip.sql`, l'appel
+  immédiat sonne seulement si l'autre a l'app (au premier plan) ou le site ouvert ; sinon, on planifie.
 
 ## 2. Fichiers
 
@@ -46,7 +56,13 @@ fonction Edge `visio-turn` écrite et testée, build iOS nécessaire.
 | `js/features/visio-ui.js` | app : cellules « Appel vidéo » et visios planifiées, appel qui sonne, arrière-plan, Signaler, Bloquer, rappels |
 | `coach-web/js/desk/visio.js` | site : bouton de la fiche, visios planifiées, appel qui sonne |
 | `ios/App/App/MainViewController.swift` | `MediaCaptureGate` : caméra et micro accordés à la seule page de l'app |
-| `ios/App/App/Info.plist` | textes caméra et micro, `UIBackgroundModes` = `audio` |
+| `ios/App/App/Info.plist` | textes caméra et micro, `UIBackgroundModes` = `audio`, `voip` |
+| `supabase/migrations/20261203010000_visio_voip.sql` | jetons VoIP (`push_voip_devices`), file des push VoIP (déclencheurs de `visio_calls`), `visio_voip_respond` (section 5 ter) |
+| `supabase/rollback/20261203010000_visio_voip_down.sql` | retour arrière (vérifié par `tests/sql/visio_voip_rollback_test.sh`), avant celui de la visio |
+| `supabase/functions/push-send/` | passe VoIP (`voipMessage`, `apnsVoipRequest`, `voipDoneArgs` dans `push-policy.js`) |
+| `ios/App/App/VisioCallPlugin.swift` | `MdlfVisioCall` : PushKit, CallKit, secret d'appareil, Chine |
+| `ios/App/App/Assets.xcassets/CallKitIcon.imageset` | icône de l'app en gabarit pour l'écran d'iOS |
+| `js/data/visio-voip.js` | jeton VoIP inscrit ou retiré, événements de l'écran d'iOS nettoyés |
 
 ## 3. Serveur (migration `20261201010000_visio.sql`)
 
@@ -152,10 +168,91 @@ deux, coût plus élevé), sinon `all`. Sans identifiants (clé pas encore cré�
   sont préparés au premier clic ou à la première touche (`visioSoundUnlockOnGesture`, jamais au pointerdown) ; un
   coach qui n'a encore rien touché voit « Sonnerie bloquée par le navigateur : clique une fois dans la page après
   l'avoir ouverte pour l'entendre. » sur l'écran qui sonne, et le titre de l'onglet clignote quand même.
-- **App fermée ou en arrière-plan** : rien ne sonne (la vue web ne tourne pas). Il faudrait une build : PushKit (push
-  VoIP) + CallKit (écran d'appel d'iOS, sonnerie et mode silencieux gérés par iOS ; Apple impose d'afficher CallKit à
-  chaque push VoIP), une fonction Edge qui envoie le push à `visio_call`, et les certificats VoIP. Étape intermédiaire
-  sans CallKit : push APNs normal « Ton coach t'appelle » (son de notification d'iOS, mode silencieux respecté).
+- **App fermée ou en arrière-plan** : l'écran d'appel d'iOS sonne (section 5 ter), avec la sonnerie d'iOS, le mode
+  silencieux et Ne pas déranger respectés par iOS. Build d'avant, ou appelé sans iPhone inscrit (site seul) : rien ne
+  sonne app fermée.
+
+### 5 ter. Ça sonne app fermée : push VoIP et CallKit (branche `visio-callkit`, 01/12/2026)
+
+Demande de Maxence : que la visio sonne quand l'app est fermée ou en arrière-plan, comme un vrai appel.
+
+```
+ Appelant (app ou site)          Supabase                                        iPhone de l'appelé
+ visio_call ──────────────▶ visio_calls (ringing)
+                             └ déclencheur → private.voip_outbox (ring)
+                               └ pg_net → push-send { voip: true } ──▶ APNs (voip, com.mdlf.training.voip)
+                                                                         └▶ PushKit → CallKit : « kim.vi · Vidéo MDLF »
+                                       visio_voip_respond ◀── Refuser / Répondre (jeton VoIP + secret d'appareil)
+ « ça sonne » answered/declined ◀── realtime.send          └ Répondre : l'app s'ouvre, visio_join, écran d'appel
+ visio_answer / hangup ─────▶ déclencheur → voip_outbox (end) → push « fin » → l'écran d'iOS se ferme
+```
+
+**Serveur** (`20261203010000_visio_voip.sql`, après `20261201010000_visio.sql`) :
+- `public.push_voip_devices (token, user_id, env, secret_hash, created_at, seen_at)` : le jeton VoIP de chaque iPhone
+  (distinct du jeton des notifications, `push_devices`), 5 par compte, RLS sans politique, aucun GRANT ;
+  `secret_hash` = SHA-256 d'un secret de 32 octets tiré par l'iPhone et gardé dans son trousseau (jamais en clair au
+  serveur). RPC `push_voip_register(token, env, secret)`, `push_voip_unregister(token)`, `push_voip_release(token)`
+  (comme les notifications : un jeton qui change de compte, une session finie hors de l'app). Muets 60 jours : retirés.
+- `private.voip_outbox` : écrite par deux déclencheurs de `visio_calls`. **ring** à l'insertion d'un appel immédiat qui
+  sonne, si l'appelé a un iPhone inscrit ; **end** quand cet appel cesse de sonner (décroché `answered`, refusé
+  `declined`, raccroché, remplacé ou lien rompu `ended`), seulement s'il y a eu un ring. Puis `push-send` est réveillée
+  tout de suite (pg_net, secret du coffre `push_cron_secret`, celui de la planification de chaque minute) ; coffre ou
+  pg_net absents : la planification de chaque minute prend la file (un ring de plus de 40 s n'est plus voulu). Un vieil
+  appel manqué (plus de 45 s) qui passe à `ended` n'envoie rien.
+- `push_voip_claim(max_rows, p_kind)` (service_role) : ring d'abord, puis end ; une ligne par iPhone ; ring relu à
+  l'envoi (appel qui sonne encore, ring de moins de 40 s, appelé destinataire, lien valable : `private.visio_pair_ok`,
+  donc coach encore coach et aucun blocage) ; end seulement vers les iPhones qui ont reçu le ring
+  (`sent_tokens`, notés par `push_voip_done`). Pas de nouvel essai : la sonnerie dure 45 s.
+- `visio_voip_respond(token, secret, call, accept)` (anon et authenticated) : Refuser ou Répondre depuis l'écran
+  d'iOS, envoyé par l'iPhone lui-même avec son jeton VoIP et son secret, sans session (la vue web peut ne pas tourner).
+  Mêmes règles que `visio_answer` ; l'appelant est prévenu tout de suite (`realtime.send` sur `visio-u:<appelant>`,
+  `answered` ou `declined`). Tout refus : `not_found`. 60 par heure et par compte.
+- **Règles de la visio gardées** : seulement un coach et son élève lié, sans blocage (relu à l'envoi) ; mineurs : l'app
+  n'inscrit le jeton que si la visio est permise (pas de « Limites de communication », mêmes règles que `visioSyncRing`)
+  et le retire sinon ; débit : celui de `visio_call` (30 appels par heure), donc 30 ring et 30 end par heure au plus.
+- **Contenu du push, et rien d'autre** : ring `{ mdlf_voip: { kind: 'ring', call, name } }` (pseudo de l'appelant,
+  40 caractères), end `{ mdlf_voip: { kind: 'end', call, reason } }`. En-têtes : `apns-push-type: voip`,
+  `apns-topic: com.mdlf.training.voip` (`APNS_TOPIC` + `.voip`), priorité 10, expiration 30 s (ring) ou 60 s (end).
+
+**Fonction `push-send`** (la fonction APNs existante, `supabase/functions/push-send/`) : à chaque appel, une passe VoIP
+(ring puis end) avant la file des notifications ; corps `{ "voip": true }` (réveil par le déclencheur) : cette passe
+seulement. Serveur sans la migration : passe sautée sans bruit. Même jeton du fournisseur (la clé .p8 marche pour la VoIP
+en mode jeton) : **aucun nouveau secret, aucune nouvelle clé, aucun certificat VoIP**.
+
+**iPhone** (`VisioCallPlugin.swift`, `MdlfVisioCall`, build nécessaire) :
+- `PKPushRegistry` (type `.voIP`) créé dès le lancement (`AppDelegate` : iOS lance l'app en arrière-plan pour un push
+  VoIP, souvent sans scène ni vue web). Jeton VoIP envoyé par le JS (`js/data/visio-voip.js`, `voipSync`) quand la visio
+  est permise, retiré sinon et à la déconnexion (`voipForgetDevice`, `mdlf_voip`).
+- **Chaque push VoIP est signalé à CallKit tout de suite** (`reportNewIncomingCall`, règle d'iOS 13 : sinon iOS tue
+  l'app puis cesse de lui remettre ses push VoIP). Un push qui ne correspond à aucun appel qui sonne (push « fin » d'un
+  appel inconnu, appel déjà fini ici, contenu illisible) est signalé puis fermé aussitôt ; un push « fin » pour un
+  appel connu le signale de nouveau (iOS répond « déjà connu ») puis le ferme.
+- `CXProviderConfiguration` : vidéo, un appel à la fois, poignée générique, **`includesCallsInRecents = false`** (rien
+  dans l'historique de Téléphone), icône de l'app en gabarit (`CallKitIcon`). Nom affiché : le pseudo du push.
+- **Répondre** : l'iPhone prévient le serveur lui-même (`visio_voip_respond`, accept) ; événement `answer` gardé
+  jusqu'à l'abonnement du JS ; iOS amène l'app au premier plan pour un appel vidéo (après le déverrouillage) ; le JS
+  ouvre l'écran d'appel et rejoint (`visio_answer`, ou `visio_join` si l'appel est déjà en cours au serveur).
+- **Refuser** : refusé au serveur par l'iPhone (`visio_voip_respond`, decline), l'appelant prévenu ; si la vue web
+  tourne, elle double le refus (`visioDeclineSoon`, sans effet de plus).
+- **Annulé, refusé ou décroché ailleurs** : push « fin » ; ou, app ouverte, la liste relue (`voipStaleRinging`) et le
+  « ça sonne » `cancel` ferment l'écran d'iOS (`Native.visioCall.ended`). Sans réponse en 45 s : fermé « sans réponse ».
+- **Raccrocher et Silence** sur l'écran d'iOS pendant l'appel : `visioHangupFlow`, `setMic`.
+- **Session audio** : activée et rendue par CallKit (`didActivate`, `didDeactivate`) ; au décroché, catégorie
+  `playAndRecord` en mode `videoChat` (haut-parleur, Bluetooth), celle que WebKit veut pour WebRTC dans la vue web. Les
+  bips de l'app restent retenus : `holdSounds` côté JS (aussi tant que l'écran d'iOS sonne) et, côté natif,
+  `SoundPlugin.play` ne touche à rien tant qu'un appel est connu de CallKit (`holdsAudio`).
+- **App ouverte** : l'écran d'iOS sonne aussi (bannière d'appel) ; celui de l'app attend 3 s (`visioRingDeferred`) et
+  ne sonne que si l'écran d'iOS n'arrive pas (push en retard, refusé par APNs). Décroché dans l'app alors que l'écran
+  d'iOS sonne : il passe en cours (`answerFromApp`), sans second décroché.
+- **Chine** : magasin chinois (`Storefront.countryCode == "CHN"`, gardé pour le lancement suivant) : aucun registre
+  PushKit, `status()` rend `region`, le JS retire le jeton. Et l'app doit être retirée de la Chine (encadré en tête).
+- Mode de fond **`voip`** (`UIBackgroundModes`). Entitlements : `aps-environment` suffit (PushKit n'a pas d'entitlement à
+  lui) ; le profil App Store a déjà la capacité Push Notifications : **pas de nouveau profil** (ios.yml inchangé).
+
+**À vérifier sur un vrai iPhone** (TestFlight, APNs de production) : app tuée, écran verrouillé : ça sonne ; Répondre
+écran verrouillé (Face ID, l'app s'ouvre sur l'appel, micro et caméra) ; Refuser (l'appelant voit « Appel refusé ») ;
+l'appelant raccroche pendant que ça sonne (l'écran d'iOS se ferme) ; mode silencieux et Ne pas déranger ; app ouverte
+(une seule sonnerie) ; rien dans Téléphone › Récents ; son pendant l'appel décroché depuis l'écran verrouillé.
 
 Machine d'états (`visioReduce`, pure, testée) : `media → joining → waiting → connecting → live ⇄ reconnecting → ended`
 (raison : hangup, remote, declined, no-answer, denied, nomedia, failed, gone, signal).
@@ -208,11 +305,16 @@ En-têtes (`coach-web/vercel.json`, seule source, traduits en `_headers` pour Cl
 | Messages forgés sur le canal | `visioCleanSignal` (forme, taille : SDP ≤ 40 000, candidat ≤ 1000) ; un « ça sonne » ne déclenche qu'une relecture |
 | Enregistrement | aucun, nulle part ; rien n'est stocké hors des métadonnées de planification (30 jours) |
 | Signalement | depuis l'appel : `report_chat` (50 derniers messages joints, alerte e-mail), comme la messagerie |
+| Push VoIP vers n'importe qui | ring écrit par le serveur seul (déclencheur), relu à l'envoi : appel qui sonne, coach et élève liés, sans blocage ; jamais demandé par l'app |
+| Contenu du push lu sur l'écran verrouillé ou par Apple | id de l'appel et pseudo seulement |
+| Refuser ou décrocher l'appel d'un autre (`visio_voip_respond`, ouvert à anon) | jeton VoIP ET secret de 256 bits de l'iPhone (empreinte SHA-256 seule au serveur), appelé de cet appel seulement, 60 par heure ; tout refus `not_found` |
+| Jeton VoIP qui reste sur un iPhone passé à un autre compte | retiré à la déconnexion, repris ou libéré à la connexion suivante (`push_voip_release`), 60 jours sans nouvelles |
+| Appels dans l'historique de Téléphone | `includesCallsInRecents = false` |
 
 ## 9. Plus tard (pas dans cette version)
 
-- **Push VoIP + CallKit** (vrai écran d'appel d'iOS, ça sonne app fermée) : SDK natif à la place de la vue web, PushKit
-  impose CallKit à chaque push (étude, 4.3). Étape intermédiaire possible : push APNs normal « Ton coach t'appelle ».
+- ~~Push VoIP + CallKit~~ : fait (section 5 ter). Reste : un appel sortant par CallKit (l'appelant garde l'écran de
+  l'app) et la visio planifiée qui sonne à son heure (rappels locaux 10 min avant et à l'heure pour l'instant).
 - Visios de groupe ou enregistrement : SFU Cloudflare Realtime (étude, « Comment grandir »).
 - Suivre chaque mois les Go TURN dans le tableau de bord Cloudflare (gratuit jusqu'à 1000 Go).
 
@@ -223,6 +325,10 @@ En-têtes (`coach-web/vercel.json`, seule source, traduits en `_headers` pour Cl
 - Deno : `tests/deno/visio_turn.test.ts` (jeton, base avant Cloudflare, nettoyage, port 53, pannes, relais seul).
 - Unitaires : `tests/unit/visio.mjs` (règles, machine d'états, appel complet entre deux faux appareils : offre, qualité,
   micro, caméra, reprise, arrière-plan, changer de caméra, page rechargée).
+- Push VoIP : `tests/sql/visio_voip_test.sql` (droits, inscription, file, relecture, réponse avec le secret, lien
+  rompu, blocage), `tests/sql/visio_voip_rollback_test.sh` ; `tests/deno/push_voip.test.ts` (passe VoIP de push-send :
+  en-têtes, contenu, jetons morts, serveur d'avant) ; `tests/unit/visio-voip.mjs` (jeton, Chine, événements, pont natif,
+  module Swift).
 - E2E : `tests/test_visio.py` : raccrocher dans chaque phase des deux côtés (appel sortant qui sonne, annulé par l'app
   puis par le site ; serveur en panne puis revenu ; serveur lent de 10 s pendant un appel en cours ; rien ne rouvre),
   sonnerie et retour d'appel lancés puis arrêtés ; puis l'app et le site dans deux Chromium (`--use-fake-device-for-media-stream
@@ -246,6 +352,21 @@ En-têtes (`coach-web/vercel.json`, seule source, traduits en `_headers` pour Cl
    (voir plus bas) ; « What to Test ».
 8. Site du coach : publié par le job `coach-web-deploy` une fois sur main (en-têtes `Permissions-Policy` et CSP).
 9. `store/derniere-build.json` : ajouter `coach.visio-appel` et `coach.visio-planifiee` à l'approbation de la build.
+
+**Sonnerie app fermée (section 5 ter), dans l'ordre, rien n'est fait par la branche :**
+
+1. **App Store Connect (Maxence, obligatoire)** : retirer la Chine continentale (encadré en tête).
+2. Migration `20261203010000_visio_voip.sql`, après celle de la visio (éditeur SQL ou `supabase db push`). Avant la
+   build, elle ne change rien : aucun iPhone inscrit, aucun push.
+3. `supabase functions deploy push-send --project-ref yopptmdjtnezmccdvaxf` (passe VoIP). **Aucun nouveau secret** :
+   `APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID` servent aussi à la VoIP (mode jeton) ; `APNS_TOPIC`, s'il est posé,
+   doit rester `com.mdlf.training` (le `.voip` est ajouté par la fonction). Le secret du coffre `push_cron_secret` (déjà
+   posé pour la planification) sert au réveil immédiat ; sans lui, ça sonne à la minute suivante au pire.
+4. Rien à changer chez Apple Developer : la clé APNs (.p8) en mode jeton couvre tous les sujets de l'app, dont
+   `com.mdlf.training.voip` ; aucun certificat VoIP ; profil App Store inchangé (Push Notifications déjà active).
+5. Build iOS (TestFlight) : `VisioCallPlugin.swift`, mode de fond `voip`, icône. Tests sur un vrai iPhone (5 ter).
+6. `store/derniere-build.json` : ajouter `coach.visio-sonnerie-appli-fermee` à l'approbation.
+7. Retour arrière : `supabase/rollback/20261203010000_visio_voip_down.sql` (avant celui de la visio).
 
 **App Privacy** (questionnaire d'Apple, « collecter » = conserver au-delà du traitement en temps réel) : la vidéo et le
 son ne sont pas conservés → pas « Audio Data » ni « Photos or Videos ». Les métadonnées d'appel (qui, quand) sont liées

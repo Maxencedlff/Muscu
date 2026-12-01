@@ -95,6 +95,7 @@ Contrat des notifications push de l'app iPhone (APNs). Ordre de mise en service 
 | `public.push_prefs` | six booléens par compte (`reactions`, `follows`, `coach`, `comments`, `messages`, `student_sessions`) | RPC seulement |
 | `private.push_outbox` | file : destinataire, type, auteur, objet (id de séance, de programme, de commentaire ou de message ; jamais un texte), état d'envoi ; résumé des séances : élèves regroupés (`actors`) | déclencheurs et RPC de l'envoi |
 | `private.push_apns_auth` | une ligne : jeton du fournisseur APNs (JWT d'une heure, pas la clé .p8), son `iat`, l'identifiant de clé | RPC de l'envoi |
+| `public.push_voip_devices`, `private.voip_outbox` | jetons VoIP (PushKit) des iPhones et file des push VoIP de la visio qui sonne app fermée : contrat dans docs/VISIO.md, section 5 ter (`20261203010000_visio_voip.sql`) ; envoyés par la même fonction `push-send` (passe VoIP) | RPC seulement |
 
 RLS activée sans politique et aucun GRANT de table : tout passe par des fonctions `security definer`
 (`search_path = ''`, `auth.uid()`).

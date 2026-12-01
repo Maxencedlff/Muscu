@@ -581,6 +581,7 @@ async function accountSignOut({ voluntary = true } = {}) {
   account.profile = null;
   clearCrossUserCaches();
   await pushForgetDevice();   // notifications : le jeton de cet iPhone quitte le compte (session encore valide)
+  if (typeof voipForgetDevice === 'function') await voipForgetDevice();   // visio app fermée : le jeton VoIP aussi (docs/VISIO.md, 5 ter)
   await localAuthSignOut();
   notifyAccount();
 }
@@ -604,6 +605,7 @@ async function accountForgetDevice() {
   if (typeof coachPosterForgetDevice === 'function') await coachPosterForgetDevice();   // affiche du coach : réglages et photo d'origine
   rememberLastAccount(null);
   await pushForgetDevice();   // notifications : le jeton de cet iPhone quitte le compte (session encore valide)
+  if (typeof voipForgetDevice === 'function') await voipForgetDevice();   // visio app fermée : le jeton VoIP aussi (docs/VISIO.md, 5 ter)
   if (sb) await localAuthSignOut();
   notifyAccount();
 }

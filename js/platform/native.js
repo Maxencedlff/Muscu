@@ -53,6 +53,7 @@ const Native = (() => {
   const Vault              = plugin('MdlfVault');     // module Swift de l'app (ios/App/App/VaultPlugin.swift), build qui suit la 31
   const AgeRange           = plugin('MdlfAgeRange');  // module Swift de l'app (ios/App/App/AgeRangePlugin.swift), build qui suit la 37
   const Scanner            = plugin('MdlfScanner');   // module Swift de l'app (ios/App/App/ScannerPlugin.swift), build qui suit le 09/11/2026
+  const VisioCall          = plugin('MdlfVisioCall'); // module Swift de l'app (ios/App/App/VisioCallPlugin.swift), build de la sonnerie app fermée
   // Module présent dans la coquille installée (une mise à jour à chaud peut arriver avant la build qui l'apporte)
   const has          = name => isNative && !!cap.isPluginAvailable?.(name);
   const hasWatch     = has('MdlfWatch');
@@ -61,6 +62,7 @@ const Native = (() => {
   const hasVault     = has('MdlfVault');
   const hasAgeRange  = has('MdlfAgeRange');
   const hasScanner   = has('MdlfScanner');
+  const hasVisioCall = has('MdlfVisioCall') && !isAndroid;
   // MdlfSound sait baisser la musique et rendre son état (méthode diagnostics, build 68 et suivantes)
   const soundHas = name => isNative && !!cap.PluginHeaders?.find?.(h => h?.name === 'MdlfSound')?.methods?.some?.(m => m?.name === name);
   const soundCanDuck = soundHas('diagnostics');
@@ -507,6 +509,41 @@ const Native = (() => {
       onTap(cb) { if (isNative && Push) quiet(Push.addListener('tap', cb)); },
       // Notification reçue app ouverte : l'état (badges) est relu
       onReceive(cb) { if (isNative && Push) quiet(Push.addListener('received', cb)); },
+    },
+
+    // Visio qui sonne app fermée (docs/VISIO.md, 5 ter) : push VoIP (PushKit) et écran d'appel d'iOS (CallKit). available :
+    // faux dans le navigateur, sur Android et dans une coquille sans le module (l'app sonne alors seulement ouverte).
+    //   status()            : { available, reason } ; reason 'region' : magasin chinois, CallKit coupé (règle d'Apple)
+    //   register({ url, key }) : { token, environment, secret } (jeton VoIP, secret d'appareil du trousseau) ou null ;
+    //                         url et clé publique du serveur, gardées par l'iPhone pour Refuser et Répondre sans vue web
+    //   answer(call)        : l'app a décroché elle-même un appel que l'écran d'iOS fait sonner (il passe en cours)
+    //   ended(call, reason) : appel fini ici ou ailleurs ('remote', 'answeredElsewhere', 'declinedElsewhere',
+    //                         'ended', 'failed') : l'écran d'iOS se ferme sans rien renvoyer au serveur
+    //   onEvent(cb)         : { type: incoming | answer | end | mute | audio | reset, call, … }, gardés par iOS jusqu'à
+    //                         l'abonnement (appel décroché app fermée)
+    visioCall: {
+      available: hasVisioCall,
+      async status() {
+        if (!hasVisioCall) return { available: false, reason: 'missing' };
+        try {
+          const r = await VisioCall.status();
+          return { available: r?.available === true, reason: typeof r?.reason === 'string' ? r.reason : null };
+        } catch { return { available: false, reason: 'error' }; }
+      },
+      async register({ url, key }) {
+        if (!hasVisioCall) return null;
+        try {
+          const r = await VisioCall.register({ url, key });
+          const hex = (v, min, max) => typeof v === 'string' && new RegExp(`^[0-9a-f]{${min},${max}}$`).test(v);
+          return hex(r?.token, 64, 200) && hex(r?.secret, 64, 64)
+            ? { token: r.token, environment: r.environment === 'sandbox' ? 'sandbox' : 'production', secret: r.secret } : null;
+        } catch { return null; }
+      },
+      answer(call) { if (hasVisioCall) quiet(VisioCall.answer({ call })); },
+      ended(call, reason = 'ended') { if (hasVisioCall) quiet(VisioCall.ended({ call, reason })); },
+      onEvent(cb) {
+        if (hasVisioCall) quiet(VisioCall.addListener('call', e => { try { cb(e); } catch { /* écran absent */ } }));
+      },
     },
 
     // Apple Music : morceau en cours et commandes du lecteur de l'app Musique. Hors app et sur Android : rien.

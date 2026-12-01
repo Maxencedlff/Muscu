@@ -392,6 +392,10 @@
    "desc": "Visios planifiées : le coach propose un créneau (jour, heure, durée) depuis la fiche de l'élève (app et site), l'élève accepte ou refuse dans Mon coach, rappels locaux 10 min avant et à l'heure, « Rejoindre la visio » de 10 min avant à 30 min après la fin prévue, Annuler"
   },
   {
+   "id": "coach.visio-sonnerie-appli-fermee",
+   "desc": "Visio qui sonne app fermée ou en arrière-plan, comme un vrai appel : push VoIP (PushKit) et écran d'appel d'iOS (CallKit) avec le pseudo de l'appelant et l'icône de l'app, Répondre (l'app s'ouvre sur l'appel), Refuser (refusé au serveur), Raccrocher et Silence, fermé quand l'appel est annulé ou décroché ailleurs, absent de l'historique de Téléphone, coupé en Chine. Fonction serveur push-send (passe VoIP), migration 20261203010000_visio_voip.sql. Demande une build (VisioCallPlugin.swift, mode de fond voip)"
+  },
+  {
    "id": "bilan.video-vocal",
    "screens": [
     "ckm-mine",

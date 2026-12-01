@@ -10,6 +10,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // Un geste de la montre peut réveiller l'app en arrière-plan sans charger la vue web : la session
         // WatchConnectivity s'active dès le lancement (AppExtras/WatchPlugin.swift, WatchLink)
         WatchLink.shared.activate()
+        // Visio qui sonne app fermée (VisioCallPlugin.swift, docs/VISIO.md 5 ter) : iOS lance l'app en arrière-plan pour lui
+        // remettre un push VoIP, souvent sans scène ni vue web ; le registre PushKit et CallKit doivent exister dès ici
+        VisioCallCenter.shared.start()
         return true
     }
 

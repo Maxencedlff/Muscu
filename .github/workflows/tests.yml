@@ -98,6 +98,8 @@ jobs:
         run: bash tests/sql/import_ia_rollback_test.sh
       - name: Retour arrière de la visio coach ↔ élève (préparée, pas appliquée)
         run: bash tests/sql/visio_rollback_test.sh
+      - name: Retour arrière du push VoIP de la visio, sonnerie app fermée (préparé, pas appliqué)
+        run: bash tests/sql/visio_voip_rollback_test.sh
       - name: Retour arrière de la vidéo et du vocal des bilans (préparé, pas appliqué)
         run: bash tests/sql/bilans_media_rollback_test.sh
       - name: Retour arrière de la garde du stockage du plan gratuit (préparée, pas appliquée)

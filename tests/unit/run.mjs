@@ -64,6 +64,7 @@ const SCRIPTS = [
   'js/data/coach-chat.js',
   'js/data/visio.js',
   'js/data/visio-rtc.js',
+  'js/data/visio-voip.js',
   'js/data/coach-diet.js',
   'js/data/diet-share.js',
   'js/data/checkins.js',
@@ -2346,6 +2347,8 @@ test('Diagnostic du son : verdict, action courte, cause, aide, « Joué » ou «
 (await import('./coach-chat.mjs')).default({ test, run, assert, sameJSON });
 // ── Visio coach ↔ élève (tests dans visio.mjs : règles, machine d'états, appel entre deux faux appareils) ──
 (await import('./visio.mjs')).default({ test, run, assert, sameJSON });
+// Visio qui sonne app fermée (push VoIP, CallKit) : jeton, événements de l'écran d'iOS, pont natif, module Swift
+(await import('./visio-voip.mjs')).default({ test, run, assert, sameJSON, nativeContext, ROOT });
 // ── Records notés dans la séance : types, règles, nettoyage, textes (tests dans records.mjs) ──
 (await import('./records.mjs')).default({ test, run, reset, assert, sameJSON });
 // ── Partage avec le coach : consentement, pesées envoyées, volume relu avec le poids (tests dans coach-share.mjs) ──

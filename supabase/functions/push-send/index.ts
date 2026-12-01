@@ -13,15 +13,27 @@
 // 4. public.push_done solde les notifications traitées et retire les jetons morts. Les « nouvel essai »
 //    restent en file (reprises 5 minutes plus tard, 5 essais au plus).
 // 5. Réponse : { sent, dead, retry, dropped, skipped } ; aucun jeton ni contenu dans les journaux.
+// 6. Push VoIP de la visio (docs/VISIO.md, 5 ter ; file : 20261203010000_visio_voip.sql) : à chaque appel, d'abord les
+//    ring puis les end (public.push_voip_claim, une ligne par iPhone), envoyés tout de suite (topic <APNS_TOPIC>.voip,
+//    push-type voip), soldés par public.push_voip_done (jetons partis gardés pour le end, jetons morts retirés), sans
+//    nouvel essai. Corps { "voip": true } (réveil par le déclencheur de visio_calls, pg_net) : cette passe seulement,
+//    pour que ça sonne en une seconde. Serveur sans la migration (PGRST202) : passe sautée sans bruit. La réponse ne
+//    porte la clé voip que si un push VoIP a été traité.
 import { adminClient, env, json } from '../_shared/http.ts';
-import { apnsOutcome, apnsRequest, FORM_KINDS, providerToken, providerTokenCache, pushMessage, sameSecret, settledIds, withActorForms } from './push-policy.js';
+import { apnsOutcome, apnsRequest, apnsVoipRequest, FORM_KINDS, providerToken, providerTokenCache, pushMessage, sameSecret, settledIds, voipDoneArgs,
+  voipMessage, withActorForms } from './push-policy.js';
 
 // reaction et label (réaction) ; label et minutes (séance d'un élève) : relus par push_claim, facultatifs
 type ClaimRow = { id: number; kind: string; ref: string; token: string | null; env: string | null; actor_name: string | null; wanted: boolean;
   reaction?: string | null; label?: string | null; minutes?: number | null; actor_form?: string | null };
 type Result = { id: number; outcome: 'sent' | 'dead_token' | 'retry' | 'drop' | 'skip'; token?: string };
 
+// Ligne de push_voip_claim (une par iPhone)
+type VoipRow = { id: number; kind: string; reason: string | null; call: string; token: string | null; env: string | null; name: string | null; wanted: boolean };
+type VoipTotal = { sent: number; dead: number; skipped: number; failed: number };
+
 const BATCH = 100;
+const VOIP_BATCH = 50;
 const ROUNDS = 5;
 const PARALLEL = 10;
 
@@ -69,6 +81,57 @@ async function sendOne(row: ClaimRow, topic: string): Promise<Result> {
   }
 }
 
+// Un push VoIP : 'sent' | 'dead_token' | 'skip' | 'failed' (pas de nouvel essai : la sonnerie dure 45 s)
+async function sendVoipOne(row: VoipRow, topic: string): Promise<{ id: number; outcome: string; token?: string }> {
+  const msg = voipMessage(row);
+  if ('skip' in msg) return { id: row.id, outcome: 'skip' };
+  try {
+    const jwt = await apnsAuth().get();
+    const { url, init } = apnsVoipRequest(row, msg, { topic, providerToken: jwt, nowS: Date.now() / 1000 });
+    const res = await fetch(url, { ...init, signal: AbortSignal.timeout(8_000) });
+    let reason = '';
+    if (res.status !== 200) { try { reason = String((await res.json())?.reason ?? ''); } catch { /* corps vide */ } }
+    else await res.body?.cancel();
+    if (res.status === 403) apnsAuth().refused(jwt, reason);
+    const outcome = apnsOutcome(res.status, reason);
+    if (outcome !== 'sent' && outcome !== 'dead_token') console.error('push-send: APNs VoIP', res.status, reason, row.kind);
+    return { id: row.id, outcome: outcome === 'sent' || outcome === 'dead_token' ? outcome : 'failed', token: row.token ?? undefined };
+  } catch (e) {
+    console.error('push-send: APNs VoIP injoignable', e instanceof Error ? e.name : 'erreur');
+    return { id: row.id, outcome: 'failed' };
+  }
+}
+
+// Passe VoIP : les ring, puis les end (qui vont aux seuls iPhones qui ont reçu le ring, noté par push_voip_done)
+async function sendVoip(admin: ReturnType<typeof adminClient>, topic: string): Promise<VoipTotal | null> {
+  const total: VoipTotal = { sent: 0, dead: 0, skipped: 0, failed: 0 };
+  let seen = 0;
+  for (const kind of ['ring', 'end']) {
+    const { data, error } = await admin.rpc('push_voip_claim', { max_rows: VOIP_BATCH, p_kind: kind });
+    if (error) {
+      // PGRST202 : migration 20261203010000 pas appliquée, cas prévu, rien au journal
+      if (error.code !== 'PGRST202') console.error('push-send: push_voip_claim', error.code);
+      return seen ? total : null;
+    }
+    const rows = (Array.isArray(data) ? data : []) as VoipRow[];
+    if (!rows.length) continue;
+    seen += rows.length;
+    const results: { id: number; outcome: string; token?: string }[] = [];
+    for (let i = 0; i < rows.length; i += PARALLEL) {
+      results.push(...await Promise.all(rows.slice(i, i + PARALLEL).map((r) => sendVoipOne(r, topic))));
+    }
+    for (const r of results) {
+      if (r.outcome === 'sent') total.sent++;
+      else if (r.outcome === 'dead_token') total.dead++;
+      else if (r.outcome === 'skip') total.skipped++;
+      else total.failed++;
+    }
+    const { error: doneErr } = await admin.rpc('push_voip_done', voipDoneArgs(results));
+    if (doneErr) console.error('push-send: push_voip_done', doneErr.code);
+  }
+  return seen ? total : null;
+}
+
 export async function handler(req: Request): Promise<Response> {
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
   const secret = env('PUSH_CRON_SECRET');
@@ -79,7 +142,12 @@ export async function handler(req: Request): Promise<Response> {
   }
   const topic = env('APNS_TOPIC') || 'com.mdlf.training';
   const admin = adminClient();
-  const total = { sent: 0, dead: 0, retry: 0, dropped: 0, skipped: 0 };
+  let voipOnly = false;
+  try { voipOnly = (await req.json())?.voip === true; } catch { /* corps vide (planification) */ }
+  const voip = await sendVoip(admin, topic);
+  if (voipOnly) return json(voip ? { voip } : {});
+  const total: { sent: number; dead: number; retry: number; dropped: number; skipped: number; voip?: VoipTotal } = { sent: 0, dead: 0, retry: 0, dropped: 0, skipped: 0 };
+  if (voip) total.voip = voip;
 
   for (let round = 0; round < ROUNDS; round++) {
     const { data, error } = await admin.rpc('push_claim', { max_rows: BATCH });

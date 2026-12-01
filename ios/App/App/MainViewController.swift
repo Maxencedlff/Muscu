@@ -3,7 +3,7 @@ import Capacitor
 import WebKit
 
 /// Contrôleur principal de l'app : la vue web Capacitor, plus les modules natifs propres à l'app
-/// (Santé, Apple Music, Live Activity du repos, icône de l'app, copie iCloud, bips, compte, abonnement, notifications push, Apple Watch, widget, Siri, coffre à photos, tranche d'âge, lecteur de code-barres, lecture et dictée d'un programme, vidéo et vocal d'un bilan), et la caméra et le micro de la vue web réservés à la page de l'app (visio), enregistrés ici car ils ne viennent
+/// (Santé, Apple Music, Live Activity du repos, icône de l'app, copie iCloud, bips, compte, abonnement, notifications push, Apple Watch, widget, Siri, coffre à photos, tranche d'âge, lecteur de code-barres, lecture et dictée d'un programme, vidéo et vocal d'un bilan, écran d'appel d'iOS de la visio), et la caméra et le micro de la vue web réservés à la page de l'app (visio), enregistrés ici car ils ne viennent
 /// pas d'un paquet npm. Un module absent de cette liste n'existe pas côté JS.
 class MainViewController: CAPBridgeViewController {
     /// iPad (docs/COACH_IPAD.md) : la vue web d'iPadOS se présente par défaut comme Safari sur Mac (« Macintosh »,
@@ -41,6 +41,7 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(PlanReaderPlugin())
         bridge?.registerPluginInstance(PlanDictationPlugin())
         bridge?.registerPluginInstance(CheckinMediaPlugin())
+        bridge?.registerPluginInstance(VisioCallPlugin())
     }
 
     /// Canal natif de Capacitor (« bridge ») réservé à la fenêtre principale (docs/COACH_IPAD.md, audit M1) : Capacitor

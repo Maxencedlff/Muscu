@@ -22,6 +22,7 @@
 // 4. Réponse d'APNs → suite : 200 envoyée ; 410 Unregistered, 400 BadDeviceToken ou
 //    DeviceTokenNotForTopic : jeton mort, retiré ; 403 sur le jeton du fournisseur, 429, 5xx, réseau :
 //    nouvel essai plus tard (la ligne reste en file, 5 essais au plus) ; autre 4xx : abandon (journalisé).
+// 5. Push VoIP de la visio (appel qui sonne, app fermée) : voipMessage, apnsVoipRequest, voipDoneArgs plus bas.
 
 export const APNS_HOSTS = Object.freeze({
   production: 'https://api.push.apple.com',
@@ -133,6 +134,58 @@ export function apnsRequest(row, msg, { topic, providerToken, nowS }) {
       body: JSON.stringify(payload),
     },
   };
+}
+
+// ── Push VoIP de la visio (docs/VISIO.md, 5 ter ; file : 20261203010000_visio_voip.sql) ──
+//
+// PushKit réveille l'app même fermée, et iOS EXIGE qu'elle montre aussitôt l'écran d'appel de CallKit (sinon il la
+// tue, puis cesse de lui donner ses push VoIP) : seul un vrai appel qui sonne en envoie un. Contenu, et rien d'autre :
+//   ring : { kind: 'ring', call, name }  (name : pseudo de l'appelant, une ligne, 40 caractères, « Quelqu'un » sinon)
+//   end  : { kind: 'end', call, reason } (answered, declined, ended : l'écran d'iOS se ferme)
+// Requête : apns-push-type voip, apns-topic <identifiant de l'app>.voip (même clé .p8 en mode jeton), priorité 10,
+// expiration courte (30 s pour un ring : après, l'appel ne sonne plus ; 60 s pour un end).
+export const VOIP_RING_TTL_S = 30;
+export const VOIP_END_TTL_S = 60;
+const VOIP_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const VOIP_END_REASONS = Object.freeze(['answered', 'declined', 'ended']);
+
+// Ligne de push_voip_claim → { skip } ou le contenu du push
+export function voipMessage(row) {
+  if (!row || row.wanted !== true) return { skip: 'unwanted' };
+  if (!validDeviceToken(row.token)) return { skip: 'no_device' };
+  if (typeof row.call !== 'string' || !VOIP_UUID.test(row.call)) return { skip: 'invalid_call' };
+  if (row.kind === 'ring') return { kind: 'ring', call: row.call, name: actorName(row.name) };
+  if (row.kind === 'end') return { kind: 'end', call: row.call, reason: VOIP_END_REASONS.includes(row.reason) ? row.reason : 'ended' };
+  return { skip: 'unknown_kind' };
+}
+
+// Requête HTTP vers APNs pour un push VoIP (message déjà construit par voipMessage)
+export function apnsVoipRequest(row, msg, { topic, providerToken, nowS }) {
+  const host = APNS_HOSTS[row.env] || APNS_HOSTS.production;
+  const ttl = msg.kind === 'ring' ? VOIP_RING_TTL_S : VOIP_END_TTL_S;
+  return {
+    url: `${host}/3/device/${row.token}`,
+    init: {
+      method: 'POST',
+      headers: {
+        authorization: `bearer ${providerToken}`,
+        'apns-push-type': 'voip',
+        'apns-topic': `${topic}.voip`,
+        'apns-priority': '10',
+        'apns-expiration': String(Math.floor(nowS) + ttl),
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ mdlf_voip: msg }),
+    },
+  };
+}
+
+// Résultats d'une passe VoIP → arguments de push_voip_done : { sent: { "<id>": [jetons partis] }, dead_tokens }
+export function voipDoneArgs(results) {
+  const sent = {};
+  for (const r of results) if (r.outcome === 'sent' && r.token) (sent[String(r.id)] ||= []).push(r.token);
+  const dead = [...new Set(results.filter((r) => r.outcome === 'dead_token' && r.token).map((r) => r.token))];
+  return { sent, dead_tokens: dead };
 }
 
 // Réponse d'APNs → 'sent' | 'dead_token' | 'retry' | 'drop'

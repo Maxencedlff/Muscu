@@ -48,7 +48,7 @@ Limite d'App Store Connect : 4000 caractères ; la note fait moins (vérifié pa
 >
 > New program for a student (new, iPad coach mode and coach.mdlf.app): student's page › "+ Nouveau programme pour <student>".
 >
-> Video calls (new; 1.2, 2.5.4, 2.5.14, 5.1.1): "Appel vidéo" in Social › My coach and on a student's page (also coach.mdlf.app). Only coach and followed student, never if blocked, not under Communication Limits. WebRTC, end-to-end encrypted; Cloudflare TURN relay if needed, cannot decrypt. Not recorded; metadata kept 30 days; 90 min max. Rings 45 s if the other side has the app or site open (no VoIP push, no CallKit); or scheduled by the coach, accepted by the student, local reminders. "En appel" banner with duration; mute, camera, switch, hang up; "Plus" › Report (last 50 messages, handled within 24 h) and Block. Camera and microphone texts name calls and check-ins. "audio" background mode only keeps the microphone on when the screen locks. Test: demo coach on coach.mdlf.app or a 2nd device, a demo student, "Appel vidéo".
+> Video calls (new; 1.2, 2.5.4, 2.5.14, 5.1.1): "Appel vidéo" in Social › My coach and on a student's page (also coach.mdlf.app). Only coach and followed student, never if blocked, not under Communication Limits. WebRTC, end-to-end encrypted; Cloudflare TURN relay if needed, cannot decrypt. Not recorded; metadata kept 30 days; 90 min max. Rings 45 s (new: also with the app closed, CallKit via PushKit VoIP, 2.5.4: one push per real incoming call from the linked coach or student, always shown in CallKit; it holds only the call ID and username; not in Phone recents; off in China); or scheduled by the coach, accepted by the student, local reminders. "En appel" banner with duration; mute, camera, switch, hang up; "Plus" › Report (last 50 messages, handled within 24 h) and Block. Camera and microphone texts name calls and check-ins. "audio" background mode only keeps the microphone on when the screen locks. Test: demo coach on coach.mdlf.app or a 2nd device, a demo student, "Appel vidéo".
 >
 > Contact: Maxence de La Fouchardière, contact@mdlf.app, [NUMÉRO DE TÉLÉPHONE].
 
@@ -104,6 +104,8 @@ Note de revue de chaque abonnement coach (champ « Review Notes » du produit), 
 > Coach plans are only offered in the app to accounts whose coach role was verified (qualified sports instructors). The demo account in the app's review information is a verified coach. A coach plan includes the coach's own full access and following up to 10 / 25 / 50 / 100 students.
 
 ## 5. Risques et choix à trancher avant l'envoi
+0. **Chine continentale (règle 5.0, CallKit), ACTION OBLIGATOIRE de Maxence avant toute soumission d'une build avec la
+   visio qui sonne app fermée** : App Store Connect › Tarifs et disponibilité › retirer « Chine continentale ». Voir 6.10.
 1. **Codes cadeaux maison (règle 3.1.1)** : **tranché le 12/11 (option (b) dans l'app iOS)**, voir 6.1. Reste
    à décider par Maxence : garder la saisie des codes maison dans le navigateur, ou la retirer aussi (6.1, « Ce
    qui reste à décider »). **Android : retirée le 30/11/2026** (règle Paiements de Google Play, docs/ANDROID.md 1.2).
@@ -346,4 +348,35 @@ La build change aussi le natif : `MediaCaptureGate` (caméra et micro de la vue 
   les métadonnées d'appel servent seulement au fonctionnement, liées au compte déjà déclaré). Voir docs/VISIO.md,
   « App Store ».
 - **Note d'examen** : paragraphe « Video calls » (section 2).
+
+### 6.10 La visio sonne app fermée : PushKit VoIP et CallKit, une build (01/12/2026, branche `visio-callkit`)
+
+**Action obligatoire de Maxence AVANT la soumission** : retirer la **Chine continentale** des pays de vente (App Store
+Connect › l'app › Tarifs et disponibilité › Disponibilité › décocher « Chine continentale »). CallKit y est interdit
+(règle 5.0 d'Apple, demande du MIIT) : une app qui l'utilise et reste en vente en Chine est refusée. L'app coupe aussi
+CallKit d'elle-même dans le magasin chinois (`Storefront.countryCode == "CHN"`, VisioCallPlugin.swift), mais cela ne
+dispense pas du retrait.
+
+Fonction nouvelle (docs/VISIO.md, 5 ter), donc dans une **build** : `coach.visio-sonnerie-appli-fermee` déclarée dans
+`features.json`, à ajouter à `store/derniere-build.json` à l'approbation. Natif : `VisioCallPlugin.swift` (PushKit,
+CallKit), mode de fond `voip`, icône `CallKitIcon`.
+
+Paragraphe pour l'examen (déjà fondu dans « Video calls », section 2 ; version longue si l'examen pose la question) :
+
+> PushKit VoIP is used only for real-time incoming video calls between a coach and a student they are linked with (no
+> other use: no marketing, no data sync, no keep-alive). The server sends one VoIP push when a call starts ringing (and
+> one to dismiss it when it is answered, declined or cancelled); every VoIP push is reported to CallKit immediately, as
+> required since iOS 13. The payload holds only the call identifier and the caller's username. The VoIP token is stored
+> with the account only while video calls are available to that user (linked coach or student, not under Communication
+> Limits), removed on sign-out and account deletion. Calls are not added to the Phone app's recents
+> (includesCallsInRecents = false). CallKit is disabled for the China storefront and the app is not offered there.
+
+- **2.5.4** (modes de fond) : `voip` sert seulement à recevoir l'appel qui sonne ; chaque push VoIP montre l'écran de
+  CallKit (aucun push VoIP pour autre chose : ni notification, ni synchronisation, ni maintien en vie).
+- **5.1.1** : le jeton VoIP n'est inscrit que si la visio est permise à ce compte, il est décrit dans privacy.html et
+  retiré à la déconnexion et à la suppression du compte ; le push ne porte que l'id de l'appel et le pseudo ; rien dans
+  l'historique de Téléphone.
+- **5.0** (Chine) : voir l'action obligatoire ci-dessus.
+- **App Privacy** : rien de nouveau à cocher (le jeton est un identifiant technique de l'appareil lié au compte, servant
+  au fonctionnement, comme le jeton des notifications déjà déclaré).
 

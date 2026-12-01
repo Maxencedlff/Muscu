@@ -151,6 +151,9 @@ public class SoundPlugin: CAPPlugin, CAPBridgedPlugin {
         guard !notes.isEmpty else { call.reject("Aucune note"); return }
         let duck: Bool = call.getBool("duck") ?? false
         let reset: Bool = call.getBool("reset") ?? false
+        // Appel de la visio sur l'écran d'iOS (VisioCallPlugin.swift) : aucun bip, la session audio est celle de l'appel
+        // (la refixer en lecture seule couperait le micro) ; le JS les retient aussi (holdSounds)
+        if VisioCallCenter.shared.holdsAudio { call.resolve(); return }
         // Réponse immédiate au JS : le son se prépare et se joue hors du fil principal
         call.resolve()
         audioQueue.async { [weak self] () -> Void in

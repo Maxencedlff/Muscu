@@ -86,3 +86,8 @@ $$ select nullif(current_setting('realtime.topic', true), '')::text $$;
 grant usage on schema realtime to anon, authenticated, service_role;
 grant select, insert on realtime.messages to anon, authenticated, service_role;
 grant execute on function realtime.topic() to anon, authenticated, service_role;
+-- Message « broadcast » envoyé depuis la base (realtime.send de Supabase : une ligne de realtime.messages que le
+-- serveur Realtime relaie ; push VoIP de la visio, 20261203010000_visio_voip.sql)
+create function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void
+  language sql security definer as
+$$ insert into realtime.messages (payload, event, topic, private, extension) values (payload, event, topic, private, 'broadcast') $$;

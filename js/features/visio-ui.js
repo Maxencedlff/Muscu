@@ -2,6 +2,8 @@
 //  Visio dans l'app (docs/VISIO.md) : cellule « Appel vidéo » de Mon coach et de la fiche d'un élève, appel qui
 //  sonne, écran d'appel (js/ui/visio-view.js), arrière-plan, Signaler et Bloquer depuis l'appel.
 //  Logique : js/data/visio.js (serveur, règles) et js/data/visio-rtc.js (WebRTC, canal Realtime).
+//  App fermée ou en arrière-plan : l'écran d'appel d'iOS (CallKit, push VoIP : js/data/visio-voip.js, docs/VISIO.md 5 ter)
+//  sonne à la place de l'écran de l'app ; ses gestes (Répondre, Refuser, Raccrocher, Silence) arrivent ici.
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
@@ -63,7 +65,7 @@ function visioUnlayer() {
 }
 // Aucun bip de l'app pendant un appel ni pendant que ça sonne : le module natif refixe la session audio d'iOS en
 // lecture seule (.playback), ce qui couperait le micro de l'appel (holdSounds, js/core/haptics-audio.js)
-function visioHoldSounds() { holdSounds(!!(visioLive || visioRinging)); }
+function visioHoldSounds() { holdSounds(!!(visioLive || visioRinging || voipNativeBusy())); }
 
 // Ouvre l'écran d'appel pour une ligne du serveur (appel immédiat qui sonne chez l'autre, ou en cours)
 function visioOpen(row, { instant }) {
@@ -88,6 +90,7 @@ function visioClosing(live, st) {
   live.closing = true;
   if (visioSoundNow() === 'ringback') visioSoundStop();
   if (live.kind === 'instant') visioMarkEnded(live.id);
+  visioNativeEnded(live.id, st.reason === 'remote' || st.reason === 'declined' ? 'remote' : 'ended');
   if (st.reason !== 'remote' && st.reason !== 'gone') {
     visioHangupSoon(live.id);
     visioRingSend(sb, live.other, { t: 'cancel', call: live.id });
@@ -154,8 +157,21 @@ async function visioStartFlow(key) {
 
 // ── Appel qui sonne chez moi ────────────────────────────────
 
+// App ouverte avec l'écran d'iOS inscrit : il sonne déjà (push VoIP), l'écran de l'app ne sonne pas en plus. Il a 3 s pour
+// arriver (push en retard, refusé) ; passé ce délai, l'app sonne comme avant.
+const visioRingWaitUntil = new Map();   // id → heure jusqu'où attendre l'écran d'iOS
+function visioRingDeferred(row, now = Date.now()) {
+  if (voipNativeKnows(row.id)) return true;
+  if (!voipActive()) return false;
+  if (!visioRingWaitUntil.has(row.id)) {
+    visioRingWaitUntil.set(row.id, now + VISIO_VOIP_GRACE_MS);
+    setTimeout(visioCheckIncoming, VISIO_VOIP_GRACE_MS + 50);
+  }
+  return now < visioRingWaitUntil.get(row.id);
+}
 function visioRingShow(row) {
   if (visioLive || visioRinging?.id === row.id || visio.ended.has(row.id)) return;
+  if (visioRingDeferred(row)) return;
   visioRingHide();
   const key = visioKeyOf(row);
   const el = visioLayer('visio-ring');
@@ -189,16 +205,102 @@ async function visioRingAnswer(row, accept) {
   if (visioRinging?.id === row.id) { clearInterval(visioRinging.tone); clearTimeout(visioRinging.buzz2); }
   if (!accept) {
     visioMarkEnded(row.id);
+    visioNativeEnded(row.id, 'declinedElsewhere');
     visioRingHide();
     visioRingSend(sb, row.with, { t: 'declined', call: row.id });
     visioDeclineSoon(row.id);
     return;
   }
-  const r = await visioAnswer(row.id, true);
+  // L'écran d'iOS sonne aussi (arrivé après celui de l'app) : il passe en cours, et son « Répondre » n'est pas rejoué
+  visioAnswering.add(row.id);
+  if (voipNativeKnows(row.id)?.state === 'ringing') { voipNativeSet(row.id, 'answered'); Native.visioCall.answer(row.id); }
+  const r = await visioAnswer(row.id, true).finally(() => visioAnswering.delete(row.id));
   visioRingHide();
-  if (!r.ok) { visioMarkEnded(row.id); showToast(r.kind === 'not_found' ? 'L\'appel est terminé.' : visioErrorText(r.kind), { error: true }); return; }
+  if (!r.ok) { visioMarkEnded(row.id); visioNativeEnded(row.id, 'failed'); showToast(r.kind === 'not_found' ? 'L\'appel est terminé.' : visioErrorText(r.kind), { error: true }); return; }
   visioRingSend(sb, row.with, { t: 'answered', call: row.id });
   visioOpen(r.call || row, { instant: false });
+}
+
+// ── Écran d'appel d'iOS (CallKit, push VoIP) ────────────────
+
+const visioAnswering = new Set();   // décrochés en cours (app ou écran d'iOS) : un seul visio_answer par appel
+let visioNativeQueue = [];          // gestes reçus avant le compte (app lancée par le décroché) : rejoués ensuite
+
+// Appel fini ici ou ailleurs : l'écran d'iOS se ferme (sans rien renvoyer au serveur)
+function visioNativeEnded(id, reason) {
+  if (!voipNativeKnows(id)) return;
+  voipNativeForget(id);
+  Native.visioCall.ended(id, reason);
+  visioHoldSounds();
+}
+
+// Répondre sur l'écran d'iOS : l'app s'ouvre (iOS l'amène au premier plan pour un appel vidéo) et rejoint l'appel. Le
+// serveur a peut-être déjà reçu le décroché de l'iPhone lui-même (visio_voip_respond, vue web pas encore prête) :
+// visio_answer répond alors not_found, et visio_join rejoint l'appel en cours.
+async function visioNativeAnswer(id) {
+  if (visioLive?.id === id || visioAnswering.has(id)) return;
+  visioAnswering.add(id);
+  let r;
+  try {
+    if (visioRinging?.id === id) visioRingHide();
+    r = await visioAnswer(id, true);
+    if (!r.ok && r.kind === 'not_found') r = await visioJoin(id);
+  } finally { visioAnswering.delete(id); }
+  if (!r.ok || !r.call) {
+    visioMarkEnded(id);
+    visioNativeEnded(id, 'failed');
+    showToast(r.ok || r.kind === 'not_found' ? 'L\'appel est terminé.' : visioErrorText(r.kind), { error: true });
+    return;
+  }
+  visioRingSend(sb, r.call.with, { t: 'answered', call: id });
+  visioOpen(r.call, { instant: false });
+}
+
+function visioNativeEvent(raw) {
+  const e = voipCleanEvent(raw);
+  if (!e) return;
+  if (!account.user || !sb) { visioNativeQueue = [...visioNativeQueue.slice(-9), e]; return; }
+  if (e.type === 'reset') { voip.native.clear(); visioHoldSounds(); return; }
+  if (e.type === 'audio') return;   // session audio de l'appel prise ou rendue par iOS : rien à faire (bips retenus)
+  const id = e.call;
+  if (e.type === 'incoming') {
+    voipNativeSet(id, 'ringing');
+    if (visio.ended.has(id)) { visioNativeEnded(id, 'remote'); return; }   // fini ici avant que le push n'arrive
+    if (visioRinging?.id === id) visioRingHide();   // l'écran d'iOS sonne : celui de l'app se tait
+    visioHoldSounds();
+    visioRefresh();
+    return;
+  }
+  if (e.type === 'answer') { voipNativeSet(id, 'answered'); visioHoldSounds(); visioNativeAnswer(id); return; }
+  if (e.type === 'mute') { if (visioLive?.id === id && !visioLive.closing) visioLive.call.setMic(!e.muted); return; }
+  // end : Refuser (declined), Raccrocher (hangup), sonnerie finie (unanswered), appel fermé par iOS
+  voipNativeForget(id);
+  visioHoldSounds();
+  if (visioLive?.id === id) { if (e.reason === 'hangup' || e.reason === 'declined') visioHangupFlow(visioLive); return; }
+  if (e.reason === 'declined') {
+    // L'iPhone a déjà refusé au serveur (visio_voip_respond) ; ceci double le refus si la vue web tournait
+    visioMarkEnded(id);
+    if (visioRinging?.id === id) visioRingHide();
+    const row = visio.calls.find(c => c.id === id);
+    if (row) visioRingSend(sb, row.with, { t: 'declined', call: id });
+    visioDeclineSoon(id);
+  } else if (e.reason === 'hangup') {
+    visioMarkEnded(id);
+    visioHangupSoon(id);
+  }
+}
+function visioNativeFlush() {
+  if (!account.user || !sb || !visioNativeQueue.length) return;
+  const q = visioNativeQueue;
+  visioNativeQueue = [];
+  q.forEach(visioNativeEvent);
+}
+Native.visioCall?.onEvent?.(visioNativeEvent);
+
+// Jeton VoIP voulu ici : mêmes règles que l'écoute de « ça sonne » (compte lié, serveur à jour, pas de contrôle parental)
+function visioVoipWanted() {
+  const role = typeof coachRole === 'function' ? coachRole() : {};
+  return !!(Native.visioCall?.available && account.user && visio.available === true && !chatHiddenByAge() && (role.isCoach || role.hasCoach));
 }
 
 // Message sur mon canal « ça sonne » : rien n'est cru, la liste est relue
@@ -211,6 +313,7 @@ function visioRingRefresh() {
 }
 function visioOnRing(msg) {
   if (msg.t === 'declined' && visioLive?.id === msg.call) { visioLive.call.end('declined'); return; }
+  if (msg.t === 'cancel') visioNativeEnded(msg.call, 'remote');
   if (msg.t === 'answered' && visioLive?.id === msg.call) { visioLiveAnswered(); }
   // cancel : l'autre a raccroché (pendant que ça sonnait ou pendant l'appel) ; l'appel ne sonnera plus jamais ici
   if (msg.t === 'cancel') {
@@ -233,6 +336,8 @@ function visioCheckIncoming() {
   const row = visioAvailable() ? visioIncoming(visio.calls) : null;
   if (row) visioRingShow(row);
   else if (visioRinging && !visio.calls.some(c => c.id === visioRinging.id && c.state === 'ringing')) visioRingHide();
+  // Écran d'iOS qui sonne encore pour un appel annulé, refusé ou décroché ailleurs (push « fin » perdu) : fermé à la relecture
+  for (const id of voipStaleRinging(visio.calls, visio.loadedFrom)) visioNativeEnded(id, 'remote');
 }
 
 // Écoute ouverte tant que l'app est au premier plan, avec un compte qui a un coach ou des élèves
@@ -266,6 +371,9 @@ onAccountChange(() => {
   visioRingHide();
   visioSoundStop();
   visioSyncRing();
+  for (const id of [...voip.native.keys()]) visioNativeEnded(id, 'failed');
+  voipSync(visioVoipWanted());
+  visioNativeFlush();
 });
 // État du coach relu (premier plan, onglet) : la visio suit, la cellule et l'écoute aussi
 onCoachChange(() => {
@@ -277,6 +385,7 @@ onCoachChange(() => {
   const gone = live && !live.closing && live.kind === 'instant' ? visioGoneFromList(live.id, live.openedAt) : null;
   if (gone) live.call.end(gone);
   visioSyncRing();
+  voipSync(visioVoipWanted());
   // Première lecture seulement (jamais en boucle : une erreur attend le prochain premier plan)
   if (account.user && visio.available === null && !visio.loading && !visio.loadedAt && !visio.error && (coachRole().isCoach || coachRole().hasCoach)) visioRefresh();
 });
