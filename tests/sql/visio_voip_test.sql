@@ -450,11 +450,16 @@ do $$ begin
   if (public.srv_admin_alert_claim('VoipTopicRefused') ->> 'claimed') is null then raise 'jeton du jour de VoipTopicRefused'; end if;
 end $$;
 reset role;
-do $$ begin
-  if to_regclass('public.error_reports') is not null
-     and not exists (select 1 from public.error_reports where name = 'VoipTopicRefused' and build = 'serveur') then raise 'alerte VoipTopicRefused non écrite'; end if;
-  if pg_get_triggerdef((select oid from pg_trigger where tgname = 'error_reports_admin_alert')) not like '%VoipTopicRefused%' then
-    raise 'VoipTopicRefused ne part pas par e-mail'; end if;
+-- Sans error_reports (retour arrière de 20261129010000 seul, rollback_nuit_check.sh) : l'alerte se perd sans erreur
+do $$
+declare ok boolean;
+begin
+  if to_regclass('public.error_reports') is not null then
+    execute 'select exists (select 1 from public.error_reports where name = ''VoipTopicRefused'' and build = ''serveur'')' into ok;
+    if not ok then raise 'alerte VoipTopicRefused non écrite'; end if;
+    if pg_get_triggerdef((select oid from pg_trigger where tgname = 'error_reports_admin_alert')) not like '%VoipTopicRefused%' then
+      raise 'VoipTopicRefused ne part pas par e-mail'; end if;
+  end if;
   if has_function_privilege('authenticated', 'public.srv_voip_alert(integer)', 'execute') then raise 'srv_voip_alert ouverte à l''API'; end if;
 end $$;
 delete from private.admin_alert_sent where name = 'VoipTopicRefused';
