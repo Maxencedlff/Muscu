@@ -72,3 +72,8 @@ verify_jwt = false
 # Appelée par le déclencheur error_reports_admin_alert (pg_net, docs/ALERTE_MAIL.md), jamais par l'app : pas de jeton
 # de session, un secret partagé ADMIN_ALERT_SECRET vérifié dans le code (en-tête x-alerte-secret)
 verify_jwt = false
+
+[functions.review-signin]
+# Comptes de démo de l'examen d'Apple (docs/REVUE_APPLE.md, section 3) : appel SANS session (l'examinateur n'est pas
+# encore connecté) ; corps validé, code vérifié par la base (limite, révocation, journal) ; secret REVIEW_CODE_PEPPER
+verify_jwt = false

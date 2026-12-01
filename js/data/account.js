@@ -353,8 +353,23 @@ async function accountSendEmailCode(email, { create = true } = {}) {
 function accountVerifyEmailCode(email, code, sentAt, askMerge) {
   return finishSignIn(async () => {
     const res = await sb.auth.verifyOtp({ email, token: code, type: 'email' });
-    return res.error ? { kind: otpErrorKind(res.error, sentAt) } : res;
+    if (!res.error) return res;
+    const kind = otpErrorKind(res.error, sentAt);
+    return (await reviewSignIn(email, code, kind)) || { kind };
   }, askMerge, 'email');
+}
+
+// Compte de démo de l'examen d'Apple (docs/REVUE_APPLE.md, section 3) : code fixe, valable pour cette seule adresse,
+// vérifié par la fonction review-signin (limite, révocation, journal, interrupteur du serveur). Seulement pour une adresse
+// @mdlf.app dont le code vient d'être refusé : l'adresse d'un vrai utilisateur n'est jamais envoyée. null sinon.
+async function reviewSignIn(email, code, kind) {
+  if ((kind !== 'invalid' && kind !== 'expired') || !/@mdlf\.app$/i.test(email || '')) return null;
+  try {
+    const { data, error } = await sb.functions.invoke('review-signin', { body: { email, code } });
+    if (error || typeof data?.token_hash !== 'string') return null;
+    const res = await sb.auth.verifyOtp({ token_hash: data.token_hash, type: 'magiclink' });
+    return res.error ? null : res;
+  } catch { return null; }
 }
 
 // Utilisateur relu sur le serveur (identités à jour après un ajout ou un retrait)

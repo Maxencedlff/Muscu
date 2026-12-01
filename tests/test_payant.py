@@ -701,45 +701,83 @@ def t_verrou_eteint(bench, eng, dev, theme):
         page.evaluate('__st.deviceShift = 400 * 86400000')
         refresh_access(page)
         R.check(page.evaluate('canWrite()') is True, f'{t} verrou éteint, horloge avancée : rien ne bloque')
-        # Réglages : l'état est dit en clair, sans rien promettre
+        # App iOS, verrou éteint (1.0 sans abonnement, 01/12/2026) : ni Réglages › Abonnement, ni « Formules », rien
+        # qui parle d'achat ; une ligne neutre seulement (t_ios_sans_achat : coach, guide, retour quand le verrou s'allume)
         page.evaluate("routeTo('settings')")
-        page.wait_for_selector('[data-action="access-open-settings"]')
-        R.check(page.inner_text('[data-action="access-open-settings"] .cell__value').strip() == 'Accès complet',
-                f'{t} verrou éteint : Réglages le disent (« Accès complet », jamais « Gratuit » : pas de version gratuite)')
-        # Sur 320 pt : le titre « Abonnement » garde sa largeur, 8 px au moins avant la valeur (panel reglages-v2)
-        vp = page.viewport_size
-        page.set_viewport_size({'width': 320, 'height': vp['height']})
-        settle(page)
-        gap = page.evaluate("""() => { const c = document.querySelector('[data-action="access-open-settings"]');
-            const t = c.querySelector('.cell__title'), v = c.querySelector('.cell__value');
-            const r = document.createRange(); r.selectNodeContents(t);
-            return { gap: v.getBoundingClientRect().left - r.getBoundingClientRect().right, cut: t.scrollWidth > t.clientWidth + 1 }; }""")
-        page.set_viewport_size(vp)
-        R.check(gap['gap'] >= 8 and not gap['cut'], f'{t} Réglages › Abonnement sur 320 pt : titre entier, 8 px avant la valeur {gap}')
-        # Texte agrandi, connecté : l'avatar reste, réduit à 44 px (masqué seulement pour « Se connecter »)
-        av = page.evaluate("""() => { const h = document.documentElement; h.classList.add('type-xl');
-            const a = document.querySelector('.settings-view .account-cell .avatar'); const r = a && a.getBoundingClientRect();
-            h.classList.remove('type-xl'); return r ? [Math.round(r.width), Math.round(r.height)] : null; }""")
-        R.check(av == [44, 44], f'{t} Réglages texte agrandi, connecté : avatar de 44 px gardé ({av})')
-        page.click('[data-action="access-open-settings"]')
-        page.wait_for_selector('.pay-settings-view')
-        stxt = page.inner_text('.pay-settings-view')
-        R.check('Accès complet' in stxt and 'sans abonnement' in stxt and 'deviendra ensuite payante' in stxt and 'Gratuit' not in stxt,
-                f'{t} Abonnement : verrou éteint expliqué, sans promettre une version gratuite ({stxt[:300]!r})')
-        # B-1 : verrou éteint, AUCUNE formule proposée (l'essai d'Apple serait grillé pour rien) ;
-        # restaurer, gérer chez Apple et les codes restent
-        R.check(page.locator('[data-action="pay-open"]').count() == 0, f'{t} verrou éteint : pas de « Voir les formules »')
-        R.check(page.locator('[data-action="pay-restore"]').count() == 1 and page.locator('[data-action="pay-manage"]').count() == 1,
-                f'{t} verrou éteint : restaurer et gérer chez Apple restent')
-        page.evaluate("navigate(makeRoute('paywall', 'offer'))")
-        settle(page)
-        ptxt = page.inner_text('.pay-view')
-        R.check(page.locator('.pay-plan').count() == 0 and 'Tout est ouvert' in ptxt and '€' not in ptxt
-                and len(store_calls(page, 'purchase')) == 0, f'{t} verrou éteint : écran d\'abonnement sans formule ni prix ({ptxt[:140]!r})')
-        R.check(page.locator('[data-action="pay-restore"]').count() == 1, f'{t} verrou éteint : restaurer encore possible')
-        shot(page, LOT, f'12b-verrou-eteint-sans-formule-{t}')
-        layout(page, t, 'Abonnement verrou éteint')
+        page.wait_for_selector('.pay-launch-cell')
+        R.check(page.locator('[data-action="access-open-settings"]').count() == 0
+                and page.inner_text('.pay-launch-cell').strip() == 'Accès complet pendant le lancement',
+                f'{t} verrou éteint : Réglages sans ligne Abonnement, ligne neutre « Accès complet pendant le lancement »')
+        R.check(not page.locator('.pay-launch-cell button, .pay-launch-cell a').count(), f'{t} ligne neutre : aucun lien')
+        layout(page, t, 'Réglages verrou éteint')
+        for route in ("makeRoute('paywall', 'offer')", "'subscription'"):
+            page.evaluate(f"navigate({route})")
+            settle(page)
+            txt = page.inner_text('#app')
+            R.check(page.locator('[data-action="pay-restore"], [data-action="pay-apple-code"], [data-action="pay-manage"], .pay-plan').count() == 0
+                    and 'deviendra' not in txt and '€' not in txt and len(store_calls(page, 'purchase')) == 0,
+                    f'{t} verrou éteint, lien direct {route} : rien à acheter ni à restaurer ({txt[:120]!r})')
         shot(page, LOT, f'12-verrou-eteint-{t}')
+        R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
+
+
+PURCHASE_SEL = ('[data-action="access-open-settings"], [data-action="pay-open"], [data-action="pay-restore"], '
+                '[data-action="pay-apple-code"], [data-action="pay-manage"], .pay-plan')
+PURCHASE_WORDS = ('Restaurer mes achats', "code d'offre", 'deviendra ensuite payante', 'Abonnement coach', 'Voir les formules')
+
+
+def purchase_traces(page):
+    """Ce qui, à l'écran, mène à un achat ou en parle."""
+    txt = page.inner_text('#app')
+    return [w for w in PURCHASE_WORDS if w in txt] + ([f'{page.locator(PURCHASE_SEL).count()} lien(s)'] if page.locator(PURCHASE_SEL).count() else [])
+
+
+def t_ios_sans_achat(bench, eng, dev, theme):
+    """App iOS, coach validé : verrou éteint, rien d'achat dans Réglages, Réglages › Coach ni le guide ; verrou allumé
+    (paywall_on vrai), tout revient tel quel."""
+    t = tag(dev, theme)
+    with bench.page(eng, dev, theme) as page:
+        open_app(page, theme, ppl_v2_today_json(), store={'paywallOn': False})
+        signin(page, username='max')
+        make_me_coach(page)
+        screens = {'Réglages': "routeTo('settings')", 'Réglages › Coach': "navigate('coach')", 'Guide': "navigate('guide')"}
+        for name, go in screens.items():
+            page.evaluate(go)
+            settle(page)
+            R.check(purchase_traces(page) == [], f'{t} verrou éteint, {name} : rien d\'achat {purchase_traces(page)}')
+            shot(page, LOT, f'13-sans-achat-{name.replace(" › ", "-")}-{t}')
+        page.evaluate("navigate('guide')")
+        settle(page)
+        R.check('Essai et formules' not in page.inner_text('#app') and 'Gérer son abonnement' not in page.inner_text('#app'),
+                f'{t} verrou éteint : guide sans la section Abonnement')
+        page.fill('#guideSearch', 'abonnement')
+        settle(page)
+        R.check('Gérer son abonnement' not in page.inner_text('#guideList'), f'{t} verrou éteint : recherche du guide sans sujet d\'abonnement')
+        page.evaluate("navigate(makeRoute('guide-topic', 'abonnement-gerer'))")
+        settle(page)
+        R.check('Sujet introuvable' in page.inner_text('#app'), f'{t} verrou éteint : sujet d\'abonnement introuvable par lien direct')
+        R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
+
+        # Le serveur allume le verrou : tout revient
+        page.evaluate('__st.paywallOn = true')
+        refresh_access(page)
+        R.check(page.evaluate('paywallOn()') is True, f'{t} verrou allumé lu')
+        page.evaluate("routeTo('settings')")
+        settle(page)
+        R.check(page.locator('[data-action="access-open-settings"]').count() == 1 and page.locator('.pay-launch-cell').count() == 0,
+                f'{t} verrou allumé : Réglages › Abonnement revient')
+        page.evaluate("navigate('coach')")
+        settle(page)
+        R.check('Abonnement coach' in page.inner_text('#app') and page.locator('[data-action="pay-open"]').count() >= 1,
+                f'{t} verrou allumé : « Abonnement coach » revient')
+        page.evaluate("navigate('subscription')")
+        page.wait_for_selector('[data-action="pay-restore"]')
+        R.check(page.locator('[data-action="pay-manage"]').count() == 1, f'{t} verrou allumé : restaurer et gérer chez Apple reviennent')
+        page.evaluate("navigate('guide')")
+        settle(page)
+        R.check('Gérer son abonnement' in page.inner_text('#app'), f'{t} verrou allumé : section Abonnement du guide revenue')
+        txt = paywall(page)
+        R.check(page.locator('.pay-plan').count() >= 1 and '€' in txt, f'{t} verrou allumé : « Formules » avec les prix de StoreKit')
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
 
@@ -1282,5 +1320,5 @@ def t_vie(bench, eng, dev, theme):
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
 
-run_main(R, [t_vie, t_tarifs, t_essai, t_lecture_seule, t_achat, t_achats_bloques, t_rattrapage, t_verrou_serveur,
+run_main(R, [t_vie, t_tarifs, t_essai, t_lecture_seule, t_achat, t_achats_bloques, t_rattrapage, t_verrou_serveur, t_ios_sans_achat,
              t_verrou_eteint, t_compte_obligatoire, t_horloge, t_grace, t_hors_ligne])

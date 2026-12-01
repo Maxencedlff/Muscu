@@ -25,6 +25,9 @@ function guideIconHtml(t) {
   return `<span class="guide-ic guide-ic--${t.color}" aria-hidden="true">${icon(t.icon, 18)}</span>`;
 }
 
+// App iOS, verrou éteint : la section Abonnement du guide n'existe pas (payUiHidden, js/features/paywall-ui.js)
+function guideShown(t) { return !!t && !(t.section === 'abonnement' && payUiHidden()); }
+
 function guideRowHtml(t) {
   return `
     <button class="cell cell--nav guide-row" data-action="open-guide-topic" data-id="${esc(t.id)}">
@@ -39,14 +42,14 @@ function guideRowHtml(t) {
 
 function guideListHtml() {
   if (guideQuery.trim()) {
-    const found = guideSearch(guideQuery);
+    const found = guideSearch(guideQuery).filter(guideShown);
     return found.length
       ? `<h2 class="group-title">${plural(found.length, 'sujet', 'sujets')}</h2><div class="group">${found.map(guideRowHtml).join('')}</div>`
       : '<div class="empty-note">Aucun sujet ne correspond.</div>';
   }
-  return GUIDE_SECTIONS.map(s => `
+  return GUIDE_SECTIONS.map(s => ({ s, topics: s.topics.filter(guideShown) })).filter(x => x.topics.length).map(({ s, topics }) => `
         <h2 class="group-title">${esc(s.title)}</h2>
-        <div class="group">${s.topics.map(guideRowHtml).join('')}</div>`).join('');
+        <div class="group">${topics.map(guideRowHtml).join('')}</div>`).join('');
 }
 
 function renderGuide() {
@@ -65,12 +68,12 @@ function renderGuide() {
 
 function renderGuideTopic(id) {
   const t = guideTopic(id);
-  if (!t) {
+  if (!guideShown(t)) {
     return `<div class="view guide-topic view--grouped">${navBar({ title: 'Guide' })}
       <div class="scr"><div class="empty-note">Sujet introuvable.</div></div></div>`;
   }
   const tag = t.ordered ? 'ol' : 'ul';
-  const related = (t.related || []).map(guideTopic).filter(Boolean);
+  const related = (t.related || []).map(guideTopic).filter(guideShown);
   return `
     <div class="view guide-topic view--grouped">
       ${navBar({ title: esc(t.title), large: true })}
@@ -101,7 +104,7 @@ document.addEventListener('input', e => {
 registerActions({
   'go-guide': () => { guideQuery = ''; navigate('guide'); },
   'open-guide-topic': (e, el) => {
-    if (!guideTopic(el.dataset.id)) return;
+    if (!guideShown(guideTopic(el.dataset.id))) return;
     document.activeElement?.blur?.();   // clavier de la recherche refermé
     // Depuis un sujet (« Voir aussi ») : le nouveau sujet prend sa place
     navigate(makeRoute('guide-topic', el.dataset.id), { replace: currentView() === 'guide-topic' });

@@ -73,6 +73,9 @@ export default function ({ test, assert, sameJSON, ROOT }) {
     // doit jamais être rattaché à un compte) : elle ne lit aucun jeton, et ne touche la base qu'après la
     // validation du corps (liste blanche) et la limite de fréquence par appareil.
     const ANONYMOUS = ['error-report'];
+    // Comptes de démo de l'examen d'Apple (review-signin, docs/REVUE_APPLE.md section 3) : l'examinateur n'a pas encore
+    // de session ; aucun jeton lu, corps validé et secret présent avant toute requête à la base
+    const REVIEW = ['review-signin'];
     // Cœur séparé (plan-import-ai, docs/IMPORT_IA.md) : le handler est construit par core.ts (makeHandler), testé sans
     // réseau avec de faux appelants ; index.ts lui donne le VRAI caller de _shared/http.ts. Les deux moitiés sont
     // vérifiées : la garde 401 en premier dans core.ts, et le branchement du vrai caller dans index.ts.
@@ -93,6 +96,14 @@ export default function ({ test, assert, sameJSON, ROOT }) {
         const at = h.search(inj.guard);
         assert.ok(h.length > 20 && at > 0, `${f} : pas de refus 401 par caller() dans core.ts`);
         assert.ok(!WORK.test(h.slice(0, at)) && !/req\.text\(|validateInput\(/.test(h.slice(0, at)), `${f} : du travail avant la garde`);
+        continue;
+      }
+      if (REVIEW.includes(f)) {
+        const src = read(`supabase/functions/${f}/index.ts`);
+        const handler = src.slice(src.indexOf('export async function handler(req: Request): Promise<Response> {'));
+        assert.ok(!/caller\(|[Aa]uthorization|getUser/.test(handler), `${f} : lit un jeton`);
+        const db = handler.indexOf('adminClient()');
+        assert.ok(db > 0 && handler.indexOf('reviewInput(') < db && handler.indexOf('pepperOk(') < db && handler.indexOf('reviewInput(') > 0, `${f} : base touchée avant la validation`);
         continue;
       }
       if (ANONYMOUS.includes(f)) {

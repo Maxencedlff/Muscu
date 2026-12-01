@@ -81,7 +81,7 @@ function renderCoachProGroup() {
         </div>
         <div class="group-foot">Tes élèves le saisissent dans Social › Rejoindre ${coachWord('un')}.${paywallOn() ? ' Ils n\'ont rien à payer : ton abonnement coach couvre leur accès, dans la limite d\'élèves de ton palier.' : ''}</div>
         ${coachFormGroupHtml()}
-        ${coachCardGroupHtml()}
+        ${coachCardGroupHtml()}${payUiHidden() ? '' : `
         <div class="group-title">Abonnement coach</div>
         <div class="group">
           <button class="cell cell--nav" data-action="pay-open" data-reason="offer" data-tab="coach">
@@ -89,7 +89,7 @@ function renderCoachProGroup() {
             <span class="cell__value">${esc(tierValue)}</span>
             ${icon('chevron.right', 16)}
           </button>
-        </div>`;
+        </div>`}`;
 }
 
 // ── Accord du mot « coach » (docs/COACH_FORME.md) ───────────

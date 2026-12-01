@@ -246,8 +246,16 @@ FAKE_ACCOUNT = r"""
       sb.codes.push({ email, at: now() });
       return { data: { user: null, session: null }, error: null };
     },
-    verifyOtp: async ({ email, token, type }) => {
+    verifyOtp: async ({ email, token, type, token_hash }) => {
       log('verify', email, token, type);
+      // Lien magique d'un compte de démo (review-signin, docs/REVUE_APPLE.md section 3) : jeton à usage unique
+      if (token_hash) {
+        const r = sb.review;
+        if (!r || r.tokenHash !== token_hash || type !== 'magiclink') return { data: { user: null, session: null }, error: err('otp_expired', 'Token has expired or is invalid', 403) };
+        r.tokenHash = null;
+        const user = Object.values(sb.users).find(u => u.email === r.email) || newUser({ email: r.email, email_confirmed_at: new Date().toISOString(), identities: [identity('email', { email: r.email, sub: r.email })] });
+        return startSession(user, 'otp');
+      }
       if (token !== sb.code || sb.fail.expired) return { data: { user: null, session: null }, error: err('otp_expired', 'Token has expired or is invalid', 403) };
       if (type === 'email_change') {
         // Une confirmation par adresse : l'ancienne (s'il y en a une) et la nouvelle. L'adresse ne
@@ -1514,6 +1522,13 @@ FAKE_ACCOUNT = r"""
           const fail = (status, b) => ({ data: null, error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', context: { status, json: async () => b } } });
           // Fonctions posées par un script chargé après celui-ci (visio-turn : tests/fake_visio.py)
           if (sb.extraInvoke?.[fn]) return sb.extraInvoke[fn](body || {}, fail);
+          // review-signin : compte de démo posé par le test (sb.review = { email, code }), code FACTICE
+          if (fn === 'review-signin') {
+            const r = sb.review;
+            if (!r || body?.email !== r.email || body?.code !== r.code) return fail(401, { error: 'invalid' });
+            r.tokenHash = 'faux-jeton-' + Math.random().toString(36).slice(2);
+            return { data: { token_hash: r.tokenHash }, error: null };
+          }
           // plan-import-ai (import aidé par l'IA, docs/IMPORT_IA.md) : fausse fonction posée par le test (window.__fakePlanAi),
           // jamais d'appel à Anthropic ; sans elle : 404 (fonction pas déployée)
           if (fn === 'plan-import-ai') {

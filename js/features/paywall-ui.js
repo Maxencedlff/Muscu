@@ -68,6 +68,17 @@ function accessStatusText() {
 const ACCESS_OFF_VALUE = 'Accès complet';
 const ACCESS_OFF_NOTE = 'Pendant le lancement, toutes les fonctions sont ouvertes sans abonnement. L\'app deviendra ensuite payante, avec un essai gratuit.';
 
+// App iOS, verrou éteint (1.0 publiée sans abonnement, décision du 01/12/2026) : rien qui parle d'achat. Ni Réglages ›
+// Abonnement, ni « Formules », ni « Abonnement coach », ni le guide de l'abonnement ; seulement la ligne neutre
+// ACCESS_LAUNCH_LINE (app iOS seulement : byPlatform, jamais sur Android ni dans le navigateur). Le jour où paywall_on passe à vrai, tout revient tel quel (l'écran suit paywallOn()).
+const ACCESS_LAUNCH_LINE = 'Accès complet pendant le lancement';
+function payUiHidden() { return Native.isNative && byPlatform({ ios: true, android: false }) && !paywallOn(); }
+function payHiddenViewHtml(title, cls) {
+  return `<div class="view view--grouped ${cls}">${navBar({ title, large: false })}<div class="scr">
+        <div class="group"><div class="cell pay-launch-cell"><span class="cell__body"><span class="cell__title">${ACCESS_LAUNCH_LINE}</span></span></div></div>
+      </div></div>`;
+}
+
 // Valeur courte affichée dans la cellule des Réglages (deux mots au plus : sur 320 pt, « Tout est ouvert » collait au titre)
 function accessShortValue() {
   if (!paywallOn()) return ACCESS_OFF_VALUE;
@@ -417,6 +428,7 @@ function payCoachLinkHtml() {
 // reason : 'end' (écriture refusée) ou 'offer' (depuis les Réglages ou un bandeau) ; tab : 'pro' ou
 // 'coach' ; pre : formule à mettre en avant (montée de palier)
 function renderPaywall(reason = 'offer', tab = 'pro', pre = null) {
+  if (payUiHidden()) return payHiddenViewHtml('Formules', 'pay-view');
   // « Formules » : l'écran s'ouvre depuis Réglages › Abonnement, dont le nom est déjà sur le bouton retour (2e tour des juges du 27/11)
   const head = navBar({ title: 'Formules', large: false });
   const end = reason === 'end';
@@ -483,6 +495,15 @@ SCREENS.set('paywall', {
 
 function renderAccessSettingsGroup() {
   if (!accountAvailable() || !account.user) return '';
+  if (payUiHidden()) {
+    return `
+        <div class="group">
+          <div class="cell pay-launch-cell">
+            ${cellIco('checkmark.seal', 'blue')}
+            <span class="cell__body"><span class="cell__title">${ACCESS_LAUNCH_LINE}</span></span>
+          </div>
+        </div>`;
+  }
   return `
         <div class="group">
           <button class="cell cell--nav" data-action="access-open-settings">
@@ -495,6 +516,7 @@ function renderAccessSettingsGroup() {
 }
 
 function renderSubscription() {
+  if (payUiHidden()) return payHiddenViewHtml('Abonnement', 'pay-settings-view');
   const head = navBar({ title: 'Abonnement', large: false });
   if (!account.user) {
     return `<div class="view view--grouped pay-settings-view">${head}<div class="scr">
