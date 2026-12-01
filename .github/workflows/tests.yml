@@ -106,6 +106,10 @@ jobs:
         run: bash tests/sql/alerte_mail_rollback_test.sh
       - name: Retour arrière de l'alerte des erreurs en hausse (préparée, pas appliquée)
         run: bash tests/sql/erreurs_en_hausse_rollback_test.sh
+      - name: Retour arrière des testeurs du verrou payant (préparé, pas appliqué)
+        run: bash tests/sql/testeurs_verrou_rollback_test.sh
+      - name: Retour arrière des durées de conservation RGPD (préparé, pas appliqué)
+        run: bash tests/sql/rgpd_durees_rollback_test.sh
       - name: Contenu web de l'app iOS
         run: npm ci && npm run web:build
       - name: Lint (ESLint, erreurs réelles)

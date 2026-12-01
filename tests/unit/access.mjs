@@ -88,6 +88,32 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     sameJSON(decide({ status: 'none', paywall_on: false, can_write: false, server_now: NOW }).slice(0, 3), [true, false, 'none']);
   });
 
+  // Testeurs du verrou (supabase/migrations/20261202020000_testeurs_verrou.sql) : le serveur allume paywall_on dans
+  // my_access() pour quelques comptes, le réglage public app_config.paywall_on restant éteint. Horloge fixée :
+  // server_now est une date écrite, jamais l'heure de la machine.
+  test('accès : testeur du verrou, l\'app suit paywall_on du compte même verrou public éteint', () => {
+    const FIXED = Date.parse('2026-12-01T10:00:00Z');
+    const withAnonOff = (state, user) => run(`(() => {
+      const u = account.user, saved = { ...access };
+      try {
+        account.user = ${user ? `{ id: ${JSON.stringify(user)} }` : 'null'};
+        accessReset(account.user?.id || null);
+        access.anon = false;            // réglage public lu à faux (verrou global éteint)
+        access.state = ${state === null ? 'null' : `cleanAccess(${JSON.stringify(state)})`};
+        return [canWrite(), paywallOn(), accessStatus()];
+      } finally { account.user = u; Object.assign(access, saved); localStorage.removeItem(ACCESS_CACHE_KEY); }
+    })()`);
+    const tester = { status: 'none', paywall_on: true, can_write: false, gift: false, coach_team: false, until: null, server_now: FIXED };
+    sameJSON(withAnonOff(tester, 'testeur'), [false, true, 'none'], 'testeur sans achat : écran des formules, écriture refusée');
+    sameJSON(withAnonOff({ ...tester, status: 'active', can_write: true, until: FIXED + 30 * DAY, intro_offer: true, intro_until: FIXED + 30 * DAY }, 'testeur'),
+      [true, true, 'active'], 'testeur abonné en Sandbox : il écrit, le verrou reste affiché');
+    sameJSON(withAnonOff({ ...tester, paywall_on: false, can_write: true }, 'autre'), [true, false, 'none'], 'autre compte : rien ne change');
+    sameJSON(withAnonOff(null, null), [true, false, 'unknown'], 'sans compte : le réglage public décide (éteint)');
+    // Le réglage public ne sert que sans compte : jamais relu pour un compte connecté
+    assert.ok(/if \(!sb \|\| account\.user \|\| !accountAvailable\(\) \|\| access\.anonLoading\) return access\.anon;/.test(fs.readFileSync(path.join(ROOT, 'js/data/access.js'), 'utf8')),
+      'accessAnonRefresh : rien pour un compte connecté');
+  });
+
   test('accès : modèle B, sans abonnement pas d\'essai maison ; essai d\'Apple, abonné, cadeau, coach', () => {
     // Compte tout neuf, verrou allumé : aucun droit (l'essai est celui d'Apple, avec un moyen de paiement)
     sameJSON(decide(none()), [false, true, 'none', null, null, false]);

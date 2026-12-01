@@ -35,7 +35,7 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     assert.ok(!/quelques jours la ligne d'une photo|for a few days \(its day/.test(page), 'plus de « quelques jours » pour les sauvegardes');
     assert.ok(page.includes('id="sauvegardes"') && page.includes('id="backups"'), 'ancres FR et EN');
     // Date de mise à jour, FR et EN, identiques
-    assert.ok(fr.includes('mise à jour le 30 novembre 2026') && en.includes('updated November 30, 2026'), 'date du 30/11/2026 (aide de l\'IA sur plusieurs photos à l\'import d\'un programme)');
+    assert.ok(fr.includes('mise à jour le 1er décembre 2026') && en.includes('updated December 1, 2026'), 'date du 01/12/2026 (relecture RGPD : durées, bases légales, journaux techniques)');
     // Import d'un programme : les corrections retenues sont copiées sur le compte, et dites (audit M3)
     assert.ok(fr.includes('les corrections retenues à l\'import d\'un programme (mots lus et nom de l\'exercice') && en.includes('the corrections kept when importing a program (the words read and the exercise name'), 'corrections retenues, FR et EN');
     // Site du coach : session gardée dans le navigateur, « Rester connecté » cochée par défaut (26/11/2026), 90 jours,
@@ -49,6 +49,54 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     assert.ok(page.includes('id="bilans"') && page.includes('id="bilans-en"'), 'section Bilans, FR et EN');
     assert.ok(/9[^<]{0,12}2[^<]{0,6}a/.test(fr) && /18 ans/.test(fr) && /24 mois/.test(fr) && /24 months/.test(en), 'bilans : art. 9, 18 ans, 24 mois');
     assert.ok(fr.includes('id="accord-coach"') && fr.includes('Ma coach') && en.includes('Coach wording'), 'accord du mot coach dit (FR et EN)');
+  });
+
+  // Relecture RGPD du 01/12/2026 (écarts 9.1 à 9.11) : chaque durée annoncée est celle du code
+  test('confidentialité : durées annoncées = durées du serveur (demande coach, badge, visio, purges horaires), FR et EN', () => {
+    const page = read('privacy.html'), cut = page.indexOf('<hr>'), fr = page.slice(0, cut), en = page.slice(cut);
+    const mig = read('supabase/migrations/20261202030000_rgpd_durees.sql');
+    const purge = mig.slice(mig.indexOf('create function private.rgpd_purge()'), mig.indexOf('revoke all on function private.visio_relay_estimate_gb()'));
+    for (const [table, d] of [['public.error_reports', '90 days'], ['private.plan_ai_calls', '70 days'], ['private.plan_ai_cache', '30 days'],
+      ['private.coach_tier_log', '30 days'], ['private.identity_events', '30 days'], ['public.appstore_notifications', '30 days'],
+      ['private.social_rate', '7 days'], ['private.push_outbox', '7 days'], ['private.coach_web_orphans', '30 days']]) {
+      assert.ok(new RegExp(`delete from ${table.replace('.', '\\.')} \\w+ where \\w+\\.\\w+ < now\\(\\) - interval '${d}'`).test(purge), `${table} : ${d} dans la purge horaire`);
+    }
+    assert.ok(/cron\.schedule\('purge-rgpd-horaire', '11 \* \* \* \*'/.test(mig), 'purge lancée chaque heure');
+    assert.ok(/coach_requests r\s+where r\.status in \('rejected', 'revoked'\) and r\.decided_at < now\(\) - interval '1 year'/.test(purge), 'demande coach : 1 an après refus ou retrait');
+    assert.ok(fr.includes('puis 1 an après un refus ou un retrait du rôle') && en.includes('then 1 year after a refusal or removal of the role'), 'demande coach : texte');
+    assert.ok(/c\.status = 'removed' and c\.removed_at < now\(\) - interval '1 year'/.test(purge), 'badge retiré : 1 an');
+    assert.ok(fr.includes('la déclaration est gardée <strong>1 an</strong> après ce retrait') && en.includes('the declaration is kept for <strong>1 year</strong> after that removal'), 'badge : texte');
+    assert.ok(/visio_turn_grants g\s+where g\.at < now\(\) - interval '30 days'/.test(mig) && !/40 days/.test(mig.replace(/--.*$/gm, '')), 'relais de la visio : 30 jours');
+    assert.ok(fr.includes('cette note n\'est plus liée à ton compte dès que l\'appel est effacé') && en.includes('no longer linked to your account as soon as the call is erased'), 'relais : texte');
+    // Écarts 9.1, 9.8, 9.10 : sauvegardes faites chez GitHub (en clair le temps de la fabrication), journaux, bases, droits
+    assert.ok(!/seul l'éditeur détient|only the publisher holds|ne peut pas la lire|cannot read it/.test(page), 'plus de « clé que seul l\'éditeur détient »');
+    assert.ok(fr.includes('confiée à GitHub comme secret de ce service') && en.includes('entrusted it to GitHub as a secret of that service'), 'phrase secrète chez GitHub : dit');
+    assert.ok(fr.includes('<strong>Jamais d\'extraction en clair</strong>') && en.includes('<strong>Never an export in clear</strong>'), 'règle : jamais d\'export en clair');
+    assert.ok(fr.includes('id="journaux"') && en.includes('id="logs-en"') && fr.includes('id="bases-legales"') && en.includes('id="legal-bases-en"'), 'journaux techniques et bases légales, FR et EN');
+    assert.ok(/limitation, portabilité/.test(fr) && /restriction, portability/.test(en) && /article 85/.test(fr) && /article 85/.test(en), 'droits : limitation, portabilité, directives après le décès');
+    assert.equal((fr.match(/consentement explicite \(RGPD, article 9\.2\.a\), enregistré sur le serveur avec sa date/g) || []).length >= 3, true, 'poids, mensurations, diète : base légale 9.2.a');
+    assert.ok(/Supabase Pte\. Ltd\. est une société de Singapour/.test(fr) && /Supabase Pte\. Ltd\. is a Singapore company/.test(en), 'transfert de Supabase dit');
+    const ml = read('mentions-legales.html');
+    assert.ok((ml.match(/GitHub, Inc\./g) || []).length === 2, 'mentions légales : GitHub cité (FR et EN)');
+  });
+
+  // Règle « jamais d'export en clair » (docs/SAUVEGARDES.md) : un script qui extrait la base chiffre ce qu'il écrit
+  test('jamais d\'export en clair : tout script qui extrait la base chiffre, et n\'expose que du .gpg', () => {
+    const files = [];
+    const walk = d => { for (const e of fs.readdirSync(path.join(ROOT, d), { withFileTypes: true })) {
+      const f = path.join(d, e.name);
+      if (e.isDirectory()) walk(f); else if (/\.(sh|mjs|js|py|ya?ml)$/.test(e.name)) files.push(f);
+    } };
+    for (const d of ['scripts', 'tools', '.github/workflows']) walk(d);
+    const DUMP = /\b(pg_dump|pg_dumpall)\b|\\copy\b|\bcopy\s*\([^)]*\)\s*to\b/i;
+    const dumpers = files.filter(f => f !== path.join('.github', 'workflows', 'tests.yml'))
+      .filter(f => DUMP.test(read(f).split('\n').filter(l => !/^\s*(#|\/\/)/.test(l)).join('\n')));
+    assert.ok(dumpers.includes(path.join('.github', 'workflows', 'sauvegarde-base.yml')), `la sauvegarde est vue par la garde (${dumpers})`);
+    for (const f of dumpers) {
+      const src = read(f);
+      assert.ok(/gpg[^\n]*--symmetric[^\n]*--cipher-algo AES256|gpg[^\n]*--cipher-algo AES256[^\n]*--symmetric/.test(src), `${f} : extrait la base sans gpg --symmetric AES256`);
+      for (const m of src.matchAll(/upload-artifact@[\s\S]*?path:\s*(.+)/g)) assert.ok(/\.gpg$/.test(m[1].trim()), `${f} : artefact non chiffré (${m[1]})`);
+    }
   });
 
   test('confidentialité : copie iCloud décrite sans poids, mensurations, repas ni sexe (règle 5.1.3(ii)), FR et EN', () => {
