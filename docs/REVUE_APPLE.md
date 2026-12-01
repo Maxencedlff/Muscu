@@ -52,23 +52,31 @@ Limite d'App Store Connect : 4000 caractères ; la note fait moins (vérifié pa
 >
 > Contact: Maxence de La Fouchardière, contact@mdlf.app, [NUMÉRO DE TÉLÉPHONE].
 
-## 3. Compte de démo à créer (Maxence)
-Pourquoi Google : l'app n'a pas de mot de passe ; un code par e-mail arriverait dans une boîte que
-l'examinateur ne lit pas, et « Se connecter avec Apple » ne se partage pas. Un compte Google dédié se
-partage par adresse et mot de passe.
+## 3. Comptes de démo : code fixe par adresse (01/12/2026, branche `soumission`)
 
-1. Créer un compte Google dédié à l'examen (adresse du genre `revue.mdlf.<quelque-chose>@gmail.com`),
-   **sans validation en deux étapes**, avec un mot de passe long, différent de tout autre, gardé dans le
-   gestionnaire de mots de passe (jamais dans le dépôt, jamais dans un mail).
-2. Se connecter une fois avec ce compte dans l'app (TestFlight) pour créer le compte MDLF, choisir le
-   pseudo `revue`.
-3. Lui donner le rôle coach (éditeur SQL, après avoir relevé son `user_id` dans Authentication › Users) :
-   `select private.approve_coach('<uuid du compte de démo>', 'Compte de démo pour l''examen d''Apple');`
-4. Facultatif : quelques séances (s'entraîner une fois avec le compte) pour que l'historique ne soit pas vide.
-5. Coller l'adresse et le mot de passe dans App Store Connect › App Review Information › Sign-in
-   required (et dans la note ci-dessus), le numéro de téléphone et l'e-mail de contact.
-6. Après l'examen : changer le mot de passe du compte Google ; le compte de démo garde son abonnement
-   Sandbox (sans valeur réelle).
+Remplace l'ancien compte Google de démo. Les trous de l'ancien plan : Google demande souvent une vérification (téléphone,
+« Est-ce bien vous ? ») quand un inconnu se connecte depuis Cupertino, ce qui bloque l'examen ; un mot de passe Google
+partagé ouvre aussi Gmail, Drive et tout le reste ; le code par e-mail arrive dans une boîte que l'examinateur ne lit pas.
+
+**Fonctionnement.** L'examinateur choisit « Continuer avec un e-mail », tape l'adresse de démo, puis le code fixe. Le
+code normal de Supabase est d'abord essayé ; refusé, et seulement pour une adresse `@mdlf.app`, l'app appelle la
+fonction `review-signin` (js/data/account.js, `reviewSignIn`). La fonction calcule l'empreinte HMAC-SHA-256 du code
+(secret `REVIEW_CODE_PEPPER`), la base la compare (`public.review_signin_check`, migration 20261203010000), puis la
+fonction génère un lien magique pour CE compte (aucun e-mail envoyé) que l'app ouvre (`verifyOtp` par `token_hash`).
+
+- **Deux comptes** : `revue@mdlf.app` (élève « nina.fit », sans rôle coach, liée au coach de démo, séances, programme
+  envoyé, messages, bilans) et `coach.revue@mdlf.app` (coach validé, nécessaire pour montrer le mode coach : élèves,
+  bilans, visio ; ses seuls élèves sont nina.fit et deux élèves fictifs @example.com). Aucun lien avec le compte
+  maxencedlf ni avec un vrai élève. Script : `~/.local/share/mdlf/demo/creer_compte_revue.py` (à blanc par défaut).
+- **Codes** : 6 chiffres tirés au hasard, dans `~/.config/mdlf/revue_apple` (600), jamais dans le dépôt ; seule
+  l'empreinte va en base, et sans le secret de la fonction la base seule ne permet pas de retrouver le code.
+- **Garde-fous** : interrupteur `app_config.review_login_on` (livré éteint) ; 10 codes faux par heure et par adresse,
+  révocation automatique au 30e en 24 h ; même réponse pour une adresse inconnue et un code faux ; journal
+  `private.review_access_log` (issue et heure, ni code ni IP, 180 jours). Révoquer : `creer_compte_revue.py --revoquer`.
+- **Mise à jour à chaud** : le changement de l'app ne crée ni écran ni action (`node scripts/check-features-ota.mjs` :
+  « Aucune fonction nouvelle »), il peut partir en OTA ; il sera de toute façon dans la build de soumission.
+- Tests : `tests/sql/revue_apple_test.sql`, `tests/sql/revue_apple_rollback_test.sh`, `tests/deno/review_signin.test.ts`,
+  `tests/test_compte.py` (`t_code_revue`).
 
 ## 4. Captures de revue des 10 abonnements
 Champ « Capture d'écran pour la revue » de chaque abonnement (aujourd'hui `MISSING_METADATA`). Apple :

@@ -322,6 +322,39 @@ def t_code(bench, eng, dev, theme):
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
 
+def t_code_revue(bench, eng, dev, theme):
+    """Compte de démo de l'examen d'Apple : code fixe accepté par review-signin pour une adresse @mdlf.app ; jamais
+    d'appel pour l'adresse d'un vrai utilisateur ; code faux refusé comme d'habitude. Codes FACTICES."""
+    t = tag(dev, theme)
+    with bench.page(eng, dev, theme) as page:
+        open_app(page, theme)
+        page.evaluate("window.__sb.review = { email: 'revue.test@mdlf.app', code: '246810' }")
+        # Vrai utilisateur, code faux : review-signin jamais appelé
+        page.click('.auth [data-action="auth-email"]')
+        page.wait_for_selector('#authEmail')
+        page.fill('#authEmail', 'max@exemple.fr')
+        page.click('[data-role="send"]')
+        page.wait_for_selector('#authCode')
+        page.fill('#authCode', '246810')
+        settle(page)
+        R.check('Code incorrect' in page.locator('#authError').inner_text(), f'{t} vrai utilisateur : code faux refusé')
+        R.check(not [c for c in calls(page, 'invoke') if c[1] == 'review-signin'], f'{t} adresse d\'un vrai utilisateur jamais envoyée à review-signin')
+        # Compte de démo : code faux refusé, puis code fixe accepté
+        page.click('[data-action="auth-change-email"]')
+        page.wait_for_selector('#authEmail')
+        page.fill('#authEmail', 'Revue.Test@mdlf.app')
+        page.click('[data-role="send"]')
+        page.wait_for_selector('#authCode')
+        page.fill('#authCode', '111111')
+        settle(page)
+        R.check('Code incorrect' in page.locator('#authError').inner_text(), f'{t} démo : code faux refusé')
+        page.fill('#authCode', '246810')
+        page.wait_for_selector('#authUsername')
+        R.check(page.evaluate("Object.values(window.__sb.users).some(u => u.email === 'revue.test@mdlf.app')") and page.evaluate("window.__sb.review.tokenHash") is None,
+                f'{t} démo : session ouverte par le lien magique, jeton usé')
+        R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
+
+
 def t_restore(bench, eng, dev, theme):
     """Données restaurées (copie des Documents) ou utilisateur existant : jamais l'écran Bienvenue."""
     t = tag(dev, theme)
@@ -1001,5 +1034,5 @@ def t_pwa(bench, eng, dev, theme):
         R.check(page.locator('.account-cell').count() == 0, f'{t} PWA : pas de cellule compte')
 
 
-run_main(R, [t_welcome, t_code, t_restore, t_reconnect, t_second_account, t_session_ended, t_session_ended_same_account,
+run_main(R, [t_welcome, t_code, t_code_revue, t_restore, t_reconnect, t_second_account, t_session_ended, t_session_ended_same_account,
           t_cancel_restores_state, t_back_label, t_icloud_only, t_offline, t_avatar_refuse, t_compte, t_delete, t_securite_compte, t_pwa])
