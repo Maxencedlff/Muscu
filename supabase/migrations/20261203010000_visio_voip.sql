@@ -318,10 +318,20 @@ $$ select private.visio_alert('VoipTopicRefused',
      'push-send: jetons VoIP refuses ' || case when coalesce(p_count, 0) >= 10 then 'en masse' else 'en nombre' end
      || ' (DeviceTokenNotForTopic), jetons gardes : verifier APNS_TOPIC et la cle APNs') $$;
 
--- L'alerte part par e-mail comme les autres : nom ajouté au journal, au jeton du jour et au déclencheur
-alter table private.admin_alert_sent drop constraint admin_alert_sent_name_check;
+-- L'alerte part par e-mail comme les autres : nom ajouté au journal, au jeton du jour et au déclencheur. Seulement si
+-- l'alerte par e-mail (20261202010000) est en place : sans elle (retours arrière vérifiés seuls), l'alerte reste dans
+-- error_reports
+do $do$
+begin
+  if to_regclass('private.admin_alert_sent') is null or to_regclass('public.error_reports') is null then return; end if;
+  execute $ex$
+alter table private.admin_alert_sent drop constraint admin_alert_sent_name_check
+  $ex$;
+  execute $ex$
 alter table private.admin_alert_sent add constraint admin_alert_sent_name_check
-  check (name in ('StorageQuotaNear', 'StorageQuotaFull', 'VisioQuotaTurnNear', 'VisioQuotaTurn', 'AlerteEssai', 'VoipTopicRefused'));
+  check (name in ('StorageQuotaNear', 'StorageQuotaFull', 'VisioQuotaTurnNear', 'VisioQuotaTurn', 'AlerteEssai', 'VoipTopicRefused'))
+  $ex$;
+  execute $ex$
 create or replace function public.srv_admin_alert_claim(p_name text) returns jsonb
   language plpgsql security definer set search_path = '' as
 $$
@@ -346,12 +356,19 @@ begin
   end if;
   return out;
 end
-$$;
-drop trigger error_reports_admin_alert on public.error_reports;
+$$
+  $ex$;
+  execute $ex$
+drop trigger error_reports_admin_alert on public.error_reports
+  $ex$;
+  execute $ex$
 create trigger error_reports_admin_alert after insert on public.error_reports
   for each row
   when (new.build = 'serveur' and new.name in ('StorageQuotaNear', 'StorageQuotaFull', 'VisioQuotaTurnNear', 'VisioQuotaTurn', 'AlerteEssai', 'VoipTopicRefused'))
-  execute function private.admin_alert_notify();
+  execute function private.admin_alert_notify()
+  $ex$;
+end
+$do$;
 
 -- ── Droits ───────────────────────────────────────────────
 

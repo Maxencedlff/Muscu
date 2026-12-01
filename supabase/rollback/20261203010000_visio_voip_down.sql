@@ -5,10 +5,20 @@
 -- iPhones et la file des push VoIP. Rejouable.
 -- Alerte VoipTopicRefused : retirée de l'e-mail (journal du jour, jeton du jour et déclencheur reprennent le texte de
 -- 20261202010000_alerte_mail.sql) ; ses lignes d'error_reports restent (purgées à 90 jours)
-delete from private.admin_alert_sent where name = 'VoipTopicRefused';
-alter table private.admin_alert_sent drop constraint if exists admin_alert_sent_name_check;
+do $do$
+begin
+  if to_regclass('private.admin_alert_sent') is null or to_regclass('public.error_reports') is null then return; end if;
+  execute $ex$
+delete from private.admin_alert_sent where name = 'VoipTopicRefused'
+  $ex$;
+  execute $ex$
+alter table private.admin_alert_sent drop constraint if exists admin_alert_sent_name_check
+  $ex$;
+  execute $ex$
 alter table private.admin_alert_sent add constraint admin_alert_sent_name_check
-  check (name in ('StorageQuotaNear', 'StorageQuotaFull', 'VisioQuotaTurnNear', 'VisioQuotaTurn', 'AlerteEssai'));
+  check (name in ('StorageQuotaNear', 'StorageQuotaFull', 'VisioQuotaTurnNear', 'VisioQuotaTurn', 'AlerteEssai'))
+  $ex$;
+  execute $ex$
 create or replace function public.srv_admin_alert_claim(p_name text) returns jsonb
   language plpgsql security definer set search_path = '' as
 $$
@@ -33,12 +43,19 @@ begin
   end if;
   return out;
 end
-$$;
-drop trigger if exists error_reports_admin_alert on public.error_reports;
+$$
+  $ex$;
+  execute $ex$
+drop trigger if exists error_reports_admin_alert on public.error_reports
+  $ex$;
+  execute $ex$
 create trigger error_reports_admin_alert after insert on public.error_reports
   for each row
   when (new.build = 'serveur' and new.name in ('StorageQuotaNear', 'StorageQuotaFull', 'VisioQuotaTurnNear', 'VisioQuotaTurn', 'AlerteEssai'))
-  execute function private.admin_alert_notify();
+  execute function private.admin_alert_notify()
+  $ex$;
+end
+$do$;
 drop function if exists public.srv_voip_alert(integer);
 drop trigger if exists coach_links_voip_gone on public.coach_links;
 drop function if exists private.voip_link_gone();
