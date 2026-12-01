@@ -16,6 +16,7 @@
 """
 import contextlib
 import datetime
+import faulthandler
 import functools
 import http.server
 import os
@@ -301,6 +302,19 @@ COACH_WEB_HEALTH_SEED = r"""
   sb.shareHealth(window.__lea, days);
 })();
 """
+
+
+@contextlib.contextmanager
+def deadline(label, seconds=120):
+    """Délai maximal d'un test : au-delà, la pile de chaque fil est écrite et le processus sort en échec (code 1), au lieu
+    de bloquer le job jusqu'à son timeout-minutes (attente Playwright sans délai, page figée). Les navigateurs, enfants
+    du pilote Playwright, se ferment avec lui."""
+    print(f'... {label} (au plus {seconds} s)', flush=True)
+    faulthandler.dump_traceback_later(seconds, exit=True)
+    try:
+        yield
+    finally:
+        faulthandler.cancel_dump_traceback_later()
 
 
 class _Quiet(http.server.SimpleHTTPRequestHandler):

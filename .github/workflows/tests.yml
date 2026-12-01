@@ -243,7 +243,7 @@ jobs:
         env:
           PPL_ENGINES: ${{ matrix.engine }}
           HOME: /root
-        run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_google.py
+        run: DEBUG=pw:api PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_google.py
       # Installer sur cet appareil (docs/COACH_WEB.md) : un clic dans Chromium, ligne vers l'appli sur iPhone et iPad,
       # feuille « Ajouter au Dock » de Safari sur Mac, rien dans Firefox ; installabilité relevée par Chrome
       - name: Installer sur cet appareil, ${{ matrix.engine }}

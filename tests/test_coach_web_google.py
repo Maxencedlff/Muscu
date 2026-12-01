@@ -28,7 +28,7 @@ import traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright  # noqa: E402
 import fixtures  # noqa: E402,F401
-from coach_web_fixtures import static_server, launch, open_desk, ROOT, COACH_EMAIL, FAKE_CODE  # noqa: E402
+from coach_web_fixtures import static_server, launch, open_desk, deadline, ROOT, COACH_EMAIL, FAKE_CODE  # noqa: E402
 
 ENGINES = [e for e in os.environ.get('PPL_ENGINES', 'chromium,firefox,webkit').split(',') if e]
 UNLINKED_G = "Ce compte Google n'est relié à aucun compte MDLF. Dans l'app : Réglages › Compte › Google › Ajouter, puis réessaie."
@@ -348,9 +348,11 @@ def main():
             browser = launch(pw, engine)
             try:
                 for fn in (google_unknown, apple_unknown, google_linked_coach, google_errors, keep_signed_in):
-                    fn(browser, url, engine)
+                    with deadline(f'{fn.__name__} {engine}'):
+                        fn(browser, url, engine)
                     print(f'OK : {fn.__name__} {engine}', flush=True)
-                mdlf_app_forward(browser, engine)
+                with deadline(f'mdlf_app_forward {engine}'):
+                    mdlf_app_forward(browser, engine)
                 print(f'OK : mdlf_app_forward {engine}', flush=True)
             except Exception:
                 traceback.print_exc()
