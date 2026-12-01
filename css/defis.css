@@ -140,7 +140,14 @@ html.type-xl .defi-hero__num { white-space: nowrap; }
 }
 .defi-form__unit { font-size: var(--fs-subhead); color: var(--label2); }
 .defi-form__len { display: flex; margin: 0 0 4px; }
-.defi-form__len .segmented__btn { flex: 1; min-height: 44px; }
+.defi-form__len .segmented__btn { flex: 1 1 auto; min-height: 44px; padding: 0 6px; }
+/* Durée personnalisée : le nombre, puis Jours ou Semaines, sur la ligne de « Durée » */
+.defi-form__custom { margin-top: 12px; }
+.defi-form__custom[hidden] { display: none; }
+.defi-form__lencell { gap: 8px; }
+.defi-form__input--len { width: 3.2em; }
+.defi-form__unitseg { flex-shrink: 0; }
+.defi-form__unitseg .segmented__btn { flex: 1 0 auto; min-height: 44px; padding: 0 12px; }
 .defi-form__clock { min-height: 44px; border: none; background: var(--cell); border-radius: var(--r-md); padding: 0 10px; font: inherit; font-size: var(--fs-input); color: var(--label); }
 .defi-form__time[hidden] { display: none; }
 .defi-form__err { min-height: 1em; margin: 10px 4px 0; font-size: var(--fs-footnote); color: var(--red-text); }
@@ -155,12 +162,13 @@ html.type-xl .defi-hero__num { white-space: nowrap; }
 html.type-xl .defi-form .cell { flex-wrap: wrap; }
 html.type-xl .defi-form .cell__body { flex: 1 1 100%; }
 html.type-xl .defi-form .cell__title, html.type-xl .defi-form .segmented__btn { overflow-wrap: normal; word-break: normal; hyphens: none; }
-html.type-xl .defi-form__len { flex-direction: column; }
+html.type-xl .defi-form__len, html.type-xl .defi-form__unitseg { flex-direction: column; }
+html.type-xl .defi-form__unitseg { flex: 1 1 100%; }
 /* En colonne, chaque segment garde sa zone de 44 px sans déborder sur son voisin (le débordement de 8 px du segmenté
    en ligne faisait se chevaucher les zones de toucher : 53 px de haut pour 37 px d'écart, retour de Gérard du 26/11) */
-html.type-xl .defi-form__len .segmented__btn { width: 100%; margin: 0; min-height: 44px; }
-html.type-xl .defi-form__len .segmented__btn::after { inset: 2px 0; }
-html.type-xl .defi-form__len .segmented__btn::before { display: none; }
+html.type-xl :is(.defi-form__len, .defi-form__unitseg) .segmented__btn { width: 100%; margin: 0; min-height: 44px; }
+html.type-xl :is(.defi-form__len, .defi-form__unitseg) .segmented__btn::after { inset: 2px 0; }
+html.type-xl :is(.defi-form__len, .defi-form__unitseg) .segmented__btn::before { display: none; }
 
 /* Texte agrandi, carte de l'accueil : le nom sur toute la largeur (jamais coupé dans un mot), puis l'anneau plus petit
    à gauche du compteur */

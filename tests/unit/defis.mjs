@@ -332,6 +332,136 @@ export default function ({ test, run, reset, assert, sameJSON }) {
     assert.equal(run(`defiDayTotal(mergeDefis(data.defis, ${j(other)}, ${T(2026, 11, 3)})['${id}'], '2026-11-02')`), 80, '40 + 40 : tout reste');
   });
 
+  // ── Durée au choix (demande du 01/12) : de 1 à 365 jours ou de 1 à 52 semaines ──
+  test('défis (durée) : bornes, jours ou semaines, texte dans l\'unité choisie', () => {
+    reset();
+    const now = T(2026, 11, 1, 9);
+    for (const [n, u, v] of [[1, 'd', 1], [365, 'd', 365], [366, 'd', null], [0, 'd', 0], [1.5, 'd', null], [-3, 'd', null],
+      [1, 'w', 7], [6, 'w', 42], [52, 'w', 364], [53, 'w', null]]) assert.equal(run(`defiDuration(${n}, '${u}')`), v, `${n} ${u}`);
+    assert.equal(run(`defiCreate(data, { name: 'A', goal: 10, length: 366 }, ${now}).error`), 'length');
+    assert.equal(run(`defiCreate(data, { name: 'A', goal: 10, length: 7.5 }, ${now}).error`), 'length');
+    const w = run(`defiCreate(data, { name: 'Pompes', goal: 100, length: 42, unit: 'w' }, ${now}).id`);
+    const d = run(`defiCreate(data, { name: 'Dips', goal: 50, length: 45 }, ${now}).id`);
+    const one = run(`defiCreate(data, { name: 'Burpees', goal: 50, length: 7, unit: 'w' }, ${now}).id`);
+    sameJSON(run(`[data.defis['${w}'].days, data.defis['${w}'].unit, data.defis['${w}'].length]`), [42, 'w', 0]);
+    sameJSON(run(`[data.defis['${d}'].days, data.defis['${d}'].unit, data.defis['${d}'].length]`), [45, undefined, 0]);
+    assert.equal(run(`defiLengthText(data.defis['${w}'])`), '6 semaines', 'pas « 42 jours »');
+    assert.equal(run(`defiLengthText(data.defis['${d}'])`), '45 jours');
+    assert.equal(run(`defiLengthText(data.defis['${one}'])`), '1 semaine');
+    assert.equal(run(`defiLengthText({ days: 1 })`), '1 jour');
+    assert.equal(run(`defiLengthText({ days: 0 })`), 'Sans fin');
+    assert.equal(run(`defiProgressText(data.defis['${w}'], 12)`), 'Semaine 2 sur 6');
+    assert.equal(run(`defiProgressText(data.defis['${d}'], 50)`), 'Jour 45 sur 45', 'jamais au-delà de la durée');
+    // Une unité qui ne tombe pas juste n'est pas gardée ; 30 jours reste la durée toute prête (lue par les versions d'avant)
+    run(`data.defis['${d}'].unit = 'w'; sanitizeData(data)`);
+    assert.equal(run(`data.defis['${d}'].unit`), undefined);
+    const p30 = run(`(() => { data.defis = {}; return defiCreate(data, { name: 'P', goal: 10, length: 30 }, ${now}).id; })()`);
+    sameJSON(run(`[data.defis['${p30}'].days, data.defis['${p30}'].length]`), [30, 30]);
+    // Défi d'une version d'avant (length seul) : relu tel quel
+    run(`data.defis.vieux001 = { id: 'vieux001', name: 'Squat', measure: 'reps', goals: [{ from: '2026-10-01', n: 50 }], start: '2026-10-01', length: 60, remind: null, pauses: [], at: 5, log: {}, gone: [] }; sanitizeData(data)`);
+    sameJSON(run(`[data.defis.vieux001.days, data.defis.vieux001.length, defiLastDay(data.defis.vieux001, ${now})]`), [60, 60, '2026-11-29']);
+  });
+
+  test('défis (durée) : 6 semaines et 45 jours, dernier jour, plus rien après, fermeture, rappels', () => {
+    reset();
+    const now = T(2026, 11, 1, 9);
+    const w = run(`defiCreate(data, { name: 'Pompes', goal: 100, length: 42, unit: 'w', remind: '18:00' }, ${now}).id`);
+    const d = run(`defiCreate(data, { name: 'Dips', goal: 50, length: 45 }, ${now}).id`);
+    assert.equal(run(`defiLastDay(data.defis['${w}'], ${now})`), '2026-12-12');
+    assert.equal(run(`defiLastDay(data.defis['${d}'], ${now})`), '2026-12-15');
+    assert.equal(run(`defiAddCheck(data, '${d}', 10, '2026-12-15', ${T(2026, 12, 15, 20)}).ok`), true, 'dernier jour : on note');
+    assert.equal(run(`defiAddCheck(data, '${d}', 10, '2026-12-16', ${T(2026, 12, 16, 8)}).error`), 'day', 'lendemain : refusé');
+    const plan = run(`defiReminderPlan(data, ${T(2026, 12, 5, 9)}).filter(r => r.title === 'Pompes').map(r => localISO(r.at))`);
+    assert.equal(plan.at(-1), '2026-12-12', 'rappels jusqu\'au dernier jour, pas après');
+    assert.equal(run(`defiCloseFinished(data, ${T(2026, 12, 12, 23, 58)})`), 0, 'pas avant la fin du dernier jour');
+    assert.equal(run(`defiCloseFinished(data, ${T(2026, 12, 13, 0, 1)})`), 1, '6 semaines : fermé le lendemain');
+    assert.equal(run(`localISO(data.defis['${w}'].endedAt)`), '2026-12-12');
+    assert.equal(run(`defiCloseFinished(data, ${T(2026, 12, 16, 0, 1)})`), 1, '45 jours : fermé le lendemain');
+    // Pause de 3 jours : la fin recule d'autant
+    reset();
+    const p = run(`defiCreate(data, { name: 'Pompes', goal: 100, length: 45 }, ${now}).id`);
+    run(`data.defis['${p}'].pauses = [{ from: '2026-11-10', to: '2026-11-12' }]`);
+    assert.equal(run(`defiLastDay(data.defis['${p}'], ${now})`), '2026-12-18');
+  });
+
+  test('défis (durée) : un an, pauses comprises, rien de perdu ni compté manqué à tort', () => {
+    reset();
+    const id = run(`defiCreate(data, { name: 'Pompes', goal: 10, length: 365 }, ${T(2025, 11, 1, 9)}).id`);
+    run(`data.defis['${id}'].pauses = [{ from: '2026-01-01', to: '2026-01-20' }]`);
+    assert.equal(run(`defiLastDay(data.defis['${id}'], ${T(2026, 6, 1)})`), '2026-11-20', '365 jours + 20 jours de pause');
+    // Tous les jours tenus (sauf la pause)
+    run(`(() => { const c = data.defis['${id}']; for (let day = '2025-11-01'; day <= '2026-11-20'; day = defiAddDays(day, 1)) if (!defiPausedOn(c, day)) c.log[day] = [{ id: 'c' + day.replace(/-/g, ''), n: 10, at: 1 }]; })()`);
+    const end = T(2026, 11, 21, 8);
+    assert.equal(run(`defiCloseFinished(data, ${end})`), 1);
+    run(`sanitizeDefis(data, ${T(2026, 11, 30)})`);
+    const s = run(`defiStats(data.defis['${id}'], '2026-11-30')`);
+    assert.equal(s.held, 365, `365 jours tenus (${s.held})`);
+    assert.equal(s.missed, 0, 'le début du défi, gardé au nettoyage, n\'est pas compté manqué');
+    assert.equal(s.dayNo, 365);
+    assert.equal(run(`defiStreak(data.defis['${id}'], '2026-11-20')`), 365);
+    assert.equal(run(`defiPeriodSummary(data, '2026-01-01', '2026-12-31', '2026-11-30')[0].held`), 324 - 20, 'récap de l\'année 2026 (1er janvier au 20 novembre, sans la pause)');
+    // Taille d'un an compacté : petite
+    assert.ok(run('profileBytes(profilePayload(data))') < 40000);
+  });
+
+  test('défis (durée) : modifier, passer en semaines, jamais plus court que les jours faits', () => {
+    reset();
+    const id = run(`defiCreate(data, { name: 'Pompes', goal: 100, length: 30 }, ${T(2026, 11, 1, 9)}).id`);
+    const now = T(2026, 11, 12, 10);   // jour 12
+    assert.equal(run(`defiMinDays(data.defis['${id}'], ${now})`), 12);
+    assert.equal(run(`defiEdit(data, '${id}', { length: 11, goal: 5 }, ${now})`), false, 'plus court que les 12 jours faits : refusé');
+    assert.equal(run(`defiGoal(data.defis['${id}'])`), 100, 'refusé : rien de changé');
+    assert.equal(run(`defiEdit(data, '${id}', { length: 56, unit: 'w' }, ${now})`), true);
+    sameJSON(run(`[data.defis['${id}'].days, data.defis['${id}'].unit, data.defis['${id}'].length, defiLengthText(data.defis['${id}'])]`), [56, 'w', 0, '8 semaines']);
+    assert.equal(run(`defiEdit(data, '${id}', { length: 60 }, ${now})`), true);
+    sameJSON(run(`[data.defis['${id}'].days, data.defis['${id}'].unit, data.defis['${id}'].length]`), [60, undefined, 60]);
+    assert.equal(run(`defiEdit(data, '${id}', { length: 0 }, ${now})`), true, 'sans fin');
+    assert.equal(run(`defiLastDay(data.defis['${id}'], ${now})`), null);
+    assert.equal(run(`defiEdit(data, '${id}', { length: 400 }, ${now})`), false);
+  });
+
+  test('défis (durée, synchro) : un appareil resté sur une version d\'avant ne casse pas un défi de 45 jours', () => {
+    reset();
+    const now = T(2026, 11, 10, 9);
+    const id = run(`defiCreate(data, { name: 'Pompes', goal: 100, length: 42, unit: 'w' }, ${T(2026, 11, 1, 9)}).id`);
+    // Ce que renvoie l'ancienne version : length hors de [30, 60, 0] lu 0, days et unit oubliés ; puis elle change
+    // l'objectif (plus récent) et note 20 pompes
+    const oldOf = (extra = '') => run(`(() => { const o = JSON.parse(JSON.stringify(data.defis)); const c = o['${id}']; delete c.days; delete c.unit; c.length = 0; ${extra}; return o; })()`);
+    const old = oldOf(`c.goals.push({ from: '2026-11-10', n: 80 }); c.at = ${now}; c.log['2026-11-10'] = [{ id: 'old1', n: 20, at: ${now} }]`);
+    run(`defiAdd(data, '${id}', 30, '2026-11-10', ${now} - 1000)`);
+    for (const [a, b] of [['data.defis', j(old)], [j(old), 'data.defis']]) {
+      const m = run(`mergeDefis(${a}, ${b}, ${now})['${id}']`);
+      sameJSON([m.days, m.unit, m.length], [42, 'w', 0], 'durée de 6 semaines gardée');
+      assert.equal(run(`defiGoalOn(${j(m)}, '2026-11-10')`), 80, 'l\'objectif changé là-bas gagne');
+      assert.equal(run(`defiDayTotal(${j(m)}, '2026-11-10')`), 50, 'ajouts des deux appareils réunis');
+    }
+    assert.equal(run(`stableJson(mergeDefis(data.defis, ${j(old)}, ${now})) === stableJson(mergeDefis(${j(old)}, data.defis, ${now}))`), true, 'commutative');
+    // Même date de modification (l'ancienne version n'a fait que renvoyer le défi) : rien ne change non plus
+    const same = oldOf();
+    for (const [a, b] of [['data.defis', j(same)], [j(same), 'data.defis']]) {
+      const m = run(`mergeDefis(${a}, ${b}, ${now})['${id}']`);
+      sameJSON([m.days, m.unit], [42, 'w']);
+    }
+    // Là-bas on choisit vraiment 30 jours : ce choix gagne
+    const thirty = oldOf(`c.length = 30; c.at = ${now}`);
+    const m30 = run(`mergeDefis(data.defis, ${j(thirty)}, ${now})['${id}']`);
+    sameJSON([m30.days, m30.unit, m30.length], [30, undefined, 30]);
+    // Par le profil du compte (applyRemoteProfile), comme dans l'app
+    run(`__meta = emptySyncMeta('u'); __meta.profileHash = 'x'`);
+    run(`applyRemoteProfile(data, { doc: { defis: ${j(old)}, weeklyGoal: 4 }, updated_at: '2026-11-24T10:00:00Z' }, __meta)`);
+    sameJSON(run(`[data.defis['${id}'].days, data.defis['${id}'].unit, defiLengthText(data.defis['${id}'])]`), [42, 'w', '6 semaines']);
+    // Ici, la version nouvelle passe en sans fin : un vieil état « 6 semaines » ne revient pas
+    reset();
+    const id2 = run(`defiCreate(data, { name: 'Dips', goal: 50, length: 45 }, ${T(2026, 11, 1, 9)}).id`);
+    const before = run('JSON.parse(JSON.stringify(data.defis))');
+    run(`defiEdit(data, '${id2}', { length: 0 }, ${now})`);
+    for (const [a, b] of [['data.defis', j(before)], [j(before), 'data.defis']]) assert.equal(run(`mergeDefis(${a}, ${b}, ${now})['${id2}'].days`), 0);
+    // Un nouvel appareil sur un défi d'avant (30 jours, sans days) : rien ne change
+    const legacy = { [id2]: { ...before[id2], days: undefined, length: 30, at: 1 } };
+    delete legacy[id2].days;
+    assert.equal(run(`mergeDefis(${j(legacy)}, {}, ${now})['${id2}'].days`), 30);
+  });
+
   test('défis (audit m3) : Arrêter puis Annuler remet le rappel', () => {
     const id = make({ remind: '07:30' });
     run(`defiStop(data, '${id}', ${T(2026, 11, 2)}); defiResume(data, '${id}', ${T(2026, 11, 2)})`);

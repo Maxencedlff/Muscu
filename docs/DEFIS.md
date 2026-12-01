@@ -17,7 +17,8 @@ Code : `js/data/defis.js` (logique pure), `js/features/defis-ui.js` (écrans), `
 - **Créer** : la feuille de la bibliothèque (recherche, filtres, « Créer » pour un exercice inventé), avec les
   suggestions en tête (pompes, tractions, squat au poids du corps, gainage, dips, burpees ; un exercice déjà en défi
   n'est pas proposé). Ensuite, la feuille « Nouveau défi » : l'objectif par jour (proposé : 100 pompes, 20 tractions,
-  120 s de gainage, sinon 50 reps ou 60 s), la durée (30 jours, 60 jours, sans fin) et le rappel. Un exercice mesuré en
+  120 s de gainage, sinon 50 reps ou 60 s), la durée (30 jours, 60 jours, sans fin, ou « Personnalisée » : voir
+  « Durée au choix ») et le rappel. Un exercice mesuré en
   temps (`measureOf`) donne un objectif en secondes.
 - **Noter** : un toucher sur « +10 » ajoute tout de suite (rien au pointerdown, un seul tap iOS), avec un retour
   haptique (succès quand l'objectif est atteint). La ligne de la série devient « +10 noté · 5 jours de suite » avec « Annuler » au même
@@ -49,10 +50,37 @@ Code : `js/data/defis.js` (logique pure), `js/features/defis-ui.js` (écrans), `
   le jour. Seulement les 58 derniers jours (`DEFI_EDIT_DAYS`) : au-delà, le jour ne garde que son total (voir
   Données) et n'est plus touchable.
 - **Arrêter** : confirmation, puis le défi passe dans « Défis terminés » avec ses chiffres (Annuler dans le toast).
-  Depuis sa fiche : Relancer, ou Supprimer (confirmation et Annuler). Un défi de 30 ou 60 jours se termine de lui-même
+  Depuis sa fiche : Relancer, ou Supprimer (confirmation et Annuler). Un défi à durée (30, 60 jours ou personnalisée) se termine de lui-même
   le lendemain de son dernier jour (`defiCloseFinished` : au lancement, au retour au premier plan, à minuit sur
   l'accueil et après chaque fusion du compte). Arrêter garde le rappel réglé : Annuler ou Relancer le retrouve.
 - Pas de flamme, pas d'emoji, pas de confettis : « 12 jours de suite » et « Fait ».
+
+## Durée au choix (demande de Maxence du 01/12/2026)
+
+« Pouvoir créer un défi de la durée qu'on veut, en jours ou en semaines. »
+
+- **Écran** (création et Modifier, même feuille) : le segmenté « 30 jours · 60 jours · Sans fin · Personnalisée ».
+  « Personnalisée » montre une ligne « Durée » : le nombre (pavé numérique) et « Jours · Semaines » ; proposé :
+  6 semaines. Dessous : les bornes et le dernier jour (« De 1 à 52 semaines. Dernier jour : mardi 15 décembre. »,
+  l'année si elle change), mis à jour à la frappe. Rien au pointerdown, segments gris (l'orange reste aux boutons
+  pleins), texte agrandi : segments en colonne.
+- **Bornes** : de 1 à 365 jours, ou de 1 à 52 semaines (`defiDuration`, `DEFI_DAYS_MAX`, `DEFI_WEEKS_MAX`) ; au-delà,
+  « Durée : de 1 à 52 semaines. » sous le champ, qui reprend le focus. Modifier ne raccourcit jamais un défi sous
+  les jours déjà faits (`defiMinDays`, pauses retirées) : « Le défi en est au jour 12 : 12 jours au moins. » ; pour
+  finir avant, « Arrêter le défi ».
+- **Texte dans l'unité choisie** : « 6 semaines » (jamais « 42 jours ») sur la fiche, « Semaine 2 sur 6 » dans
+  l'anneau ; en jours « 45 jours », « Jour 12 sur 45 » (`defiLengthText`, `defiProgressText`). 30 jours tapés en
+  personnalisé valent la durée toute prête « 30 jours ».
+- **L'objectif reste par jour**, même en semaines (« 100 pompes par jour pendant 6 semaines »). Un objectif « par
+  semaine » (700 pompes dans la semaine) n'est pas ajouté : il changerait tout ce qui est quotidien (anneau du jour,
+  « Fait », jours tenus, série de jours, rappel « sauf si c'est déjà fait », calendrier) et poserait des questions
+  sans réponse évidente (semaine du lundi ou du jour de départ, semaine en pause à moitié, série en semaines).
+  Piste pour plus tard si on le demande.
+- **Ce qui dépend de la durée** : le dernier jour (`defiLastDay`, pauses ajoutées), la fermeture le lendemain
+  (`defiCloseFinished`), les ajouts refusés après la fin, les rappels (jusqu'au dernier jour), la fiche (« Jour n sur
+  N »), les chiffres et les récaps (bornés à 800 et 400 jours : un an passe). Le compactage des vieux jours (60 jours)
+  ne dépend pas de la durée : il garde le total de chaque jour. Un défi à durée terminé garde son journal depuis son
+  début (365 jours et des pauses), sinon ses premiers jours passeraient pour manqués.
 
 ## Règles de calcul
 
@@ -114,7 +142,9 @@ defis: {
   'k3j9x0q1': {
     id: 'k3j9x0q1', name: 'Pompes', measure: 'reps' | 'time',
     goals: [{ from: '2026-11-01', n: 100 }],      // objectif par jour, daté
-    start: '2026-11-01', length: 30 | 60 | 0,     // 0 : sans fin
+    start: '2026-11-01', days: 42,                 // durée en jours, de 1 à 365 ; 0 : sans fin
+    unit?: 'w',                                    // choisie en semaines : « 6 semaines » (days multiple de 7)
+    length: 30 | 60 | 0,                           // la même durée pour les versions d'avant le 01/12 (0 : toute autre)
     remind: '18:00' | null,
     pauses: [{ from: '2026-11-10', to?: '2026-11-12' }],
     endedAt?: 1793...,                             // arrêté (Défis terminés)
@@ -146,6 +176,13 @@ defisRecap: { on: false, at: 1793... },            // « Défis dans les récaps
   - hors de l'empreinte « modifié ici » du profil (`profileCoreHash`, comme la version de l'app) : un « +10 » hors
     ligne ne fait jamais gagner cet appareil sur l'objectif de la semaine ou le programme changés ailleurs (audit, B1) ;
   - réglages du défi : la version la plus récente (`at`) gagne ;
+  - **versions d'avant le 01/12** (sans `days`) : elles ne lisent que `length` 30, 60 ou 0. Un défi de 45 jours ou de
+    6 semaines leur arrive en `length: 0` : elles le montrent « sans fin » et ne le ferment jamais à tort (une fin à 30
+    jours fermerait le défi, et la fermeture, plus récente, gagnerait partout). Quand elles renvoient le défi (un
+    « +10 », un objectif changé, donc parfois plus récent), elles ont perdu `days` et `unit` : à la fusion, une version
+    sans `days` qui gagne avec le même `length` que l'autre côté n'a pas touché à la durée, et la durée de l'autre
+    côté est gardée (`mergeDefi`, `defiIsOld`) ; un `length` changé là-bas (30 jours choisi) est un vrai choix et
+    gagne. Commutatif (testé dans les deux ordres, et par `applyRemoteProfile`) ;
   - ajouts : réunis par identifiant, moins ceux retirés d'un côté ou de l'autre (`gone`, réunis aussi et purgés par
     âge, jamais coupés à un nombre : couper casserait la commutativité). 30 pompes
     notées hors ligne sur l'iPhone et 40 sur l'iPad donnent 70 ; un ajout annulé ne revient jamais ;
@@ -177,8 +214,13 @@ et laisser le coach proposer un défi (« 50 squats par jour pendant 30 jours »
   la semaine changé ailleurs gardé après un « +10 » (B1), défi de 30 jours fermé et plus rien après son dernier jour
   (B2), jours compactés, défis terminés bornés et garde de taille avant la diète (I1), réglage des récaps gardé face à
   un appareil d'avant (I2), traces purgées par âge et commutatives (m1), 80 ajouts gardés à la fusion (m2), rappel
-  remis après Annuler (m3).
+  remis après Annuler (m3). Durée au choix : bornes (1 à 365 jours, 1 à 52 semaines), textes dans l'unité, dernier
+  jour et fermeture de 6 semaines et de 45 jours, pause, rappels jusqu'au dernier jour, un an avec pauses (rien
+  compté manqué à tort), Modifier jamais sous les jours faits, fusion avec un appareil d'avant (durée gardée, choix
+  30 jours respecté, sans fin non ressuscité). Horloge fixée : aucun test ne dépend du jour où il tourne.
 - `tests/test_defis.py` : accueil sur chaque appareil et thème (pas des boutons, +10, délai de garde, Annuler, cibles
   de 44 pt, textes coupés, VoiceOver), fiche, calendrier, correction ; création ; 4 défis au plus ; pause et arrêt ;
   minuit ; ligne « Lancer un défi » ; iPhone SE en texte agrandi ; Progrès inchangé ; récap avec et sans le bloc,
-  image partagée.
+  image partagée. `t_duree` : création d'un défi de 6 semaines et d'un de 45 jours sur iPhone 13 (WebKit), en sombre
+  et en clair (bornes, dernier jour, textes de la fiche, Modifier qui rouvre la durée, largeur, cibles de 44 pt),
+  puis la feuille en texte agrandi sur iPhone SE.

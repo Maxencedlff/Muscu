@@ -167,10 +167,27 @@ function defiSuggestedGoal(name, measure) {
   const s = DEFI_SUGGESTIONS.find(x => sameExerciseName(x.name, name));
   return s ? s.goal : measure === 'time' ? 60 : 50;
 }
+// Durée choisie dans la feuille : une durée toute prête (30, 60, 0) ou « Personnalisée » (un nombre, en jours ou en
+// semaines). state : { len: 30 | 60 | 0 | 'custom', n, unit: 'd' | 'w', start, c? } ; c : le défi modifié (pauses)
+function defiFormState(c) {
+  const days = c ? defiDays(c) : 30, preset = !c || (c.unit !== 'w' && DEFI_LENGTHS.includes(days)) ? days : null;
+  return preset !== null ? { len: preset, n: 6, unit: 'w', start: c?.start || localISO(), c }
+    : { len: 'custom', n: c.unit === 'w' ? days / 7 : days, unit: c.unit === 'w' ? 'w' : 'd', start: c.start, c };
+}
+// Ligne sous la durée personnalisée : bornes, et le dernier jour quand le nombre est bon
+function defiCustomFoot(state) {
+  const bounds = state.unit === 'w' ? `De 1 à ${DEFI_WEEKS_MAX} semaines.` : `De 1 à ${DEFI_DAYS_MAX} jours.`;
+  const days = defiDuration(state.n, state.unit);
+  if (!days) return bounds;
+  const last = defiLastDay({ start: state.start, days, pauses: state.c?.pauses || [] });
+  return `${bounds} Dernier jour : ${fmtDate(defiDate(last).getTime(), last.slice(0, 4) === localISO().slice(0, 4) ? 'day' : 'long').toLowerCase()}.`;
+}
 // Réglages d'un défi (création et modification) : objectif, durée, rappel
-function defiFormHtml({ measure, goal, length, remind, edit = false }) {
+function defiFormHtml({ measure, goal, state, remind, edit = false }) {
   const unit = measure === 'time' ? 's' : 'reps';
-  const len = (v, lbl) => `<button type="button" class="segmented__btn ${length === v ? 'segmented__btn--active' : ''}" data-len="${v}" aria-pressed="${length === v}">${lbl}</button>`;
+  const seg = (attr, v, on, lbl) => `<button type="button" class="segmented__btn ${on ? 'segmented__btn--active' : ''}" ${attr}="${v}" aria-pressed="${on}">${lbl}</button>`;
+  const len = (v, lbl) => seg('data-len', v, state.len === v, lbl);
+  const custom = state.len === 'custom';
   return `
     <div class="view--grouped defi-form">
       <div class="group-title">Objectif par jour</div>
@@ -180,7 +197,13 @@ function defiFormHtml({ measure, goal, length, remind, edit = false }) {
       </div>
       ${edit ? '<div class="group-foot">Le nouvel objectif vaut à partir d\'aujourd\'hui ; les jours passés gardent le leur.</div>' : ''}
       <div class="group-title">Durée</div>
-      <div class="segmented defi-form__len" role="group" aria-label="Durée du défi">${len(30, '30 jours')}${len(60, '60 jours')}${len(0, 'Sans fin')}</div>
+      <div class="segmented defi-form__len" role="group" aria-label="Durée du défi">${len(30, '30 jours')}${len(60, '60 jours')}${len(0, 'Sans fin')}${len('custom', 'Personnalisée')}</div>
+      <div class="defi-form__custom"${custom ? '' : ' hidden'}>
+        <div class="group"><div class="cell defi-form__lencell"><span class="cell__body"><span class="cell__title">Durée</span></span>
+          <input id="defiLenN" class="defi-form__input defi-form__input--len num" type="text" inputmode="numeric" autocomplete="off" maxlength="3" value="${state.n}" aria-label="${state.unit === 'w' ? 'Durée, en semaines' : 'Durée, en jours'}">
+          <span class="segmented defi-form__unitseg" role="group" aria-label="Unité de la durée">${seg('data-unit', 'd', state.unit === 'd', 'Jours')}${seg('data-unit', 'w', state.unit === 'w', 'Semaines')}</span></div></div>
+        <div class="group-foot" id="defiLenFoot">${esc(defiCustomFoot(state))}</div>
+      </div>
       <div class="group-title">Rappel</div>
       <div class="group${defiRemindAvailable() ? '' : ' group--disabled'}">
         <button type="button" class="cell" id="defiRemindOn" role="switch" aria-checked="${!!remind}"${defiRemindAvailable() ? '' : ' disabled'}>
@@ -191,12 +214,32 @@ function defiFormHtml({ measure, goal, length, remind, edit = false }) {
       <p class="defi-form__err" id="defiErr" role="alert"></p>
     </div>`;
 }
+function defiSegPick(panel, attr, b) {
+  panel.querySelectorAll(`[${attr}]`).forEach(x => { const on = x === b; x.classList.toggle('segmented__btn--active', on); x.setAttribute('aria-pressed', String(on)); });
+}
 function defiFormWire(panel, state) {
+  const foot = () => { $('#defiLenFoot', panel).textContent = defiCustomFoot(state); };
   panel.querySelectorAll('[data-len]').forEach(b => b.addEventListener('click', () => {
-    state.length = Number(b.dataset.len);
-    panel.querySelectorAll('[data-len]').forEach(x => { const on = x === b; x.classList.toggle('segmented__btn--active', on); x.setAttribute('aria-pressed', String(on)); });
+    state.len = b.dataset.len === 'custom' ? 'custom' : Number(b.dataset.len);
+    defiSegPick(panel, 'data-len', b);
+    $('.defi-form__custom', panel).hidden = state.len !== 'custom';
+    $('#defiErr', panel).textContent = '';
     haptic();
   }));
+  panel.querySelectorAll('[data-unit]').forEach(b => b.addEventListener('click', () => {
+    state.unit = b.dataset.unit;
+    defiSegPick(panel, 'data-unit', b);
+    $('#defiLenN', panel).setAttribute('aria-label', state.unit === 'w' ? 'Durée, en semaines' : 'Durée, en jours');
+    $('#defiErr', panel).textContent = '';
+    foot(); haptic();
+  }));
+  $('#defiLenN', panel).addEventListener('input', e => {
+    const v = e.target.value.replace(/\D/g, '');
+    if (v !== e.target.value) e.target.value = v;
+    state.n = v ? Number(v) : null;
+    $('#defiErr', panel).textContent = '';
+    foot();
+  });
   $('#defiGoal', panel).addEventListener('input', () => { $('#defiErr', panel).textContent = ''; });   // message d'une saisie corrigée retiré
   const sw = $('#defiRemindOn', panel);
   sw.addEventListener('click', async () => {
@@ -212,22 +255,33 @@ function defiFormWire(panel, state) {
     haptic();
   });
 }
-function defiFormRead(panel, measure) {
+// Lu au moment de « Lancer » ou « OK » : { goal, length (jours), unit, remind }, ou null (raison dite sous les champs)
+function defiFormRead(panel, measure, state) {
   const g = defiParseAmount($('#defiGoal', panel).value, 'reps');
   const remindOn = $('#defiRemindOn', panel).getAttribute('aria-checked') === 'true';
   const max = DEFI_GOAL_MAX[measure];
-  if (g === null || g < 1 || g > max) { $('#defiErr', panel).textContent = `Objectif : de 1 à ${fmtNum(max)} ${measure === 'time' ? 'secondes' : 'répétitions'}.`; $('#defiGoal', panel).focus(); return null; }
-  return { goal: g, remind: remindOn ? ($('#defiRemind', panel).value || '18:00') : null };
+  const err = (msg, el) => { $('#defiErr', panel).textContent = msg; el?.focus(); return null; };
+  if (g === null || g < 1 || g > max) return err(`Objectif : de 1 à ${fmtNum(max)} ${measure === 'time' ? 'secondes' : 'répétitions'}.`, $('#defiGoal', panel));
+  const custom = state.len === 'custom', unit = custom && state.unit === 'w' ? 'w' : undefined;
+  const length = custom ? defiDuration(state.n || -1, state.unit) : state.len;
+  if (length === null) return err(state.unit === 'w' ? `Durée : de 1 à ${DEFI_WEEKS_MAX} semaines.` : `Durée : de 1 à ${DEFI_DAYS_MAX} jours.`, $('#defiLenN', panel));
+  // Modification : jamais plus court que les jours déjà faits (pour finir avant : Arrêter le défi)
+  const min = state.c ? defiMinDays(state.c) : 1;
+  if (length && length < min) {
+    const atLeast = unit ? plural(Math.ceil(min / 7), 'semaine', 'semaines') : plural(min, 'jour', 'jours');
+    return err(`Le défi en est au jour ${min} : ${atLeast} au moins.`, custom ? $('#defiLenN', panel) : null);
+  }
+  return { goal: g, length, unit, remind: remindOn ? ($('#defiRemind', panel).value || '18:00') : null };
 }
 async function defiCreateSheet(name) {
   const measure = measureOf({ name }) === 'time' ? 'time' : 'reps';
-  const state = { length: 30 };
-  const body = `<p class="defi-form__ex">${esc(name)}</p>${defiFormHtml({ measure, goal: defiSuggestedGoal(name, measure), length: 30, remind: null })}`;
+  const state = defiFormState(null);
+  const body = `<p class="defi-form__ex">${esc(name)}</p>${defiFormHtml({ measure, goal: defiSuggestedGoal(name, measure), state, remind: null })}`;
   const p = sheet({ title: 'Nouveau défi', confirm: 'Lancer', body, onConfirm: panel => {
-    const f = defiFormRead(panel, measure);
+    const f = defiFormRead(panel, measure, state);
     if (!f) return false;
-    const r = defiCreate(data, { name, measure, goal: f.goal, length: state.length, remind: f.remind });
-    if (!r.ok) { $('#defiErr', panel).textContent = r.error === 'full' ? `${DEFI_MAX} défis au plus.` : 'Objectif invalide.'; return false; }
+    const r = defiCreate(data, { name, measure, ...f });
+    if (!r.ok) { $('#defiErr', panel).textContent = r.error === 'full' ? `${DEFI_MAX} défis au plus.` : r.error === 'length' ? 'Durée invalide.' : 'Objectif invalide.'; return false; }
     return r.id;
   } });
   const panel = document.querySelector('.sheet-root:last-of-type .sheet');
@@ -253,9 +307,9 @@ function defiShowNew(id) {
 async function defiEditSheet(id) {
   const c = defiGet(data, id);
   if (!c) return;
-  const state = { length: c.length };
-  const p = sheet({ title: 'Modifier le défi', confirm: 'OK', body: `<p class="defi-form__ex">${esc(c.name)}</p>${defiFormHtml({ measure: c.measure, goal: defiGoal(c), length: c.length, remind: c.remind, edit: true })}`,
-    onConfirm: panel => { const f = defiFormRead(panel, c.measure); return f ? { ...f, length: state.length } : false; } });
+  const state = defiFormState(c);
+  const p = sheet({ title: 'Modifier le défi', confirm: 'OK', body: `<p class="defi-form__ex">${esc(c.name)}</p>${defiFormHtml({ measure: c.measure, goal: defiGoal(c), state, remind: c.remind, edit: true })}`,
+    onConfirm: panel => defiFormRead(panel, c.measure, state) || false });
   const panel = document.querySelector('.sheet-root:last-of-type .sheet');
   if (panel) defiFormWire(panel, state);
   const f = await p;
@@ -327,7 +381,7 @@ function renderDefi(id) {
   if (!c) return `<div class="view view--grouped">${navBar({ title: 'Défi' })}<div class="scr"><div class="empty-state"><div>Défi introuvable</div><div class="empty-state__sub">Il a été supprimé.</div></div></div></div>`;
   const t = defiToday(c), s = defiStats(c), ended = !!c.endedAt;
   const month = defiMonthOf(id, c);
-  const lenLine = c.length ? `Jour\u00a0${Math.min(s.dayNo, c.length)}\u00a0sur\u00a0${c.length}` : `Jour\u00a0${s.dayNo}, sans\u00a0fin`;
+  const lenLine = defiProgressText(c, s.dayNo);
   const hero = ended ? `
       <div class="defi-hero defi-hero--ended"><div class="defi-hero__text"><p class="defi-hero__big num">${esc(defiTitle(c))}</p>
         <p class="defi-hero__sub">Terminé le ${esc(fmtDate(c.endedAt, 'day'))}</p></div></div>`
@@ -438,7 +492,7 @@ function defiPlanReminders() {
   Native.scheduleDefiReminders(defiReminderPlan());
 }
 function defiCancelReminders() { if (defiRemindAvailable()) Native.scheduleDefiReminders([]); }
-// Défis de 30 ou 60 jours finis : fermés (lancement, retour, minuit, fusion), puis rappels replanifiés
+// Défis à durée finis : fermés (lancement, retour, minuit, fusion), puis rappels replanifiés
 function defiRefresh() {
   if (defiCloseFinished(data)) save();
   defiPlanReminders();
