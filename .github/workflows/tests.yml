@@ -205,7 +205,7 @@ jobs:
         run: |
           for i in 1 2 3 4; do
             echo "=== essai $i"
-            export DEBUG=pw:api
+            export DEBUG=pw:api PPL_DIAG=1
             PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_google.py || { echo "ÉCHEC essai $i"; exit 1; }
           done
 

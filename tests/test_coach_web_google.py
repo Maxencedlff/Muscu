@@ -57,6 +57,28 @@ def until(page, expr, timeout=20000):
 def google_click(page):
     """« Se connecter avec Google » : le faux supabase-js « revient » sur la page avec ?code=… (redirection). On attend la
     fin de ce chargement avant tout page.evaluate."""
+    if os.environ.get('PPL_DIAG'):
+        t0 = time.time()
+        page.on('request', lambda r: print(f'  [diag {time.time()-t0:.2f}] req {r.method} {r.url[:90]} nav={r.is_navigation_request()}', flush=True))
+        page.on('response', lambda r: print(f'  [diag {time.time()-t0:.2f}] resp {r.status} {r.url[:90]}', flush=True))
+        page.on('requestfailed', lambda r: print(f'  [diag {time.time()-t0:.2f}] failed {r.url[:90]} {r.failure}', flush=True))
+        page.on('framenavigated', lambda f: print(f'  [diag {time.time()-t0:.2f}] framenavigated {f.url[:90]}', flush=True))
+        page.on('console', lambda m: print(f'  [diag {time.time()-t0:.2f}] console {m.type} {m.text[:200]}', flush=True))
+        try:
+            with page.expect_navigation(wait_until='commit', timeout=15000):
+                page.locator('#google-signin').click()
+        except Exception as e:
+            print('  [diag] pas de navigation :', type(e).__name__, page.url, flush=True)
+            try:
+                page.screenshot(path=os.path.join(os.environ.get('PPL_SCRATCH', '/tmp'), 'diag-google.png'), timeout=5000)
+                print('  [diag] capture OK', flush=True)
+            except Exception as e2:
+                print('  [diag] capture KO', e2, flush=True)
+            with deadline('diag evaluate', 20):
+                print('  [diag] page :', page.evaluate("JSON.stringify({ href: location.href, ready: document.readyState, fg: sessionStorage.getItem('__fakeGoogle'), busy: document.getElementById('google-signin')?.disabled, now: Date.now(), perf: performance.now() })"), flush=True)
+            raise
+        page.wait_for_load_state('load', timeout=20000)
+        return
     with page.expect_navigation(wait_until='load', timeout=20000):
         page.locator('#google-signin').click()
 
