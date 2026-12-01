@@ -199,6 +199,9 @@ export const REGISTRE = [
   { cle: 'features/defis-ui.js#defiGoal', nom: 'Défi : objectif par jour (reps ou secondes)', genre: 'entier', bornes: { min: 1, max: 2000 },
     preuve: ['defiParseAmount(', 'DEFI_GOAL_MAX'], vide: 'refuse', serveur: null,
     avertir: 'part dans profiles.doc (jsonb que le serveur ne lit pas) ; borné à la lecture par cleanDefi (js/data/defis.js)' },
+  { cle: 'features/defis-ui.js#defiLenN', nom: 'Défi : durée personnalisée (jours ou semaines)', genre: 'entier', bornes: { min: 1, max: 365 },
+    preuve: ['defiDuration(', 'DEFI_WEEKS_MAX'], vide: 'refuse', serveur: null,
+    avertir: 'de 1 à 365 jours ou de 1 à 52 semaines ; part dans profiles.doc (jsonb que le serveur ne lit pas) ; borné à la lecture par cleanDefiDays (js/data/defis.js)' },
   { cle: 'features/defis-ui.js#defiRemind', nom: 'Défi : heure du rappel', genre: 'date', vide: 'permis', serveur: null },
 
   // ── Compte, abonnement, social ─────────────────────────────

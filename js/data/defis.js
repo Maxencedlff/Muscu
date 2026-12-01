@@ -3,9 +3,12 @@
 //
 //  - Chargé avant store.js et sync.js : sanitizeData appelle sanitizeDefis, applyRemoteProfile appelle mergeDefis.
 //  - data.defis = { [id]: défi } ; un défi :
-//      { id, name, measure: 'reps' | 'time', goals: [{ from: 'AAAA-MM-JJ', n }], start, length: 30 | 60 | 0,
-//        remind: 'HH:MM' | null, pauses: [{ from, to? }], endedAt?, deleted?, at, log: { jour: [{ id, n, at }] }, gone: [id] }
-//    goals : objectif par jour, daté (changer l'objectif ne réécrit pas les jours passés) ; length 0 : sans fin ;
+//      { id, name, measure: 'reps' | 'time', goals: [{ from: 'AAAA-MM-JJ', n }], start, days: 0 à 365, unit?: 'w',
+//        length: 30 | 60 | 0, remind: 'HH:MM' | null, pauses: [{ from, to? }], endedAt?, deleted?, at,
+//        log: { jour: [{ id, n, at }] }, gone: [id] }
+//    goals : objectif par jour, daté (changer l'objectif ne réécrit pas les jours passés) ; days : durée en jours,
+//    0 : sans fin ; unit 'w' : choisie en semaines (« 6 semaines », days = 42) ; length : la même durée pour les
+//    versions d'avant le 01/12 (30, 60, ou 0 pour toute autre durée : elles la montrent « sans fin », sans la fermer) ;
 //    pauses : jours neutres (ni tenus ni manqués, la série continue) ; at : dernière modification des réglages ;
 //    gone : [{ id, at }] ajouts retirés (120 jours) ; un jour de plus de 60 jours ne garde que son total.
 //  - Synchro (profil du compte, comme les programmes) : réglages du défi au plus récent (at), ajouts réunis par
@@ -34,7 +37,9 @@ const DEFI_GONE_MAX    = 5000;     // garde-fou seulement
 const DEFI_ENDED_KEEP  = 10;       // défis terminés gardés (les plus récents), les autres supprimés (trace)
 const DEFI_ENDED_LOG_DAYS = 365;   // journal d'un défi terminé : sa dernière année
 const DEFI_TOMBS_KEEP  = 100;      // traces de suppression gardées
-const DEFI_LENGTHS     = [30, 60, 0];
+const DEFI_LENGTHS     = [30, 60, 0];   // durées toutes prêtes (et seules lues par les versions d'avant le 01/12)
+const DEFI_DAYS_MAX    = 365;      // durée personnalisée : de 1 à 365 jours, ou de 1 à 52 semaines
+const DEFI_WEEKS_MAX   = 52;
 // Suggestions en tête du choix de l'exercice (noms de la bibliothèque) et objectif proposé
 const DEFI_SUGGESTIONS = [
   { name: 'Pompes', goal: 100 },
@@ -51,6 +56,29 @@ const defiIsObj = o => !!o && typeof o === 'object' && !Array.isArray(o);
 function defiDate(day) { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d, 12); }
 function defiAddDays(day, n) { const t = defiDate(day); t.setDate(t.getDate() + n); return localISO(t.getTime()); }
 function defiDaysBetween(a, b) { return Math.round((defiDate(b) - defiDate(a)) / 86400000); }
+
+// ── Durée ───────────────────────────────────────────────────
+// Durée en jours d'un nombre et d'une unité (« 6 » « w » : 42), null hors bornes ; 0 : sans fin
+function defiDuration(n, unit = 'd') {
+  if (n === 0) return 0;
+  return unit === 'w' ? (Number.isInteger(n) && n >= 1 && n <= DEFI_WEEKS_MAX ? n * 7 : null)
+    : (Number.isInteger(n) && n >= 1 && n <= DEFI_DAYS_MAX ? n : null);
+}
+// Durée lue : days (0 à 365), sinon l'ancien champ length (30, 60, 0) ; unité gardée si elle tombe juste
+function cleanDefiDays(c) {
+  const days = Number.isInteger(c.days) && c.days >= 0 && c.days <= DEFI_DAYS_MAX ? c.days : DEFI_LENGTHS.includes(c.length) ? c.length : 0;
+  const unit = c.unit === 'w' && days > 0 && days % 7 === 0 ? 'w' : undefined;
+  return { days, unit };
+}
+// Ce qu'une version d'avant le 01/12 sait lire : 30 ou 60, sinon 0 (montré sans fin, jamais fermé à tort)
+function defiLegacyLength(days) { return days === 30 || days === 60 ? days : 0; }
+// Durée en jours, réglages compris (days absent : défi d'une version d'avant, pas encore relu)
+function defiDays(c) { return Number.isInteger(c.days) ? c.days : DEFI_LENGTHS.includes(c.length) ? c.length : 0; }
+// Écrit la durée sur un défi (days, length, unit)
+function defiSetDuration(c, days, unit) {
+  c.days = days; c.length = defiLegacyLength(days);
+  if (unit === 'w' && days > 0 && days % 7 === 0) c.unit = 'w'; else delete c.unit;
+}
 
 // ── Nettoyage ───────────────────────────────────────────────
 
@@ -121,13 +149,19 @@ function cleanDefi(c, id, now = Date.now()) {
   const name = typeof c.name === 'string' ? c.name.replace(/\s+/g, ' ').trim().slice(0, DEFI_NAME_MAX).trim() : '';
   const goals = cleanDefiGoals(c.goals, measure);
   if (!name || !hasVisible(name) || !goals.length || typeof c.start !== 'string' || !DEFI_DAY_RE.test(c.start)) return null;
-  const out = { id, name, measure, goals, start: c.start, length: DEFI_LENGTHS.includes(c.length) ? c.length : 0,
+  const { days, unit } = cleanDefiDays(c);
+  const out = { id, name, measure, goals, start: c.start, days, length: defiLegacyLength(days), ...(unit ? { unit } : {}),
     remind: typeof c.remind === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(c.remind) ? c.remind : null,
     pauses: cleanDefiPauses(c.pauses), at, log: {}, gone: cleanDefiGone(c.gone, now) };
   if (Number.isFinite(c.endedAt) && c.endedAt > 0) out.endedAt = Math.round(c.endedAt);
-  // Défi terminé : sa dernière année de journal seulement
-  out.log = cleanDefiLog(c.log, measure, now, out.endedAt ? localISO(Math.min(now, out.endedAt) - DEFI_ENDED_LOG_DAYS * 86400000) : undefined,
-    new Set(out.gone.map(g => g.id)));
+  // Défi terminé : sa dernière année de journal seulement ; un défi à durée (365 jours et des pauses) garde tout depuis
+  // son début, sinon ses premiers jours passeraient pour manqués
+  let oldest;
+  if (out.endedAt) {
+    oldest = localISO(Math.min(now, out.endedAt) - DEFI_ENDED_LOG_DAYS * 86400000);
+    if (days && out.start < oldest) { const floor = localISO(now - DEFI_LOG_DAYS * 86400000); oldest = out.start > floor ? out.start : floor; }
+  }
+  out.log = cleanDefiLog(c.log, measure, now, oldest, new Set(out.gone.map(g => g.id)));
   return out;
 }
 // Défis lus ; au-delà de DEFI_ENDED_KEEP défis terminés, les plus anciens deviennent des traces de suppression (datées
@@ -179,8 +213,9 @@ function defiPausedOn(c, day) { return (c.pauses || []).some(p => p.from <= day 
 function defiPaused(c, day = localISO()) { return defiPausedOn(c, day); }
 // Dernier jour du défi (inclus), pauses comprises en plus ; null : sans fin
 function defiLastDay(c, now = Date.now()) {
-  if (!c.length) return null;
-  let last = defiAddDays(c.start, c.length - 1);
+  const len = defiDays(c);
+  if (!len) return null;
+  let last = defiAddDays(c.start, len - 1);
   for (const p of c.pauses || []) {
     const to = p.to || localISO(now);
     if (p.from > last) continue;
@@ -248,17 +283,20 @@ function defiSteps(goal, measure = 'reps') {
 
 // ── Écriture ────────────────────────────────────────────────
 
-// Nouveau défi ; { ok, id?, error? } (error : 'name', 'goal', 'full')
-function defiCreate(d, { name, measure = 'reps', goal, length = 30, remind = null }, now = Date.now()) {
+// Nouveau défi ; { ok, id?, error? } (error : 'name', 'goal', 'length', 'full')
+// length : durée en jours (30, 60, 0 sans fin, ou de 1 à 365) ; unit 'w' : choisie en semaines (length = semaines × 7)
+function defiCreate(d, { name, measure = 'reps', goal, length = 30, unit, remind = null }, now = Date.now()) {
   const n = typeof name === 'string' ? name.replace(/\s+/g, ' ').trim() : '';
   if (!n || !hasVisible(n) || n.length > DEFI_NAME_MAX) return { ok: false, error: 'name' };
   const m = measure === 'time' ? 'time' : 'reps';
   const g = num(goal, 1, DEFI_GOAL_MAX[m], true);
   if (g === null) return { ok: false, error: 'goal' };
+  if (defiDuration(length) === null) return { ok: false, error: 'length' };
   if (defiList(d).length >= DEFI_MAX) return { ok: false, error: 'full' };
   const id = uid();
-  const c = cleanDefi({ name: n, measure: m, goals: [{ from: localISO(now), n: g }], start: localISO(now), length: DEFI_LENGTHS.includes(length) ? length : 30, remind, at: now }, id, now);
-  (d.defis ||= {})[id] = c;
+  const c = { name: n, measure: m, goals: [{ from: localISO(now), n: g }], start: localISO(now), remind, at: now };
+  defiSetDuration(c, length, unit);
+  (d.defis ||= {})[id] = cleanDefi(c, id, now);
   return { ok: true, id };
 }
 // Ajout du jour (ou d'un jour passé) ; renvoie l'ajout (pour Annuler), null si refusé
@@ -313,21 +351,28 @@ function defiRestoreDay(d, id, day, entries, now = Date.now()) {
   if (list.length) c.log[day] = list;
   return true;
 }
-// Réglages : objectif (à partir d'aujourd'hui), nom, durée, rappel
-function defiEdit(d, id, { goal, length, remind, name } = {}, now = Date.now()) {
+// Réglages : objectif (à partir d'aujourd'hui), nom, durée (length en jours, unit 'w' si choisie en semaines), rappel
+function defiEdit(d, id, { goal, length, unit, remind, name } = {}, now = Date.now()) {
   const c = defiGet(d, id);
   if (!c) return false;
   const today = localISO(now);
-  if (goal !== undefined) {
-    const g = num(goal, 1, DEFI_GOAL_MAX[c.measure], true);
-    if (g === null) return false;
-    if (g !== defiGoalOn(c, today)) c.goals = cleanDefiGoals([...c.goals.filter(x => x.from !== today), { from: today, n: g }], c.measure);
-  }
-  if (length !== undefined && DEFI_LENGTHS.includes(length)) c.length = length;
+  // Durée : bornée, et jamais plus courte que les jours déjà faits (pour finir avant, « Arrêter le défi »)
+  if (length !== undefined && (defiDuration(length) === null || (length && length < defiMinDays(c, now)))) return false;
+  const g = goal === undefined ? undefined : num(goal, 1, DEFI_GOAL_MAX[c.measure], true);
+  if (g === null) return false;
+  if (g !== undefined && g !== defiGoalOn(c, today)) c.goals = cleanDefiGoals([...c.goals.filter(x => x.from !== today), { from: today, n: g }], c.measure);
+  if (length !== undefined) defiSetDuration(c, length, unit);
   if (remind !== undefined) c.remind = typeof remind === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(remind) ? remind : null;
   if (typeof name === 'string' && hasVisible(name)) c.name = name.replace(/\s+/g, ' ').trim().slice(0, DEFI_NAME_MAX).trim();
   c.at = now;
   return true;
+}
+// Durée la plus courte qu'on peut encore donner au défi : les jours faits jusqu'à aujourd'hui compris, pauses retirées
+function defiMinDays(c, now = Date.now()) {
+  const today = localISO(now);
+  let n = 0;
+  for (let day = c.start, i = 0; day <= today && i < DEFI_LOG_DAYS; day = defiAddDays(day, 1), i++) if (!defiPausedOn(c, day)) n++;
+  return Math.max(1, n);
 }
 // Pause (à partir d'aujourd'hui) et reprise (la pause s'arrête hier ; reprise le jour même : pause effacée)
 function defiPause(d, id, on, now = Date.now()) {
@@ -362,7 +407,7 @@ function defiDelete(d, id, now = Date.now()) {
   d.defis[id] = { id, deleted: true, at: now };
   return before;
 }
-// Défis terminés d'eux-mêmes (30 ou 60 jours passés) : arrêtés au premier passage, pour libérer la place
+// Défis terminés d'eux-mêmes (leur durée passée) : arrêtés au premier passage, pour libérer la place
 function defiCloseFinished(d, now = Date.now()) {
   let n = 0;
   for (const c of defiList(d)) {
@@ -375,11 +420,19 @@ function defiCloseFinished(d, now = Date.now()) {
 // ── Synchro : fusion de deux versions ─────────────────────
 // Réglages au plus récent (at) ; ajouts réunis par identifiant, sans ceux retirés d'un côté ou de l'autre.
 // Commutative : A fusionné avec B donne la même chose que B avec A.
-function mergeDefi(a, b, now = Date.now()) {
+// oldA, oldB : version écrite par une app d'avant le 01/12 (sans days) : elle ne connaît que length 30, 60 ou 0. Si elle
+// gagne avec le même length que l'autre côté, elle n'a pas touché à la durée : la durée de l'autre côté (45 jours,
+// 6 semaines) est gardée ; un length changé là-bas (30 jours choisi) est un vrai choix et gagne.
+function mergeDefi(a, b, now = Date.now(), oldA = false, oldB = false) {
   if (!a) return b; if (!b) return a;
-  const win = (b.at || 0) > (a.at || 0) || ((b.at || 0) === (a.at || 0) && stableJson(b) > stableJson(a)) ? b : a;
+  let win = (b.at || 0) > (a.at || 0) || ((b.at || 0) === (a.at || 0) && stableJson(b) > stableJson(a)) ? b : a;
   if (win.deleted) return { id: win.id, deleted: true, at: win.at };
   if (a.deleted || b.deleted) return { ...win };   // supprimé avant une modification plus récente : la modification gagne
+  const lose = win === a ? b : a, winOld = win === a ? oldA : oldB, loseOld = win === a ? oldB : oldA;
+  if (winOld && !loseOld && win.length === lose.length) {
+    win = { ...win, days: lose.days };
+    if (lose.unit) win.unit = lose.unit; else delete win.unit;
+  }
   const goneList = cleanDefiGone([...(a.gone || []), ...(b.gone || [])], now), gone = new Set(goneList.map(g => g.id));
   const log = {};
   for (const day of new Set([...Object.keys(a.log || {}), ...Object.keys(b.log || {})])) {
@@ -394,10 +447,15 @@ function mergeDefi(a, b, now = Date.now()) {
   }
   return cleanDefi({ ...win, log, gone: goneList }, win.id, now);
 }
+// Défi écrit par une app d'avant le 01/12 : ni days, ni trace de suppression
+function defiIsOld(raw) { return defiIsObj(raw) && raw.deleted !== true && raw.days === undefined; }
 function mergeDefis(local, remote, now = Date.now()) {
   const l = cleanDefis(local, now), r = cleanDefis(remote, now);
   const out = {};
-  for (const id of new Set([...Object.keys(l), ...Object.keys(r)])) { const m = mergeDefi(l[id], r[id], now); if (m) out[id] = m; }
+  for (const id of new Set([...Object.keys(l), ...Object.keys(r)])) {
+    const m = mergeDefi(l[id], r[id], now, defiIsOld(local?.[id]), defiIsOld(remote?.[id]));
+    if (m) out[id] = m;
+  }
   return out;
 }
 
@@ -419,7 +477,19 @@ function defiAmountSpoken(n, measure) {
   return [m ? `${m} minute${m > 1 ? 's' : ''}` : '', s ? `${s} seconde${s > 1 ? 's' : ''}` : ''].filter(Boolean).join(' ');
 }
 function defiStepLabel(n, measure) { return measure === 'time' && n >= 60 ? `+${n / 60} min` : `+${n}${measure === 'time' ? ' s' : ''}`; }
-function defiLengthText(c) { return c.length ? `${c.length} jours` : 'Sans fin'; }
+// « 30 jours », « 6 semaines », « 1 jour », « Sans fin » : dans l'unité choisie
+function defiLengthText(c) {
+  const days = defiDays(c);
+  if (!days) return 'Sans fin';
+  return c.unit === 'w' ? plural(days / 7, 'semaine', 'semaines') : plural(days, 'jour', 'jours');
+}
+// Où en est le défi : « Jour 12 sur 45 », « Semaine 2 sur 6 », « Jour 12, sans fin »
+function defiProgressText(c, dayNo) {
+  const days = defiDays(c);
+  if (!days) return `Jour\u00a0${dayNo}, sans\u00a0fin`;
+  const d = Math.min(dayNo, days);
+  return c.unit === 'w' ? `Semaine\u00a0${Math.ceil(d / 7)}\u00a0sur\u00a0${days / 7}` : `Jour\u00a0${d}\u00a0sur\u00a0${days}`;
+}
 // « 12 jours de suite », « 1 jour », « Pas encore de jour tenu »
 function defiStreakText(n) { return n ? `${n} jour${n > 1 ? 's' : ''} de suite` : 'Pas encore de jour tenu'; }
 // Titre court d'un défi : « 100 pompes par jour » (nom tel qu'écrit, en minuscule après le nombre)

@@ -419,5 +419,101 @@ def t_recap(bench):
             R.check('defis' not in sept, f'{theme} septembre sans défi : pas de bloc')
 
 
+def t_duree(bench):
+    """Durée au choix : « Personnalisée », 6 semaines puis 45 jours, sur iPhone 13 (WebKit), en clair et en sombre.
+    Textes dans l'unité choisie (« 6 semaines », jamais « 42 jours »), bornes dites sous le champ, segmenté qui tient
+    dans la largeur, cibles de 44 pt ; Modifier rouvre la durée personnalisée."""
+    eng = dict((d, e) for e, d in ALL_DEVICES)['iPhone 13']
+    for theme in ('dark', 'light'):
+        t = f'durée {theme}'
+        with bench.frozen_page(NOW, eng, 'iPhone 13', theme) as page:
+            open_app(page, theme, data_json(with_defis=False))
+
+            def form(name):
+                page.click('[data-action="defi-new"]')
+                page.wait_for_selector('.sess-sheet--addex .ax__item')
+                page.click(f'.sess-sheet--addex [data-action="ax-pick"][data-name="{name}"]')
+                page.wait_for_selector('.defi-form')
+                settle(page)
+
+            # 6 semaines (Pompes)
+            form('Pompes')
+            R.check(page.locator('.defi-form__custom').is_hidden(), f'{t} : durée personnalisée cachée tant qu\'on ne la choisit pas')
+            page.click('.defi-form [data-len="custom"]')
+            R.check(page.locator('.defi-form__custom').is_visible(), f'{t} : « Personnalisée » montre le nombre et l\'unité')
+            fits = page.evaluate("[...document.querySelectorAll('.defi-form__len, .defi-form__lencell, .defi-form__unitseg, .defi-form__len .segmented__btn, .defi-form__unitseg .segmented__btn')].every(e => e.scrollWidth <= e.clientWidth + 1)")
+            R.check(fits, f'{t} : « Personnalisée » et la ligne de la durée tiennent dans la largeur')
+            R.check(page.get_attribute('.defi-form [data-unit="w"]', 'aria-pressed') == 'true' and page.input_value('#defiLenN') == '6',
+                    f'{t} : proposé 6 semaines')
+            foot = nb(page.inner_text('#defiLenFoot'))
+            R.check(foot == 'De 1 à 52 semaines. Dernier jour : mardi 15 décembre.', f'{t} : bornes et dernier jour ({foot!r})')
+            R.check(not small_targets(page, '.defi-form button, .defi-form input'), f'{t} : cibles de 44 pt {small_targets(page, ".defi-form button, .defi-form input")}')
+            page.fill('#defiLenN', '53')
+            page.click('.sheet__btn--confirm')
+            R.check(nb(page.inner_text('#defiErr')) == 'Durée : de 1 à 52 semaines.', f'{t} : 53 semaines refusé, dit sous le champ')
+            page.fill('#defiLenN', '6')
+            R.check(page.inner_text('#defiErr') == '', f'{t} : message retiré à la correction')
+            shot(page, LOT, f'12-duree-6-semaines-{theme}')
+            page.click('.sheet__btn--confirm')
+            page.wait_for_function("!document.querySelector('.sheet-root')")
+            settle(page)
+            c = page.evaluate("(() => { const c = defiList(data).find(x => x.name === 'Pompes'); return c && [c.days, c.unit || null, c.length]; })()")
+            R.check(c == [42, 'w', 0], f'{t} : 6 semaines enregistrées en 42 jours, unité gardée ({c})')
+            pid = page.evaluate("defiList(data).find(x => x.name === 'Pompes').id")
+            page.click(f'[data-action="defi-open"][data-id="{pid}"]')
+            page.wait_for_selector('.defi-view')
+            goal, hero = nb(page.inner_text('.defi-view__goal')), nb(page.inner_text('.defi-hero__len'))
+            R.check('6 semaines' in goal and '42' not in goal, f'{t} : fiche « 6 semaines » ({goal!r})')
+            R.check(hero == 'Semaine 1 sur 6', f'{t} : « Semaine 1 sur 6 » ({hero!r})')
+            shot(page, LOT, f'13-fiche-6-semaines-{theme}')
+            # Modifier : la durée personnalisée est rouverte telle quelle
+            page.click('[data-action="defi-edit"]')
+            page.wait_for_selector('.defi-form')
+            settle(page)
+            R.check(page.get_attribute('.defi-form [data-len="custom"]', 'aria-pressed') == 'true' and page.input_value('#defiLenN') == '6'
+                    and page.get_attribute('.defi-form [data-unit="w"]', 'aria-pressed') == 'true', f'{t} : Modifier rouvre 6 semaines')
+            page.click('.sheet__btn--cancel')
+            page.wait_for_function("!document.querySelector('.sheet-root')")
+            settle(page)
+            page.click('.navbar [data-action="back"]')
+            settle(page)
+
+            # 45 jours (Dips)
+            form('Dips')
+            page.click('.defi-form [data-len="custom"]')
+            page.click('.defi-form [data-unit="d"]')
+            page.fill('#defiLenN', '45')
+            foot = nb(page.inner_text('#defiLenFoot'))
+            R.check(foot == 'De 1 à 365 jours. Dernier jour : vendredi 18 décembre.', f'{t} : 45 jours, dernier jour ({foot!r})')
+            R.check(page.get_attribute('#defiLenN', 'aria-label') == 'Durée, en jours', f'{t} : VoiceOver dit l\'unité')
+            shot(page, LOT, f'14-duree-45-jours-{theme}')
+            page.click('.sheet__btn--confirm')
+            page.wait_for_function("!document.querySelector('.sheet-root')")
+            settle(page)
+            c = page.evaluate("(() => { const c = defiList(data).find(x => x.name === 'Dips'); return c && [c.days, c.unit || null, c.length, defiLastDay(c)]; })()")
+            R.check(c == [45, None, 0, '2026-12-18'], f'{t} : 45 jours enregistrés ({c})')
+            did = page.evaluate("defiList(data).find(x => x.name === 'Dips').id")
+            page.click(f'[data-action="defi-open"][data-id="{did}"]')
+            page.wait_for_selector('.defi-view')
+            goal, hero = nb(page.inner_text('.defi-view__goal')), nb(page.inner_text('.defi-hero__len'))
+            R.check('45 jours' in goal and hero == 'Jour 1 sur 45', f'{t} : fiche « 45 jours », « Jour 1 sur 45 » ({goal!r}, {hero!r})')
+            shot(page, LOT, f'15-fiche-45-jours-{theme}')
+            R.check(no_hscroll(page), f'{t} : pas de défilement horizontal')
+            R.check(not page.errors, f'{t} : aucune erreur JS {page.errors[:2]}')
+    # iPhone SE, texte AX33 : la durée personnalisée passe en colonne, rien de coupé
+    eng = dict((d, e) for e, d in ALL_DEVICES)['iPhone SE']
+    with bench.frozen_page(NOW, eng, 'iPhone SE', 'light') as page:
+        open_app(page, 'light', data_json(with_defis=False))
+        big_text(page)
+        page.click('[data-action="defi-new"]')
+        page.wait_for_selector('.sess-sheet--addex .ax__item')
+        page.click('.sess-sheet--addex [data-action="ax-pick"][data-name="Pompes"]')
+        page.wait_for_selector('.defi-form')
+        page.click('.defi-form [data-len="custom"]')
+        page.locator('.defi-form__custom').scroll_into_view_if_needed()
+        layout(page, 'SE-light', 'durée personnalisée AX33', '.defi-form')
+        shot(page, LOT, '16-duree-xl-SE-light')
+
+
 if __name__ == '__main__':
-    run_main(R, [t_parcours, t_video], once=[t_creation, t_pause_arret, t_minuit, t_vide_et_xl, t_progres, t_recap])
+    run_main(R, [t_parcours, t_video], once=[t_creation, t_duree, t_pause_arret, t_minuit, t_vide_et_xl, t_progres, t_recap])
