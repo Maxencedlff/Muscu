@@ -73,7 +73,7 @@ export default function ({ test, assert, sameJSON, ROOT }) {
     // doit jamais être rattaché à un compte) : elle ne lit aucun jeton, et ne touche la base qu'après la
     // validation du corps (liste blanche) et la limite de fréquence par appareil.
     const ANONYMOUS = ['error-report'];
-    // Sonde de surveillance health (docs/SURVEILLANCE.md), anonyme PAR CONCEPTION (UptimeRobot n'envoie aucun en-tête) :
+    // Sonde de surveillance health (docs/SURVEILLANCE.md), anonyme PAR CONCEPTION (la sonde mdlf-sonde n'envoie aucun en-tête) :
     // aucun jeton lu, GET/HEAD seulement, et la base (pingDb) n'est touchée qu'après la méthode et les limites de débit.
     const PROBE = ['health'];
     // Cœur séparé (plan-import-ai, docs/IMPORT_IA.md) : le handler est construit par core.ts (makeHandler), testé sans

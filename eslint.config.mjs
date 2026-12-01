@@ -22,6 +22,11 @@ export default [
     files: ['supabase/functions/**/*.js'],
     languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: { ...globals['shared-node-browser'], crypto: 'readonly' } },
   },
+  // Sonde Cloudflare (tools/sonde) : module ES du runtime Workers (fetch, Response, AbortSignal, btoa, crypto)
+  {
+    files: ['tools/sonde/*.js'],
+    languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: { ...globals['shared-node-browser'], ...globals.serviceworker } },
+  },
   // Contrôles injectés dans la page par l'outil du panel (tests/panel) : script de navigateur
   {
     files: ['tests/panel/*.js'],

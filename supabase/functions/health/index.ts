@@ -1,4 +1,4 @@
-// Sonde de surveillance (docs/SURVEILLANCE.md), appelée par UptimeRobot toutes les 5 minutes.
+// Sonde de surveillance (docs/SURVEILLANCE.md), appelée par la sonde Cloudflare mdlf-sonde (tools/sonde) toutes les 5 minutes.
 //
 // 1. Appel ANONYME : verify_jwt = false (config.toml), aucun jeton ni en-tête lu, sauf l'adresse pour la limite.
 // 2. GET ou HEAD seulement (405 sinon, OPTIONS compris) ; CORS fermé : aucun Access-Control-Allow-Origin.

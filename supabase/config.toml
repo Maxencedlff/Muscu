@@ -74,6 +74,6 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.health]
-# Sonde de surveillance (docs/SURVEILLANCE.md), appelée par UptimeRobot sans aucun en-tête : aucun jeton lu, GET ou
+# Sonde de surveillance (docs/SURVEILLANCE.md), appelée par la sonde Cloudflare mdlf-sonde (tools/sonde) sans aucun en-tête : aucun jeton lu, GET ou
 # HEAD seulement, CORS fermé, limites de débit dans le code ; une seule requête légère (public.ping), aucune donnée
 verify_jwt = false
