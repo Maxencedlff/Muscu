@@ -1,4 +1,4 @@
--- Retour arrière de 20261203020000_erreurs_en_hausse.sql (alerte « les erreurs de l'app grimpent », docs/SURVEILLANCE.md).
+-- Retour arrière de 20261203030000_erreurs_en_hausse.sql (alerte « les erreurs de l'app grimpent », docs/SURVEILLANCE.md).
 -- Retire la tâche pg_cron erreurs-en-hausse, private.error_spike_check et son état (total des occurrences, heure du dernier
 -- e-mail) ; srv_admin_alert_claim et srv_admin_alert_release reprennent le texte de 20261202010000_alerte_mail.sql (le
 -- nom ErreursEnHausse y est de nouveau refusé). Rien d'autre n'est effacé : error_reports et le jeton du jour des autres

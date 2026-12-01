@@ -16,7 +16,7 @@
 -- donnée d'élève (ni compte, ni message d'erreur, ni appareil).
 -- Les autres alertes gardent leur jeton du jour (private.admin_alert_sent) : srv_admin_alert_claim et
 -- srv_admin_alert_release reprennent le texte de 20261202010000_alerte_mail.sql, avec ErreursEnHausse en plus.
--- Retour arrière : supabase/rollback/20261203020000_erreurs_en_hausse_down.sql.
+-- Retour arrière : supabase/rollback/20261203030000_erreurs_en_hausse_down.sql.
 
 create table private.error_spike_state (
   id boolean primary key default true check (id),   -- une seule ligne

@@ -2,7 +2,7 @@
 
 État au 01/12/2026 (feu vert de Maxence : « oui global ») : **écrit et testé, rien n'est branché en production.**
 - Fonction `health` : écrite et testée (`supabase/functions/health/`, `tests/deno/health.test.ts`), **pas déployée**.
-- Alerte « erreurs en hausse » : migration `20261203020000_erreurs_en_hausse.sql` écrite et testée, **pas appliquée** ;
+- Alerte « erreurs en hausse » : migration `20261203030000_erreurs_en_hausse.sql` écrite et testée, **pas appliquée** ;
   `alerte-admin` à redéployer avec.
 - UptimeRobot : compte et sondes **à créer ensemble** (pas à pas plus bas).
 
@@ -135,7 +135,7 @@ permet pas d'envoyer d'après la page des prix (à revérifier ce jour-là) ; `h
 
 ## Alerte « les erreurs grimpent » (dans Supabase, avec alerte-admin)
 
-Écrite le 01/12/2026, **pas appliquée** : `supabase/migrations/20261203020000_erreurs_en_hausse.sql`.
+Écrite le 01/12/2026, **pas appliquée** : `supabase/migrations/20261203030000_erreurs_en_hausse.sql`.
 
 ### Règle
 
@@ -157,8 +157,8 @@ Seuil de départ, à revoir après deux semaines de vrais chiffres (`node script
 
 ### Fichiers
 
-- Migration `supabase/migrations/20261203020000_erreurs_en_hausse.sql`, retour arrière
-  `supabase/rollback/20261203020000_erreurs_en_hausse_down.sql` (−36 dans `supabase/rollback/ORDRE.md`).
+- Migration `supabase/migrations/20261203030000_erreurs_en_hausse.sql`, retour arrière
+  `supabase/rollback/20261203030000_erreurs_en_hausse_down.sql` (−36 dans `supabase/rollback/ORDRE.md`).
 - `supabase/functions/alerte-admin/alert-policy.js` : `ErreursEnHausse` et son texte.
 - Tests : `tests/sql/erreurs_en_hausse_test.sql` (droits, premier passage, seuil 50 / 51, build `serveur` exclue, sans
   secret, une par heure, rendu du jeton, purge, pg_net en panne), `tests/sql/erreurs_en_hausse_rollback_test.sh`,
@@ -172,7 +172,7 @@ Seuil de départ, à revoir après deux semaines de vrais chiffres (`node script
    `select jobname, schedule from cron.job where jobname = 'erreurs-en-hausse';` → une ligne.
 3. Premier passage à la main : `select private.error_spike_check();` → `{"called": false, …}` (il ne fait que noter le total).
 
-Retour arrière : `supabase/rollback/20261203020000_erreurs_en_hausse_down.sql` dans l'éditeur SQL ; `alerte-admin` peut rester.
+Retour arrière : `supabase/rollback/20261203030000_erreurs_en_hausse_down.sql` dans l'éditeur SQL ; `alerte-admin` peut rester.
 
 ### Pourquoi pas UptimeRobot pour ça
 
@@ -184,6 +184,6 @@ porte de plus ; la tâche pg_cron reste à l'intérieur.
 - [ ] Branche `sauve-fichiers` dans `main`.
 - [ ] `supabase functions deploy health` puis les deux `curl` plus haut.
 - [ ] Compte UptimeRobot, les cinq sondes, l'essai de l'alerte (section « UptimeRobot, pas à pas »).
-- [ ] `supabase functions deploy alerte-admin`, puis la migration `20261203020000_erreurs_en_hausse.sql`.
+- [ ] `supabase functions deploy alerte-admin`, puis la migration `20261203030000_erreurs_en_hausse.sql`.
 - [ ] Après deux semaines : revoir le seuil de 50 et la fréquence des e-mails.
 - [ ] Le jour où la build 133 n'est plus utilisée : retirer la sonde `mdlf-ota.vercel.app`.
