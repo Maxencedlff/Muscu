@@ -1,0 +1,26 @@
+# Worker de surveillance de MDLF Training (docs/SURVEILLANCE.md). Aucun secret ici.
+# Déploiement : tools/sonde/README.md
+name = "mdlf-sonde"
+main = "worker.js"
+compatibility_date = "2025-11-01"
+workers_dev = false
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+# État entre deux passages (compte des échecs, date du dernier mail). L'id n'est pas un secret.
+[[kv_namespaces]]
+binding = "ETAT"
+id = "A_REMPLIR_APRES_CREATION"
+
+# Envoi par Email Routing : seulement vers cette adresse, qui doit être une destination VÉRIFIÉE
+# du compte (c'est celle vers laquelle contact@mdlf.app est renvoyé).
+[[send_email]]
+name = "MAIL"
+destination_address = "maxdelafouch@gmail.com"
+
+[vars]
+DESTINATAIRE = "maxdelafouch@gmail.com"
+
+[observability]
+enabled = true

@@ -8,7 +8,7 @@ name: Tests
 #     1180 et 820 px, sombre et clair, plus sa version construite (dist-coach/) avec le vrai supabase-js, le mode coach
 #     grand écran de l'app sur iPad (Chromium et WebKit, docs/COACH_IPAD.md) et la mise en page tablette de tous les
 #     écrans de l'app (docs/IPAD.md) ;
-#  3. edge : les 17 fonctions Edge (supabase/functions) compilées par Deno (deno check, dépendances figées
+#  3. edge : les 18 fonctions Edge (supabase/functions) compilées par Deno (deno check, dépendances figées
 #     par supabase/functions/deno.lock) et appelées pour de vrai par tests/deno (refus d'entrée, sans réseau) ;
 #  4. deploy : sur main seulement, et seulement si 1, 2 et 3 sont verts, publication de web-public/ sur
 #     https://mdlf.app (Cloudflare Pages, projet mdlf-web), puis copie de secours sur le projet Vercel « muscu »
@@ -108,6 +108,8 @@ jobs:
         run: bash tests/sql/alerte_stockage_rollback_test.sh
       - name: Retour arrière de l'alerte par e-mail à Maxence
         run: bash tests/sql/alerte_mail_rollback_test.sh
+      - name: Retour arrière de l'alerte des erreurs en hausse (préparée, pas appliquée)
+        run: bash tests/sql/erreurs_en_hausse_rollback_test.sh
       - name: Contenu web de l'app iOS
         run: npm ci && npm run web:build
       - name: Lint (ESLint, erreurs réelles)
@@ -116,6 +118,8 @@ jobs:
       # puis les tests de l'outil ; après npm ci : acorn et eslint-scope viennent d'ESLint
       - name: Architecture (couches, taille, ordre de chargement, doublons app / site, docs)
         run: node tools/archi/check.mjs && node --test tools/archi/check.test.mjs
+      - name: Sonde Cloudflare (tools/sonde, logique d'alerte)
+        run: node --test tools/sonde/
 
   e2e:
     # Conteneur officiel de Playwright (navigateurs et dépendances système déjà dedans) : plus d'installation

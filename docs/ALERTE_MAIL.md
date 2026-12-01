@@ -10,6 +10,7 @@ Feu vert de Maxence du 30/11/2026. Les alertes serveur qui demandent une action 
 | `VisioQuotaTurnNear` | `public.visio_turn_grant` (fonction `visio-turn`), à 80 % du plafond | relais à N % du plafond du mois (Go utilisés sur `VISIO_TURN_CAP_GB`) |
 | `VisioQuotaTurn` | même fonction, au plafond | nouveaux appels refusés jusqu'au mois prochain |
 | `AlerteEssai` | à la main, pour essayer la chaîne | objet « MDLF : essai de l'alerte automatique » |
+| `ErreursEnHausse` (pas une ligne d'`error_reports` : appel direct) | `private.error_spike_check` (`20261203030000_erreurs_en_hausse.sql`, pg_cron toutes les 15 min, **pas appliquée**), plus de 50 occurrences en 15 min ; **au plus un e-mail par heure** | « 180 erreurs de l'app en 15 minutes, dont 34 erreurs nouvelles, surtout sur la version … » (`docs/SURVEILLANCE.md`) |
 
 Aucune donnée d'élève : seulement le nom de l'alerte et des sommes (octets du stockage, Go du relais).
 

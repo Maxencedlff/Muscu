@@ -2522,6 +2522,8 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 (await import('./shopping.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
 // ── Remontée des erreurs, 29/11 (tests dans error-report.mjs, contexte à part) ──
 (await import('./error-report.mjs')).default({ test, assert, sameJSON, ROOT });
+// Sauvegarde chiffrée des fichiers du Storage (scripts/sauvegarde-fichiers.mjs, docs/SAUVEGARDES.md)
+(await import('./sauvegarde-fichiers.mjs')).default({ test, assert, ROOT });
 
 // ── Exécution ───────────────────────────────────────────────
 
