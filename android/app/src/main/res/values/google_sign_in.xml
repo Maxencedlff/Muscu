@@ -9,5 +9,5 @@
   la connexion par code e-mail reste.
 -->
 <resources>
-    <string name="mdlf_google_server_client_id" translatable="false">REMPLACER_PAR_LE_CLIENT_WEB.apps.googleusercontent.com</string>
+    <string name="mdlf_google_server_client_id" translatable="false">374163315572-ebbeq4okiit3f5pdq8hm2jkb5vhqrleq.apps.googleusercontent.com</string>
 </resources>
