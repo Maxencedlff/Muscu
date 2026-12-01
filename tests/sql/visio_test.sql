@@ -280,9 +280,12 @@ declare id uuid; j jsonb; e numeric; ok boolean;
 begin
   -- Estimation : un identifiant de 20 min = 1,25 Mbit/s pendant 20 min = 0,1875 Go ; un appel fini l'arrête plus tôt
   delete from private.visio_turn_grants;
-  insert into private.visio_turn_grants (user_id, call_id, at) values (null, gen_random_uuid(), now() - interval '30 minutes');
+  -- Jamais avant le début du mois (le test tournait à 00:24 UTC le 1er : identifiant compté au mois d'avant)
+  insert into private.visio_turn_grants (user_id, call_id, at)
+    values (null, gen_random_uuid(), greatest(now() - interval '30 minutes', private.visio_month_start()));
   e := private.visio_relay_estimate_gb();
-  if e <> 0.188 then raise 'estimation d''un identifiant de 20 min : %', e; end if;
+  if now() >= private.visio_month_start() + interval '20 minutes' and e <> 0.188 then
+    raise 'estimation d''un identifiant de 20 min : %', e; end if;
   -- Le mois d'avant ne compte pas
   insert into private.visio_turn_grants (user_id, call_id, at) values (null, gen_random_uuid(), private.visio_month_start() - interval '1 hour');
   if private.visio_relay_estimate_gb() <> e then raise 'mois d''avant compté'; end if;
