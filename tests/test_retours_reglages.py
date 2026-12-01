@@ -22,6 +22,9 @@ from fixtures import *  # noqa
 
 LOT = 'retours_reglages'
 R = Results(LOT)
+# Calendrier de l'Historique : horloge figée au milieu d'un mois, à l'heure de Paris. Sans elle, le 1er du mois
+# (ou les premiers jours), les séances « il y a 4, 6 et 8 jours » tombent au mois d'avant et le mois affiché est vide.
+CAL_NOW = local_ms(2026, 11, 18, 18, 30, tz=PARIS)
 
 CONTRAST_JS = """([fg, bg]) => {
   const rgb = c => { const p = document.createElement('i'); p.style.color = c; document.body.append(p);
@@ -148,8 +151,8 @@ def t_champ_coupe(bench, eng, dev, theme):
 
 def t_calendrier(bench, eng, dev, theme):
     t = tag(dev, theme)
-    with bench.page(eng, dev, theme) as page:
-        seed(page, theme, ppl_v2_today_json(), extra={'mdlf_hist_cal': '1'})
+    with bench.frozen_page(CAL_NOW, eng, dev, theme) as page:
+        seed(page, theme, ppl_v2_today_json(now_ms=CAL_NOW), extra={'mdlf_hist_cal': '1'})
         page.locator('.tabbar [data-tab="history"]').click()
         settle(page)
         page.wait_for_selector('.hcal [data-action="hcal-day"]')
@@ -213,8 +216,8 @@ def o_captures(bench):
         for theme in THEMES:
             for ax in ((False, True) if dev == 'iPhone SE' else (False,)):
                 n = f'{dev}-{theme}{"-AX33" if ax else ""}'.replace(' ', '_')
-                with bench.page('chromium', dev, theme) as page:
-                    seed(page, theme, ppl_v2_today_json(), extra={'mdlf_hist_cal': '1'})
+                with bench.frozen_page(CAL_NOW, 'chromium', dev, theme) as page:
+                    seed(page, theme, ppl_v2_today_json(now_ms=CAL_NOW), extra={'mdlf_hist_cal': '1'})
                     if ax:
                         big_text(page)
                     go(page, 'settings')

@@ -276,15 +276,19 @@ end $$;
 reset role;
 delete from private.social_rate where action in ('visio_turn', 'visio_call');
 do $$
-declare id uuid; j jsonb; e numeric; ok boolean;
+declare id uuid; j jsonb; e numeric; ok boolean; ms timestamptz := private.visio_month_start(); t1 timestamptz; t2 timestamptz; n int;
 begin
+  -- Toutes les dates de ce bloc sont bornées au début du mois (private.visio_month_start) : la première demi-heure du 1er,
+  -- now() - 30 min tombe au mois d'avant, qui ne compte pas. Les valeurs attendues se calculent alors sur le temps écoulé
+  -- depuis le début du mois ; le reste du mois, ce sont les valeurs exactes (0,188 Go, 0,234 Go, 6 identifiants).
   -- Estimation : un identifiant de 20 min = 1,25 Mbit/s pendant 20 min = 0,1875 Go ; un appel fini l'arrête plus tôt
   delete from private.visio_turn_grants;
   -- Jamais avant le début du mois (le test tournait à 00:24 UTC le 1er : identifiant compté au mois d'avant)
-  insert into private.visio_turn_grants (user_id, call_id, at)
-    values (null, gen_random_uuid(), greatest(now() - interval '30 minutes', private.visio_month_start()));
+  t1 := greatest(now() - interval '30 minutes', ms);
+  insert into private.visio_turn_grants (user_id, call_id, at) values (null, gen_random_uuid(), t1);
   e := private.visio_relay_estimate_gb();
-  if now() >= private.visio_month_start() + interval '20 minutes' and e <> 0.188 then
+  if e <> round(least(1200, extract(epoch from now() - t1)) * 1250000 / 8 / 1e9, 3)
+     or (now() >= ms + interval '20 minutes' and e <> 0.188) then
     raise 'estimation d''un identifiant de 20 min : %', e; end if;
   -- Le mois d'avant ne compte pas
   insert into private.visio_turn_grants (user_id, call_id, at) values (null, gen_random_uuid(), private.visio_month_start() - interval '1 hour');
@@ -292,11 +296,19 @@ begin
   -- Renouvelé au bout de 5 min : la première ne compte que 5 min
   delete from private.visio_turn_grants;
   id := gen_random_uuid();
-  insert into private.visio_turn_grants (user_id, call_id, at) values (pg_temp.vu('s'), id, now() - interval '30 minutes'), (pg_temp.vu('s'), id, now() - interval '25 minutes');
-  if private.visio_relay_estimate_gb() <> round((300 + 1200) * 1250000 / 8 / 1e9, 3) then raise 'renouvellement : %', private.visio_relay_estimate_gb(); end if;
+  t1 := greatest(now() - interval '30 minutes', ms);
+  t2 := t1 + least(interval '5 minutes', (now() - t1) / 2);   -- 5 min plus tard (moitié du temps écoulé le 1er à 00:10)
+  insert into private.visio_turn_grants (user_id, call_id, at) values (pg_temp.vu('s'), id, t1), (pg_temp.vu('s'), id, t2);
+  e := round((extract(epoch from t2 - t1) + least(1200, extract(epoch from now() - t2))) * 1250000 / 8 / 1e9, 3);
+  if now() >= ms + interval '30 minutes' and e <> round((300 + 1200) * 1250000 / 8 / 1e9, 3) then raise 'attendu du renouvellement : %', e; end if;
+  if private.visio_relay_estimate_gb() <> e then raise 'renouvellement : % (attendu %)', private.visio_relay_estimate_gb(), e; end if;
   -- Seuil à 1 Go : 6 identifiants de 20 min (1,125 Go) le dépassent
   delete from private.visio_turn_grants;
-  insert into private.visio_turn_grants (user_id, call_id, at) select null, gen_random_uuid(), now() - interval '25 minutes' from generate_series(1, 6);
+  -- (le 1er à 00:10, chaque identifiant n'a que 10 min : il en faut 12)
+  t1 := greatest(now() - interval '25 minutes', ms);
+  n := ceil(1.125e9 * 8 / 1250000 / greatest(1, least(1200, extract(epoch from now() - t1))));
+  insert into private.visio_turn_grants (user_id, call_id, at) select null, gen_random_uuid(), t1 from generate_series(1, n);
+  if private.visio_relay_estimate_gb() < 1 then raise 'identifiants sous le seuil : %', private.visio_relay_estimate_gb(); end if;
   set local role authenticated;
   perform pg_temp.vlogin('s');
   id := (public.visio_call(null) ->> 'id')::uuid;   -- seuil par défaut (700 Go) : appel permis
