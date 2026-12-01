@@ -3,6 +3,9 @@
 import { createClient, type User } from 'npm:@supabase/supabase-js@2.118.0';
 import { decodeJwt } from 'npm:jose@5.9.6';
 import { requireCaller } from './auth-guard.js';
+import { env, publishableKey, secretKey } from './keys.ts';
+
+export { env, secretKey };
 
 export const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -11,17 +14,6 @@ export const CORS = {
 };
 export const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
-
-export const env = (k: string) => Deno.env.get(k) ?? '';
-// Clé serveur : nouveau format (SUPABASE_SECRET_KEYS, JSON { nom: clé }) ou ancienne service_role
-export function secretKey(): string {
-  try { const keys = JSON.parse(env('SUPABASE_SECRET_KEYS') || '{}'); const k = keys.default ?? Object.values(keys)[0]; if (k) return String(k); } catch { /* format ancien */ }
-  return env('SUPABASE_SERVICE_ROLE_KEY');
-}
-function publishableKey(): string {
-  try { const keys = JSON.parse(env('SUPABASE_PUBLISHABLE_KEYS') || '{}'); const k = keys.default ?? Object.values(keys)[0]; if (k) return String(k); } catch { /* format ancien */ }
-  return env('SUPABASE_ANON_KEY');
-}
 
 // Appelant identifié par son jeton de session, relu sur le serveur d'authentification (auth.getUser :
 // jeton vérifié, utilisateur et identités à jour), par la garde pure _shared/auth-guard.js (testée

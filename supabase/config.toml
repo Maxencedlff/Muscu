@@ -72,3 +72,8 @@ verify_jwt = false
 # Appelée par le déclencheur error_reports_admin_alert (pg_net, docs/ALERTE_MAIL.md), jamais par l'app : pas de jeton
 # de session, un secret partagé ADMIN_ALERT_SECRET vérifié dans le code (en-tête x-alerte-secret)
 verify_jwt = false
+
+[functions.health]
+# Sonde de surveillance (docs/SURVEILLANCE.md), appelée par UptimeRobot sans aucun en-tête : aucun jeton lu, GET ou
+# HEAD seulement, CORS fermé, limites de débit dans le code ; une seule requête légère (public.ping), aucune donnée
+verify_jwt = false

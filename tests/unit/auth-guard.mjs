@@ -73,6 +73,9 @@ export default function ({ test, assert, sameJSON, ROOT }) {
     // doit jamais être rattaché à un compte) : elle ne lit aucun jeton, et ne touche la base qu'après la
     // validation du corps (liste blanche) et la limite de fréquence par appareil.
     const ANONYMOUS = ['error-report'];
+    // Sonde de surveillance health (docs/SURVEILLANCE.md), anonyme PAR CONCEPTION (UptimeRobot n'envoie aucun en-tête) :
+    // aucun jeton lu, GET/HEAD seulement, et la base (pingDb) n'est touchée qu'après la méthode et les limites de débit.
+    const PROBE = ['health'];
     // Cœur séparé (plan-import-ai, docs/IMPORT_IA.md) : le handler est construit par core.ts (makeHandler), testé sans
     // réseau avec de faux appelants ; index.ts lui donne le VRAI caller de _shared/http.ts. Les deux moitiés sont
     // vérifiées : la garde 401 en premier dans core.ts, et le branchement du vrai caller dans index.ts.
@@ -93,6 +96,16 @@ export default function ({ test, assert, sameJSON, ROOT }) {
         const at = h.search(inj.guard);
         assert.ok(h.length > 20 && at > 0, `${f} : pas de refus 401 par caller() dans core.ts`);
         assert.ok(!WORK.test(h.slice(0, at)) && !/req\.text\(|validateInput\(/.test(h.slice(0, at)), `${f} : du travail avant la garde`);
+        continue;
+      }
+      if (PROBE.includes(f)) {
+        const src = read(`supabase/functions/${f}/index.ts`);
+        const handler = src.slice(src.indexOf('export async function handler(req: Request): Promise<Response> {'));
+        assert.ok(!/caller\(|[Aa]uthorization|getUser|adminClient|secretKey/.test(handler), `${f} : lit un jeton ou prend la clé serveur`);
+        const db = handler.indexOf('pingDb()');
+        assert.ok(db > 0 && handler.indexOf("req.method !== 'GET'") > 0 && handler.indexOf("req.method !== 'GET'") < db, `${f} : base touchée avant le refus de méthode`);
+        assert.ok(handler.indexOf('perCaller.hit(') > 0 && handler.indexOf('perCaller.hit(') < db, `${f} : base touchée avant la limite de débit`);
+        assert.ok(!/Access-Control-Allow-Origin/.test(read(`supabase/functions/${f}/health-policy.js`).replace(/^\/\/.*$/gm, '')), `${f} : CORS ouvert`);
         continue;
       }
       if (ANONYMOUS.includes(f)) {

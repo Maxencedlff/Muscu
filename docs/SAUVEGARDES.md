@@ -27,7 +27,8 @@ lignes : il échoue si une table qui a des lignes en prod revient vide.
 ### Ce qui n'est PAS dans la sauvegarde
 
 - **Les fichiers eux-mêmes** du Storage (photos de bilan, etc.) : seules leurs métadonnées
-  (`storage.objects`) y sont. Les fichiers vivent dans le stockage objet de Supabase.
+  (`storage.objects`) y sont. Ils ont leur propre sauvegarde depuis le 01/12/2026 : section
+  « Fichiers du Storage » plus bas.
 - **Les mots de passe des rôles** et les réglages du projet (Auth, SMTP, URL de redirection, secrets
   des fonctions Edge) : ils se règlent par la Management API ou le tableau de bord.
 - **Les secrets du Vault** sont exportés chiffrés avec une clé propre au projet Supabase : sur un
@@ -99,12 +100,92 @@ $B/pg_ctl -D $D/data stop -m fast                                               
 5. Si la référence du projet a changé : mettre à jour l'URL et la clé publique dans l'app
    (nouvelle mise à jour), et `PGUSER` dans `sauvegarde-base.yml`.
 
+## Fichiers du Storage
+
+Aucune sauvegarde de Supabase ne contient les fichiers, sur aucun plan. Depuis le 01/12/2026, **chaque nuit**, une
+archive chiffrée de **tous les buckets** (aujourd'hui `coach-photos`, `profile-photos`, `checkin-media`), avec la même
+clé et le même chiffrement que la base (gpg symétrique AES-256, phrase `SAUVEGARDE_CLE`) :
+
+| Où | Quand | Gardée | Fichier |
+|---|---|---|---|
+| Artefact GitHub (`.github/workflows/sauvegarde-fichiers.yml`) | 02:53 UTC | **30 jours** (GitHub efface les plus anciens) | `mdlf-fichiers-AAAAMMJJ-HHMM.tar.gpg` |
+| PC, `~/.local/share/mdlf/sauvegardes/fichiers/` (`sauvegarde_fichiers_locale.sh`, lancé à la fin de `sauvegarde_locale.sh`, tâche Windows `MDLF_Sauvegarde_base`) | 03:10 heure de Paris | **30 dernières** | `mdlf-fichiers-AAAAMMJJ-HHMM-local.tar.gpg` |
+
+Le cœur est `scripts/sauvegarde-fichiers.mjs` (testé par `tests/unit/sauvegarde-fichiers.mjs` contre un faux Storage local) :
+- il liste chaque bucket et ses dossiers par l'API Storage, télécharge les fichiers **en mémoire**, et sort une archive
+  tar sur sa sortie standard, **directement dans gpg** : rien n'est jamais écrit en clair sur le disque, et le script
+  refuse d'écrire vers un terminal ;
+- le journal ne donne que des nombres par bucket (fichiers, Mo), **jamais un nom de fichier** (les chemins portent des
+  identifiants de comptes) ni la clé ;
+- les fichiers des bilans, déjà chiffrés de bout en bout par l'app (`docs/PHOTOS_BILAN.md`, `docs/BILANS_MEDIA.md`),
+  sont copiés tels quels, octet pour octet, sans être lus : la copie reste illisible sans la clé du coach ;
+- dans l'archive, seulement des noms fixes : `sauvegarde-fichiers/manifeste.json` (réglages des buckets ; pour chaque
+  fichier : bucket, chemin, type, taille, sha256) et `sauvegarde-fichiers/objets/000001…` ;
+- taille : le plan gratuit plafonne à 1 Go ; au-delà de 1,5 Go le script s'arrête en échec (le plan Pro sera alors
+  pris, `docs/ALERTE_MAIL.md`). Aujourd'hui : 0 fichier (vérifié le 01/12/2026), l'archive fait moins de 1 Ko ;
+- chaque nuit, l'archive est relue : déchiffrée **en mémoire** (tube `gpg -d | … verifie`), chaque taille et chaque
+  empreinte comparées au manifeste.
+
+### Clé de lecture du Storage
+
+- **CI** : secret `SUPABASE_STORAGE_KEY`, **à créer** (sans lui, le workflow échoue avec « Secret SUPABASE_STORAGE_KEY
+  manquant »). Recommandé : une clé secrète **dédiée**, révocable seule, plutôt que la clé `default` :
+  tableau de bord › Project Settings › API Keys › *Secret keys* › **New secret key**, nom `sauvegarde-fichiers`, puis
+  ```sh
+  gh secret set SUPABASE_STORAGE_KEY -R Maxencedlff/Muscu     # coller la clé sb_secret_… quand il la demande
+  ```
+  Une clé secrète a tous les droits côté serveur (Supabase ne propose pas de clé Storage en lecture seule) : elle ne
+  sert qu'à ce workflow, qui ne lit que l'API Storage.
+- **PC** : rien à faire, la clé est relue chaque nuit par l'API de gestion (`~/.config/mdlf/supabase_token`) et reste en mémoire.
+
+### Restaurer les fichiers
+
+Toujours **après** la base (2b plus haut) : la base remet les métadonnées (`storage.objects`) et les buckets, les fichiers
+viennent ensuite. Rien n'est écrit en clair : l'archive passe de `gpg -d` au script par un tube.
+
+```sh
+cd /mnt/c/Users/maxde/ppl-training
+# Archive : la plus récente du PC, ou un artefact GitHub
+gh run list -R Maxencedlff/Muscu -w sauvegarde-fichiers.yml -L 5
+gh run download <id> -R Maxencedlff/Muscu -D ~/restauration      # donne mdlf-fichiers-…/mdlf-fichiers-….tar.gpg
+A=~/restauration/mdlf-fichiers-*/mdlf-fichiers-*.tar.gpg          # ou ~/.local/share/mdlf/sauvegardes/fichiers/<le plus récent>
+G="gpg --batch --quiet --pinentry-mode loopback --passphrase-file $HOME/.config/mdlf/sauvegarde_cle -d"
+
+# 1. Contrôle seul : déchiffre, vérifie chaque taille et chaque empreinte, n'envoie rien
+$G $A | node scripts/sauvegarde-fichiers.mjs verifie
+
+# 2. Cible : URL et clé secrète du projet où restaurer (clé gardée dans la variable, jamais dans un fichier)
+export SUPABASE_URL=https://<ref>.supabase.co
+read -rs SUPABASE_STORAGE_KEY && export SUPABASE_STORAGE_KEY
+
+# 3a. Essai sans risque : un seul bucket vers un bucket fictif, créé par le script
+$G $A | node scripts/sauvegarde-fichiers.mjs restaure --bucket profile-photos --vers essai-restauration
+# 3b. Tout restaurer (les buckets absents sont recréés avec leurs réglages ; un fichier déjà présent est gardé)
+$G $A | node scripts/sauvegarde-fichiers.mjs restaure
+#     Sur la production elle-même, le script exige --production ; --remplace écrase les fichiers déjà présents
+```
+
+Ce qui est vérifié avant le premier envoi : l'archive entière (tailles, sha256, noms de buckets et de chemins), sinon
+rien n'est envoyé. Ensuite : `select bucket_id, count(*) from storage.objects group by 1;` doit redonner les comptes du
+journal de la sauvegarde. Après l'essai 3a, supprimer le bucket `essai-restauration` (tableau de bord › Storage).
+
+**Essai fait le 01/12/2026** : sur un faux Storage local (`tests/unit/sauvegarde-fichiers.mjs`, à chaque envoi en CI),
+1 005 fichiers dans trois buckets (dossiers imbriqués, plus d'une page de liste, fichier vide, binaire, blob chiffré
+comme un bilan) : sauvegarde → vrai gpg → fichier chiffré sans aucun clair → `gpg -d` → restauration dans un autre faux
+Storage, **identique octet pour octet** ; un seul bucket vers un bucket fictif ; archive abîmée, mauvaise phrase et
+production sans `--production` refusées sans rien envoyer. Sur la vraie production (lecture seule) : sauvegarde de
+0 fichier dans les trois buckets, chiffrée puis relue.
+
 ## Choix retenus
 
 - **Artefact chiffré plutôt que dépôt dédié** : pas de jeton supplémentaire avec droit d'écriture
   dans les secrets CI ; 90 jours de profondeur ; une archive fait ~1 Mo, très loin du quota.
   Limite : si le dépôt Muscu est supprimé, les sauvegardes partent avec. Pour une copie hors GitHub,
   télécharger de temps en temps une archive (elle reste chiffrée).
+- **Fichiers : un workflow à part, 30 jours**, plutôt qu'une étape de plus dans celui de la base : une panne du Storage
+  ne fait pas échouer la sauvegarde de la base, et 30 jours d'archives d'au plus 1 Go restent raisonnables (90 jours ×
+  1 Go serait trop). Une copie complète chaque nuit plutôt qu'incrémentale : plus simple à restaurer, et rien en clair
+  à garder entre deux nuits pour comparer.
 - **gpg plutôt qu'age** : présent d'office sur les runners et sous WSL, rien à installer.
 - **Pooler en mode session** : la connexion directe n'existe qu'en IPv6, absente des runners
   GitHub. Le mode transaction (port 6543) ne convient pas à pg_dump.

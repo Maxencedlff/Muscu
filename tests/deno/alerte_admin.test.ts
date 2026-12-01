@@ -100,5 +100,26 @@ Deno.test('textes : français, sobres, chiffres arrondis, rien d\'autre que les 
     const m = alertEmail(n, { used_bytes: 1, used_gb: 1, cap_gb: 700 })!;
     assert.ok(m.subject.startsWith('MDLF : ') && !/NaN|undefined|null/.test(m.subject + m.text), n);
   }
+  assert.equal(alertEmail('ErreursEnHausse', { hits_15m: 180, new_15m: 34, top_build: '2026.12.02-abc1234' })!.text,
+    "180 erreurs de l'app en 15 minutes, dont 34 erreurs nouvelles, surtout sur la version 2026.12.02-abc1234.\n"
+    + 'Lire : node scripts/erreurs-prod.mjs --jours 1. Au plus un e-mail par heure.');
+  assert.match(alertEmail('ErreursEnHausse', { hits_15m: 51, new_15m: 1, top_build: null })!.text, /^51 erreurs de l'app en 15 minutes, dont 1 erreur nouvelle, toutes versions\./);
+  // Version hors format (texte libre) : jamais recopiée dans l'e-mail
+  assert.ok(!alertEmail('ErreursEnHausse', { hits_15m: 60, top_build: '<a href=x>clic</a>' })!.text.includes('href'));
+  assert.match(alertEmail('ErreursEnHausse', {})!.text, /illisible/);
   assert.equal(alertEmail('TypeError', {}), null);
+});
+
+Deno.test('alerte-admin : ErreursEnHausse → jeton de l\'heure pris, un e-mail avec les chiffres du passage', async () => {
+  const sent: string[] = [];
+  const { res, body } = await call(handler, request('POST', { body: { name: 'ErreursEnHausse' }, headers: { 'x-alerte-secret': ENV.ADMIN_ALERT_SECRET } }), {
+    env: ENV, routes: {
+      'POST /rest/v1/rpc/srv_admin_alert_claim': () => jsonResponse({ claimed: true, hits_15m: 75, new_15m: 3, top_build: '2026.12.03-abc1234' }),
+      'POST https://api.resend.com/emails': (c) => { sent.push(c.body); return jsonResponse({ id: 'faux' }); },
+    },
+  });
+  assert.equal(res.status, 200);
+  assert.deepEqual(body, { ok: true, sent: true });
+  assert.equal(sent.length, 1);
+  assert.match(JSON.parse(sent[0]).text, /^75 erreurs de l'app en 15 minutes, dont 3 erreurs nouvelles, surtout sur la version 2026\.12\.03-abc1234\./);
 });

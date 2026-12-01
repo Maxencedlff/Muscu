@@ -5,7 +5,7 @@
 // Comparaison en temps constant du secret partagé (_shared/same-secret.js, commune à push-send et coach-photos-purge)
 export { sameSecret } from '../_shared/same-secret.js';
 
-export const ALERT_NAMES = ['StorageQuotaNear', 'StorageQuotaFull', 'VisioQuotaTurnNear', 'VisioQuotaTurn', 'AlerteEssai'];
+export const ALERT_NAMES = ['StorageQuotaNear', 'StorageQuotaFull', 'VisioQuotaTurnNear', 'VisioQuotaTurn', 'AlerteEssai', 'ErreursEnHausse'];
 export const STORAGE_LIMIT_BYTES = 1_000_000_000;   // 1 Go du plan gratuit, compté comme la garde (puissances de 10)
 const BILLING = 'supabase.com/dashboard › Billing';
 
@@ -30,6 +30,16 @@ export function visioLine(figures) {
   const used = num(figures?.used_gb), cap = num(figures?.cap_gb);
   if (used === null || cap === null || cap === 0) return 'Relais de la visio : consommation du mois illisible.';
   return `Relais de la visio à ${Math.round((used / cap) * 100)} % du plafond du mois (${fr(round1(used))} Go sur ${fr(round1(cap))} Go).`;
+}
+
+// Version la plus touchée, au format des builds de l'app (sinon rien : jamais un texte libre de la base dans l'e-mail)
+const buildName = (b) => (typeof b === 'string' && /^[A-Za-z0-9._+-]{1,40}$/.test(b) ? b : null);
+
+export function errorsLine(figures) {
+  const hits = num(figures?.hits_15m), fresh = num(figures?.new_15m), build = buildName(figures?.top_build);
+  if (hits === null) return "Erreurs de l'app en hausse : nombre illisible.";
+  const nouvelles = fresh === null ? '' : ` dont ${Math.round(fresh)} erreur${Math.round(fresh) > 1 ? 's' : ''} nouvelle${Math.round(fresh) > 1 ? 's' : ''},`;
+  return `${Math.round(hits)} erreurs de l'app en 15 minutes,${nouvelles}${build ? ` surtout sur la version ${build}` : ' toutes versions'}.`;
 }
 
 // { subject, text } de l'e-mail pour l'alerte name et les chiffres rendus par srv_admin_alert_claim
@@ -63,6 +73,11 @@ export function alertEmail(name, figures = {}) {
         subject: "MDLF : essai de l'alerte automatique",
         text: "Essai de l'alerte automatique du serveur MDLF Training : les alertes de stockage et de visio arriveront à cette adresse, au plus une par jour et par type.\n"
           + `État actuel : ${storageLine(figures)}`,
+      };
+    case 'ErreursEnHausse':
+      return {
+        subject: "MDLF : erreurs de l'app en hausse",
+        text: `${errorsLine(figures)}\nLire : node scripts/erreurs-prod.mjs --jours 1. Au plus un e-mail par heure.`,
       };
     default:
       return null;

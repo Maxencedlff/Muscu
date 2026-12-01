@@ -1,0 +1,77 @@
+name: Sauvegarde des fichiers
+
+# Sauvegarde quotidienne des FICHIERS du Storage Supabase (photos de bilan chiffrées pour le coach, vidéos et vocaux des
+# bilans, photos de profil) : aucune sauvegarde de Supabase ne les contient, sur aucun plan (docs/SAUVEGARDES.md,
+# « Fichiers du Storage »). Même mécanisme et même clé que sauvegarde-base.yml :
+#  1. scripts/sauvegarde-fichiers.mjs liste tous les buckets et tous leurs fichiers par l'API Storage, les télécharge EN
+#     MÉMOIRE et sort une archive tar sur sa sortie standard, directement chiffrée par gpg (AES-256, phrase SAUVEGARDE_CLE).
+#     Aucun fichier en clair sur le disque du runner, aucun nom de fichier dans le journal (seulement des nombres) ;
+#  2. relecture : l'archive se déchiffre et chaque fichier a la taille et l'empreinte du manifeste (verifie, sans rien
+#     écrire ni envoyer) ;
+#  3. artefact privé gardé 30 jours (rotation sur 30 jours : GitHub efface les plus anciens).
+# Les fichiers des bilans, déjà chiffrés de bout en bout par l'app, sont copiés tels quels, jamais lus.
+# Clé de lecture : secret SUPABASE_STORAGE_KEY (clé secrète dédiée du projet, docs/SAUVEGARDES.md pour la créer).
+# Restaurer : docs/SAUVEGARDES.md. Lancement à la main :  gh workflow run sauvegarde-fichiers.yml -R Maxencedlff/Muscu
+on:
+  schedule:
+    - cron: '53 2 * * *' # 02:53 UTC, après la base (02:41), pas une heure pile
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sauvegarde-fichiers
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  SUPABASE_URL: https://yopptmdjtnezmccdvaxf.supabase.co
+
+jobs:
+  sauvegarde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/sauvegarde-fichiers.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+
+      - name: Archive chiffrée des fichiers
+        env:
+          SUPABASE_STORAGE_KEY: ${{ secrets.SUPABASE_STORAGE_KEY }}
+          SAUVEGARDE_CLE: ${{ secrets.SAUVEGARDE_CLE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$SAUVEGARDE_CLE" || { echo "Secret SAUVEGARDE_CLE manquant"; exit 1; }
+          test -n "$SUPABASE_STORAGE_KEY" || { echo "Secret SUPABASE_STORAGE_KEY manquant (docs/SAUVEGARDES.md, Fichiers du Storage)"; exit 1; }
+          NOM="mdlf-fichiers-$(date -u +%Y%m%d-%H%M)"
+          node scripts/sauvegarde-fichiers.mjs sauvegarde | gpg --batch --yes --quiet --pinentry-mode loopback --symmetric --cipher-algo AES256 \
+            --passphrase-fd 3 -o "$NOM.tar.gpg" 3<<< "$SAUVEGARDE_CLE"
+          echo "NOM=$NOM" >> "$GITHUB_ENV"
+          ls -la "$NOM.tar.gpg"
+
+      - name: Relecture (déchiffrée en mémoire, tailles et empreintes)
+        env:
+          SAUVEGARDE_CLE: ${{ secrets.SAUVEGARDE_CLE }}
+        run: |
+          set -euo pipefail
+          gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 -d "$NOM.tar.gpg" 3<<< "$SAUVEGARDE_CLE" \
+            | node scripts/sauvegarde-fichiers.mjs verifie
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ${{ env.NOM }}
+          path: ${{ env.NOM }}.tar.gpg
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0 # déjà chiffré
