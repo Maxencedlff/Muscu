@@ -1,11 +1,15 @@
-"""Visite de l'accueil (js/features/tour.js, logique dans js/data/tour.js ; tests unitaires : tests/unit/tour.mjs).
+"""Visite de l'accueil et mini-visites des parties (js/features/tour.js, logique dans js/data/tour.js ; tests unitaires :
+tests/unit/tour.mjs).
 
-Première arrivée sur l'accueil après les questions : voile, trou sur le vrai élément, bulle « Étape 1 sur 7 » ;
+Première arrivée sur l'accueil après les questions : voile, trou sur le vrai élément, bulle « Étape 1 sur 6 » ;
 « Passer », « Suivant » jusqu'à « C'est parti », ne revient pas au lancement suivant, « Revoir la visite » dans
 Réglages › Aide, étape sautée quand son élément manque, rotation, réduire les animations, utilisateur existant
-(aucune visite), texte agrandi AX33 sur iPhone SE. Sombre et clair.
+(aucune visite), texte agrandi AX33 sur iPhone SE. Mini-visites à la première ouverture d'une partie : séance, bilan
+(partage), nutrition, import, fiche défi, Mon coach (compte et coach factices) ; vues une fois, revues avec Revoir la
+visite ; un ancien utilisateur les voit sans revoir la visite de l'accueil ni celle de la séance. Sombre et clair.
 Captures : PPL_TUTO_SHOTS (par défaut ~/.local/share/mdlf/panel/tuto/t1/), iPhone 13 et iPhone SE seulement.
 """
+import json
 import os
 import sys
 
@@ -18,7 +22,7 @@ SHOT_DIR = os.environ.get('PPL_TUTO_SHOTS', os.path.expanduser('~/.local/share/m
 SHOT_DEVICES = ('iPhone 13', 'iPhone SE')
 AX33 = """(() => { const st = document.createElement('style'); st.textContent = 'html { font: 33px -apple-system, system-ui, sans-serif !important; }';
     document.addEventListener('DOMContentLoaded', () => document.head.appendChild(st)); })()"""
-TITLES = ['Démarrer', 'Au programme', 'Nutrition', 'Défis', 'Historique', 'Progrès', 'Programme']
+TITLES = ['Démarrer', 'Au programme', 'Nutrition', 'Défis', 'Progrès', 'Programme']
 
 
 def tag(device, theme):
@@ -36,7 +40,7 @@ def tshot(page, dev, name):
 
 def onboard(page, theme):
     """Nouvel utilisateur : les trois questions puis « Commencer » ; la visite s'ouvre sur l'accueil."""
-    seed(page, theme, None)
+    seed(page, theme, None, tips=True)
     page.evaluate("checkTypeSize()")   # texte agrandi posé après le chargement (AX33) : relu comme au changement d'iOS
     page.wait_for_selector('.onb__page--place')
     for sel in ('[data-action="onb-place"][data-val="salle"]', '[data-action="onb-freq"][data-val="3"]',
@@ -83,20 +87,48 @@ def overlaps(a, b):
 
 
 def check_step(t, st, i, n, title):
+    """title None : libellé lu sur l'élément lui-même (nom d'un exercice, « +10 ») ; une seule étape : pas de compteur."""
     view = {'top': 0, 'left': 0, 'bottom': st['vh'], 'right': st['vw']}
-    R.check(st['count'] == f'Étape {i} sur {n}' and st['title'] == title, f'{t} étape {i} : « {st["count"]} », « {st["title"]} » (attendu {title})')
+    count = f'Étape {i} sur {n}' if n > 1 else None
+    R.check(st['count'] == count and (st['title'] == title if title else bool(st['title'])),
+            f'{t} étape {i} : « {st["count"]} », « {st["title"]} » (attendu {title})')
     R.check(st['focus'] == 'tourTitle' and st['modal'] == 'true' and st['inert'] is True
-            and st['labelled'].startswith(f'Étape {i} sur {n}'), f'{t} étape {i} : VoiceOver sur la bulle, app inerte dessous')
+            and st['labelled'].startswith(count or st['title']), f'{t} étape {i} : VoiceOver sur la bulle, app inerte dessous')
     R.check(st['target'] is not None and st['target']['top'] >= -1 and st['target']['top'] < st['vh'], f'{t} étape {i} : élément dans l\'écran')
     # Le trou couvre l'élément (rogné seulement s'il est plus haut que la place laissée par la bulle)
     tgt = st['target']
     vis = {**tgt, 'bottom': min(tgt['bottom'], st['hole']['bottom'])}
     R.check(inside(vis, st['hole'], 2) and st['hole']['height'] >= 40, f'{t} étape {i} : trou sur l\'élément')
     R.check(inside(st['bubble'], view) and not overlaps(st['bubble'], st['hole']), f'{t} étape {i} : bulle dans l\'écran, à côté du trou')
-    for k in ('skip', 'nextBox'):
+    keys = ('skip', 'nextBox') if n > 1 else ('nextBox',)
+    for k in keys:
         R.check(inside(st[k], view) and st[k]['height'] >= 44 and st[k]['width'] >= 44, f'{t} étape {i} : {k} visible, 44 pt')
     R.check(not st['overflow'], f'{t} étape {i} : rien de coupé {st["overflow"]}')
     R.check(len(st['text']) <= 120 and '!' not in st['text'], f'{t} étape {i} : texte court et sobre ({len(st["text"])} signes)')
+
+
+def walk(page, t, dev, name, titles, last='Compris'):
+    """Parcourt une visite ouverte jusqu'au bout : chaque étape vérifiée et capturée, puis fermée et l'app utilisable."""
+    page.wait_for_selector('.tour .tour__head', timeout=8000)
+    settle(page)
+    page.wait_for_timeout(300)
+    n = len(titles)
+    for i, title in enumerate(titles, 1):
+        st = state(page)
+        check_step(t, st, i, n, title)
+        R.check(st['next'] == (last if i == n else 'Suivant'), f'{t} {name} étape {i} : bouton « {st["next"]} »')
+        tshot(page, dev, f'{name}-{i}-{t}')
+        page.click('.tour [data-action="tour-next"]')
+        settle(page)
+        if i < n:
+            page.wait_for_function(f"document.querySelector('.tour__count')?.textContent === 'Étape {i + 1} sur {n}'")
+    R.check(page.locator('.tour').count() == 0 and page.evaluate("document.getElementById('app').inert") is False,
+            f'{t} {name} : fermée, app utilisable')
+
+
+def no_bubble(page, wait=1200):
+    page.wait_for_timeout(wait)
+    return page.locator('.tour').count() == 0
 
 
 def t_parcours(bench, eng, dev, theme):
@@ -132,7 +164,7 @@ def t_parcours(bench, eng, dev, theme):
         page.evaluate("navigate('settings')")
         page.wait_for_selector('.view.settings-view')
         cell = page.locator('.view.settings-view [data-action="tour-replay"]')
-        R.check(cell.count() == 1 and cell.inner_text().strip() == 'Revoir la visite' and cell.bounding_box()['height'] >= 44,
+        R.check(cell.count() == 1 and cell.locator('.cell__title').inner_text().strip() == 'Revoir la visite' and cell.bounding_box()['height'] >= 44,
                 f'{t} Réglages › Aide : « Revoir la visite »')
         R.check(page.locator('.view.settings-view .group-title:text-is("Aide") + .group [data-action="tour-replay"]').count() == 1,
                 f'{t} dans le groupe Aide')
@@ -196,15 +228,15 @@ def t_passer_et_existant(bench, eng, dev, theme):
                 f'{t} plus aucun élément : visite fermée, app utilisable')
 
         # Utilisateur existant (séances, questions passées depuis longtemps) : jamais de visite
-        seed(page, theme, ppl_v2_today_json())
+        seed(page, theme, ppl_v2_today_json(), tips=True)
         page.wait_for_timeout(1500)
         R.check(page.locator('.tour').count() == 0 and page.evaluate('data.tour ?? null') is None, f'{t} utilisateur existant : pas de visite')
         # « Plus tard » sur les questions : la visite part aussi
-        seed(page, theme, None)
+        seed(page, theme, None, tips=True)
         page.wait_for_selector('.onb__page--place')
         page.click('.onb [data-action="onb-later"]')
         page.wait_for_selector('.tour .tour__head', timeout=8000)
-        R.check(page.locator('.tour__count').inner_text() == 'Étape 1 sur 7', f'{t} Plus tard : visite à l\'accueil')
+        R.check(page.locator('.tour__count').inner_text() == 'Étape 1 sur 6', f'{t} Plus tard : visite à l\'accueil')
         page.keyboard.press('Escape')
         settle(page)
         R.check(page.locator('.tour').count() == 0, f'{t} Échap : fermée')
@@ -231,4 +263,137 @@ def t_ax33(bench, eng, dev, theme):
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
 
-run_main(R, [t_parcours, t_passer_et_existant, t_ax33])
+SEANCE = ['Valider une série', None, 'Options', 'Terminer']
+NUTRI_VIDE = ['Créer mon plan', 'Suivre l\'eau']
+IMPORT_WEB = ['Lire le programme', 'Choisir un fichier']
+DEFI = [None, 'Calendrier', 'Mettre en pause']
+DIET_PLAN = {'name': 'Prise de masse', 'targets': {'kcal': 2600, 'p': 160}, 'meals': [
+    {'id': 'm1', 'name': 'Déjeuner', 'items': [{'id': 'i1', 'name': 'Poulet, filet sans peau grillé/poêlé', 'food': 36018, 'fam': 'v', 'g': 150,
+                                               'per': {'k': 141, 'p': 30, 'c': 0, 'f': 2}}]},
+    {'id': 'm2', 'name': 'Dîner', 'items': [{'id': 'i2', 'name': 'Riz blanc, cuit', 'food': 9104, 'fam': 'f', 'g': 200,
+                                            'per': {'k': 145, 'p': 3, 'c': 31, 'f': 0.4}}]}]}
+
+
+def open_defi(page):
+    """Défi lancé par la donnée (100 pompes par jour, 30 jours), puis sa fiche ouverte comme depuis l'accueil."""
+    did = page.evaluate("(() => { const r = defiCreate(data, { name: 'Pompes', goal: 100, length: 30 }); save(true); render(); return r.id; })()")
+    page.evaluate(f"navigate(makeRoute('defi', {json.dumps(did)}))")
+    page.wait_for_selector('.defi-view')
+
+
+def t_mini_visites(bench, eng, dev, theme):
+    """Nouvel utilisateur : chaque partie s'explique à sa première ouverture, une seule fois ; Revoir la visite les rend."""
+    t = tag(dev, theme)
+    with bench.page(eng, dev, theme) as page:
+        onboard(page, theme)
+        page.click('.tour [data-action="tour-skip"]')
+        settle(page)
+        R.check(page.evaluate('data.tips ?? null') is None, f'{t} questions et visite de l\'accueil : aucune mini-visite notée')
+
+        # Séance : la première, avec le rond de validation, le nom de l'exercice, ses options et Terminer
+        page.click('.hero [data-action="start-session"]')
+        page.wait_for_selector('.view.session-view, .ex-card', timeout=8000)
+        walk(page, t, dev, 'mini-seance', SEANCE)
+        R.check(page.evaluate('data.tips.seance') == 'seen', f'{t} séance : notée vue')
+        # Bilan de la première séance : Partager la séance (une étape, sans compteur ni Passer)
+        page.click('.set-check-zone:not(.set-check-zone--wait)')
+        settle(page)
+        page.click('#app .navbar [data-action="finish-session"]')
+        settle(page)
+        tap_dialog(page, 'Enregistrer la séance')
+        page.wait_for_function("() => currentView() === 'summary'", timeout=8000)
+        page.wait_for_selector('.tour .tour__head', timeout=8000)
+        R.check(page.locator('.tour__skip').is_hidden(), f'{t} partage : une étape, pas de Passer')
+        walk(page, t, dev, 'mini-partage', ['Partager la séance'])
+
+        # Nutrition sans plan : Créer mon plan, Suivre l'eau
+        page.evaluate("navigate('nutrition')")
+        walk(page, t, dev, 'mini-nutrition', NUTRI_VIDE)
+        page.evaluate("goBack()")
+        settle(page)
+        page.evaluate("navigate('nutrition')")
+        R.check(no_bubble(page), f'{t} nutrition rouverte : plus de mini-visite')
+
+        # Import d'un programme (navigateur : coller et fichier ; photo et dictée dans l'app iOS seulement)
+        page.evaluate("navigate('plan-import')")
+        walk(page, t, dev, 'mini-import', IMPORT_WEB)
+
+        # Fiche d'un défi : +10, Calendrier, Mettre en pause
+        open_defi(page)
+        walk(page, t, dev, 'mini-defi', DEFI)
+        R.check(page.locator('.defi-view').count() == 1 and page.evaluate('data.tips.defis') == 'seen', f'{t} défi : fiche gardée, vue')
+
+        # Relance de l'app : rien ne revient
+        page.reload()
+        page.wait_for_selector('#app > *')
+        for r in ('plan-import', 'nutrition'):
+            page.evaluate(f"navigate('{r}')")
+            R.check(no_bubble(page), f'{t} relance, {r} : pas de mini-visite')
+
+        # Réglages › Aide › Revoir la visite : l'accueil d'abord, puis chaque partie à sa prochaine ouverture
+        page.evaluate("navigate('settings')")
+        page.wait_for_selector('.view.settings-view')
+        page.click('.view.settings-view [data-action="tour-replay"]')
+        page.wait_for_selector('.tour .tour__head', timeout=8000)
+        R.check(page.locator('.tour__count').inner_text() == 'Étape 1 sur 6', f'{t} Revoir la visite : accueil d\'abord')
+        page.click('.tour [data-action="tour-skip"]')
+        settle(page)
+        page.evaluate("navigate('nutrition')")
+        page.wait_for_selector('.tour .tour__head', timeout=8000)
+        R.check(page.locator('.tour__title').inner_text() == 'Créer mon plan', f'{t} Revoir la visite : nutrition revue')
+        page.keyboard.press('Escape')
+        settle(page)
+        R.check(page.locator('.tour').count() == 0, f'{t} Échap : mini-visite fermée')
+        R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
+
+
+def t_ancien(bench, eng, dev, theme):
+    """Utilisateur d'avant (séances, aucune visite) : jamais la visite de l'accueil ni celle de la séance ; les parties
+    s'expliquent à leur première ouverture (nutrition avec un plan : Repas, Liste de courses, Suivre l'eau)."""
+    t = tag(dev, theme)
+    d = ppl_v2_today()
+    d['dietPlans'] = {'d_plan01': DIET_PLAN}
+    d['dietEmptyDays'] = False
+    d['dietActive'] = 'd_plan01'
+    with bench.page(eng, dev, theme) as page:
+        seed(page, theme, json.dumps(d, ensure_ascii=False), tips=True)
+        R.check(no_bubble(page, 1500), f'{t} ancien : pas de visite de l\'accueil')
+        R.check(page.evaluate('data.tour ?? null') is None, f'{t} ancien : visite jamais notée à faire')
+        page.click('.hero [data-action="start-session"]')
+        page.wait_for_selector('.ex-card', timeout=8000)
+        R.check(no_bubble(page), f'{t} ancien : séance sans mini-visite')
+        page.evaluate("switchTab('train', { reset: true })")
+        settle(page)
+        # Plan de nutrition suivi : les repas du jour et la liste de courses
+        page.evaluate("navigate('nutrition')")
+        walk(page, t, dev, 'mini-nutrition-plan', ['Repas', 'Liste de courses', 'Suivre l\'eau'])
+        R.check(page.evaluate('data.tour ?? null') is None, f'{t} ancien : la visite de l\'accueil reste absente')
+        R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
+
+
+def t_coach_eleve(bench, eng, dev, theme):
+    """Élève qui a un coach (compte et serveur factices) : Mon coach s'explique à sa première ouverture."""
+    if dev not in SHOT_DEVICES:
+        return
+    from fake_account import FAKE_ACCOUNT
+    from fake_visio import FAKE_VISIO
+    t = tag(dev, theme)
+    with bench.page(eng, dev, theme) as page:
+        page.add_init_script(FAKE_ACCOUNT)
+        page.add_init_script(FAKE_VISIO)
+        seed(page, theme, ppl_v2_today_json(), tips=True, extra={'ppl_welcome_seen': '1'})
+        page.evaluate("async () => { await accountSignInWith('apple', async () => 'add'); await accountSaveProfile({ username: 'lea' }); }")
+        page.evaluate("""() => { const c = __sb.addPerson({ username: 'max.coach', avatar: '🦁', social: false }); __sb.makeCoach(c); __sb.link(c, __sb.meId()); }""")
+        page.evaluate('coachRefresh()')
+        page.wait_for_function('() => coachRole().hasCoach', timeout=10_000)
+        settle(page)
+        page.evaluate("navigate('coach-mine')")
+        page.wait_for_selector('.coach-mine-view [data-action="chat-open"]', timeout=10_000)
+        visio = page.evaluate('visioAvailable()')
+        titles = ['Messages'] + (['Appel vidéo'] if visio else []) + ['Programmes reçus']
+        walk(page, t, dev, 'mini-coach', titles)
+        R.check(page.evaluate('data.tips.coach') == 'seen', f'{t} Mon coach : notée vue')
+        R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
+
+
+run_main(R, [t_parcours, t_passer_et_existant, t_ax33, t_mini_visites, t_ancien, t_coach_eleve])

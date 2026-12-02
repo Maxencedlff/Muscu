@@ -666,8 +666,29 @@ class Bench:
             self._p.stop()
 
 
-def seed(page, theme, ppl_v2=None, active=None, extra=None, url=None):
-    """Vide le stockage, injecte les données, puis recharge l'app."""
+# Mini-visites des parties (TIPS, js/data/tour.js) : notées vues dans la donnée injectée par seed(), pour les tests qui ne
+# les vérifient pas (une bulle sur la séance ou la nutrition bloquerait leurs touchers) ; tips=True les garde à faire
+# (tests/test_tuto.py). Liste tenue à jour avec TIP_IDS (tests/unit/tour.mjs la compare).
+TIP_IDS = ('seance', 'partage', 'nutrition', 'defis', 'coach', 'coachPro', 'import')
+TIPS_SEEN = {k: 'seen' for k in TIP_IDS}
+
+
+def with_tips_seen(ppl_v2):
+    """Donnée ppl_v2 (chaîne JSON) avec les mini-visites notées vues ; telle quelle si elle n'est pas un objet JSON."""
+    try:
+        d = json.loads(ppl_v2)
+    except (TypeError, ValueError):
+        return ppl_v2
+    if not isinstance(d, dict):
+        return ppl_v2
+    d['tips'] = {**TIPS_SEEN, **(d.get('tips') or {})}
+    return json.dumps(d, ensure_ascii=False)
+
+
+def seed(page, theme, ppl_v2=None, active=None, extra=None, url=None, tips=False):
+    """Vide le stockage, injecte les données, puis recharge l'app. tips=False : mini-visites notées vues (voir TIPS_SEEN)."""
+    if ppl_v2 is not None and not tips:
+        ppl_v2 = with_tips_seen(ppl_v2)
     # Le stockage est écrit depuis une page hors app : sinon le pagehide de l'app réécrirait ppl_active_session
     page.goto((url or BASE_URL) + 'manifest.json')
     page.evaluate("""([theme, d, a, extra]) => {
@@ -701,9 +722,9 @@ def skip_questions(page):
 
 
 def no_tour(page):
-    """Visite de l'accueil qui suit les questions (js/features/tour.js) : notée vue et fermée, pour les tests qui ne
-    la vérifient pas (tests/test_tuto.py la vérifie)."""
-    page.evaluate("data.tour = 'seen'; save(true); tourClose()")
+    """Visite de l'accueil qui suit les questions (js/features/tour.js) et mini-visites des parties : notées vues, visite
+    fermée, pour les tests qui ne les vérifient pas (tests/test_tuto.py les vérifie)."""
+    page.evaluate("data.tour = 'seen'; data.tips = Object.fromEntries(TIP_IDS.map(k => [k, 'seen'])); save(true); tourClose()")
 
 
 def shot(page, lot, name):

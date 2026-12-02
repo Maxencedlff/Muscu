@@ -129,7 +129,7 @@ def t_parcours(bench, eng, dev, theme):
         settle(page)
         # Visite de l'accueil juste après (tests/test_tuto.py) : « Passer »
         page.wait_for_selector('.tour .tour__head', timeout=8000)
-        R.check(page.locator('.tour__count').inner_text() == 'Étape 1 sur 7', f'{t} Commencer : visite de l\'accueil')
+        R.check(page.locator('.tour__count').inner_text() == 'Étape 1 sur 6', f'{t} Commencer : visite de l\'accueil')
         tap(page, '.tour [data-action="tour-skip"]')
         got = page.evaluate('[data.activeProgramme, data.exEquip, data.weeklyGoal, data.onboarded]')
         R.check(got == ['maison_halteres', 'halteres', 4, True], f'{t} Commencer : programme, matériel, objectif {got}')
@@ -142,6 +142,7 @@ def t_parcours(bench, eng, dev, theme):
         R.check(page.locator('.onb').count() == 0, f'{t} questions jamais deux fois')
         R.check(page.evaluate('trainingLevel()') == 'debutant', f'{t} niveau gardé (repère de la bulle des muscles)')
         # Panel « yeux neufs » du 16/11 : première séance, aucune charge proposée ; une ligne grise dit laquelle prendre
+        no_tour(page)   # mini-visite de la séance vérifiée par tests/test_tuto.py
         page.evaluate("startSession(sessionKeys(data.activeProgramme)[0])")
         page.wait_for_selector('.view.session .ex-card')
         first = page.locator('.ex-card[data-ei="0"] .ex-first')
