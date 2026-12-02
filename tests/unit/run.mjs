@@ -58,6 +58,7 @@ const SCRIPTS = [
   'js/data/age-range.js',
   'js/data/social.js',
   'js/data/comments.js',
+  'js/data/defi-mois.js',   // défi du mois (docs/DEFIS_MOIS.md) : logique pure et appels defi_mois_*
   'js/data/coach.js',
   'js/data/coach-form.js',
   'js/data/coach-share.js',
@@ -2454,6 +2455,8 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 // Eau : objectif en litres, ajouts, journal, plan du coach (docs/EAU.md)
 (await import('./water.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
 (await import('./defis.mjs')).default({ test, run, reset, assert, sameJSON });
+// Défi du mois : contenu de 2027 identique à sa migration, défi local relié, cumul envoyé, bilan (docs/DEFIS_MOIS.md)
+(await import('./defi-mois.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
 // Réglages › Apparence › Design : couleur d'accent datée, synchro, jetons (tests dans design.mjs)
 (await import('./design.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
 // Scanner un aliment : codes-barres, réponse d'Open Food Facts, Mes aliments (tests dans food-scan.mjs)

@@ -4,7 +4,7 @@
 //  - Chargé avant store.js et sync.js : sanitizeData appelle sanitizeDefis, applyRemoteProfile appelle mergeDefis.
 //  - data.defis = { [id]: défi } ; un défi :
 //      { id, name, measure: 'reps' | 'time', goals: [{ from: 'AAAA-MM-JJ', n }], start, days: 0 à 365, unit?: 'w',
-//        length: 30 | 60 | 0, remind: 'HH:MM' | null, pauses: [{ from, to? }], endedAt?, deleted?, at,
+//        length: 30 | 60 | 0, remind: 'HH:MM' | null, pauses: [{ from, to? }], endedAt?, official?, deleted?, at,
 //        log: { jour: [{ id, n, at }] }, gone: [id] }
 //    goals : objectif par jour, daté (changer l'objectif ne réécrit pas les jours passés) ; days : durée en jours,
 //    0 : sans fin ; unit 'w' : choisie en semaines (« 6 semaines », days = 42) ; length : la même durée pour les
@@ -24,6 +24,7 @@
 const DEFI_MAX         = 4;        // défis en cours en même temps
 const DEFI_ID_RE       = /^[a-z0-9]{1,12}$/;
 const DEFI_DAY_RE      = /^\d{4}-\d{2}-\d{2}$/;
+const DEFI_MONTH_RE    = /^\d{4}-(0[1-9]|1[0-2])$/;   // official : mois du défi du mois rejoint (js/data/defi-mois.js)
 const DEFI_NAME_MAX    = 60;
 const DEFI_GOAL_MAX    = { reps: 2000, time: 3600 };   // 2 000 reps ou 1 h par jour
 const DEFI_ADD_MAX     = { reps: 1000, time: 3600 };   // un ajout
@@ -154,6 +155,7 @@ function cleanDefi(c, id, now = Date.now()) {
     remind: typeof c.remind === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(c.remind) ? c.remind : null,
     pauses: cleanDefiPauses(c.pauses), at, log: {}, gone: cleanDefiGone(c.gone, now) };
   if (Number.isFinite(c.endedAt) && c.endedAt > 0) out.endedAt = Math.round(c.endedAt);
+  if (typeof c.official === 'string' && DEFI_MONTH_RE.test(c.official)) out.official = c.official;
   // Défi terminé : sa dernière année de journal seulement ; un défi à durée (365 jours et des pauses) garde tout depuis
   // son début, sinon ses premiers jours passeraient pour manqués
   let oldest;
@@ -285,7 +287,8 @@ function defiSteps(goal, measure = 'reps') {
 
 // Nouveau défi ; { ok, id?, error? } (error : 'name', 'goal', 'length', 'full')
 // length : durée en jours (30, 60, 0 sans fin, ou de 1 à 365) ; unit 'w' : choisie en semaines (length = semaines × 7)
-function defiCreate(d, { name, measure = 'reps', goal, length = 30, unit, remind = null }, now = Date.now()) {
+// official : « 2027-01 », défi du mois rejoint (js/data/defi-mois.js) : un défi ordinaire, relié à l'officiel
+function defiCreate(d, { name, measure = 'reps', goal, length = 30, unit, remind = null, official }, now = Date.now()) {
   const n = typeof name === 'string' ? name.replace(/\s+/g, ' ').trim() : '';
   if (!n || !hasVisible(n) || n.length > DEFI_NAME_MAX) return { ok: false, error: 'name' };
   const m = measure === 'time' ? 'time' : 'reps';
@@ -294,7 +297,7 @@ function defiCreate(d, { name, measure = 'reps', goal, length = 30, unit, remind
   if (defiDuration(length) === null) return { ok: false, error: 'length' };
   if (defiList(d).length >= DEFI_MAX) return { ok: false, error: 'full' };
   const id = uid();
-  const c = { name: n, measure: m, goals: [{ from: localISO(now), n: g }], start: localISO(now), remind, at: now };
+  const c = { name: n, measure: m, goals: [{ from: localISO(now), n: g }], start: localISO(now), remind, at: now, official };
   defiSetDuration(c, length, unit);
   (d.defis ||= {})[id] = cleanDefi(c, id, now);
   return { ok: true, id };
@@ -433,6 +436,8 @@ function mergeDefi(a, b, now = Date.now(), oldA = false, oldB = false) {
     win = { ...win, days: lose.days };
     if (lose.unit) win.unit = lose.unit; else delete win.unit;
   }
+  // Lien au défi du mois : posé à la création, jamais retiré ; une version d'avant qui gagne l'a perdu, l'autre côté le garde
+  if (!win.official && lose.official) win = { ...win, official: lose.official };
   const goneList = cleanDefiGone([...(a.gone || []), ...(b.gone || [])], now), gone = new Set(goneList.map(g => g.id));
   const log = {};
   for (const day of new Set([...Object.keys(a.log || {}), ...Object.keys(b.log || {})])) {

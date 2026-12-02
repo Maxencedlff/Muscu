@@ -146,6 +146,21 @@
    ]
   },
   {
+   "id": "defis.defi-du-mois",
+   "screens": [
+    "defi-mois"
+   ],
+   "actions": [
+    "defi-mois-open",
+    "defi-mois-join",
+    "defi-mois-skip",
+    "defi-mois-seen",
+    "defi-mois-board",
+    "defi-mois-rank"
+   ],
+   "desc": "Défi du mois : un défi officiel commun chaque mois (« 3 000 pompes en décembre »), carte dans Défis et ligne discrète sur l'accueil, Rejoindre (crée un défi local relié) ou « Pas ce mois-ci », nombre de participants, part dans les temps, classement facultatif par pseudo du Social (signaler ou bloquer depuis une ligne), bilan de fin de mois et badge ; serveur defi_mois_* (docs/DEFIS_MOIS.md)"
+  },
+  {
    "id": "ecran.diet-foods",
    "screens": [
     "diet-foods"

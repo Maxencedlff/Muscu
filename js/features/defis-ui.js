@@ -70,11 +70,12 @@ function defiHomeCardHtml(c) {
     </div>`;
 }
 // Section de l'accueil : les défis en cours, ou une seule ligne pour en lancer un
+// Défi du mois (js/features/defi-mois-ui.js) en tête : sa carte, ou son bilan, au-dessus des défis de la personne
 function defisHomeHtml() {
-  const list = defiList(data), ended = defiList(data, { ended: true });
+  const list = defiList(data), ended = defiList(data, { ended: true }), month = defiMoisCardHtml();
   if (!list.length) {
     return `<section class="defis-home" aria-labelledby="homeDefis" data-day="${localISO()}"><h2 class="home-list__title" id="homeDefis">Défis</h2>
-      <div class="home-card">
+      ${month}<div class="home-card">
         <button class="home-cell" data-action="defi-new">
           <span class="home-cell__text"><span class="home-cell__name">Lancer un défi</span><span class="home-cell__sub">Par exemple 100 pompes par jour</span></span>
           ${icon('chevron.right', 14)}</button>
@@ -83,7 +84,7 @@ function defisHomeHtml() {
   }
   const add = list.length < DEFI_MAX ? '<button class="home-list__btn" data-action="defi-new">Nouveau défi</button>' : '';
   return `<section class="defis-home" aria-labelledby="homeDefis" data-day="${localISO()}"><div class="home-list__head"><h2 class="home-list__title" id="homeDefis">Défis</h2>${add}</div>
-      <div class="home-card defis-home__card">${list.map(defiHomeCardHtml).join('')}${ended.length ? defiEndedRowHtml(ended.length) : ''}</div></section>`;
+      ${month}<div class="home-card defis-home__card">${list.map(defiHomeCardHtml).join('')}${ended.length ? defiEndedRowHtml(ended.length) : ''}</div></section>`;
 }
 function defiEndedRowHtml(n) {
   return `<button class="home-cell defi-ended-row" data-action="defi-ended"><span class="home-cell__text"><span class="home-cell__name defi-ended-row__name">Défis terminés</span></span>
@@ -115,6 +116,7 @@ function defiAddNow(id, n, day) {
     timer: setTimeout(() => { defiUndoState = null; defiRefreshFoot(id); }, DEFI_UNDO_MS) };
   defiRepaint(id);
   defiPlanReminders();
+  defiMoisTouched(id);
   announce(`Noté : ${defiAmountSpoken(n, c.measure)}. ${defiSpokenToday(c, t)}. Annuler disponible`);
 }
 // Redessine la carte (ou la fiche) en gardant le focus sur le bouton touché (render le replace)
@@ -130,7 +132,7 @@ function defiUndoNow(id) {
   clearTimeout(u.timer);
   defiUndoState = null;
   if (!defiUndo(data, id, u.day, u.entryId)) return;
-  save(); haptic('light'); render(); defiPlanReminders();
+  save(); haptic('light'); render(); defiPlanReminders(); defiMoisTouched(id);
   const c = defiGet(data, id);
   if (c) announce(`Annulé. ${defiSpokenToday(c, defiToday(c, u.day))}`);
 }
@@ -407,6 +409,7 @@ function renderDefi(id) {
       <div class="scr">
         <p class="defi-view__goal">${esc(`${defiAmount(defiGoal(c), c.measure)} par jour · ${defiLengthText(c)}${c.remind ? ` · rappel\u00a0à ${c.remind.replace(':', '\u00a0h\u00a0')}` : ''}`)}</p>
         ${hero}
+        ${c.official && c.official === defiMoisCurrent()?.month ? `<div class="group"><button class="cell cell--nav" data-action="defi-mois-open"><span class="cell__body"><span class="cell__title">Défi du mois de ${esc(defiMoisName(c.official))}</span><span class="cell__sub">Participants, classement</span></span>${icon('chevron.right', 16)}</button></div>` : ''}
         <div class="group-title">Chiffres</div>
         <div class="group" role="list">
           ${stat('Jours de suite', String(s.streak), defiStreakText(s.streak))}
@@ -456,8 +459,8 @@ async function defiDaySheet(id, day) {
   if (n === null || n === t) return;
   const r = defiSetDay(data, id, day, n);
   if (!r) return;
-  save(); haptic(); render(); defiPlanReminders();
-  showToast(`${when.replace(/^./, x => x.toUpperCase())} : ${defiAmount(n, c.measure)}`, { action: 'Annuler', screen: true, onAction: () => { defiRestoreDay(data, id, day, r.before); save(); render(); defiPlanReminders(); } });
+  save(); haptic(); render(); defiPlanReminders(); defiMoisTouched(id);
+  showToast(`${when.replace(/^./, x => x.toUpperCase())} : ${defiAmount(n, c.measure)}`, { action: 'Annuler', screen: true, onAction: () => { defiRestoreDay(data, id, day, r.before); save(); render(); defiPlanReminders(); defiMoisTouched(id); } });
 }
 
 // ── Rappels (notification locale, iPhone) ───────────────────

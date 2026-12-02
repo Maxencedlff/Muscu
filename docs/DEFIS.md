@@ -3,6 +3,9 @@
 Demande de Maxence du 24/11/2026 : « un truc défi, qu'on pourrait voir à la fin de la première page. Genre si je veux
 faire 100 pompes par jour, 20 tractions par jour. » Branche `defis`, rien en production.
 
+Défi du mois (défi officiel commun, rejoint d'un toucher, qui crée un défi ordinaire relié par `official`) :
+`docs/DEFIS_MOIS.md`.
+
 Code : `js/data/defis.js` (logique pure), `js/features/defis-ui.js` (écrans), `css/defis.css`. Tests :
 `tests/unit/defis.mjs`, `tests/test_defis.py` (lot `defis`), parcours `defis` de `tests/panel/parcours.py`.
 

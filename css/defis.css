@@ -187,3 +187,61 @@ html.type-xl .defi-hero__sub { font-size: min(var(--fs-footnote), 17px); overflo
 /* Texte agrandi, carte de l'accueil : compteur insécable plafonné, il tient à côté de l'anneau sur iPhone SE */
 html.type-xl .defi-card__val { font-size: min(var(--fs-subhead), 20px); }
 html.type-xl .defi-card__val b { font-size: min(var(--fs-title3), 28px); }
+
+/* ── Défi du mois (js/features/defi-mois-ui.js, docs/DEFIS_MOIS.md) ──
+   Carte en tête de la section Défis : texte à gauche, personnage (muscle en rouge) à droite ; l'orange seulement sur
+   Rejoindre et OK (boutons pleins) ; barre du mois en vert sur piste grise ; médaille du badge en or (--medal). */
+.dm-card {
+  display: block; width: 100%; margin: 0 0 12px; padding: 12px 16px; border: none; border-radius: var(--r-lg);
+  background: var(--cell); font: inherit; color: var(--label); text-align: left;
+}
+button.dm-card { cursor: pointer; }
+button.dm-card:active, .dm-card__open:active { opacity: .7; }
+.dm-card__top {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 0; border: none;
+  background: none; font: inherit; color: inherit; text-align: left;
+}
+.dm-card__open { cursor: pointer; }
+.dm-card__top > .icon { flex-shrink: 0; color: var(--label3); }
+.dm-card__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.dm-card__kicker { font-size: var(--fs-footnote); font-weight: 600; color: var(--label2); }
+.dm-card__title { font-size: var(--fs-title3); font-weight: 700; line-height: 1.25; }
+.dm-card__sub { font-size: var(--fs-footnote); line-height: 1.3; color: var(--label2); }
+.dm-card__val { font-size: var(--fs-subhead); color: var(--label2); }
+.dm-card__val b { font-size: var(--fs-title3); font-weight: 700; color: var(--label); }
+.dm-card .dm-card__img { position: static; flex-shrink: 0; height: 88px; width: auto; max-width: 36%; object-fit: contain; }
+.dm-card__acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.dm-card__acts .btn { flex: 1 1 0; min-width: 120px; min-height: 44px; }
+.dm-card--bilan .dm-card__acts .btn { flex: 0 0 auto; min-width: 96px; }
+html.type-xl .dm-card__acts .btn { flex-basis: 100%; }
+.dm-cell { margin-bottom: 12px; padding: 0 16px; border-radius: var(--r-lg); background: var(--cell); min-height: 60px; }
+/* Barre du mois */
+.dm-bar { display: block; height: 6px; margin: 4px 0 2px; border-radius: 3px; background: var(--fill); overflow: hidden; }
+.dm-bar__fill { display: block; height: 100%; border-radius: 3px; background: var(--check-on); }
+/* Badge : médaille et mois, au trait (comme les records) */
+.dm-badge { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: var(--fs-subhead); font-weight: 600; color: var(--label); }
+.dm-badge .medal { color: var(--medal); flex-shrink: 0; }
+.dm-badges { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 10px 16px 12px; }
+/* Ligne discrète de l'accueil : la cellule illustrée des séances, plus basse */
+.dm-row { padding: 0 16px; }
+.dm-row .home-cell.mgc { min-height: 4.6rem; }
+.dm-row .home-cell.mgc .home-cell__name { font-size: var(--fs-body); }
+/* Écran */
+.dm-hero { margin-top: 8px; border-radius: var(--r-md); overflow: hidden; background: var(--cell); }
+.dm-hero .dm-hero__img { position: static; display: block; width: 100%; max-width: none; height: auto; aspect-ratio: 3 / 2; object-fit: contain; }
+.dm-hero:not(:has(img)) { display: none; }
+.dm-view__title { margin: 16px 0 4px; font-size: var(--fs-title2); font-weight: 700; line-height: 1.2; }
+.dm-view__blurb { margin: 0 0 4px; font-size: var(--fs-body); line-height: 1.35; }
+.dm-view__dates { margin: 0; font-size: var(--fs-footnote); color: var(--label2); }
+.dm-view__acts { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.dm-me__head { padding: 12px 16px 10px; }
+.dm-me__val { margin: 0; font-size: var(--fs-subhead); color: var(--label2); }
+.dm-me__val b { font-size: var(--fs-title2); font-weight: 700; color: var(--label); }
+.dm-me__sub { margin: 2px 0 0; font-size: var(--fs-footnote); color: var(--label2); }
+.dm-act { color: var(--tint); font-weight: 600; }
+/* Classement : rang, avatar, pseudo, total */
+.dm-rank { gap: 12px; }
+.dm-rank__n { min-width: 1.6em; font-weight: 600; color: var(--label2); text-align: right; }
+.dm-rank__av { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: var(--fill2); font-size: 16px; flex-shrink: 0; }
+.dm-rank--me .cell__title { font-weight: 600; }
+html.type-xl .dm-card .dm-card__img { display: none; }

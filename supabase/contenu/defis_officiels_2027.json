@@ -1,0 +1,17 @@
+{
+  "_doc": "Défis du mois 2027 (docs/DEFIS_MOIS.md). Source unique : la migration 20261205020000_defis_officiels_2027.sql insère exactement ces lignes (tests/unit/defi-mois.mjs le vérifie). goal : total du mois (reps, ou secondes pour measure time) ; per_day : rythme proposé (objectif du jour du défi rejoint le 1er) ; exercise : nom de la bibliothèque de l'app (personnage aux muscles en rouge).",
+  "defis": [
+    { "month": "2027-01", "title": "3 100 squats en janvier", "exercise": "Squat poids du corps", "measure": "reps", "goal": 3100, "per_day": 100, "blurb": "100 squats par jour, en une ou plusieurs fois. C'est le total du mois qui compte." },
+    { "month": "2027-02", "title": "2 minutes de gainage par jour en février", "exercise": "Gainage (planche)", "measure": "time", "goal": 3360, "per_day": 120, "blurb": "Planche sur les avant-bras, en une ou plusieurs fois : 56 minutes sur le mois." },
+    { "month": "2027-03", "title": "1 550 pompes en mars", "exercise": "Pompes", "measure": "reps", "goal": 1550, "per_day": 50, "blurb": "50 par jour. Sur les genoux, elles comptent aussi." },
+    { "month": "2027-04", "title": "100 fentes par jour pendant 30 jours", "exercise": "Fentes", "measure": "reps", "goal": 3000, "per_day": 100, "blurb": "50 par jambe, en alternant : 3 000 sur le mois." },
+    { "month": "2027-05", "title": "1 000 burpees en mai", "exercise": "Burpees", "measure": "reps", "goal": 1000, "per_day": 33, "blurb": "Environ 33 par jour. Sans le saut si besoin." },
+    { "month": "2027-06", "title": "3 000 ponts fessiers en juin", "exercise": "Pont fessier", "measure": "reps", "goal": 3000, "per_day": 100, "blurb": "Allongé sur le dos, pieds au sol : 100 par jour." },
+    { "month": "2027-07", "title": "30 minutes de marche rapide par jour en juillet", "exercise": "Marche rapide", "measure": "time", "goal": 55800, "per_day": 1800, "blurb": "Dehors ou sur un tapis, d'un bon pas : 15 h 30 sur le mois." },
+    { "month": "2027-08", "title": "6 200 jumping jacks en août", "exercise": "Jumping jacks", "measure": "reps", "goal": 6200, "per_day": 200, "blurb": "200 par jour, en quelques séries." },
+    { "month": "2027-09", "title": "90 secondes de chaise par jour en septembre", "exercise": "Chaise contre le mur", "measure": "time", "goal": 2700, "per_day": 90, "blurb": "Dos au mur, cuisses à l'horizontale : 45 minutes sur le mois." },
+    { "month": "2027-10", "title": "3 100 crunchs en octobre", "exercise": "Crunch", "measure": "reps", "goal": 3100, "per_day": 100, "blurb": "100 par jour, le bas du dos au sol." },
+    { "month": "2027-11", "title": "1 minute de gainage latéral par jour en novembre", "exercise": "Gainage latéral", "measure": "time", "goal": 1800, "per_day": 60, "blurb": "30 secondes de chaque côté : 30 minutes sur le mois." },
+    { "month": "2027-12", "title": "3 000 pompes en décembre", "exercise": "Pompes", "measure": "reps", "goal": 3000, "per_day": 97, "blurb": "Moins de 100 par jour pour finir l'année." }
+  ]
+}

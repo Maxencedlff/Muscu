@@ -8,6 +8,8 @@ Les fichiers `*_down.sql` de ce dossier défont une migration de `supabase/migra
 
 | # | Retour arrière | Dépend de (à démonter avant) | Peut se lancer seul sur la pile complète |
 |---|---|---|---|
+| −42 | `20261205020000_defis_officiels_2027_down.sql` (défis du mois de 2027 retirés ; participations à ces défis EFFACÉES en cascade : cumuls, choix du classement, badges de 2027) | rien | oui (vérifié par `tests/sql/defis_officiels_rollback_test.sh`) ; à défaire avant −41 |
+| −41 | `20261205010000_defis_officiels_down.sql` (défi du mois : tables `defis_officiels` et `defis_officiels_participants` EFFACÉES, RPC `defi_mois_*` retirées ; l'app n'affiche plus la carte « Défi du mois », les défis rejoints restent des défis ordinaires sur l'iPhone) | −42 | oui après −42 (vérifié par `tests/sql/defis_officiels_rollback_test.sh`) |
 | −40 | `20261203050000_rgpd_durees_down.sql` (durées de conservation RGPD : tâche pg_cron `purge-rgpd-horaire`, fonction `private.rgpd_purge` et déclencheur `visio_calls_forget_grants` retirés ; `private.visio_purge` (40 jours) et `private.visio_relay_estimate_gb` reprennent le texte de −33 ; rien n'est effacé ni rendu ; revenir aussi au texte d'avant de `privacy.html`, qui promet sinon plus que le code) | rien | oui (vérifié par `tests/sql/rgpd_durees_rollback_test.sh`) ; à défaire avant −38, −37, −36, −35, −33 et −29 (il réécrit `srv_admin_alert_claim`, le déclencheur `error_reports_admin_alert` et `visio_purge`) |
 | −39 | `20261203040000_testeurs_verrou_down.sql` (testeurs du verrou payant : liste `private.paywall_testers` EFFACÉE, `private.access_paywall_on(uuid)` retirée ; `access_json`, `sessions_paywall`, `sessions_paywall_update`, `coach_student_limit` et `coach_tier_state` reprennent leur texte d'avant, verrou global seul) | rien | oui (vérifié par `tests/sql/testeurs_verrou_rollback_test.sh`) ; à défaire avant −13 et −10 (il réécrit leurs fonctions) |
 | −38 | `20261203030000_erreurs_en_hausse_down.sql` (alerte « erreurs en hausse » : tâche pg_cron `erreurs-en-hausse`, `private.error_spike_check` et son état retirés ; `srv_admin_alert_claim` / `srv_admin_alert_release` reprennent le texte de −37 (avec VoipTopicRefused et ReviewAccessRevoked) ; rien d'autre effacé, `alerte-admin` peut rester) | rien | oui (vérifié par `tests/sql/erreurs_en_hausse_rollback_test.sh`) ; à défaire avant −37 (accès de revue) et −35 (alerte par e-mail) : il réécrit leurs fonctions |
@@ -203,6 +205,14 @@ Production simulée avec des données dans l'ordre ci-dessus, puis cette liste ;
     après : `select jobname, schedule from cron.job where jobname = 'purge-rgpd-horaire';` (une ligne, `11 * * * *`).
     Retour arrière : `20261203050000_rgpd_durees_down.sql` (rien n'est rendu), puis le texte d'avant de `privacy.html`.
 
+25. `20261205010000_defis_officiels.sql` puis `20261205020000_defis_officiels_2027.sql` (défi du mois, docs/DEFIS_MOIS.md) :
+    PRÉPARÉES, PAS APPLIQUÉES. Indépendantes (s'appuient seulement sur le social : `private.social_on`,
+    `private.blocked_between`, `private.rate_limit`, `private.rate_limit_window`). Les deux AVANT la build qui porte la
+    carte « Défi du mois » ; avant le 1er janvier 2027 pour que le premier défi s'affiche à temps. Sans elles, l'app
+    n'affiche rien (fonction absente, PGRST202). Avec elles, publier la version de `privacy.html` du même commit.
+    Contrôle après : `select to_char(month, 'YYYY-MM'), title from public.defis_officiels order by month;` (12 lignes de
+    2027). Retour arrière : `20261205020000_defis_officiels_2027_down.sql`, puis `20261205010000_defis_officiels_down.sql`.
+
 Mise en production de la vague 3 : `push-send` d'abord (une seule fonction Edge : `index.ts` et `push-policy.js` partent ensemble), puis 11, 12 et 13 dans cet ordre, puis l'OTA. Retour arrière : OTA d'avant, puis 13, 12, 11 défaits dans cet ordre (`push-send` peut rester).
 
 Les fonctions Edge du payant (`verify-purchase`, `appstore-notify`, puis `coach-request-alert`) se déploient juste APRÈS 1 à 3 : elles envoient `p_intro` et `p_environment`, que la base du 28/10 ne connaît pas (docs/PAYANT_V1.md, « Mise en production »).
@@ -244,6 +254,7 @@ bash tests/sql/blocage_coupe_coach_rollback_test.sh   # blocage qui coupe le lie
 bash tests/sql/bilans_accord_majeur_rollback_test.sh   # accord daté des bilans, questions réservées aux 18 ans
 bash tests/sql/sante_coach_rollback_test.sh    # santé partagée avec le coach : schéma d'avant, puis la migration repasse
 bash tests/sql/visio_voip_rollback_test.sh     # push VoIP de la visio : jetons et file retirés, schéma d'avant
+bash tests/sql/defis_officiels_rollback_test.sh   # défi du mois : défis de 2027, participations, tables et RPC retirés
 ```
 
 Postgres local jetable, rien n'est envoyé au projet Supabase.

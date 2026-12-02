@@ -473,6 +473,7 @@ function renderDashboard() {
         ${freeSessionRowHtml()}`, `
         ${nutritionHomeCard()}
         ${cards}
+        ${defiMoisHomeRowHtml()}
         ${week}
         ${dietHomeStartHtml()}
         ${defisHomeHtml()}`)}

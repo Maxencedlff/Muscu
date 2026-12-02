@@ -1,4 +1,4 @@
-const CACHE = 'ppl-v270';
+const CACHE = 'ppl-v271';
 const ASSETS = [
   '/', '/index.html', '/manifest.json', '/data/exercise-videos.json', '/data/foods.json', '/icon.svg', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png',
   '/css/base.css', '/css/training.css', '/css/views.css', '/css/components.css',
@@ -17,7 +17,7 @@ const ASSETS = [
   '/js/data/guide.js', '/js/data/onboarding.js', '/js/data/tour.js', '/js/data/my-programmes.js', '/js/data/program-generator.js',
   '/js/data/import-measures.js',
   '/js/data/exercise-videos.js', '/js/data/exercise-anims.js',
-  '/js/data/food-portions.js', '/js/data/nutrition.js', '/js/data/diet-estimate.js', '/js/data/shopping.js', '/js/data/water.js', '/js/data/defis.js', '/js/data/design.js', '/js/data/food-swap.js', '/js/data/food-scan.js', '/js/data/coach-diet.js', '/js/data/diet-share.js', '/js/data/checkins.js', '/js/data/checkin-student.js',
+  '/js/data/food-portions.js', '/js/data/nutrition.js', '/js/data/diet-estimate.js', '/js/data/shopping.js', '/js/data/water.js', '/js/data/defis.js', '/js/data/defi-mois.js', '/js/data/design.js', '/js/data/food-swap.js', '/js/data/food-scan.js', '/js/data/coach-diet.js', '/js/data/diet-share.js', '/js/data/checkins.js', '/js/data/checkin-student.js',
   '/js/ui/theme.js', '/js/ui/tablet.js', '/js/ui/router.js', '/js/ui/navbar.js', '/js/ui/fit-numbers.js', '/js/ui/sheet.js', '/js/ui/keyboard.js',
   '/js/ui/forms.js', '/js/ui/edge-swipe.js', '/js/ui/swipe-row.js', '/js/ui/reorder.js', '/js/ui/body-map.js', '/js/ui/body-tip.js', '/js/ui/body-zoom.js', '/js/ui/exercise-anim.js', '/js/ui/exercise-video.js', '/js/ui/medal.js', '/js/ui/vivant.js', '/js/ui/vivant-nutrition.js', '/js/ui/vivant-coach.js', '/js/ui/visio-view.js', '/js/ui/visio-sound.js',
   '/js/app/actions.js', '/js/app/updates.js', '/js/app/live-update.js', '/js/app/init.js',
@@ -29,7 +29,7 @@ const ASSETS = [
   '/js/features/apple-services.js', '/js/features/app-icon.js', '/js/features/design-ui.js', '/js/features/progress.js', '/js/features/progress-chart.js', '/js/features/progress-overview.js', '/js/features/progress-muscles.js', '/js/features/body-measures-ui.js',
   '/js/features/photo-vault-ui.js', '/js/features/coach-photos-ui.js', '/js/features/photo-link-ui.js', '/js/features/coach-desk-ui.js', '/js/features/checkin-ui.js', '/js/features/checkin-media-ui.js', '/js/features/coach-media-ui.js', '/js/features/profile-photo-ui.js', '/js/features/muscles.js', '/js/features/muscle-tip.js', '/js/features/progress-atlas.js', '/js/features/library.js', '/js/features/history.js', '/js/features/history-calendar.js', '/js/features/trash.js', '/js/features/guide.js',
   '/js/features/onboarding.js', '/js/features/tour.js', '/js/features/program-generator-ui.js', '/js/features/share-stats.js', '/js/features/share-canvas.js', '/js/features/coach-poster-art.js', '/js/features/share.js', '/js/features/coach-poster-ui.js', '/js/features/recap-canvas.js', '/js/features/recap.js',
-  '/js/features/strength-levels-ui.js', '/js/features/nutrition-ui.js', '/js/features/diet-qty.js', '/js/features/diet-editor.js', '/js/features/diet-week.js', '/js/features/food-scan-ui.js', '/js/features/diet-settings.js', '/js/features/water-ui.js', '/js/features/shopping-ui.js', '/js/features/defis-ui.js', '/img/strava/connect-with-strava.svg', '/img/design/orange-dark.webp', '/img/design/orange-light.webp', '/img/design/bleu-dark.webp', '/img/design/bleu-light.webp',
+  '/js/features/strength-levels-ui.js', '/js/features/nutrition-ui.js', '/js/features/diet-qty.js', '/js/features/diet-editor.js', '/js/features/diet-week.js', '/js/features/food-scan-ui.js', '/js/features/diet-settings.js', '/js/features/water-ui.js', '/js/features/shopping-ui.js', '/js/features/defis-ui.js', '/js/features/defi-mois-ui.js', '/img/strava/connect-with-strava.svg', '/img/design/orange-dark.webp', '/img/design/orange-light.webp', '/img/design/bleu-dark.webp', '/img/design/bleu-light.webp',
   // Personnage 3D de la carte des muscles (js/ui/body-map.js, BODY_IMG) : base et calques par muscle
   '/img/body/male/front/base.webp', '/img/body/male/front/chest.webp', '/img/body/male/front/front_delts.webp', '/img/body/male/front/side_delts.webp',
   '/img/body/male/front/traps.webp', '/img/body/male/front/biceps.webp', '/img/body/male/front/brachialis.webp', '/img/body/male/front/triceps.webp',

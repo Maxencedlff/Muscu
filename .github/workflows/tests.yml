@@ -114,6 +114,8 @@ jobs:
         run: bash tests/sql/testeurs_verrou_rollback_test.sh
       - name: Retour arrière des durées de conservation RGPD (préparé, pas appliqué)
         run: bash tests/sql/rgpd_durees_rollback_test.sh
+      - name: Retours arrière du défi du mois (préparés, pas appliqués)
+        run: bash tests/sql/defis_officiels_rollback_test.sh
       - name: Contenu web de l'app iOS
         run: npm ci && npm run web:build
       - name: Lint (ESLint, erreurs réelles)
