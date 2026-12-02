@@ -355,7 +355,9 @@ def google_journey(browser, url, engine):
     # Identité Google posée sur le coach dès l'injection (le retour de Google est traité avant DOMContentLoaded)
     pre = ("window.__googleSub = 'google-sub-coach'; (() => { const u = __sb.users[window.__coachId]; "
            "u.identities.push({ identity_id: 'idt-google', provider: 'google', id: 'google-sub-coach', identity_data: { sub: 'google-sub-coach' }, created_at: u.created_at }); })();")
-    ctx, page = open_desk(browser, url, width=1440, login=False, pre=pre)
+    # sounds=False : quitter la page vers Google pendant que les sons de la visio démarrent fige WebKit Linux (conteneur de la
+    # CI, coach_web_fixtures.NO_SOUNDS_JS) ; même parade que tests/test_coach_web_google.py
+    ctx, page = open_desk(browser, url, width=1440, login=False, pre=pre, sounds=False)
     try:
         page.wait_for_selector('#google-signin')
         g, a, e = (page.locator(x).bounding_box() for x in ('#google-signin', '#apple-signin', '#login-email'))
