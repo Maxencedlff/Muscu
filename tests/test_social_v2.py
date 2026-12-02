@@ -126,9 +126,10 @@ def t_pratiquant(bench, eng, dev, theme):
         page.wait_for_selector('.feed-card[data-id="l0"]')
         R.check(page.inner_text('.friends-view .navbar__large').strip() == 'Social', f'{t} grand titre « Social »')
         R.check(page.locator('.social-seg').count() == 0, f'{t} pratiquant : pas de segments')
-        # « Rejoindre un coach » seul en tête, avant la recherche, visible sans défiler (panel du 07/11 : en bas
-        # de l'onglet, personne ne le trouvait)
-        R.check(page.locator('#coachCell .cell').count() == 1 and page.locator('#coachCell [data-action="coach-join-start"]').count() == 1, f'{t} en tête : « Rejoindre un coach » seul')
+        # « Rejoindre un coach » en tête, avant la recherche, visible sans défiler (panel du 07/11 : en bas de l'onglet,
+        # personne ne le trouvait), suivi de « Trouver un coach » (annuaire, docs/COACHS_V2.md) et de rien d'autre
+        R.check(page.locator('#coachCell .cell').count() == 2 and page.locator('#coachCell .cell').first.get_attribute('data-action') == 'coach-join-start'
+                and page.locator('#coachCell [data-action="coach-find-open"]').count() == 1, f'{t} en tête : « Rejoindre un coach », puis « Trouver un coach »')
         join_top = page.evaluate("""(() => { const j = document.querySelector('#coachCell [data-action=coach-join-start]').getBoundingClientRect(),
             q = document.querySelector('#socialSearch').getBoundingClientRect(), tb = document.querySelector('.tabbar').getBoundingClientRect().top;
             return j.bottom <= q.top + 1 && j.top >= 0 && j.bottom <= tb + 1; })()""")

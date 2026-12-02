@@ -80,7 +80,7 @@ def journey(browser, url, engine, w, h, touch, theme):
         # Valider Lucie : confirmation, e-mail parti
         page.click('[data-action="vf-approve"]')
         page.click('dialog.confirm [data-cf="yes"]')
-        page.wait_for_function("document.querySelectorAll('.vf-card').length === 1")
+        page.wait_for_function("() => document.querySelectorAll('.vf-card').length === 1")
         check(page.evaluate("!!__sb.co.coachAt[window.__lucie] && __sb.cv.mails.length === 1 && __sb.cv.mails[0].to === 'lucie@exemple.test'"),
               f'{tag} : Lucie validée, e-mail envoyé')
         check('Validé, e-mail envoyé au coach' in page.inner_text('#toast'), f'{tag} : annonce de la validation')
@@ -104,7 +104,7 @@ def journey(browser, url, engine, w, h, touch, theme):
         # Renvoyer l'e-mail
         page.evaluate("__sb.fail.mail = null")
         page.click('[data-action="vf-mail"]')
-        page.wait_for_function("document.querySelectorAll('[data-action=\"vf-mail\"]').length === 0")
+        page.wait_for_function("() => document.querySelectorAll('[data-action=\"vf-mail\"]').length === 0")
         check(page.evaluate("__sb.cv.mails.length === 2 && __sb.cv.mails[1].status === 'rejected'"), f'{tag} : e-mail du refus renvoyé')
         no_hscroll(page, f'{tag} décisions')
         check(not [e for e in page.errors if 'favicon' not in e], f'{tag} : erreurs {page.errors}')
