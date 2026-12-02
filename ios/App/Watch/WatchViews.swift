@@ -42,7 +42,15 @@ struct WatchRootView: View {
 private struct IdleView: View {
     let next: WatchSessionState.NextSession?
 
+    /// Centré quand tout tient (cas normal), sinon défilable (40 mm, très grande taille de texte) : jamais coupé
     var body: some View {
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content }
+        }
+    }
+
+    private var content: some View {
         VStack(spacing: 8) {
             Image(systemName: "figure.strengthtraining.traditional")
                 .font(.system(size: 34, weight: .semibold))
@@ -57,6 +65,7 @@ private struct IdleView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
 }
@@ -104,51 +113,124 @@ private struct SetView: View {
     }
 }
 
-/// Repos : compte à rebours, anneau, −15 / +15 s, Passer, série suivante
+/// Repos : compte à rebours dans l'anneau, puis −15 / Passer / +15 sur une seule ligne, le tout sur le
+/// premier écran quelle que soit la montre (40 à 49 mm) ; « Ensuite » et l'état de la liaison en dessous,
+/// à la Digital Crown. Les tailles partent de la zone sûre (GeometryReader hors du ScrollView : la hauteur
+/// visible sous le titre et l'heure), jamais de valeur fixe en points.
 private struct RestView: View {
     @EnvironmentObject private var model: WatchSessionModel
     let state: WatchSessionState
     let rest: WatchSessionState.Rest
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 8) {
-                ZStack {
-                    ProgressView(timerInterval: rest.interval, countsDown: true) {
-                        EmptyView()
-                    } currentValueLabel: {
-                        EmptyView()
+        GeometryReader { geo in
+            let m = RestLayout(size: geo.size)
+            ScrollView {
+                VStack(spacing: m.spacing) {
+                    VStack(spacing: m.spacing) {
+                        RestRing(rest: rest, tint: WatchTint.color(state.tint), diameter: m.ring)
+                        controls(m)
                     }
-                    .progressViewStyle(.circular)
-                    .tint(WatchTint.color(state.tint))
-                    .accessibilityHidden(true)
-                    Text(timerInterval: rest.interval, countsDown: true)
-                        .font(.system(.title2, design: .rounded).weight(.semibold).monospacedDigit())
-                        .accessibilityLabel("Repos restant")
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    if let exercise = state.exercise, !exercise.isEmpty {
+                        Text("Ensuite : \(exercise) · série \(state.setNo ?? 1)")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                    }
+                    ConnectionNote()
                 }
-                .frame(width: 96, height: 96)
-                HStack(spacing: 6) {
-                    Button { model.adjustRest(-15) } label: { Text("−15") }
-                        .accessibilityLabel("Moins 15 secondes")
-                    Button { model.adjustRest(15) } label: { Text("+15") }
-                        .accessibilityLabel("Plus 15 secondes")
-                }
-                .font(.body.monospacedDigit())
-                .disabled(model.pending || !model.reachable)
-                Button("Passer", action: model.skipRest)
-                    .buttonStyle(.borderedProminent)
-                    .tint(WatchTint.fill)
-                    .disabled(model.pending || !model.reachable)
-                    .accessibilityHint("Arrête le repos")
-                if let exercise = state.exercise, !exercise.isEmpty {
-                    Text("Ensuite : \(exercise) · série \(state.setNo ?? 1)")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-                ConnectionNote()
             }
         }
+    }
+
+    private func controls(_ m: RestLayout) -> some View {
+        HStack(spacing: m.spacing) {
+            Button { model.adjustRest(-15) } label: { label("−15") }
+                .frame(width: m.side)
+                .accessibilityLabel("Moins 15 secondes")
+            Button(action: model.skipRest) { label("Passer") }
+                .buttonStyle(.borderedProminent)
+                .tint(WatchTint.fill)
+                .accessibilityHint("Arrête le repos")
+            Button { model.adjustRest(15) } label: { label("+15") }
+                .frame(width: m.side)
+                .accessibilityLabel("Plus 15 secondes")
+        }
+        .frame(height: m.button)
+        .font(.body.monospacedDigit())
+        .disabled(model.pending || !model.reachable)
+    }
+
+    /// Texte d'un bouton : une ligne, réduit plutôt que coupé (grandes tailles de texte, montre de 40 mm)
+    private func label(_ text: String) -> some View {
+        Text(text)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Mesures de l'écran de repos, proportionnelles à la zone visible (points) : 162 × ~160 sur 40 mm,
+/// 208 × ~205 sur 46 mm. Boutons de 34 à 48 points de haut (cible de toucher Apple watchOS), le reste à l'anneau.
+struct RestLayout {
+    let spacing: CGFloat
+    let button: CGFloat
+    let side: CGFloat
+    let ring: CGFloat
+
+    init(size: CGSize) {
+        let w = max(size.width, 1), h = max(size.height, 1)
+        spacing = (w * 0.03).rounded()
+        button = min(max(h * 0.26, 34), 48).rounded()
+        side = (w * 0.25).rounded()
+        // Anneau : la hauteur restante sous les boutons, sans dépasser 80 % de la largeur
+        ring = max(40, min(h - button - spacing, w * 0.8)).rounded(.down)
+    }
+}
+
+/// Anneau de repos dessiné à la taille demandée (le ProgressView circulaire de watchOS garde sa petite
+/// taille fixe, d'où le chiffre qui débordait), et chiffre qui tient toujours à l'intérieur.
+/// L'anneau avance une fois par seconde (TimelineView, ralenti par le système poignet baissé) ; le chiffre
+/// est le compte à rebours du système (Text(timerInterval:)).
+private struct RestRing: View {
+    let rest: WatchSessionState.Rest
+    let tint: Color
+    let diameter: CGFloat
+
+    var body: some View {
+        let line = max(4, (diameter * 0.075).rounded())
+        ZStack {
+            Circle()
+                .stroke(tint.opacity(0.25), lineWidth: line)
+            TimelineView(.periodic(from: rest.startDate, by: 1)) { context in
+                Circle()
+                    .trim(from: 0, to: remaining(at: context.date))
+                    .stroke(tint, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(.linear(duration: 1), value: remaining(at: context.date))
+            }
+            Text(timerInterval: rest.interval, countsDown: true)
+                .font(.system(size: diameter * 0.27, weight: .semibold, design: .rounded).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .multilineTextAlignment(.center)
+                // Largeur intérieure de l'anneau, avec une marge : « 10:00 » y tient aussi
+                .frame(width: (diameter - 2 * line) * 0.82)
+        }
+        .padding(line / 2)
+        .frame(width: diameter, height: diameter)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Repos restant")
+        .accessibilityValue(Text(timerInterval: rest.interval, countsDown: true))
+    }
+
+    /// Part du repos qui reste, de 1 à 0
+    private func remaining(at date: Date) -> Double {
+        let total = rest.endDate.timeIntervalSince(rest.startDate)
+        guard total > 0 else { return 0 }
+        return min(1, max(0, rest.endDate.timeIntervalSince(date) / total))
     }
 }
 

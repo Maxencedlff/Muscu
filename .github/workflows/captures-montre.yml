@@ -5,7 +5,8 @@ name: Captures Apple Watch
 # simulateur (même commande que le mode contrôle d'ios.yml), installe l'app montre seule sur une
 # Apple Watch virtuelle et la lance avec « -MDLFWatchDemo serie|repos|accueil » : séance factice
 # (WatchSessionModel.demoState, Debug seulement), car le simulateur n'a pas d'iPhone apparié pour
-# envoyer l'état. Aucun secret, aucune vraie donnée. Captures en artefact « captures-montre ».
+# envoyer l'état. Aucun secret, aucune vraie donnée. Sept tailles (40 à 49 mm), un dossier par
+# taille ; jeu App Store dans shots/app-store/. Captures en artefact « captures-montre ».
 # Lancement : gh workflow run captures-montre.yml (ou envoi sur une branche captures-montre*).
 permissions: {}
 
@@ -66,9 +67,11 @@ jobs:
               grep -E -A4 'error:|BUILD FAILED' xcodebuild.log | head -120; exit 1; }
           tail -3 xcodebuild.log
 
-      # Taille App Store visée : 416 × 496 (Series 10/11 46 mm, type APP_WATCH_SERIES_10), sinon
-      # 422 × 514 / 410 × 502 (Ultra). Runtime watchOS téléchargé s'il manque à l'image.
-      - name: Apple Watch virtuelle et captures
+      # Toutes les tailles gérées par watchOS 10 et suivants (la plus petite : 40 mm, la 38 mm s'arrête à
+      # watchOS 8) : un dossier par taille dans shots/. Le jeu App Store (APP_WATCH_SERIES_10, 416 × 496)
+      # est celui de la 46 mm, recopié dans shots/app-store/. Passage en grand texte sur la 40 mm (pire cas).
+      # Runtime watchOS téléchargé s'il manque à l'image.
+      - name: Apple Watch virtuelles et captures
         run: |
           set -e
           APP=$(find build/Build/Products/Debug-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
@@ -77,34 +80,51 @@ jobs:
           if ! xcrun simctl list runtimes | grep -q watchOS; then
             xcodebuild -downloadPlatform watchOS
           fi
-          xcrun simctl list runtimes | grep watchOS
           RUNTIME=$(xcrun simctl list runtimes | grep watchOS | tail -1 | sed -E 's/.* - (com\.apple\.CoreSimulator\.SimRuntime\.[^ ]+).*/\1/')
-          xcrun simctl list devicetypes | grep -i 'apple watch' || true
-          TYPE=$(xcrun simctl list devicetypes | grep -m1 -E 'Apple Watch Series 1[01] \(46mm\)' | sed -E 's/.*\((com\.apple[^)]+)\).*/\1/')
-          [ -n "$TYPE" ] || TYPE=$(xcrun simctl list devicetypes | grep -m1 -E 'Apple Watch Ultra' | sed -E 's/.*\((com\.apple[^)]+)\).*/\1/')
-          echo "Montre : $TYPE ($RUNTIME)"
-          WATCH=$(xcrun simctl create "Montre captures" "$TYPE" "$RUNTIME")
-          xcrun simctl boot "$WATCH"
-          xcrun simctl bootstatus "$WATCH" -b
-          # Heure de la barre d'état à 9:41, comme les captures Apple (ignoré si non pris en charge)
-          xcrun simctl status_bar "$WATCH" override --time "9:41" || true
           # Compilée sans signature : signature ad hoc d'une copie pour le simulateur
           SIGNED="$RUNNER_TEMP/signed"; rm -rf "$SIGNED"; mkdir -p "$SIGNED"; cp -R "$WAPP" "$SIGNED/"
           codesign --force --sign - --timestamp=none "$SIGNED/MDLFWatch.app" || echo "Signature ad hoc impossible"
-          xcrun simctl install "$WATCH" "$SIGNED/MDLFWatch.app"
           BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$WAPP/Info.plist")
           mkdir -p shots
-          i=0
-          for mode in serie repos accueil; do
-            i=$((i + 1))
-            xcrun simctl terminate "$WATCH" "$BUNDLE" > /dev/null 2>&1 || true
-            xcrun simctl launch "$WATCH" "$BUNDLE" -MDLFWatchDemo "$mode"
-            sleep 8
-            xcrun simctl io "$WATCH" screenshot "shots/$i-$mode.png"
+
+          shoot() {   # $1 = dossier, $2 = identifiant du simulateur
+            mkdir -p "shots/$1"; local i=0
+            for mode in serie repos accueil; do
+              i=$((i + 1))
+              xcrun simctl terminate "$2" "$BUNDLE" > /dev/null 2>&1 || true
+              xcrun simctl launch "$2" "$BUNDLE" -MDLFWatchDemo "$mode"
+              sleep 8
+              xcrun simctl io "$2" screenshot "shots/$1/$i-$mode.png"
+            done
+          }
+
+          # taille|type de simulateur
+          for entry in \
+            "40mm|Apple-Watch-SE-3-40mm" "41mm|Apple-Watch-Series-9-41mm" "42mm|Apple-Watch-Series-11-42mm" \
+            "44mm|Apple-Watch-SE-3-44mm" "45mm|Apple-Watch-Series-9-45mm" "46mm|Apple-Watch-Series-11-46mm" \
+            "49mm|Apple-Watch-Ultra-3-49mm"; do
+            SIZE=${entry%%|*}; TYPE="com.apple.CoreSimulator.SimDeviceType.${entry#*|}"
+            if ! xcrun simctl list devicetypes | grep -q "($TYPE)"; then echo "::warning::$TYPE absent"; continue; fi
+            echo "::group::$SIZE ($TYPE, $RUNTIME)"
+            WATCH=$(xcrun simctl create "Montre $SIZE" "$TYPE" "$RUNTIME") || { echo "::warning::$SIZE non créée"; echo "::endgroup::"; continue; }
+            xcrun simctl boot "$WATCH"
+            xcrun simctl bootstatus "$WATCH" -b > /dev/null
+            # Heure de la barre d'état à 9:41, comme les captures Apple (ignoré si non pris en charge)
+            xcrun simctl status_bar "$WATCH" override --time "9:41" || true
+            xcrun simctl install "$WATCH" "$SIGNED/MDLFWatch.app"
+            shoot "$SIZE" "$WATCH"
+            if [ "$SIZE" = 40mm ] && xcrun simctl ui "$WATCH" content_size extra-extra-extra-large; then
+              shoot "40mm-texte-grand" "$WATCH"
+            fi
+            [ "$SIZE" = 46mm ] && cp -R "shots/46mm" shots/app-store
+            xcrun simctl spawn "$WATCH" log show --last 3m --style compact \
+              --predicate 'process == "MDLFWatch"' > "shots/$SIZE/journal-montre.txt" 2>&1 || true
+            xcrun simctl shutdown "$WATCH" || true
+            xcrun simctl delete "$WATCH" || true
+            echo "::endgroup::"
           done
-          sips -g pixelWidth -g pixelHeight shots/*.png
-          xcrun simctl spawn "$WATCH" log show --last 3m --style compact \
-            --predicate 'process == "MDLFWatch"' > shots/journal-montre.txt 2>&1 || true
+          for f in shots/*/*.png; do echo "$f $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/{printf "%s ", $2}')"; done
+          test -f shots/app-store/2-repos.png || { echo "Jeu App Store (46 mm) manquant"; exit 1; }
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
