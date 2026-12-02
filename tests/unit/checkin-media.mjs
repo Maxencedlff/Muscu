@@ -292,7 +292,7 @@ export default function ({ test, run, assert, app, sameJSON, ROOT }) {
     // Politique de confidentialité (FR et EN) et manifeste : vidéo, vocal, chiffrés pour le coach, retrait
     const pv = read('privacy.html'), cut = pv.indexOf('<hr>');
     assert.match(pv.slice(0, cut), /id="media-bilan"[\s\S]*chiffré sur ton iPhone pour ton coach seul[\s\S]*retirer/);
-    assert.match(pv.slice(cut), /id="media-check-in"[\s\S]*encrypted on your iPhone for your coach only[\s\S]*remove/);
+    assert.match(pv.slice(cut), /id="media-bilan-en"[\s\S]*encrypted on your iPhone for your coach only[\s\S]*remove/);
     assert.match(read('ios/App/App/PrivacyInfo.xcprivacy'), /NSPrivacyCollectedDataTypeAudioData/);
   });
 }

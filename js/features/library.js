@@ -319,8 +319,8 @@ function libExAboutHtml(e, name) {
   const link = (n, lbl) => n ? `<button class="cell cell--nav" data-action="open-library-ex" data-name="${esc(n)}">
       <span class="cell__body"><span class="cell__sub">${lbl}</span><span class="cell__title">${esc(exName(n))}</span></span>${icon('chevron.right', 16)}</button>` : '';
   const share = bodyShare(e);
-  // Autres noms de la fiche, sans celui déjà affiché en titre (le nom anglais est souvent un alias)
-  const aliases = isEn() ? e.aliases.filter(a => normName(a) !== normName(exName(e.name))) : e.aliases;
+  // Autres noms de la fiche (anglais : les alias anglais, sans le nom déjà affiché en titre)
+  const aliases = exAliasesShown(e);
   // « Comment faire » en tête, juste sous l'illustration et les onglets, puis l'erreur fréquente et la dernière note
   // (panel « yeux neufs » du 16/11 : sous « Erreur fréquente », les consignes tombaient sous le pli)
   return `${howToHtml(e.name)}
@@ -333,7 +333,7 @@ function libExAboutHtml(e, name) {
           <div class="cell"><span class="cell__body"><span class="cell__title">${t('library.measure')}</span></span>
             <span class="cell__value">${MEASURES[measureOf(e)].label}</span></div>
           ${share ? `<div class="cell"><span class="cell__body"><span class="cell__title">${t('library.bodyweightLifted')}</span></span>
-            <span class="cell__value num">≈ ${Math.round(share * 100)} %</span></div>` : ''}
+            <span class="cell__value num">${t('lib2.bodyShare', { n: String(Math.round(share * 100)) })}</span></div>` : ''}
         </div>
         ${easier || harder ? `<div class="group-title">${t('library.progression')}</div><div class="group">${link(easier, t('library.easier'))}${link(harder, t('library.harder'))}</div>` : ''}
         ${strengthGroupHtml(e.name)}

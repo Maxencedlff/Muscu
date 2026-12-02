@@ -43,19 +43,19 @@ function watchBlockReason(session, cur, { editing = false, odd = false } = {}) {
   return '';
 }
 
-// Texte de la montre pour chaque blocage (le détail se lit sur l'iPhone)
+// Texte de la montre pour chaque blocage (le détail se lit sur l'iPhone) : clés du dictionnaire (js/core/lang/*/restes2.js)
 const WATCH_BLOCK_TEXT = {
-  effort:  'Chrono en cours sur l\'iPhone',
-  measure: 'Série à saisir sur l\'iPhone',
-  editing: 'Correction en cours sur l\'iPhone',
-  odd:     'À confirmer sur l\'iPhone',
-  side:    'Bras droit à noter sur l\'iPhone',   // remplacé par le vrai côté (« Jambe gauche… », watchBlockText)
+  effort:  'swb.watchEffort',
+  measure: 'swb.watchMeasure',
+  editing: 'swb.watchEditing',
+  odd:     'swb.watchOdd',
+  side:    'swb.watchSideDefault',   // remplacé par le vrai côté (« Jambe gauche… », watchBlockText)
 };
 // Texte d'un blocage ; 'side' : le côté qui attend (« Bras droit à noter sur l'iPhone »)
 function watchBlockText(session, block) {
-  if (block !== 'side') return WATCH_BLOCK_TEXT[block] || '';
+  if (block !== 'side') return Object.hasOwn(WATCH_BLOCK_TEXT, block) ? t(WATCH_BLOCK_TEXT[block]) : '';
   const c = techCurrentSub(session.exercises, session.lastDone), ex = c && session.exercises[c.ei];
-  return ex ? `${sideName(ex, c.side || 2)} à noter sur l'iPhone` : WATCH_BLOCK_TEXT.side;
+  return ex ? t('swb.watchSide', { side: sideName(ex, c.side || 2) }) : t(WATCH_BLOCK_TEXT.side);
 }
 
 // État envoyé à la montre (logique pure, testée dans tests/unit/companions.mjs). Textes bruts, bornés :
@@ -78,7 +78,7 @@ function watchState(session, cur, { rest = null, block = '', next = null, upcomi
   return {
     v: WATCH_VERSION,
     active: true,
-    title: rawLabel(session.category, session.programme).slice(0, WATCH_MAX.title),
+    title: rawLabelShown(session.category, session.programme).slice(0, WATCH_MAX.title),
     tint:  restActivityTint(sessionMeta(session.category, session.programme).color),
     startedAt: session.startedAt,
     done, total,
@@ -123,7 +123,7 @@ function currentWatchState() {
   const cur = activeSession ? currentSet() : null;
   if (!activeSession) return onActiveProgramme(() => {
     const keys = sessionKeys(), cat = nextSessionCat(keys);
-    const next = cat ? { title: rawLabel(cat), tint: restActivityTint(sessionMeta(cat).color) } : null;
+    const next = cat ? { title: rawLabelShown(cat), tint: restActivityTint(sessionMeta(cat).color) } : null;
     return watchState(null, null, { next });
   });
   const ex = cur && activeSession.exercises[cur.ei], s = ex?.sets[cur.si];

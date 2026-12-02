@@ -22,7 +22,8 @@ psql() { db=$1; shift; command psql -X -q -v ON_ERROR_STOP=1 -h "$tmp" -p "$port
 dump() { "$bin/pg_dump" -h "$tmp" -p "$port" -U postgres --no-owner "$1" | grep -v -e '^--' -e '^$' -e '^\\' -e '^SELECT pg_catalog.setval'; }
 command psql -X -q -h "$tmp" -p "$port" -U postgres -d postgres -c "create database avant"
 psql avant -f "$here/supabase_stub.sql"
-for m in "$root"/supabase/migrations/*.sql; do [ "$m" = "$mine" ] || psql avant -f "$m"; done
+# 20261203070000_accord_sante_anglais réécrit les fonctions de l'accord : écartée des deux bases (à défaire avant celle-ci, ORDRE.md)
+for m in "$root"/supabase/migrations/*.sql; do [ "$m" = "$mine" ] || [ "$(basename "$m")" = 20261203070000_accord_sante_anglais.sql ] || psql avant -f "$m"; done
 # Comptes factices : K coach de S et A ; A a déclaré ses 18 ans ; un bilan (sommeil, libido) envoyé aux deux
 psql avant >/dev/null <<'SQL'
 insert into auth.users (id) values ('00000000-0000-0000-0000-0000000ae001'), ('00000000-0000-0000-0000-0000000ae002'), ('00000000-0000-0000-0000-0000000ae003');

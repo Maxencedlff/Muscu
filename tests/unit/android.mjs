@@ -511,13 +511,19 @@ export default function ({ test, assert, run, app, reset, nativeContext, ROOT })
   });
 
   test('android Santé : « Aucune pesée lue » indique le chemin Health Connect, pas les Réglages de l\'iPhone', () => {
+    // Textes dans js/core/lang/*/restes.js (docs/ANGLAIS.md) : le code nomme la clé, le dictionnaire français le texte
     const src = read('js/features/apple-services.js');
+    const fr = read('js/core/lang/fr/restes.js');
+    const frText = key => fr.match(new RegExp(`'${key.replace('.', '\\.')}': '((?:[^'\\\\]|\\\\.)*)'`))?.[1] ?? '';
     const [android, ios] = src.match(/const HEALTH_TEXT = [\s\S]*?\n\} \}\);/)[0].split(/\n\}, ios: \{/);
-    assert.match(android, /noWeight: '[^']*Health Connect › Autorisations des applications[^']*'/);
-    assert.doesNotMatch(android, /iPhone/);
-    assert.match(ios, /noWeight: '[^']*Réglages de l\\'iPhone/);
+    assert.match(android, /noWeight: t\('health\.noWeightAndroid'\)/);
+    assert.match(ios, /noWeight: t\('health\.noWeightIos'\)/);
+    assert.match(frText('health.noWeightAndroid'), /Health Connect › Autorisations des applications/);
+    assert.doesNotMatch(frText('health.noWeightAndroid'), /iPhone/);
+    assert.match(frText('health.noWeightIos'), /Réglages de l\\'iPhone/);
     const fill = src.match(/async function fillWeightGroup\(\)[\s\S]*?\n}\n/)[0];
-    assert.match(fill, /Aucune pesée lue[\s\S]*\$\{HEALTH_TEXT\.noWeight\}/);
+    assert.match(fill, /t\('health\.noWeighIn'\)[\s\S]*\$\{HEALTH_TEXT\.noWeight\}/);
+    assert.equal(frText('health.noWeighIn'), 'Aucune pesée lue');
   });
 
   test('android Santé : HealthPlugin.kt suit la sémantique simulée ci-dessus', () => {

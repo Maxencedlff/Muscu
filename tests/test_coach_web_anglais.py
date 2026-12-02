@@ -2,7 +2,8 @@
 français (fr-FR), en sombre et en clair, à 1440 px (ordinateur) et 820 px (tablette en portrait, tactile).
 
 Écrans : connexion (e-mail, puis code), tableau de bord, invitation, fiche Semaines, onglets Bilans, Programme,
-Nutrition et Messages de la fiche, Messages, Bilans reçus, Mes bilans, Plans de nutrition, Réglages.
+Nutrition et Messages de la fiche, Messages, Bilans reçus, Mes bilans, Plans de nutrition, éditeur d'un plan et
+choix d'un aliment, Réglages.
 Vérifié sur chacun :
 - en anglais, aucun texte français ne reste : mêmes témoins que tests/test_anglais.py (lettres accentuées, « »,
   petits mots et mots témoins, relus dans ce fichier-là), textes à l'écran et noms lus par les lecteurs d'écran
@@ -219,6 +220,13 @@ def run_case(browser, url, engine, w, h, touch, theme, lang):
     ctx, page = open_desk(browser, url, v4=True, diete=True, **opts)
     try:
         screen(page, 'plans-nutrition', lambda: go(page, '#/plans-diete', '.dt-pl'))
+        # Éditeur d'un plan (vague 4) et choix d'un aliment ; noms d'aliments Ciqual retirés du contrôle (DATA)
+        screen(page, 'editeur-plan', lambda: go(page, '#/plans-diete/d_seche', '.dt-it'))
+        def food_pick():
+            page.locator('[data-dt="add"]').first.click()
+            page.wait_for_selector('#dtp-q')
+        screen(page, 'choix-aliment', food_pick)
+        page.keyboard.press('Escape')
         check(not page.errors, f'{tag} plans : erreurs {page.errors}')
     finally:
         ctx.close()

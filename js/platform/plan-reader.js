@@ -56,11 +56,28 @@ const PlanReader = (() => {
     failed: 'La lecture a échoué, réessaie',
     too_many: `${PHOTOS_MAX} photos au plus par import ; fais un second import pour la suite`,
   };
+  // Mêmes phrases en anglais : ce fichier ne lit pas js/core (t()) ; la langue est lue à l'appel sur <html lang>, posé par
+  // js/core/i18n.js (comme phoneTextEn, js/platform/native.js)
+  const MESSAGES_EN = {
+    web: 'Available in the iPhone and iPad app',
+    unsupported: 'Not available on this phone yet',
+    outdated: 'Update the app to use this feature',
+    canceled: '',
+    denied: 'Access denied: allow it in Settings › MDLF Training',
+    unavailable: 'Unavailable on this device',
+    busy: 'A reading is already in progress',
+    invalid: 'Unreadable file',
+    locked: 'This PDF is password-protected',
+    offline: 'Offline dictation isn\'t available on this device',
+    failed: 'Reading failed, try again',
+    too_many: `Up to ${PHOTOS_MAX} photos per import; do a second import for the rest`,
+  };
+  const textEn = () => typeof document !== 'undefined' && document.documentElement?.lang === 'en';
   const CODES = { CANCELED: 'canceled', DENIED: 'denied', UNAVAILABLE: 'unavailable', BUSY: 'busy', INVALID: 'invalid',
     LOCKED: 'locked', OFFLINE_UNAVAILABLE: 'offline', UNIMPLEMENTED: 'outdated' };
 
   const safe = (fn, v) => { try { fn?.(v); } catch { /* l'écran qui écoute gère son propre état */ } };
-  const fail = reason => ({ ok: false, reason, message: MESSAGES[reason] });
+  const fail = reason => ({ ok: false, reason, message: (textEn() ? MESSAGES_EN : MESSAGES)[reason] });
   const fromError = e => fail(CODES[e?.code] || 'failed');
   // Hors de l'app iPhone avec le module : la raison à montrer
   const absent = () => fail(!Native.isNative ? 'web' : Native.platform === 'android' ? 'unsupported' : 'outdated');

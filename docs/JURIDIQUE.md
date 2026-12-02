@@ -9,7 +9,8 @@ avant la mise en ligne payante si possible) : rien n'est publié tant que la bra
 ## Les pages
 Pages statiques à la racine du dépôt, une seule feuille de style (`legal.css`, clair et sombre, noir pur),
 **aucun script** (la CSP de mdlf.app n'autorise que le script de `web-public/index.html`). Chacune a le
-texte français puis une version anglaise (`#en`), le français prévaut. Publiées sur mdlf.app par le job
+texte français puis sa traduction anglaise complète (`#en`, chaque ancre `X` devenant `X-en`, parité vérifiée par
+`tests/unit/juridique.mjs`), le français prévaut ; l'app en anglais ouvre la partie anglaise (docs/ANGLAIS.md, vague 4). Publiées sur mdlf.app par le job
 `deploy` de `.github/workflows/tests.yml` (copie dans `web-public/`).
 
 | Page | Contenu |

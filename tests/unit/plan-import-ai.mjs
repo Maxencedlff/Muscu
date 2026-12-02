@@ -197,7 +197,10 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
 
   // Audit B2 : des textes vrais partout (feuille, privacy.html FR et EN, note d'examen)
   test('import IA (textes) : rien ne promet « sans nom » ni « aucune donnée de santé » ; l\'accord de la photo est cité tel quel', () => {
-    const ui = fs.readFileSync(path.join(ROOT, 'js/features/plan-import-ai-ui.js'), 'utf8');
+    // Textes de la feuille : dans les dictionnaires (docs/ANGLAIS.md), le français fait foi ; l'anglais est cité par la partie EN de privacy.html
+    const uiFr = fs.readFileSync(path.join(ROOT, 'js/core/lang/fr/import.js'), 'utf8'), ui = uiFr.replace(/\\'/g, "'");
+    const uiEn = fs.readFileSync(path.join(ROOT, 'js/core/lang/en/import.js'), 'utf8');
+    const dictText = (src, key) => new RegExp(`'${key.replace('.', '\\.')}': '((?:[^'\\\\]|\\\\.)*)'`).exec(src)[1].replace(/\\'/g, "'");
     const privacy = fs.readFileSync(path.join(ROOT, 'privacy.html'), 'utf8');
     const revue = fs.readFileSync(path.join(ROOT, 'docs/REVUE_APPLE.md'), 'utf8');
     assert.doesNotMatch(ui, /sans ton nom ni celui d'un élève/);
@@ -205,11 +208,13 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     for (const [txt, what] of [[privacy, 'privacy.html'], [revue, 'REVUE_APPLE.md']]) {
       assert.doesNotMatch(txt, /ni aucune donnée de santé|nor any health data|or any health data|without your name or a student's name/, what);
     }
-    const consent = /const PAI_PHOTO_CONSENT = '((?:[^'\\]|\\.)*)'/.exec(ui)[1].replace(/\\'/g, "'");
+    const consent = dictText(uiFr, 'planimp.aiPhotoConsent');
     assert.ok(privacy.includes(`« ${consent} »`), 'privacy.html cite le second accord mot pour mot');
+    assert.ok(privacy.includes(`“${dictText(uiEn, 'planimp.aiPhotoConsent')}”`), 'privacy.html (EN) cite le second accord anglais mot pour mot');
     // Lot de photos : l'accord du lot (nombre N) cité mot pour mot lui aussi
-    const lot = /const paiPhotosConsent = n => `((?:[^`\\]|\\.)*)`;/.exec(ui)[1].replace('${n}', 'N');
+    const lot = dictText(uiFr, 'planimp.aiPhotosConsent').replace('{n}', 'N');
     assert.ok(privacy.includes(`« ${lot} »`), 'privacy.html cite l\'accord du lot de photos mot pour mot');
+    assert.ok(privacy.includes(`“${dictText(uiEn, 'planimp.aiPhotosConsent').replace('{n}', 'N')}”`), 'privacy.html (EN) cite l\'accord anglais du lot mot pour mot');
     assert.match(privacy, /Elle part telle quelle, à Anthropic, seulement si tu demandes l'aide de l'IA/);
     assert.match(privacy, /tu es responsable de ce que tu envoies pour lui/);
     assert.match(privacy, /you are responsible for what you send for them/);

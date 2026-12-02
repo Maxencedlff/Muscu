@@ -64,7 +64,8 @@ begin
   if pg_temp.merr(format('select public.student_checkin_answer(%L, %L)', req, '{"sleep": 3}')) <> 'no_health_consent' then raise 'envoi sans accord'; end if;
   -- Accord : seulement à la version du texte en vigueur
   if pg_temp.merr('select public.student_checkin_consent(true)') <> 'invalid_version' then raise 'accord sans version'; end if;
-  if pg_temp.merr('select public.student_checkin_consent(true, 2)') <> 'invalid_version' then raise 'accord d''une autre version'; end if;
+  -- (2 = texte anglais depuis 20261203070000_accord_sante_anglais : la première version hors liste est 3)
+  if pg_temp.merr('select public.student_checkin_consent(true, 3)') <> 'invalid_version' then raise 'accord d''une autre version'; end if;
   r := public.student_checkin_consent(true, 1);
   if not (r ->> 'consented')::boolean or (r ->> 'version')::int <> 1 or r ->> 'at' is null then raise 'accord %', r; end if;
   if not (public.student_checkins() -> 'health' ->> 'consented')::boolean then raise 'accord pas relu'; end if;
@@ -101,9 +102,11 @@ begin
 end $$;
 reset role;
 
--- Texte de l'accord changé (version 2) : U, qui avait accepté la version 1, réaccepte avant l'envoi suivant
+-- Texte de l'accord changé (français 3, anglais 4 : liste des versions en vigueur de 20261203070000) : U, qui
+-- avait accepté la version 1, réaccepte avant l'envoi suivant
 insert into public.checkin_health_consents (student_id, coach_id, version) values (pg_temp.mu('u'), pg_temp.mu('k'), 1);
-create or replace function private.checkin_health_version() returns int language sql immutable set search_path = '' as $$ select 2 $$;
+create or replace function private.checkin_health_version() returns int language sql immutable set search_path = '' as $$ select 3 $$;
+create or replace function private.checkin_health_versions() returns int[] language sql immutable set search_path = '' as $$ select array[3, 4] $$;
 set role authenticated;
 do $$
 declare req uuid := (select v from pg_temp.mk where k = 'u');
@@ -125,6 +128,7 @@ begin
 end $$;
 reset role;
 create or replace function private.checkin_health_version() returns int language sql immutable set search_path = '' as $$ select 1 $$;
+create or replace function private.checkin_health_versions() returns int[] language sql immutable set search_path = '' as $$ select array[1, 2] $$;
 do $$ begin
   if not exists (select 1 from public.coach_photo_adults where user_id = pg_temp.mu('u')) then raise 'cycle : déclaration pas gardée'; end if;
   if exists (select 1 from public.checkin_health_consents where student_id = pg_temp.mu('s')) then raise 'accord gardé après le départ'; end if;

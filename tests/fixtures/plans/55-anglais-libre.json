@@ -1,0 +1,169 @@
+{
+  "id": "55-anglais-libre",
+  "category": "libre",
+  "description": "Programme écrit en anglais, formes usuelles des apps américaines (« 4 sets of 6-8 reps », « 3 min rest between sets », « as many reps as possible », « 3 rounds of 12 », « rest 3-5 min », « to failure on the last set », « no rest », « Superset: A + B », « Day 1 – Upper », « Rest day »), vague 4 du chantier anglais.",
+  "text": "4-Day Upper/Lower (from my coach)\n\nDay 1 – Upper\nBench press: 4 sets of 6-8 reps, 3 min rest between sets\nPull-ups 4 x as many reps as possible\nSeated cable row 3 rounds of 12\nDumbbell shoulder press 3 sets of 10 @ RPE 8\nSuperset: Lateral raises 3x15 + Triceps pushdown 3x12\n\nDay 2 – Lower\nBack squat 5x5, rest 3-5 min\nRomanian deadlift 3 sets of 8, 2 min rest\nLeg press 3x12 to failure on the last set\nWalking lunges 3x10 each leg\nPlank 3 x 45 sec\n\nRest day\n\nDay 3 – Upper\nIncline dumbbell press 4x10, rest 90s\nLat pulldown 3 sets of 10-12 reps, 60 sec rest\nFace pulls 3x15, no rest\nHammer curls 3 sets of 12 until failure\n\nDay 4 – Lower\nDeadlift 3x5 @ 80%\nLeg curl 3x12, drop set on the last set\nStanding calf raise 4x15 (1 minute rest)\n",
+  "expected": {
+    "title": "4-Day Upper/Lower (from my coach)",
+    "sessions": [
+      {
+        "label": "Day 1 - Upper",
+        "exercises": [
+          {
+            "line": "Bench press: 4 sets of 6-8 reps, 3 min rest between sets",
+            "name": "Développé couché barre",
+            "sets": 4,
+            "repMin": 6,
+            "repMax": 8,
+            "rest": 180
+          },
+          {
+            "line": "Pull-ups 4 x as many reps as possible",
+            "name": "Tractions pronation",
+            "sets": 4,
+            "amrap": true
+          },
+          {
+            "line": "Seated cable row 3 rounds of 12",
+            "name": "Tirage horizontal câble",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "Dumbbell shoulder press 3 sets of 10 @ RPE 8",
+            "name": "Développé militaire haltères",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10,
+            "rpe": 8
+          },
+          {
+            "line": "Superset: Lateral raises 3x15 + Triceps pushdown 3x12",
+            "name": "Élévations latérales",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15,
+            "ss": "A"
+          },
+          {
+            "line": "Superset: Lateral raises 3x15 + Triceps pushdown 3x12",
+            "name": "Extension triceps poulie haute",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12,
+            "ss": "A"
+          }
+        ]
+      },
+      {
+        "label": "Day 2 - Lower",
+        "exercises": [
+          {
+            "line": "Back squat 5x5, rest 3-5 min",
+            "name": "Squat barre",
+            "sets": 5,
+            "repMin": 5,
+            "repMax": 5,
+            "rest": 300
+          },
+          {
+            "line": "Romanian deadlift 3 sets of 8, 2 min rest",
+            "name": "Soulevé de terre roumain",
+            "sets": 3,
+            "repMin": 8,
+            "repMax": 8,
+            "rest": 120
+          },
+          {
+            "line": "Leg press 3x12 to failure on the last set",
+            "name": "Presse à cuisses",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          },
+          {
+            "line": "Walking lunges 3x10 each leg",
+            "name": "Fentes marchées haltères",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 10,
+            "uni": true
+          },
+          {
+            "line": "Plank 3 x 45 sec",
+            "name": "Gainage (planche)",
+            "sets": 3,
+            "seconds": 45
+          }
+        ]
+      },
+      {
+        "label": "Day 3 - Upper",
+        "exercises": [
+          {
+            "line": "Incline dumbbell press 4x10, rest 90s",
+            "name": "Développé incliné haltères",
+            "sets": 4,
+            "repMin": 10,
+            "repMax": 10,
+            "rest": 90
+          },
+          {
+            "line": "Lat pulldown 3 sets of 10-12 reps, 60 sec rest",
+            "name": "Tirage vertical prise large",
+            "sets": 3,
+            "repMin": 10,
+            "repMax": 12,
+            "rest": 60
+          },
+          {
+            "line": "Face pulls 3x15, no rest",
+            "name": "Face pull",
+            "sets": 3,
+            "repMin": 15,
+            "repMax": 15,
+            "rest": 0
+          },
+          {
+            "line": "Hammer curls 3 sets of 12 until failure",
+            "name": "Curl marteau",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12
+          }
+        ]
+      },
+      {
+        "label": "Day 4 - Lower",
+        "exercises": [
+          {
+            "line": "Deadlift 3x5 @ 80%",
+            "name": "Soulevé de terre",
+            "sets": 3,
+            "repMin": 5,
+            "repMax": 5,
+            "pct": 80
+          },
+          {
+            "line": "Leg curl 3x12, drop set on the last set",
+            "name": "Leg curl machine",
+            "sets": 3,
+            "repMin": 12,
+            "repMax": 12,
+            "tech": "drop",
+            "techWhere": "last"
+          },
+          {
+            "line": "Standing calf raise 4x15 (1 minute rest)",
+            "name": "Mollets debout",
+            "sets": 4,
+            "repMin": 15,
+            "repMax": 15,
+            "rest": 60
+          }
+        ]
+      }
+    ]
+  }
+}

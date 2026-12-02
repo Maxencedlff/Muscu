@@ -2215,6 +2215,7 @@ test('Diagnostic du son (builds 68-69 et suivantes) : « Dernier son » ne dit �
   const make = check => {
     const ctx = vm.createContext({ registerActions() {}, Date, Math, Number, Array, String, JSON, data: {}, lastSoundCheck: check,
       Native: { sound: { diagnostics: async () => ({ ...SOUND_OK, journal: BUILD91_JOURNAL }) }, notificationPermission: async () => 'granted' } });
+    soundLangLoad(ctx);
     vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/features/sound-diagnostic.js'), 'utf8') + '\nthis.soundStateText = soundStateText;', ctx);
     return ctx.soundStateText();
   };
@@ -2226,8 +2227,15 @@ test('Diagnostic du son (builds 68-69 et suivantes) : « Dernier son » ne dit �
 });
 
 // Rapport du diagnostic (js/features/sound-diagnostic.js), fonction pure
-function soundReportContext() {
+// Textes du diagnostic (js/core/lang/*/divers.js et commun.js), langue lang
+function soundLangLoad(c, lang = 'fr') {
+  c.localStorage = { getItem: () => lang };
+  for (const f of ['js/core/i18n.js', 'js/core/lang/fr/commun.js', 'js/core/lang/fr/divers.js', 'js/core/lang/en/commun.js', 'js/core/lang/en/divers.js'])
+    vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), c);
+}
+function soundReportContext(lang = 'fr') {
   const c = vm.createContext({ registerActions() {}, Date, Math, Number, Array, String, JSON });
+  soundLangLoad(c, lang);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/features/sound-diagnostic.js'), 'utf8') + '\nthis.soundDiagReport = soundDiagReport;', c);
   return c;
 }
@@ -2308,6 +2316,23 @@ test('Diagnostic du son : verdict, action courte, cause, aide, « Joué » ou «
   assert.equal(fo.title, 'L\'app n\'a pas joué le son enregistré');
   assert.equal(fo.rows.find(x => x[0] === 'Pendant ce test')[1], 'Le son enregistré n\'a pas été joué');
   assert.equal(c.soundDiagReport({}).title, 'L\'app n\'a joué aucun son', 'résultat vide : pas d\'erreur');
+});
+
+test('Diagnostic du son en anglais : verdict, lignes et texte copié sans français', () => {
+  const c = soundReportContext('en');
+  const r = c.soundDiagReport(SELF_OK, { soundOn: true, soundLevel: 'fort', duckMusic: true, notifications: 'granted' });
+  assert.equal(r.title, 'The app plays the sound, the iPhone is blocking it');
+  assert.equal(r.action, 'Make sure Focus is turned off (Control Center).');
+  sameJSON(Array.from(r.rows.find(x => x[0] === 'Start beep')), ['Start beep', 'Played', true]);
+  assert.equal(r.rows.find(x => x[0] === 'Volume')[1], '80%');
+  assert.equal(r.rows.find(x => x[0] === 'Output')[1], 'Speaker');
+  const two = JSON.parse(JSON.stringify(SELF_OK));
+  two.steps[2].peakDb = -90; two.steps[3].peakDb = -90;
+  const t2 = c.soundDiagReport(two);
+  assert.equal(t2.title, 'The app didn\'t play the countdown 1 and the start beep');
+  assert.equal(t2.rows.find(x => x[0] === 'During this test')[1], 'The countdown 1 and the start beep weren\'t played');
+  const vue = r.rows.map(x => x.join(' ')).join(' | ') + r.title + r.action + r.help + r.text.replace(/diagnostic du son fait/, '');
+  assert.ok(!/[àâéèêîôûç«»]|\b(le|la|les|du|des|joué|moteur|oui|non)\b/i.test(vue), vue);
 });
 
 // ── Sons du tempo guidé (tests dans tempo-sons.mjs) ─────────
@@ -2391,6 +2416,7 @@ test('Diagnostic du son : verdict, action courte, cause, aide, « Joué » ou «
 (await import('./coach-card.mjs')).default({ test, run, assert, sameJSON, ROOT });
 // ── Juridique : lettre d'information, pages juridiques, prix des CGV (tests dans juridique.mjs) ──
 (await import('./juridique.mjs')).default({ test, run, assert, sameJSON, ROOT });
+(await import('./store-fiche.mjs')).default({ test, assert, ROOT });   // fiches App Store FR et EN : longueurs d'App Store Connect
 
 // ── Hébergement Cloudflare Pages : traduction des vercel.json, sites construits (tests dans hebergement.mjs) ──
 (await import('./hebergement.mjs')).default({ test, assert, ROOT });

@@ -514,7 +514,7 @@ mêmes lectures une par une (séances par pages de 30 jusqu'au début de la fen�
   iPad) : la page suit la langue de l'APP, reçue avec la session (`mdlf-coach-session`, champ `lang`) et posée en
   `data-lang-lock` par `coach-embed/bridge-start.js` avant le chargement d'i18n.js (le cadre isolé ne lit ni le stockage
   de l'app ni `window.MDLF_LOCALE`) ; pas de réglage Langue dans la page embarquée. Les pages sans script
-  (`404.html`, `offline.html`) restent en français. Test : `tests/test_coach_web_anglais.py`.
+  (`404.html`, `offline.html`) sont en français puis en anglais (cache hors ligne `mdlf-coach-offline-2`). Test : `tests/test_coach_web_anglais.py`.
 
 ## Installer sur cet appareil (30/11, branche coach-install)
 

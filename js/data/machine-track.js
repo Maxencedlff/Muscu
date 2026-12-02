@@ -24,37 +24,37 @@
 // toutes les fiches lues, une machine non relevée ne doit pas être bloquée (sources : docs/CARDIO_MACHINES.md)
 const MACHINE_UNITS = {
   // Niveau : borne propre à chaque machine (range de la grandeur, MACHINES)
-  level: { label: 'Niveau', short: 'niveau', min: 0, max: 100, step: 1, digits: 0, spoken: 'niveau' },
+  level: { label: t('swb.machUnitLevel'), short: t('swb.machUnitLevelShort'), min: 0, max: 100, step: 1, digits: 0, spoken: t('swb.machUnitLevelShort') },
   // Marches/min : 12-185 relevés (Life Fitness PowerMill 12-185, StepMill 24-162, Technogym Climb 24-165)
-  spm:   { label: 'Marches/min', short: 'marches/min', min: 0, max: 200, step: 5, digits: 0, spoken: 'marches par minute' },
+  spm:   { label: t('swb.machUnitSpm'), short: t('swb.machUnitSpmShort'), min: 0, max: 200, step: 5, digits: 0, spoken: t('swb.machUnitSpmSpoken') },
   // Tapis : jusqu'à 25,5 km/h (Precor TRM 885) et 30 km/h (Technogym Skillrun) ; pas de 0,1 (Life Fitness Integrity)
-  kmh:   { label: 'km/h', short: 'km/h', min: 0, max: 30, step: 0.1, digits: 1, spoken: 'kilomètres heure' },
-  mph:   { label: 'mph', short: 'mph', min: 0, max: 19, step: 0.1, digits: 1, spoken: 'miles heure' },
+  kmh:   { label: 'km/h', short: 'km/h', min: 0, max: 30, step: 0.1, digits: 1, spoken: t('swb.machUnitKmhSpoken') },
+  mph:   { label: 'mph', short: 'mph', min: 0, max: 19, step: 0.1, digits: 1, spoken: t('swb.machUnitMphSpoken') },
   // Inclinaison : −3 % à 15 % (Precor TRM 885, pas de 0,5 %), jusqu'à 25 % (Skillrun), 20 % (Matrix, Star Trac)
-  pct:   { label: '%', short: '%', min: -5, max: 30, step: 0.5, digits: 1, spoken: 'pour cent' },
+  pct:   { label: '%', short: '%', min: -5, max: 30, step: 0.5, digits: 1, spoken: t('swb.machUnitPctSpoken') },
 };
 
 // Machines de la bibliothèque (nom de la fiche) : grandeurs suivies au chrono (slots, dans l'ordre de la
 // feuille ; range : bornes du niveau propres à la machine) et champs facultatifs de fin d'exercice (extras)
 const MACHINES = {
   // Niveaux 1-20 (StairMaster StepMill), 0-25 (Life Fitness PowerMill), 1-30 (Technogym Climb, Matrix ClimbMill)
-  'Escaliers':          { slots: [{ id: 'lvl', label: 'Allure', units: ['level', 'spm'], range: { level: [0, 30] } }], extras: ['floors'] },
-  'Tapis de course':    { slots: [{ id: 'speed', label: 'Vitesse', units: ['kmh', 'mph'] }, { id: 'incl', label: 'Inclinaison', units: ['pct'] }] },
+  'Escaliers':          { slots: [{ id: 'lvl', label: t('swb.machSlotPace'), units: ['level', 'spm'], range: { level: [0, 30] } }], extras: ['floors'] },
+  'Tapis de course':    { slots: [{ id: 'speed', label: t('swb.machSlotSpeed'), units: ['kmh', 'mph'] }, { id: 'incl', label: t('swb.machSlotIncline'), units: ['pct'] }] },
   // 24 à 50 niveaux relevés (Keiser M3i 24, Technogym Excite 25, Life Fitness 26, Matrix 30, Precor UBK 885 50) :
   // 0-100 pour les vélos de biking à molette graduée en %. Cadence affichée par les consoles : notée à la fin
-  'Vélo d\'appartement': { slots: [{ id: 'lvl', label: 'Résistance', units: ['level'], range: { level: [0, 100] } }], extras: ['cadence'] },
+  'Vélo d\'appartement': { slots: [{ id: 'lvl', label: t('swb.machSlotResistance'), units: ['level'], range: { level: [0, 100] } }], extras: ['cadence'] },
   // 20 à 30 niveaux (Precor EFX 20, Matrix 25-30, Technogym et Life Fitness 25) ; rampe souvent fixe et
   // affichée en niveaux, degrés ou % selon la marque : pas suivie
-  'Vélo elliptique':    { slots: [{ id: 'lvl', label: 'Résistance', units: ['level'], range: { level: [0, 50] } }] },
+  'Vélo elliptique':    { slots: [{ id: 'lvl', label: t('swb.machSlotResistance'), units: ['level'], range: { level: [0, 50] } }] },
   // Rameur : résistance réglée une fois (Concept2 damper 1-10, Skillrow 10 + 3, Row HX 5) ; l'allure /500 m
   // se calcule depuis la distance et la durée (paceKind 'split')
   'Rameur':             { slots: [], extras: ['damper'] },
 };
 // Champs de fin d'exercice : entiers bornés, tapés tels que la machine les affiche (jamais calculés)
 const MACHINE_EXTRAS = {
-  floors:  { label: 'Étages', hint: 'Tel que la machine l\'affiche', min: 0, max: 2000, unit: 'étages', spoken: 'étages' },
-  cadence: { label: 'Cadence', hint: 'Tours par minute affichés', min: 0, max: 200, unit: 'tr/min', spoken: 'tours par minute' },
-  damper:  { label: 'Résistance', hint: 'Damper Concept2 de 1 à 10, ou niveau', min: 0, max: 13, unit: '', spoken: 'résistance' },
+  floors:  { label: t('swb.machFloors'), hint: t('swb.machFloorsHint'), min: 0, max: 2000, unit: t('swb.machFloorsUnit'), spoken: t('swb.machFloorsUnit') },
+  cadence: { label: t('swb.machCadence'), hint: t('swb.machCadenceHint'), min: 0, max: 200, unit: t('swb.machCadenceUnit'), spoken: t('swb.machCadenceSpoken') },
+  damper:  { label: t('swb.machDamper'), hint: t('swb.machDamperHint'), min: 0, max: 13, unit: '', spoken: t('swb.machDamperSpoken') },
 };
 const MACHINE_MAX_SEC   = 600 * 60;   // MEASURES.cardio.max (600 min)
 const MACHINE_MAX_STEPS = 300;        // changements gardés par grandeur (taille de la séance sur le serveur)
@@ -160,7 +160,7 @@ function fmtMachineValue(v, u, { avg = false } = {}) {
 function machineValueTxt(v, u, opts) {
   const U = MACHINE_UNITS[u], val = fmtMachineValue(v, u, opts);
   if (!val) return '';
-  return u === 'level' ? `niveau ${val}` : `${val} ${U.short}`;
+  return u === 'level' ? t('swb.machLevelVal', { v: val }) : `${val} ${U.short}`;
 }
 
 // Texte court ajouté à la série (historique, Progrès, séance) : « niveau moy. 9,4 · 42 étages »,
@@ -176,12 +176,12 @@ function machineTxt(m) {
       const v = single ? g.values[0].v : g.avg;
       const txt = machineValueTxt(v, g.u, { avg: !single });
       if (!txt) return;
-      parts.push(single ? txt : g.u === 'level' ? txt.replace('niveau ', 'niveau moy. ') : `${txt} moy.`);
+      parts.push(single ? txt : g.u === 'level' ? t('swb.machAvgLevelVal', { v: fmtMachineValue(v, 'level', { avg: true }) }) : t('swb.machAvgVal', { txt }));
     });
   }
-  if (Number.isInteger(m.floors)) parts.push(`${m.floors} étage${m.floors > 1 ? 's' : ''}`);
-  if (Number.isInteger(m.cadence)) parts.push(`${m.cadence} tr/min`);
-  if (Number.isInteger(m.damper)) parts.push(`résistance ${m.damper}`);
+  if (Number.isInteger(m.floors)) parts.push(t('swb.machFloorsVal', { n: m.floors, v: String(m.floors) }));
+  if (Number.isInteger(m.cadence)) parts.push(t('swb.machCadenceVal', { n: String(m.cadence) }));
+  if (Number.isInteger(m.damper)) parts.push(t('swb.machDamperVal', { n: String(m.damper) }));
   return parts.join(' · ');
 }
 

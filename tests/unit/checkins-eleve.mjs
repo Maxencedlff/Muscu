@@ -229,4 +229,53 @@ export default function ({ test, run, reset, assert, sameJSON }) {
     assert.equal(run(`cleanStudentCheckins({ adult: 'oui', health: [] }).adult`), null);
     assert.equal(run(`cleanStudentCheckins({ health: [] }).health`), null);
   });
+
+  // Accord santé : une version par langue (20261203070000_accord_sante_anglais.sql). Faux serveur : versions
+  // acceptées programmées (__srv.versions), comme private.checkin_health_versions()
+  function healthServer(versions) {
+    run(`__srv.versions = ${j(versions)}; globalThis.__rpc0 = sb.rpc;
+      sb.rpc = async (fn, args) => {
+        if (fn !== 'student_checkin_consent') return __rpc0(fn, args);
+        __calls.push([fn, args]);
+        if (args.accept && !__srv.versions.includes(args.version)) return { data: null, error: { code: 'P0001', message: 'invalid_version' } };
+        return { data: { consented: !!args.accept, version: args.accept ? args.version : null, current: 1, at: args.accept ? '2026-12-02T10:00:00Z' : null }, error: null };
+      };`);
+  }
+
+  test('bilans élève : accord santé, version 1 en français, 2 en anglais', async () => {
+    assert.equal(run(`checkinHealthVersion('fr')`), 1);
+    assert.equal(run(`checkinHealthVersion('en')`), 2);
+    assert.equal(run(`checkinHealthVersion()`), run(`checkinHealthVersion(LANG)`), 'langue de l\'app par défaut');
+    for (const [lang, version] of [['fr', 1], ['en', 2]]) {
+      setup(); healthServer([1, 2]);
+      const r = await run(`checkinHealthSet(true, ${j(lang)})`);
+      assert.equal(r.ok, true, lang);
+      sameJSON(run(`__calls.filter(c => c[0] === 'student_checkin_consent').map(c => c[1])`), [{ accept: true, version }]);
+      assert.equal(run('ck.health.version'), version, `${lang} : version enregistrée`);
+      assert.equal(run('ck.health.consented'), true);
+    }
+  });
+
+  test('bilans élève : serveur sans la version anglaise → erreur montrée, jamais d\'accord au texte français', async () => {
+    setup(); healthServer([1]);
+    run(`ck.health = { consented: false, version: null, at: null }`);
+    const r = await run(`checkinHealthSet(true, 'en')`);
+    sameJSON(r, { ok: false, kind: 'invalid_version' });
+    // Un seul appel, en version 2 : aucun nouvel essai en version 1
+    sameJSON(run(`__calls.filter(c => c[0] === 'student_checkin_consent').map(c => c[1])`), [{ accept: true, version: 2 }]);
+    sameJSON(run('ck.health'), { consented: false, version: null, at: null });
+    assert.equal(run('checkinHealthNeeded()'), true, 'envoi toujours bloqué');
+    // Retrait : la version n'est pas vérifiée, il passe
+    assert.equal((await run(`checkinHealthSet(false, 'en')`)).ok, true);
+  });
+
+  test('bilans élève : versions de l\'accord identiques dans l\'app, la migration et le faux serveur', async () => {
+    const fs = await import('node:fs');
+    const read = f => fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
+    const fr = run('CK_HEALTH_VERSION_FR'), en = run('CK_HEALTH_VERSION_EN');
+    assert.notEqual(fr, en, 'chaque langue a sa version');
+    assert.ok(read('supabase/migrations/20261203070000_accord_sante_anglais.sql').includes(`select array[${fr}, ${en}]`), 'liste du serveur');
+    assert.ok(read('tests/fake_checkins.py').includes(`HEALTH_VERSIONS = [${fr}, ${en}]`), 'faux serveur');
+    assert.ok(/version: checkinHealthVersion\(lang\)|const version = checkinHealthVersion\(lang\)/.test(read('js/data/checkin-student.js')), 'envoi selon la langue');
+  });
 }

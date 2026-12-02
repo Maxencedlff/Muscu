@@ -539,7 +539,7 @@ function ckFocusTitle() {
 async function ckHealthOffer() {
   const who = coachName() || myCoachWord('ton');
   const ok = await dialog({ type: 'sheet', title: t('checkin.healthTitle'),
-    // Texte de la version CK_HEALTH_VERSION : le changer (en français comme en anglais), c'est passer à la version suivante (serveur compris)
+    // Texte de la version CK_HEALTH_VERSION_FR / CK_HEALTH_VERSION_EN : le changer (en français comme en anglais), c'est passer à la version suivante (serveur compris)
     message: t('checkin.healthText', { who, mine: myCoachWord('Mon') }),
     actions: [{ label: t('checkin.accept'), value: true, style: 'preferred' }, { label: t('common.cancel'), style: 'cancel' }] });
   if (ok !== true) return false;

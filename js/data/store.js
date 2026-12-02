@@ -718,7 +718,7 @@ function save(quiet = false) {
     return true;
   }
   catch {
-    if (!quiet) showToast('Stockage plein : exporte tes données', { error: true });
+    if (!quiet) showToast(t('swb.storageFull'), { error: true });
     return false;
   }
 }

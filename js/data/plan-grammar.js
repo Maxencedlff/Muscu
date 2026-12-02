@@ -113,13 +113,13 @@ const PARSE_RE = {
   uni: /(?:\b(?:par|chaque|each|per)\s+|\/\s*)(bras|jambes?|cotes?|side|arm|leg|mains?)\b|\bde\s+chaque\s+cote\b|(?<=\d)\s*\/\s*s(?![a-z0-9])/,
   ssLead: /^\s*([a-f])\s*([1-6])\s*[).:-]?\s+(?=\S)/,
   ssWord: /\b(?:super\s*-?\s*set|superset|bi\s*-?\s*set|tri\s*-?\s*set|enchaine(?:r|z)?\s+avec|en\s+superset\s+avec|sans\s+repos\s+avec)\b/,
-  setsReps: new RegExp(String.raw`(?<![0-9]|[0-9][.,])(\d{1,2})\s*(?:x|series?\s*(?:de|x|of|au|a)?|sets?\s*(?:of|de|x)?|tours?\s*(?:de|x)?)\s*\(?\s*(?:(?:${PARSE_TIME_SRC})|(?:${PARSE_REPS_SRC}))\s*\)?\s*(?:(?:reps?|repetitions?|mouvements?|r)(?![a-z]))?`),
+  setsReps: new RegExp(String.raw`(?<![0-9]|[0-9][.,])(\d{1,2})\s*(?:x|series?\s*(?:de|x|of|au|a)?|sets?\s*(?:of|de|x)?|tours?\s*(?:de|x)?|rounds?\s+of)\s*\(?\s*(?:(?:${PARSE_TIME_SRC})|(?:${PARSE_REPS_SRC}))\s*\)?\s*(?:(?:reps?|repetitions?|mouvements?|r)(?![a-z]))?`),
   repsThenSets: new RegExp(String.raw`(?<![0-9]|[0-9][.,])(?:${PARSE_REPS_SRC})\s*(?:reps?|repetitions?)\s*(?:x|sur|en|,)?\s*(\d{1,2})\s*(?:series?|sets?|tours?)\b`),
   setsOnly: /(?<![0-9]|[0-9][.,])(\d{1,2})\s*(?:series?|sets?|tours?)\b|\b(?:series?|sets?)\s*[:=]\s*(\d{1,2})(?![0-9])/,
   repsOnly: new RegExp(String.raw`(?<![0-9]|[0-9][.,])(?:${PARSE_REPS_SRC})\s*(?:reps?|repetitions?|rep)\b|\b(?:reps?|repetitions?)\s*[:=]?\s*(?:${PARSE_REPS_SRC})`),
-  restKw: new RegExp(String.raw`\b(?:repos|recup(?:eration)?|rest|pause|r)\s*[:=]?\s*(?:de\s+|of\s+|et\s+)?(?:${PARSE_TIME_SRC})|(?:${PARSE_TIME_SRC})\s*(?:de\s+)?(?:repos|recup(?:eration)?|rest|pause|entre)`),
+  restKw: new RegExp(String.raw`\b(?:repos|recup(?:eration)?|rest|pause|r)\s*[:=]?\s*(?:de\s+|of\s+|et\s+)?(?:\d{1,2}\s*(?:-|à|a|to)\s*)?(?:${PARSE_TIME_SRC})|(?:${PARSE_TIME_SRC})\s*(?:de\s+)?(?:repos|recup(?:eration)?|rest|pause|entre)`),
   timeBare: new RegExp(PARSE_TIME_SRC),
-  amrapWord: /\b(?:jusqu'?a\s+l'?echec|a\s+l'?echec|amrap|max\s+reps?)\b/,
+  amrapWord: /\b(?:jusqu'?a\s+l'?echec|a\s+l'?echec|amrap|max\s+reps?|(?:to|until|till)\s+(?:muscle\s+)?failure)\b/,
   // Accolade d'un bloc répété, en fin de ligne (« >x3 », « } x 3 ») : séries du bloc (planBlocks, js/data/plan-blocks.js)
   brace: /(?:^|\s)[>}\])]+\s*x\s*(\d{1,2})\s*$/,
   every: new RegExp(String.raw`\b(?:every|toutes?\s+les|chaque)\s+(?:${PARSE_TIME_SRC})`),
@@ -132,6 +132,8 @@ const PARSE_RE = {
   // Charges à l'aveugle (« @ 245/250/250 » d'un carnet, « 95/65 » homme / femme) : sans unité, ôtées du nom
   bareLoads: /@\s*\d{2,4}(?:\s*[/|]\s*\d{0,4})*|(?<![0-9.,/x-])(\d{2,3})\s*\/\s*(\d{2,3})(?![0-9/])/,
 };
+// Échec après des reps données (« 3x12 jusqu'à l'échec », « 3x8, last set to failure ») : ôté du nom, les reps restent
+const PARSE_FAILURE_AFTER = /\b(?:(?:(?:on\s+)?(?:the\s+)?(?:last|final)\s+set\s+)?(?:to|until|till)\s+(?:muscle\s+)?failure(?:\s+(?:on|for)\s+(?:the\s+)?(?:last|final)\s+set)?|(?:(?:sur\s+)?la\s+derniere(?:\s+serie)?\s+)?jusqu'?a\s+l'?echec(?:\s+(?:sur|a)\s+la\s+derniere(?:\s+serie)?)?)\b/;
 // Distance en mètres (« 400 m », « 1,5 km », « 3 mi »)
 function planMeters(n, unit) {
   const v = planDec(n), u = String(unit).toLowerCase();
@@ -200,6 +202,8 @@ function planReadLine(raw) {
   const find = re => { const m = low.match(re); if (m) take(m); return m; };
   const presc = {}, marks = {};
   let m;
+  // « 3 x as many reps as possible » : AMRAP écrit en toutes lettres (anglais)
+  low = low.replace(/\bas\s+many\s+(?:reps\s+)?as\s+(?:possible|you\s+can)\b/g, w => 'amrap'.padEnd(w.length));
   // Repères de superset en tête : « A1) », « B2 - », « + »
   if ((m = low.match(PARSE_RE.ssLead)) && /^\s*[a-f]\s*[1-6]/.test(low)) { marks.ss = `${m[1].toUpperCase()}${m[2]}`; take(m); }
   if (/^\s*\+/.test(low)) { marks.plus = true; take(low.match(/^\s*\+/)); }
@@ -264,6 +268,7 @@ function planReadLine(raw) {
     if ((m = find(PARSE_RE.repsOnly))) planReps(presc, m[1] ?? m[4], m[2] ?? m[5], m[3] ?? m[6]);
   }
   if (!presc.amrap && presc.repMax === undefined && presc.seconds === undefined && (m = find(PARSE_RE.amrapWord))) presc.amrap = true;
+  else if (presc.repMax !== undefined && (m = low.match(PARSE_FAILURE_AFTER))) take(m);
   if (!planHasWork(presc) && !/\bdate\b/.test(low) && (m = low.match(PARSE_RE.chain))) {
     const nums = [m[1], ...m[2].split(/[-/]/).filter(x => x.trim())].map(x => clampInt(x.trim(), 1, PARSE_REPS_MAX));
     if (nums.every(x => x !== null)) { take(m); presc.sets = Math.min(nums.length, PARSE_SETS_MAX); planReps(presc, undefined, m[1], m[2]); }
@@ -276,7 +281,7 @@ function planReadLine(raw) {
     if (m[2] !== undefined && +m[1] < +m[2]) break;   // « 8/12 » : pas une paire de charges
     take(m);
   }
-  if ((m = find(/\b(?:pas\s+de|sans|aucun|0\s*s(?:ec)?\s*de)\s+(?:repos|recup(?:eration)?|pause)\b|\brepos\s*[:=]?\s*(?:0|aucun|non|-)(?![0-9a-z])/))) presc.rest = 0;
+  if ((m = find(/\b(?:pas\s+de|sans|aucun|0\s*s(?:ec)?\s*de|no|without)\s+(?:repos|recup(?:eration)?|pause|rest)\b|\brepos\s*[:=]?\s*(?:0|aucun|non|-)(?![0-9a-z])/))) presc.rest = 0;
   else if ((m = low.match(PARSE_RE.restKw))) {
     const off = m[1] !== undefined || m.slice(1, 1 + PARSE_TIME_GROUPS).some(x => x !== undefined) ? 1 : 1 + PARSE_TIME_GROUPS;
     const v = planTimeValue(m, off);
@@ -312,7 +317,7 @@ function planReps(presc, word, first, rest) {
 // ── Nom restant ──────────────────────────────────────────────
 // Puces, numéros, mots de liaison et restes de prescription ôtés : « - 1) Fais 4 séries de 8 au développé couché, » → « développé couché »
 const PARSE_LEAD_WORDS = /^(?:(?:(?:tu|on|vous|je)\s+[a-zà-ÿ]+(?:\s+(?:sur|avec|par|de|du|par))?|et|puis|ensuite|apres|après|enfin|termine|terminer|finis|finir|fini|finit|pour\s+finir|alors\s+pour|pour|on\s+finit|on\s+enchaine|enchaine|enchaîne|commence|commencer|on\s+commence|tu\s+fais|fais|faire|fait|on\s+part\s+sur|on\s+fait|avec|par|au|aux|à|a|le|la|les|du|de|des|en|sur|exercice\s*\d*|exo\s*\d*|ex\s*\d*)\b[\s:,.-]*)+/i;
-const PARSE_TAIL_WORDS = /(?:[\s,;:.-]+(?:et|puis|avec|de|des|du|à|a|au|en|sur|par|pour|reps?|répétitions?|repetitions?|séries?|series?|sets?|x|repos|récup|recup|rest|pause|entre|les|chaque|côté|cote|kg|tempo|rpe|rir|@|ou))+[\s,;:.-]*$/i;
+const PARSE_TAIL_WORDS = /(?:[\s,;:.-]+(?:et|puis|avec|de|des|du|à|a|au|en|sur|par|pour|reps?|répétitions?|repetitions?|séries?|series?|sets?|x|repos|récup|recup|rest|pause|entre|between|les|chaque|côté|cote|kg|tempo|rpe|rir|@|ou))+[\s,;:.-]*$/i;
 // Mots de remplissage d'une dictée (« euh », « voilà », « pareil »)
 const PARSE_FILLERS = /(?:^|\s)(?:euh+|heu+|hum+|bah|ben|voila|voilà|alors|bon|donc|ok|okay|pareil|genre|du coup|bref)(?=\s|$|[,.])/gi;
 function planCleanName(s) {

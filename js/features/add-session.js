@@ -106,7 +106,7 @@ function addHasReps() {
 // (charge × reps, lest ou aide, durée, cardio : mêmes champs que pendant la séance)
 function addSetRow(key, si, s, prev, ex) {
   const m = measureOf(ex), M = MEASURES[m], cardio = m === 'cardio';
-  const firstUnit = cardio ? 'km' : m === 'time' ? 'lest' : { charge: unitLbl(), lest: 'lest', aide: 'aide' }[loadKind(ex)];
+  const firstUnit = cardio ? 'km' : m === 'time' ? t('swa.unitLest') : { charge: unitLbl(), lest: t('swa.unitLest'), aide: t('swa.unitAide') }[loadKind(ex)];
   const firstVal  = cardio ? (s.dist ? fmtNum(s.dist) : '') : fmtW(s.weight, { plain: true });
   const firstPh   = cardio ? (prev?.dist ? fmtNum(prev.dist) : '—') : (prev?.weight ? fmtW(prev.weight, { plain: true }) : '—');
   return `

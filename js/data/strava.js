@@ -98,15 +98,15 @@ function stravaDescription(h) {
   const done = (h.exercises || []).filter(e => stravaDoneSets(e).length);
   const nSets = done.reduce((a, e) => a + stravaDoneSets(e).length, 0);
   const vol = sessionVolume(done, null);
-  const head = [fmtDuration(h.duration), plural(nSets, 'série', 'séries'), vol > 0 ? fmtVolume(vol) : '']
+  const head = [fmtDuration(h.duration), t('common.sets', { n: String(nSets) }), vol > 0 ? fmtVolume(vol) : '']
     .filter(Boolean).join(' · ').replace(/ /g, ' ');
   const lines = [head, ''];
   for (const e of done) {
-    const line = `${String(e.name).replace(/\s+/g, ' ').trim()} : ${setsText(stravaDoneSets(e), measureOf(e), setKind(e))}`.replace(/ /g, ' ');
+    const line = t('strava.exLine', { name: String(exName(e.name)).replace(/\s+/g, ' ').trim(), sets: setsText(stravaDoneSets(e), measureOf(e), setKind(e)) }).replace(/ /g, ' ');
     if ([...lines.join('\n'), ...line].length > STRAVA_DESC_MAX - 40) { lines.push('…'); break; }
     lines.push(line);
   }
-  lines.push('', 'Enregistré avec MDLF Training');
+  lines.push('', t('strava.recorded'));
   return lines.join('\n');
 }
 
@@ -122,7 +122,7 @@ function stravaExportable(h, nowMs = Date.now()) {
 // Corps envoyé à strava-export, null si la séance n'est pas envoyable
 function stravaActivity(h, nowMs = Date.now()) {
   if (!stravaExportable(h, nowMs)) return null;
-  const name = String(rawLabel(h.category, entryProg(h)) || 'Séance').replace(/\s+/g, ' ').trim().slice(0, 100) || 'Séance';
+  const name = String(rawLabelShown(h.category, entryProg(h)) || t('strava.workout')).replace(/\s+/g, ' ').trim().slice(0, 100) || t('strava.workout');
   return {
     session_id: h.id, name, ...stravaSport(h),
     start_date_local: stravaLocalDate(h.date - h.duration),
@@ -156,19 +156,20 @@ function stravaErrorKind(error, status, body) {
   if (status === 429) return 'rate_limited';
   return 'server';
 }
+// Textes dans la langue de l'app (js/core/lang/*/restes.js), lus à l'appel
 const STRAVA_ERROR_TEXT = {
-  offline: 'Pas d\'Internet : réessaie avec du réseau.',
-  signed_out: 'Connecte-toi d\'abord à ton compte.',
-  auth: 'Ta connexion a expiré. Reconnecte-toi, puis réessaie.',
-  not_connected: 'Strava n\'est plus relié. Relie-le dans Réglages › Strava.',
-  scope: 'Strava ne nous permet pas de créer d\'activité. Relie-le à nouveau en laissant la case cochée.',
-  busy: 'Envoi déjà en cours.',
-  rate_limited: 'Beaucoup d\'envois aujourd\'hui. Réessaie demain.',
-  strava_busy: 'Strava est très demandé en ce moment. Réessaie dans un quart d\'heure.',
-  strava_down: 'Strava ne répond pas. Réessaie dans un moment.',
-  not_configured: 'Strava n\'est pas encore disponible.',
-  invalid: 'Cette séance ne peut pas être envoyée.',
-  server: 'Action impossible pour l\'instant, réessaie dans un moment.',
+  offline: t('strava.errOffline'),
+  signed_out: t('strava.errSignedOut'),
+  auth: t('strava.errAuth'),
+  not_connected: t('strava.errNotConnected'),
+  scope: t('strava.errScope'),
+  busy: t('strava.errBusy'),
+  rate_limited: t('strava.errRateLimited'),
+  strava_busy: t('strava.errStravaBusy'),
+  strava_down: t('strava.errStravaDown'),
+  not_configured: t('strava.errNotConfigured'),
+  invalid: t('strava.errInvalid'),
+  server: t('strava.errServer'),
 };
 function stravaErrorText(kind) { return STRAVA_ERROR_TEXT[kind] || STRAVA_ERROR_TEXT.server; }
 

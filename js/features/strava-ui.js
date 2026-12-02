@@ -34,55 +34,55 @@ function renderConnectionsGroup() {
         </div>`;
 }
 
-const STRAVA_SENT_TEXT = 'Ce qui part vers Strava : le nom de la séance, l\'heure, la durée, les exercices et les séries. Jamais tes notes, ton poids ni tes données Santé.';
+const STRAVA_SENT_TEXT = t('strava.sentText');
 
 function renderStravaSettings() {
   const head = navBar({ title: 'Strava', large: false });
   const hero = (sub) => `
         <div class="social-hero">
           <span class="social-hero__icon" aria-hidden="true">${icon('link', 40)}</span>
-          <h2 class="social-hero__title">Tes séances sur Strava</h2>
+          <h2 class="social-hero__title">${t('strava.heroTitle')}</h2>
           <p class="social-hero__sub">${sub}</p>
         </div>`;
   if (!account.user) {
     return `<div class="view view--grouped strava-view">${head}<div class="scr">
-        ${hero('Envoie une séance terminée sur Strava en un toucher. Il faut un compte, gratuit.')}
-        <button class="btn btn--primary btn--full" data-action="social-sign-in">Se connecter</button>
+        ${hero(t('strava.heroSignedOut'))}
+        <button class="btn btn--primary btn--full" data-action="social-sign-in">${t('strava.signIn')}</button>
       </div></div>`;
   }
   const st = strava.state;
   if (!st) {
     return `<div class="view view--grouped strava-view">${head}<div class="scr">${strava.error
-      ? `<div class="social-note" role="status"><p>${esc(stravaErrorText(strava.error))}</p><button class="social-note__btn" data-action="strava-retry">Réessayer</button></div>`
-      : '<div class="empty-note">Chargement…</div>'}</div></div>`;
+      ? `<div class="social-note" role="status"><p>${esc(stravaErrorText(strava.error))}</p><button class="social-note__btn" data-action="strava-retry">${t('common.retry')}</button></div>`
+      : `<div class="empty-note">${t('push2.loading')}</div>`}</div></div>`;
   }
-  const stale = strava.error ? `<p class="social-inline-error" role="status">${esc(strava.error === 'offline' ? 'Pas d\'Internet : pas à jour.' : stravaErrorText(strava.error))}</p>` : '';
+  const stale = strava.error ? `<p class="social-inline-error" role="status">${esc(strava.error === 'offline' ? t('strava.offlineStale') : stravaErrorText(strava.error))}</p>` : '';
   if (!st.connected) {
     return `<div class="view view--grouped strava-view">${head}<div class="scr">${stale}
-        ${hero('Relie ton compte Strava, puis envoie une séance depuis son bilan ou l\'historique.')}
+        ${hero(t('strava.heroLink'))}
         <div class="strava-connect-wrap">
-          <button class="strava-connect" data-action="strava-connect" aria-label="Connect with Strava, s'ouvre dans Safari"${strava.connecting === 'opening' ? ' disabled' : ''}>
+          <button class="strava-connect" data-action="strava-connect" aria-label="${t('strava.connectAria')}"${strava.connecting === 'opening' ? ' disabled' : ''}>
             <img src="${STRAVA_BUTTON_IMG}" width="237" height="48" alt="">
           </button>
         </div>
-        ${strava.connecting ? '<p class="strava-hint" role="status">Autorise MDLF Training dans Safari, puis reviens ici.</p>' : ''}
-        <div class="group-foot strava-foot">${STRAVA_SENT_TEXT} MDLF Training ne lit rien sur ton compte Strava.</div>
+        ${strava.connecting ? `<p class="strava-hint" role="status">${t('strava.connectingHint')}</p>` : ''}
+        <div class="group-foot strava-foot">${STRAVA_SENT_TEXT} ${t('strava.readsNothing')}</div>
       </div></div>`;
   }
   const n = Object.keys(st.exports).length;
   return `<div class="view view--grouped strava-view">${head}<div class="scr">${stale}
         <div class="group">
-          <div class="cell"><span class="cell__body"><span class="cell__title">Compte Strava</span></span>
-            <span class="cell__value">${st.name ? esc(st.name) : 'Relié'}</span></div>
-          <div class="cell"><span class="cell__body"><span class="cell__title">Séances envoyées</span></span>
+          <div class="cell"><span class="cell__body"><span class="cell__title">${t('strava.account')}</span></span>
+            <span class="cell__value">${st.name ? esc(st.name) : t('strava.connected')}</span></div>
+          <div class="cell"><span class="cell__body"><span class="cell__title">${t('strava.sentCount')}</span></span>
             <span class="cell__value num">${n}</span></div>
         </div>
-        ${st.canWrite ? `<div class="group-foot">Envoie une séance depuis son bilan, ou depuis Historique › Séance. ${STRAVA_SENT_TEXT}</div>`
-          : `<div class="group-foot strava-warn" role="status">Strava ne nous permet pas de créer d'activité. Déconnecte Strava, puis relie-le en laissant la case « Créer des activités » cochée.</div>`}
+        ${st.canWrite ? `<div class="group-foot">${t('strava.howTo')} ${STRAVA_SENT_TEXT}</div>`
+          : `<div class="group-foot strava-warn" role="status">${t('strava.noScope')}</div>`}
         <div class="group">
-          <button class="cell cell--destructive" data-action="strava-disconnect">Déconnecter Strava</button>
+          <button class="cell cell--destructive" data-action="strava-disconnect">${t('strava.disconnect')}</button>
         </div>
-        <div class="group-foot">MDLF Training perd l'accès à ton compte Strava et oublie ce qu'il en savait. Les activités déjà envoyées restent sur Strava.</div>
+        <div class="group-foot">${t('strava.disconnectFoot')}</div>
       </div></div>`;
 }
 // Éteint : aucune entrée n'y mène, et navSanitize (js/ui/router.js) retire la route d'un ancien historique
@@ -94,12 +94,12 @@ SCREENS.set('strava', { render: () => renderStravaSettings(), enter: () => { str
 function stravaCell(h, rowClass, mainHtml) {
   const activity = stravaActivityOf(h.id);
   if (activity) {
-    return `<div class="${rowClass} strava-sent">${mainHtml('Sur Strava')}
+    return `<div class="${rowClass} strava-sent">${mainHtml(t('strava.onStrava'))}
             <button class="strava-view-link" data-action="strava-view" data-id="${esc(h.id)}">View on Strava</button></div>`;
   }
   const sending = strava.sending.has(h.id);
   return `<button class="${rowClass} cell--action strava-send" data-action="strava-export" data-id="${esc(h.id)}"${sending ? ' disabled aria-busy="true"' : ''}>
-            ${mainHtml(sending ? 'Envoi…' : 'Envoyer vers Strava')}</button>`;
+            ${mainHtml(sending ? t('strava.sending') : t('strava.send'))}</button>`;
 }
 
 function stravaShown(h) { return !!h && stravaConnected() && stravaExportable(h); }
@@ -109,7 +109,7 @@ function stravaHistoryInner(h) {
   return `
         <div class="group-title">Strava</div>
         <div class="group">
-          ${stravaCell(h, 'cell', t => `<span class="cell__body"><span class="cell__title">${t}</span></span>`)}
+          ${stravaCell(h, 'cell', label => `<span class="cell__body"><span class="cell__title">${label}</span></span>`)}
         </div>`;
 }
 function stravaSummaryInner(h) {
@@ -117,7 +117,7 @@ function stravaSummaryInner(h) {
   return `
         <div class="sum-section-title">Strava</div>
         <div class="sum-list">
-          ${stravaCell(h, 'sum-row sum-row--action', t => `<div class="sum-row__main"><div class="sum-row__name">${t}</div></div>`)}
+          ${stravaCell(h, 'sum-row sum-row--action', label => `<div class="sum-row__main"><div class="sum-row__name">${label}</div></div>`)}
         </div>`;
 }
 // Boîte redessinée seule quand l'état change (stravaRefreshBox) : la saisie des notes du bilan garde
@@ -162,22 +162,22 @@ registerActions({
     if (!h) return;
     haptic();
     const r = await stravaExport(h);
-    if (r.ok) announce(r.already ? 'Déjà sur Strava' : 'Séance envoyée sur Strava');
-    stravaToast(r, r.ok ? (r.already ? 'Déjà sur Strava' : 'Envoyée sur Strava') : '');
+    if (r.ok) announce(r.already ? t('strava.already') : t('strava.sentAnnounce'));
+    stravaToast(r, r.ok ? (r.already ? t('strava.already') : t('strava.sentToast')) : '');
   },
   'strava-view': (e, el) => {
     const url = stravaActivityUrl(stravaActivityOf(el?.dataset.id));
     if (url) Native.openOutside(url);
   },
   'strava-disconnect': async () => {
-    const ok = await confirmSheet('Déconnecter Strava ?', 'MDLF Training n\'aura plus accès à ton compte Strava. Les activités déjà envoyées restent sur Strava.', 'Déconnecter');
+    const ok = await confirmSheet(t('strava.disconnectQ'), t('strava.disconnectMsg'), t('strava.disconnectBtn'));
     if (!ok) return;
     const r = await stravaDisconnect();
     if (!r.ok) { stravaToast(r); return; }
-    if (r.revoked) { showToast('Strava déconnecté'); return; }
+    if (r.revoked) { showToast(t('strava.disconnected')); return; }
     // Strava n'a pas confirmé : la liaison est effacée ici, l'accès reste à retirer chez Strava
-    const open = await dialog({ title: 'Strava déconnecté', message: 'Strava n\'a pas répondu. Pour être sûr que l\'accès est retiré, ouvre tes applications autorisées sur Strava et retire MDLF Training.',
-      actions: [{ label: 'Plus tard', style: 'cancel' }, { label: 'Ouvrir Strava', value: true, style: 'preferred' }] });
+    const open = await dialog({ title: t('strava.disconnectedTitle'), message: t('strava.noReply'),
+      actions: [{ label: t('common.later'), style: 'cancel' }, { label: t('strava.openStrava'), value: true, style: 'preferred' }] });
     if (open === true) Native.openOutside(STRAVA_APPS_URL);   // après la feuille : plus de geste en cours
   },
 });

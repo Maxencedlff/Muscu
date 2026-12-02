@@ -26,7 +26,8 @@
 
 (() => {
   const parent = window.parent;
-  if (!parent || parent === window) { document.body.textContent = 'MDLF Coach : à ouvrir depuis l\'app.'; return; }
+  // Page ouverte seule : i18n.js n'est pas encore chargé (il ne l'est qu'une fois la session reçue), la langue est celle du navigateur
+  if (!parent || parent === window) { document.body.textContent = /^en(?:-|$)/i.test(navigator.language || '') ? 'MDLF Coach: open it from the app.' : 'MDLF Coach : à ouvrir depuis l\'app.'; return; }
   // Destination des messages vers l'app : son origine si le navigateur la donne, sinon toute (la page n'envoie que
   // des jetons qu'elle a reçus de cette même fenêtre, et l'app refuse tout cadre d'une autre origine : frame-src 'self')
   const to = (window.location.ancestorOrigins && window.location.ancestorOrigins[0]) || '*';

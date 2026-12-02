@@ -75,84 +75,63 @@ function tourSteps(ctx = {}) {
 // (nom d'un exercice, « +10 », « Inviter un élève »). Une étape dont l'élément manque est sautée (photo et dictée
 // seulement dans l'app iOS, bilans seulement si le coach en a envoyé) ; aucune trouvée : rien ne s'ouvre et la
 // mini-visite reste à faire. text : fonction pour les mots accordés au coach.
+// Titres : les clés des libellés de l'écran lui-même (mot pour mot dans les deux langues, tests/unit/tour.mjs).
 const TIPS = {
   seance: {
     screens: ['session'],
     steps: () => [
-      { id: 'set', sel: '.set-check-zone:not(.set-check-zone--wait)', title: 'Valider une série',
-        text: 'Touche le rond quand ta série est faite. Le repos démarre tout seul.' },
-      { id: 'howto', sel: '.ex-card .ex-howto', title: null,
-        text: 'Touche le nom d\'un exercice pour voir comment le faire.' },
-      { id: 'more', sel: '.ex-card__more', title: 'Options',
-        text: 'Remplacer l\'exercice, le faire plus tard ou le retirer de la séance.' },
-      { id: 'finish', fixed: true, sel: '#app .navbar [data-action="finish-session"]', title: 'Terminer',
-        text: 'Enregistre ta séance. Tes records et ton bilan s\'affichent ensuite.' },
+      { id: 'set', sel: '.set-check-zone:not(.set-check-zone--wait)', title: t('tip.setTitle'), text: t('tip.setText') },
+      { id: 'howto', sel: '.ex-card .ex-howto', title: null, text: t('tip.howtoText') },
+      { id: 'more', sel: '.ex-card__more', title: t('tip.moreTitle'), text: t('tip.moreText') },
+      { id: 'finish', fixed: true, sel: '#app .navbar [data-action="finish-session"]', title: t('session.finish'), text: t('tip.finishText') },
     ],
   },
   partage: {
     screens: ['summary'],
     steps: () => [
-      { id: 'share', sel: '[data-action="share-story"]', title: 'Partager la séance',
-        text: 'Ta séance en image, pour une story ou un message. Tu choisis ce qui s\'affiche.' },
+      { id: 'share', sel: '[data-action="share-story"]', title: t('share.shareSession'), text: t('tip.shareText') },
     ],
   },
   nutrition: {
     screens: ['nutrition'],
     steps: () => [
-      { id: 'meals', sel: '.diet-meals .diet-meal', title: 'Repas',
-        text: 'Coche un repas quand tu l\'as mangé. Touche-le pour changer un aliment.' },
-      { id: 'shop', sel: '.shop-entry', title: 'Liste de courses',
-        text: 'Les quantités de ton plan pour la semaine, rayon par rayon.' },
-      { id: 'plan', sel: '[data-action="diet-new-plan"]', title: 'Créer mon plan',
-        text: `Tes repas de la journée et leurs calories. Le plan de ${myCoachWord('ton')} arrive aussi ici.` },
-      { id: 'water', sel: '[data-action="water-on"]', title: 'Suivre l\'eau',
-        text: 'Un objectif en litres et un toucher par verre bu.' },
+      { id: 'meals', sel: '.diet-meals .diet-meal', title: t('nutri.meals'), text: t('tip.mealsText') },
+      { id: 'shop', sel: '.shop-entry', title: t('shop.title'), text: t('tip.shopText') },
+      { id: 'plan', sel: '[data-action="diet-new-plan"]', title: t('nutri.createMine'), text: t('tip.planText', { your: myCoachWord('ton') }) },
+      { id: 'water', sel: '[data-action="water-on"]', title: t('water.track'), text: t('tip.waterText') },
     ],
   },
   defis: {
     screens: ['defi'],
     steps: () => [
-      { id: 'add', sel: '.defi-view .defi-steps .defi-add', title: null,
-        text: 'Touche-le après chaque série. « Autre » pour un nombre libre.' },
-      { id: 'cal', sel: '.defi-cal-group', title: 'Calendrier',
-        text: 'Touche un jour pour le corriger, jusqu\'à 2 mois en arrière.' },
-      { id: 'pause', sel: '[data-action="defi-pause"]', title: 'Mettre en pause',
-        text: 'Malade ou en voyage : ta série de jours est gardée.' },
+      { id: 'add', sel: '.defi-view .defi-steps .defi-add', title: null, text: t('tip.defiAddText') },
+      { id: 'cal', sel: '.defi-cal-group', title: t('challenge.calendar'), text: t('tip.defiCalText') },
+      { id: 'pause', sel: '[data-action="defi-pause"]', title: t('challenge.pause'), text: t('tip.defiPauseText') },
     ],
   },
   coach: {
     screens: ['coach-mine'],
     steps: () => [
-      { id: 'chat', sel: '.coach-mine-view [data-action="chat-open"]', title: 'Messages',
-        text: `Écris à ${myCoachWord('ton')}, sa réponse arrive ici.` },
-      { id: 'visio', sel: '.coach-mine-view .visio-call-cell', title: 'Appel vidéo',
-        text: `Appelle ${myCoachWord('ton')} en vidéo. L'appel est chiffré et jamais enregistré.` },
-      { id: 'checkin', sel: '.coach-mine-view [data-action="ck-open"]', title: 'Bilans',
-        text: `Remplis les bilans de ${myCoachWord('ton')} : photos, vidéo ou message vocal.` },
-      { id: 'progs', sel: '.coach-mine-view .coach-progs', title: 'Programmes reçus',
-        text: 'Ajoute un programme reçu à tes programmes en un toucher.' },
+      { id: 'chat', sel: '.coach-mine-view [data-action="chat-open"]', title: t('chat.title'), text: t('tip.chatText', { your: myCoachWord('ton') }) },
+      { id: 'visio', sel: '.coach-mine-view .visio-call-cell', title: t('visio.call'), text: t('tip.visioText', { your: myCoachWord('ton') }) },
+      { id: 'checkin', sel: '.coach-mine-view [data-action="ck-open"]', title: t('checkin.groupTitle'), text: t('tip.checkinText', { your: myCoachWord('ton') }) },
+      { id: 'progs', sel: '.coach-mine-view .coach-progs', title: t('coachui.progsReceived'), text: t('tip.progsText') },
     ],
   },
   coachPro: {
     screens: ['coach-students', 'friends'],
     steps: () => [
-      { id: 'students', sel: '#coachRows > .cell, #coachRows > button', title: 'Élèves',
-        text: 'Touche un élève : ses séances, son programme, ses bilans et l\'appel vidéo.' },
-      { id: 'invite', sel: '[data-action="coach-invite"]', title: null,
-        text: 'Ton élève saisit ce code dans Social pour te rejoindre.' },
+      { id: 'students', sel: '#coachRows > .cell, #coachRows > button', title: t('coachui.studentsTitle'), text: t('tip.studentsText') },
+      { id: 'invite', sel: '[data-action="coach-invite"]', title: null, text: t('tip.inviteText') },
     ],
   },
   import: {
     screens: ['plan-import'],
     steps: () => [
-      { id: 'photo', sel: '.pimp-view [data-action="pimp-photo"]', title: 'Photo',
-        text: 'Photographie ta feuille, même écrite à la main.' },
-      { id: 'dictate', sel: '.pimp-view [data-action="pimp-dictate"]', title: 'Dicter',
-        text: 'Dis ton programme à voix haute, exercice par exercice.' },
-      { id: 'read', sel: '.pimp-view [data-action="pimp-read"]', title: 'Lire le programme',
-        text: 'Après avoir collé le texte. Tu vérifies chaque exercice avant de l\'ajouter.' },
-      { id: 'file', sel: '.pimp-view [data-action="pimp-file"]', title: 'Choisir un fichier',
-        text: 'Un PDF, un texte, ou un export de Hevy ou de Strong.' },
+      { id: 'photo', sel: '.pimp-view [data-action="pimp-photo"]', title: t('planimp.photo'), text: t('tip.importPhotoText') },
+      { id: 'dictate', sel: '.pimp-view [data-action="pimp-dictate"]', title: t('planimp.dictate'), text: t('tip.importDictateText') },
+      { id: 'read', sel: '.pimp-view [data-action="pimp-read"]', title: t('planimp.readBtn'), text: t('tip.importReadText') },
+      { id: 'file', sel: '.pimp-view [data-action="pimp-file"]', title: t('planimp.chooseFile'), text: t('tip.importFileText') },
     ],
   },
 };

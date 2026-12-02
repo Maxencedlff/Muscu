@@ -18,16 +18,16 @@ let soundDiagRunning = false;
 
 // Nom d'une sortie audio d'iOS (AVAudioSession.Port) en clair ; name : nom de l'appareil (AirPods…)
 const SOUND_PORTS = {
-  Speaker: 'Haut-parleur', Receiver: 'Écouteur du haut de l\'iPhone', Headphones: 'Casque filaire',
-  BluetoothA2DPOutput: 'Bluetooth', BluetoothLE: 'Bluetooth', BluetoothHFP: 'Bluetooth (appel)',
-  AirPlay: 'AirPlay', CarAudio: 'CarPlay', HDMI: 'HDMI', USBAudio: 'USB', LineOut: 'Sortie ligne',
+  Speaker: t('snd.portSpeaker'), Receiver: t('snd.portReceiver'), Headphones: t('snd.portHeadphones'),
+  BluetoothA2DPOutput: 'Bluetooth', BluetoothLE: 'Bluetooth', BluetoothHFP: t('snd.portBtCall'),
+  AirPlay: 'AirPlay', CarAudio: 'CarPlay', HDMI: 'HDMI', USBAudio: 'USB', LineOut: t('snd.portLineOut'),
 };
 function soundOutputLabel(outputs) {
-  if (!Array.isArray(outputs) || !outputs.length) return 'Aucune';
+  if (!Array.isArray(outputs) || !outputs.length) return t('snd.noneOutput');
   return outputs.map(o => {
     const kind = SOUND_PORTS[o?.type];
     if (!kind) return String(o?.name || o?.type || '?');
-    return kind === 'Haut-parleur' || kind.startsWith('Écouteur') || !o?.name ? kind : `${kind} (${o.name})`;
+    return o.type === 'Speaker' || o.type === 'Receiver' || !o?.name ? kind : `${kind} (${o.name})`;
   }).join(', ');
 }
 
@@ -48,25 +48,26 @@ function soundStepHeard(s) {
 }
 
 function soundIncidentTime(iso) {
-  const t = Date.parse(iso);
-  return Number.isFinite(t) ? new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? new Date(ms).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) : '';
 }
 
 // Nom d'un son à l'écran : « GO » (nom interne du dernier bip de la fin de repos) devient « Bip de départ » (panel du
 // 26/11 : « L'app n'a pas joué le GO », un mot anglais interne). Le texte copié pour le support garde le nom interne
-const soundStepName = n => (n === 'GO' ? 'Bip de départ' : n);
+// « Décompte 3 » (nom interne, js/core/haptics-audio.js) : dit dans la langue de l'app
+const soundStepName = n => (n === 'GO' ? t('snd.startBeep') : /^Décompte \d$/.test(n) ? t('snd.countdown', { n: n.slice(-1) }) : n);
 // « le décompte 1 et le bip de départ » : sons nommés dans une phrase
 function soundNames(steps) {
-  const names = steps.map(s => { const n = soundStepName(s.name); return `le ${n.charAt(0).toLowerCase() + n.slice(1)}`; });
-  return names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names.at(-1)}` : names[0] || '';
+  const names = steps.map(s => { const n = soundStepName(s.name); return t('snd.theName', { name: n.charAt(0).toLowerCase() + n.slice(1) }); });
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')}${t('snd.and')}${names.at(-1)}` : names[0] || '';
 }
 
 // Adresse du support (pages juridiques, Réglages) : écrite en tête du texte envoyé ou copié, la feuille de partage
 // d'iOS ne sachant pas préremplir un destinataire
 const SOUND_SUPPORT = 'contact@mdlf.app';
-const SOUND_SEND = 'Si ça continue, envoie le diagnostic au support.';
+const SOUND_SEND = t('snd.send');
 const SOUND_LOW_VOLUME = 0.5;   // sous 50 % : le premier conseil est de monter le volume
-const SOUND_FOCUS = 'Vérifie que le mode Concentration est coupé (Centre de contrôle).';
+const SOUND_FOCUS = t('snd.focus');
 
 // Conseil quand l'app joue bien, dans l'ordre du plus probable : volume s'il est bas (sous 50 %), mode
 // Concentration, puis la sortie mesurée (haut-parleur, ou appareil qui prend le son). { action, help }
@@ -74,11 +75,11 @@ function soundPlayedAdvice(outputs, volume) {
   const o = Array.isArray(outputs) ? outputs[0] : null;
   const low = typeof volume === 'number' && volume < SOUND_LOW_VOLUME;
   let output;
-  if (!o || o.type === 'Speaker') output = 'Le son sort par le haut‑parleur de l\'iPhone.';
-  else if (o.type === 'Receiver') output = 'Le son part vers l\'écouteur du haut de l\'iPhone, comme pendant un appel : refais le test une fois l\'appel fini.';
-  else output = `Le son part vers ${o.name || SOUND_PORTS[o.type] || 'un autre appareil'}. Débranche‑le, ou vérifie son volume.`;
+  if (!o || o.type === 'Speaker') output = t('snd.outSpeaker');
+  else if (o.type === 'Receiver') output = t('snd.outReceiver');
+  else output = t('snd.outOther', { device: o.name || SOUND_PORTS[o.type] || t('snd.otherDevice') });
   return low
-    ? { action: 'Monte le volume avec les boutons sur le côté.', help: `${SOUND_FOCUS} ${output} ${SOUND_SEND}` }
+    ? { action: t('snd.raiseVolume'), help: `${SOUND_FOCUS} ${output} ${SOUND_SEND}` }
     : { action: SOUND_FOCUS, help: `${output} ${SOUND_SEND}` };
 }
 
@@ -94,70 +95,73 @@ function soundDiagReport(res, ctx = {}) {
   const fileHeard = !!file.played && soundHeard(file.peakDb);
   const steps = (res?.steps || []).map(s => ({ ...s, heard: soundStepHeard(s) }));
   const missing = steps.filter(s => !s.heard);
-  let ok = false, title, detail = 'Le problème vient de l\'app, pas de ton iPhone.';
-  let action = 'Ferme l\'app, rouvre‑la, puis refais le test.';
-  let help = `Pour fermer l'app, glisse‑la vers le haut dans le sélecteur d'apps. ${SOUND_SEND}`;
+  let ok = false, title, detail = t('snd.detailApp');
+  let action = t('snd.actionRestart');
+  let help = t('snd.helpClose', { send: SOUND_SEND });
   if (steps.length && !missing.length && fileHeard) {
     ok = true;
-    title = 'L\'app joue le son, c\'est l\'iPhone qui le bloque';
+    title = t('snd.titleOk');
     detail = '';
     ({ action, help } = soundPlayedAdvice(st.outputs, st.outputVolume));
   } else if (!fileHeard && !steps.some(s => s.heard)) {
-    title = 'L\'app n\'a joué aucun son';
-    detail = 'Le problème vient de l\'app : elle n\'arrive pas à envoyer de son à l\'iPhone.';
+    title = t('snd.titleNone');
+    detail = t('snd.detailNone');
   } else if (missing.length) {
-    title = missing.length === steps.length ? 'L\'app n\'a pas joué la fin de repos' : `L'app n'a pas joué ${soundNames(missing)}`;
+    title = missing.length === steps.length ? t('snd.titleRest') : t('snd.titleMissing', { names: soundNames(missing) });
   } else {
-    title = 'L\'app n\'a pas joué le son enregistré';
-    detail = 'Les sons de fin de repos sont joués : seul le son enregistré pose problème, dans l\'app.';
+    title = t('snd.titleFile');
+    detail = t('snd.detailFile');
   }
-  const lost = [...(fileHeard ? [] : [{ name: 'son enregistré' }]), ...missing];
+  const lost = [...(fileHeard ? [] : [{ name: t('snd.recordedSound') }]), ...missing];
   const during = lost.length
-    ? `${soundNames(lost).replace(/^l/, 'L')} ${lost.length > 1 ? 'n\'ont pas été joués' : 'n\'a pas été joué'}`   // « Le bip de départ n'a pas été joué » (2e tour du 27/11)
-    : 'Tous les sons joués';
+    ? t(lost.length > 1 ? 'snd.notPlayedMany' : 'snd.notPlayedOne', { names: soundNames(lost) }).replace(/^./, c => c.toUpperCase())   // « Le bip de départ n'a pas été joué » (2e tour du 27/11)
+    : t('snd.allPlayed');
 
-  const vol = typeof st.outputVolume === 'number' ? `${Math.round(st.outputVolume * 100)}\u00a0%` : '?';
+  const vol = typeof st.outputVolume === 'number' ? t('snd.percent', { n: String(Math.round(st.outputVolume * 100)) }) : '?';
   const inc = st.lastIncident || after.lastIncident;
-  const incident = inc ? `${inc.detail}${soundIncidentTime(inc.at) ? ` à ${soundIncidentTime(inc.at)}` : ''}` : 'Aucun incident';
+  const incident = inc ? (soundIncidentTime(inc.at) ? t('snd.incidentAt', { detail: inc.detail, time: soundIncidentTime(inc.at) }) : inc.detail) : t('snd.noIncident');
   const rows = [
-    ['Sortie', soundOutputLabel(st.outputs)],
-    ['Volume', vol],
+    [t('snd.rowOutput'), soundOutputLabel(st.outputs)],
+    [t('snd.rowVolume'), vol],
     // L'app joue en lecture (SoundPlugin.swift, .playback) : le bouton silencieux ne la coupe pas, quel que soit
     // l'état estimé (gardé dans la copie)
-    ['Mode silencieux', 'Sans effet sur les sons de l\'app'],
-    ['Son enregistré', fileHeard ? 'Joué' : 'Pas joué', fileHeard],
-    ...steps.map(s => [soundStepName(s.name), s.heard ? 'Joué' : 'Pas joué', s.heard]),
-    ['Autre app qui joue', st.otherAudioPlaying ? 'Oui' : 'Non'],
+    [t('snd.rowSilent'), t('snd.silentNoEffect')],
+    [t('snd.recordedSound'), t(fileHeard ? 'snd.played' : 'snd.notPlayed'), fileHeard],
+    ...steps.map(s => [soundStepName(s.name), t(s.heard ? 'snd.played' : 'snd.notPlayed'), s.heard]),
+    [t('snd.rowOtherApp'), t(st.otherAudioPlaying ? 'common.yes' : 'common.no')],
     // Ce test (sons perdus) d'un côté, ce qu'iOS a signalé avant lui de l'autre : « Aucun » à côté d'un GO raté
     // se lisait comme « rien ne cloche »
-    ['Pendant ce test', during, lost.length ? false : undefined],
-    ['Avant ce test', incident],
+    [t('snd.rowDuring'), during, lost.length ? false : undefined],
+    [t('snd.rowBefore'), incident],
   ];
 
-  const yes = v => (v === true ? 'oui' : v === false ? 'non' : '?');
+  const yes = v => t(v === true ? 'snd.yesLow' : v === false ? 'snd.noLow' : 'snd.unknown');
   const cat = x => String(x || '?').replace('AVAudioSessionCategory', '').replace('AVAudioSessionMode', '');
-  const session = x => `${cat(x.category)} · ${cat(x.mode)} · ${(x.categoryOptions || []).join(', ') || 'sans option'} · active ${yes(x.sessionActive)} · moteur ${yes(x.engineRunning)}`;
-  const outputs = (st.outputs || []).map(o => `${o.type} « ${o.name} »`).join(', ') || 'aucune';
+  const session = x => t('snd.textSession', { cat: cat(x.category), mode: cat(x.mode), opts: (x.categoryOptions || []).join(', ') || t('snd.noOption'),
+    active: yes(x.sessionActive), engine: yes(x.engineRunning) });
+  const outputs = (st.outputs || []).map(o => t('snd.textPort', { type: o.type, name: o.name })).join(', ') || t('snd.noneOutputLow');
+  const n = v => String(Math.round(v));   // nombres du texte technique écrits tels quels (« 1234 ms »)
   const lines = [
-    `Diagnostic du son MDLF Training, ${new Date().toLocaleString('fr-FR')} (à envoyer à ${SOUND_SUPPORT})`,
-    `Verdict : ${title}.${detail ? ` ${detail}` : ''}`,
-    `À faire : ${action} ${help}`,
-    `Pendant ce test : ${during}`,
-    `Sortie : ${soundOutputLabel(st.outputs)} [${outputs}]`,
-    `Volume : ${vol}`,
-    `Mode silencieux : ${res?.silentMode || 'unknown'} (estimé, son système fini en ${Math.round(res?.silentMs ?? -1)} ms)`,
-    `Son enregistré : ${file.played ? `pic ${fmtDb(file.peakDb)}, moyen ${fmtDb(file.avgDb)}, ${Math.round(file.ms || 0)} ms` : `non joué (${file.error || '?'})`}`,
-    ...steps.map(s => `${s.name} : ${s.heard ? 'joué' : 'pas joué'}, pic ${fmtDb(s.peakDb)}, RMS ${fmtDb(s.rmsDb)}, ${s.buffers} tampons, duck ${yes(s.ducking)}, moteur ${yes(s.engineRunning)}, par ${s.via || '?'}, confirmé ${yes(s.played)}`),
-    `Autre app qui joue : ${yes(st.otherAudioPlaying)} · demande de silence : ${yes(st.secondaryAudioShouldBeSilencedHint)}`,
-    `Session avant : ${session(st)}`,
-    `Session après : ${session(after)}`,
-    `Fréquence : ${st.sampleRate || '?'} Hz`,
-    `Réglages : sons ${yes(ctx.soundOn)} · volume ${ctx.soundLevel || '?'} · baisser la musique ${yes(ctx.duckMusic)}`,
-    `Notifications : ${ctx.notifications ?? '?'}`,
-    `Dernier incident : ${inc ? `${inc.detail} (${inc.at})` : 'aucun'}`,
+    t('snd.textHead', { date: new Date().toLocaleString(LOCALE), email: SOUND_SUPPORT }),
+    t('snd.textVerdict', { title, detail: detail ? ` ${detail}` : '' }),
+    t('snd.textTodo', { action, help }),
+    t('snd.textDuring', { v: during }),
+    t('snd.textOutput', { label: soundOutputLabel(st.outputs), raw: outputs }),
+    t('snd.textVolume', { v: vol }),
+    t('snd.textSilent', { mode: res?.silentMode || 'unknown', ms: n(res?.silentMs ?? -1) }),
+    file.played ? t('snd.textFilePlayed', { peak: fmtDb(file.peakDb), avg: fmtDb(file.avgDb), ms: n(file.ms || 0) }) : t('snd.textFileNot', { err: file.error || '?' }),
+    ...steps.map(s => t('snd.textStep', { name: s.name === 'GO' ? s.name : soundStepName(s.name), state: t(s.heard ? 'snd.playedLow' : 'snd.notPlayedLow'), peak: fmtDb(s.peakDb), rms: fmtDb(s.rmsDb),
+      buffers: String(s.buffers), duck: yes(s.ducking), engine: yes(s.engineRunning), via: s.via || '?', played: yes(s.played) })),
+    t('snd.textOther', { a: yes(st.otherAudioPlaying), b: yes(st.secondaryAudioShouldBeSilencedHint) }),
+    t('snd.textSessionBefore', { s: session(st) }),
+    t('snd.textSessionAfter', { s: session(after) }),
+    t('snd.textRate', { v: String(st.sampleRate || '?') }),
+    t('snd.textSettings', { on: yes(ctx.soundOn), level: ctx.soundLevel || '?', duck: yes(ctx.duckMusic) }),
+    t('snd.textNotif', { v: ctx.notifications ?? '?' }),
+    t('snd.textLastIncident', { v: inc ? `${inc.detail} (${inc.at})` : t('snd.noneLow') }),
   ];
   const journal = after.journal?.length ? after.journal : (st.journal || []);
-  lines.push(journal.length ? 'Journal :' : 'Journal : vide', ...journal.slice(-12));
+  lines.push(t(journal.length ? 'snd.journal' : 'snd.journalEmpty'), ...journal.slice(-12));
   return { ok, title, detail, action, help, rows, text: lines.join('\n') };
 }
 
@@ -165,39 +169,39 @@ function soundDiagReport(res, ctx = {}) {
 async function soundStateText() {
   const diag = await Native.sound.diagnostics();
   const perm = await Native.notificationPermission();
-  const yes = v => (v === true ? 'oui' : v === false ? 'non' : '?');
+  const yes = v => t(v === true ? 'snd.yesLow' : v === false ? 'snd.noLow' : 'snd.unknown');
   const lines = [
-    `${new Date().toLocaleString('fr-FR')}`,
-    `Sons : ${data.soundOn !== false ? 'oui' : 'non'} · volume : ${data.soundLevel || 'fort'} · baisser la musique : ${data.duckMusic !== false ? 'oui' : 'non'}`,
-    `Notifications : ${perm ?? 'hors app'}`,
+    `${new Date().toLocaleString(LOCALE)}`,
+    t('snd.stateSounds', { on: yes(data.soundOn !== false), level: data.soundLevel || 'fort', duck: yes(data.duckMusic !== false) }),
+    t('snd.textNotif', { v: perm ?? t('snd.outsideApp') }),
   ];
   if (diag) {
-    lines.push(`Catégorie : ${String(diag.category || '?').replace('AVAudioSessionCategory', '')}${diag.duckOthers ? ' + duck' : ''}`,
-      `Session active : ${yes(diag.sessionActive)} · moteur : ${yes(diag.engineRunning)} · autre son : ${yes(diag.otherAudioPlaying)}`);
-  } else lines.push('État de la lecture iOS illisible');
+    lines.push(t('snd.stateCategory', { v: `${String(diag.category || '?').replace('AVAudioSessionCategory', '')}${diag.duckOthers ? ' + duck' : ''}` }),
+      t('snd.stateSession', { a: yes(diag.sessionActive), b: yes(diag.engineRunning), c: yes(diag.otherAudioPlaying) }));
+  } else lines.push(t('snd.stateUnreadable'));
   if (lastSoundCheck) {
     // « joué » seulement si iOS l'a confirmé : la build 91 disait « joué » 3 s après l'arrêt du moteur, sans rien de sorti
     const c = lastSoundCheck;
-    const state = !c.ok ? `en panne : ${c.reasons.join(', ')}`
-      : c.played === true ? (c.via === 'repli' ? 'joué par le repli' : 'joué (confirmé par iOS)')
-        : 'envoyé, lecture non confirmée par iOS';
-    lines.push(`Dernier son : ${new Date(c.at).toLocaleTimeString('fr-FR')} · ${state}`);
+    const state = !c.ok ? t('snd.stateBroken', { reasons: c.reasons.join(', ') })
+      : c.played === true ? t(c.via === 'repli' ? 'snd.stateFallback' : 'snd.stateConfirmed')
+        : t('snd.stateUnconfirmed');
+    lines.push(t('snd.stateLast', { time: new Date(c.at).toLocaleTimeString(LOCALE), state }));
   }
   const journal = diag?.journal || [];
-  lines.push(journal.length ? 'Journal :' : 'Journal : vide', ...journal.slice(-12));
+  lines.push(t(journal.length ? 'snd.journal' : 'snd.journalEmpty'), ...journal.slice(-12));
   return lines.join('\n');
 }
 
 function soundDiagCopyBtn() {
-  return '<button class="btn btn--secondary btn--full sound-diag__copy" data-action="sound-diag-copy">Copier le diagnostic</button>';
+  return `<button class="btn btn--secondary btn--full sound-diag__copy" data-action="sound-diag-copy">${t('snd.copy')}</button>`;
 }
 
 // Bas du résultat : envoyer (feuille de partage d'iOS, texte rempli), copier, refaire le test
 function soundDiagActions() {
   return `<div class="sound-diag__actions">
-      <button class="btn btn--primary btn--full" data-action="sound-diag-send">Envoyer le diagnostic</button>
+      <button class="btn btn--primary btn--full" data-action="sound-diag-send">${t('snd.sendBtn')}</button>
       ${soundDiagCopyBtn()}
-      <button class="btn btn--secondary btn--full" data-action="sound-diagnostics">Refaire le test</button>
+      <button class="btn btn--secondary btn--full" data-action="sound-diagnostics">${t('snd.retry')}</button>
     </div>`;
 }
 
@@ -225,12 +229,12 @@ async function showSoundDiagnostics() {
     return;
   }
   soundDiagRunning = true;
-  box.innerHTML = '<p class="sound-diag__status" role="status">Test en cours, monte le son : un premier son, puis la fin de repos (3, 2, 1, puis le bip de départ).</p>';
+  box.innerHTML = `<p class="sound-diag__status" role="status">${t('snd.running')}</p>`;
   try {
     const res = await runSoundSelfTest();
     if (!res) {
       soundDiagText = '';
-      box.innerHTML = '<p class="sound-diag__status" role="status">Le test n\'a pas pu se faire. Réessaie dans un instant.</p>';
+      box.innerHTML = `<p class="sound-diag__status" role="status">${t('snd.failed')}</p>`;
       return;
     }
     const r = soundDiagReport(res, { soundOn: data.soundOn !== false, soundLevel: data.soundLevel || 'fort',
@@ -262,7 +266,7 @@ async function showSoundDiagnostics() {
 
 // Texte agrandi : message court, sur une ligne, pour ne pas couvrir « Refaire le test » au-dessus de la barre d'onglets
 function soundCopiedToast() {
-  return document.documentElement.classList.contains('type-xl') ? 'Diagnostic copié' : 'Diagnostic copié. Colle\u2011le dans un message au support.';
+  return t(document.documentElement.classList.contains('type-xl') ? 'snd.copiedShort' : 'snd.copiedLong');
 }
 
 registerActions({
@@ -271,14 +275,14 @@ registerActions({
   // sinon copie
   'sound-diag-send': async () => {
     if (!soundDiagText) return;
-    const title = 'Diagnostic du son MDLF Training';
-    if (Native.isNative) { if (await Native.shareText(soundDiagText, title) === 'failed') showToast('Envoi impossible, copie le diagnostic'); return; }
+    const title = t('snd.shareTitle');
+    if (Native.isNative) { if (await Native.shareText(soundDiagText, title) === 'failed') showToast(t('snd.sendFailed')); return; }
     if (navigator.share) { try { await navigator.share({ title, text: soundDiagText }); } catch { /* feuille fermée */ } return; }
     try { await navigator.clipboard.writeText(soundDiagText); showToast(soundCopiedToast()); } catch { /* rien */ }
   },
   'sound-diag-copy': async () => {
     if (!soundDiagText) return;
     try { await navigator.clipboard.writeText(soundDiagText); showToast(soundCopiedToast()); }
-    catch { showToast('Copie impossible, fais une capture d\'écran'); }
+    catch { showToast(t('snd.copyFailed')); }
   },
 });

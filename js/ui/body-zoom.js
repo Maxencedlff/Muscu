@@ -94,9 +94,9 @@ function atlasTipHtml(part, level) {
 let atlasInfoTrigger = null;
 function atlasInfoShow(root, html, container = null, trigger = root) {
   closeAtlasInfo();
-  const card = `<section class="atlas-info" aria-label="Muscle touché">
+  const card = `<section class="atlas-info" aria-label="${t('body.tappedMuscle')}">
       <div class="atlas-info__body">${html}</div>
-      <button class="atlas-info__close" data-action="atlas-info-close" aria-label="Fermer">${icon('xmark', 16)}</button>
+      <button class="atlas-info__close" data-action="atlas-info-close" aria-label="${t('common.close')}">${icon('xmark', 16)}</button>
     </section>`;
   const slot = container?.querySelector('.azoom__info'), box = root.closest('.atlas-box');
   if (slot) slot.insertAdjacentHTML('beforeend', card);   // vue agrandie : la place réservée, à la place de l'aide (audit m8)
@@ -263,11 +263,11 @@ function atlasA11yLabel(levels, tiers = false) {
   const names = test => [...new Set(BODY_PARTS.parts.filter(p => test(levels[p.id] || 0)).map(p => atlasPillLabel(p.id)))];
   if (tiers) {
     const parts = [2, 1].map(l => [l, names(v => v === l)]).filter(([, n]) => n.length);
-    return parts.length ? `Travail de la période : ${parts.map(([l, n]) => `${MUSCLE_LEVEL_WORDS[l]} : ${n.join(', ')}`).join(' ; ')}` : 'Personnage, aucun muscle travaillé sur la période';
+    return parts.length ? t('body.a11yPeriod', { list: parts.map(([l, n]) => t('body.a11yLevel', { level: MUSCLE_LEVEL_WORDS[l], names: n.join(', ') })).join(t('body.a11ySep')) }) : t('body.a11yPeriodNone');
   }
   const main = names(v => v >= 2), sec = names(v => v === 1);
-  return [main.length && `Muscles ciblés : ${main.join(', ')}`, sec.length && `muscles qui aident : ${sec.join(', ')}`].filter(Boolean).join(' ; ')
-    || 'Personnage, aucun muscle coloré';
+  return [main.length && t('body.a11yTargeted', { list: main.join(', ') }), sec.length && t('body.a11yHelping', { list: sec.join(', ') })].filter(Boolean).join(t('body.a11ySep'))
+    || t('body.a11yNone');
 }
 
 // from : { x, y, scale } point touché sur la carte (zoom sur ce point) ; null : la fiche s'ouvre centrée sur le muscle
@@ -299,27 +299,27 @@ function openAtlasViewer(mapEl, from = null) {
   // « Légende » (panel affichage-e t4 : repliée, la légende ne disait plus rien)
   const xl = document.documentElement.classList.contains('type-xl');
   const legend = tiers ? `<p class="azoom__legend">${muscleLegendItemsHtml(!xl)}</p>`
-    : `<p class="azoom__legend"><span class="mline2__dot mline2__dot--main" aria-hidden="true"></span>Ciblé <span class="mline2__dot mline2__dot--help" aria-hidden="true"></span>Qui aide</p>`;
-  const key = tiers && xl ? `<details class="azoom__key"><summary class="azoom__sum"><span class="azoom__sum-off">Légende</span><span class="azoom__sum-on">Masquer la légende</span></summary><span class="azoom__legend">${muscleLegendItemsHtml(true)}</span></details>` : '';
+    : `<p class="azoom__legend"><span class="mline2__dot mline2__dot--main" aria-hidden="true"></span>${t('library.keyTarget')} <span class="mline2__dot mline2__dot--help" aria-hidden="true"></span>${t('library.keyHelp')}</p>`;
+  const key = tiers && xl ? `<details class="azoom__key"><summary class="azoom__sum"><span class="azoom__sum-off">${t('body.legend')}</span><span class="azoom__sum-on">${t('body.hideLegend')}</span></summary><span class="azoom__legend">${muscleLegendItemsHtml(true)}</span></details>` : '';
   const body = `
     <div class="azoom" data-scale="1" data-hi="" data-lines="">
       <div class="azoom__stage body-map body-map--atlas" data-body="${kind}"${tiers ? ' data-tiers="1"' : ''} role="img" aria-label="${esc(atlasA11yLabel(levels, tiers))}">
         <span class="body-map__row" style="--fig:${Math.round(10000 / rowW) / 100}%">${['front', 'back'].map(v => atlasFigHtml(kind, v, levels, tiers, outline)).join('')}</span>
       </div>
     </div>
-    <div class="azoom__info"><p class="azoom__hint">Pince pour zoomer. Touche un muscle pour son nom.</p></div>
+    <div class="azoom__info"><p class="azoom__hint">${t('body.hint')}</p></div>
     <div class="azoom__band">
       ${legend}
       <div class="azoom__text">
         ${key}
-        ${tiers ? '' : '<p class="azoom__short">Touche un muscle pour son nom</p><button class="azoom__whole">Vue entière</button>'}
+        ${tiers ? '' : `<p class="azoom__short">${t('body.hintShort')}</p><button class="azoom__whole">${t('body.wholeView')}</button>`}
       </div>
       <div class="azoom__ctl">
-        <button class="azoom__btn" data-z="-1" aria-label="Dézoomer">${icon('minus', 22)}</button>
-        <button class="azoom__btn" data-z="1" aria-label="Zoomer">${icon('plus', 22)}</button>
+        <button class="azoom__btn" data-z="-1" aria-label="${t('body.zoomOut')}">${icon('minus', 22)}</button>
+        <button class="azoom__btn" data-z="1" aria-label="${t('body.zoomIn')}">${icon('plus', 22)}</button>
       </div>
     </div>`;
-  const done = sheet({ title: mapEl.dataset.title || 'Muscles', cancel: '', confirm: 'OK', body });
+  const done = sheet({ title: mapEl.dataset.title || t('muscle.title'), cancel: '', confirm: t('common.ok'), body });
   const roots = document.querySelectorAll('.sheet-root');
   const root = roots[roots.length - 1];
   const view = root?.querySelector('.azoom');
@@ -515,17 +515,17 @@ function atlasZoom(view, kind, levels, at, root, { tiers = false, tip = '', outl
     clamp(); frame();
   }
   function tap(e) {
-    const p = local(e), t = e.timeStamp > 0 ? e.timeStamp : performance.now();   // heure du toucher (atlasTap)
-    if (lastTap && t - lastTap.t < ATLAS_DOUBLE_MS && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < ATLAS_DOUBLE_PX) {
+    const p = local(e), now = e.timeStamp > 0 ? e.timeStamp : performance.now();   // heure du toucher (atlasTap)
+    if (lastTap && now - lastTap.t < ATLAS_DOUBLE_MS && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < ATLAS_DOUBLE_PX) {
       lastTap = null;
       closeBodyTip();
       if (!reduceMotion.matches) stage.classList.add('azoom__stage--anim');
       zoomAt(p.x, p.y, s > 1.3 ? 1 : ATLAS_ZOOM_TO);
       frame();
-      atlasSay(s <= 1.01 ? 'Personnage entier' : `Zoom ${String(Math.round(s * 10) / 10).replace('.', ',')} fois`);
+      atlasSay(s <= 1.01 ? t('body.wholeFigure') : t('body.zoomTimes', { x: Math.round(s * 10) / 10 }));
       return;
     }
-    lastTap = { t, ...p };
+    lastTap = { t: now, ...p };
     atlasShowName(stage, kind, levels, e, { res: v => (v === hiView ? 3 : 1), container: root, tip });
   }
   // Boutons + et − : zoom autour du centre de la vue (VoiceOver, accès par contacteur)
@@ -537,7 +537,7 @@ function atlasZoom(view, kind, levels, at, root, { tiers = false, tip = '', outl
     if (!reduceMotion.matches) stage.classList.add('azoom__stage--anim');
     zoomAt(r.w / 2, r.h / 2, dir > 0 ? s * ATLAS_STEP : dir < 0 ? s / ATLAS_STEP : 1);
     frame();
-    atlasSay(s <= 1.01 ? 'Personnage entier' : `Zoom ${String(Math.round(s * 10) / 10).replace('.', ',')} fois`);
+    atlasSay(s <= 1.01 ? t('body.wholeFigure') : t('body.zoomTimes', { x: Math.round(s * 10) / 10 }));
   }
   root.querySelector('.azoom__whole')?.addEventListener('click', () => step(0));
   const btns = [...root.querySelectorAll('.azoom__btn')];   // bande du bas, hors du dessin (panel affichage-e t1)

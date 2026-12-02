@@ -14,15 +14,15 @@ const healthEnabled = () => Native.isNative && data.healthOn === true;
 
 // Textes qui dépendent du système : Apple Santé sur iOS, Health Connect sur Android (Native.health.name)
 const HEALTH_TEXT = byPlatform({ android: {
-  unavailable: 'Installe ou mets à jour Health Connect depuis le Play Store, puis réessaie',
-  refused: 'Autorise MDLF Training dans Health Connect › Autorisations des applications, puis réessaie.',
-  noWeight: 'Ajoute ton poids dans Health Connect. Si tu en as déjà : Health Connect › Autorisations des applications › MDLF Training › autorise Poids.',
+  unavailable: t('health.unavailableAndroid'),
+  refused: t('health.refusedAndroid'),
+  noWeight: t('health.noWeightAndroid'),
   // Le module Android ne lit pas le sommeil (Native.health.sleep y rend une liste vide)
   reads: t('health.readsAndroid'),
 }, ios: {
-  unavailable: 'Santé n\'est pas disponible sur cet appareil',
-  refused: 'Autorise MDLF Training dans Réglages › Santé › Accès aux données et appareils, puis réessaie.',
-  noWeight: 'Ajoute ton poids dans Santé. Si tu en as déjà : Réglages de l\'iPhone › Santé › Accès aux données et appareils › MDLF Training › autorise Poids.',
+  unavailable: t('health.unavailableIos'),
+  refused: t('health.refusedIos'),
+  noWeight: t('health.noWeightIos'),
   reads: t('health.readsIos'),
 } });
 const musicEnabled  = () => Native.music.available && data.musicOn === true;   // Apple Music : iOS seulement
@@ -82,7 +82,7 @@ async function syncWorkoutToHealth(entry) {
   await ensureHealthAuth();
   const kg = await weightForCalories();
   if (await writeEntryToHealth(entry, kg, entry.duration)) { entry.healthSaved = true; save(true); }
-  else showToast('Séance non enregistrée dans Santé (autorisation ?)', { error: true });
+  else showToast(t('health.syncFailed'), { error: true });
 }
 
 // ── Santé : séances passées ─────────────────────────────────
@@ -173,11 +173,11 @@ function renderWeightGroup() {
   // Sans Santé : les pesées saisies dans l'app, même cellule, dessinée tout de suite
   if (!healthEnabled()) {
     const log = data.bodyWeightLog || [];
-    return log.length ? `<div class="group-title">Poids corporel</div>
+    return log.length ? `<div class="group-title">${t('health.weightGroup')}</div>
         <div class="group">${weightCellHtml(log, 'set-body-weight')}</div>` : '';
   }
-  return `<div class="group-title">Poids corporel</div>
-        <div class="group" id="weightGroup"><div class="cell"><span class="cell__body"><span class="cell__sub">Lecture dans Santé…</span></span></div></div>`;
+  return `<div class="group-title">${t('health.weightGroup')}</div>
+        <div class="group" id="weightGroup"><div class="cell"><span class="cell__body"><span class="cell__sub">${t('health.weightReading')}</span></span></div></div>`;
 }
 
 async function fillWeightGroup() {
@@ -186,13 +186,13 @@ async function fillWeightGroup() {
   const samples = await bodyMassSamples();
   if (!$('#weightGroup')) return;   // écran quitté entre-temps
   if (!samples.length && weightCache.failed) {
-    box.innerHTML = `<button class="cell cell--nav" data-action="retry-body-weight"><span class="cell__body"><span class="cell__title">Santé n'a pas répondu</span>
-      <span class="cell__sub">Touche pour réessayer.</span></span>${icon('arrow.clockwise', 18)}</button>`;
+    box.innerHTML = `<button class="cell cell--nav" data-action="retry-body-weight"><span class="cell__body"><span class="cell__title">${t('health.noReply')}</span>
+      <span class="cell__sub">${t('push2.tapRetry')}</span></span>${icon('arrow.clockwise', 18)}</button>`;
     return;
   }
   if (!samples.length) {
     // iOS ne dit pas si la lecture du poids est refusée : il renvoie juste une liste vide (Android pareil)
-    box.innerHTML = `<div class="cell"><span class="cell__body"><span class="cell__title">Aucune pesée lue</span>
+    box.innerHTML = `<div class="cell"><span class="cell__body"><span class="cell__title">${t('health.noWeighIn')}</span>
       <span class="cell__sub">${HEALTH_TEXT.noWeight}</span></span></div>`;
     return;
   }
@@ -207,11 +207,11 @@ function weightCellHtml(samples, action = '') {
   // Dans l'unité de l'app (kg ou lbs), comme la saisie
   const delta = toUnitW(last.kg) - toUnitW(month[month.length - 1].kg);
   const trend = month.length > 1 && Math.abs(delta) >= 0.05
-    ? `${delta > 0 ? '+' : '−'}${fmtNum(Math.abs(delta), 1)} ${unitLbl()} sur 30 jours` : 'Stable sur 30 jours';
+    ? t('health.trend30', { delta: `${delta > 0 ? '+' : '−'}${fmtNum(Math.abs(delta), 1)}`, unit: unitLbl() }) : t('health.stable30');
   const value = `${fmtNum(toUnitW(last.kg), 1)} ${unitLbl()}`;
   const tag = action ? 'button' : 'div';
   return `
-    <${tag} class="cell${action ? ' cell--nav' : ''}"${action ? ` data-action="${action}" aria-label="Poids ${value}, ${esc(trend)}, ${fmtDate(last.date)}. Ajouter une pesée"` : ''}>
+    <${tag} class="cell${action ? ' cell--nav' : ''}"${action ? ` data-action="${action}" aria-label="${t('health.weightAria', { value, trend: esc(trend), date: fmtDate(last.date) })}"` : ''}>
       <span class="cell__body">
         <span class="cell__title num">${value}</span>
         <span class="cell__sub">${esc(trend)} · ${fmtDate(last.date)}</span>
@@ -476,7 +476,7 @@ async function fillBodyWeightCell() {
 registerActions({
   'retry-body-weight': async () => {
     retryBodyMass();
-    if ($('#weightGroup')) { $('#weightGroup').innerHTML = `<div class="cell"><span class="cell__body"><span class="cell__sub">Lecture dans Santé…</span></span></div>`; await fillWeightGroup(); }
+    if ($('#weightGroup')) { $('#weightGroup').innerHTML = `<div class="cell"><span class="cell__body"><span class="cell__sub">${t('health.weightReading')}</span></span></div>`; await fillWeightGroup(); }
     const cell = $('#bodyWeightCell');
     if (cell) { cell.outerHTML = renderBodyWeightCell(); await fillBodyWeightCell(); }
   },
@@ -485,15 +485,15 @@ registerActions({
     const res = await Native.health.authorize();
     if (!res.available) { showToast(HEALTH_TEXT.unavailable, { error: true }); return; }
     if (!res.workouts) {
-      await dialog({ title: 'Accès à Santé refusé',
+      await dialog({ title: t('health.accessDenied'),
         message: HEALTH_TEXT.refused,
-        actions: [{ label: 'OK', style: 'preferred' }] });
+        actions: [{ label: t('common.ok'), style: 'preferred' }] });
       return;
     }
     data.healthOn = true; weightCache = { at: 0, samples: [], failed: false }; workoutCache = emptyWorkoutCache();
     sleepCache = { at: 0, samples: [], failedAt: 0 };
     healthAuthAsked = Promise.resolve(res); resetWorkoutsAuth();   // tout vient d'être demandé
-    save(); render(); showToast(`${Native.health.name} connecté`);
+    save(); render(); showToast(t('health.connected', { name: Native.health.name }));
   },
   // Courses et vélo, sommeil et distances, demandés ici seulement (jamais au lancement : voir ensureHealthAuth)
   'health-workouts-auth': async () => {
@@ -505,8 +505,8 @@ registerActions({
     // Android seulement (iOS ne dit pas si une lecture est refusée : workoutsRead absent) : refus, ou
     // fenêtre que Health Connect ne montre plus après deux refus. Le toucher dit alors où autoriser.
     if (res.workoutsRead === false) {
-      await dialog({ title: 'Accès aux courses refusé', message: HEALTH_TEXT.refused,
-        actions: [{ label: 'OK', style: 'preferred' }] });
+      await dialog({ title: t('health.runsDenied'), message: HEALTH_TEXT.refused,
+        actions: [{ label: t('common.ok'), style: 'preferred' }] });
       return;
     }
     await loadHealthWorkouts();
@@ -514,39 +514,37 @@ registerActions({
   'setting-music': async () => {
     if (data.musicOn) { data.musicOn = false; save(); render(); return; }
     if (!(await Native.music.authorize())) {
-      await dialog({ title: 'Accès à Apple Music refusé',
-        message: 'Autorise MDLF Training dans Réglages › Confidentialité et sécurité › Médias et Apple Music, puis réessaie.',
-        actions: [{ label: 'OK', style: 'preferred' }] });
+      await dialog({ title: t('health.musicDenied'),
+        message: t('health.musicDeniedMsg'),
+        actions: [{ label: t('common.ok'), style: 'preferred' }] });
       return;
     }
-    data.musicOn = true; save(); render(); showToast('Apple Music connecté');
+    data.musicOn = true; save(); render(); showToast(t('health.musicConnected'));
   },
   'health-backfill': async () => {
     const n = healthBacklog().length;
-    if (!n) { showToast('Tout ton historique est déjà dans Santé'); return; }
-    if (!(await confirmSheet(`Envoyer ${plural(n, 'séance', 'séances')} dans Santé ?`,
-      'Chaque séance devient un entraînement « Musculation » à sa date, et le cardio fait au chrono d\'une machine un entraînement de son type. Une séance saisie sans chrono reçoit ta durée habituelle. Les séances déjà envoyées ne sont pas renvoyées.',
-      'Envoyer', false))) return;
+    if (!n) { showToast(t('health.allSent')); return; }
+    if (!(await confirmSheet(t('health.sendQ', { n: String(n) }), t('health.sendMsg'), t('health.send'), false))) return;
     const { sent, failed } = await sendHistoryToHealth((i, total) => {
-      if (i % 5 === 0 && i < total) showToast(`Envoi dans Santé… ${i}/${total}`);
+      if (i % 5 === 0 && i < total) showToast(t('health.sending', { i: String(i), total: String(total) }));
     });
     render();
-    if (failed) showToast(`${plural(sent, 'séance envoyée', 'séances envoyées')}, ${failed} en échec (autorisation ?)`, { error: true });
-    else showToast(`${plural(sent, 'séance envoyée', 'séances envoyées')} dans Santé`);
+    if (failed) showToast(t('health.sentFailed', { n: String(sent), failed: String(failed) }), { error: true });
+    else showToast(t('health.sentOk', { n: String(sent) }));
   },
   'set-body-weight': async () => {
-    if (await latestBodyMass()) { render(); showToast('Ton poids vient de Santé : modifie-le dans l\'app Santé'); return; }
+    if (await latestBodyMass()) { render(); showToast(t('health.weightFromHealth')); return; }
     const lbs = data.unit === 'lbs';
-    const v = await askNumber({ title: 'Poids du corps',
-      message: 'Sert au volume des exercices au poids du corps (tractions, dips, pompes) et aux calories quand Santé n\'a aucune pesée.',
-      messageXl: 'Pour les exercices au poids du corps.',
+    const v = await askNumber({ title: t('health.bodyWeight'),
+      message: t('health.bwMsg'),
+      messageXl: t('health.bwMsgXl'),
       value: data.bodyWeightKg ? fmtW(data.bodyWeightKg, { plain: true }) : '', unit: unitLbl(),
       min: lbs ? 55 : 25, max: lbs ? 660 : 300, decimal: true });
     if (v === null) return;
     data.bodyWeightKg = parseFloat(storeW(v));
     logBodyWeight(data.bodyWeightKg);   // courbe de Progrès sans Santé (jamais envoyée sur le compte)
     refreshSummaryBodyKg();
-    save(); render(); showToast(`Poids enregistré : ${fmtW(data.bodyWeightKg)} ${unitLbl()}`);   // la valeur gardée (72,5 : la virgule comprise), la ligne pouvant être hors de l'écran
+    save(); render(); showToast(t('health.bwSaved', { w: fmtW(data.bodyWeightKg), unit: unitLbl() }));   // la valeur gardée (72,5 : la virgule comprise), la ligne pouvant être hors de l'écran
     coachShareWeightsChanged();   // partagé avec le coach (case cochée) : la nouvelle pesée part aussi
   },
   'music-play':     async () => { haptic(); updateMusicBar(await Native.music.command('play')); },

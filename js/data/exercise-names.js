@@ -43,3 +43,12 @@ const MUSCLE_WORDS_EN = {
   quads: 'quads quadriceps thighs legs', hamstrings: 'hamstrings legs', adductors: 'adductors inner thighs legs', calves: 'calves legs',
 };
 if (isEn()) for (const id of Object.keys(MUSCLE_WORDS)) MUSCLE_WORDS[id] += ` ${MUSCLE_WORDS_EN[id]}`;
+
+// « Also called » d'une fiche en anglais : seulement les alias anglais (les alias français, « squat arrière »,
+// « tirage poitrine », « dc », servent à la recherche française), sans le nom déjà affiché en titre. Français : tous.
+const ALIAS_FR = /[à-ÿœ]|\b(?:dc|sdt|di|dm|de|des|du|la|le|les|au|aux|un|une|sur|entre|deux|vis|a|avec|prise|large|barre|bras|banc|bancs|poulie|haute|basse|bas|assis|debout|tirage|traction|tractions|rowing|nuque|poitrine|menton|visage|corde|oiseau|pupitre|lombaire|sol|planche|gainage|roue|roulette|abdo|abdos|russe|bicyclette|cycliste|aspiration|ventre|rentrer|avant|presse|cuisses|jambes?|bulgare|ischios?|jambiers|tendues|abducteurs|adducteurs|pompes|fentes|chaise|murale|pont|fessier|genoux|poirier|coquillage|excentrique|coiffe|rotateurs)\b/i;
+function exAliasesShown(e) {
+  if (!isEn()) return e.aliases;
+  const title = normName(exName(e.name));
+  return e.aliases.filter(a => !ALIAS_FR.test(a) && normName(a) !== title);
+}

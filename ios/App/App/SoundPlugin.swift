@@ -516,7 +516,10 @@ public class SoundPlugin: CAPPlugin, CAPBridgedPlugin {
         let began: Bool = AVAudioSession.InterruptionType(rawValue: rawType) == .began
         let why: String = rawReason == 1 ? ", app suspendue par iOS" : rawReason == 3 ? ", sortie déconnectée" : ""
         remember(began ? "interruption (début\(why))" : "interruption (fin)")
-        if began { noteIncident("interruption", "Interruption (appel, Siri, alarme…\(why))") }
+        // Détail affiché sur l'écran de diagnostic du son (« Avant ce test ») : dans la langue de l'appareil
+        let whyShown: String = rawReason == 1 ? L(", app suspendue par iOS", ", app suspended by iOS")
+            : rawReason == 3 ? L(", sortie déconnectée", ", output disconnected") : ""
+        if began { noteIncident("interruption", L("Interruption (appel, Siri, alarme…\(whyShown))", "Interruption (call, Siri, alarm…\(whyShown))")) }
         if began {
             activeBeforeInterruption = sessionActive
             sessionActive = false
@@ -552,7 +555,7 @@ public class SoundPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         // Les changements de catégorie du duck (les nôtres) ne sont pas des incidents
         if reason != .categoryChange || AVAudioSession.sharedInstance().category != .playback {
-            noteIncident("sortie", "Sortie audio changée (\(Self.routeReasonName(reason))) : \(Self.outputsText())")
+            noteIncident("sortie", L("Sortie audio changée (\(Self.routeReasonName(reason))) : \(Self.outputsText())", "Audio output changed (\(Self.routeReasonName(reason))): \(Self.outputsText())"))
         }
         // .categoryChange : le duck de chaque fin de repos en produit deux (notre propre catégorie, rien à
         // faire) ; une catégorie posée par un autre est notée et refixée au son suivant (build 69)
@@ -575,7 +578,7 @@ public class SoundPlugin: CAPPlugin, CAPBridgedPlugin {
         // est active, sinon au son suivant). Un son coupé en route est rejoué, avec sa confirmation.
         graphStale = true
         guard sessionActive else { return }
-        noteIncident("reconfiguration", "Moteur audio arrêté par iOS (reconfiguration), relancé")
+        noteIncident("reconfiguration", L("Moteur audio arrêté par iOS (reconfiguration), relancé", "Audio engine stopped by iOS (reconfiguration), restarted"))
         do {
             try startEngine()
             if let buffer = lastBuffer, Date() < lastBufferEnd {
@@ -595,7 +598,7 @@ public class SoundPlugin: CAPPlugin, CAPBridgedPlugin {
     /// (Apple, « Responding to audio session interruptions » : mediaServicesWereReset)
     private func rebuildEngine() {
         remember("service audio d'iOS relancé : moteur reconstruit")
-        noteIncident("service", "Service audio d'iOS relancé")
+        noteIncident("service", L("Service audio d'iOS relancé", "iOS audio service restarted"))
         meterEngine = nil   // la prise d'écoute part avec l'ancien moteur
         lastBuffer = nil
         releaseWork?.cancel()
@@ -653,14 +656,14 @@ public class SoundPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private static func routeReasonName(_ r: AVAudioSession.RouteChangeReason) -> String {
         switch r {
-        case .newDeviceAvailable: return "nouvelle sortie branchée"
-        case .oldDeviceUnavailable: return "sortie débranchée"
-        case .categoryChange: return "catégorie changée"
-        case .override: return "sortie forcée"
-        case .wakeFromSleep: return "réveil"
-        case .noSuitableRouteForCategory: return "aucune sortie possible"
-        case .routeConfigurationChange: return "configuration changée"
-        default: return "raison \(r.rawValue)"
+        case .newDeviceAvailable: return L("nouvelle sortie branchée", "new output connected")
+        case .oldDeviceUnavailable: return L("sortie débranchée", "output disconnected")
+        case .categoryChange: return L("catégorie changée", "category changed")
+        case .override: return L("sortie forcée", "output overridden")
+        case .wakeFromSleep: return L("réveil", "wake from sleep")
+        case .noSuitableRouteForCategory: return L("aucune sortie possible", "no output available")
+        case .routeConfigurationChange: return L("configuration changée", "configuration changed")
+        default: return L("raison \(r.rawValue)", "reason \(r.rawValue)")
         }
     }
 
@@ -668,7 +671,7 @@ public class SoundPlugin: CAPPlugin, CAPBridgedPlugin {
         let names: [String] = AVAudioSession.sharedInstance().currentRoute.outputs.map { (o: AVAudioSessionPortDescription) -> String in
             return o.portName
         }
-        return names.isEmpty ? "aucune" : names.joined(separator: ", ")
+        return names.isEmpty ? L("aucune", "none") : names.joined(separator: ", ")
     }
 
     private func noteIncident(_ kind: String, _ detail: String) {

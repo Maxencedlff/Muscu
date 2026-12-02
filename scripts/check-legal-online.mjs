@@ -13,11 +13,12 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-// Adresses de LEGAL_URLS lues dans le source de js/data/legal-links.js (seule liste de l'app)
+// Adresses de LEGAL_URLS lues dans le source de js/data/legal-links.js (seule liste de l'app) : françaises puis
+// anglaises (LEGAL_URLS_EN, app en anglais), pour que chaque ancre des deux langues soit vérifiée en ligne
 export function legalUrlsFromSource(source) {
   const ctx = vm.createContext({});
-  vm.runInContext(`${source}\nthis.__urls = LEGAL_URLS;`, ctx, { filename: 'legal-links.js' });
-  return Object.values(ctx.__urls);
+  vm.runInContext(`${source}\nthis.__urls = [...Object.values(LEGAL_URLS_FR), ...Object.values(LEGAL_URLS_EN)];`, ctx, { filename: 'legal-links.js' });
+  return [...ctx.__urls];
 }
 
 // Pages à télécharger (une fois chacune) et ancres attendues dans chacune

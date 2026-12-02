@@ -67,7 +67,7 @@ async function exportData(theme) {
   const file  = typeof File === 'function' ? new File([json], fname, { type: 'application/json' }) : null;
   const done = () => { data.lastExport = Date.now(); save(true); return true; };
   if (!file) { downloadText(json, fname); return done(); }
-  return (await shareOrDownload(file, 'Sauvegarde MDLF Training')) === 'cancelled' ? false : done();
+  return (await shareOrDownload(file, t('backup.shareTitle'))) === 'cancelled' ? false : done();
 }
 
 // Feuille de partage du système si elle accepte le fichier, sinon téléchargement.
@@ -105,13 +105,18 @@ function downloadBlob(blob, fname) {
 // pré-fatigue (js/data/blocks.js) : « Pré-fatigue 1 », « Pré-fatigue 2 ».
 // Texte de la personne (nom, note) : une cellule qui commence par = + - @ serait lue comme une formule par le
 // tableur (injection CSV, OWASP) : elle est précédée d'une apostrophe.
-const CSV_HEADER = ['Date', 'Séance', 'Exercice', 'Série', 'Kg', 'Reps', 'RIR', 'Note'];
+// Anglais (docs/ANGLAIS.md) : en-têtes, marques et noms affichés dans la langue de l'app, et format d'Excel en anglais
+// (virgule, point décimal). Le fichier ne se réimporte pas : rien ne dépend de la langue à la relecture.
+const CSV_EN = isEn();
+const CSV_SEP = CSV_EN ? ',' : ';';
+const CSV_QUOTE_RE = CSV_EN ? /[",\n\r]/ : /[";\n\r]/;
+const CSV_HEADER = [t('backup.colDate'), t('backup.colSession'), t('backup.colExercise'), t('backup.colSet'), t('backup.colKg'), t('backup.colReps'), t('backup.colRir'), t('backup.colNote')];
 function csvCell(v) {
   let s = String(v ?? '');
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  return CSV_QUOTE_RE.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
-const csvNum = v => (v === '' || v == null || !Number.isFinite(Number(v)) ? '' : String(Number(v)).replace('.', ','));
+const csvNum = v => (v === '' || v == null || !Number.isFinite(Number(v)) ? '' : CSV_EN ? String(Number(v)) : String(Number(v)).replace('.', ','));
 function csvDate(ts) {
   const d = new Date(ts);
   return `${localISO(ts)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -120,7 +125,7 @@ function historyCsv(d = data) {
   const rows = [CSV_HEADER];
   const hist = [...(d.history || [])].sort((a, b) => a.date - b.date);
   for (const h of hist) {
-    const date = csvDate(h.date), label = rawLabel(h.category, entryProg(h));
+    const date = csvDate(h.date), label = rawLabelShown(h.category, entryProg(h));
     let sessionNote = typeof h.notes === 'string' ? h.notes.trim() : '';
     for (const ex of h.exercises || []) {
       const m = measureOf(ex);
@@ -129,16 +134,16 @@ function historyCsv(d = data) {
       const prefat = blockRole(ex) === 'prefat';
       for (const st of ex.sets || []) {
         const warm = isWarmupSet(st);
-        const no = prefat && warm ? `${BLOCK_ROLES.prefat} ${++pf}` : warm ? 'É' : String(++n);
+        const no = prefat && warm ? `${BLOCK_ROLES.prefat} ${++pf}` : warm ? t('backup.warmMark') : String(++n);
         const note = [sessionNote, exNote, st.note || ''].filter(Boolean).join(' · ');
         sessionNote = ''; exNote = '';   // une fois, sur la première ligne de la séance ou de l'exercice
-        rows.push([date, label, ex.name, no, m === 'cardio' ? '' : csvNum(st.weight), reps(st), Number.isInteger(st.rir) ? String(st.rir) : '', note]);
-        subSetsOf(st).forEach((x, k) => rows.push([date, label, ex.name, `${no}.${k + 1}`, csvNum(x.weight), x.reps, '', TECHS[setTech(st)].label]));
+        rows.push([date, label, exName(ex.name), no, m === 'cardio' ? '' : csvNum(st.weight), reps(st), Number.isInteger(st.rir) ? String(st.rir) : '', note]);
+        subSetsOf(st).forEach((x, k) => rows.push([date, label, exName(ex.name), `${no}.${k + 1}`, csvNum(x.weight), x.reps, '', TECHS[setTech(st)].label]));
         // Série notée par bras (js/data/unilateral.js) : le second côté et ses sous-séries, « 3 bras droit », « 3.1 bras droit »
         if (!warm && hasSide2(st)) {
           const side = sideName(ex, 2).toLowerCase();
-          rows.push([date, label, ex.name, `${no} ${side}`, csvNum(st.side2.weight), st.side2.reps, '', '']);
-          side2SubsOf(st).forEach((x, k) => rows.push([date, label, ex.name, `${no}.${k + 1} ${side}`, csvNum(x.weight), x.reps, '', TECHS[setTech(st)].label]));
+          rows.push([date, label, exName(ex.name), `${no} ${side}`, csvNum(st.side2.weight), st.side2.reps, '', '']);
+          side2SubsOf(st).forEach((x, k) => rows.push([date, label, exName(ex.name), `${no}.${k + 1} ${side}`, csvNum(x.weight), x.reps, '', TECHS[setTech(st)].label]));
         }
       }
     }
@@ -147,20 +152,20 @@ function historyCsv(d = data) {
   // (« 90 s » pour un défi en temps), Note : l'objectif du jour
   for (const c of [...defiList(d), ...defiList(d, { ended: true })]) {
     for (const day of Object.keys(c.log || {}).sort()) {
-      const t = defiDayTotal(c, day), g = defiGoalOn(c, day);
-      rows.push([day, 'Défi', c.name, '', '', c.measure === 'time' ? `${t} s` : String(t), '', `Objectif ${c.measure === 'time' ? `${g} s` : g}`]);
+      const total = defiDayTotal(c, day), g = defiGoalOn(c, day);
+      rows.push([day, t('backup.challenge'), defiNameShown(c), '', '', c.measure === 'time' ? `${total} s` : String(total), '', t('backup.goal', { g: c.measure === 'time' ? `${g} s` : String(g) })]);
     }
   }
-  return '\uFEFF' + rows.map(r => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+  return '\uFEFF' + rows.map(r => r.map(csvCell).join(CSV_SEP)).join('\r\n') + '\r\n';
 }
 
 // Fichier CSV remis par la feuille de partage (comme l'export JSON), sinon téléchargé.
 // Renvoie 'empty' (aucune séance), 'cancelled', 'shared' ou 'downloaded'.
 async function exportHistoryCsv() {
   if (!(data.history || []).length && !defiList(data).length && !defiList(data, { ended: true }).length) return 'empty';
-  const csv = historyCsv(), fname = `mdlf-seances-${localISO()}.csv`;
+  const csv = historyCsv(), fname = `${t('backup.csvFile')}-${localISO()}.csv`;
   if (typeof File !== 'function') { downloadBlob(new Blob([csv], { type: 'text/csv' }), fname); return 'downloaded'; }
-  return shareOrDownload(new File([csv], fname, { type: 'text/csv' }), 'Séances MDLF Training');
+  return shareOrDownload(new File([csv], fname, { type: 'text/csv' }), t('backup.csvTitle'));
 }
 
 // ── Carte « Sauvegarde tes séances » de l'accueil ───────────

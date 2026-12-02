@@ -58,7 +58,7 @@ Mode clair et sombre, kg ou lbs, VoiceOver et tailles de texte d'iOS. Cinq icôn
 
 ## Mots-clés [100, séparés par des virgules, sans espace]
 
-muscu,musculation,ppl,push pull legs,salle,maison,entrainement,carnet,séance,force,1rm,haltères
+musculation,ppl,push pull legs,salle,maison,entrainement,carnet,séance,force,1rm,haltères
 
 ## Nouveautés de la version 1.0
 

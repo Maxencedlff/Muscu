@@ -533,7 +533,7 @@ function planFinish(draft) {
   if (draft.sessions.length > PARSE_MAX_SESSIONS) { if (draft.cut) draft.cut.sessions = true; draft.sessions = draft.sessions.slice(0, PARSE_MAX_SESSIONS); }
   planTableMergedRest(draft.sessions.flatMap(s => s.items));
   draft.sessions.forEach((s, i) => {
-    if (!s.label) s.label = draft.sessions.length > 1 ? `Séance ${String.fromCharCode(65 + i)}` : 'Séance';
+    if (!s.label) s.label = draft.sessions.length > 1 ? t('planimp.sessionLetter', { l: String.fromCharCode(65 + i) }) : t('planimp.session');
     planGroupSupersets(s.items);
     s.items.forEach(planGrade);
   });
@@ -572,23 +572,23 @@ function planGrade(it) {
 // Consigne écrite pour ce que le programme ne porte pas en champ (pourcentage, RPE, RIR, max, par bras, pyramide, durée)
 function planConsigne(p) {
   const bits = [];
-  if (p.weighted) bits.push('Lesté');
-  if (p.pct) bits.push(`${fmtNum(p.pct)} % du max`);
+  if (p.weighted) bits.push(t('planimp.cWeighted'));
+  if (p.pct) bits.push(t('planimp.cPct', { v: fmtNum(p.pct) }));
   if (p.rpe) bits.push(`RPE ${fmtNum(p.rpe)}`);
   if (p.rir !== undefined) bits.push(`RIR ${p.rir}`);
-  if (p.amrap) bits.push('Max de reps');
-  if (p.seconds) bits.push(`${fmtNum(p.seconds)} s par série`);
+  if (p.amrap) bits.push(t('planimp.cAmrap'));
+  if (p.seconds) bits.push(t('planimp.cSecs', { v: fmtNum(p.seconds) }));
   if (p.pyramid) bits.push(`Reps ${p.pyramid}`);
-  if (p.uni) bits.push('Par bras ou par jambe');
+  if (p.uni) bits.push(t('planimp.cUni'));
   if (p.meters) bits.push(p.meters >= 1000 ? `${fmtNum(p.meters / 1000)} km` : `${p.meters} m`);
-  if (p.every) bits.push(`Une série toutes les ${p.every % 60 ? `${p.every} s` : `${p.every / 60} min`}`);
+  if (p.every) bits.push(t('planimp.cEvery', { time: p.every % 60 ? `${p.every} s` : `${p.every / 60} min` }));
   return bits.join(' · ');
 }
 // Exercice du programme pour un élément du brouillon : séries (3 sans indication), reps fixes ou fourchette, repos,
 // tempo, charge prescrite, technique, superset
 function planExercise(it) {
   const p = it.presc || {};
-  const name = (it.name || it.raw || 'Exercice').slice(0, PARSE_NAME_MAX);
+  const name = (it.name || it.raw || t('planimp.exercise')).slice(0, PARSE_NAME_MAX);
   const ex = makeExercise(name, p.sets ? Math.min(PARSE_SETS_MAX, p.sets) : 3);
   if (p.repMax !== undefined) {
     ex.repMax = p.repMax;
@@ -596,7 +596,7 @@ function planExercise(it) {
   }
   if (p.seconds) ex.measure = 'time';
   if (p.rest > 0) ex.rest = Math.min(PARSE_REST_MAX, Math.max(PARSE_REST_MIN, p.rest));
-  if (p.tempo) { const t = parseTempo(p.tempo); if (t) ex.tempo = formatTempo(t); }
+  if (p.tempo) { const tp = parseTempo(p.tempo); if (tp) ex.tempo = formatTempo(tp); }
   if (p.load) ex.load = p.load;
   if (p.tech) Object.assign(ex, intensFieldsFor(p.tech === 'topback' ? 'topback' : p.tech, p.techWhere === 'all' ? 'all' : 'last', ex.sets));
   const c = planConsigne(p);
@@ -610,7 +610,7 @@ function planDraftProgramme(draft, name) {
   draft.sessions.filter(s => s.items.some(it => !it.removed)).forEach((s, i) => {
     const key = `imp${i + 1}`;
     order.push(key);
-    sessions[key] = { label: (s.label || `Séance ${i + 1}`).slice(0, PARSE_LABEL_MAX), icon: '', desc: '', color: PARSE_COLORS[i % PARSE_COLORS.length] };
+    sessions[key] = { label: (s.label || t('planimp.sessionN', { n: String(i + 1) })).slice(0, PARSE_LABEL_MAX), icon: '', desc: '', color: PARSE_COLORS[i % PARSE_COLORS.length] };
     const list = s.items.filter(it => !it.removed);
     const ssIds = new Map();
     exercises[key] = list.map(it => {
@@ -621,5 +621,5 @@ function planDraftProgramme(draft, name) {
     timers[key] = null;
     cooldowns[key] = 48;
   });
-  return { up: { name: String(name || draft.title || 'Programme importé').slice(0, PARSE_LABEL_MAX), sessions, order, archived: false }, pd: { exercises, timers, cooldowns } };
+  return { up: { name: String(name || draft.title || t('planimp.defaultName')).slice(0, PARSE_LABEL_MAX), sessions, order, archived: false }, pd: { exercises, timers, cooldowns } };
 }

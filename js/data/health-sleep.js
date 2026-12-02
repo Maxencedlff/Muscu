@@ -71,7 +71,7 @@ function sleepSummary(samples, now = Date.now()) {
 // Texte : « Cette nuit : 7 h 12 de sommeil · moyenne 6 h 58 sur 7 nuits » (« au lit » sans phases)
 function sleepLine(sum) {
   if (!sum) return '';
-  const what = sum.inBedOnly ? 'au lit' : 'de sommeil';
-  const avg = sum.avgMs ? ` · moyenne ${fmtDuration(sum.avgMs)} sur ${sum.nights} nuits` : '';
-  return `Cette nuit : ${fmtDuration(sum.ms)} ${what}${avg}`;
+  const what = sum.inBedOnly ? t('health.sleepInBed') : t('health.sleepAsleep');
+  const avg = sum.avgMs ? t('health.sleepAvg', { avg: fmtDuration(sum.avgMs), n: String(sum.nights) }) : '';
+  return t('health.sleepLine', { dur: fmtDuration(sum.ms), what, avg });
 }

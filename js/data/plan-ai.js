@@ -82,8 +82,8 @@ function planAiAdvice(draft, { text = '' } = {}) {
 }
 
 // Noms à masquer : pseudos et noms connus de l'app (élève, compte, nom d'affiche du coach), entiers et mot à mot pour un
-// nom en plusieurs mots (« Julie Martin » : aussi « Julie » et « Martin » seuls), sans « Compte masqué »
-const PAI_NAME_SKIP = new Set(['compte masqué', 'coach', 'team', 'fit', 'sport', 'training', 'mdlf']);
+// nom en plusieurs mots (« Julie Martin » : aussi « Julie » et « Martin » seuls), sans « Compte masqué » (« Hidden Account » en anglais)
+const PAI_NAME_SKIP = new Set(['compte masqué', 'hidden account', 'coach', 'team', 'fit', 'sport', 'training', 'mdlf']);
 function planAiNames(list = []) {
   const out = new Set();
   for (const n of Array.isArray(list) ? list : []) {
@@ -220,7 +220,7 @@ function planAiAdopt(aiDraft, learned = null, { image = false } = {}) {
   const d = aiDraft && typeof aiDraft === 'object' ? aiDraft : null;
   if (!d || !Array.isArray(d.sessions)) return null;
   for (const s of d.sessions) {
-    s.label = String(s.label || '').slice(0, PAI_SESSION_MAX) || 'Séance';
+    s.label = String(s.label || '').slice(0, PAI_SESSION_MAX) || t('planimp.session');
     s.items = (Array.isArray(s.items) ? s.items : []).filter(it => it && typeof it.src === 'string');
     for (const it of s.items) {
       it.name = typeof it.name === 'string' && catalogueEntry(it.name) ? catalogueEntry(it.name).name : null;

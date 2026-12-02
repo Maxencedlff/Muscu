@@ -62,7 +62,7 @@ def donnees():
 # Langue) est en français exprès.
 FRENCH_LEFT_JS = r"""() => {
   // Lettres accentuées et « », petits mots français en minuscules (« Mon » d'une date anglaise n'en est pas un), mots témoins
-  const FRS = [/[àâçéèêëîïôûùüÿœæÀÂÇÉÈÊËÎÏÔÛÙÜŸŒÆ«»]/, /\b(?:de|des|du|le|la|les|et|ou|pour|avec|dans|sur|une|ton|ta|tes|mon|ma|mes|vos|votre|plus|moins|tout|toutes)\b/,
+  const FRS = [/[àâçéèêëîïôûùüÿœæÀÂÇÉÈÊËÎÏÔÛÙÜŸŒÆ«»]/, /\b(?:de|des|du|le|la|les|et|ou|pour|avec|dans|sur|une|ton|ta|tes|mon|ma|mes|vos|votre|moins|tout|toutes)\b/,
     /\b(?:séances?|séries?|repos|semaines?|jours?|aujourd|hier|démarrer|terminer|programmes?|exercices?|réglages|ajouter|modifier|supprimer|annuler|enregistrer|charges?|poids|fois|encore|depuis|reprendre|suivant|passer|bibliothèque|progrès|historique|accueil|compte|aucun|aucune|pousser|tirer|jambes|haut|bas|corps|entier|pectoraux|dos|bras)\b/i];
   const FR = { test: s => FRS.some(re => re.test(s)) };
   const vis = el => { const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false;

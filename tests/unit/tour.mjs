@@ -2,6 +2,7 @@
 // à l'élément découpé (dans l'écran, jamais sur le trou), défilement qui amène l'élément dans l'écran.
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 
 export default function ({ test, run, app, assert, ROOT }) {
   const J = v => JSON.stringify(v);
@@ -81,6 +82,25 @@ export default function ({ test, run, app, assert, ROOT }) {
       ...fs.readdirSync(path.join(ROOT, 'js/core/lang/fr')).map(f => `js/core/lang/fr/${f}`)]
       .filter(f => fs.existsSync(path.join(ROOT, f))).map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n').replace(/\\'/g, '\'');
     for (const s of tipSteps()) if (s.title && s.title !== 'Valider une série' && s.title !== 'Options') assert.ok(src.includes(s.title), `${s.tip} : « ${s.title} »`);
+  });
+
+  // Visite en anglais : contexte à part (l'app des tests est en français), dictionnaires des deux langues
+  test('visite en anglais : titres = libellés anglais de l\'écran, textes au même format', () => {
+    const c = vm.createContext({ localStorage: { getItem: () => 'en' }, myCoachWord: k => ({ Mon: 'My Coach', ton: 'your coach' })[k] });
+    const dir = l => fs.readdirSync(path.join(ROOT, 'js/core/lang', l)).map(f => `js/core/lang/${l}/${f}`);
+    for (const f of ['js/core/i18n.js', ...dir('fr'), ...dir('en'), 'js/data/tour.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), c);
+    vm.runInContext('this.__all = [tourSteps({}), tourSteps({ live: true }), tourSteps({ beat: true }), tourSteps({ coach: "student" }), tourSteps({ coach: "coach" })].flat(); this.__tips = TIP_IDS.flatMap(id => TIPS[id].steps().map(s => ({ ...s, tip: id })))', c);
+    const en = vm.runInContext('I18N.en', c);
+    // Libellés des écrans en anglais : dictionnaires anglais hors textes propres aux bulles (tip.*)
+    const labels = new Set(Object.entries(en).filter(([k, v]) => !k.startsWith('tip.') && typeof v === 'string').map(([, v]) => v));
+    const own = new Set(['tip.setTitle', 'tip.moreTitle'].map(k => en[k]));   // « Valider une série », « Options » : pas de libellé à l'écran
+    for (const s of [...c.__all, ...c.__tips]) {
+      assert.ok(!/[àâéèêîôûç«»]/i.test(s.text + (s.title || '')), `${s.id} : ${s.title} / ${s.text}`);
+      assert.ok(s.text.length <= 110 && s.text.endsWith('.') && !s.text.includes('!'), s.text);
+      if (!s.title || own.has(s.title)) continue;
+      assert.ok(labels.has(s.title), `${s.tip || 'accueil'} : « ${s.title} » absent des libellés anglais`);
+    }
+    assert.equal(vm.runInContext('tourCountLabel(1, 5)', c), 'Step 2 of 5');
   });
 
   test('mini-visites : à la première ouverture, vues une fois, revues avec Revoir la visite', () => {

@@ -4,17 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Page servie par sw.js quand le réseau ne répond pas (docs/COACH_WEB.md, « Installer sur cet appareil ») :
-       fixe, sans script ni donnée d'élève. -->
+       fixe, sans script ni donnée d'élève. En français puis en anglais (docs/ANGLAIS.md : sans script, la page ne
+       peut pas lire la langue choisie ; un seul h1, lu par tests/test_coach_web_installer.py). -->
   <meta name="robots" content="noindex">
   <meta name="color-scheme" content="light dark">
-  <title>Hors ligne · MDLF Coach</title>
+  <title>Hors ligne · Offline · MDLF Coach</title>
   <link rel="stylesheet" href="css/offline.css">
 </head>
 <body>
   <main>
     <h1>Pas de connexion</h1>
     <p>MDLF Coach a besoin d'internet pour lire les données de tes élèves. Rien n'est gardé sur cet appareil.</p>
-    <p><a href="./">Réessayer</a></p>
+    <section lang="en">
+      <h2>No connection</h2>
+      <p>MDLF Coach needs the internet to load your clients' data. Nothing is stored on this device.</p>
+    </section>
+    <p><a href="./">Réessayer</a> · <a href="./" lang="en">Try again</a></p>
   </main>
 </body>
 </html>

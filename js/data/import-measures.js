@@ -34,8 +34,8 @@ const HEVY_MEASURE_COLS = [
 ];
 // Colonnes connues que l'app ne suit pas : nommées dans l'aperçu quand le fichier en contient
 const HEVY_MEASURE_IGNORED = [
-  ['fat_percent', 'masse grasse'], ['lean_mass', 'masse maigre'],
-  ['left_forearm', 'avant-bras'], ['right_forearm', 'avant-bras'], ['abdomen', 'abdomen'],
+  ['fat_percent', t('meas.fat')], ['lean_mass', t('meas.lean')],
+  ['left_forearm', t('meas.forearm')], ['right_forearm', t('meas.forearm')], ['abdomen', t('meas.abdomen')],
 ];
 
 // Colonne d'une mesure : { i, toCm } (unité lue dans le nom), null si absente

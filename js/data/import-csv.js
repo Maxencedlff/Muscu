@@ -244,7 +244,7 @@ function readHevyRows(header, rows) {
     if (!s) {
       const end = parseHevyDate(cell(row, c.end));
       const duration = end !== null && end > date && end - date <= IMPORT_MAX_DURATION ? end - date : null;
-      s = { key, title: cleanName(cell(row, c.title)) || 'Séance', date, duration, notes: cleanText(cell(row, c.desc)), exNotes: new Map(), exercises: [], byRaw: new Map() };
+      s = { key, title: cleanName(cell(row, c.title)) || t('csv.defaultSession'), date, duration, notes: cleanText(cell(row, c.desc)), exNotes: new Map(), exercises: [], byRaw: new Map() };
       sessions.set(key, s);
     }
     const ss = cell(row, c.ss);
@@ -289,7 +289,7 @@ function readStrongRows(header, rows) {
     const key = c.num >= 0 && cell(row, c.num) ? `#${cell(row, c.num)}` : `${cell(row, c.date)}|${cell(row, c.title)}`;
     let s = sessions.get(key);
     if (!s) {
-      s = { key, title: cleanName(cell(row, c.title)) || 'Séance', date, duration: parseStrongDuration(cell(row, c.dur)),
+      s = { key, title: cleanName(cell(row, c.title)) || t('csv.defaultSession'), date, duration: parseStrongDuration(cell(row, c.dur)),
         notes: cleanText(cell(row, c.wNotes)), exNotes: new Map(), exercises: [], byRaw: new Map() };
       sessions.set(key, s);
     }

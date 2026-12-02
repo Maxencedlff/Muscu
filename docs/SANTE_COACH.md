@@ -117,7 +117,7 @@ Règle 5.1.3 (i) : partage à un tiers seulement avec permission et pour la gest
 publicité ; (ii) : jamais dans iCloud. Les deux sont tenues (accord explicite, `data` jamais touché). Lu sur
 developer.apple.com le 25/11/2026 (app-privacy-details et review guidelines).
 
-`privacy.html` (FR et EN) : section Coach (`#partage-sante`, `#share-health`), Apple Santé, résumé et « ce qui ne
+`privacy.html` (FR et EN) : section Coach (`#partage-sante`, `#partage-sante-en`), Apple Santé, résumé et « ce qui ne
 part jamais » mis à jour, date du 25/11/2026.
 
 ## Tests

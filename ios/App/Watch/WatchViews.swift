@@ -92,7 +92,7 @@ private struct SetView: View {
                 Text(exercise)
                     .font(.headline)
                     .lineLimit(3)
-                Text("Série \(state.setNo ?? 1) sur \(state.setCount ?? 1)")
+                Text(L("Série \(state.setNo ?? 1) sur \(state.setCount ?? 1)", "Set \(state.setNo ?? 1) of \(state.setCount ?? 1)"))
                     .font(.footnote)
                     .foregroundStyle(WatchTint.color(state.tint))
                 if let load = state.load, !load.isEmpty {
@@ -105,7 +105,7 @@ private struct SetView: View {
                     Button(action: model.validate) {
                         HStack(spacing: 6) {
                             Image(systemName: "checkmark").accessibilityHidden(true)
-                            Text(model.pending ? "Envoi…" : "Valider").lineLimit(1).minimumScaleFactor(0.7)
+                            Text(model.pending ? L("Envoi…", "Sending…") : L("Valider", "Log set")).lineLimit(1).minimumScaleFactor(0.7)
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -113,13 +113,13 @@ private struct SetView: View {
                     .buttonStyle(.borderedProminent)
                     .tint(WatchTint.fill)
                     .disabled(model.pending || !model.reachable)
-                    .accessibilityHint("Valide la série avec la charge et les répétitions prévues")
+                    .accessibilityHint(L("Valide la série avec la charge et les répétitions prévues", "Logs the set with the planned weight and reps"))
                 } else if let blocked = state.blocked, !blocked.isEmpty {
                     Text(blocked).font(.footnote).foregroundStyle(.secondary)
                 }
             } else {
-                Text("Toutes les séries sont faites").font(.headline)
-                Text("Termine la séance sur l'iPhone").font(.footnote).foregroundStyle(.secondary)
+                Text(L("Toutes les séries sont faites", "All sets done")).font(.headline)
+                Text(L("Termine la séance sur l'iPhone", "Finish the workout on your iPhone")).font(.footnote).foregroundStyle(.secondary)
             }
             SetsProgress(done: state.done ?? 0, total: state.total ?? 0)
             ConnectionNote()
@@ -163,10 +163,10 @@ private struct RestView: View {
         if !model.reachable || model.failed {
             ConnectionNote()
         } else if let exercise = state.exercise, !exercise.isEmpty {
-            Text("Ensuite : \(exercise)")
+            Text(L("Ensuite : \(exercise)", "Next: \(exercise)"))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-                .accessibilityLabel("Ensuite : \(exercise), série \(state.setNo ?? 1)")
+                .accessibilityLabel(L("Ensuite : \(exercise), série \(state.setNo ?? 1)", "Next: \(exercise), set \(state.setNo ?? 1)"))
         }
     }
 
@@ -174,14 +174,14 @@ private struct RestView: View {
         HStack(spacing: m.spacing) {
             Button { model.adjustRest(-15) } label: { label("−15") }
                 .frame(width: m.side)
-                .accessibilityLabel("Moins 15 secondes")
-            Button(action: model.skipRest) { label("Passer") }
+                .accessibilityLabel(L("Moins 15 secondes", "Minus 15 seconds"))
+            Button(action: model.skipRest) { label(L("Passer", "Skip")) }
                 .buttonStyle(.borderedProminent)
                 .tint(WatchTint.fill)
-                .accessibilityHint("Arrête le repos")
+                .accessibilityHint(L("Arrête le repos", "Ends the rest"))
             Button { model.adjustRest(15) } label: { label("+15") }
                 .frame(width: m.side)
-                .accessibilityLabel("Plus 15 secondes")
+                .accessibilityLabel(L("Plus 15 secondes", "Plus 15 seconds"))
         }
         .frame(height: m.button)
         .font(.body.monospacedDigit())
@@ -252,7 +252,7 @@ private struct RestRing: View {
         .padding(line / 2)
         .frame(width: diameter, height: diameter)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Repos restant")
+        .accessibilityLabel(L("Repos restant", "Rest remaining"))
         .accessibilityValue(Text(timerInterval: rest.interval, countsDown: true))
     }
 

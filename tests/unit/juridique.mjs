@@ -6,6 +6,40 @@ import path from 'node:path';
 
 const PAGES = ['privacy.html', 'mentions-legales.html', 'cgu.html', 'cgv.html', 'suppression-compte.html'];
 
+// Parité des deux langues d'une page juridique : le français (avant <hr>) fait foi, l'anglais (après) le traduit
+// section par section. Comparés : nombre de sections, ancres (X → X-en), structure (p, li, h2, h3, listes, tableaux),
+// chiffres (durées, prix, SIRET, articles, dates ; « 1 032,5 » et « 1,032.5 » valent 1032.5), e-mails, liens
+// externes et liens internes (#X → #X-en, page.html → page.html#en). Rend la liste des écarts, vide si fidèle.
+const plainText = s => s.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;| | /g, ' ').replace(/&amp;/g, '&');
+export function legalNumbers(html) {
+  const t = plainText(html).replace(/(\d)\s+(?=\d)/g, '$1').replace(/(\d),(?=\d{3}(?!\d))/g, '$1').replace(/(\d),(?=\d)/g, '$1.');
+  return (t.match(/\d+(?:\.\d+)*/g) || []).sort();
+}
+const legalSections = part => part.split(/<section\b/).slice(1).map(s => s.slice(0, s.indexOf('</section>')));
+export function legalParity(html) {
+  const cut = html.indexOf('<hr>');
+  const fr = legalSections(html.slice(0, cut)), en = legalSections(html.slice(cut)), out = [];
+  if (fr.length !== en.length) out.push(`sections : ${fr.length} en français, ${en.length} en anglais`);
+  const ids = s => [...s.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+  const tags = s => (s.match(/<(p|li|h2|h3|tr|ul|ol|table)\b/g) || []).join('');
+  const mails = s => [...s.matchAll(/[\w.+-]+@[\w-]+\.[\w.]+/g)].map(m => m[0]).sort();
+  const ext = s => [...s.matchAll(/href="(https?:[^"]+)"/g)].map(m => m[1]).sort();
+  const int = s => [...s.matchAll(/href="([a-z-]+\.html)?(#[\w-]+)?"/g)].map(m => [m[1] || '', m[2] || '']);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  fr.forEach((f, i) => {
+    const e = en[i]; if (e == null) return;
+    const h = (f.match(/<h2[^>]*>([^<]*)/) || [])[1] || `section ${i + 1}`;
+    if (!same(ids(f).map(x => `${x}-en`), ids(e))) out.push(`${h} : ancres ${ids(f)} / ${ids(e)}`);
+    if (tags(f) !== tags(e)) out.push(`${h} : structure ${tags(f)} / ${tags(e)}`);
+    if (!same(legalNumbers(f), legalNumbers(e))) out.push(`${h} : chiffres [${legalNumbers(f)}] / [${legalNumbers(e)}]`);
+    if (!same(mails(f), mails(e))) out.push(`${h} : e-mails ${mails(f)} / ${mails(e)}`);
+    if (!same(ext(f), ext(e))) out.push(`${h} : liens externes ${ext(f)} / ${ext(e)}`);
+    const want = int(f).map(([p, a]) => p + (a ? `${a}-en` : (p ? '#en' : ''))), got = int(e).map(([p, a]) => p + a);
+    if (!same(want, got)) out.push(`${h} : liens internes attendus ${want} / ${got}`);
+  });
+  return out;
+}
+
 export default function ({ test, run, assert, sameJSON, ROOT }) {
   const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
@@ -33,14 +67,14 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     assert.ok(/Elles restent seulement dans les sauvegardes chiffrées faites avant[^<]*au plus tard 90 jours/.test(fr), 'FR : ce qui reste après suppression');
     assert.ok(/remains only in the encrypted backups made before[^<]*at most 90 days/.test(en), 'EN : what remains after deletion');
     assert.ok(!/quelques jours la ligne d'une photo|for a few days \(its day/.test(page), 'plus de « quelques jours » pour les sauvegardes');
-    assert.ok(page.includes('id="sauvegardes"') && page.includes('id="backups"'), 'ancres FR et EN');
+    assert.ok(page.includes('id="sauvegardes"') && page.includes('id="sauvegardes-en"'), 'ancres FR et EN');
     // Date de mise à jour, FR et EN, identiques
     assert.ok(fr.includes('mise à jour le 1er décembre 2026') && en.includes('updated December 1, 2026'), 'date du 01/12/2026 (relecture RGPD : durées, bases légales, journaux techniques)');
     // Import d'un programme : les corrections retenues sont copiées sur le compte, et dites (audit M3)
     assert.ok(fr.includes('les corrections retenues à l\'import d\'un programme (mots lus et nom de l\'exercice') && en.includes('the corrections kept when importing a program (the words read and the exercise name'), 'corrections retenues, FR et EN');
     // Site du coach : session gardée dans le navigateur, « Rester connecté » cochée par défaut (26/11/2026), 90 jours,
     // à décocher sur un ordinateur partagé (FR et EN)
-    assert.ok(fr.includes('id="session-site-coach"') && en.includes('id="coach-site-session"'), 'session du site du coach, FR et EN');
+    assert.ok(fr.includes('id="session-site-coach"') && en.includes('id="session-site-coach-en"'), 'session du site du coach, FR et EN');
     const plain = t => t.replace(/&nbsp;/g, ' ').replace(/<[^>]+>/g, '');
     assert.ok(/Rester connecté sur cet ordinateur » est cochée par défaut[^.]*localStorage[^.]*90 jours[^]*?Sur un ordinateur partagé, décoche-la/.test(plain(fr)), 'FR : rester connecté');
     assert.ok(/Stay signed in on this computer\) box is ticked by default[^.]*localStorage[^.]*90 days[^]*?On a shared computer, untick it/.test(plain(en)), 'EN : stay signed in');
@@ -75,7 +109,7 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     assert.ok(!/seul l'éditeur détient|only the publisher holds|ne peut pas la lire|cannot read it/.test(page), 'plus de « clé que seul l\'éditeur détient »');
     assert.ok(fr.includes('confiée à GitHub comme secret de ce service') && en.includes('entrusted it to GitHub as a secret of that service'), 'phrase secrète chez GitHub : dit');
     assert.ok(fr.includes('<strong>Jamais d\'extraction en clair</strong>') && en.includes('<strong>Never an export in clear</strong>'), 'règle : jamais d\'export en clair');
-    assert.ok(fr.includes('id="journaux"') && en.includes('id="logs-en"') && fr.includes('id="bases-legales"') && en.includes('id="legal-bases-en"'), 'journaux techniques et bases légales, FR et EN');
+    assert.ok(fr.includes('id="journaux"') && en.includes('id="journaux-en"') && fr.includes('id="bases-legales"') && en.includes('id="bases-legales-en"'), 'journaux techniques et bases légales, FR et EN');
     assert.ok(/limitation, portabilité/.test(fr) && /restriction, portability/.test(en) && /article 85/.test(fr) && /article 85/.test(en), 'droits : limitation, portabilité, directives après le décès');
     assert.equal((fr.match(/consentement explicite \(RGPD, article 9\.2\.a\), enregistré sur le serveur avec sa date/g) || []).length >= 3, true, 'poids, mensurations, diète : base légale 9.2.a');
     assert.ok(/Supabase Pte\. Ltd\. est une société de Singapour/.test(fr) && /Supabase Pte\. Ltd\. is a Singapore company/.test(en), 'transfert de Supabase dit');
@@ -250,8 +284,10 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     assert.ok(urls.length >= 6 && urls.every(u => u.startsWith('https://mdlf.app/')), 'adresses lues dans legal-links.js');
     const pages = pagesToCheck(urls);
     assert.equal(pages.length, 4, 'chaque page téléchargée une seule fois');
-    sameJSON(pages.find(p => p.url.endsWith('/cgv.html')).anchors, ['remboursement']);
-    sameJSON(pages.find(p => p.url.endsWith('/privacy.html')).anchors, ['newsletter', 'nutrition', 'partage-coach']);
+    // Ancres françaises puis anglaises (app en anglais : LEGAL_URLS_EN)
+    sameJSON(pages.find(p => p.url.endsWith('/cgv.html')).anchors, ['remboursement', 'en', 'remboursement-en']);
+    sameJSON(pages.find(p => p.url.endsWith('/privacy.html')).anchors,
+      ['newsletter', 'nutrition', 'partage-coach', 'en', 'newsletter-en', 'nutrition-en', 'partage-coach-en']);
     // Chaque page servie en ligne = la page du dépôt ; aucun réseau
     const local = Object.fromEntries(PAGES.map(f => [`https://mdlf.app/${f}`, read(f)]));   // l'app n'ouvre pas suppression-compte.html : 4 pages vérifiées
     const fakeFetch = (overrides = {}) => async url => {
@@ -265,7 +301,8 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     assert.equal((await checkLegalOnline(urls, opts(fakeFetch({ 'https://mdlf.app/cgv.html': new Error('réseau') })))).length, 1, 'injoignable : refus');
     sameJSON(await checkLegalOnline(urls, opts(fakeFetch({ 'https://mdlf.app/privacy.html': { ok: true, status: 200, text: async () => '<h2 id="mentions">x</h2>' } }))),
       ['https://mdlf.app/privacy.html#newsletter : ancre absente de la page en ligne', 'https://mdlf.app/privacy.html#nutrition : ancre absente de la page en ligne',
-        'https://mdlf.app/privacy.html#partage-coach : ancre absente de la page en ligne'],
+        'https://mdlf.app/privacy.html#partage-coach : ancre absente de la page en ligne',
+        ...['en', 'newsletter-en', 'nutrition-en', 'partage-coach-en'].map(a => `https://mdlf.app/privacy.html#${a} : ancre absente de la page en ligne`)],
       'ancienne politique sans #newsletter ni #nutrition : refus');
     let calls = 0;
     const flaky = async url => (++calls === 1 ? { ok: false, status: 503, text: async () => '' } : fakeFetch()(url));
@@ -314,10 +351,10 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     // Ce qui reste et combien de temps : mêmes 90 jours que la sauvegarde de la base et que la confidentialité
     const days = Number(read('.github/workflows/sauvegarde-base.yml').match(/retention-days:\s*(\d+)/)[1]);
     assert.ok(fr.includes(`<strong>${days} jours</strong>`) && en.includes(`<strong>${days} days</strong>`), 'conservation des sauvegardes');
-    assert.ok(fr.includes('privacy.html#sauvegardes') && en.includes('privacy.html#backups'), 'renvoi à la confidentialité');
+    assert.ok(fr.includes('privacy.html#sauvegardes') && en.includes('privacy.html#sauvegardes-en'), 'renvoi à la confidentialité');
     // Abonnement : résilier d'abord, dans la boutique
     assert.ok(/n'arrête pas un abonnement/.test(fr) && /does not stop a subscription/.test(en), 'abonnement à résilier à part');
-    assert.ok(fr.includes('id="sans-l-app"') && en.includes('id="without-the-app"'), 'ancres dédiées');
+    assert.ok(fr.includes('id="sans-l-app"') && en.includes('id="sans-l-app-en"'), 'ancres dédiées');
     // Liée depuis la confidentialité (FR et EN) et publiée sur mdlf.app avec les autres pages
     const privacy = read('privacy.html'), pcut = privacy.indexOf('<hr>');
     assert.ok(privacy.slice(0, pcut).includes('href="suppression-compte.html"') && privacy.slice(pcut).includes('href="suppression-compte.html#en"'), 'lien depuis privacy.html');
@@ -335,5 +372,43 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     assert.ok([...filled].length <= 4000, `note de ${[...filled].length} caractères une fois remplie (4000 au plus dans ASC)`);
     for (const k of ['Subscriptions (3.1.2)', 'Account (5.1.1(v))', 'Demo account', 'Coach plans', 'Codes:', 'Photos de bilan', 'Check-in video and voice', 'Program import', 'AI help (5.1.2(i))', 'several photos', 'Shopping list', 'Nouveau programme pour', 'Video calls', '"audio" background mode', 'Contact:'])
       assert.ok(note.includes(k), `paragraphe « ${k} » présent`);
+  });
+
+  // Vague 4 de l'anglais (docs/ANGLAIS.md) : chaque page a sa traduction anglaise complète dans la même page
+  test('pages juridiques : version anglaise complète, mêmes sections, ancres, chiffres, e-mails et liens que le français', () => {
+    for (const f of PAGES) {
+      const html = read(f), cut = html.indexOf('<hr>'), en = html.slice(cut);
+      assert.ok(cut > 0 && /<h1 id="en" lang="en">[^<]+<\/h1>\s*<div lang="en">/.test(en) && en.trimEnd().endsWith('</div>\n</main>\n</body>\n</html>'),
+        `${f} : partie anglaise (#en, div lang="en") après le français`);
+      assert.ok(en.includes('The French version above is the authoritative version and prevails in case of discrepancy.'), `${f} : le français fait foi`);
+      assert.ok(html.slice(0, cut).includes('href="#en" lang="en">English</a>'), `${f} : lien « English » dans l'en-tête français`);
+      sameJSON(legalParity(html), [], `${f} : écarts entre le français et l'anglais`);
+      assert.ok(legalSections(en).length >= 4, `${f} : sections anglaises`);
+    }
+    // Garde elle-même testée : un chiffre, une section, une ancre ou un lien qui diverge est vu
+    const page = (frBody, enBody) => `<section><h2 id="a">A</h2>${frBody}</section><hr><h1 id="en" lang="en">E</h1><div lang="en"><section><h2 id="a-en">A</h2>${enBody}</section></div>`;
+    sameJSON(legalParity(page('<p>4,99 € · 1 032,5 kg · SIRET 104 499 660 00025 · 2 décembre 2026</p>', '<p>€4.99 · 1,032.5 kg · SIRET 104 499 660 00025 · December 2, 2026</p>')), [], 'formats FR et EN équivalents');
+    assert.equal(legalParity(page('<p>90 jours</p>', '<p>30 days</p>')).length, 1, 'durée changée');
+    assert.equal(legalParity(page('<p>x</p>', '<p>x</p><p>y</p>')).length, 1, 'paragraphe en trop');
+    assert.equal(legalParity(page('<p><a href="cgv.html#prix">x</a></p>', '<p><a href="cgv.html">x</a></p>')).length, 1, 'lien interne sans son ancre anglaise');
+    assert.equal(legalParity(page('<p>a@mdlf.app</p>', '<p>b@mdlf.app</p>')).length, 1, 'e-mail changé');
+    assert.equal(legalParity(page('<p>x</p></section><section><p>y</p>', '<p>x</p>')).length, 1, 'section manquante');
+  });
+
+  test('pages juridiques : app en anglais, chaque adresse ouvre la traduction anglaise (#en, #X-en)', () => {
+    const fr = JSON.parse(run('JSON.stringify(LEGAL_URLS_FR)')), en = JSON.parse(run('JSON.stringify(LEGAL_URLS_EN)'));
+    sameJSON(Object.keys(en), Object.keys(fr), 'mêmes clés');
+    assert.equal(en.privacy, 'https://mdlf.app/privacy.html#en');
+    assert.equal(en.refund, 'https://mdlf.app/cgv.html#remboursement-en');
+    for (const [k, u] of Object.entries(en)) {
+      const [, page, anchor] = u.match(/^https:\/\/mdlf\.app\/([a-z-]+\.html)#([\w-]+)$/);
+      assert.ok(anchor === 'en' || anchor.endsWith('-en'), `${k} : ancre anglaise`);
+      assert.ok(read(page).slice(read(page).indexOf('<hr>')).includes(`id="${anchor}"`), `${k} : #${anchor} absente de la partie anglaise de ${page}`);
+    }
+    // LEGAL_URLS suit la langue de l'app (français dans le contexte des tests)
+    sameJSON(JSON.parse(run('JSON.stringify(LEGAL_URLS)')), fr, 'français par défaut');
+    const src = read('js/data/legal-links.js');
+    assert.ok(/const LEGAL_URLS = typeof LANG !== 'undefined' && LANG === 'en' \? LEGAL_URLS_EN : LEGAL_URLS_FR;/.test(src), 'choix par LANG');
+    assert.ok(read('index.html').indexOf('js/core/i18n.js') < read('index.html').indexOf('js/data/legal-links.js'), 'i18n.js chargé avant legal-links.js');
   });
 }

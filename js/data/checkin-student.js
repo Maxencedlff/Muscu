@@ -17,8 +17,9 @@
 //  - Cycle menstruel : jamais proposé si la tranche d'âge d'Apple est connue et autre que « 18 ans ou plus »
 //    (currentAgeBand, js/data/age-range.js) ; ailleurs, accord explicite (student_checkin_cycle) et retrait.
 //  - Accord daté (20261127030000_bilans_accord_majeur.sql) : avant le premier envoi, « Tu acceptes d'envoyer à ton coach
-//    tes réponses de bilan (données de santé) » (student_checkin_consent, version CK_HEALTH_VERSION du texte) ; sans
-//    lui, aucun envoi ; retrait possible dans Mon coach. Serveur d'avant (health absent) : rien n'est demandé.
+//    tes réponses de bilan (données de santé) » (student_checkin_consent, version du texte montré : 1 en français,
+//    2 en anglais, checkinHealthVersion) ; sans lui, aucun envoi ; retrait possible dans Mon coach. Serveur d'avant
+//    (health absent) : rien n'est demandé.
 //  - Libido et cycle réservés aux 18 ans et plus : le serveur ne les rend qu'après la déclaration (student_photo_adult,
 //    celle des photos de bilan ; adult_asked : un bilan ouvert en contient) ; jamais proposés si la tranche d'âge
 //    d'Apple dit moins de 18 ans.
@@ -35,7 +36,12 @@ const CK_RETRY_MS   = 10 * 60_000;             // serveur sans les bilans : nouv
 const CK_DRAFT_MAX  = 10;                      // brouillons gardés (les plus récents)
 const CK_PERIOD_MIN = 7, CK_PERIOD_MAX = 31;   // jours couverts par un bilan (auto : of ≤ 31)
 const CK_ERRORS = ['invalid_answer', 'already_answered', 'closed', 'no_consent', 'no_health_consent', 'invalid_version', 'not_adult', 'not_found', 'rate_limited', 'too_long'];
-const CK_HEALTH_VERSION = 1;                   // version du texte de l'accord (private.checkin_health_version du serveur)
+// Version du texte de l'accord santé montré (le serveur ne garde que ce numéro, comme la lettre d'information) :
+// chaque langue a la sienne, un accord donné en anglais est enregistré comme accord au texte anglais. Côté serveur :
+// private.checkin_health_versions() = { français, anglais } (20261203070000_accord_sante_anglais.sql, à appliquer
+// AVANT l'OTA qui envoie 2). Changer un des deux textes = numéro suivant (3, puis 4…), des deux côtés.
+const CK_HEALTH_VERSION_FR = 1;                // « checkin.healthText » de js/core/lang/fr/bilans.js
+const CK_HEALTH_VERSION_EN = 2;                // « checkin.healthText » de js/core/lang/en/bilans.js (traduction du 1)
 const CK_ADULT_KINDS = ['libido', 'cycle'];    // suivis réservés aux 18 ans et plus (private.checkin_adult_kinds)
 
 // available : null tant que rien n'est lu, false si le serveur n'a pas les bilans. cycle : accord donné ;
@@ -73,6 +79,8 @@ function checkinItemsShown(req, consent = ck.cycle) {
   const adultOk = !checkinCycleBlocked() && ck.adult !== false;
   return (req?.items || []).filter(it => (!CK_ADULT_KINDS.includes(it.kind) || adultOk) && (it.kind !== 'cycle' || consent));
 }
+// Version du texte de l'accord montré dans cette langue (LANG de js/core/i18n.js)
+function checkinHealthVersion(lang = LANG) { return lang === 'en' ? CK_HEALTH_VERSION_EN : CK_HEALTH_VERSION_FR; }
 // Accord daté à demander avant l'envoi (serveur qui le connaît, accord pas donné à la version en vigueur)
 function checkinHealthNeeded() { return !!ck.health && !ck.health.consented; }
 // Proposer « J'ai 18 ans ou plus » : un bilan ouvert a des suivis réservés, rien n'est déclaré, l'âge ne l'interdit pas
@@ -422,12 +430,16 @@ async function checkinCycleSet(accept, adult = false) {
 
 // ── Accord daté pour les bilans, déclaration des 18 ans ─────
 
-// accept : « Tu acceptes d'envoyer à <coach> tes réponses de bilan » (texte de ckHealthOffer, version CK_HEALTH_VERSION) ;
-// false : retrait (plus aucun envoi ; les bilans déjà envoyés restent chez le coach). → { ok } ou { ok: false, kind }
-async function checkinHealthSet(accept) {
-  const r = await ckRpc('student_checkin_consent', { accept: !!accept, version: CK_HEALTH_VERSION });
+// accept : « Tu acceptes d'envoyer à <coach> tes réponses de bilan » (texte de ckHealthOffer, dans la langue de l'app :
+// version checkinHealthVersion(lang)) ; false : retrait (plus aucun envoi ; les bilans déjà envoyés restent chez le
+// coach). → { ok } ou { ok: false, kind }. Serveur sans 20261203070000 : la version 2 (anglais) est refusée
+// (invalid_version) et l'erreur est montrée telle quelle, JAMAIS de nouvel essai en version 1 : ce serait enregistrer
+// un accord au texte français que l'élève n'a pas lu.
+async function checkinHealthSet(accept, lang = LANG) {
+  const version = checkinHealthVersion(lang);
+  const r = await ckRpc('student_checkin_consent', { accept: !!accept, version });
   if (!r.ok) return r;
-  ck.health = cleanCheckinHealth(r.data) || { consented: !!accept, version: CK_HEALTH_VERSION, at: accept ? Date.now() : null };
+  ck.health = cleanCheckinHealth(r.data) || { consented: !!accept, version, at: accept ? Date.now() : null };
   notifyCheckins();
   return { ok: true, consented: ck.health.consented };
 }

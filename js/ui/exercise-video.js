@@ -11,14 +11,14 @@
 function exerciseVideoHtml(name) {
   const v = exerciseVideo(name);
   if (!v) return exerciseAnimHtml(name);
-  const what = `la vidéo de ${name}, par @${v.coach}`;
+  const what = t('lib2.videoOf', { name: exName(name), coach: v.coach });
   return `<figure class="exvideo" style="--ar:${(v.width / v.height).toFixed(4)}" data-coach="${esc(v.coach)}" data-what="${esc(what)}">
       <div class="exvideo__frame">
         <video class="exvideo__media" playsinline muted loop preload="none" disablepictureinpicture disableremoteplayback
                poster="${esc(v.poster)}" data-src="${esc(v.src)}" aria-hidden="true"></video>
         ${exvideoPosterHtml(v.poster)}${exvideoButtonHtml(what)}
       </div>
-      <figcaption class="exvideo__credit">Vidéo : @${esc(v.coach)}</figcaption>
+      <figcaption class="exvideo__credit">${esc(t('lib2.videoCredit', { coach: v.coach }))}</figcaption>
     </figure>`;
 }
 
@@ -26,7 +26,7 @@ function exerciseVideoHtml(name) {
 // bouton devenait transparent, personne ne voyait qu'on pouvait arrêter l'animation). Toute l'image reste touchable.
 // VoiceOver ne lit que ce bouton, nommé avec l'exercice (la vidéo lui est cachée).
 function exvideoButtonHtml(what) {
-  return `<button class="exvideo__play" data-action="exvideo-toggle" aria-label="${esc(`Lire ${what}`)}">
+  return `<button class="exvideo__play" data-action="exvideo-toggle" aria-label="${esc(t('lib2.play', { what }))}">
           <span class="exvideo__btn" aria-hidden="true">${icon('play', 26)}${icon('pause', 16)}</span>
         </button>`;
 }
@@ -42,7 +42,7 @@ function exvideoPosterHtml(src) {
 function exerciseAnimHtml(name) {
   const a = exerciseAnim(name);
   if (!a) return '';
-  const what = `l'animation 3D de ${name}`;
+  const what = t('lib2.animOf', { name: exName(name) });
   return `<figure class="exvideo exvideo--3d" style="--ar:${(a.width / a.height).toFixed(4)}" data-local="1" data-what="${esc(what)}">
       <div class="exvideo__frame">
         <video class="exvideo__media" playsinline muted loop preload="none" disablepictureinpicture disableremoteplayback
@@ -74,9 +74,9 @@ function exvideoPlay(fig) {
 function exvideoState(fig) {
   const video = fig.querySelector('video'), btn = fig.querySelector('.exvideo__play');
   const playing = !video.paused && !video.ended;
-  const what = fig.dataset.what || (fig.dataset.local ? 'l\'animation' : 'la vidéo');
+  const what = fig.dataset.what || t(fig.dataset.local ? 'lib2.theAnim' : 'lib2.theVideo');
   fig.classList.toggle('exvideo--playing', playing);
-  btn.setAttribute('aria-label', playing ? `Mettre en pause ${what}` : `Lire ${what}`);
+  btn.setAttribute('aria-label', t(playing ? 'lib2.pause' : 'lib2.play', { what }));
 }
 
 // Montage : état du bouton, lecture automatique quand la vidéo est à moitié visible, pause quand elle sort
@@ -93,8 +93,8 @@ function mountExerciseVideo() {
   video.addEventListener('error', () => {
     fig.classList.add('exvideo--error');
     fig.querySelector('.exvideo__credit').hidden = false;
-    fig.querySelector('.exvideo__credit').textContent = fig.dataset.local ? 'Animation indisponible pour le moment'
-      : `Vidéo indisponible ${navigator.onLine === false ? 'sans réseau' : 'pour le moment'} · @${fig.dataset.coach}`;
+    fig.querySelector('.exvideo__credit').textContent = fig.dataset.local ? t('lib2.animUnavailable')
+      : t(navigator.onLine === false ? 'lib2.videoOffline' : 'lib2.videoUnavailable', { coach: fig.dataset.coach });
   });
   // Animation 3D : fichier de l'app (aucune donnée cellulaire), seul « réduire les animations » l'arrête
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -273,6 +273,11 @@ sont effacées avec les données de l'appareil (`accountForgetDevice`).
   `private.checkin_health_version()`, 1) dans `checkin_health_consents`, pour le coach actuel (effacé avec le lien).
   `student_checkin_answer` refuse sans lui (`no_health_consent`). Mon coach : « Accord pour mes bilans », donné le…,
   retrait (plus d'envoi ; les bilans déjà envoyés restent chez le coach). Changer le texte = version + 1, des deux côtés.
+- **Texte anglais = version à part** (`20261203070000_accord_sante_anglais.sql`, PAS appliquée) : l'app envoie 1 en
+  français, 2 en anglais (`CK_HEALTH_VERSION_FR` / `_EN`, `checkinHealthVersion`) ; le serveur accepte exactement les
+  versions en vigueur `private.checkin_health_versions()` = {1, 2} (« consenti » = version dans la liste, pas de seuil :
+  deux langues dans une seule suite). Prochain texte changé : 3 (puis 4 pour sa traduction), en remplaçant son numéro
+  dans la liste. Migration AVANT l'OTA anglaise : sinon `invalid_version`, sans repli sur 1 (docs/ANGLAIS.md).
 - **Libido et cycle** (`CK_ADULT_KINDS`, `private.checkin_adult_kinds()`) : rendus seulement après « J'ai 18 ans ou
   plus » (`coach_photo_adults`, la déclaration des photos de bilan, ou un accord du cycle, qui l'enregistre aussi).
   Sinon `student_checkins` les retire et dit `adult_asked` ; l'app propose « J'ai 18 ans ou plus » dans le bilan

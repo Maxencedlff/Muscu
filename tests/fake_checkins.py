@@ -25,11 +25,13 @@ FAKE_CHECKINS = r"""
   const uuid = () => crypto.randomUUID();
   const err = message => ({ data: null, error: { code: 'P0001', message, details: null, hint: null } });
   const ck = sb.ck = { templates: [], groups: [], members: [], schedules: [], requests: [], answers: {}, reviews: {}, cycle: {}, health: {}, sends: [], push: [] };
-  const HEALTH_VERSION = 1, ADULT_KINDS = ['libido', 'cycle'];
+  // Versions en vigueur du texte de l'accord santé : 1 français, 2 anglais (private.checkin_health_versions,
+  // 20261203070000_accord_sante_anglais.sql) ; HEALTH_VERSION : le français, rendu dans « current »
+  const HEALTH_VERSIONS = [1, 2], HEALTH_VERSION = 1, ADULT_KINDS = ['libido', 'cycle'];
   const isAdult = me => !!sb.co.adults?.[me] || !!ck.cycle[me];
   const shown = (it, me) => (!ADULT_KINDS.includes(it.kind) || isAdult(me)) && (it.kind !== 'cycle' || !!ck.cycle[me]);
-  const healthOk = (me, coach) => ck.health[me]?.coach === coach && ck.health[me].version >= HEALTH_VERSION;
-  const healthJson = me => { const h = ck.health[me]; return { consented: !!h && h.version >= HEALTH_VERSION, version: h?.version ?? null, current: HEALTH_VERSION, at: h ? iso(h.at) : null }; };
+  const healthOk = (me, coach) => ck.health[me]?.coach === coach && HEALTH_VERSIONS.includes(ck.health[me].version);
+  const healthJson = me => { const h = ck.health[me]; return { consented: !!h && HEALTH_VERSIONS.includes(h.version), version: h?.version ?? null, current: HEALTH_VERSION, at: h ? iso(h.at) : null }; };
   sb.ckHealth = student => { ck.health[student] = { coach: sb.linkOf(student)?.coach, version: HEALTH_VERSION, at: now() }; };
   const isCoach = id => !!sb.co.coachAt[id];
   const myStudent = (me, s) => { const l = sb.linkOf(s); return !!(l && l.coach === me) && !sb.blockedBetween(me, s); };
@@ -243,11 +245,11 @@ FAKE_CHECKINS = r"""
       }
       return { consented: false };
     },
-    // Accord daté pour les bilans (version du texte en vigueur exigée) ; retrait : plus d'envoi
+    // Accord daté pour les bilans (version française ou anglaise en vigueur exigée) ; retrait : plus d'envoi
     student_checkin_consent: (me, { accept, version = null }) => {
       const l = sb.linkOf(me);
       if (!l || sb.blockedBetween(me, l.coach)) return err('not_found');
-      if (accept) { if (version !== HEALTH_VERSION) return err('invalid_version'); ck.health[me] = { coach: l.coach, version, at: now() }; }
+      if (accept) { if (!HEALTH_VERSIONS.includes(version)) return err('invalid_version'); ck.health[me] = { coach: l.coach, version, at: now() }; }
       else delete ck.health[me];
       return healthJson(me);
     },

@@ -95,11 +95,11 @@ function renderRescue() {
   try { hasBackup = !!localStorage.getItem(BACKUP_KEY); } catch {}
   $('#app').innerHTML = `
     <div class="rescue" role="alert">
-      <div class="rescue__title">Données illisibles</div>
-      <p class="rescue__msg">L'app n'arrive pas à lire tes données. Rien n'a été effacé : choisis quoi faire.</p>
-      ${hasBackup ? '<button class="btn btn--primary btn--full" id="rescueRestore">Restaurer la sauvegarde précédente</button>' : ''}
-      <button class="btn btn--secondary btn--full" id="rescueExport">Exporter les données brutes</button>
-      <button class="btn btn--danger btn--full" id="rescueReset">Réinitialiser</button>
+      <div class="rescue__title">${t('swb.rescueTitle')}</div>
+      <p class="rescue__msg">${t('swb.rescueMsg')}</p>
+      ${hasBackup ? `<button class="btn btn--primary btn--full" id="rescueRestore">${t('swb.rescueRestore')}</button>` : ''}
+      <button class="btn btn--secondary btn--full" id="rescueExport">${t('swb.rescueExport')}</button>
+      <button class="btn btn--danger btn--full" id="rescueReset">${t('swb.rescueReset')}</button>
     </div>`;
   $('#rescueRestore')?.addEventListener('click', () => {
     try {
@@ -108,7 +108,7 @@ function renderRescue() {
       localStorage.setItem(KEY, raw);
       clearSyncMetas();               // compte : repartir du compte, sans supprimer ce qui manque ici
       location.reload();
-    } catch { showToast('La sauvegarde est illisible elle aussi', { duration: 4000 }); }
+    } catch { showToast(t('swb.rescueBackupBroken'), { duration: 4000 }); }
   });
   $('#rescueExport').addEventListener('click', () => {
     let raw = '';
@@ -116,7 +116,7 @@ function renderRescue() {
     downloadText(raw, `muscu-donnees-brutes-${localISO()}.json`);
   });
   $('#rescueReset').addEventListener('click', async () => {
-    if (!(await confirmSheet('Tout réinitialiser ?', 'Ton historique et tes exercices seront effacés. Exporte d\'abord les données brutes si tu veux les garder.', 'Réinitialiser'))) return;
+    if (!(await confirmSheet(t('swb.rescueResetTitle'), t('swb.rescueResetMsg'), t('swb.rescueReset')))) return;
     try {
       const raw = localStorage.getItem(KEY);
       if (raw) localStorage.setItem(BACKUP_KEY, raw);

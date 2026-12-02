@@ -21,15 +21,15 @@ function pushSettingsCell() {
 }
 
 function renderPushSettings() {
-  const head = navBar({ title: 'Notifications', large: false });
+  const head = navBar({ title: t('push.title'), large: false });
   if (!pushPossible()) {
     return `<div class="view view--grouped push-view">${head}<div class="scr">
         <div class="empty-note">${PT.pushUnavailable}</div></div></div>`;
   }
   if (!push.prefs) {
     const note = push.error
-      ? `<div class="group"><button class="cell cell--action" data-action="push-retry"><span class="cell__body"><span class="cell__title">${push.error === 'offline' ? 'Pas d’Internet' : 'Le serveur n’a pas répondu'}</span><span class="cell__sub">${push.retriedAt ? `Toujours sans réponse (essai à ${new Date(push.retriedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}). Touche pour réessayer.` : 'Touche pour réessayer.'}</span></span></button></div>`
-      : '<div class="empty-note">Chargement…</div>';
+      ? `<div class="group"><button class="cell cell--action" data-action="push-retry"><span class="cell__body"><span class="cell__title">${push.error === 'offline' ? t('push2.noInternet') : t('push2.serverNoReply')}</span><span class="cell__sub">${push.retriedAt ? t('push2.stillNoReply', { time: new Date(push.retriedAt).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) }) : t('push2.tapRetry')}</span></span></button></div>`
+      : `<div class="empty-note">${t('push2.loading')}</div>`;
     return `<div class="view view--grouped push-view">${head}<div class="scr">${note}</div></div>`;
   }
   const denied = push.permission === 'denied';
@@ -41,34 +41,34 @@ function renderPushSettings() {
   const warn = reactivate ? `
         <div class="group">
           <button class="cell cell--action" data-action="push-reactivate"${push.busy ? ' aria-disabled="true"' : ''}${push.busy === 'reactivate' ? ' aria-busy="true"' : ''}>
-            <span class="cell__body"><span class="cell__title">Réactiver sur cet iPhone</span>
-              <span class="cell__sub">Tes réglages restent sur ton compte. ${ThePhone()} te demandera ton accord.</span></span>
+            <span class="cell__body"><span class="cell__title">${t('push2.reactivateTitle')}</span>
+              <span class="cell__sub">${t('push2.reactivateSub', { phone: ThePhone() })}</span></span>
           </button>
         </div>` : denied ? `
         <div class="group">
           <button class="cell cell--nav" data-action="push-open-ios-settings">
-            <span class="cell__body"><span class="cell__title">Notifications coupées sur ${thePhone()}</span>
-              <span class="cell__sub">Rallume-les dans Réglages › Notifications › MDLF Training</span></span>
+            <span class="cell__body"><span class="cell__title">${t('push2.deniedTitle', { phone: thePhone() })}</span>
+              <span class="cell__sub">${t('push2.deniedSub')}</span></span>
             ${icon('chevron.right', 16)}
           </button>
         </div>` : unavailable ? `
-        <div class="group"><div class="cell"><span class="cell__body"><span class="cell__title">Mets l'app à jour</span>
-          <span class="cell__sub">Cette version de l'app ne reçoit pas encore de notifications.</span></span></div></div>` : '';
-  const rows = pushShownTypes().map(t => {
-    const on = !blocked && push.prefs[t.id] === true;
-    const busy = push.busy === t.id;
+        <div class="group"><div class="cell"><span class="cell__body"><span class="cell__title">${t('push2.updateTitle')}</span>
+          <span class="cell__sub">${t('push2.updateSub')}</span></span></div></div>` : '';
+  const rows = pushShownTypes().map(type => {
+    const on = !blocked && push.prefs[type.id] === true;
+    const busy = push.busy === type.id;
     return `
-          <button class="cell" data-action="push-toggle" data-kind="${t.id}" role="switch" aria-checked="${on}"${blocked || push.busy ? ' aria-disabled="true"' : ''}${busy ? ' aria-busy="true"' : ''}>
-            <span class="cell__body"><span class="cell__title">${esc(t.title)}</span>
-              <span class="cell__sub">${esc(t.sub)}</span></span>
+          <button class="cell" data-action="push-toggle" data-kind="${type.id}" role="switch" aria-checked="${on}"${blocked || push.busy ? ' aria-disabled="true"' : ''}${busy ? ' aria-busy="true"' : ''}>
+            <span class="cell__body"><span class="cell__title">${esc(type.title)}</span>
+              <span class="cell__sub">${esc(type.sub)}</span></span>
             ${switchHtml(on)}
           </button>`;
   }).join('');
   return `<div class="view view--grouped push-view">${head}<div class="scr">${warn}
-        <div class="group-title">M'avertir</div>
+        <div class="group-title">${t('push2.notifyMe')}</div>
         <div class="group${blocked ? ' group--disabled' : ''}">${rows}
         </div>
-        <div class="group-foot">Tout est éteint au départ. La notification montre le pseudo, jamais le texte d'un commentaire ou d'un message. Séance d'un élève : son nom et sa durée, sans les charges. Le rappel de fin de repos ne dépend pas de ces réglages.</div>${typeof visioVoipSettingsHtml === 'function' ? visioVoipSettingsHtml() : ''}
+        <div class="group-foot">${t('push2.foot')}</div>${typeof visioVoipSettingsHtml === 'function' ? visioVoipSettingsHtml() : ''}
       </div></div>`;
 }
 
@@ -83,23 +83,23 @@ onPushChange(() => {
 const PUSH_SOCIAL_KINDS = new Set(['follow_request', 'reaction', 'comment']);
 // Toucher d'une notification (lancement à froid compris : iOS la garde jusqu'à cet abonnement)
 function openPushTarget(p) {
-  const t = pushTarget(p, data.history || []);
-  if (!t) return;
+  const target = pushTarget(p, data.history || []);
+  if (!target) return;
   if (activeSession && currentView() === 'session') return;   // jamais arraché d'une séance en cours
   closeTransientUI();   // feuille ou dialogue ouvert : fermé avant de changer d'écran
   // Compte coach (onglet Coach à deux segments) : ce qui vient du social (demande d'abonnement, bravo, commentaire
   // d'un abonné) prépare le segment Social, le reste (messages, programmes) Élèves. Bravo et commentaire ouvrent la
   // séance dans l'Historique ; l'onglet Coach s'ouvre ensuite sur Social, là où est l'activité.
   const social = PUSH_SOCIAL_KINDS.has(p?.kind);
-  if (t.tab === 'friends' || social) setSocialSeg(social ? 'friends' : t.seg || 'students');
-  if (t.filter) { coachFilter = t.filter; coachShownN = COACH_ROWS_PAGE; }
-  switchTab(t.tab, { reset: true });
+  if (target.tab === 'friends' || social) setSocialSeg(social ? 'friends' : target.seg || 'students');
+  if (target.filter) { coachFilter = target.filter; coachShownN = COACH_ROWS_PAGE; }
+  switchTab(target.tab, { reset: true });
   // Social masqué par la tranche d'âge (js/data/age-range.js) : l'onglet seul, jamais un écran du social
-  if (t.screen && !(socialHiddenByAge() && String(t.screen).startsWith('social-'))) {
-    if (t.via) navigate(makeRoute(...t.via));
-    navigate(makeRoute(t.screen, ...t.params));
+  if (target.screen && !(socialHiddenByAge() && String(target.screen).startsWith('social-'))) {
+    if (target.via) navigate(makeRoute(...target.via));
+    navigate(makeRoute(target.screen, ...target.params));
   }
-  if (t.tab === 'friends') { if (!socialHiddenByAge()) socialRefresh(); coachRefresh(); }
+  if (target.tab === 'friends') { if (!socialHiddenByAge()) socialRefresh(); coachRefresh(); }
 }
 Native.push.onTap(p => { try { openPushTarget(p); } catch { /* écran indisponible : l'app s'ouvre simplement */ } });
 // Reçue app ouverte : badges du social et du coach relus sans attendre
@@ -108,18 +108,18 @@ Native.push.onReceive(() => { if (account.user) { socialRefresh({ minAge: 0 }); 
 // Échec d'un allumage ou d'une réactivation : refus d'iOS expliqué avec un lien vers Réglages, sinon un message
 async function pushExplainFailure(reason) {
   if (reason === 'denied') {
-    const v = await dialog({ title: 'Notifications refusées',
-      message: `Pour les recevoir, autorise MDLF Training dans Réglages › Notifications ${ofThePhone()}.`,
-      actions: [{ label: 'Plus tard', style: 'cancel' }, { label: 'Ouvrir Réglages', value: 'open', style: 'preferred' }] });
+    const v = await dialog({ title: t('push2.deniedDlgTitle'),
+      message: t('push2.deniedDlgMsg', { phone: ofThePhone() }),
+      actions: [{ label: t('common.later'), style: 'cancel' }, { label: t('push2.openSettings'), value: 'open', style: 'preferred' }] });
     if (v === 'open') Native.push.openSettings();
     return;
   }
-  if (reason !== 'busy') showToast(PUSH_FAIL_TEXT[reason] || 'Réglage non enregistré. Réessaie.', { error: true });
+  if (reason !== 'busy') showToast(PUSH_FAIL_TEXT[reason] ? t(PUSH_FAIL_TEXT[reason]) : t('push2.notSaved'), { error: true });
 }
 
-const PUSH_FAIL_TEXT = {
-  register: 'Impossible d\'activer les notifications. Réessaie dans un moment.',
-  offline: 'Pas d’Internet. Réessaie une fois connecté.',
+const PUSH_FAIL_TEXT = {   // clés du dictionnaire (js/core/lang/*/restes.js)
+  register: 'push2.failRegister',
+  offline: 'push2.failOffline',
 };
 
 registerActions({
@@ -136,8 +136,8 @@ registerActions({
   },
   'push-toggle': async (e, el) => {
     if (el.getAttribute('aria-disabled') === 'true') {
-      if (push.permission === 'denied') showToast(`Rallume les notifications dans les Réglages ${ofThePhone()}`);
-      else if (pushNeedsReactivate()) showToast(`Touche d’abord « Réactiver sur ${thisPhone()} »`);
+      if (push.permission === 'denied') showToast(t('push2.toggleDenied', { phone: ofThePhone() }));
+      else if (pushNeedsReactivate()) showToast(t('push2.toggleReactivate', { phone: thisPhone() }));
       return;
     }
     const id = el.dataset.kind;
@@ -153,11 +153,10 @@ registerActions({
 // feuille n'est ouverte. Le serveur ne montre jamais le texte d'un message : c'est dit dans la feuille.
 const PUSH_ASK_TEXT = {
   get student() {
-    return { title: `Être prévenu quand ${myCoachWord('ton')} t’écrit ?`,
-      message: `Aussi quand ${myCoachWord('il')} commente une séance ou envoie un programme. La notification montre son pseudo, jamais le texte. Tu pourras le changer dans Réglages › Notifications.` };
+    return { title: t('push2.askStudentTitle', { coach: myCoachWord('ton') }),
+      message: t('push2.askStudentMsg', { coach: myCoachWord('ton'), he: myCoachWord('il') }) };
   },
-  coach: { title: 'Être prévenu des messages et séances des élèves ?',
-    message: 'La notification montre le pseudo, le nom de la séance et sa durée, jamais le texte ni les charges. Tu pourras le changer dans Réglages › Notifications.' },
+  get coach() { return { title: t('push2.askCoachTitle'), message: t('push2.askCoachMsg') }; },
 };
 let pushAsking = false;
 async function pushAskInContext(role, stillHere = () => true) {
@@ -169,11 +168,11 @@ async function pushAskInContext(role, stillHere = () => true) {
     if (d !== 'ask' || !stillHere() || document.querySelector('.ios-dialog:not(.ios-dialog--out), .sheet-root:not(.sheet-root--out)')) return;
     if (activeSession && currentView() === 'session') return;
     const v = await dialog({ type: 'sheet', ...PUSH_ASK_TEXT[role],
-      actions: [{ label: 'Activer', value: 'on', style: 'preferred' }, { label: 'Plus tard', style: 'cancel' }] });
+      actions: [{ label: t('push2.enable'), value: 'on', style: 'preferred' }, { label: t('common.later'), style: 'cancel' }] });
     if (v !== 'on') { pushAskLater(); return; }
     haptic();
     const r = await pushEnableFor(role);
-    if (r.ok) { pushAskDone(); showToast('Notifications activées'); return; }
+    if (r.ok) { pushAskDone(); showToast(t('push2.enabled')); return; }
     // Refus d'iOS (la fenêtre ne reviendra pas : ligne vers Réglages dans la conversation) ou build sans le module
     if (r.reason === 'denied' || r.reason === 'unavailable') { pushAskDone(); return; }
     pushAskLater();
@@ -194,11 +193,11 @@ registerActions({ 'push-open-ios-settings-chat': () => { pushOpenIosSettingsChat
 // Une phrase sur ce qui n'arrive pas, selon le rôle ; « Activer » : fenêtre d'iOS puis les types utiles
 // (pushEnableFor), ou, refusées dans iOS, les réglages de l'app dans l'app Réglages.
 const PUSH_REMIND_TEXT = {
-  get student() { return `Tu ne reçois pas les messages et les programmes de ${myCoachWord('ton')}.`; },
-  coach: 'Tu ne reçois pas les messages de tes élèves.',
-  solo: 'Tu ne reçois pas les réactions et les commentaires sur tes séances.',
+  get student() { return t('push2.remindStudent', { coach: myCoachWord('ton') }); },
+  get coach() { return t('push2.remindCoach'); },
+  get solo() { return t('push2.remindSolo'); },
 };
-const PUSH_SETTINGS_PATH = 'Réglages › MDLF Training › Notifications';
+const PUSH_SETTINGS_PATH = t('push2.settingsPath');
 const PUSH_REMIND_DELAY_MS = 800;   // l'accueil dessiné d'abord ; Bienvenue ou les questions ouvertes avant
 let pushRemindTried = false;
 
@@ -224,15 +223,15 @@ async function pushRemindAtLaunch({ delay = PUSH_REMIND_DELAY_MS } = {}) {
     if (d === 'done') { pushRemindDone(); return; }
     if (d !== 'show' || pushRemindBlocked()) return;
     const denied = push.permission === 'denied';
-    const message = PUSH_REMIND_TEXT[role] + (denied ? ` Elles se rallument dans ${PUSH_SETTINGS_PATH}.` : '');
+    const message = PUSH_REMIND_TEXT[role] + (denied ? t('push2.remindDenied', { path: PUSH_SETTINGS_PATH }) : '');
     pushRemindLater();   // compté dès qu'il est montré (app fermée sans répondre comprise)
-    const v = await dialog({ type: 'sheet', title: 'Notifications désactivées', message,
-      actions: [{ label: 'Activer', value: 'on', style: 'preferred' }, { label: 'Plus tard', style: 'cancel' }] });
+    const v = await dialog({ type: 'sheet', title: t('push2.remindTitle'), message,
+      actions: [{ label: t('push2.enable'), value: 'on', style: 'preferred' }, { label: t('common.later'), style: 'cancel' }] });
     if (v !== 'on') return;
     haptic();
     if (denied) { await pushRemindOpenSettings(role); return; }
     const r = await pushEnableFor(role);
-    if (r.ok) { pushRemindDone(); showToast('Notifications activées'); return; }
+    if (r.ok) { pushRemindDone(); showToast(t('push2.enabled')); return; }
     // Refusées dans la fenêtre d'iOS à l'instant, ou build sans le module : on ne revient pas à la charge
     if (r.reason === 'denied' || r.reason === 'unavailable') { pushRemindDone(); return; }
     await pushExplainFailure(r.reason);
@@ -251,7 +250,7 @@ async function pushRemindOpenSettings(role) {
     if (push.permission !== 'granted') return;
     if (pushAnyOn(push.prefs)) { pushRemindDone(); return; }
     const r = await pushEnableFor(role);
-    if (r.ok) { pushRemindDone(); showToast('Notifications activées'); }
+    if (r.ok) { pushRemindDone(); showToast(t('push2.enabled')); }
   };
   document.addEventListener('visibilitychange', back);
 }

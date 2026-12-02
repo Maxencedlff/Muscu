@@ -30,9 +30,11 @@ function openPlanImport(student = null) {
 const pimpReader = () => typeof PlanReader !== 'undefined' && PlanReader.available === true;
 // Dicter n'est proposé que si la dictée marche hors ligne sur cet appareil (status().onDevice, demandé une fois sans rien
 // autoriser) : jamais de bascule vers les serveurs d'Apple (texte de NSSpeechRecognitionUsageDescription, Info.plist)
+// En anglais, pas de dictée : le module natif ne reconnaît que le français (SFSpeechRecognizer fr-FR, PlanDictationPlugin.swift)
+// et le moteur ne remet en lignes qu'une dictée française (planDictationText) ; à rouvrir avec une build qui prend la langue
 let pimpDictOnDevice = null;
 const pimpDictation = () => {
-  if (typeof PlanReader === 'undefined' || PlanReader.dictation?.available !== true) return false;
+  if (isEn() || typeof PlanReader === 'undefined' || PlanReader.dictation?.available !== true) return false;
   if (pimpDictOnDevice === null) {
     pimpDictOnDevice = false;
     Promise.resolve(PlanReader.dictation.status()).then(r => {
@@ -49,7 +51,7 @@ const PIMP_DONE_KEY = 'ppl_pimp_done';
 function pimpNewBadgeHtml() {
   let done = false;
   try { done = localStorage.getItem(PIMP_DONE_KEY) === '1'; } catch { /* stockage illisible : pastille montrée */ }
-  return done ? '' : '<span class="pimp-new">Nouveau</span>';
+  return done ? '' : `<span class="pimp-new">${t('planimp.newBadge')}</span>`;
 }
 function pimpMarkDone() { try { localStorage.setItem(PIMP_DONE_KEY, '1'); } catch { /* pastille encore montrée */ } }
 
@@ -59,28 +61,28 @@ function renderPimpText(student) {
   const who = student ? personName(coachStudent(student)) : '';
   return `
     <div class="view view--grouped pimp-view">
-      ${navBar({ title: 'Importer un programme' })}
+      ${navBar({ title: t('planimp.title') })}
       <div class="scr">
-        <p class="pimp-lead">${who ? `Le programme de ${esc(who)}, tel que tu l'as déjà : ` : 'Ton programme tel que tu l\'as déjà : '}${pimpReader() ? 'une feuille, même écrite à la main, ' : ''}un message, un tableau, le texte d'un PDF. L'app le lit, puis tu vérifies.</p>
+        <p class="pimp-lead">${who ? t('planimp.leadStudent', { name: esc(who) }) : t('planimp.leadSelf')}${pimpReader() ? t('planimp.leadSheet') : ''}${t('planimp.leadRest')}</p>
         ${pimpReader() || pimpDictation() ? `<div class="group pimp-sources">
-          ${pimpReader() ? `<button class="cell cell--action" data-action="pimp-photo">${icon('camera', 20)}<span>Photo</span></button>
-          <button class="cell cell--action" data-action="pimp-scan">${icon('doc.on.doc', 20)}<span>Scanner une feuille</span></button>` : ''}
-          ${pimpDictation() ? `<button class="cell cell--action" data-action="pimp-dictate">${icon('waveform', 20)}<span>Dicter</span></button>` : ''}
+          ${pimpReader() ? `<button class="cell cell--action" data-action="pimp-photo">${icon('camera', 20)}<span>${t('planimp.photo')}</span></button>
+          <button class="cell cell--action" data-action="pimp-scan">${icon('doc.on.doc', 20)}<span>${t('planimp.scan')}</span></button>` : ''}
+          ${pimpDictation() ? `<button class="cell cell--action" data-action="pimp-dictate">${icon('waveform', 20)}<span>${t('planimp.dictate')}</span></button>` : ''}
         </div>
-        <div class="group-title">Ou colle le texte</div>` : ''}
+        <div class="group-title">${t('planimp.orPaste')}</div>` : ''}
         <div class="group group--pad">
-          <label class="sr-text" for="pimpText">Texte du programme</label>
+          <label class="sr-text" for="pimpText">${t('planimp.textLabel')}</label>
           <textarea id="pimpText" class="pimp-text" rows="10" autocapitalize="sentences" spellcheck="false"
-            placeholder="Lundi : Push&#10;Développé couché 4x8-10, repos 2 min&#10;Élévations latérales 3x15&#10;&#10;Mercredi : Pull&#10;Tractions 4 × max">${esc(st.text)}</textarea>
+            placeholder="${esc(t('planimp.placeholder')).replace(/\n/g, '&#10;')}">${esc(st.text)}</textarea>
         </div>
-        <div class="group-foot">Une séance par titre (« Lundi », « Push », « Séance A »), un exercice par ligne. Les abréviations de salle (DC, SDT, RDL…) sont comprises.</div>
+        <div class="group-foot">${t('planimp.textFoot')}</div>
         <div class="prog-info__actions">
-          <button class="btn btn--primary btn--full" data-action="pimp-read">Lire le programme</button>
+          <button class="btn btn--primary btn--full" data-action="pimp-read">${t('planimp.readBtn')}</button>
         </div>
         <div class="group group--gap">
-          <button class="cell cell--action" data-action="pimp-file">${icon('doc.text', 20)}<span>Choisir un fichier</span></button>
+          <button class="cell cell--action" data-action="pimp-file">${icon('doc.text', 20)}<span>${t('planimp.chooseFile')}</span></button>
         </div>
-        <div class="group-foot">PDF, texte, ou export de Hevy ou Strong. ${esc(pimpPrivacyText())}</div>
+        <div class="group-foot">${t('planimp.fileFoot')}${esc(pimpPrivacyText())}</div>
       </div>
     </div>`;
 }
@@ -88,49 +90,49 @@ function renderPimpText(student) {
 // Ce qui part, en clair (privacy.html, « corrections retenues à l'import d'un programme ») : la photo, la voix et le
 // texte sont lus sur l'appareil ; avec un compte, le programme enregistré et les corrections y sont copiés
 function pimpPrivacyText() {
-  const what = pimpReader() ? (pimpDictation() ? 'La photo, la voix et le texte' : 'La photo et le texte') : 'Le texte';
-  return `${what} sont lus sur ${thisPhone()}, sans être envoyés (sauf si tu demandes l'aide de l'IA, ensuite). ${typeof account !== 'undefined' && account.user ? 'Le programme enregistré et tes corrections sont copiés sur ton compte.' : 'Avec un compte, le programme enregistré et tes corrections y sont copiés.'}`;
+  const what = pimpReader() ? (pimpDictation() ? 'planimp.privacyAll' : 'planimp.privacyPhoto') : 'planimp.privacyText';
+  return `${t(what, { device: thisPhone() })} ${typeof account !== 'undefined' && account.user ? t('planimp.privacyAccount') : t('planimp.privacyNoAccount')}`;
 }
 
 // ── Écran 2 : Vérifier l'import ──────────────────────────────
-const PIMP_LEVEL = { check: 'À vérifier', unknown: 'Pas compris' };
+const PIMP_LEVEL = { check: t('planimp.levelCheck'), unknown: t('planimp.levelUnknown') };
 // Ce qui est compris d'une ligne, en clair : « 4 × 8 à 12 · repos 2 min · dernière série en drop set »
 function pimpPrescText(p) {
   const bits = [];
-  const reps = p.amrap ? 'max' : p.seconds ? `${fmtNum(p.seconds)} s` : p.repMax !== undefined ? (p.repMin !== undefined && p.repMin < p.repMax ? `${p.repMin} à ${p.repMax}` : `${p.repMax}`) : '';
+  const reps = p.amrap ? 'max' : p.seconds ? t('planimp.secs', { n: fmtNum(p.seconds) }) : p.repMax !== undefined ? (p.repMin !== undefined && p.repMin < p.repMax ? t('planimp.repRange', { a: String(p.repMin), b: String(p.repMax) }) : `${p.repMax}`) : '';
   if (p.sets !== undefined && reps) bits.push(`${p.sets} × ${reps}`);
-  else if (p.sets !== undefined) bits.push(plural(p.sets, 'série', 'séries'));
-  else if (reps) bits.push(p.seconds ? reps : `${reps} reps`);
-  if (p.rest > 0) bits.push(`repos ${fmtRest(p.rest)}`);
-  if (p.rest === 0) bits.push('sans repos');
+  else if (p.sets !== undefined) bits.push(t('common.sets', { n: p.sets }));
+  else if (reps) bits.push(p.seconds ? reps : t('planimp.repsN', { r: reps }));
+  if (p.rest > 0) bits.push(t('planimp.rest', { time: fmtRest(p.rest) }));
+  if (p.rest === 0) bits.push(t('planimp.noRest'));
   if (p.load) bits.push(`${fmtNum(p.load)} kg`);
-  if (p.pct) bits.push(`${fmtNum(p.pct)} %`);
+  if (p.pct) bits.push(t('planimp.pct', { v: fmtNum(p.pct) }));
   if (p.rpe) bits.push(`RPE ${fmtNum(p.rpe)}`);
   if (p.rir !== undefined) bits.push(`RIR ${p.rir}`);
   if (p.tempo) bits.push(`tempo ${p.tempo}`);
-  if (p.tech) bits.push(p.tech === 'topback' ? '1re lourde, puis allégées' : `${p.techWhere === 'all' ? 'toutes' : 'dernière'} en ${TECHS[p.tech].label.toLowerCase()}`);
-  if (p.uni) bits.push('par côté');
-  if (p.weighted) bits.push('lesté');
+  if (p.tech) bits.push(p.tech === 'topback' ? t('planimp.topBack') : t(p.techWhere === 'all' ? 'planimp.techAll' : 'planimp.techLast', { tech: TECHS[p.tech].label.toLowerCase() }));
+  if (p.uni) bits.push(t('planimp.perSide'));
+  if (p.weighted) bits.push(t('planimp.weighted'));
   return bits.join(' · ');
 }
 function pimpWhyText(it) {
-  if (it.level === 'unknown') return it.guess ? `Pas dans la bibliothèque. Peut-être ${it.guess} ?` : 'Pas dans la bibliothèque : touche pour choisir';
+  if (it.level === 'unknown') return it.guess ? t('planimp.whyGuess', { name: exName(it.guess) }) : t('planimp.whyUnknown');
   const w = it.why || [];
-  if (w.includes('illisible')) return 'Ligne mal lue : vérifie-la';
-  if (w.includes('photo')) return 'Lu sur la photo par l\'IA';
-  if (w.includes('nom')) return 'Nom proche : vérifie l\'exercice';
-  if (w.includes('nombre')) return 'Un nombre n\'est pas dans ta ligne : vérifie';
-  if (w.includes('matériel')) return 'Matériel différent de ta ligne : vérifie l\'exercice';
-  if (w.includes('séries')) return 'Nombre de séries non lu : 3 par défaut';
-  if (w.includes('reps')) return 'Reps non lues';
+  if (w.includes('illisible')) return t('planimp.whyIllegible');
+  if (w.includes('photo')) return t('planimp.whyPhoto');
+  if (w.includes('nom')) return t('planimp.whyName');
+  if (w.includes('nombre')) return t('planimp.whyNumber');
+  if (w.includes('matériel')) return t('planimp.whyEquip');
+  if (w.includes('séries')) return t('planimp.whySets');
+  if (w.includes('reps')) return t('planimp.whyReps');
   return '';
 }
 function pimpRowHtml(it) {
   const presc = pimpPrescText(it.presc);
   const lvl = PIMP_LEVEL[it.level];
   const why = pimpWhyText(it);
-  const name = it.name || it.raw || 'Exercice';
-  const label = `${name}${presc ? `, ${presc}` : ''}${lvl ? `, ${lvl}` : ''}${it.ai ? ', lu avec l\'aide de l\'IA' : ''}. Ligne : ${it.src.trim()}`;
+  const name = (it.name && exName(it.name)) || it.raw || t('planimp.exercise');
+  const label = `${name}${presc ? `, ${presc}` : ''}${lvl ? `, ${lvl}` : ''}${it.ai ? t('planimp.rowAi') : ''}${t('planimp.rowLine', { src: it.src.trim() })}`;
   return `
     <button class="cell cell--nav pimp-row${it.level !== 'sure' ? ` pimp-row--${it.level}` : ''}" data-action="pimp-line" data-id="${esc(it.id)}" aria-label="${esc(label)}">
       <span class="cell__body">
@@ -138,7 +140,7 @@ function pimpRowHtml(it) {
         <span class="cell__title">${it.ss ? `<span class="pimp-ss" aria-hidden="true">${esc(it.ssTag || '')}</span>` : ''}${esc(name)}</span>
         ${presc ? `<span class="cell__sub num">${esc(presc)}</span>` : ''}
         ${lvl ? `<span class="cell__sub pimp-why">${esc(lvl)}${why ? ` · ${esc(why)}` : ''}</span>` : ''}
-        ${it.ai && !lvl ? '<span class="cell__sub">Lu avec l\'aide de l\'IA</span>' : ''}
+        ${it.ai && !lvl ? `<span class="cell__sub">${t('planimp.readWithAi')}</span>` : ''}
       </span>
       ${icon('chevron.right', 16)}
     </button>`;
@@ -149,8 +151,8 @@ function renderPimpReview(student) {
   if (!d) return renderPimpText(student);
   const items = d.sessions.flatMap(s => s.items).filter(it => !it.removed);
   const nCheck = items.filter(x => x.level === 'check').length, nUnk = items.filter(x => x.level === 'unknown').length;
-  const summary = !items.length ? 'Aucun exercice compris. Reviens au texte pour l\'écrire autrement.'
-    : `${plural(items.length, 'exercice compris', 'exercices compris')}${nCheck ? `, ${nCheck} à vérifier` : ''}${nUnk ? `, ${plural(nUnk, 'pas compris', 'pas compris')}` : ''}.`;
+  const summary = !items.length ? t('planimp.sumNone')
+    : `${t('planimp.sumItems', { n: items.length })}${nCheck ? t('planimp.sumCheck', { n: nCheck }) : ''}${nUnk ? t('planimp.sumUnknown', { n: nUnk }) : ''}.`;
   const sessions = d.sessions.map((s, si) => {
     const list = s.items.filter(it => !it.removed);
     if (!list.length) return '';
@@ -158,50 +160,50 @@ function renderPimpReview(student) {
     list.forEach((it, k) => { it.ssTag = tags[k] || ''; });
     return `
         <div class="group-title pimp-sess"><span>${esc(s.label)}</span>
-          <button class="pimp-sess__btn" data-action="pimp-session" data-i="${si}" aria-label="Renommer la séance ${esc(s.label)}">Renommer</button></div>
+          <button class="pimp-sess__btn" data-action="pimp-session" data-i="${si}" aria-label="${t('planimp.renameAria', { name: esc(s.label) })}">${t('planimp.rename')}</button></div>
         <div class="group">${list.map(pimpRowHtml).join('')}</div>`;
   }).join('');
   const notes = d.lines.filter(l => l.role === 'note' && l.text.trim()).map(l => l.text.trim());
   const cut = pimpCutText(st);
   return `
     <div class="view view--grouped pimp-view">
-      ${navBar({ title: 'Vérifier l\'import' })}
+      ${navBar({ title: t('planimp.reviewTitle') })}
       <div class="scr">
-        <p class="pimp-lead" role="status">${esc(summary)}${items.length ? ' Touche une ligne pour la corriger.' : ''}</p>
+        <p class="pimp-lead" role="status">${esc(summary)}${items.length ? t('planimp.tapToFix') : ''}</p>
         ${pimpAiHtml(st, 'top')}
-        ${cut ? `<div class="group pimp-cut"><div class="cell"><span class="cell__body"><span class="cell__title">Programme incomplet</span><span class="cell__sub">${esc(cut)}</span></span></div></div>` : ''}
+        ${cut ? `<div class="group pimp-cut"><div class="cell"><span class="cell__body"><span class="cell__title">${t('planimp.cutTitle')}</span><span class="cell__sub">${esc(cut)}</span></span></div></div>` : ''}
         <div class="group">
           <button class="cell cell--nav" data-action="pimp-name">
-            <span class="cell__body"><span class="cell__sub">Nom du programme</span><span class="cell__title">${esc(pimpName())}</span></span>
+            <span class="cell__body"><span class="cell__sub">${t('planimp.progName')}</span><span class="cell__title">${esc(pimpName())}</span></span>
             ${icon('chevron.right', 16)}
           </button>
         </div>
         ${sessions}
         ${notes.length ? `
-        <div class="group-title">Lignes non reprises (${notes.length})</div>
+        <div class="group-title">${t('planimp.notesTitle', { n: notes.length })}</div>
         <div class="group pimp-notes">${notes.slice(0, 30).map(n => `<div class="cell"><span class="cell__body"><span class="cell__sub">${esc(clipText(n, 160))}</span></span></div>`).join('')}</div>
-        <div class="group-foot">Titres, conseils et échauffement ne deviennent pas des exercices. Ajoute un exercice oublié ensuite, dans la séance.</div>` : ''}
+        <div class="group-foot">${t('planimp.notesFoot')}</div>` : ''}
         <div class="prog-info__actions">
-          <button class="btn ${pimpAiProposed(st) ? 'btn--secondary' : 'btn--primary'} btn--full" data-action="pimp-save" ${items.length ? '' : 'disabled'}>Enregistrer le programme</button>
-          <button class="btn btn--secondary btn--full" data-action="pimp-edit-text">Modifier le texte</button>
+          <button class="btn ${pimpAiProposed(st) ? 'btn--secondary' : 'btn--primary'} btn--full" data-action="pimp-save" ${items.length ? '' : 'disabled'}>${t('planimp.saveBtn')}</button>
+          <button class="btn btn--secondary btn--full" data-action="pimp-edit-text">${t('planimp.editText')}</button>
         </div>
         ${pimpAiHtml(st, 'bottom')}
-        <div class="group-foot">${st.student ? `Ajouté à tes programmes, prêt à envoyer à ${esc(personName(coachStudent(st.student)))}. Tes séances ne changent pas.` : 'Le programme s\'ajoute à Mes programmes.'} Tes corrections sont retenues pour le prochain import (Réglages › Programmes › Corrections retenues).</div>
+        <div class="group-foot">${st.student ? t('planimp.footStudent', { name: esc(personName(coachStudent(st.student))) }) : t('planimp.footSelf')}${t('planimp.footLearn')}</div>
       </div>
     </div>`;
 }
 // Limites atteintes : texte coupé à PIMP_TEXT_MAX ou par le moteur, 300 exercices, 14 séances (plan-parser.js) : dit en clair
 function pimpCutText(st) {
   const c = st?.draft?.cut || {}, out = [];
-  if (st?.pagesCut) out.push(`seules les ${st.pagesCut.pagesRead} premières pages sur ${st.pagesCut.pageCount} sont lues`);
-  if (st?.textCut || c.text) out.push(`le texte est coupé après ${fmtNum(PIMP_TEXT_MAX)} caractères`);
-  if (c.items) out.push(`${PARSE_MAX_ITEMS} exercices au plus sont repris`);
-  if (c.sessions) out.push(`${PARSE_MAX_SESSIONS} séances au plus sont reprises`);
+  if (st?.pagesCut) out.push(t('planimp.cutPages', { a: String(st.pagesCut.pagesRead), b: String(st.pagesCut.pageCount) }));
+  if (st?.textCut || c.text) out.push(t('planimp.cutText', { n: fmtNum(PIMP_TEXT_MAX) }));
+  if (c.items) out.push(t('planimp.cutItems', { n: String(PARSE_MAX_ITEMS) }));
+  if (c.sessions) out.push(t('planimp.cutSessions', { n: String(PARSE_MAX_SESSIONS) }));
   if (!out.length) return '';
-  const t = out.join(', ');
-  return `${t[0].toUpperCase()}${t.slice(1)} : la fin manque. Importe-la à part, dans un second programme.`;
+  const list = out.join(', ');
+  return t('planimp.cutEnd', { list: `${list[0].toUpperCase()}${list.slice(1)}` });
 }
-const pimpName = () => (pimp?.name || pimp?.draft?.title || 'Programme importé').slice(0, SESSION_LABEL_MAX);
+const pimpName = () => (pimp?.name || pimp?.draft?.title || t('planimp.defaultName')).slice(0, SESSION_LABEL_MAX);
 SCREENS.set('plan-import', { render: (step, student) => (step === 'verifier' ? renderPimpReview(student) : renderPimpText(student)) });
 
 // ── Lecture ─────────────────────────────────────────────────
@@ -241,15 +243,15 @@ function pimpPickListHtml(q) {
     list = names.map(n => ({ n, score: exerciseMatchScore(n, query) })).filter(x => x.score > 0).sort((a, b) => b.score - a.score).map(x => x.n);
     if (!list.length) list = closestExercises(names, query, 6);
   }
-  const rows = list.slice(0, 40).map(n => `<button class="imp-pick" data-action="pimp-pick" data-name="${esc(n)}"><span class="imp-row__body"><span>${esc(n)}</span>${exMusclesSubHtml({ name: n }, 'imp-row__sub')}</span></button>`).join('');
-  const keep = it.raw ? `<button class="imp-pick imp-pick--keep" data-action="pimp-pick" data-name="" data-keep="1">Garder « ${esc(clipText(it.raw, 40))} » comme nouvel exercice</button>` : '';
-  return `${!query && list.length ? '<div class="imp__hint">Les plus proches</div>' : ''}${rows || '<div class="sheet-empty">Aucun exercice</div>'}${keep}`;
+  const rows = list.slice(0, 40).map(n => `<button class="imp-pick" data-action="pimp-pick" data-name="${esc(n)}"><span class="imp-row__body"><span>${esc(exName(n))}</span>${exMusclesSubHtml({ name: n }, 'imp-row__sub')}</span></button>`).join('');
+  const keep = it.raw ? `<button class="imp-pick imp-pick--keep" data-action="pimp-pick" data-name="" data-keep="1">${t('planimp.keepAsNew', { raw: esc(clipText(it.raw, 40)) })}</button>` : '';
+  return `${!query && list.length ? `<div class="imp__hint">${t('planimp.closest')}</div>` : ''}${rows || `<div class="sheet-empty">${t('planimp.noExercise')}</div>`}${keep}`;
 }
 async function pimpPickExercise(it) {
   pimpPickFor = it.id;
-  await sheet({ title: 'Quel exercice ?', cancel: 'Annuler', confirm: '', focus: '#pimpSearch',
-    body: `<p class="imp__lead">« ${esc(clipText(it.raw || it.src, 80))} » dans ton texte est :</p>
-      <input type="search" id="pimpSearch" maxlength="${SEARCH_MAX}" class="search" placeholder="Rechercher dans la bibliothèque" autocomplete="off" aria-label="Rechercher un exercice">
+  await sheet({ title: t('planimp.whichExercise'), cancel: t('common.cancel'), confirm: '', focus: '#pimpSearch',
+    body: `<p class="imp__lead">${t('planimp.inYourText', { src: esc(clipText(it.raw || it.src, 80)) })}</p>
+      <input type="search" id="pimpSearch" maxlength="${SEARCH_MAX}" class="search" placeholder="${t('planimp.searchPh')}" autocomplete="off" aria-label="${t('planimp.searchAria')}">
       <div class="sheet-list imp-pick-list" id="pimpPickList">${pimpPickListHtml('')}</div>` });
   pimpPickFor = null;
 }
@@ -261,13 +263,13 @@ document.addEventListener('input', ev => {
 
 // Séries et reps : la même grammaire que l'import (« 4x10 », « 3 × 8-12 repos 90 s », « 3 × 45 s »)
 function pimpPrescInput(p) {
-  const reps = p.amrap ? 'max' : p.seconds ? `${p.seconds} s` : p.repMax !== undefined ? (p.repMin !== undefined && p.repMin < p.repMax ? `${p.repMin}-${p.repMax}` : `${p.repMax}`) : '';
-  return [p.sets !== undefined || reps ? `${p.sets ?? 3} x ${reps || 10}` : '', p.rest > 0 ? `repos ${fmtRest(p.rest)}` : ''].filter(Boolean).join(' ');
+  const reps = p.amrap ? 'max' : p.seconds ? t('planimp.inputSecs', { n: String(p.seconds) }) : p.repMax !== undefined ? (p.repMin !== undefined && p.repMin < p.repMax ? `${p.repMin}-${p.repMax}` : `${p.repMax}`) : '';
+  return [p.sets !== undefined || reps ? `${p.sets ?? 3} x ${reps || 10}` : '', p.rest > 0 ? t('planimp.rest', { time: fmtRest(p.rest) }) : ''].filter(Boolean).join(' ');
 }
 async function pimpEditPresc(it) {
-  const v = await askText({ title: 'Séries et reps', message: 'Exemples : 4x10, 3 × 8-12 repos 90 s, 3 × 45 s.', value: pimpPrescInput(it.presc),
-    placeholder: '4x10 repos 90 s', max: 60, confirm: 'OK',
-    validate: s => (planHasWork(planReadLine(s).presc) ? null : 'Écris au moins les séries et les reps, par exemple 4x10') });
+  const v = await askText({ title: t('planimp.setsReps'), message: t('planimp.prescExamples'), value: pimpPrescInput(it.presc),
+    placeholder: t('planimp.prescPh'), max: 60, confirm: t('common.ok'),
+    validate: s => (planHasWork(planReadLine(s).presc) ? null : t('planimp.prescInvalid')) });
   if (v === null) return;
   const r = planReadLine(v).presc;
   // Ce qui n'est pas réécrit (technique, tempo, charge) reste ; séries, reps et repos sont remplacés
@@ -297,7 +299,7 @@ function pimpSave() {
   // Programme actif jamais fait (le PPL d'office) et import pour soi : le programme importé devient l'actif
   const untouched = !st.student && !isUserProg(data.activeProgramme) && !(data.history || []).some(h => h.programme === data.activeProgramme);
   if (untouched) activateProgramme(id);
-  if (!save()) { data = JSON.parse(previous); showToast('Stockage plein : programme non enregistré', { error: true }); return; }
+  if (!save()) { data = JSON.parse(previous); showToast(t('planimp.storageFull'), { error: true }); return; }
   const student = st.student;
   pimp = null;
   pimpMarkDone();
@@ -308,8 +310,8 @@ function pimpSave() {
   const page = id === data.activeProgramme ? 'programmes' : makeRoute('programmes', id);
   if (next.tab === 'program') next.stacks.program = [TABS.program.root, page]; else s.push(page);
   navCommit(next, 'push', 'replace');
-  showToast(student ? `« ${name} » ajouté à tes programmes, prêt à envoyer à ${personName(coachStudent(student))}`
-    : `« ${name} » enregistré${learned ? `, ${plural(learned, 'correction retenue', 'corrections retenues')}` : ''}`);
+  showToast(student ? t('planimp.savedStudent', { name, student: personName(coachStudent(student)) })
+    : `${t('planimp.saved', { name })}${learned ? t('planimp.savedLearned', { n: learned }) : ''}`);
 }
 
 // Fichier : PDF (texte lu par pdf.js), texte, ou export CSV de Hevy et Strong (import des séances, js/features/import-ui.js)
@@ -320,7 +322,7 @@ function pimpChooseFile() {
   inp.onchange = async ev => {
     const file = ev.target.files?.[0];
     if (!file) return;
-    if (file.size > PIMP_FILE_MAX) { showToast('Fichier trop gros (15 Mo au plus)', { error: true }); return; }
+    if (file.size > PIMP_FILE_MAX) { showToast(t('planimp.fileTooBig'), { error: true }); return; }
     const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
     try {
       // Image (capture d'écran, photo enregistrée) : lue par Vision
@@ -330,7 +332,7 @@ function pimpChooseFile() {
         return;
       }
       if (isPdf) {
-        showToast('Lecture du PDF…');
+        showToast(t('planimp.readingPdf'));
         const r = await planPdfText(await file.arrayBuffer());
         if (!r.text.trim() && pimpReader()) {
           const scan = await pimpReading(onProgress => PlanReader.readFile(file, { customWords: planDictationWords('exercice'), onProgress }), true);
@@ -338,7 +340,7 @@ function pimpChooseFile() {
           if (scan.message) showToast(scan.message, { error: scan.reason !== 'canceled' });
           return;
         }
-        if (!r.text.trim()) { await dialog({ title: 'Pas de texte dans ce PDF', message: 'C\'est sans doute une photo ou un scan. La lecture des photos arrive dans une prochaine version. En attendant, copie le texte du programme et colle-le ici.', actions: [{ label: 'OK', style: 'preferred' }] }); return; }
+        if (!r.text.trim()) { await dialog({ title: t('planimp.noPdfTextTitle'), message: t('planimp.noPdfText'), actions: [{ label: t('common.ok'), style: 'preferred' }] }); return; }
         pimpRead(r.text, 'pdf');
         return;
       }
@@ -346,7 +348,7 @@ function pimpChooseFile() {
       if (/\.csv$/i.test(file.name) || detectCsvFormat(parseCsv(text.slice(0, 4000), 2).header)) { importOtherAppText(text); return; }
       pimpRead(text, 'fichier');
     } catch {
-      showToast('Fichier illisible', { error: true });
+      showToast(t('planimp.fileUnreadable'), { error: true });
     }
   };
   inp.click();
@@ -359,8 +361,8 @@ async function pimpReading(task, eager = false) {
   let root = null, over = false;
   const open = () => {
     if (root || over) return;
-    sheet({ title: 'Lecture du programme', cancel: 'Annuler', confirm: '',
-      body: '<p class="pimp-dict" id="pimpProgress" role="status" aria-live="polite">Lecture en cours…</p>' })
+    sheet({ title: t('planimp.reading'), cancel: t('common.cancel'), confirm: '',
+      body: `<p class="pimp-dict" id="pimpProgress" role="status" aria-live="polite">${t('planimp.readingNow')}</p>` })
       .then(() => { if (!over) PlanReader.cancelRead?.(); });
     const roots = document.querySelectorAll('.sheet-root:not(.sheet-root--out)');
     root = roots[roots.length - 1] || null;
@@ -369,7 +371,7 @@ async function pimpReading(task, eager = false) {
   const onProgress = ({ done, total } = {}) => {
     open();
     const el = $('#pimpProgress');
-    if (el && total > 1) el.textContent = `Page ${Math.min(done + 1, total)} sur ${total}`;
+    if (el && total > 1) el.textContent = t('planimp.pageOf', { a: String(Math.min(done + 1, total)), b: String(total) });
   };
   try { return await task(onProgress); } finally { over = true; root?._close?.(null); }
 }
@@ -380,10 +382,10 @@ async function pimpReading(task, eager = false) {
 async function pimpFromReader(source) {
   const r = await pimpReading(onProgress => PlanReader.pick(source, { limit: PlanReader.PHOTOS_MAX, customWords: planDictationWords('exercice'), onProgress, keepImage: true }));
   // Trop de photos : dit dans une alerte (jamais une lecture coupée sans rien dire), rien n'est lu
-  if (r.reason === 'too_many') { await dialog({ title: 'Trop de photos', message: `${r.message}.`, actions: [{ label: 'OK', style: 'preferred' }] }); return; }
+  if (r.reason === 'too_many') { await dialog({ title: t('planimp.tooManyPhotos'), message: `${r.message}.`, actions: [{ label: t('common.ok'), style: 'preferred' }] }); return; }
   if (!r.ok) { if (r.message) showToast(r.message, { error: r.reason !== 'canceled' }); return; }
   const text = planTextFromPages(r.pages);
-  if (!text.trim()) { showToast('Aucun texte lu sur cette image'); return; }
+  if (!text.trim()) { showToast(t('planimp.noTextInImage')); return; }
   pimpRead(text, source);
   if (r.images?.length === r.pages.length) {
     pimp.photos = r.pages.map((p, i) => ({ image: r.images[i] || null, text: planTextFromPages([p]) }));
@@ -398,13 +400,13 @@ function pimpRefreshAi() { if (routeName(currentRoute()) === 'plan-import') rend
 // plan-dictation.js, avant l'écran Vérifier habituel ; l'aide de l'IA y est proposée comme ailleurs quand le moteur
 // hésite). PIMP_DICT_FREE : interrupteur de la feuille de choix (false : pas à pas seul, sans feuille)
 const PIMP_DICT_FREE = true;
-const PIMP_STEPS = [{ q: 'Quel exercice ?', words: 'exercice', hint: 'Exemple : développé couché' },
-  { q: 'Combien de séries et de reps ?', words: 'prescription', hint: 'Exemple : 4 séries de 10, repos 2 minutes' }];
+const PIMP_STEPS = [{ q: t('planimp.whichExercise'), words: 'exercice', hint: t('planimp.dictExHint') },
+  { q: t('planimp.howManySetsReps'), words: 'prescription', hint: t('planimp.dictPrescHint') }];
 async function pimpDictate() {
-  const mode = !PIMP_DICT_FREE ? 'guide' : await dialog({ type: 'sheet', title: 'Dicter le programme', message: `Sur ${thisPhone()}, sans Internet.`, actions: [
-    { label: 'Pas à pas', value: 'guide', style: 'preferred', sub: 'L\'app te demande l\'exercice, puis les séries et les reps' },
-    { label: 'Tout d\'un coup', value: 'libre', sub: 'Dis « séance push », puis chaque exercice' },
-    { label: 'Annuler', style: 'cancel' }] });
+  const mode = !PIMP_DICT_FREE ? 'guide' : await dialog({ type: 'sheet', title: t('planimp.dictTitle'), message: t('planimp.dictOffline', { device: thisPhone() }), actions: [
+    { label: t('planimp.dictGuide'), value: 'guide', style: 'preferred', sub: t('planimp.dictGuideSub') },
+    { label: t('planimp.dictFree'), value: 'libre', sub: t('planimp.dictFreeSub') },
+    { label: t('common.cancel'), style: 'cancel' }] });
   if (!mode) return;
   const lines = [];
   let step = 0;
@@ -412,12 +414,12 @@ async function pimpDictate() {
     const guide = mode === 'guide', st = PIMP_STEPS[step % 2];
     let partial = '';
     const go = await PlanReader.dictation.start({ contextualStrings: planDictationWords(guide ? st.words : 'tout'),
-      onPartial: t => { partial = t; const el = $('#pimpDict'); if (el) el.textContent = t; } });
+      onPartial: heard => { partial = heard; const el = $('#pimpDict'); if (el) el.textContent = heard; } });
     if (!go.ok) { if (go.message) showToast(go.message, { error: go.reason !== 'canceled' }); return; }
-    const done = await sheet({ title: guide ? st.q : 'Dicte ton programme', cancel: 'Annuler', confirm: guide ? 'Suivant' : 'Terminé',
-      body: `<p class="imp__lead">${esc(guide ? st.hint : 'Exemple : séance push, développé couché 4 séries de 10, ensuite élévations latérales 3 fois 15.')}</p>
-        <p class="pimp-dict" id="pimpDict" role="status" aria-live="polite">${esc(lines.length ? `${lines.length} ligne${lines.length > 1 ? 's' : ''} dictée${lines.length > 1 ? 's' : ''}` : '')}</p>
-        ${guide && lines.length ? '<button class="imp-pick imp-pick--keep" data-action="pimp-dict-end">J\'ai fini</button>' : ''}` });
+    const done = await sheet({ title: guide ? st.q : t('planimp.dictYour'), cancel: t('common.cancel'), confirm: guide ? t('common.next') : t('planimp.dictDone'),
+      body: `<p class="imp__lead">${esc(guide ? st.hint : t('planimp.dictFreeHint'))}</p>
+        <p class="pimp-dict" id="pimpDict" role="status" aria-live="polite">${esc(lines.length ? t('planimp.dictLines', { n: lines.length }) : '')}</p>
+        ${guide && lines.length ? `<button class="imp-pick imp-pick--keep" data-action="pimp-dict-end">${t('planimp.dictEnd')}</button>` : ''}` });
     // « J'ai fini » à la question suivante : ce qui vient d'être dit n'est pas gardé, le reste est lu.
     // Annuler : toute la dictée est abandonnée, rien n'est lu
     if (done === null) {
@@ -430,7 +432,7 @@ async function pimpDictate() {
     const r = await PlanReader.dictation.stop();
     const said = (r.ok ? r.text : partial).trim();
     // Réponse vide : la même question revient (l'exercice et ses séries ne se décalent pas)
-    if (!said) { showToast('Rien entendu, redis-le'); continue; }
+    if (!said) { showToast(t('planimp.dictNothing')); continue; }
     lines.push(said);
     if (!guide) break;
     step++;
@@ -444,8 +446,8 @@ let pimpDictEnd = false;
 
 registerActions({
   'pimp-photo': async () => {
-    const v = await dialog({ type: 'sheet', title: 'Photo du programme', actions: [{ label: 'Prendre une photo', value: 'camera', style: 'preferred' },
-      { label: 'Choisir dans Photos', value: 'photos', sub: `${PlanReader.PHOTOS_MAX} photos au plus par import` }, { label: 'Annuler', style: 'cancel' }] });
+    const v = await dialog({ type: 'sheet', title: t('planimp.photoTitle'), actions: [{ label: t('planimp.takePhoto'), value: 'camera', style: 'preferred' },
+      { label: t('planimp.choosePhotos'), value: 'photos', sub: t('planimp.photosMax', { n: String(PlanReader.PHOTOS_MAX) }) }, { label: t('common.cancel'), style: 'cancel' }] });
     if (v) await pimpFromReader(v);
   },
   'pimp-scan': () => pimpFromReader('scan'),
@@ -453,21 +455,21 @@ registerActions({
   'pimp-dict-end': () => { pimpDictEnd = true; closeTopSheet(); },
   'plan-import': (e, el) => openPlanImport(el?.dataset?.uid || null),
   'pimp-read': () => {
-    const t = ($('#pimpText')?.value ?? pimp?.text ?? '').slice(0, PIMP_TEXT_MAX + 1);
-    if (!t.trim()) { showToast('Colle d\'abord le texte du programme'); $('#pimpText')?.focus(); return; }
+    const typed = ($('#pimpText')?.value ?? pimp?.text ?? '').slice(0, PIMP_TEXT_MAX + 1);
+    if (!typed.trim()) { showToast(t('planimp.pasteFirst')); $('#pimpText')?.focus(); return; }
     haptic();
-    pimpRead(t);
+    pimpRead(typed);
   },
   'pimp-file': () => pimpChooseFile(),
   'pimp-edit-text': () => { if (pimp) navigate(makeRoute('plan-import', 'texte', ...(pimp.student ? [pimp.student] : []))); },
   'pimp-line': async (e, el) => {
     const it = pimpItem(el.dataset.id);
     if (!it) return;
-    const v = await dialog({ type: 'sheet', title: it.name || it.raw || 'Ligne', message: it.src.trim().slice(0, 200), actions: [
-      { label: it.level === 'unknown' ? 'Choisir l\'exercice' : 'Changer l\'exercice', value: 'ex', style: it.level === 'unknown' || it.why?.includes('nom') || it.why?.includes('matériel') ? 'preferred' : 'default' },
-      { label: 'Modifier séries et reps', value: 'presc' },
-      { label: 'Retirer cette ligne', value: 'rm', style: 'destructive' },
-      { label: 'Annuler', style: 'cancel' }] });
+    const v = await dialog({ type: 'sheet', title: (it.name && exName(it.name)) || it.raw || t('planimp.line'), message: it.src.trim().slice(0, 200), actions: [
+      { label: it.level === 'unknown' ? t('planimp.chooseEx') : t('planimp.changeEx'), value: 'ex', style: it.level === 'unknown' || it.why?.includes('nom') || it.why?.includes('matériel') ? 'preferred' : 'default' },
+      { label: t('planimp.editPresc'), value: 'presc' },
+      { label: t('planimp.removeLine'), value: 'rm', style: 'destructive' },
+      { label: t('common.cancel'), style: 'cancel' }] });
     if (v === 'ex') await pimpPickExercise(it);
     else if (v === 'presc') await pimpEditPresc(it);
     else if (v === 'rm') { it.removed = true; haptic(); render(); }
@@ -484,13 +486,13 @@ registerActions({
     haptic(); render();
   },
   'pimp-name': async () => {
-    const v = await askText({ title: 'Nom du programme', value: pimpName(), max: SESSION_LABEL_MAX, placeholder: 'Ex : Force 5×5' });
+    const v = await askText({ title: t('planimp.progName'), value: pimpName(), max: SESSION_LABEL_MAX, placeholder: t('planimp.namePh') });
     if (v && pimp) { pimp.name = v; render(); }
   },
   'pimp-session': async (e, el) => {
     const s = pimp?.draft?.sessions[+el.dataset.i];
     if (!s) return;
-    const v = await askText({ title: 'Nom de la séance', value: s.label, max: SESSION_LABEL_MAX, placeholder: 'Ex : Push' });
+    const v = await askText({ title: t('planimp.sessionName'), value: s.label, max: SESSION_LABEL_MAX, placeholder: t('planimp.sessionPh') });
     if (v) { s.label = v; render(); }
   },
   'pimp-save': () => pimpSave(),
@@ -504,19 +506,19 @@ registerActions({
 function renderPlanAliases() {
   const list = planAliasesList();
   const rows = list.map(a => `
-          <button class="cell cell--nav" data-action="pimp-alias" data-key="${esc(a.key)}" aria-label="${esc(`« ${a.key} » lu comme ${a.name}`)}">
-            <span class="cell__body"><span class="cell__sub">« ${esc(clipText(a.key, 60))} »</span><span class="cell__title">${esc(a.name)}</span></span>
+          <button class="cell cell--nav" data-action="pimp-alias" data-key="${esc(a.key)}" aria-label="${esc(t('planimp.aliasAria', { key: a.key, name: exName(a.name) }))}">
+            <span class="cell__body"><span class="cell__sub">${t('planimp.quoted', { s: esc(clipText(a.key, 60)) })}</span><span class="cell__title">${esc(exName(a.name))}</span></span>
             ${icon('chevron.right', 16)}
           </button>`).join('');
   return `
     <div class="view view--grouped pimp-view">
-      ${navBar({ title: 'Corrections retenues' })}
+      ${navBar({ title: t('group.planAliasesCell') })}
       <div class="scr">
-        <p class="pimp-lead">Quand tu corriges un exercice à l'import d'un programme, l'app retient les mots lus et l'exercice choisi, pour le reconnaître la prochaine fois.${account.user ? ' Elles sont copiées sur ton compte, pour tes autres appareils.' : ''}</p>
+        <p class="pimp-lead">${t('planimp.aliasesLead')}${account.user ? t('planimp.aliasesAccount') : ''}</p>
         ${list.length ? `<div class="group">${rows}</div>
         <div class="group">
-          <button class="cell cell--destructive" data-action="pimp-aliases-forget"><span class="cell__title">Tout oublier</span></button>
-        </div>` : '<div class="group"><div class="cell"><span class="cell__body"><span class="cell__sub">Aucune correction retenue.</span></span></div></div>'}
+          <button class="cell cell--destructive" data-action="pimp-aliases-forget"><span class="cell__title">${t('planimp.forgetAll')}</span></button>
+        </div>` : `<div class="group"><div class="cell"><span class="cell__body"><span class="cell__sub">${t('planimp.noAliases')}</span></span></div></div>`}
       </div>
     </div>`;
 }
@@ -543,16 +545,16 @@ registerActions({
   'pimp-alias': async (e, el) => {
     const key = el.dataset.key, name = planLearnedAliases()[key];
     if (typeof name !== 'string') return;
-    const v = await dialog({ type: 'sheet', title: `« ${clipText(key, 60)} »`, message: `Lu comme ${name} au prochain import.`, actions: [
-      { label: 'Oublier cette correction', value: 'rm', style: 'destructive' }, { label: 'Annuler', style: 'cancel' }] });
+    const v = await dialog({ type: 'sheet', title: t('planimp.quoted', { s: clipText(key, 60) }), message: t('planimp.aliasReadAs', { name: exName(name) }), actions: [
+      { label: t('planimp.forgetOne'), value: 'rm', style: 'destructive' }, { label: t('common.cancel'), style: 'cancel' }] });
     if (v !== 'rm' || !planForgetAliasKey(key)) return;
     save(); haptic(); render();
   },
   'pimp-aliases-forget': async () => {
     const n = planAliasesList().length;
     if (!n) return;
-    const v = await dialog({ title: 'Tout oublier ?', message: `${plural(n, 'correction retenue sera oubliée', 'corrections retenues seront oubliées')}, aussi sur tes autres appareils. Tes programmes ne changent pas.`,
-      actions: [{ label: 'Annuler', style: 'cancel' }, { label: 'Tout oublier', value: 'rm', style: 'destructive' }] });
+    const v = await dialog({ title: t('planimp.forgetAllQ'), message: t('planimp.forgetAllMsg', { n }),
+      actions: [{ label: t('common.cancel'), style: 'cancel' }, { label: t('planimp.forgetAll'), value: 'rm', style: 'destructive' }] });
     if (v !== 'rm') return;
     const now = Date.now();
     planAliasesList().forEach(a => planForgetAliasKey(a.key, data, now));

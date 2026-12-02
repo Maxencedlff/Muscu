@@ -5,7 +5,7 @@
 //  - seuls offline.html et sa feuille de style sont gardés en cache : aucune donnée d'élève, aucune réponse du serveur.
 // Changer OFFLINE (nom du cache) quand offline.html ou offline.css changent.
 'use strict';
-const OFFLINE = 'mdlf-coach-offline-1';
+const OFFLINE = 'mdlf-coach-offline-2';
 const FILES = ['offline.html', 'css/offline.css'];
 
 self.addEventListener('install', e => {

@@ -80,7 +80,7 @@ que de le déclarer :
 Mise en œuvre : `Native.backup` écrit `ppl_v2.json` complet (copie de sécurité locale, transfert direct seulement :
 `<device-transfer>`) et `ppl_v2_cloud.json` filtré par `cloudCopy` (seul fichier de `<cloud-backup>` ; Android 11 et
 avant : seul fichier de `backup_rules.xml`, qui ne distingue pas nuage et transfert). `privacy.html` FR et EN le disent
-(`#sauvegarde-android`, `#android-backup`). Data safety : « données de santé et de forme » collectées = **non** (elles
+(`#sauvegarde-android`, `#sauvegarde-android-en`). Data safety : « données de santé et de forme » collectées = **non** (elles
 restent sur l'appareil) ; la sauvegarde Android du système n'est pas une collecte par l'app. **Correction du 30/11 :
 cette phrase ne valait que sans compte.** Dès qu'il y a un compte, les séances synchronisées et ce qui est partagé au
 coach sont des « Fitness info » et « Health info » au sens de Google : la vraie grille est en 6.1.

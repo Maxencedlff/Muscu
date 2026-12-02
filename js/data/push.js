@@ -18,13 +18,13 @@ const PUSH_KEY = 'mdlf_push';   // { userId, token } : dernier jeton inscrit, po
 // later : types arrivés avec 20261031910000_notifications_messages.sql. Un serveur d'avant ne les renvoie
 // pas dans push_prefs : leurs interrupteurs ne sont pas montrés, et push_set_prefs part avec 3 arguments.
 const PUSH_TYPES = [
-  { id: 'reactions', title: 'Réactions', sub: 'Quand quelqu’un réagit à une de tes séances' },
-  { id: 'comments', title: 'Commentaires', sub: 'Quand quelqu’un commente une de tes séances', later: true },
-  { id: 'follows', title: 'Demandes d’abonnement', sub: 'Quand quelqu’un veut suivre tes séances' },
-  { id: 'coach', get title() { return myCoachWord('Mon'); }, sub: 'Ses commentaires et ses programmes' },
-  { id: 'messages', title: 'Messages', get sub() { return `Quand ${myCoachWord('ton')} ou un élève t’écrit`; }, later: true },
+  { id: 'reactions', get title() { return t('push2.reactions'); }, get sub() { return t('push2.reactionsSub'); } },
+  { id: 'comments', get title() { return t('push2.comments'); }, get sub() { return t('push2.commentsSub'); }, later: true },
+  { id: 'follows', get title() { return t('push2.follows'); }, get sub() { return t('push2.followsSub'); } },
+  { id: 'coach', get title() { return myCoachWord('Mon'); }, get sub() { return t('push2.coachSub'); } },
+  { id: 'messages', get title() { return t('push2.messages'); }, get sub() { return t('push2.messagesSub', { coach: myCoachWord('ton') }); }, later: true },
   // 20261116020000_notifications_seances_eleves.sql ; montré aux coachs seulement (ou s'il est déjà allumé)
-  { id: 'student_sessions', title: 'Séances de mes élèves', sub: 'Quand un élève termine une séance', later: true, coachOnly: true },
+  { id: 'student_sessions', get title() { return t('push2.studentSessions'); }, get sub() { return t('push2.studentSessionsSub'); }, later: true, coachOnly: true },
 ];
 
 // prefs : réglages lus sur le serveur (null tant que non lus) ; permission : celle d'iOS

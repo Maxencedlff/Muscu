@@ -115,8 +115,7 @@ modèles et leurs objets bilingues ; 4) essai : un code demandé app en anglais,
 premier e-mail d'un compte existant qui n'a pas encore ouvert l'app à jour part en français.
 
 **Consentements versionnés** : la lettre d'information a une version anglaise distincte (`v2`) ; l'accord Santé des
-bilans (`CK_HEALTH_VERSION`) est traduit à l'affichage SANS nouvelle version : à décider si l'anglais doit compter
-comme une version à part côté serveur.
+bilans aussi depuis la vague 4 (version 2, décision de Maxence, docs/BILANS.md).
 
 Relevé cumulé après la vague 3, site du coach compris (11 506 textes relevés au départ : app 9 541, site 1 380, iOS
 242, serveur 343) : 4 747 restent au relevé, dont environ 740 textes de reconnaissance, 320 journaux du serveur, les
@@ -124,6 +123,20 @@ Relevé cumulé après la vague 3, site du coach compris (11 506 textes relevés
 **Environ 7 850 textes traduits, ~68 % du relevé, ~75 % des textes affichés.** Reste surtout : import de programme
 (photo, PDF, dictée, CSV : ~750), le reste de la Bibliothèque et des fiches d'exercice, des écrans secondaires
 (Strava, Santé, mensurations), les pages juridiques et la fiche App Store.
+
+## Vague 4 (02/12/2026) : pages juridiques et fiche App Store
+
+- **Pages juridiques** (privacy, cgu, cgv, mentions-legales, suppression-compte) : la partie anglaise de chaque page
+  (après le français, ancre `#en`, `<div lang="en">`) est maintenant une traduction complète, section par section, du
+  français de main (durées RGPD, SIRET, prix) ; le français fait foi, ce que dit la page. Même page, aucun script :
+  rien ne change dans la publication (job `deploy`, `build-web-public.mjs`). Chaque ancre `X` du français a son
+  pendant `X-en`. App en anglais : `LEGAL_URLS` = `LEGAL_URLS_EN` (`js/data/legal-links.js`, `#en` ou `#X-en`) ;
+  `check-legal-online.mjs` vérifie les ancres des deux langues. `tests/unit/juridique.mjs` (`legalParity`) compare
+  les deux langues : sections, ancres, structure, chiffres, e-mails, liens.
+- **Fiche App Store** : `store/FICHE_APP_STORE_EN.md` (en-US), longueurs vérifiées par `tests/unit/store-fiche.mjs`
+  (fiche française comprise). Note d'examen : une seule pour toutes les langues, déjà en anglais (docs/REVUE_APPLE.md).
+- Libellés de l'app cités dans les pages anglaises : ceux des dictionnaires anglais ; quelques écrans pas encore
+  traduits (import IA, accord des bilans) sont cités en français avec leur traduction entre parenthèses.
 
 ## Plan des vagues suivantes
 
@@ -188,6 +201,9 @@ métadonnée absente ou d'un autre type ne fait jamais échouer le rendu (l'e-ma
 
 1. Appliquer d'abord la migration (éditeur SQL), puis publier `push-send` (`supabase functions deploy push-send`).
    Ordre indifférent pour l'app : chaque pièce absente est ignorée.
+   Exception, l'accord Santé des bilans : `20261203070000_accord_sante_anglais.sql` AVANT l'OTA qui envoie la
+   version 2 en anglais (sinon l'élève en anglais reçoit `invalid_version` et ne peut plus envoyer ses bilans ; l'app ne
+   se rabat jamais sur la version 1, ce serait un accord au texte français).
 2. Tableau de bord › Authentication › Emails › Templates. Avant de toucher : copier les modèles actuels (objet et
    corps) dans un fichier de côté, pour pouvoir revenir. Si le français d'aujourd'hui doit rester à l'identique,
    recoller son corps dans la branche `{{ else }}` à la place du nôtre.

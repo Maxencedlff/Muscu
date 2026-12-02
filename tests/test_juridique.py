@@ -233,7 +233,7 @@ def t_confidentialite(bench, eng, dev, theme):
         R.check('mise à jour le 1er décembre 2026' in body and 'updated December 1, 2026' in body, f'{t} date du 01/12 (FR et EN)')
         fr, en = body.split('Data stored on your device')[0], body.split('Data stored on your device')[-1]
         R.check('Jamais d\'extraction en clair' in fr and 'Never an export in clear' in en, f'{t} jamais d\'export en clair (FR et EN)')
-        R.check(page.locator('#journaux').is_visible() and page.locator('#logs-en').count() == 1 and page.locator('#bases-legales').count() == 1,
+        R.check(page.locator('#journaux').is_visible() and page.locator('#journaux-en').count() == 1 and page.locator('#bases-legales').count() == 1,
                 f'{t} journaux techniques et bases légales')
         R.check('Sauvegardes de la base' in fr and '90 jours' in fr and 'GitHub' in fr and '30 dernières copies' in fr,
                 f'{t} FR : sauvegardes chiffrées, durée, GitHub, copies locales')
@@ -243,7 +243,7 @@ def t_confidentialite(bench, eng, dev, theme):
                 f'{t} ce qui reste après la suppression du compte (FR et EN)')
         R.check('Cette copie iCloud ne contient ni ton poids' in fr and 'This iCloud copy contains neither your body weight' in en,
                 f'{t} copie iCloud sans donnée de santé (FR et EN)')
-        R.check(page.locator('#sauvegardes').is_visible() and page.locator('#backups').count() == 1, f'{t} ancres des sauvegardes')
+        R.check(page.locator('#sauvegardes').is_visible() and page.locator('#sauvegardes-en').count() == 1, f'{t} ancres des sauvegardes')
         R.check(page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), f'{t} confidentialité : pas de défilement horizontal')
         page.locator('#sauvegardes').scroll_into_view_if_needed()
         shot(page, LOT, f'4-confidentialite-sauvegardes-{t}')

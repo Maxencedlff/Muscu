@@ -19,10 +19,11 @@ const HEALTH_MIN_SEC   = 60;         // en dessous : entraînement lancé par er
 // pour attraper un bus, que l'Apple Watch détecte et enregistre d'elle-même)
 const HEALTH_RECOVERY_MIN_SEC = 20 * 60;
 
-// Nom d'exercice (bibliothèque : muscles, allure) et titre de la ligne, en extérieur et en intérieur
+// Nom d'exercice (bibliothèque : muscles, allure ; enregistré en français, affiché par exName) et titre de la ligne
+// (dans la langue de l'app), en extérieur et en intérieur
 const HEALTH_ACTIVITIES = {
-  running: { name: 'Course à pied', title: 'Course', indoorName: 'Tapis de course', indoorTitle: 'Course sur tapis' },
-  cycling: { name: 'Vélo', title: 'Vélo', indoorName: 'Vélo d\'appartement', indoorTitle: 'Vélo d\'appartement' },
+  running: { name: 'Course à pied', title: t('health.run'), indoorName: 'Tapis de course', indoorTitle: t('health.runIndoor') },
+  cycling: { name: 'Vélo', title: t('health.ride'), indoorName: 'Vélo d\'appartement', indoorTitle: t('health.rideIndoor') },
 };
 
 function isHealthEntry(h) { return String(h?.id || '').startsWith(HEALTH_ID_PREFIX); }
@@ -39,7 +40,7 @@ function validHealthWorkout(w) {
 // Source affichée : « Apple Watch » (le nom de l'appareil est souvent un prénom), sinon l'app (« Strava »)
 function healthSourceLabel(w) {
   if (/^Watch/.test(w?.productType || '')) return 'Apple Watch';
-  return String(w?.source || '').trim().slice(0, 40) || 'Santé';
+  return String(w?.source || '').trim().slice(0, 40) || t('health.sourceHealth');
 }
 
 // Même sortie enregistrée deux fois (Apple Watch et Strava, par exemple) : même activité, et le plus

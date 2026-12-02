@@ -170,7 +170,7 @@ def chromium_installable(browser, url):
         page.reload()
         page.wait_for_selector('#login-email')
         caches = page.evaluate("caches.keys().then(async ks => Promise.all(ks.map(async k => [k, (await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname.split('/').pop())])))")
-        check(caches == [['mdlf-coach-offline-1', ['offline.html', 'offline.css']]], f'cache : {caches}')
+        check(caches == [['mdlf-coach-offline-2', ['offline.html', 'offline.css']]], f'cache : {caches}')
         clean(page, 'chromium installable')
     finally:
         ctx.close()
