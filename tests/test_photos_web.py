@@ -335,7 +335,7 @@ def web_journey(browser, url, engine):
 def third_party_reload(browser, url, engine):
     """Connexion par code : le faux Apple JS a été chargé dans la page. « Relier » recharge d'abord la page (session
     gardée), sans aucun script tiers, puis rouvre le dialogue tout seul."""
-    ctx, page = open_desk(browser, url, width=1440, checkins=True, pre=FAKE_PHOTO_LINK + PHOTOS_SEED)
+    ctx, page = open_desk(browser, url, width=1440, checkins=True, pre=FAKE_PHOTO_LINK + PHOTOS_SEED, sounds=False)   # rechargement après un clic : même gel de WebKit Linux
     try:
         until(page, 'window.__phReady')
         check(page.evaluate("!!document.querySelector('script[src*=\"appleid\"]')"), f'{engine} : le script d\'Apple est là après la connexion')
@@ -373,7 +373,7 @@ def google_journey(browser, url, engine):
         check(not page.evaluate('window.__csp'), f'{engine} Google : CSP {page.evaluate("window.__csp")}')
     finally:
         ctx.close()
-    ctx, page = open_desk(browser, url, width=1440, login=False, pre="window.__googleFail = 'access_denied';")
+    ctx, page = open_desk(browser, url, width=1440, login=False, pre="window.__googleFail = 'access_denied';", sounds=False)
     try:
         page.locator('#google-signin').click()
         until(page, "document.getElementById('login-err')?.innerText.includes('annulée')", timeout=30000)
