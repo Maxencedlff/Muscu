@@ -65,6 +65,7 @@ private struct IdleView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
+        .padding(.horizontal, 6)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
@@ -75,48 +76,57 @@ private struct SetView: View {
     @EnvironmentObject private var model: WatchSessionModel
     let state: WatchSessionState
 
+    /// Largeur imposée à celle de l'écran : sinon le ScrollView de watchOS 26 garde une marge à droite
+    /// (bouton Valider décentré)
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 6) {
-                if let exercise = state.exercise, !exercise.isEmpty {
-                    Text(exercise)
-                        .font(.headline)
-                        .lineLimit(3)
-                    Text("Série \(state.setNo ?? 1) sur \(state.setCount ?? 1)")
-                        .font(.footnote)
-                        .foregroundStyle(WatchTint.color(state.tint))
-                    if let load = state.load, !load.isEmpty {
-                        Text(load)
-                            .font(.system(.title3, design: .rounded).weight(.semibold).monospacedDigit())
-                    }
-                    if state.canValidate == true {
-                        Button(action: model.validate) {
-                            Label(model.pending ? "Envoi…" : "Valider", systemImage: "checkmark")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(WatchTint.fill)
-                        .disabled(model.pending || !model.reachable)
-                        .accessibilityHint("Valide la série avec la charge et les répétitions prévues")
-                    } else if let blocked = state.blocked, !blocked.isEmpty {
-                        Text(blocked).font(.footnote).foregroundStyle(.secondary)
-                    }
-                } else {
-                    Text("Toutes les séries sont faites").font(.headline)
-                    Text("Termine la séance sur l'iPhone").font(.footnote).foregroundStyle(.secondary)
-                }
-                SetsProgress(done: state.done ?? 0, total: state.total ?? 0)
-                ConnectionNote()
+        GeometryReader { geo in
+            ScrollView {
+                content.frame(width: geo.size.width, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let exercise = state.exercise, !exercise.isEmpty {
+                Text(exercise)
+                    .font(.headline)
+                    .lineLimit(3)
+                Text("Série \(state.setNo ?? 1) sur \(state.setCount ?? 1)")
+                    .font(.footnote)
+                    .foregroundStyle(WatchTint.color(state.tint))
+                if let load = state.load, !load.isEmpty {
+                    Text(load)
+                        .font(.system(.title3, design: .rounded).weight(.semibold).monospacedDigit())
+                }
+                if state.canValidate == true {
+                    Button(action: model.validate) {
+                        Label(model.pending ? "Envoi…" : "Valider", systemImage: "checkmark")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(WatchTint.fill)
+                    .disabled(model.pending || !model.reachable)
+                    .accessibilityHint("Valide la série avec la charge et les répétitions prévues")
+                } else if let blocked = state.blocked, !blocked.isEmpty {
+                    Text(blocked).font(.footnote).foregroundStyle(.secondary)
+                }
+            } else {
+                Text("Toutes les séries sont faites").font(.headline)
+                Text("Termine la séance sur l'iPhone").font(.footnote).foregroundStyle(.secondary)
+            }
+            SetsProgress(done: state.done ?? 0, total: state.total ?? 0)
+            ConnectionNote()
+        }
+        .padding(.horizontal, 2)
     }
 }
 
-/// Repos : compte à rebours dans l'anneau, puis −15 / Passer / +15 sur une seule ligne, le tout sur le
-/// premier écran quelle que soit la montre (40 à 49 mm) ; « Ensuite » et l'état de la liaison en dessous,
-/// à la Digital Crown. Les tailles partent de la zone sûre (GeometryReader hors du ScrollView : la hauteur
-/// visible sous le titre et l'heure), jamais de valeur fixe en points.
+/// Repos : compte à rebours dans l'anneau, −15 / Passer / +15 sur une ligne, puis une ligne « Ensuite »
+/// (ou l'état de la liaison), le tout sur un seul écran fixe quelle que soit la montre (40 à 49 mm) : rien à
+/// faire défiler, rien qui dépasse. Les tailles partent de la zone visible (GeometryReader), jamais de
+/// valeur fixe en points ; la ligne du bas prend la marge basse de l'écran (coins arrondis), centrée et
+/// rentrée, les boutons restent dans la zone sûre.
 private struct RestView: View {
     @EnvironmentObject private var model: WatchSessionModel
     let state: WatchSessionState
@@ -124,24 +134,33 @@ private struct RestView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let m = RestLayout(size: geo.size)
-            ScrollView {
-                VStack(spacing: m.spacing) {
-                    VStack(spacing: m.spacing) {
-                        RestRing(rest: rest, tint: WatchTint.color(state.tint), diameter: m.ring)
-                        controls(m)
-                    }
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    if let exercise = state.exercise, !exercise.isEmpty {
-                        Text("Ensuite : \(exercise) · série \(state.setNo ?? 1)")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
-                    }
-                    ConnectionNote()
-                }
+            // Marge basse ignorée (ignoresSafeArea) : geo couvre tout l'écran sous le titre, et
+            // safeAreaInsets.bottom dit la part réservée aux coins arrondis
+            let inset = geo.safeAreaInsets.bottom
+            let m = RestLayout(size: CGSize(width: geo.size.width, height: geo.size.height - inset), bottomInset: inset)
+            VStack(spacing: m.spacing) {
+                RestRing(rest: rest, tint: WatchTint.color(state.tint), diameter: m.ring)
+                controls(m)
+                footer
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .padding(.horizontal, geo.size.width * 0.1)
+                    .frame(width: geo.size.width, height: m.footer)
             }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
+        }
+        .ignoresSafeArea(.container, edges: .bottom)
+    }
+
+    /// iPhone injoignable ou geste perdu d'abord (sinon le bouton semble ne rien faire), puis la suite
+    @ViewBuilder private var footer: some View {
+        if !model.reachable || model.failed {
+            ConnectionNote()
+        } else if let exercise = state.exercise, !exercise.isEmpty {
+            Text("Ensuite : \(exercise)")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("Ensuite : \(exercise), série \(state.setNo ?? 1)")
         }
     }
 
@@ -172,21 +191,26 @@ private struct RestView: View {
     }
 }
 
-/// Mesures de l'écran de repos, proportionnelles à la zone visible (points) : 162 × ~160 sur 40 mm,
-/// 208 × ~205 sur 46 mm. Boutons de 34 à 48 points de haut (cible de toucher Apple watchOS), le reste à l'anneau.
+/// Mesures de l'écran de repos (points), proportionnelles à la zone visible : 162 × ~150 sur 40 mm,
+/// 208 × ~190 sur 46 mm. Boutons de 34 à 48 points de haut (cible de toucher watchOS), ligne du bas dans
+/// la marge basse de l'écran (au moins 18 points), le reste à l'anneau.
 struct RestLayout {
     let spacing: CGFloat
     let button: CGFloat
     let side: CGFloat
+    let footer: CGFloat
     let ring: CGFloat
 
-    init(size: CGSize) {
+    init(size: CGSize, bottomInset: CGFloat) {
         let w = max(size.width, 1), h = max(size.height, 1)
         spacing = (w * 0.03).rounded()
-        button = min(max(h * 0.26, 34), 48).rounded()
         side = (w * 0.25).rounded()
-        // Anneau : la hauteur restante sous les boutons, sans dépasser 80 % de la largeur
-        ring = max(40, min(h - button - spacing, w * 0.8)).rounded(.down)
+        footer = max(bottomInset, 18).rounded()
+        // Ce que la ligne du bas prend en plus de la marge basse est pris à la zone visible
+        let usable = h - max(0, footer - bottomInset)
+        button = min(max(usable * 0.26, 34), 48).rounded()
+        // Anneau : la hauteur restante au-dessus des boutons, sans dépasser 80 % de la largeur
+        ring = max(40, min(usable - button - 2 * spacing, w * 0.8)).rounded(.down)
     }
 }
 
