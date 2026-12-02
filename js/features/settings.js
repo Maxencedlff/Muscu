@@ -205,6 +205,7 @@ ${planAliasesSettingsHtml()}
         <div class="group-title">Aide</div>
         <div class="group">
           <button class="cell cell--nav" data-action="go-guide">${cellIco('questionmark.circle', 'blue')}<span class="cell__body"><span class="cell__title">Guide de l'app</span></span>${icon('chevron.right', 16)}</button>
+          <button class="cell cell--nav" data-action="go-guide-data">${cellIco('lock', 'blue')}<span class="cell__body"><span class="cell__title">Tes données</span><span class="cell__sub">Ce qui est gardé, qui le voit, comment l'effacer</span></span>${icon('chevron.right', 16)}</button>
           <button class="cell cell--action" data-action="tour-replay">${cellIco('hand.tap', 'blue')}<span class="cell__body"><span class="cell__title">Revoir la visite</span><span class="cell__sub">L'accueil, puis les conseils de chaque partie</span></span></button>
           <div class="cell">
             ${cellIco('info.circle', 'gray')}

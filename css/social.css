@@ -102,17 +102,20 @@ body.has-livebar .social-enable { bottom: calc(var(--tabbar-h) + 72px + env(safe
 .social-find { margin-top: 8px; background: none; color: var(--tint); }
 
 /* ── Cartes du fil : qui, la séance (nom, trois chiffres, record en or, muscles), réagir et commenter ── */
-.feed { display: flex; flex-direction: column; gap: 12px; }
-.feed-card { background: var(--cell); border-radius: 18px; overflow: hidden; }
+.feed { display: flex; flex-direction: column; gap: 16px; }
+/* Une carte par séance, séparée des autres par 16 px d'air (cartes du 02/12 : fond de cellule, blanc en clair,
+   #1C1C1E en sombre, sur le fond groupé gris ou noir) */
+.feed-card { background: var(--cell); border-radius: 16px; overflow: hidden; }
 .feed-card__who, .feed-card__main {
   display: flex; width: 100%; border: 0; background: none; color: var(--label); font: inherit; text-align: left; cursor: pointer;
   transition: background-color .15s;
 }
 .feed-card__who:active, .feed-card__main:active { background: var(--cell2); }
-.feed-card__who { align-items: center; gap: 12px; min-height: 56px; padding: 12px 16px 2px; }
+.feed-card__who { align-items: center; gap: 12px; min-height: 64px; padding: 12px 16px 4px; }
 .feed-card__who-text { min-width: 0; display: flex; flex-direction: column; }
 .feed-card__name { font-size: var(--fs-body); line-height: 1.3; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.feed-card__date { font-size: var(--fs-footnote); line-height: 1.3; color: var(--label2); white-space: nowrap; }
+.feed-card__date { font-size: var(--fs-footnote); line-height: 1.3; color: var(--label2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.feed-card__who .feed-card__label { font: inherit; letter-spacing: 0; }
 .feed-card__main { flex-direction: column; gap: 10px; min-height: 44px; padding: 8px 16px 6px; }
 /* Résumé (muscles, chiffres, record) : zone du double toucher « J'aime » (js/features/reactions-ui.js), qui
    n'ouvre rien et ne s'éclaire pas ; ni loupe, ni sélection, ni zoom au double toucher */
@@ -124,11 +127,13 @@ body.has-livebar .social-enable { bottom: calc(var(--tabbar-h) + 72px + env(safe
    groupe le plus travaillé à droite (img/muscles/<groupe>.webp, 600 × 400, bord gauche fondu, muscles en rouge),
    entière (contain) et décorative. La colonne de texte s'arrête avant le personnage ; un nom long revient à la ligne
    entre deux mots. Sans vignette (groupe inconnu, fichier absent, texte agrandi) : le texte prend toute la largeur. */
-.feed-card__head { position: relative; display: flex; width: 100%; min-height: 5.4rem; }
+.feed-card__head { position: relative; display: flex; align-items: center; width: 100%; min-height: 4.4rem; }
 .feed-card__head--noart, .feed-card__head:has(.mgc__img[data-missing]) { min-height: 0; }
-.feed-card__text { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; gap: 8px; width: 58%; min-width: 0; }
+.feed-card__text { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; gap: 6px; width: 64%; min-width: 0; }
+/* Exercices principaux : deux lignes au plus (feedExercisesLine), le détail est dans la séance */
+.feed-card__ex { font-size: var(--fs-subhead); line-height: 1.35; color: var(--label); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .feed-card__head--noart .feed-card__text, .feed-card__head:has(.mgc__img[data-missing]) .feed-card__text { width: 100%; }
-.feed-card__head .feed-card__img { top: 0; right: -6px; height: 5.4rem; width: auto; max-width: 46%; object-fit: contain; object-position: right center; }
+.feed-card__head .feed-card__img { top: 0; right: -6px; height: 4.4rem; width: auto; max-width: 36%; object-fit: contain; object-position: right center; }
 .feed-card__title { display: flex; flex-direction: column; gap: 1px; width: 100%; min-width: 0; }
 .feed-card__label { min-width: 0; font-size: var(--fs-title2); line-height: 1.25; font-weight: 700; letter-spacing: -.01em; overflow-wrap: break-word; hyphens: none; }
 .feed-card__title .feed-card__date { white-space: normal; }
@@ -138,7 +143,7 @@ html.type-xl .feed-card__head { min-height: 0; }
 .feed-card__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
 .feed-card__stat { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .feed-card__stat + .feed-card__stat { padding-left: 12px; box-shadow: inset .5px 0 0 var(--sep); }
-.feed-card__stat-val { font-size: var(--fs-title3); line-height: 1.25; font-weight: 700; white-space: nowrap; }
+.feed-card__stat-val { font-size: var(--fs-body); line-height: 1.25; font-weight: 700; white-space: nowrap; }
 .stat-unit { font-size: .75em; }   /* « 1 560 kg » : l'unité plus petite que le nombre (statUnitHtml) */
 .feed-card__stat-lbl { font-size: var(--fs-caption); line-height: 1.3; color: var(--label2); }
 /* Record noté : pastille dorée, lisible dans les deux thèmes (--gold-text sur un voile jaune léger) */
@@ -148,39 +153,34 @@ html.type-xl .feed-card__head { min-height: 0; }
   font-size: var(--fs-subhead); line-height: 1.35; font-weight: 600; color: var(--gold-text); overflow-wrap: anywhere;
 }
 .feed-card__rec-more { font-weight: 500; }
-/* Muscles : puces discrètes (texte, jamais une carte du corps : rien de lourd dans le fil) */
-.feed-card__muscles { display: flex; flex-wrap: wrap; gap: 6px; }
-.feed-card__chip { padding: 3px 9px; border-radius: var(--r-pill); background: var(--fill2); font-size: var(--fs-footnote); line-height: 1.35; color: var(--label2); }
 .feed-card__foot { display: flex; align-items: center; gap: 10px; min-height: 52px; margin: 0 16px; border-top: .5px solid var(--sep); }
-.feed-card__comment {
+.feed-card__comment--own {
   margin-left: auto; margin-right: -10px; min-height: 44px; min-width: 44px; padding: 0 10px; border: 0; background: none; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  color: var(--tint); font: inherit; font-size: var(--fs-subhead); font-weight: 600;   /* bleu : une action (panel t6, le gris se lisait comme une légende) */
+  display: inline-flex; align-items: center; gap: 6px; color: var(--label2); font: inherit; font-size: var(--fs-subhead); font-weight: 500;
 }
-.feed-card__comment:active { opacity: .6; }
-/* 320 pt (iPhone SE 1re génération) : chiffres un cran plus petits, « Commenter » en icône seule (nom gardé pour VoiceOver) */
-@media (max-width: 340px) {
+/* Qui a réagi, sur une ligne, au-dessus de la barre d'actions (« ❤️🔥 Toi et 2 autres ») */
+.feed-card__reactors { margin: 0; padding: 0 16px 10px; font-size: var(--fs-footnote); line-height: 1.35; color: var(--label2); }
+/* Barre d'actions fixe : trois cases égales séparées de la carte par un filet ; une action, pas une couleur (orange
+   réservé aux boutons pleins) ; ma réaction donnée : son emoji et le libellé en demi-gras. Appui long sur J'aime : ni
+   loupe, ni menu d'iOS, ni sélection. */
+.feed-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 4px; border-top: .5px solid var(--sep); }
+.feed-actions__btn {
+  min-height: 48px; min-width: 44px; padding: 0 2px; border: 0; background: none; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  color: var(--label2); font: inherit; font-size: var(--fs-subhead); font-weight: 500; white-space: nowrap;
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.feed-actions__btn:active { opacity: .6; }
+.feed-actions__btn--on { color: var(--label); font-weight: 600; }
+.feed-actions__lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.react__emoji { font-size: min(1.1rem, 22px); line-height: 1; }   /* plafonné : en texte agrandi l'emoji débordait */
+/* Sous 380 pt (iPhone SE, mini) : les icônes seules, noms gardés pour VoiceOver */
+@media (max-width: 379px) {
+  .feed-actions__lbl, .feed-card__comment--own span { display: none; }
   .feed-card__stat-val { font-size: var(--fs-body); }
   .feed-card__stat + .feed-card__stat { padding-left: 8px; }
-  .feed-card__comment span { display: none; }
 }
-
-/* Réaction (js/features/reactions-ui.js) : le cœur (emoji seul, plein à la teinte une fois donné), puis « + » (les
-   autres ; ma réaction à sa place si c'en est une autre). Appui long : pas de loupe ni de menu d'iOS, pas de sélection. */
-.react-pair { display: inline-flex; align-items: center; gap: 4px; }
-.react {
-  min-height: 44px; min-width: 52px; padding: 0 14px; justify-content: center; border: 0; cursor: pointer; background: none; position: relative; z-index: 0;
-  display: inline-flex; align-items: center; gap: 6px; margin-left: -4px;
-  color: var(--tint); font: inherit; font-size: var(--fs-subhead); font-weight: 600;
-  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation;
-}
-.react::before { content: ''; position: absolute; inset: 7px 0; border-radius: var(--r-pill); background: var(--fill2); z-index: -1; transition: background .15s; }
-.react--on { color: var(--on-tint); }
-.react--on::before { background: var(--tint-fill); }
-.react:active { opacity: .6; }
-.react__emoji { font-size: min(1.1rem, 22px); line-height: 1; }   /* plafonné : en texte agrandi le cœur débordait de sa pastille */
-.react--more { min-width: 44px; padding: 0 12px; margin-left: 0; color: var(--label2); }
-.react--more.react--on { color: var(--on-tint); }
+html.type-xl .feed-actions__lbl { display: none; }
 
 /* Double toucher sur le résumé : un cœur apparaît au centre puis s'efface (0,8 s), sans lueur ni dégradé ;
    réduire les animations : il apparaît et s'efface, sans grossir */
@@ -201,8 +201,6 @@ html.type-xl .feed-card__head { min-height: 0; }
   .like-burst { animation-name: like-fade; animation-duration: .8s !important; }
 }
 .react__count { font-size: var(--fs-subhead); color: var(--label2); white-space: nowrap; }
-/* Nombre seul (❤️ uniquement) : collé au cœur, comme le compteur d'Instagram ou de Photos */
-.react__count--bare { margin-left: -2px; }
 /* Ma séance (Mon profil) : résumé seul, à la hauteur d'un bouton */
 .react-own { min-height: 44px; display: inline-flex; align-items: center; }
 .react-own__none { font-size: var(--fs-subhead); color: var(--label2); }
@@ -226,7 +224,7 @@ html.type-xl .feed-card__head { min-height: 0; }
 @keyframes react-pop { from { opacity: 0; transform: scale(.85) translateY(6px); } }
 @media (prefers-reduced-motion: reduce) {
   .react-picker { animation: none; }
-  .react-picker__btn, .react::before { transition: none; }
+  .react-picker__btn { transition: none; }
 }
 
 /* Séance d'un ami : les six réactions côte à côte, la mienne sur un disque */
@@ -437,3 +435,31 @@ html.type-xl .feed-card__stat + .feed-card__stat { padding-left: 0; box-shadow: 
 html.type-xl .feed-card__comment span { display: none; }
 
 .nowrap { white-space: nowrap; }
+
+/* Tirer pour actualiser (onglet Social ou Coach) : bande vide au repos, qui grandit avec le doigt ; icône qui tourne
+   pendant la relecture (immobile avec « réduire les animations ») */
+.ptr { height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 8px;
+  color: var(--label2); font-size: var(--fs-footnote); transition: height .2s; }
+.ptr--ready .icon { transform: rotate(180deg); }
+.ptr .icon { transition: transform .2s; }
+.ptr--busy .icon { animation: ptr-spin .9s linear infinite; }
+@keyframes ptr-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ptr--busy .icon { animation: none; } }
+
+/* Cartes du fil, tour 2 des juges (02/12) : exercices et vignette sur une même grille, la vignette dans un carré
+   arrondi de 72 pt (elle ne flotte plus) ; air régulier sous l'en-tête ; « qui a réagi » lisible ; filet pleine
+   largeur au-dessus de la barre d'actions */
+.feed-card__main { padding: 4px 16px 4px; }
+.feed-card__head { display: grid; grid-template-columns: minmax(0, 1fr) 72px; gap: 12px; align-items: center; min-height: 0; }
+.feed-card__head--noart, .feed-card__head:has(.mgc__img[data-missing]) { grid-template-columns: minmax(0, 1fr); }
+.feed-card__text, .feed-card__head--noart .feed-card__text { width: auto; }
+.feed-card__head .feed-card__img { position: static; width: 72px; height: 72px; max-width: none; border-radius: 12px; background: var(--fill2); object-fit: contain; object-position: center; }
+html.type-xl .feed-card__head { grid-template-columns: minmax(0, 1fr); }
+.feed-card__ex { font-size: var(--fs-body); font-weight: 500; }
+.feed-card__sum { padding: 10px 16px 12px; }
+.feed-card__reactors { padding: 0 16px 10px; font-size: var(--fs-subhead); color: var(--label2); }
+.feed-actions { margin: 0; padding: 0 4px; }
+/* Tour 3 des juges : « qui a réagi » lu sans effort, la recherche un peu plus près du fil */
+.feed-card__reactors { padding: 2px 16px 12px; color: var(--label); }
+.friends-view .social-search { margin-bottom: 12px; }
+.feed-card__count { font-size: var(--fs-footnote); color: var(--label2); }

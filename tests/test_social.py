@@ -266,7 +266,7 @@ def t_fil(bench, eng, dev, theme):
         first = cards.first
         ft = first.inner_text().replace('\u202f', ' ').replace('\u00a0', ' ')
         R.check('lea' in ft and 'Push' in ft and 'Durée' in ft and 'Volume' in ft and re.search('1[\u202f\xa0 ]560 kg', ft) and 'Séries' in ft, f'{t} carte : pseudo, nom, durée, volume, séries ({ft!r})')
-        R.check(first.locator('.feed-card__chip').all_inner_texts()[:1] == ['Pectoraux'], f'{t} carte : muscles travaillés ({first.locator(".feed-card__chip").all_inner_texts()})')
+        R.check('Pectoraux' in first.locator('.feed-card__muscles').inner_text(), f'{t} carte : muscles travaillés, dits à VoiceOver ({first.locator(".feed-card__muscles").inner_text()!r})')
         R.check(first.locator('[data-action="social-open-comments"]').count() == 1, f'{t} carte : « Commenter »')
         R.check(first.locator('.avatar').inner_text() == '🦊', f'{t} carte : avatar emoji')
         R.check(page.evaluate("Object.keys(social.feeds[''].rows[0].s).sort().join()") == 'category,date,duration,exercises,label,programme', f'{t} séance reçue : liste blanche seulement')
@@ -283,14 +283,14 @@ def t_fil(bench, eng, dev, theme):
         R.check(page.locator('[data-action="social-more"]').count() == 0, f'{t} fin du fil : plus de bouton')
         # Réaction (un toucher sur le cœur) : ❤️ donné puis retiré (détail des réactions : test_reactions.py)
         bravo = page.locator('.feed-card').first.locator('[data-action="social-react"]')
-        R.check(bravo.inner_text().strip() == '❤️' and bravo.get_attribute('aria-label') == 'J\'aime' and 'bravo' not in page.inner_text('#app').lower(),
-                f'{t} bouton : ❤️ seul, sans « Bravo » ({bravo.inner_text()!r})')
+        R.check(bravo.get_attribute('aria-label') == 'J\'aime' and 'bravo' not in page.inner_text('#app').lower(),
+                f'{t} bouton : « J\'aime », sans « Bravo » ({bravo.inner_text()!r})')
         bravo.click()
         settle(page)
         bravo = page.locator('.feed-card').first.locator('[data-action="social-react"]')
-        R.check(bravo.get_attribute('aria-pressed') == 'true' and page.locator('.feed-card').first.locator('.react__count').inner_text().strip() == '1', f'{t} ❤️ donné, « 1 » à côté du cœur')
+        R.check(bravo.get_attribute('aria-pressed') == 'true' and 'Toi' in page.locator('.feed-card').first.locator('.feed-card__reactors').inner_text(), f'{t} ❤️ donné, « Toi » sous la carte')
         R.check(page.evaluate('__sb.so.bravos.map(b => b.kind)') == ['like'], f'{t} ❤️ enregistré')
-        R.check(small_targets(page, '.react') == [], f'{t} cœur et « + » : 44 pt')
+        R.check(small_targets(page, '.feed-actions__btn') == [], f'{t} barre d\'actions : 44 pt')
         shot(page, LOT, f'4b-bravo-{t}')
         bravo.click()
         settle(page)
@@ -402,7 +402,7 @@ def t_profil(bench, eng, dev, theme):
         shot(page, LOT, f'6-recherche-{t}')
         page.click('.social-results [data-action="social-follow"]')
         settle(page)
-        R.check('Demandé' in page.inner_text('.social-results'), f'{t} demande envoyée : « Demandé »')
+        R.check('En attente' in page.inner_text('.social-results'), f'{t} demande envoyée : « En attente »')
         # Bloqué par ugo : invisible dans la recherche
         page.fill('#socialSearch', 'ug')
         settle(page)

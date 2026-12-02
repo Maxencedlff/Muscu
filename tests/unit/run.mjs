@@ -121,6 +121,7 @@ const SCRIPTS = [
   'js/data/muscle-load.js',
   'js/data/recap.js',
   'js/data/app-icons.js',
+  'js/data/guide-social.js',
   'js/data/guide.js',
   'js/data/onboarding.js',
   'js/data/tour.js',

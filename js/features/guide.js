@@ -52,7 +52,25 @@ function guideListHtml() {
         <div class="group">${topics.map(guideRowHtml).join('')}</div>`).join('');
 }
 
-function renderGuide() {
+// sectionId : une seule section, ouverte depuis Réglages (« Questions sur l'app et tes données ») ; sinon tout le guide
+function guideSectionHtml(sectionId) {
+  const s = GUIDE_SECTIONS.find(x => x.id === sectionId);
+  const topics = s ? s.topics.filter(guideShown) : [];
+  if (!topics.length) return '<div class="empty-note">Sujet introuvable.</div>';
+  // Sujets regroupés par leur champ group (Questions sur l'app et tes données : gardé, qui voit quoi, santé…)
+  const groups = [];
+  topics.forEach(t => { const g = groups[groups.length - 1]; if (g && g.title === (t.group || '')) g.topics.push(t); else groups.push({ title: t.group || '', topics: [t] }); });
+  return groups.map(g => `${g.title ? `<h2 class="group-title">${esc(g.title)}</h2>` : ''}<div class="group">${g.topics.map(guideRowHtml).join('')}</div>`).join('');
+}
+function renderGuide(sectionId) {
+  const s = sectionId && GUIDE_SECTIONS.find(x => x.id === sectionId);
+  if (s) {
+    return `
+    <div class="view guide-view view--grouped">
+      ${navBar({ title: esc(s.short || s.title), large: false })}
+      <div class="scr">${guideSectionHtml(s.id)}</div>
+    </div>`;
+  }
   return `
     <div class="view guide-view view--grouped">
       ${navBar({ title: 'Guide' })}
@@ -64,6 +82,15 @@ function renderGuide() {
         <div id="guideList">${guideListHtml()}</div>
       </div>
     </div>`;
+}
+
+// Bouton « Ouvrir … » d'un sujet : le réglage dont il parle, d'un toucher (Questions sur l'app et tes données).
+// go = { action, label, data? } ; l'action est une de celles de l'app (tests/unit/guide.mjs)
+function guideGoHtml(t) {
+  const g = t.go;
+  if (!g?.action) return '';
+  const data = Object.entries(g.data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
+  return `<button class="btn btn--primary btn--full guide-go" data-action="${esc(g.action)}"${data}>${esc(g.label)}</button>`;
 }
 
 function renderGuideTopic(id) {
@@ -83,6 +110,7 @@ function renderGuideTopic(id) {
           <p class="guide-lead">${guideRich(t.lead)}</p>
           ${t.steps?.length ? `<${tag} class="guide-steps guide-steps--${tag}">${t.steps.map(s => `<li>${guideRich(s)}</li>`).join('')}</${tag}>` : ''}
         </div>
+        ${guideGoHtml(t)}
         ${related.length ? `
         <h2 class="group-title">Voir aussi</h2>
         <div class="group">${related.map(guideRowHtml).join('')}</div>` : ''}
@@ -90,7 +118,7 @@ function renderGuideTopic(id) {
     </div>`;
 }
 
-SCREENS.set('guide', { render: () => renderGuide() });
+SCREENS.set('guide', { render: sectionId => renderGuide(sectionId) });
 SCREENS.set('guide-topic', { render: id => renderGuideTopic(id) });
 
 // Recherche : seule la liste est redessinée (le champ garde le focus et le clavier)
@@ -103,6 +131,8 @@ document.addEventListener('input', e => {
 
 registerActions({
   'go-guide': () => { guideQuery = ''; navigate('guide'); },
+  // Réglages › Aide › Questions sur l'app et tes données : la section « donnees » du guide
+  'go-guide-data': () => { navigate(makeRoute('guide', 'donnees')); },
   'open-guide-topic': (e, el) => {
     if (!guideShown(guideTopic(el.dataset.id))) return;
     document.activeElement?.blur?.();   // clavier de la recherche refermé

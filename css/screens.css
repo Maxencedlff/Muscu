@@ -810,6 +810,7 @@ html.type-xl .segmented__btn { white-space: normal; overflow-wrap: anywhere; lin
   background: var(--fill2); color: var(--label2); font-size: var(--fs-footnote); line-height: 1.059rem;
 }
 .guide-card { padding: 14px 16px 16px; overflow-wrap: anywhere; }
+.guide-go { margin: 12px 0 4px; }
 .guide-lead { font-size: var(--fs-body); line-height: 1.4; }
 .guide-steps { margin-top: 12px; padding-left: 22px; font-size: var(--fs-callout); line-height: 1.45; }
 .guide-steps li + li { margin-top: 8px; }
@@ -1007,3 +1008,4 @@ html.type-xl .pv-summary .icon { width: 1.1em; height: 1.1em; flex-shrink: 0; ma
 /* Sélecteur d'apps, Centre de contrôle : rien du coffre ne reste visible */
 body.pv-shield .photo-vault .scr { filter: blur(30px); }
 body.pv-shield::after { content: ''; position: fixed; inset: 0; z-index: 10000; background: var(--bg); }
+

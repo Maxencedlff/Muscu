@@ -76,10 +76,11 @@ function feedStatsHtml(s) {
     [String(n), n > 1 ? 'Séries' : 'Série']].filter(Boolean);
   return `<span class="feed-card__stats">${stats.map(([v, l]) => `<span class="feed-card__stat"><span class="feed-card__stat-val num">${statUnitHtml(v)}</span><span class="feed-card__stat-lbl">${l}</span></span>`).join('')}</span>`;
 }
-// Muscles : puces pour l'œil, une phrase pour VoiceOver (hors d'un bouton, aria-label sur un span ne serait pas lu)
+// Muscles travaillés : la vignette les montre en rouge ; une phrase pour VoiceOver seulement (les puces de texte
+// répétaient la vignette : cartes du 02/12, « une information une fois »)
 function feedMusclesHtml(s) {
   const m = feedMuscles(s);
-  return m.length ? `<span class="feed-card__muscles"><span class="sr-text">${esc(`Muscles : ${m.join(', ')}`)}</span>${m.map(x => `<span class="feed-card__chip" aria-hidden="true">${esc(x)}</span>`).join('')}</span>` : '';
+  return m.length ? `<span class="feed-card__muscles sr-text">${esc(`Muscles : ${m.join(', ')}`)}</span>` : '';
 }
 
 // Vignette 3D du groupe le plus travaillé d'une séance reçue (ami, élève) : mainGroupOf (js/features/progress-muscles.js)
@@ -89,26 +90,58 @@ function feedMusclesHtml(s) {
 const OTHERS_MUSCLES_INDEX = new Map();
 function sessionGroupOf(exercises) { return mainGroupOf(exercises, OTHERS_MUSCLES_INDEX); }
 
-// Carte du fil, illustrée comme l'Historique : qui et quand (vers son profil), puis la séance (vers le détail des
-// séries, au premier toucher) : nom à gauche, vignette du groupe travaillé à droite (décorative) ; puis le résumé
-// (muscles, les trois chiffres, le record en or), zone du double toucher « J'aime » qui n'ouvre rien
-// (js/features/reactions-ui.js, décision du 17/11) ; puis réagir et Commenter (la séance, sur ses commentaires).
-// Ma séance (Mon profil) : le résumé des réactions seulement, pas de double toucher.
-// owner : false sur l'écran du profil (la personne est déjà nommée), la date passe alors sous le nom de séance.
+// Ligne « qui a réagi » sous la carte d'un ami : emojis reçus puis « Toi et 2 autres » (le serveur ne donne les noms
+// que sur mes propres séances) ; rien sans réaction
+function feedReactorsHtml(row) {
+  const n = reactionTotal(row.reactions);
+  if (!n) return '';
+  const emojis = reactionsTop(row.reactions, 3).map(k => reactionOf(k).emoji).join('');
+  return `<p class="feed-card__reactors"><span aria-hidden="true">${emojis}</span> <span>${esc(reactorsShort(n, row.my))}</span><span class="sr-text">, ${esc(reactionsSpoken(row.reactions))}</span></p>`;
+}
+
+// Barre d'actions fixe sous la carte d'un ami, trois cases égales : J'aime (un toucher ; appui long : le choix),
+// Réagir (les autres réactions), Commenter (la séance, ouverte sur ses commentaires). Sous 380 pt, les icônes
+// seules (noms gardés pour VoiceOver). Pas de « Partager » : la séance d'un ami n'est pas à moi, elle ne sort pas
+// de l'app (docs/SOCIAL_V1.md, Principes).
+function feedActionsHtml(row, label) {
+  const liked = row.my === REACTION_DEFAULT, other = liked ? null : reactionOf(row.my);
+  const ids = `data-owner="${esc(row.owner)}" data-id="${esc(row.id)}"`;
+  return `<div class="feed-actions" role="group" aria-label="${esc(`Actions sur la séance ${label}`)}">
+        <button class="feed-actions__btn ${liked ? 'feed-actions__btn--on' : ''}" data-action="social-react" ${ids}
+          aria-pressed="${liked}" aria-label="J'aime" aria-describedby="reactHint">
+          ${liked ? `<span class="react__emoji" aria-hidden="true">${reactionOf(REACTION_DEFAULT).emoji}</span>` : icon('heart', 20)}<span class="feed-actions__lbl" aria-hidden="true">J'aime</span>
+        </button>
+        <button class="feed-actions__btn ${other ? 'feed-actions__btn--on' : ''}" data-action="social-react-more" ${ids} aria-haspopup="menu"
+          aria-label="${esc(other ? `Autres réactions, la tienne : ${other.label}` : 'Autres réactions')}">
+          ${other ? `<span class="react__emoji" aria-hidden="true">${other.emoji}</span>` : icon('plus', 20)}<span class="feed-actions__lbl" aria-hidden="true">${other ? esc(other.label) : 'Réagir'}</span>
+        </button>
+        <button class="feed-actions__btn feed-card__comment" data-action="social-open-comments" ${ids} aria-label="${esc(`Commenter la séance ${label}`)}">${icon('bubble.left', 20)}<span class="feed-actions__lbl" aria-hidden="true">Commenter</span></button>
+      </div>`;
+}
+
+// Carte du fil (recette des cartes du 02/12, inspirée du fil de Pépite) : une carte séparée par séance ; en-tête
+// avatar 40 pt, pseudo en demi-gras, puis « Séance Legs · 2 h » en gris (vers son profil) ; la séance en bref
+// (exercices principaux à gauche, vignette des muscles en rouge à droite : vers le détail des séries) ; le résumé
+// (trois chiffres, record en or), zone du double toucher « J'aime » qui n'ouvre rien (js/features/reactions-ui.js) ;
+// « qui a réagi » sur une ligne ; puis la barre d'actions. Ma séance (Mon profil) : le résumé des réactions seulement.
+// owner : false sur l'écran du profil (la personne est déjà nommée) : le nom de la séance et sa date passent en tête.
 // Texte agrandi : plus de vignette (css/muscles.css), le texte prend toute la largeur.
 function feedCardHtml(row, { owner = true } = {}) {
   const s = row.s, p = { user_id: row.owner, username: row.username, avatar: row.avatar };
   const mine = row.owner === social.userId;
   const art = progThumbHtml(sessionGroupOf(s.exercises), 'feed-card__img');
+  const who = personName(p);
   return `
     <article class="feed-card" data-owner="${esc(row.owner)}" data-id="${esc(row.id)}">
       ${owner ? `<button class="feed-card__who" data-action="social-open-profile" data-uid="${esc(row.owner)}">
-        ${personAvatar(p)}<span class="feed-card__who-text"><span class="feed-card__name">${esc(personName(p))}</span><span class="feed-card__date">${esc(fmtAgo(row.doneAt))}</span></span>
+        ${personAvatar(p)}<span class="feed-card__who-text"><span class="feed-card__name">${esc(who)}</span><span class="feed-card__date">Séance <span class="feed-card__label">${esc(s.label)}</span> · ${esc(fmtAgoShort(row.doneAt))}</span></span>
       </button>` : ''}
-      <button class="feed-card__main" data-action="social-open-session" data-owner="${esc(row.owner)}" data-id="${esc(row.id)}">
+      <button class="feed-card__main" data-action="social-open-session" data-owner="${esc(row.owner)}" data-id="${esc(row.id)}" aria-label="${esc(owner ? `Voir la séance ${s.label} de ${who}` : `Voir la séance ${s.label} du ${fmtDate(row.doneAt)}`)}">
         <span class="feed-card__head${art ? '' : ' feed-card__head--noart'}">
           <span class="feed-card__text">
-            <span class="feed-card__title"><span class="feed-card__label">${esc(s.label)}</span>${owner ? '' : `<span class="feed-card__date">${fmtDate(row.doneAt)}</span>`}</span>
+            ${owner ? '' : `<span class="feed-card__title"><span class="feed-card__label">${esc(s.label)}</span><span class="feed-card__date">${fmtDate(row.doneAt)}</span></span>`}
+            ${s.exercises.length ? `<span class="feed-card__ex">${esc(feedExercisesLine(s, 2))}</span>` : ''}
+            ${s.exercises.length ? `<span class="feed-card__count">${esc(plural(s.exercises.length, 'exercice', 'exercices'))}</span>` : ''}
           </span>
           ${art}
         </span>
@@ -118,11 +151,10 @@ function feedCardHtml(row, { owner = true } = {}) {
         ${feedStatsHtml(s)}
         ${feedRecordHtml(s)}
       </div>
-      <div class="feed-card__foot">${mine
-        ? `<span class="react-own">${reactionsSummary(row.reactions) ? reactionsSummaryHtml(row.reactions) : '<span class="react-own__none">Aucune réaction</span>'}</span>`
-        : reactionBarHtml(row)}
-        <button class="feed-card__comment" data-action="social-open-comments" data-owner="${esc(row.owner)}" data-id="${esc(row.id)}" aria-label="${esc(`Commenter la séance ${s.label} de ${personName(p)}`)}">${icon('bubble.left', 20)}<span aria-hidden="true">Commenter</span></button>
-      </div>
+      ${mine
+        ? `<div class="feed-card__foot"><span class="react-own">${reactionsSummary(row.reactions) ? reactionsSummaryHtml(row.reactions) : '<span class="react-own__none">Aucune réaction</span>'}</span>
+        <button class="feed-card__comment feed-card__comment--own" data-action="social-open-comments" data-owner="${esc(row.owner)}" data-id="${esc(row.id)}" aria-label="${esc(`Commentaires de la séance ${s.label}`)}">${icon('bubble.left', 20)}<span aria-hidden="true">Commentaires</span></button></div>`
+        : `${feedReactorsHtml(row)}${feedActionsHtml(row, s.label)}`}
     </article>`;
 }
 
@@ -197,7 +229,7 @@ function renderFriends() {
   return `
     <div class="view view--grouped friends-view${coachTab ? ' friends-view--coach' : ''}">
       ${navBar({ title: tabMeta('friends').label, right })}
-      <div class="scr">${segs}${body}</div>
+      <div class="scr"><div class="ptr" aria-hidden="true">${icon('arrow.clockwise', 20)}<span class="ptr__lbl">Tire pour actualiser</span></div>${segs}${body}</div>
     </div>`;
 }
 // Segment montré à la prochaine ouverture de l'onglet (compte coach) : Élèves après avoir retiré un élève,
@@ -262,6 +294,8 @@ function activationHtml() {
   const name = account.profile?.username;
   const ready = !!name && socialAgeOk;
   const coached = coachRole().hasCoach;
+  // Ce qui manque pour activer, dit sous le bouton grisé (avant : un « Activer » grisé sans dire pourquoi)
+  const todo = [name ? '' : 'choisis un pseudo', socialAgeOk ? '' : 'confirme ton âge'].filter(Boolean);
   const sub = 'Suis les séances de tes amis et <span class="nowrap">réagis-y</span>. Seules les personnes que tu acceptes voient les tiennes.';
   return `
         ${coached ? `<div class="group-title">Social (facultatif)</div>
@@ -283,7 +317,7 @@ function activationHtml() {
           </button>
         </div>
         <button class="btn ${coached ? 'btn--secondary' : 'btn--primary'} btn--full social-enable" data-action="social-enable" ${ready ? '' : 'disabled'}>${coached ? 'Ajouter aussi des amis' : 'Activer'}</button>
-        <div class="group-foot">${name ? 'On te trouve avec ce pseudo.' : 'Il faut un pseudo pour qu\'on te trouve.'}${socialTeenByAge() ? ' Tes séances sont masquées par défaut. Tu choisis celles à montrer.' : ''} Tes notes, ton poids et tes données Santé ne sont jamais montrés à ceux qui te suivent.${coachRole().hasCoach ? ` ${myCoachWord('Ton')} voit en plus tes séances et leur note de séance, et ton poids si tu choisis de le partager.` : ''} <button class="link-inline" data-action="social-rules">Règles de la communauté</button></div>`;
+        <div class="group-foot">${todo.length ? `${capitalize(todo.join(' et '))} pour activer. ` : ''}${socialTeenByAge() ? 'Tes séances sont masquées par défaut. ' : ''}Tes notes, ton poids et tes données Santé ne sont jamais montrés à ceux qui te suivent.${coached ? ` ${myCoachWord('Ton')} voit en plus tes séances et leur note de séance, et ton poids si tu choisis de le partager.` : ''} <button class="link-inline" data-action="social-rules">Règles de la communauté</button></div>`;
 }
 
 function enabledBodyHtml() {
@@ -292,13 +326,13 @@ function enabledBodyHtml() {
   const st = social.state;
   const pending = st?.pending_in || [];
   const requests = pending.length ? `
-        <div class="group-title">Demandes d'ami</div>
+        <div class="group-title">Veulent te suivre</div>
         <div class="group">${pending.map(p => personRowHtml(p,
-          pill('social-accept', p.user_id, 'Accepter', { fill: true, aria: `Accepter ${personName(p)} comme ami` })
+          pill('social-accept', p.user_id, 'Accepter', { fill: true, aria: `Accepter ${personName(p)} : il verra tes séances` })
           + `<button class="social-x" data-action="social-refuse" data-uid="${esc(p.user_id)}" aria-label="${esc(`Refuser ${personName(p)}`)}">${icon('xmark', 14)}</button>`,
           // Déjà mon élève : l'amitié est un lien à part, rien à accepter pour le suivi (juges du 26/11 : on croyait devoir
           // accepter son élève une deuxième fois)
-          typeof coachStudent === 'function' && coachStudent(p.user_id) ? 'Déjà ton élève · demande d\'ami en plus' : '')).join('')}</div>` : '';
+          typeof coachStudent === 'function' && coachStudent(p.user_id) ? 'Déjà ton élève · veut aussi te suivre' : '')).join('')}</div>` : '';
   // Hors ligne : un seul message (panel Apple du 08/11 : « demandes pas à jour » s'ajoutait au bloc « Pas d'Internet »
   // du fil vide, alors qu'aucune demande n'était affichée). Demandes affichées : la note les cite, et le fil aussi
   // s'il a des séances (sa propre note est alors tue) ; sans demande, le fil dit seul ce qu'il en est.
@@ -333,7 +367,7 @@ function searchResultsHtml(q) {
   if (!r.rows.length) return `<div class="empty-note">Aucun pseudo ne commence par « ${esc(q)} ».</div>`;
   return `<div class="group social-results">${r.rows.map(p => {
     const rel = socialRelation(p.user_id, social.state).status;
-    const status = rel === 'following' ? 'Suivi' : rel === 'requested' ? 'Demandé' : '';
+    const status = rel === 'following' ? 'Suivi' : rel === 'requested' ? 'En attente' : '';
     const trailing = status ? `<span class="social-status">${status}</span>`
       : pill('social-follow', p.user_id, 'Suivre', { fill: true, aria: `Suivre ${personName(p)}` });
     return personRowHtml(p, trailing, p.relation === 'follows_you' ? 'Te suit' : '');
@@ -482,7 +516,7 @@ function renderSocialProfile(uid) {
   const p = socialPerson(uid) || {};
   const rel = socialRelation(uid, social.state);
   const name = personName(p);
-  const sub = { following: rel.followsYou ? 'Vous vous suivez' : 'Suivi', requested: 'Demande envoyée', blocked: 'Bloqué' }[rel.status]
+  const sub = { following: rel.followsYou ? 'Vous vous suivez' : 'Tu suis ce compte', requested: 'Demande envoyée, en attente', blocked: 'Bloqué' }[rel.status]
     || (rel.followsYou ? 'Te suit' : '');
   const main = {
     none: `<button class="btn btn--primary btn--full" data-action="social-follow" data-uid="${esc(uid)}">Suivre</button>`,
@@ -500,7 +534,7 @@ function renderSocialProfile(uid) {
   const sessions = rel.status === 'following'
     ? `<div class="group-title">Séances</div>${feedListHtml(uid, { owner: false, empty: 'Aucune séance visible pour l\'instant.' })}`
     : rel.status === 'blocked' ? ''
-    : `<div class="empty-note social-profile__locked">${rel.status === 'requested' ? 'Ses séances s\'afficheront ici quand ta demande sera acceptée.' : 'Suis cette personne pour voir ses séances, une fois ta demande acceptée.'}</div>`;
+    : `<div class="empty-note social-profile__locked">${rel.status === 'requested' ? 'Ses séances s\'afficheront ici quand ta demande sera acceptée.' : 'Touche Suivre. Ses séances s\'afficheront ici quand ta demande sera acceptée.'}</div>`;
   return `
     <div class="view view--grouped social-profile-view">
       ${navBar({ title: esc(name), large: false })}
@@ -562,7 +596,7 @@ function renderSocialManage() {
         <div class="group">
           <button class="cell cell--destructive" data-action="social-disable">Désactiver le social</button>
         </div>
-        <div class="group-foot">Tu disparais de la recherche et tes séances sont masquées. Tes listes Suivis et Te suivent reviennent si tu réactives.</div>
+        <div class="group-foot">Personne ne te trouve et tes séances sont masquées. Tu retrouves tout si tu réactives.</div>
       </div>
     </div>`;
 }
@@ -672,7 +706,7 @@ function socialToast(r, okText) {
 async function reportFlow(uid, ref) {
   const name = personName(socialPerson(uid));
   const reason = await dialog({ type: 'sheet', title: ref ? 'Signaler cette séance' : `Signaler ${name}`,
-    message: `Pourquoi ? ${name} ne saura pas que c'est toi.`,
+    message: `Pourquoi\u00a0? ${name} ne saura pas que c'est toi.`,
     actions: [...REPORT_REASONS.map(r => ({ label: r.label, value: r.reason })), { label: 'Annuler', style: 'cancel' }] });
   if (!reason) return;
   let details = '';
@@ -711,7 +745,7 @@ async function blockCoachFlow(uid, key) {
     actions: [{ label: 'Signaler d\'abord', value: 'report' }, { label: 'Bloquer', value: 'block', style: 'destructive' }, { label: 'Annuler', style: 'cancel' }] });
   if (choice === 'report') {
     const reason = await dialog({ type: 'sheet', title: `Signaler ${name}`,
-      message: `Pourquoi ? ${name} ne saura pas que c'est toi. Les 50 derniers messages sont joints pour l'équipe de modération, puis ${name} est bloqué.`,
+      message: `Pourquoi\u00a0? ${name} ne saura pas que c'est toi. Les 50 derniers messages sont joints pour l'équipe de modération, puis ${name} est bloqué.`,
       actions: [...REPORT_REASONS.map(x => ({ label: x.label, value: x.reason })), { label: 'Annuler', style: 'cancel' }] });
     if (!reason) return false;
     const r = await chatReport(key, reason);
@@ -763,7 +797,7 @@ registerActions({
     render();
   },
   'social-disable': async () => {
-    if (!(await confirmSheet('Désactiver le social ?', 'Tu disparais de la recherche et tes séances sont masquées. Tes listes Suivis et Te suivent reviennent si tu réactives.', 'Désactiver'))) return;
+    if (!(await confirmSheet('Désactiver le social ?', 'Personne ne te trouve et tes séances sont masquées. Tu retrouves tout si tu réactives.', 'Désactiver'))) return;
     const r = await socialDisable();
     if (!socialToast(r, 'Social désactivé')) return;
     socialAgeOk = false;

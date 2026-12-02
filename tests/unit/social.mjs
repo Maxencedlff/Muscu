@@ -13,6 +13,20 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     sameJSON(bad, []);
     assert.ok(fs.readFileSync(path.join(dir, 'features/diet-editor.js'), 'utf8').includes('Coach › Élèves'), 'plans diète : envoyés depuis Coach › Élèves');
   });
+  test('fil : date courte de l\'en-tête et ligne « qui a réagi » (cartes du 02/12)', () => {
+    const now = Date.UTC(2026, 10, 25, 12);
+    assert.equal(run(`fmtAgoShort(${now - 30_000}, ${now})`), 'à l\'instant');
+    assert.equal(run(`fmtAgoShort(${now - 5 * 60_000}, ${now})`), '5 min');
+    assert.equal(run(`fmtAgoShort(${now - 2 * 3600_000}, ${now})`), '2 h');
+    assert.equal(run(`fmtAgoShort(${now - 30 * 3600_000}, ${now})`), 'hier');
+    assert.equal(run(`fmtAgoShort(${now - 3 * 86400_000}, ${now})`), '3 j');
+    assert.ok(/nov/.test(run(`fmtAgoShort(${now - 9 * 86400_000}, ${now})`)), 'au-delà d\'une semaine : la date');
+    assert.equal(run('reactorsShort(0, true)'), '');
+    assert.equal(run('reactorsShort(1, "heart")'), 'Toi');
+    assert.equal(run('reactorsShort(3, "heart")'), 'Toi et 2 autres');
+    assert.equal(run('reactorsShort(2, "heart")'), 'Toi et 1 autre');
+    assert.equal(run('reactorsShort(4, null)'), '4 réactions');
+  });
   test('amis : séance d\'un autre réduite à la liste blanche, champs bornés', () => {
     const s = run(`cleanPublicSession({ date: 1e12, duration: 3e6, programme: 'ppl', category: 'push', label: 'Push', notes: 'privé', bodyKg: 80, hidden: true, extra: 1,
       exercises: [{ name: 'DC', measure: 'reps', muscles: ['x'], sets: [{ weight: 80, reps: '8', rpe: 9 }, null] }, { name: '' }, 'x'] })`);

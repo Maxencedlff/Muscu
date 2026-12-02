@@ -136,7 +136,7 @@ def t_pratiquant(bench, eng, dev, theme):
         # Carte : séance, chiffres, record en or, muscles, réagir, commenter
         card = page.locator('.feed-card[data-id="l0"]')
         txt = card.inner_text().replace(' ', ' ').replace(' ', ' ')
-        R.check('lea' in txt and 'il y a 2 h' in txt and 'Legs' in txt, f'{t} carte : qui, quand, quoi ({txt!r})')
+        R.check('lea' in txt and 'Séance Legs · 2 h' in txt, f'{t} carte : qui, quand, quoi ({txt!r})')
         stats = [x.replace(' ', ' ').replace(' ', ' ') for x in card.locator('.feed-card__stat').all_inner_texts()]
         R.check(len(stats) == 3 and stats[0].startswith('58 min') and 'Durée' in stats[0] and 'Volume' in stats[1] and stats[2].startswith('5') and 'Séries' in stats[2],
                 f'{t} carte : durée, volume, 5 séries sans l\'échauffement ({stats})')
@@ -152,8 +152,9 @@ def t_pratiquant(bench, eng, dev, theme):
         color = page.evaluate("getComputedStyle(document.querySelector('.feed-card__rec .medal')).color")
         gold = page.evaluate("(() => { const d = document.createElement('span'); d.style.color = 'var(--medal)'; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; })()")
         R.check(color == gold, f'{t} médaille du record en or ({color} / {gold})')
-        chips = card.locator('.feed-card__chip').all_inner_texts()
-        R.check(1 <= len(chips) <= 3 and 'Quadriceps' in chips, f'{t} carte : muscles travaillés ({chips})')
+        # Cartes du 02/12 : les muscles sont sur la vignette (en rouge), plus en puces ; une phrase pour VoiceOver
+        musc = card.locator('.feed-card__muscles').inner_text()
+        R.check(card.locator('.feed-card__chip').count() == 0 and 'Quadriceps' in musc, f'{t} carte : muscles travaillés ({musc!r})')
         # Coach v2 : carte illustrée comme l'Historique, vignette du groupe le plus travaillé (Legs : jambes), décorative,
         # à droite du nom sans passer sous le texte
         art = card.locator('.feed-card__head img.feed-card__img')
@@ -162,7 +163,7 @@ def t_pratiquant(bench, eng, dev, theme):
         gap = page.evaluate("""(() => { const c = document.querySelector('.feed-card[data-id=l0]'), tx = c.querySelector('.feed-card__text').getBoundingClientRect(),
             im = c.querySelector('.feed-card__img').getBoundingClientRect(); return im.width > 40 && tx.right <= im.left + im.width * .12; })()""")
         R.check(gap, f'{t} carte : le texte s\'arrête avant le personnage')
-        R.check(card.locator('[data-action="social-react"]').count() == 1 and card.locator('[data-action="social-open-comments"]').count() == 1, f'{t} carte : réagir et commenter')
+        R.check(card.locator('.feed-actions [data-action="social-react"]').count() == 1 and card.locator('.feed-actions [data-action="social-open-comments"]').count() == 1, f'{t} carte : barre d\'actions, J\'aime et Commenter')
         R.check(page.locator('.feed-card[data-id="l1"] .feed-card__rec').count() == 0, f'{t} séance sans record : pas de pastille')
         layout(page, t, 'Social')
         shot(page, LOT, f'1-social-{t}')

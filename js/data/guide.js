@@ -1,6 +1,5 @@
 // ═══════════════════════════════════════════════════════════
-//  Guide de l'app : sujets regroupés par thème (Réglages › Guide de l'app)
-//  Donnée seule : l'écran est dans js/features/guide.js
+//  Guide de l'app : sujets regroupés par thème (Réglages › Guide de l'app). Donnée seule : écran dans js/features/guide.js
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
@@ -549,11 +548,12 @@ const GUIDE_SECTIONS_IOS = [
       },
     ],
   },
+  GUIDE_SECTION_SOCIAL,   // js/data/guide-social.js
   {
     id: 'coach', title: 'Coach',
     topics: [
       {
-        id: 'rejoindre-coach', title: `Rejoindre ${coachWord('un')}`, icon: 'person.2', color: 'indigo', iphone: true, ordered: true,
+        id: 'rejoindre-coach', title: `Rejoindre ${coachWord('un')}`, icon: 'coach', color: 'indigo', iphone: true, ordered: true,
         get lead() { return `${myCoachWord('Ton')} suit tes séances, t'envoie des programmes et commente tes séances. Il faut un compte.`; },
         get steps() { return [
           `Demande un code à ${myCoachWord('ton')}. Il faut un compte et un pseudo : l'app te le demande s'il manque.`,
@@ -577,10 +577,10 @@ const GUIDE_SECTIONS_IOS = [
         actions: ['coach-add-prog', 'coach-tip'],
       },
       {
-        id: 'coacher', title: 'Suivre des élèves', icon: 'person.2', color: 'purple', iphone: true,
+        id: 'coacher', title: 'Suivre des élèves', icon: 'coach', color: 'purple', iphone: true,
         lead: 'Avec un compte coach, le dernier onglet s\'appelle [Coach] : il s\'ouvre sur tes élèves.',
         steps: [
-          '[Élèves] montre ta semaine (records, élèves à relancer, nouveautés), puis tes élèves, les plus urgents en haut : touche un élève pour voir ses séances. [Social] garde tes amis et ton fil.',
+          '[Élèves] montre ta semaine (records, élèves à relancer, nouveautés), puis tes élèves, les plus urgents en haut : touche un élève pour voir ses séances. [Mes amis] garde tes amis et ton fil.',
           '[Inviter un élève] crée un code valable 7 jours et ouvre le partage. Tes élèves ne se voient pas entre eux.',
           'Dans une séance, [Commenter] laisse un mot que l\'élève lit dans son historique.',
           '[Envoyer un programme] : choisis un de tes programmes, ajoute des consignes, puis envoie.',
@@ -635,6 +635,7 @@ const GUIDE_SECTIONS_IOS = [
       },
     ],
   },
+  GUIDE_SECTION_DONNEES,  // js/data/guide-social.js
   {
     id: 'abonnement', title: 'Abonnement',
     topics: [
@@ -757,7 +758,7 @@ const GUIDE_ANDROID = {
     ],
     related: ['export'],
   },
-  'rejoindre-coach': { iphone: false },
+  'rejoindre-coach': { iphone: false }, 'donnees-sante': false, 'donnees-photos': false,   // Santé : dit par « sante » ; pas de coffre
   'programme-coach': { iphone: false },
   coacher: { iphone: false },
 };

@@ -89,6 +89,26 @@ function dialogInputLabel(input, title = '') {
   return u ? `${name}, en ${DIALOG_UNIT_SPOKEN[u] || u}` : name;
 }
 
+// Feuille ouverte : la page du dessous est figée là où elle était (le doigt qui glisse sur le voile ne la fait plus
+// défiler) : body en position fixe décalé du défilement, puis remis et défilé au même endroit à la fermeture. Jamais
+// overflow: hidden sur body (règle iOS, zone sûre de la PWA). Une seule mémoire : une feuille qui en remplace une
+// autre garde la position d'origine.
+let pageFrozenY = null;
+function freezePage() {
+  if (pageFrozenY !== null) return;
+  pageFrozenY = window.scrollY;
+  const b = document.body.style;
+  b.position = 'fixed'; b.top = `-${pageFrozenY}px`; b.left = '0'; b.right = '0'; b.width = '100%';
+}
+function unfreezePage() {
+  if (pageFrozenY === null) return;
+  const y = pageFrozenY;
+  pageFrozenY = null;
+  const b = document.body.style;
+  ['position', 'top', 'left', 'right', 'width'].forEach(k => b.removeProperty(k));
+  window.scrollTo(0, y);
+}
+
 // actions : [{ label, value, style: 'default' | 'destructive' | 'cancel' | 'preferred', section, apart, sub }]
 // sub : une ligne grise sous le libellé, qui explique ce choix (feuille des techniques d'intensification)
 // input : { value, placeholder, text | digits | decimal, max (longueur d'un texte, 40 par défaut), unit, label }
@@ -157,6 +177,7 @@ function dialog({ type = 'alert', title = '', message = '', messageXl = '', acti
     const close = value => {
       if (root._closed) return;
       root._closed = true;
+      unfreezePage();   // avant la suite de l'action (un rendu, un défilement qu'elle fait reste) ; aussi une alerte qui a pris la place d'une feuille
       root.classList.add('ios-dialog--out');
       setTimeout(() => root.remove(), 200);
       document.removeEventListener('keydown', onKey);
@@ -200,6 +221,7 @@ function dialog({ type = 'alert', title = '', message = '', messageXl = '', acti
     });
     root._close = () => close(null); // retour système : vaut « Annuler »
     document.addEventListener('keydown', onKey);
+    if (type === 'sheet') freezePage();
     document.body.appendChild(root);
     // Alerte à deux boutons dont un libellé passe sur deux lignes (« J'ai 18 ans ou plus » sur iPhone SE) : boutons
     // empilés, comme iOS, « Annuler » / le refus en bas (panels de la vague 3)

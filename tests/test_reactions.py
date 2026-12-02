@@ -167,18 +167,19 @@ def t_reagir(bench, eng, dev, theme):
         friends_tab(page)
         page.wait_for_selector('.feed-card')
         h, m = heart(page), more(page)
-        R.check(h.inner_text().strip() == '❤️' and h.get_attribute('aria-label') == 'J\'aime' and h.get_attribute('aria-pressed') == 'false', f'{t} cœur : ❤️ seul, « J\'aime » ({h.inner_text()!r})')
+        # Cartes du 02/12 : barre d'actions J'aime | Réagir | Commenter ; pas encore aimé, un cœur au trait
+        R.check(h.locator('svg').count() == 1 and h.get_attribute('aria-label') == 'J\'aime' and h.get_attribute('aria-pressed') == 'false', f'{t} J\'aime : cœur au trait, « J\'aime » ({h.inner_text()!r})')
         R.check(m.get_attribute('aria-label') == 'Autres réactions' and m.get_attribute('aria-haspopup') == 'menu' and m.locator('svg').count() == 1, f'{t} « + » à côté du cœur, nommé pour VoiceOver')
         R.check(h.get_attribute('aria-describedby') == 'reactHint' and page.locator('#reactHint').count() == 1, f'{t} consigne VoiceOver du cœur')
-        R.check(small_targets(page, '.feed-card .react') == [], f'{t} cœur et « + » : 44 pt {small_targets(page, ".feed-card .react")}')
+        R.check(small_targets(page, '.feed-card .feed-actions__btn') == [], f'{t} barre d\'actions : 44 pt {small_targets(page, ".feed-card .feed-actions__btn")}')
         # Un toucher : ❤️, puis retiré
         h.click()
         settle(page)
         R.check(mine(page) == ['like'] and calls(page, 'set_reaction')[-1]['kind'] == 'like', f'{t} un toucher : ❤️ envoyé {mine(page)}')
-        cnt = page.locator('.feed-card').first.locator('.react__count')
-        R.check(heart(page).get_attribute('aria-pressed') == 'true' and cnt.inner_text().strip() == '1' and '--bare' in (cnt.get_attribute('class') or ''),
-                f'{t} cœur plein, résumé : le nombre seul, sans second cœur ({cnt.inner_text()!r})')
-        R.check(cnt.get_attribute('aria-label') == '1 réaction : 1 J\'aime', f'{t} résumé dit en entier à VoiceOver ({cnt.get_attribute("aria-label")!r})')
+        cnt = page.locator('.feed-card').first.locator('.feed-card__reactors')
+        R.check(heart(page).get_attribute('aria-pressed') == 'true' and '❤️' in heart(page).inner_text() and 'Toi' in cnt.inner_text(),
+                f'{t} J\'aime donné : ❤️ plein, « ❤️ Toi » sous la carte ({cnt.inner_text()!r})')
+        R.check('1 réaction : 1 J\'aime' in cnt.locator('.sr-text').inner_text(), f'{t} résumé dit en entier à VoiceOver ({cnt.inner_text()!r})')
         shot(page, LOT, f'1a-coeur-{t}')
         heart(page).click()
         settle(page)
@@ -201,7 +202,7 @@ def t_reagir(bench, eng, dev, theme):
         settle(page)
         R.check(mine(page) == ['fire'], f'{t} « + » puis 🔥 : envoyé {mine(page)}')
         m = more(page)
-        R.check(m.inner_text().strip() == '🔥' and m.get_attribute('aria-label') == 'Autres réactions, la tienne : Chaud' and 'react--on' in m.get_attribute('class')
+        R.check(m.inner_text().strip().startswith('🔥') and m.get_attribute('aria-label') == 'Autres réactions, la tienne : Chaud' and 'feed-actions__btn--on' in m.get_attribute('class')
                 and heart(page).get_attribute('aria-pressed') == 'false', f'{t} « + » montre ma réaction 🔥 ({m.inner_text()!r})')
         # Appui long sur le cœur : la même bulle, rien de posé en plus
         long_press(page, heart(page))

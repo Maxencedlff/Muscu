@@ -33,7 +33,7 @@ document.addEventListener('click', e => {
 function sbcReaction() {
   if (!sbcReact) return;
   if (Date.now() - sbcReact.at > 2000) { sbcReact = null; return; }
-  const on = (sbcReact.id && document.querySelector(`.react--on[data-id="${CSS.escape(sbcReact.id)}"]`))
+  const on = (sbcReact.id && document.querySelector(`.feed-actions__btn--on[data-id="${CSS.escape(sbcReact.id)}"]`))
     || document.querySelector('.react-row__btn--on');
   if (!on) return;
   sbcReact = null;

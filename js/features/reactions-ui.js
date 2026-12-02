@@ -21,35 +21,12 @@ const REACT_MOVE_PX = 10;       // au-delà, c'est un défilement : pas d'appui 
 // ── Gabarits ────────────────────────────────────────────────
 
 // Résumé des réactions reçues : « 🔥👏 3 » (rien sans réaction), annoncé en entier par VoiceOver
-// onlyHeartBare : sur le fil, à côté du cœur, un résumé fait de ❤️ seulement devient le nombre seul (« 1 » collé
-// au bouton, pas deux cœurs côte à côte, panel vague 3) ; VoiceOver lit toujours « 1 réaction : 1 J'aime »
-function reactionsSummaryHtml(counts, cls = 'react__count', { onlyHeartBare = false } = {}) {
+function reactionsSummaryHtml(counts, cls = 'react__count') {
   const txt = reactionsSummary(counts);
   if (!txt) return `<span class="${cls}"></span>`;
-  const bare = onlyHeartBare && Object.keys(counts || {}).every(k => k === REACTION_DEFAULT || !(counts[k] > 0));
-  const shown = bare ? String(reactionTotal(counts)) : txt;
-  return `<span class="${cls}${bare ? ` ${cls}--bare` : ''} num" role="img" aria-label="${esc(reactionsSpoken(counts))}">${esc(shown)}</span>`;
+  return `<span class="${cls} num" role="img" aria-label="${esc(reactionsSpoken(counts))}">${esc(txt)}</span>`;
 }
 
-// Boutons du fil : le cœur, emoji seul (plein à la teinte quand ❤️ est ma réaction), puis « + » (ou ma
-// réaction si c'en est une autre, pleine à la teinte), puis le résumé. Noms pour VoiceOver : « J'aime »
-// (bouton bascule) et « Autres réactions » (« Autres réactions, la tienne : Chaud »).
-function reactionBarHtml(row) {
-  const liked = row.my === REACTION_DEFAULT;
-  const other = liked ? null : reactionOf(row.my);
-  const ids = `data-owner="${esc(row.owner)}" data-id="${esc(row.id)}"`;
-  return `<span class="react-pair">
-      <button class="react ${liked ? 'react--on' : ''}" data-action="social-react" ${ids}
-        aria-pressed="${liked}" aria-label="${esc(reactionOf(REACTION_DEFAULT).label)}" aria-describedby="reactHint">
-        <span class="react__emoji" aria-hidden="true">${reactionOf(REACTION_DEFAULT).emoji}</span>
-      </button>
-      <button class="react react--more ${other ? 'react--on' : ''}" data-action="social-react-more" ${ids} aria-haspopup="menu"
-        aria-label="${esc(other ? `Autres réactions, la tienne : ${other.label}` : 'Autres réactions')}">
-        ${other ? `<span class="react__emoji" aria-hidden="true">${other.emoji}</span>` : icon('plus', 18)}
-      </button>
-    </span>
-    ${reactionsSummaryHtml(row.reactions, 'react__count', { onlyHeartBare: true })}`;
-}
 // Consigne lue par VoiceOver après le nom du cœur (une seule par écran)
 function reactHintHtml() {
   return '<span id="reactHint" hidden>Touche pour aimer ou ne plus aimer. Maintiens, ou touche Autres réactions, pour en choisir une autre.</span>';

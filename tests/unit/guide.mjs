@@ -10,7 +10,7 @@ function appSources(ROOT) {
   const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).forEach(d => {
     const p = path.join(dir, d.name);
     if (d.isDirectory()) walk(p);
-    else if (p.endsWith('.js') && !/[/\\]guide\.js$/.test(p)) files.push(p);
+    else if (p.endsWith('.js') && !/[/\\]guide(-social)?\.js$/.test(p)) files.push(p);
   });
   walk(path.join(ROOT, 'js'));
   // « l\'exercice » dans les chaînes entre apostrophes : comparé sans la barre oblique

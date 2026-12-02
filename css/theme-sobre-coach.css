@@ -108,16 +108,11 @@ html.type-xl .tiles--4 .tile + .tile { border-top: .5px solid var(--sep); }
 .tile__val { font-variant-numeric: tabular-nums; }
 
 /* ── Social : fil, carte de séance, profil ── */
-.feed-card { border-radius: 12px; }
 .feed-card__stat-val, .me-stat__val, .reg__val, .last__fact-val, .rec-row__val, .mysess__count, .react__count, .react-row__count { font-variant-numeric: tabular-nums; }
 /* Record : médaille au trait dorée, texte courant ; plus de pastille jaune */
 .feed-card__rec { display: inline-flex; align-items: center; gap: 6px; padding: 0; background: none; color: var(--label); font-weight: 600; }
 .feed-card__rec .medal { flex-shrink: 0; color: var(--medal); }
 .feed-card__rec-more { color: var(--label2); }
-/* Réaction : un bouton neutre ; donnée, elle s'inverse (sélection, pas action) */
-.react { color: var(--label); }
-.react--on { color: var(--bg); }
-.react--on::before { background: var(--label); }
 .react-row__btn--on { background: var(--fill); box-shadow: inset 0 0 0 1.5px var(--label2); }
 /* Régularité : semaine en cours en blanc / noir, comme les mini-barres de Progrès */
 .reg__bar--now { background: var(--label); }

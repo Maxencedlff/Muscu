@@ -296,6 +296,25 @@ function fmtAgo(at, now = Date.now()) {
   return fmtDate(at);
 }
 
+// En-tête d'une carte du fil (règle des cartes du 02/12) : date courte, « 2 h », « hier », « 3 j », puis la date
+function fmtAgoShort(at, now = Date.now()) {
+  const s = Math.max(0, Math.round((now - at) / 1000));
+  if (s < 60) return 'à l\'instant';
+  if (s < 3600) return `${Math.floor(s / 60)} min`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h`;
+  const d = Math.floor(s / 86400);
+  if (d === 1) return 'hier';
+  if (d < 7) return `${d} j`;
+  return fmtDate(at, 'short');
+}
+// Qui a réagi, sur une ligne, sous la carte d'un ami : le serveur ne donne que des nombres (les noms sont réservés à
+// ses propres séances), donc « Toi et 2 autres » si j'ai réagi, sinon « 3 réactions » ; '' sans réaction
+function reactorsShort(total, mine) {
+  if (!(total > 0)) return '';
+  if (!mine) return plural(total, 'réaction', 'réactions');
+  return total === 1 ? 'Toi' : `Toi et ${plural(total - 1, 'autre', 'autres')}`;
+}
+
 // Recherche : même normalisation que le serveur (minuscules, sans accent, sans @), '' sous 2 caractères
 function normalizeSocialQuery(raw) {
   const q = normalizeUsername(raw).replace(/[^a-z0-9._]/g, '');
