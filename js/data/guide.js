@@ -23,7 +23,7 @@ const GUIDE_SECTIONS_IOS = [
     topics: [
       {
         id: 'accueil', title: 'L\'écran Entraînement', icon: 'dumbbell', color: 'blue',
-        lead: 'L\'onglet [Entraînement] s\'ouvre au lancement. Il te propose la prochaine séance de ton programme. La visite du premier lancement se revoit dans [Réglages] › [Revoir la visite].',
+        lead: 'L\'onglet [Entraînement] s\'ouvre au lancement. Il te propose la prochaine séance de ton programme. La visite et les conseils de chaque partie se revoient dans [Réglages] › [Revoir la visite].',
         steps: [
           'La carte du haut montre la séance du jour. Touche [Démarrer] pour la lancer.',
           '[À battre aujourd\'hui] rappelle ta dernière performance sur les premiers exercices, avec un petit objectif en plus.',

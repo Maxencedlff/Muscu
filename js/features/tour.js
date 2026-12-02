@@ -1,5 +1,9 @@
 // ═══════════════════════════════════════════════════════════
-//  Visite de l'accueil : voile sombre, un vrai élément découpé, une bulle courte avec sa flèche
+//  Visite de l'accueil et mini-visites des parties : voile sombre, un vrai élément découpé, une bulle courte avec sa flèche
+//
+//  Mini-visites (TIPS, js/data/tour.js) : même voile et même bulle, à la première ouverture d'une partie (séance, bilan,
+//  nutrition, fiche défi, Mon coach, Mes élèves, import d'un programme), lancées par maybeStartTip au dessin de chaque
+//  écran (paint, js/ui/router.js) ; notées vues à l'ouverture, « Compris » à la fin.
 //
 //  Part une fois, à la première arrivée sur l'accueil après les questions du premier lancement (data.tour = 'due',
 //  js/data/tour.js), et se revoit dans Réglages › Aide › Revoir la visite. « Passer » et « Suivant » toujours
@@ -14,7 +18,8 @@
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
-const tour = { root: null, steps: [], i: 0, replay: false, timer: 0, watch: null };
+// kind : 'home' (visite de l'accueil) ou l'id d'une mini-visite ; screen : écran où elle se montre
+const tour = { root: null, steps: [], i: 0, replay: false, timer: 0, watch: null, kind: 'home', screen: 'dashboard', pending: null };
 const TOUR_DELAY_MS = 450;   // après la transition d'écran et la fermeture animée des questions (240 ms)
 
 // Appelé après chaque dessin de l'accueil (SCREENS, js/ui/router.js) : visite à faire ou demandée, sinon replacement
@@ -22,6 +27,23 @@ function maybeStartTour() {
   if (tour.root) { tourLayout(); return; }
   if (!tour.replay && !tourIsDue(data)) return;
   tourStopWaiting();
+  tour.pending = { kind: 'home', screen: 'dashboard' };
+  tour.timer = setTimeout(tourTryStart, TOUR_DELAY_MS);
+}
+
+// Appelé après le dessin de chaque écran (paint, js/ui/router.js) : mini-visite de cet écran à faire, sinon replacement
+// de celle qui est ouverte ; un autre écran affiché (Siri, notification) la referme
+function maybeStartTip(screen) {
+  if (tour.root) {
+    if (tour.kind === 'home') return;   // l'accueil s'en occupe (maybeStartTour, tourLeave)
+    if (tour.screen === screen) tourLayout(); else tourLeave();
+    return;
+  }
+  if (tour.pending && tour.pending.kind !== 'home' && tour.pending.screen !== screen) tourStopWaiting();
+  const id = tipForScreen(screen);
+  if (!id || !tipIsDue(data, id) || tour.pending?.kind === id) return;
+  tourStopWaiting();
+  tour.pending = { kind: id, screen };
   tour.timer = setTimeout(tourTryStart, TOUR_DELAY_MS);
 }
 
@@ -31,19 +53,28 @@ function tourBlocked() { return !!document.querySelector(TOUR_OTHER_MODALS); }
 
 function tourStopWaiting() {
   clearTimeout(tour.timer);
+  tour.pending = null;
   tour.watch?.disconnect();
   tour.watch = null;
 }
 
 // Fenêtre ouverte : on attend qu'elle se retire de la page (observateur, aucune minuterie qui tourne en boucle),
-// puis on réessaie une fois. Quitter l'accueil arrête tout : le prochain dessin de l'accueil relance.
+// puis on réessaie une fois. Quitter l'écran arrête tout : le prochain dessin de l'écran relance.
+function tourPendingOk(p) {
+  if (!p || tour.root || currentView() !== p.screen) return false;
+  return p.kind === 'home' ? tour.replay || tourIsDue(data) : tipIsDue(data, p.kind);
+}
 function tourTryStart() {
-  tourStopWaiting();
-  if (tour.root || (!tour.replay && !tourIsDue(data)) || currentView() !== 'dashboard') return;
-  if (!tourBlocked()) { tourOpen(); return; }
+  const p = tour.pending;
+  clearTimeout(tour.timer);
+  tour.watch?.disconnect();
+  tour.watch = null;
+  if (!tourPendingOk(p)) { tour.pending = null; return; }
+  if (!tourBlocked()) { tour.pending = null; tourOpen(p); return; }
   tour.watch = new MutationObserver(() => {
     if (tourBlocked()) return;
-    tourStopWaiting();
+    tour.watch?.disconnect();
+    tour.watch = null;
     tour.timer = setTimeout(tourTryStart, TOUR_DELAY_MS);
   });
   tour.watch.observe(document.body, { childList: true });
@@ -67,12 +98,18 @@ function tourTarget(step) {
   return r.width > 0 && r.height > 0 ? el : null;
 }
 
-function tourOpen() {
-  const steps = tourSteps(tourContext()).filter(tourTarget);
-  tour.replay = false;
-  // Montrée une fois : marquée vue dès l'ouverture (l'app fermée en cours de route ne la remontre pas)
-  if (data.tour !== 'seen') { data.tour = 'seen'; save(true); }
-  if (!steps.length) return;
+function tourOpen({ kind = 'home', screen = 'dashboard' } = {}) {
+  const home = kind === 'home';
+  const steps = (home ? tourSteps(tourContext()) : TIPS[kind].steps()).filter(tourTarget);
+  if (home) {
+    tour.replay = false;
+    // Montrée une fois : marquée vue dès l'ouverture (l'app fermée en cours de route ne la remontre pas)
+    if (data.tour !== 'seen') { data.tour = 'seen'; save(true); }
+  }
+  if (!steps.length) return;   // mini-visite sans aucun élément affiché : elle reste à faire
+  if (!home) { tipMarkSeen(data, kind); save(true); }
+  tour.kind = kind;
+  tour.screen = screen;
   tour.steps = steps;
   tour.i = 0;
   const root = document.createElement('div');
@@ -122,14 +159,22 @@ function tourShow(i) {
   tour.i = i;
   const s = tour.steps[i], n = tour.steps.length, last = i === n - 1;
   const body = tour.root.querySelector('.tour__body');
-  // Titre remplacé (pas modifié) : VoiceOver annonce le nouveau focus à chaque étape
+  const title = s.title ?? tourTargetLabel(tourTarget(s));
+  // Titre remplacé (pas modifié) : VoiceOver annonce le nouveau focus à chaque étape ; une seule étape : pas de compteur
   body.innerHTML = `
-    <h2 class="tour__head" id="tourTitle" tabindex="-1"><span class="tour__count">${tourCountLabel(i, n)}</span><span class="tour__title">${esc(s.title)}</span></h2>
+    <h2 class="tour__head" id="tourTitle" tabindex="-1">${n > 1 ? `<span class="tour__count">${tourCountLabel(i, n)}</span>` : ''}<span class="tour__title">${esc(title)}</span></h2>
     <p class="tour__text" id="tourText">${esc(s.text)}</p>`;
-  tour.root.querySelector('.tour__next').textContent = last ? 'C\'est parti' : 'Suivant';
+  tour.root.querySelector('.tour__next').textContent = !last ? 'Suivant' : tour.kind === 'home' ? 'C\'est parti' : 'Compris';
+  // Une seule étape : « Passer » n'a rien à passer
+  tour.root.querySelector('.tour__skip').hidden = n === 1;
   tour.root.querySelector('.tour__inner').scrollTop = 0;
   tourLayout();
   tour.root.querySelector('#tourTitle').focus({ preventScroll: true });
+}
+
+// Libellé visible d'un élément sans titre fixe (nom d'un exercice, « +10 », « Inviter un élève »), sur une ligne
+function tourTargetLabel(el) {
+  return (el?.innerText || el?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60);
 }
 
 // Marges sûres (barre d'état, barre d'accueil) lues sur deux repères en env(safe-area-inset-*)
@@ -173,8 +218,11 @@ function tourLayout() {
 registerActions({
   'tour-next': () => { haptic(); tourShow(tour.i + 1); },
   'tour-skip': () => tourClose(),
-  // Réglages › Aide : retour à l'accueil, la visite part dès qu'il est affiché (maybeStartTour au dessin)
+  // Réglages › Aide : retour à l'accueil, la visite part dès qu'il est affiché (maybeStartTour au dessin) ; chaque
+  // mini-visite revient à la prochaine ouverture de sa partie
   'tour-replay': () => {
+    tipsReplay(data);
+    save(true);
     tour.replay = true;
     switchTab('train', { reset: true });
     maybeStartTour();

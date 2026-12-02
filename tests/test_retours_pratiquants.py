@@ -58,7 +58,7 @@ def t_premier_lancement(bench, eng, dev, theme):
             if page.locator('.onb [data-action="onb-back"]').count():
                 page.click('.onb [data-action="onb-back"]'); settle(page)
         page.click('.onb [data-action="onb-have"]'); settle(page)
-        page.evaluate("data.tour = 'seen'; save(true); if (typeof tourClose === 'function') tourClose()")
+        no_tour(page)
         page.wait_for_selector('.view.prog-add')
         imp = page.locator('.view.prog-add [data-action="plan-import"]')
         # Pastille « Nouveau » (jusqu'au premier import) à part du libellé

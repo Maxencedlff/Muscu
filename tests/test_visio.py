@@ -29,7 +29,7 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 from coach_web_fixtures import NOW, open_desk, static_server  # noqa: E402
 from fake_account import FAKE_ACCOUNT  # noqa: E402
 from fake_visio import FAKE_VISIO, VisioRelay  # noqa: E402
-from fixtures import ppl_v2_today_json  # noqa: E402
+from fixtures import ppl_v2_today_json, with_tips_seen  # noqa: E402
 
 SHOTS = os.path.join(os.environ.get('PPL_SCRATCH', '/tmp/ppl-tests'), 'shots', 'lotvisio')
 ARGS = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--mute-audio',
@@ -73,7 +73,7 @@ def open_app(browser, base, theme):
     page.route('https://{ota.mdlf.app,mdlf-ota.vercel.app}/**', lambda route: route.abort())
     page.goto(base + 'manifest.json')
     page.evaluate("([t, d]) => { localStorage.clear(); localStorage.setItem('ppl_theme', t); localStorage.setItem('ppl_welcome_seen', '1'); localStorage.setItem('ppl_v2', d); }",
-                  [theme, ppl_v2_today_json(now_ms=NOW_MS)])
+                  [theme, with_tips_seen(ppl_v2_today_json(now_ms=NOW_MS))])
     page.goto(base)
     page.wait_for_selector('#app > *')
     page.evaluate("async () => { await accountSignInWith('apple', async () => 'add'); await accountSaveProfile({ username: 'lea' }); }")

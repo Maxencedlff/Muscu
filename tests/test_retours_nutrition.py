@@ -207,8 +207,8 @@ def t_visite(bench, eng, dev, theme):
                 break
             page.click('.tour [data-action="tour-next"]')
         R.check(titles[:1] == ['Démarrer'] and titles[1] in ('Au programme', 'À battre aujourd\'hui')
-                and titles[2:] == ['Nutrition', 'Défis', 'Historique', 'Progrès', 'Programme'],
-                f'{t} visite : Nutrition, Défis et Historique ({titles})')
+                and titles[2:] == ['Nutrition', 'Défis', 'Progrès', 'Programme'],
+                f'{t} visite : Nutrition et Défis ({titles})')
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
 

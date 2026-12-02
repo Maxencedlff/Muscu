@@ -353,6 +353,7 @@ function paint(scrollY = window.scrollY, html = null) {
   restoreFocus(focusSels);
   screen.mount?.({ first: renderedView !== name });
   renderedView = name;
+  if (typeof maybeStartTip === 'function') maybeStartTip(name);   // mini-visite de la partie, à sa première ouverture (js/features/tour.js)
 }
 
 // Affiche l'écran courant après un changement de navigation, avec la transition qui va avec

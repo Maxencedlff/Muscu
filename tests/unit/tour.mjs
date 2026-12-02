@@ -30,28 +30,90 @@ export default function ({ test, run, app, assert, ROOT }) {
     assert.equal(app.sanitizeData({ ...base, tour: true }).tour, undefined);
   });
 
-  test('visite : 7 étapes, 8 avec un coach ; titres = libellés de l\'écran', () => {
-    assert.equal(J(steps({}).map(s => s.title)), J(['Démarrer', 'Au programme', 'Nutrition', 'Défis', 'Historique', 'Progrès', 'Programme']));
-    assert.equal(J(steps({ beat: true }).map(s => s.title)), J(['Démarrer', 'À battre aujourd\'hui', 'Nutrition', 'Défis', 'Historique', 'Progrès', 'Programme']));
+  test('visite : 6 étapes, 7 avec un coach ; titres = libellés de l\'écran', () => {
+    assert.equal(J(steps({}).map(s => s.title)), J(['Démarrer', 'Au programme', 'Nutrition', 'Défis', 'Progrès', 'Programme']));
+    assert.equal(J(steps({ beat: true }).map(s => s.title)), J(['Démarrer', 'À battre aujourd\'hui', 'Nutrition', 'Défis', 'Progrès', 'Programme']));
     // Coach au féminin (myCoachWord, js/data/coach-form.js) : remplacé le temps du test
     run("globalThis.__mcw = myCoachWord; myCoachWord = k => ({ Mon: 'Ma coach', ton: 'ta coach' })[k]");
     const st = steps({ coach: 'student' });
     run('myCoachWord = globalThis.__mcw');
-    assert.equal(st.length, 8);
-    assert.equal(st[7].title, 'Social');
-    assert.ok(st[7].text.includes('« Ma coach »') && st[7].text.endsWith('de ta coach.'), st[7].text);
-    assert.ok(!/\bson coach|\bil\b/.test(st[7].text), 'accordé au coach');
-    assert.equal(steps({ coach: 'coach' })[7].title, 'Coach');
+    assert.equal(st.length, 7);
+    assert.equal(st[6].title, 'Social');
+    assert.ok(st[6].text.includes('«\u00a0Ma coach\u00a0»') && /appel vidéo et bilans\.$/.test(st[6].text), st[6].text);
+    assert.ok(!/\bson coach|\bil\b/.test(st[6].text), 'accordé au coach');
+    assert.equal(steps({ coach: 'coach' })[6].title, 'Coach');
     assert.equal(steps({ live: true })[0].title, 'Reprendre', 'séance en cours : le bouton affiché');
     // Libellés vérifiés dans le code de l'écran (un renommage fait échouer ce test)
     const src = ['js/features/dashboard.js', 'js/ui/router.js', 'js/features/nutrition-ui.js', 'js/features/defis-ui.js'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n').replace(/\\'/g, '\'');
-    for (const t of ['Démarrer', 'Reprendre', 'Au programme', 'À battre aujourd\'hui', 'Programme', 'Progrès', 'Social', 'Nutrition', 'Défis', 'Historique']) assert.ok(src.includes(t), t);
+    for (const t of ['Démarrer', 'Reprendre', 'Au programme', 'À battre aujourd\'hui', 'Programme', 'Progrès', 'Social', 'Nutrition', 'Défis']) assert.ok(src.includes(t), t);
     // Sélecteurs : barre d'onglets (fixe, sans défilement) ou carte de la prochaine séance
     steps({ coach: 'student' }).forEach(s => assert.equal(!!s.fixed, s.sel.startsWith('.tabbar'), s.id));
   });
 
+  // Toutes les étapes, visite de l'accueil et mini-visites, pour les règles de texte
+  const tipSteps = () => run('TIP_IDS.flatMap(id => TIPS[id].steps().map(s => ({ ...s, tip: id })))');
+
+  test('mini-visites : 1 à 4 étapes par partie, écrans connus, libellés de l\'écran', () => {
+    assert.equal(J(run('TIP_IDS')), J(['seance', 'partage', 'nutrition', 'defis', 'coach', 'coachPro', 'import']));
+    // Liste des tests de bout en bout (tests/fixtures.py : mini-visites notées vues par seed) tenue à jour
+    const fx = fs.readFileSync(path.join(ROOT, 'tests/fixtures.py'), 'utf8').match(/^TIP_IDS = \(([^)]*)\)/m);
+    assert.equal(J(fx && fx[1].split(',').map(x => x.trim().replace(/'/g, '')).filter(Boolean)), J(run('TIP_IDS')), 'tests/fixtures.py : TIP_IDS');
+    // Écrans déclarés dans le code (routeur hors du contexte des tests) : table de js/ui/router.js et SCREENS.set
+    const code = fs.readdirSync(path.join(ROOT, 'js'), { recursive: true }).filter(f => f.endsWith('.js'))
+      .map(f => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n');
+    const screens = new Set([...code.matchAll(/SCREENS\.set\('([^']+)'|^\s*\['([a-z-]+)',\s+\{ render:/gm)].map(m => m[1] || m[2]));
+    assert.ok(screens.has('session') && screens.has('nutrition'), 'écrans lus');
+    for (const id of run('TIP_IDS')) {
+      const n = run(`TIPS.${id}.steps().length`);
+      assert.ok(n >= 1 && n <= 4, `${id} : ${n} étapes`);
+      for (const sc of run(`TIPS.${id}.screens`)) assert.ok(screens.has(sc), `${id} : écran ${sc}`);
+    }
+    // Un écran = une mini-visite au plus
+    const all = run('TIP_IDS.flatMap(id => TIPS[id].screens)');
+    assert.equal(all.length, new Set(all).size);
+    assert.equal(run('tipForScreen("nutrition")'), 'nutrition');
+    assert.equal(run('tipForScreen("dashboard")'), null, 'l\'accueil a sa propre visite');
+    // Titres fixes : écrits tels quels dans le code de leur écran
+    const src = ['js/features/session.js', 'js/features/share.js', 'js/features/nutrition-ui.js', 'js/features/shopping-ui.js', 'js/features/diet-editor.js',
+      'js/features/water-ui.js', 'js/features/defis-ui.js', 'js/features/coach-ui.js', 'js/features/chat-ui.js', 'js/features/coach-chat-ui.js', 'js/features/visio-ui.js',
+      'js/features/checkin-ui.js', 'js/features/plan-import-ui.js']
+      .filter(f => fs.existsSync(path.join(ROOT, f))).map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n').replace(/\\'/g, '\'');
+    for (const s of tipSteps()) if (s.title && s.title !== 'Valider une série' && s.title !== 'Options') assert.ok(src.includes(s.title), `${s.tip} : « ${s.title} »`);
+  });
+
+  test('mini-visites : à la première ouverture, vues une fois, revues avec Revoir la visite', () => {
+    const due = (d, id) => run(`tipIsDue(${J(d)}, ${J(id)})`);
+    // Nouvel utilisateur et ancien utilisateur : les parties s'expliquent à leur première ouverture
+    for (const id of ['nutrition', 'defis', 'coach', 'coachPro', 'import']) {
+      assert.equal(due({}, id), true, `${id} : nouvel utilisateur`);
+      assert.equal(due({ history: [{}, {}, {}] }, id), true, `${id} : ancien utilisateur, partie jamais expliquée`);
+    }
+    // Séance et partage : connus de qui a déjà des séances
+    assert.equal(due({}, 'seance'), true);
+    assert.equal(due({ history: [{}] }, 'seance'), false, 'déjà une séance : pas de mini-visite de la séance');
+    assert.equal(due({ history: [{}] }, 'partage'), true, 'bilan de la première séance : partage montré');
+    assert.equal(due({ history: [{}, {}] }, 'partage'), false);
+    // Vue : plus jamais d'elle-même ; Revoir la visite : toutes reviennent, même pour un ancien
+    const d = { history: [{}, {}] };
+    run(`globalThis.__d = ${J(d)}; tipMarkSeen(__d, 'nutrition')`);
+    assert.equal(run('tipIsDue(__d, "nutrition")'), false);
+    assert.equal(run('tipIsDue(__d, "defis")'), true, 'les autres restent à faire');
+    run('tipsReplay(__d)');
+    for (const id of run('TIP_IDS')) assert.equal(run(`tipIsDue(__d, ${J(id)})`), true, `${id} revue`);
+    assert.equal(run('__d.tour'), undefined, 'la visite de l\'accueil n\'est pas relancée par les mini-visites');
+  });
+
+  test('mini-visites : gardées sur l\'appareil, valeurs inconnues retirées', () => {
+    assert.ok(run('SYNC_LOCAL_ONLY').includes('tips'));
+    const base = run('data');
+    assert.equal(J(app.sanitizeData({ ...base, tips: { nutrition: 'seen', defis: 'due' } }).tips), J({ nutrition: 'seen', defis: 'due' }));
+    assert.equal(J(app.sanitizeData({ ...base, tips: { nutrition: 'oui', '<img>': 'seen', coach: 'seen' } }).tips), J({ coach: 'seen' }));
+    assert.equal(app.sanitizeData({ ...base, tips: ['seen'] }).tips, undefined);
+    assert.equal(app.sanitizeData({ ...base, tips: { x: 1 } }).tips, undefined, 'objet vide retiré');
+  });
+
   test('visite : textes courts et sobres, au tutoiement, sans emoji ni point d\'exclamation', () => {
-    const all = [...steps({}), ...steps({ live: true }), ...steps({ beat: true }), ...steps({ coach: 'student' }), ...steps({ coach: 'coach' })];
+    const all = [...steps({}), ...steps({ live: true }), ...steps({ beat: true }), ...steps({ coach: 'student' }), ...steps({ coach: 'coach' }), ...tipSteps()];
     for (const s of all) {
       assert.ok(s.text.length <= 110, `${s.id} : ${s.text.length} signes`);
       assert.ok(s.text.endsWith('.') && !/[!]/.test(s.text), s.text);

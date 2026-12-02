@@ -346,6 +346,13 @@ function sanitizeData(d) {
   if (d.recapCardOff !== undefined && d.recapCardOff !== true) delete d.recapCardOff;
   // Visite de l'accueil (js/data/tour.js) : 'due' ou 'seen', sur l'appareil seulement (TOUR_STATES, chargé après ce fichier)
   if (d.tour !== undefined && !['due', 'seen'].includes(d.tour)) delete d.tour;
+  // Mini-visites des parties (TIPS, js/data/tour.js, chargé après ce fichier) : { id: 'due' | 'seen' }, 12 au plus ;
+  // tout autre id ou état retiré, l'objet vide aussi
+  if (d.tips !== undefined) {
+    const t = d.tips && typeof d.tips === 'object' && !Array.isArray(d.tips)
+      ? Object.fromEntries(Object.entries(d.tips).filter(([k, v]) => /^[a-zA-Z]{1,20}$/.test(k) && ['due', 'seen'].includes(v)).slice(0, 12)) : {};
+    if (Object.keys(t).length) d.tips = t; else delete d.tips;
+  }
   // Séances visibles par défaut (Réglages › Social et coach, js/data/social.js) : booléen ou absent (= oui)
   if (d.sessionVisibleDefault !== undefined && typeof d.sessionVisibleDefault !== 'boolean') delete d.sessionVisibleDefault;
   // Version de l'app et date où elle a été vue (noteAppVersion, js/data/sync.js) : envoyées au profil, bornées
