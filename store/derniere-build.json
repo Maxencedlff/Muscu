@@ -1,6 +1,6 @@
 {
   "_doc": "Fonctions de la dernière build examinée par Apple (TestFlight externe ou App Store). À mettre à jour quand une build est approuvée : y recopier les identifiants de features.json de cette build. Lu par scripts/check-features-ota.mjs.",
-  "build": "193",
+  "build": "209",
   "features": [
     "ecran.account",
     "ecran.checkin",
@@ -61,6 +61,8 @@
     "coach.nouveau-programme-eleve",
     "coach.visio-appel",
     "coach.visio-planifiee",
-    "bilan.video-vocal"
+    "bilan.video-vocal",
+    "programme.import-dictee-libre",
+    "coach.visio-sonnerie-appli-fermee"
   ]
 }
