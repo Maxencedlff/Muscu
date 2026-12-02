@@ -29,23 +29,34 @@ function deskIsoWeek(ts) {
 }
 // Les n derniers jours (AAAA-MM-JJ), du plus ancien à aujourd'hui
 function deskLastDays(n, now) { return Array.from({ length: n }, (_, i) => localISO(deskDayStart(now, i - n + 1))); }
-const DESK_MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-// « 23–29 nov. », « 26 oct.–1 nov. », « 28 déc. 2026–3 janv. 2027 »
+// Mois et jours écrits dans la langue du site (docs/ANGLAIS.md) : en anglais « Nov », « Sunday »
+const DESK_MONTHS = isEn() ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  : ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+// « 23–29 nov. », « 26 oct.–1 nov. », « 28 déc. 2026–3 janv. 2027 » ; en anglais « Nov 23–29 », « Oct 26–Nov 1 », « Dec 28, 2026–Jan 3, 2027 »
 function deskWeekRange(start) {
   const a = new Date(start), b = new Date(deskDayStart(start, 6));
   const y = a.getFullYear() !== b.getFullYear();
+  if (isEn()) {
+    const l = `${DESK_MONTHS[a.getMonth()]} ${a.getDate()}${y ? `, ${a.getFullYear()}` : ''}`;
+    const r = a.getMonth() !== b.getMonth() || y ? `${DESK_MONTHS[b.getMonth()]} ${b.getDate()}${y ? `, ${b.getFullYear()}` : ''}` : `${b.getDate()}`;
+    return `${l}–${r}`;
+  }
   const left = `${a.getDate()}${a.getMonth() !== b.getMonth() || y ? ` ${DESK_MONTHS[a.getMonth()]}${y ? ` ${a.getFullYear()}` : ''}` : ''}`;
   return `${left}–${b.getDate()} ${DESK_MONTHS[b.getMonth()]}${y ? ` ${b.getFullYear()}` : ''}`;
 }
-const DESK_WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-// « il y a 54 min », « il y a 2 h », « hier, 21 h 40 », « dim. 15 nov. » ; null sans date
+const DESK_WEEKDAYS = isEn() ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+  : ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+// « il y a 54 min », « il y a 2 h », « hier, 21 h 40 », « dim. 15 nov. » ; en anglais « 54 min ago », « yesterday, 9:40 PM »,
+// « Sun, Nov 15 » ; null sans date
 function deskAgo(ts, now) {
   if (!Number.isFinite(ts)) return null;
   const min = Math.floor((now - ts) / 60_000), days = daysAgo(ts, now);
-  const hm = () => { const d = new Date(ts); return `${d.getHours()} h ${pad(d.getMinutes())}`; };
-  if (days === 0) return min < 1 ? 'à l\'instant' : min < 60 ? `il y a ${min} min` : `il y a ${Math.floor(min / 60)} h`;
-  if (days === 1) return `hier, ${hm()}`;
+  // Anglais : « 6 PM », « 6:30 PM » (colonne étroite du tableau de bord, comme « 18 h 00 » en français)
+  const hm = () => { const d = new Date(ts); return isEn() ? d.toLocaleTimeString(LOCALE, { hour: 'numeric', ...(d.getMinutes() ? { minute: '2-digit' } : {}) }) : `${d.getHours()} h ${pad(d.getMinutes())}`; };
+  if (days === 0) return min < 1 ? t('site.dash.agoNow') : min < 60 ? t('site.dash.agoMin', { n: min }) : t('site.dash.agoHour', { n: Math.floor(min / 60) });
+  if (days === 1) return t('site.dash.agoYesterday', { time: hm() });
   const d = new Date(ts);
+  if (isEn()) return `${DESK_WEEKDAYS[d.getDay()].slice(0, 3)}, ${DESK_MONTHS[d.getMonth()]} ${d.getDate()}`;
   return `${DESK_WEEKDAYS[d.getDay()].slice(0, 3)}. ${d.getDate()} ${DESK_MONTHS[d.getMonth()]}`;
 }
 
@@ -55,12 +66,12 @@ function deskAgo(ts, now) {
 function deskPhaseLine(phases, now) {
   if (!Array.isArray(phases)) return null;   // serveur sans planification : rien d'inventé
   const today = localISO(now), cur = planCurrent(phases, today);
-  if (cur) { const g = phaseProgress(cur, today); return { text: `${phaseTitle(cur)} · sem. ${g.week} sur ${cur.weeks}`, short: phaseTitle(cur), phase: cur, week: g.week }; }
+  if (cur) { const g = phaseProgress(cur, today); return { text: t('site.dash.phaseWeek', { phase: phaseTitle(cur), week: g.week, weeks: cur.weeks }), short: phaseTitle(cur), phase: cur, week: g.week }; }
   const next = planNext(phases, today);
-  if (next) return { text: `${phaseTitle(next)} : ${phaseStatusText(next, today).toLowerCase()}`, short: phaseTitle(next), phase: next, week: 0 };
+  if (next) return { text: t('site.dash.phaseNext', { phase: phaseTitle(next), status: phaseStatusText(next, today).toLowerCase() }), short: phaseTitle(next), phase: next, week: 0 };
   const last = planSorted(phases).at(-1);
-  if (last) return { text: `${phaseTitle(last)} terminée le ${fmtDate(planTs(phaseLastDay(last)), 'short')}`, short: phaseTitle(last), phase: null, week: 0, ended: last };
-  return { text: 'Aucune phase', short: '', phase: null, week: 0 };
+  if (last) return { text: t('site.dash.phaseEnded', { phase: phaseTitle(last), date: fmtDate(planTs(phaseLastDay(last)), 'short') }), short: phaseTitle(last), phase: null, week: 0, ended: last };
+  return { text: t('site.dash.noPhase'), short: '', phase: null, week: 0 };
 }
 // Suite à prévoir (juges du 26/11) : phase en cours qui finit dans 7 jours ou moins sans phase suivante, ou dernière
 // phase terminée → { kind: 'phase-end' | 'phase-done', text } ; null sinon (serveur sans planification compris)
@@ -71,9 +82,9 @@ function deskPhaseTodo(phases, now) {
   if (cur) {
     const left = phaseProgress(cur, today).daysLeft;
     if (left > 7) return null;
-    return { kind: 'phase-end', text: `${left <= 1 ? 'Fin de phase aujourd\'hui' : `Fin de phase dans ${left} jours`} : prévoir la suite` };
+    return { kind: 'phase-end', text: left <= 1 ? t('site.dash.phaseEndToday') : t('site.dash.phaseEndIn', { n: left }) };
   }
-  return { kind: 'phase-done', text: 'Phase terminée : prévoir la suite' };
+  return { kind: 'phase-done', text: t('site.dash.phaseDone') };
 }
 
 // Séances de chaque jour des 7 derniers (du plus ancien à aujourd'hui), null sans les faits de coach_progress
@@ -96,20 +107,22 @@ function deskTodo({ st, pr, unread, dietWarn, noprog, ownProg = false, phaseTodo
   const out = [];
   if (pr.tone === 'warn') out.push({ kind: pr.kind, tone: 'warn', text: pr.text, act: true });
   // Bilan reçu, pas encore répondu (coach_checkins_overview, js/desk/checkins-model.js)
-  if (ckToAnswer > 0) out.push({ kind: 'checkin', tone: 'warn', n: ckToAnswer, text: ckToAnswer > 1 ? `${ckToAnswer} bilans reçus, à répondre` : 'Bilan reçu, à répondre', act: true });
+  if (ckToAnswer > 0) out.push({ kind: 'checkin', tone: 'warn', n: ckToAnswer, text: t('site.dash.ckToAnswer', { n: ckToAnswer }), act: true });
   if (dietWarn) out.push({ kind: 'diet', tone: 'warn', text: DIET_SHARE_WARN_TEXT, act: true });
-  if (unread > 0) out.push({ kind: 'unread', tone: 'badge', n: unread, text: unread > 1 ? 'messages non lus' : 'message non lu', act: true });
-  if (noprog) out.push({ kind: 'noprog', tone: 'warn', text: 'Sans programme', act: true });
+  if (unread > 0) out.push({ kind: 'unread', tone: 'badge', n: unread, text: t('site.dash.unreadWord', { n: unread }), act: true });
+  if (noprog) out.push({ kind: 'noprog', tone: 'warn', text: t('site.dash.noProgram'), act: true });
   if (phaseTodo) out.push({ ...phaseTodo, tone: 'warn', act: true });
   // Phase en cours sans programme envoyé par moi : l'élève garde le sien (juges du 26/11 : « Sans programme » à côté
   // de « Bloc force · sem. 12 sur 12 » se contredisait)
-  if (ownProg) out.push({ kind: 'own', tone: 'muted', text: 'Suit son propre programme' });
-  if (st.new_sessions > 0) out.push({ kind: 'fresh', tone: 'dot', text: plural(st.new_sessions, 'nouvelle séance', 'nouvelles séances') });
+  if (ownProg) out.push({ kind: 'own', tone: 'muted', text: t('site.dash.ownProgram') });
+  if (st.new_sessions > 0) out.push({ kind: 'fresh', tone: 'dot', text: t('site.dash.newSessions', { n: st.new_sessions }) });
   if (pr.kind === 'records') {
     const r = pr.records[0], n = pr.records.length;
-    out.push({ kind: 'records', tone: 'up', text: !r ? pr.text : n === 1 ? `Record : ${r.ex}` : `${n} records : ${r.ex}, …` });
+    // Pastille étroite du tableau de bord : en anglais, le nom sans son matériel (« Hip Thrust », pas « Hip Thrust (Barbell) »)
+    const exShort = isEn() ? exName(r?.ex || '').replace(/ \([^)]*\)$/, '') : exName(r?.ex || '');
+    out.push({ kind: 'records', tone: 'up', text: !r ? pr.text : n === 1 ? t('site.dash.recordOne', { ex: exShort }) : t('site.dash.recordMany', { n, ex: exShort }) });
   }
-  if (!out.length) out.push({ kind: 'none', tone: 'muted', text: pr.kind === 'regular' || pr.kind === 'stable' ? pr.text : 'Rien à traiter' });
+  if (!out.length) out.push({ kind: 'none', tone: 'muted', text: pr.kind === 'regular' || pr.kind === 'stable' ? pr.text : t('site.dash.nothingToDo') });
   return out;
 }
 // Rang d'urgence dans « À traiter » (plus petit = plus urgent) : sans séance depuis longtemps, en baisse, bilan reçu
@@ -163,7 +176,7 @@ function deskStudentRows({ state, facts = null, plans = null, threads = null, di
 
 // Segments : À traiter (une action du coach), Tous, À relancer (séances ou diète), Nouveautés (séances pas vues ou
 // messages non lus), Sans programme. Compteurs exacts.
-const DESK_FILTERS = Object.freeze([['todo', 'À traiter'], ['all', 'Tous'], ['warn', 'À relancer'], ['fresh', 'Nouveautés'], ['noprog', 'Sans programme']]);
+const DESK_FILTERS = Object.freeze([['todo', t('site.dash.filterTodo')], ['all', t('site.dash.filterAll')], ['warn', t('site.dash.filterWarn')], ['fresh', t('site.dash.filterFresh')], ['noprog', t('site.dash.filterNoprog')]]);
 function deskRowIn(kind, r) {
   if (kind === 'todo') return r.act;
   if (kind === 'warn') return coachStudentIn('warn', r.st, r.pr) || r.dietWarn;
@@ -188,11 +201,11 @@ function deskPlanningItems(rows, now) {
   const today = localISO(now), out = [];
   for (const r of rows) {
     const ph = r.phase?.phase;
-    if (r.phase && !ph) { out.push({ id: r.id, name: r.name, text: 'Aucune phase prévue', when: null, order: 2 }); continue; }
+    if (r.phase && !ph) { out.push({ id: r.id, name: r.name, text: t('site.dash.planNoPhase'), when: null, order: 2 }); continue; }
     if (!ph) continue;
     const g = phaseProgress(ph, today);
-    if (g.status === 'current' && g.daysLeft <= 7) out.push({ id: r.id, name: r.name, text: `${phaseTitle(ph)}, finit ${g.daysLeft <= 1 ? 'aujourd\'hui' : `dans ${g.daysLeft} jours`}`, when: planTs(phaseLastDay(ph)), order: 0 });
-    else if (g.status === 'upcoming' && g.daysTo <= 7) out.push({ id: r.id, name: r.name, text: `${phaseTitle(ph)} commence ${g.daysTo === 1 ? 'demain' : `dans ${g.daysTo} jours`}`, when: planTs(ph.start), order: 1 });
+    if (g.status === 'current' && g.daysLeft <= 7) out.push({ id: r.id, name: r.name, text: g.daysLeft <= 1 ? t('site.dash.planEndsToday', { phase: phaseTitle(ph) }) : t('site.dash.planEndsIn', { phase: phaseTitle(ph), n: g.daysLeft }), when: planTs(phaseLastDay(ph)), order: 0 });
+    else if (g.status === 'upcoming' && g.daysTo <= 7) out.push({ id: r.id, name: r.name, text: g.daysTo === 1 ? t('site.dash.planStartsTomorrow', { phase: phaseTitle(ph) }) : t('site.dash.planStartsIn', { phase: phaseTitle(ph), n: g.daysTo }), when: planTs(ph.start), order: 1 });
   }
   return out.sort((a, b) => (a.order - b.order) || ((a.when ?? 0) - (b.when ?? 0)) || a.name.localeCompare(b.name, 'fr'));
 }
@@ -231,24 +244,24 @@ function deskHealthStale(health, now = Date.now()) {
   const at = new Date(`${last}T12:00:00`).getTime();
   return localISO(now) > localISO(at + 2 * 86_400_000) ? at : null;
 }
-// Minutes de sommeil → « 7 h 05 », « 8 h 00 », « 45 min »
+// Minutes de sommeil → « 7 h 05 », « 8 h 00 », « 45 min » (en anglais « 7h 05m »)
 function deskSleepText(min) {
   if (!Number.isFinite(min)) return '';
   const m = Math.round(min), h = Math.floor(m / 60);
-  return h ? `${h} h ${String(m % 60).padStart(2, '0')}` : `${m} min`;
+  return h ? t('site.dash.sleepHM', { h: String(h), m: String(m % 60).padStart(2, '0') }) : t('site.dash.minutes', { n: String(m) });
 }
 // Textes d'une case : { text, sr (pour les lecteurs d'écran), title, small? (cardio : total de la semaine) } ; null sans valeur
 function deskHealthCell(kind, v) {
   if (!v) return null;
-  const over = kind === 'sleep' ? plural(v.n, 'nuit', 'nuits') : plural(v.n, 'jour', 'jours');
-  const title = `Moyenne sur ${over}`;
-  if (kind === 'steps') return { text: fmtNum(v.avg), sr: `pas par jour, moyenne sur ${over}`, title };
-  if (kind === 'sleep') return { text: deskSleepText(v.avg), sr: `de sommeil par nuit, moyenne sur ${over}`, title };
-  const total = Number.isInteger(v.sum) ? `${fmtNum(v.sum)} min en tout` : '';
-  return { text: `${v.avg} min/j`, sr: `de cardio par jour, moyenne sur ${over}${total ? `, ${total}` : ''}`, title, ...(total ? { small: total } : {}) };
+  const over = kind === 'sleep' ? t('site.dash.nights', { n: v.n }) : t('common.days', { n: v.n });
+  const title = t('site.dash.healthAvg', { over });
+  if (kind === 'steps') return { text: fmtNum(v.avg), sr: t('site.dash.stepsSr', { over }), title };
+  if (kind === 'sleep') return { text: deskSleepText(v.avg), sr: t('site.dash.sleepSr', { over }), title };
+  const total = Number.isInteger(v.sum) ? t('site.dash.cardioTotal', { min: fmtNum(v.sum) }) : '';
+  return { text: t('site.dash.cardioPerDay', { n: String(v.avg) }), sr: t('site.dash.cardioSr', { over, total: total ? `, ${total}` : '' }), title, ...(total ? { small: total } : {}) };
 }
 // [clé, intitulé, précision sous l'intitulé (deux lignes : le tableau reste étroit)]
-const DESK_HEALTH_COLS = Object.freeze([['steps', 'Pas', 'par jour'], ['sleep', 'Sommeil', 'par nuit'], ['cardio', 'Cardio', 'par jour']]);
+const DESK_HEALTH_COLS = Object.freeze([['steps', t('site.dash.colSteps'), t('site.dash.perDay')], ['sleep', t('site.dash.colSleep'), t('site.dash.perNight')], ['cardio', t('site.dash.colCardio'), t('site.dash.perDay')]]);
 // Colonnes Pas, Sommeil, Cardio : seulement si l'élève partage (health.shared === true)
 function deskHealthColumns(health) { return health?.shared === true ? DESK_HEALTH_COLS : []; }
 
@@ -345,7 +358,7 @@ function deskWeightChart(weights, now, { days = DESK_CHART_DAYS, w = 300, h = 12
   const first = pts[0], last = pts[pts.length - 1];
   return { ...g, points: g.points.map((q, i) => ({ ...q, kg: pts[i].kg, date: pts[i].date })), ticks: g.ticks.map(t => ({ y: t.y, kg: t.v })),
     first, last, n: pts.length, delta: Math.round((last.kg - first.kg) * 10) / 10,
-    desc: `Poids du ${fmtDate(first.date, 'short')} au ${fmtDate(last.date, 'short')} : de ${fmtNum(first.kg, 1)} à ${fmtNum(last.kg, 1)} kg, ${plural(pts.length, 'pesée', 'pesées')}` };
+    desc: t('site.dash.weightDesc', { from: fmtDate(first.date, 'short'), to: fmtDate(last.date, 'short'), a: fmtNum(first.kg, 1), b: fmtNum(last.kg, 1), count: t('site.dash.weighIns', { n: pts.length }) }) };
 }
 
 // Courbe de charge d'un exercice : une série de exerciseLoadSeries (js/data/coach-ex-progress.js, la même que la fiche
@@ -358,7 +371,7 @@ function deskLoadChart(series, { w = 300, h = 120 } = {}) {
   const first = pts[0], last = pts[pts.length - 1];
   return { ...g, points: g.points.map((q, i) => ({ ...q, ...pts[i] })), ticks: g.ticks.map(t => ({ y: t.y, kg: t.v })),
     first, last, n: pts.length, change: exerciseLoadChange(series),
-    desc: `${series.name}, série la plus lourde de chaque séance, du ${fmtDate(first.date, 'short')} au ${fmtDate(last.date, 'short')} : de ${fmtNum(first.kg, 1)} à ${fmtNum(last.kg, 1)} kg, ${plural(pts.length, 'séance', 'séances')}` };
+    desc: t('site.loads.desc', { ex: exName(series.name), from: fmtDate(first.date, 'short'), to: fmtDate(last.date, 'short'), a: fmtNum(first.kg, 1), b: fmtNum(last.kg, 1), count: t('common.sessions', { n: pts.length }) }) };
 }
 
 // Chiffres en tête de la fiche : poids moyen des 7 derniers jours et écart avec les 7 d'avant, séances de la semaine en

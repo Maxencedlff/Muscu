@@ -32,7 +32,7 @@ export default function ({ test, assert, ROOT }) {
   const storage = new MemoryStorage();
   const app = vm.createContext({ localStorage: storage, atob, btoa, window: {}, navigator: {} });
   // isIPad (js/platform/native.js) : la seule règle « iPad » de l'app, partagée avec la mise en page tablette
-  for (const f of ['js/platform/native.js', 'js/data/platform-texts.js', 'js/data/account-auth.js', 'js/data/coach-desk.js']) vm.runInContext(read(f), app, { filename: f });
+  for (const f of ['js/core/i18n.js', 'js/core/lang/fr/compte.js', 'js/platform/native.js', 'js/data/platform-texts.js', 'js/data/account-auth.js', 'js/data/coach-desk.js']) vm.runInContext(read(f), app, { filename: f });
   const run = c => vm.runInContext(c, app);
   const eligible = o => run(`coachDeskEligible(${JSON.stringify(o)})`);
 
@@ -89,7 +89,7 @@ export default function ({ test, assert, ROOT }) {
     const ui = read('js/features/coach-desk-ui.js');
     const fn = ui.slice(ui.indexOf('async function coachDeskFrameTokens'), ui.indexOf('async function coachDeskOpen'));
     assert.ok(fn.indexOf('coachDeskSameAccount(next, account.user?.id)') > 0 && fn.indexOf('coachDeskSameAccount') < fn.indexOf('sb.auth.setSession'), 'compte vérifié avant setSession');
-    assert.match(fn, /coachDeskClose\('Connexion perdue, réessaie\.'\); return;/);
+    assert.match(fn, /coachDeskClose\(t\('desk\.lost'\)\); return;/);   // « Connexion perdue, réessaie. » (js/core/lang/fr/coach.js)
   });
 
   // ── Page embarquée (scripts/embed-coach-web.mjs) ──
@@ -241,8 +241,11 @@ export default function ({ test, assert, ROOT }) {
     assert.ok(!/allow-same-origin|allow-top-navigation|allow-popups/.test(ui.replace(/\/\/.*$/gm, '')), 'aucun autre droit au cadre');
     assert.match(ui, /e\.source !== coachDesk\.frame\.contentWindow/, 'source vérifiée');
     assert.ok(!/contentDocument|contentWindow\.(?!postMessage)|MDLF_COACH_PARENT|coachDeskPhotos/.test(ui.replace(/\/\/.*$/gm, '').replace(/e\.source !== coachDesk\.frame\.contentWindow/, '')), 'aucun accès direct au cadre, aucune photo');
-    assert.match(ui, /Agrandis la fenêtre pour le mode grand écran/);
-    assert.match(ui, /Connexion perdue, réessaie/);
+    assert.match(ui, /t\('desk\.tooNarrow'\)/);
+    assert.match(ui, /t\('desk\.lost'\)/);
+    const frDesk = fs.readFileSync(path.join(ROOT, 'js/core/lang/fr/coach.js'), 'utf8');
+    assert.match(frDesk, /'desk\.tooNarrow': "Agrandis la fenêtre pour le mode grand écran\."/);
+    assert.match(frDesk, /'desk\.lost': "Connexion perdue, réessaie\."/);
     const start = read('coach-embed/bridge-start.js');
     assert.match(start, /e\.source !== parent/);
     assert.ok(!/parent\.(?!postMessage)[A-Za-z]/.test(start.replace(/\/\/.*$/gm, '')), 'le cadre ne lit rien de la fenêtre de l\'app');

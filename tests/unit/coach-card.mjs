@@ -48,7 +48,9 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     const ui = read('js/features/coach-pro-ui.js');
     const start = ui.indexOf('// ── Badge « Carte pro déclarée »'), end = ui.indexOf('// ── Écran « Devenir coach »');
     assert.ok(start > 0 && end > start, 'section du badge introuvable');
-    const shown = ui.slice(start, end).split('\n').filter(l => !l.trim().startsWith('//')).join('\n');
+    const code = ui.slice(start, end).split('\n').filter(l => !l.trim().startsWith('//')).join('\n');
+    // Textes passés par t() (docs/ANGLAIS.md) : leur français, lu dans le dictionnaire
+    const shown = [code, ...[...code.matchAll(/t\('([\w.]+)'/g)].map(m => run(`tIn('fr', ${JSON.stringify(m[1])})`))].join('\n');
     const plain = shown.replace("pas une carte vérifiée", '');
     assert.ok(shown.includes("pas une carte vérifiée"), 'le coach est prévenu que le badge ne vaut pas vérification');
     assert.ok(!/certifi|vérifié/i.test(plain), 'promesse de vérification dans les textes du badge');

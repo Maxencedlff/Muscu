@@ -27,7 +27,8 @@ const UA = {
 export default function ({ test, assert, ROOT }) {
   const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const ctx = vm.createContext({});
-  vm.runInContext(read('coach-web/js/desk/install-model.js'), ctx);
+  // Textes du rappel : t() (js/core/i18n.js) et le dictionnaire du site, chargés avant, comme dans la page
+  for (const f of ['js/core/i18n.js', 'js/core/lang/fr/site.js', 'coach-web/js/desk/install-model.js']) vm.runInContext(read(f), ctx);
   const run = code => vm.runInContext(code, ctx);
   const device = (ua, maxTouchPoints = 0) => run(`deskInstallDevice(${JSON.stringify({ ua, maxTouchPoints })})`);
   const offer = o => run(`deskInstallOffer(${JSON.stringify(o)})`);

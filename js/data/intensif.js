@@ -20,15 +20,20 @@
 const TECHS = {
   // desc : une phrase sous le choix, dans la feuille des techniques (16 juges du 26/11 : cinq noms anglais expliqués dans
   // un seul paragraphe dense) ; les noms restent ceux du coach (programme, prescription), la phrase dit ce qu'on fait
-  drop:    { label: 'Drop set',   short: 'D',  sub: true,  subName: 'drop',   ratio: 0.8, pause: 0,  hint: 'sans repos', desc: 'Baisse la charge et continue, sans repos' },
+  // subA, subThe, subDone : la sous-série avec son article (« un drop », « la mini-série ») et son accord (« validée »)
+  drop:    { label: t('tech.dropLabel'), short: 'D',  sub: true,  subName: t('tech.dropSub'), subA: t('tech.dropSubA'), subThe: t('tech.dropSubThe'), subDone: t('tech.dropSubDone'),
+             ratio: 0.8, pause: 0,  hint: t('tech.dropHint'), desc: t('tech.dropDesc') },
   // « mini-série » : un seul mot pour la sous-série du rest-pause (plus de « reprise » ni de « RP1 », panels de la vague 3) ;
   // « Reprise » garde un seul sens, la phase du coach. Hint : la pause, en entier à côté du nom (« Rest-pause 15 s »)
-  rp:      { label: 'Rest-pause', short: 'RP', sub: true,  subName: 'mini-série', fem: true, ratio: 1,  pause: 15, hint: '15 s', desc: 'Même charge : 15 s de pause, puis encore quelques reps' },
-  cluster: { label: 'Cluster',    short: 'C',  sub: true,  subName: 'bloc',   ratio: 1,  pause: 20, hint: '20 s', desc: 'Même charge, en petits blocs avec 20 s de pause' },
+  rp:      { label: t('tech.rpLabel'), short: 'RP', sub: true,  subName: t('tech.rpSub'), subA: t('tech.rpSubA'), subThe: t('tech.rpSubThe'), subDone: t('tech.rpSubDone'),
+             fem: true, ratio: 1,  pause: 15, hint: '15 s', desc: t('tech.rpDesc') },
+  cluster: { label: t('tech.clusterLabel'), short: 'C',  sub: true,  subName: t('tech.clusterSub'), subA: t('tech.clusterSubA'), subThe: t('tech.clusterSubThe'), subDone: t('tech.clusterSubDone'),
+             ratio: 1,  pause: 20, hint: '20 s', desc: t('tech.clusterDesc') },
   // En français, les mots de l'écran d'envoi du coach (« 1re lourde, puis allégées ») : plus de « Top set » ni de
   // « Back-off » (juges du 26/11 : un même réglage nommé de deux façons, en anglais)
-  top:     { label: 'Lourde',     short: 'L',  sub: false, hint: '', desc: 'La série la plus lourde de l\'exercice' },
-  backoff: { label: 'Allégée',    short: 'A',  sub: false, hint: 'après la lourde', desc: 'Une série plus légère, après la lourde' },
+  // En anglais, les mots usuels des applis (« Top set », « Back-off »)
+  top:     { label: t('tech.topLabel'), short: 'L',  sub: false, hint: '', desc: t('tech.topDesc') },
+  backoff: { label: t('tech.backoffLabel'), short: 'A',  sub: false, hint: t('tech.backoffHint'), desc: t('tech.backoffDesc') },
 };
 const TECH_IDS = Object.keys(TECHS);
 const TECH_SUB_MAX = 6;   // sous-séries d'une série
@@ -84,13 +89,13 @@ function cleanTechSet(st) {
 // ── Prescription d'un programme (coach ou soi) ───────────────
 // Champ intens d'un exercice du programme : une clé de INTENS_PLANS, absent sinon
 const INTENS_PLANS = {
-  'drop-last':    { tech: 'drop',    on: 'last', label: 'Dernière série en drop set',     short: 'dernière en drop set' },
-  'drop-all':     { tech: 'drop',    on: 'all',  label: 'Toutes les séries en drop set',  short: 'toutes en drop set' },
-  'rp-last':      { tech: 'rp',      on: 'last', label: 'Dernière série en rest-pause',   short: 'dernière en rest-pause' },
-  'rp-all':       { tech: 'rp',      on: 'all',  label: 'Toutes les séries en rest-pause', short: 'toutes en rest-pause' },
-  'cluster-last': { tech: 'cluster', on: 'last', label: 'Dernière série en cluster',      short: 'dernière en cluster' },
-  'cluster-all':  { tech: 'cluster', on: 'all',  label: 'Toutes les séries en cluster',   short: 'toutes en cluster' },
-  topback:        { tech: 'top',     on: 'first', label: '1re série lourde, puis allégées', short: '1re lourde, puis allégées' },
+  'drop-last':    { tech: 'drop',    on: 'last', label: t('tech.planDropLast'),    short: t('tech.planDropLastShort') },
+  'drop-all':     { tech: 'drop',    on: 'all',  label: t('tech.planDropAll'),     short: t('tech.planDropAllShort') },
+  'rp-last':      { tech: 'rp',      on: 'last', label: t('tech.planRpLast'),      short: t('tech.planRpLastShort') },
+  'rp-all':       { tech: 'rp',      on: 'all',  label: t('tech.planRpAll'),       short: t('tech.planRpAllShort') },
+  'cluster-last': { tech: 'cluster', on: 'last', label: t('tech.planClusterLast'), short: t('tech.planClusterLastShort') },
+  'cluster-all':  { tech: 'cluster', on: 'all',  label: t('tech.planClusterAll'),  short: t('tech.planClusterAllShort') },
+  topback:        { tech: 'top',     on: 'first', label: t('tech.planTopback'),    short: t('tech.planTopbackShort') },
 };
 function cleanIntens(v) { return typeof v === 'string' && Object.hasOwn(INTENS_PLANS, v) ? v : null; }
 function intensLabel(v) { return INTENS_PLANS[cleanIntens(v)]?.label || ''; }
@@ -135,10 +140,10 @@ function intensFieldsFor(tech, where, n) {
 }
 // « Dernière », « Toutes », « Première », « Série 2 », « Séries 1 et 3 »
 function intensWhereText(where) {
-  if (where === 'all') return 'Toutes';
-  if (!Array.isArray(where) || !where.length) return 'Dernière';
-  if (where.length === 1) return where[0] === 1 ? 'Première' : `Série ${where[0]}`;
-  return `Séries ${where.slice(0, -1).join(', ')} et ${where.at(-1)}`;
+  if (where === 'all') return t('tech.whereAll');
+  if (!Array.isArray(where) || !where.length) return t('tech.whereLast');
+  if (where.length === 1) return where[0] === 1 ? t('tech.whereFirst') : t('tech.whereSet', { n: where[0] });
+  return t('tech.whereSets', { list: where.slice(0, -1).join(', '), last: where.at(-1) });
 }
 // Ce que prescrit l'exercice du programme : « Première série en cluster » (short : « 1re en cluster », liste de la
 // séance, écran Envoyer, aperçu de l'élève) ; '' sans technique
@@ -147,10 +152,10 @@ function intensText(ex, { short = false } = {}) {
   if (!p) return '';
   const where = intensWhereOf(ex);
   if (!Array.isArray(where)) return short ? p.short : p.label;
-  const t = TECHS[p.tech].label.toLowerCase();
-  if (where.length === 1 && where[0] === 1) return short ? `1re en ${t}` : `Première série en ${t}`;
+  const tech = TECHS[p.tech].label.toLowerCase();
+  if (where.length === 1 && where[0] === 1) return short ? t('tech.textFirstShort', { tech }) : t('tech.textFirst', { tech });
   const w = intensWhereText(where);
-  return `${short ? w.charAt(0).toLowerCase() + w.slice(1) : w} en ${t}`;
+  return t('tech.textWhere', { where: short ? w.charAt(0).toLowerCase() + w.slice(1) : w, tech });
 }
 // Technique de chacune des n séries de travail prescrite par le programme (null : aucune) : la dernière, toutes, les
 // séries choisies (intensOn), ou top set puis back-off. Sert au démarrage de la séance et à l'écran du coach
@@ -287,7 +292,7 @@ function backoffPrefill(ex) {
 // court reste le numéro de la série (2 touchers)
 function techMenuActions(ex) {
   if (!canTech(ex)) return [];
-  return [{ label: 'Technique d\'intensification…', value: 'tech-pick' }];
+  return [{ label: t('tech.menu'), value: 'tech-pick' }];
 }
 // Après une validation dans la série s : secondes de pause avant l'étape qui suit (setNextStep, js/data/unilateral.js :
 // sous-série, ou second côté d'une série notée par bras), 0 pour enchaîner sans repos (un drop, l'autre côté), ou
@@ -323,13 +328,13 @@ function subSetsText(s, kind = 'charge') {
 function techLines(sets, kind = 'charge', ex = null) {
   const work = workSets(sets), lines = [], labels = new Map();
   work.forEach((s, i) => {
-    const t = setTech(s);
-    if (!t) return;
-    if (!techHasSub(t)) { if (!labels.has(t)) labels.set(t, []); labels.get(t).push(i + 1); return; }
+    const tech = setTech(s);
+    if (!tech) return;
+    if (!techHasSub(tech)) { if (!labels.has(tech)) labels.set(tech, []); labels.get(tech).push(i + 1); return; }
     const txt = subSetsText(s, kind);
-    if (txt) lines.push(`${TECHS[t].label} série ${i + 1}${ex && hasSide2(s) ? `, ${sideName(ex, 1).toLowerCase()}` : ''} : ${txt}`);
+    if (txt) lines.push(t('tech.lineSub', { label: TECHS[tech].label, n: i + 1, side: ex && hasSide2(s) ? `, ${sideName(ex, 1).toLowerCase()}` : '', txt }));
   });
-  const tags = [...labels.entries()].map(([t, ns]) => `${TECHS[t].label} ${ns.length > 1 ? 'séries' : 'série'} ${ns.join(', ')}`).join(' · ');
+  const tags = [...labels.entries()].map(([tech, ns]) => t('tech.lineTags', { label: TECHS[tech].label, n: ns.length, list: ns.join(', ') })).join(' · ');
   return tags ? [tags, ...lines] : lines;
 }
 // Fin du détail des séries de l'image partagée : « drop set 46 kg × 5 · 40 kg × 4 » (deux au plus), ''

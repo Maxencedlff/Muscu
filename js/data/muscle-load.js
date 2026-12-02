@@ -7,8 +7,8 @@
 // les seuils restent les mêmes d'une période à l'autre. « Cette semaine » part du lundi, comme la
 // carte de l'accueil (repart de zéro chaque lundi) ; « 4 semaines » couvre les 28 derniers jours.
 const MUSCLE_SPANS = {
-  week:  { days: 7,  weeks: 1, label: 'Cette semaine', calendar: true },
-  month: { days: 28, weeks: 4, label: '4 semaines' },
+  week:  { days: 7,  weeks: 1, label: t('data.spanWeek'), calendar: true },
+  month: { days: 28, weeks: 4, label: t('data.spanMonth') },
 };
 
 
@@ -23,7 +23,7 @@ const MUSCLE_SPANS = {
 const MUSCLE_LEVEL_FROM = [0, 10];
 const MUSCLE_LEVEL_MAX  = MUSCLE_LEVEL_FROM.length;
 // Nom de chaque palier (légende, bulle, VoiceOver), du palier 0 au palier MUSCLE_LEVEL_MAX
-const MUSCLE_LEVEL_WORDS = ['Pas travaillé', 'Sous l\'objectif', 'Objectif atteint'];
+const MUSCLE_LEVEL_WORDS = [t('data.levelNone'), t('data.levelUnder'), t('data.levelReached')];
 
 // Bornes d'un palier en séries par semaine, pour la légende : « 0 », « 1–9 », « 10+ »
 function muscleLevelRange(lvl) {

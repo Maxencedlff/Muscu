@@ -6,6 +6,11 @@
 	     Versions reprises de l'app : App Store Connect exige les mêmes que l'app qui l'embarque. -->
 	<key>CFBundleDevelopmentRegion</key>
 	<string>fr</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>fr</string>
+		<string>en</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>MDLF Training</string>
 	<key>CFBundleExecutable</key>

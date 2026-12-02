@@ -290,7 +290,8 @@ export default function ({ test, app, run, assert, sameJSON, ROOT }) {
     const ui = read('js/features/coach-poster-ui.js');
     assert.ok(/onShared: \(\) => \{ if \(mine\.name\) coachPosterPublishName\(mine\.name\)/.test(ui), 'envoi au partage');
     assert.equal((ui.match(/coachPosterPublishName\(/g) || []).length, 1, 'un seul envoi du nom');
-    assert.ok(ui.includes("tes élèves voient ton nom dans ${coachWord('Mon', myOwnCoachForm())}"), 'dit au coach');
+    assert.ok(ui.includes("t('poster.foot', { max: CPOSTER_SPECIALTY_MAX, coach: coachWord('Mon', myOwnCoachForm()) })")
+      && read('js/core/lang/fr/coach.js').includes('tes élèves voient ton nom dans {coach}'), 'dit au coach');
     assert.ok(read('js/features/share.js').includes("if (['shared', 'handed', 'downloaded'].includes(result)) st.onShared?.(result);"), 'onShared seulement après un partage fait (jamais sur une feuille annulée)');
     assert.ok(!/card_name/.test(read('js/features/coach-poster-ui.js')), 'jamais le nom de la carte pro en préremplissage');
     assert.ok(/coachPosterForgetDevice/.test(read('js/data/account.js')) && /coachPosterForgetDevice/.test(read('js/features/settings.js')), 'affiche effacée de l\'appareil');
@@ -382,7 +383,8 @@ export default function ({ test, app, run, assert, sameJSON, ROOT }) {
     const ui = read('js/features/coach-poster-ui.js'), data = read('js/data/coach-poster.js');
     assert.ok(/style: posterStyle\(prefs\?\.style\)/.test(ui), 'sans réglage gardé : hero');
     assert.match(app.coachPosterAlt(model()), /^Affiche « Nouvelle coach » : Léa Martin, sur MDLF Training, code K7M2-QX9P-R4TD$/, 'texte VoiceOver d\'avant');
-    assert.ok(/CPOSTER_STYLES = \[\{ key: 'hero', label: 'Avec le bonhomme' \}, \{ key: 'photo', label: 'Photo seule' \}\]/.test(data), 'libellés du choix');
+    assert.ok(/CPOSTER_STYLES = \[\{ key: 'hero', label: t\('poster\.styleHero'\) \}, \{ key: 'photo', label: t\('poster\.stylePhoto'\) \}\]/.test(data)
+      && app.tIn('fr', 'poster.styleHero') === 'Avec le bonhomme' && app.tIn('fr', 'poster.stylePhoto') === 'Photo seule', 'libellés du choix');
   });
 
   test('affiche du coach, style « Photo seule » : sans personnage ni Anton, photo en héros, orange seulement sur « Rejoins-moi », zone sûre', () => {

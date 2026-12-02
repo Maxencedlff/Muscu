@@ -57,7 +57,7 @@ function renderRestOverlay() {
   const off  = RING_SMALL * (1 - restFraction());
   const meta = sessionMeta(activeSession.category, activeSession.programme);
   return `
-    <div class="rest-mini" role="region" aria-label="Repos" style="--cat-color:${meta.color}">
+    <div class="rest-mini" role="region" aria-label="${t('rest.title')}" style="--cat-color:${meta.color}">
       <button class="rest-mini__main" data-action="expand-rest" aria-label="${restMiniLabel()}">
         <svg class="rest-ring rest-ring--small" viewBox="0 0 40 40" aria-hidden="true">
           <circle cx="20" cy="20" r="17" class="rest-ring__track"/>
@@ -65,11 +65,11 @@ function renderRestOverlay() {
         </svg>
         <span class="rest-mini__timer num" role="timer" aria-live="off">${fmtRest(restTimeLeft)}</span>
       </button>
-      <button class="rest-mini__btn num" data-action="rest-adjust" data-d="-15" aria-label="Moins 15 secondes">−15</button>
-      <button class="rest-mini__btn num" data-action="rest-adjust" data-d="15" aria-label="Plus 15 secondes">+15</button>
-      <button class="rest-mini__skip" data-action="skip-rest" aria-label="Passer le repos">Passer</button>
-      ${nxt ? `<div class="rest-mini__next${nxt.side ? ' rest-mini__next--side' : ''}">${nxt.sub ? `<span class="rest-mini__name">Ensuite :&nbsp;</span><span class="rest-mini__tail num">${esc(nxt.tail)}</span><span class="sr-text">, ${esc(nxt.name)}</span>`
-        : `<span class="rest-mini__name">Ensuite : ${esc(nxt.name)}</span><span class="rest-mini__tail num"><span class="rest-mini__step"><span class="rest-mini__lead">&nbsp;· </span>${esc(nxt.step)}</span>${esc(nxt.load).replace(/^ · /, '<span class="rest-mini__sep"> · </span>')}</span>`}</div>` : ''}
+      <button class="rest-mini__btn num" data-action="rest-adjust" data-d="-15" aria-label="${t('rest.minus15')}">−15</button>
+      <button class="rest-mini__btn num" data-action="rest-adjust" data-d="15" aria-label="${t('rest.plus15')}">+15</button>
+      <button class="rest-mini__skip" data-action="skip-rest" aria-label="${t('rest.skipAria')}">${t('common.skip')}</button>
+      ${nxt ? `<div class="rest-mini__next${nxt.side ? ' rest-mini__next--side' : ''}">${nxt.sub ? `<span class="rest-mini__name">${t('rest.next')}&nbsp;</span><span class="rest-mini__tail num">${esc(nxt.tail)}</span><span class="sr-text">, ${esc(nxt.name)}</span>`
+        : `<span class="rest-mini__name">${t('rest.nextName', { name: esc(nxt.name) })}</span><span class="rest-mini__tail num"><span class="rest-mini__step"><span class="rest-mini__lead">&nbsp;· </span>${esc(nxt.step)}</span>${esc(nxt.load).replace(/^ · /, '<span class="rest-mini__sep"> · </span>')}</span>`}</div>` : ''}
     </div>`;
 }
 
@@ -78,8 +78,8 @@ function restSheetHtml() {
   return `
     <div class="rs">
       <div class="rs__top">
-        <h2 class="rs__title" tabindex="-1">Repos</h2>
-        <button class="rs__collapse" data-action="collapse-rest">Réduire</button>
+        <h2 class="rs__title" tabindex="-1">${t('rest.title')}</h2>
+        <button class="rs__collapse" data-action="collapse-rest">${t('rest.collapse')}</button>
       </div>
       <div class="rs__ring">
         <svg class="rest-ring rest-ring--big" viewBox="0 0 220 220" aria-hidden="true">
@@ -88,18 +88,18 @@ function restSheetHtml() {
         </svg>
         <div class="rs__center">
           <div class="rs__time num" role="timer" aria-live="off" aria-label="${restTimerLabel()}">${fmtRest(restTimeLeft)}</div>
-          <div class="rs__resume num">Fin du repos à ${restResumeAt()}</div>
+          <div class="rs__resume num">${t('rest.endsAt', { time: restResumeAt() })}</div>
         </div>
       </div>
-      <div class="rs-seg" role="group" aria-label="Durée du repos">
+      <div class="rs-seg" role="group" aria-label="${t('rest.durationGroup')}">
         ${REST_PRESETS.map(p => `<button class="rs-seg__btn num" data-action="set-rest" data-secs="${p}" aria-pressed="${restTotal === p}" aria-label="${fmtRestSpoken(p)}">${fmtRest(p)}</button>`).join('')}
       </div>
       <div class="rs__adj">
-        <button class="rs__round num" data-action="rest-adjust" data-d="-15" aria-label="Moins 15 secondes">−15</button>
-        <button class="rs__skip" data-action="skip-rest" aria-label="Passer le repos">Passer</button>
-        <button class="rs__round num" data-action="rest-adjust" data-d="15" aria-label="Plus 15 secondes">+15</button>
+        <button class="rs__round num" data-action="rest-adjust" data-d="-15" aria-label="${t('rest.minus15')}">−15</button>
+        <button class="rs__skip" data-action="skip-rest" aria-label="${t('rest.skipAria')}">${t('common.skip')}</button>
+        <button class="rs__round num" data-action="rest-adjust" data-d="15" aria-label="${t('rest.plus15')}">+15</button>
       </div>
-      ${nxt ? `<div class="rs__next">Ensuite : ${esc(nxt)}</div>` : ''}
+      ${nxt ? `<div class="rs__next">${t('rest.nextName', { name: esc(nxt) })}</div>` : ''}
     </div>`;
 }
 
@@ -109,32 +109,32 @@ function restResumeAt() {
 
 function openRestSheet() {
   restSheetOpen = true;
-  const root = openSessSheet({ cls: 'sess-sheet--rest', label: 'Repos', html: restSheetHtml(), onClose: () => { restSheetOpen = false; } });
+  const root = openSessSheet({ cls: 'sess-sheet--rest', label: t('rest.title'), html: restSheetHtml(), onClose: () => { restSheetOpen = false; } });
   root.style.setProperty('--cat-color', sessionMeta(activeSession.category, activeSession.programme).color);
 }
 function closeRestSheet() { document.querySelector('.sess-sheet--rest')?._close?.(); restSheetOpen = false; }
 
 // Minuteur lu par VoiceOver en minutes et secondes (« 1:30 » se lisait comme une heure, panels de la vague 3),
 // arrondi aux 15 s pour ne pas changer à chaque seconde
-function restTimerLabel() { return `Il reste ${fmtRestSpoken(Math.ceil(Math.max(0, restTimeLeft) / 15) * 15)}`; }
+function restTimerLabel() { return t('rest.timeLeft', { time: fmtRestSpoken(Math.ceil(Math.max(0, restTimeLeft) / 15) * 15) }); }
 // Nom du bouton de la barre réduite, temps restant compris (VoiceOver ne lisait que « Repos en cours »)
-function restMiniLabel() { return `Repos, il reste ${fmtRestSpoken(restTimeLeft)}, ouvrir le détail`; }
+function restMiniLabel() { return t('rest.miniLabel', { time: fmtRestSpoken(restTimeLeft) }); }
 
 // Met à jour chiffres et anneaux sans relancer render()
 function updateRestUI() {
-  const t = fmtRest(restTimeLeft), f = restFraction();
+  const txt = fmtRest(restTimeLeft), f = restFraction();
   const mini = $('.rest-mini__timer');
-  if (mini && mini.textContent !== t) {
-    mini.textContent = t;
+  if (mini && mini.textContent !== txt) {
+    mini.textContent = txt;
     $('.rest-mini__main')?.setAttribute('aria-label', restMiniLabel());
   }
   if (!restRingRaf) setRestRings(f);
   const sheet = $('.sess-sheet--rest');
   if (sheet) {
     const el = sheet.querySelector('.rs__time');
-    if (el) { el.textContent = t; if (el.getAttribute('aria-label') !== restTimerLabel()) el.setAttribute('aria-label', restTimerLabel()); }
+    if (el) { el.textContent = txt; if (el.getAttribute('aria-label') !== restTimerLabel()) el.setAttribute('aria-label', restTimerLabel()); }
     const ra = sheet.querySelector('.rs__resume');
-    if (ra) ra.textContent = `Fin du repos à ${restResumeAt()}`;
+    if (ra) ra.textContent = t('rest.endsAt', { time: restResumeAt() });
     sheet.querySelectorAll('.rs-seg__btn').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.secs === restTotal)));
   }
 }
@@ -162,7 +162,7 @@ function restEndBody() {
   if (sub) { const p = nextSetParts(); return `${p.step} · ${p.name}${p.load}`; }
   const nx = activeSession && currentSet();
   // Numéro affiché (setSpokenName) : avec 3 échauffements, la série 1 n'est pas « Série 4 »
-  return nx ? `${setSpokenName(activeSession.exercises[nx.ei], nx.si)} · ${activeSession.exercises[nx.ei].name}` : 'Série suivante';
+  return nx ? `${setSpokenName(activeSession.exercises[nx.ei], nx.si)} · ${exName(activeSession.exercises[nx.ei].name)}` : t('rest.nextSet');
 }
 
 // Relance l'affichage du chrono sans toucher à l'heure de fin (retour au premier plan, restauration)
@@ -173,8 +173,8 @@ function resumeRestCountdown() {
   restInterval = setInterval(() => {
     restTimeLeft = Math.max(0, Math.ceil((restEndTime - Date.now()) / 1000));
     // Seuls les jalons sont annoncés (le chrono lui-même est en aria-live="off")
-    if (before > 30 && restTimeLeft <= 30 && restTimeLeft > 10) announce('30 secondes');
-    else if (before > 10 && restTimeLeft <= 10 && restTimeLeft > 0) announce('10 secondes');
+    if (before > 30 && restTimeLeft <= 30 && restTimeLeft > 10) announce(t('common.spokenSeconds', { n: 30 }));
+    else if (before > 10 && restTimeLeft <= 10 && restTimeLeft > 0) announce(t('common.spokenSeconds', { n: 10 }));
     // Decompte sonore des 3 dernieres secondes (le GO vient de restFinished -> timerDone).
     // App a l'ecran seulement : ecran verrouille, c'est la notification qui annonce la fin.
     if (before > restTimeLeft && restTimeLeft >= 1 && restTimeLeft <= 3 && document.visibilityState === 'visible') restCountBeep();
@@ -205,11 +205,11 @@ function restFinished() {
   }, () => {});
   closeRestSheet();
   const sub = techNextSub(), nx = sub || currentSet();
-  announce(nx ? `Repos terminé, ${(sub ? sub.label : setSpokenName(activeSession.exercises[nx.ei], nx.si)).toLowerCase()} de ${activeSession.exercises[nx.ei].name}` : 'Repos terminé');
+  announce(nx ? t('rest.doneNext', { set: (sub ? sub.label : setSpokenName(activeSession.exercises[nx.ei], nx.si)).toLowerCase(), name: exName(activeSession.exercises[nx.ei].name) }) : t('rest.done'));
   const bar = $('.rest-mini');
   if (bar) {
     bar.classList.add('rest-mini--done');
-    bar.innerHTML = `<div class="rest-mini__go">Repos terminé</div>`;
+    bar.innerHTML = `<div class="rest-mini__go">${t('rest.done')}</div>`;
     setTimeout(() => {
       if (restActive) return; // un nouveau repos a commencé entre-temps
       bar.remove();

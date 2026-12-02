@@ -15,8 +15,8 @@
 const DESK_INSTALL_SEEN_KEY = 'mdlf_coach_install_seen';
 
 const DESK_INSTALL_APP_TEXT = {
-  'app-iphone': 'Sur iPhone, utilise l\'onglet Coach de l\'appli MDLF Training.',
-  'app-ipad': 'Sur iPad, ouvre l\'appli MDLF Training › Coach › Mode grand écran : c\'est ce même site, dans l\'appli.',
+  'app-iphone': t('site.install.appIphone'),
+  'app-ipad': t('site.install.appIpad'),
 };
 
 /** Appareil d'après le navigateur : 'iphone', 'ipad', 'mac-safari' ou 'other'. */

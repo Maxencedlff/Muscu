@@ -1,0 +1,7 @@
+/* Phrases Siri des App Shortcuts (AppExtras/StartSessionIntent.swift, MDLFShortcuts).
+   Clé = la phrase du Swift, \(.applicationName) écrit ${applicationName}. Chaque phrase garde ${applicationName}. */
+
+"Démarrer ma séance dans ${applicationName}" = "Démarrer ma séance dans ${applicationName}";
+"Démarre ma séance ${applicationName}" = "Démarre ma séance ${applicationName}";
+"Lance ma séance ${applicationName}" = "Lance ma séance ${applicationName}";
+"Commencer l'entraînement avec ${applicationName}" = "Commencer l'entraînement avec ${applicationName}";

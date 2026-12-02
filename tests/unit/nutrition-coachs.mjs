@@ -20,8 +20,9 @@ export default function ({ test, run, reset, assert, sameJSON, ROOT }) {
     assert.equal(run(`foodDb.byCode.get(${FARINE_RIZ}).per.s`), 0, '« < 0,13 » compté 0');
     const unknown = foods.foods.find(r => r[10] === null);
     assert.ok(unknown && run(`foodDb.byCode.get(${unknown[0]}).per.s`) === undefined, 'sel inconnu : pas de valeur inventée');
-    // Une app d'avant lit les 10 premières colonnes : la 11e ne change rien pour elle
-    assert.ok(foods.foods.every(r => r.length === 11));
+    // Une app d'avant lit les 10 premières colonnes : la 11e (sel) et la 12e (nom anglais) ne changent rien pour elle
+    assert.ok(foods.foods.every(r => r.length === 12));
+    assert.equal(foods.cols[11], 'en');
   });
 
   test('coachs 18/11 : alias recherchables (« Crème de riz » = Farine de riz), source dite, rien d\'inventé', () => {

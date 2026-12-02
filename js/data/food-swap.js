@@ -5,7 +5,8 @@
 //    (Licence Ouverte Etalab 2.0, source et version citées dans l'app). Lue à la première ouverture d'un
 //    écran de nutrition (loadFoods), jamais au démarrage ; en cache hors ligne (sw.js).
 //  - Recherche : chaque mot tapé doit commencer un mot du nom (accents et casse ignorés) ; mes aliments
-//    perso d'abord, puis les noms courts (« Riz blanc, cuit » avant les plats préparés).
+//    perso d'abord, puis les noms courts (« Riz blanc, cuit » avant les plats préparés). En anglais, le nom anglais
+//    Ciqual (colonne en) est affiché et cherché aussi ; les noms enregistrés dans les plans restent les noms français.
 //  - Équivalence d'un aliment (règle unique, testée par tests/unit/nutrition.mjs) :
 //      1. même famille d'aliments (viandes et poissons, féculents, laitiers, fruits…) ;
 //      2. quantité recalculée pour garder le macro principal de la famille (règle des listes d'équivalences,
@@ -58,42 +59,51 @@ const SWAP_PROTEIN_FAMS = ['v', 'l'];
 const SWAP_CARB_FAMS = ['f', 'r'];
 const SWAP_FAT_FAMS = ['g'];
 const SWAP_NONE_FAMS = ['a'];
-const FOOD_FAM_LABEL = { v: 'Viandes, poissons, œufs', f: 'Féculents', l: 'Produits laitiers', g: 'Matières grasses',
-  r: 'Fruits', e: 'Légumes', s: 'Produits sucrés', b: 'Boissons', p: 'Plats composés', a: 'Aides culinaires' };
+const FOOD_FAM_LABEL = { v: t('nutri.famMeat'), f: t('nutri.famStarch'), l: t('nutri.famDairy'), g: t('nutri.famFat'),
+  r: t('nutri.famFruit'), e: t('nutri.famVeg'), s: t('nutri.famSweet'), b: t('nutri.famDrink'), p: t('nutri.famDish'), a: t('nutri.famCooking') };
 
-let foodDb = null;          // { meta, foods: [{ code, name, fam, per, key }], byCode }
+let foodDb = null;          // { meta, foods: [{ code, name, fam, per, key, en?, enKey? }], byCode, enByName }
 let foodDbPromise = null;
 
-// Nom d'aliment à l'écran : « Oeuf dur » (Ciqual) → « Œuf dur », « boeuf » → « bœuf ». Affichage seulement,
-// les données gardent le nom d'origine (recherche, synchro)
-const foodName = n => String(n ?? '').replace(/\b([OoBb]?)([Oo])e(ufs?)\b/g, (m, b, o, r) => b + (o === 'O' ? 'Œ' : 'œ') + r);
+// Nom anglais Ciqual d'un nom de la base (aliment ou alias), quand l'app est en anglais et la base chargée ; null sinon
+// (nom tapé, aliment perso ou scanné, nom changé par le coach : gardés tels quels)
+const foodEnOf = n => (isEn() && foodDb?.enByName.get(String(n ?? '').trim())) || null;
+// Nom d'aliment à l'écran : « Oeuf dur » (Ciqual) → « Œuf dur », « boeuf » → « bœuf » ; en anglais, le nom anglais
+// Ciqual (« Egg, hard-boiled »). Affichage seulement, les données gardent le nom d'origine (recherche, synchro)
+const foodName = n => foodEnOf(n) || String(n ?? '').replace(/\b([OoBb]?)([Oo])e(ufs?)\b/g, (m, b, o, r) => b + (o === 'O' ? 'Œ' : 'œ') + r);
 const foodKey = name => normName(String(name ?? '').replace(/œ/gi, 'oe').replace(/æ/gi, 'ae')).replace(/[^a-z0-9%]+/g, ' ').trim();
 
 // Fichier de la base nettoyé : chaque ligne invalide est ignorée seule
 function cleanFoodDb(raw) {
   if (!raw || typeof raw !== 'object' || raw.v !== 1 || !Array.isArray(raw.foods)) return null;
-  const foods = [], byCode = new Map();
+  const foods = [], byCode = new Map(), enByName = new Map();
+  // Nom anglais (12e colonne, alias : 3e case) : gardé s'il est lisible, absent d'une base d'avant
+  const enOf = v => (typeof v === 'string' && v.trim() && v.length <= 200 ? { en: v.trim(), enKey: foodKey(v) } : {});
   for (const r of raw.foods) {
     if (!Array.isArray(r) || r.length < 7) continue;
-    const [code, name, fam, k, p, c, f, sugar, grp, ecalc, salt] = r;
+    const [code, name, fam, k, p, c, f, sugar, grp, ecalc, salt, en] = r;
     const per = cleanDietPer({ k, p, c, f, ...(typeof salt === 'number' ? { s: salt } : {}) });
     if (!Number.isInteger(code) || code <= 0 || typeof name !== 'string' || !name.trim() || !DIET_FAMS.includes(fam) || !per || byCode.has(code)) continue;
     const food = { code, name: name.trim(), fam, per, key: foodKey(name),
       sugar: typeof sugar === 'number' && sugar >= 0 && sugar <= 100 ? sugar : null, grp: Number.isInteger(grp) ? grp : null,
-      ...(ecalc === 1 ? { ecalc: true } : {}) };
+      ...(ecalc === 1 ? { ecalc: true } : {}), ...enOf(en) };
     foods.push(food);
     byCode.set(code, food);
+    if (food.en) enByName.set(food.name, food.en);
   }
   // Alias (« Crème de riz » : valeurs de « Farine de riz ») : une ligne de recherche de plus, aux valeurs de l'aliment Ciqual,
   // qui dit d'où elles viennent (of) ; pas dans byCode ni dans les équivalences (l'aliment Ciqual y est déjà)
   for (const a of Array.isArray(raw.alias) ? raw.alias.slice(0, 200) : []) {
-    const [name, code] = Array.isArray(a) ? a : [];
+    const [name, code, en] = Array.isArray(a) ? a : [];
     const src = byCode.get(code);
     if (!src || typeof name !== 'string' || !name.trim() || name.length > 60) continue;
-    foods.push({ ...src, name: name.trim(), key: foodKey(name), alias: true, of: src.name });
+    const { en: e0, enKey: k0, ...base } = src;   // l'alias n'hérite pas du nom anglais de l'aliment Ciqual
+    const alias = { ...base, name: name.trim(), key: foodKey(name), alias: true, of: src.name, ...enOf(typeof en === 'string' && en.length <= 60 ? en : null) };
+    foods.push(alias);
+    if (alias.en && !enByName.has(alias.name)) enByName.set(alias.name, alias.en);
   }
   const s = v => (typeof v === 'string' ? v.slice(0, 200) : '');
-  return { meta: { source: s(raw.source), version: s(raw.version), licence: s(raw.licence), url: /^https:\/\//.test(raw.url || '') ? s(raw.url) : '' }, foods, byCode };
+  return { meta: { source: s(raw.source), version: s(raw.version), licence: s(raw.licence), url: /^https:\/\//.test(raw.url || '') ? s(raw.url) : '' }, foods, byCode, enByName };
 }
 function setFoodDb(raw) { foodDb = cleanFoodDb(raw); return foodDb; }
 // Chargée une fois ; renvoie la base, ou null si le fichier manque (l'écran le dit, les plans restent lisibles).
@@ -121,6 +131,14 @@ function foodMatchScore(key, words) {
 }
 const SEARCH_COOKED_BONUS = 40;
 const SEARCH_STAPLE_BONUS = 20;
+// Score d'un aliment de la base : son nom, et en anglais aussi son nom anglais (le meilleur des deux) ; sing : les mots
+// tapés au singulier (« oats » trouve « Oat flakes », Ciqual écrit l'anglais au singulier), un peu moins bien classés
+const foodBaseScore = (f, words, sing) => Math.max(foodMatchScore(f.key, words),
+  isEn() && f.enKey ? Math.max(foodMatchScore(f.enKey, words), sing ? foodMatchScore(f.enKey, sing) - 50 : 0) : 0);
+// Mots anglais de la cuisson tapés (« chicken raw », « rice cooked ») : comme les mots français de FOOD_COOK_WORDS
+// Mot anglais au singulier (« potatoes » → « potato », « berries » → « berry », « oats » → « oat ») ; court : tel quel
+const foodSingular = w => (w.length <= 3 || !w.endsWith('s') || w.endsWith('ss') ? w : /ies$/.test(w) ? w.slice(0, -3) + 'y' : /oes$/.test(w) ? w.slice(0, -2) : w.slice(0, -1));
+const FOOD_COOK_WORD_EN = /\b(raw|cooked|boiled|grilled|roasted|baked|steamed|fried|pan fried|braised|dried)\b/;
 // [{ food, own }] : mes aliments perso (own) puis ceux de la base, les meilleurs d'abord
 function searchFoods(query, { limit = 40, own = [] } = {}) {
   const words = foodKey(query).split(' ').filter(Boolean);
@@ -131,11 +149,13 @@ function searchFoods(query, { limit = 40, own = [] } = {}) {
   // mange et pèse dans l'assiette, puis les aliments courants, passent devant les crus, les variantes (bio) et les morceaux
   // rares. Retour de Gérard (26/11) : pour « poulet », 13 versions crues avant le filet grillé. Une recherche qui nomme la
   // cuisson (« poulet cru ») garde son ordre. Bonus plus petits que l'écart d'un mot mieux trouvé (100) : la pertinence d'abord
-  const cookAsked = foodQuerySaysCook(query);
+  const cookAsked = foodQuerySaysCook(query) || (isEn() && FOOD_COOK_WORD_EN.test(foodKey(query)));
   const tie = f => (cookAsked ? 0 : foodCookTag(f) === 'cuit' ? SEARCH_COOKED_BONUS : 0) + (SWAP_STAPLES.has(f.code) ? SEARCH_STAPLE_BONUS : 0)
     - (SWAP_VARIANT.test(f.key) ? SWAP_VARIANT_PENALTY : 0) - (SWAP_RARE.test(f.key) ? SWAP_RARE_PENALTY : 0);
-  const base = (foodDb?.foods || []).map(f => { const m = foodMatchScore(f.key, words); return { food: f, own: false, score: m > 0 ? m + tie(f) : 0 }; });
-  return [...mine, ...base].filter(x => x.score > 0).sort((a, b) => b.score - a.score || a.food.name.localeCompare(b.food.name, 'fr')).slice(0, limit);
+  const sing = isEn() && words.some(w => w !== foodSingular(w)) ? words.map(foodSingular) : null;
+  const base = (foodDb?.foods || []).map(f => { const m = foodBaseScore(f, words, sing); return { food: f, own: false, score: m > 0 ? m + tie(f) : 0 }; });
+  const shown = f => (isEn() && f.en) || f.name;   // départage alphabétique sur le nom affiché
+  return [...mine, ...base].filter(x => x.score > 0).sort((a, b) => b.score - a.score || shown(a.food).localeCompare(shown(b.food), isEn() ? 'en' : 'fr')).slice(0, limit);
 }
 // Aliment choisi → aliment du plan (valeurs pour 100 g recopiées)
 function foodToItem(food, g, por = null) {
@@ -175,9 +195,17 @@ function foodCookTag(food) {
   if (st !== 'cru') return st;
   return /\ba cuire\b|\b(cru|crue|crus|crues)\b/.test(foodKey(food.name)) || food.fam === 'f' ? 'cru' : null;
 }
+// Étiquette affichée (« cru », « cuit » ; « raw », « cooked » en anglais) ; foodCookTag rend toujours le mot français (comparaisons)
+const foodCookTagText = tag => (tag === 'cru' ? t('nutri.tagRaw') : tag === 'cuit' ? t('nutri.tagCooked') : '');
 // Nom affiché à côté de l'étiquette « cru » ou « cuit » : sans ce même mot (« Poulet, pilon cru » + « cru » le disait deux
 // fois, retour de Gérard du 26/11). Seul le mot de l'étiquette part (« grillé/poêlé » reste, il dit comment c'est cuit)
 function foodNameBesideTag(name, tag) {
+  // En anglais : le nom anglais sans « raw » ou « cooked » (« Chicken, drumstick, raw » + « raw »)
+  const en = foodEnOf(name);
+  if (en) {
+    const out = en.replace(tag === 'cru' ? /(,\s*|\s+)raw\b/i : tag === 'cuit' ? /(,\s*|\s+)cooked\b/i : /$^/, '').replace(/\s*,\s*,/g, ',').replace(/[\s,]+$/, '');
+    return out || en;
+  }
   const re = tag === 'cru' ? /(,\s*|\s+)(cru|crue|crus|crues)\b/i : tag === 'cuit' ? /(,\s*|\s+)(cuit|cuite|cuits|cuites)\b/i : null;
   const out = re ? String(name).replace(re, '').replace(/\s*,\s*,/g, ',').replace(/[\s,]+$/, '') : String(name);
   return out || String(name);
@@ -206,7 +234,8 @@ function foodCookTwin(food) {
 // « Huile d'olive vierge extra » ; « riz bl », mot pas fini, ou « whey », absent : non)
 function foodSearchExact(query, results) {
   const words = foodKey(query).split(' ').filter(Boolean);
-  return words.length > 0 && results.some(x => { const parts = foodKey(x.food.name).split(' '); return words.every(w => parts.includes(w)); });
+  const has = key => { const parts = key.split(' '); return words.every(w => parts.includes(w)); };
+  return words.length > 0 && results.some(x => has(foodKey(x.food.name)) || (isEn() && !!x.food.enKey && has(x.food.enKey)));
 }
 // Écarts du remplaçant (à sa quantité) avec l'original : { kcal, p, c, f }
 function swapDelta(a, b) { return { kcal: b.kcal - a.kcal, p: b.p - a.p, c: b.c - a.c, f: b.f - a.f }; }
@@ -259,8 +288,8 @@ function dietSwapItem(it, c) {
 // Texte d'un écart : « +12 kcal », « −3 g » (signe moins typographique), « mêmes kcal » à l'arrondi près (« = » seul ne se lisait pas, panel nutri-final t1)
 function swapDeltaText(v, unit) {
   const r = Math.round(v);
-  return r === 0 ? (unit === 'kcal' ? 'mêmes kcal' : 'pareil') : `${r > 0 ? '+' : '−'}${Math.abs(r)} ${unit}`;
+  return r === 0 ? (unit === 'kcal' ? t('nutri.sameKcal') : t('nutri.same')) : `${r > 0 ? '+' : '−'}${Math.abs(r)} ${unit}`;
 }
 function swapRuleText(item) {
-  return { p: 'Même quantité de protéines', c: 'Même quantité de glucides', f: 'Même quantité de lipides', kcal: 'Mêmes calories' }[swapAnchor(item)];
+  return t({ p: 'nutri.ruleProtein', c: 'nutri.ruleCarbs', f: 'nutri.ruleFat', kcal: 'nutri.ruleKcal' }[swapAnchor(item)]);
 }

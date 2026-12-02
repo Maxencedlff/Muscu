@@ -33,9 +33,9 @@ const flow = {
 function referralLinkHtml() {
   const v = referralView();
   // Parrain coach : le code parraine sans faire rejoindre ce coach, on le dit (Social › Rejoindre un coach)
-  if (v.referrer) return `<p class="auth__referral-done">${icon('checkmark', 16)}<span>${esc(`Parrainé par ${v.referrer}`)}</span></p>`
-    + (referralSuggestJoin(v) ? `<p class="auth__referral-join">${esc(`Pour que ${v.referrer} suive tes séances : Social › Rejoindre ${coachWord('un')}.`)}</p>` : '');
-  return v.canEnter ? `<button class="auth__link auth__referral-link" data-action="auth-referral">Code d'${coachWord('un')} ou d'un ami</button>` : '';
+  if (v.referrer) return `<p class="auth__referral-done">${icon('checkmark', 16)}<span>${esc(t('auth.referredBy', { name: v.referrer }))}</span></p>`
+    + (referralSuggestJoin(v) ? `<p class="auth__referral-join">${esc(t('auth.referralJoinHint', { name: v.referrer, coach: coachWord('un') }))}</p>` : '');
+  return v.canEnter ? `<button class="auth__link auth__referral-link" data-action="auth-referral">${t('auth.referralCodeTitle', { coach: coachWord('un') })}</button>` : '';
 }
 
 // context : 'coach' quand le pseudo est demandé pour rejoindre un coach (texte du pseudo adapté) ;
@@ -92,10 +92,10 @@ function paintAuth() {
   clearInterval(flow.tick);
   // Retour : même bouton et même règle que la barre de navigation de l'app (fitBackLabel)
   const left = flow.steps.length > 1
-    ? `<button class="auth__nav navbar__back" data-action="auth-back" aria-label="Retour">${icon('chevron.left', 22)}<span class="navbar__back-label">Retour</span></button>`
-    : flow.closable ? `<button class="auth__nav" data-action="auth-close">Annuler</button>` : '';
+    ? `<button class="auth__nav navbar__back" data-action="auth-back" aria-label="${t('common.back')}">${icon('chevron.left', 22)}<span class="navbar__back-label">${t('common.back')}</span></button>`
+    : flow.closable ? `<button class="auth__nav" data-action="auth-close">${t('common.cancel')}</button>` : '';
   // Avatar : « OK » en haut à droite, comme une feuille iOS (toujours visible, même sur un iPhone SE)
-  const right = step === 'avatar' ? '<button class="auth__nav auth__nav--done" data-action="auth-avatar-done">OK</button>' : '';
+  const right = step === 'avatar' ? `<button class="auth__nav auth__nav--done" data-action="auth-avatar-done">${t('common.ok')}</button>` : '';
   flow.root.innerHTML = `
     <div class="auth__bar">${left}<span class="auth__bar-gap"></span>${right}</div>
     <div class="auth__page auth__page--${step}">${AUTH_STEPS[step]()}</div>`;
@@ -127,93 +127,93 @@ const AUTH_STEPS = {
   welcome: () => flow.context === 'paywall' ? `
       <div class="auth__hero">
         <div class="auth__logo">${appIconSvg(DEFAULT_APP_ICON, { attrs: 'aria-hidden="true" focusable="false"' })}</div>
-        <h1 class="auth__title auth__title--welcome" id="authTitle" tabindex="-1">Un compte pour enregistrer</h1>
-        <p class="auth__lead">Il faut un compte pour enregistrer des séances. L'abonnement et l'essai gratuit passent par lui.</p>
+        <h1 class="auth__title auth__title--welcome" id="authTitle" tabindex="-1">${t('auth.paywallTitle')}</h1>
+        <p class="auth__lead">${t('auth.paywallLead')}</p>
       </div>
       ${welcomeSignInHtml()}
-      <p class="auth__again">Déjà un compte ? Utilise le même moyen qu'avant.</p>
-      <p class="auth__foot">Les séances déjà faites restent sur ${thisPhone()}, consultables et exportables. <button class="link-inline" data-action="account-privacy">Confidentialité</button></p>
+      <p class="auth__again">${t('account.alreadyAccount')}</p>
+      <p class="auth__foot">${t('auth.paywallFoot', { phone: thisPhone() })} <button class="link-inline" data-action="account-privacy">${t('account.privacy')}</button></p>
       <p class="auth__error" id="authError" role="alert"></p>` : `
       <div class="auth__hero">
         <div class="auth__logo">${appIconSvg(DEFAULT_APP_ICON, { attrs: 'aria-hidden="true" focusable="false"' })}</div>
-        <h1 class="auth__title auth__title--welcome" id="authTitle" tabindex="-1">Bienvenue dans MDLF&nbsp;Training</h1>
-        <p class="auth__tagline">Le carnet de muscu qui te dit quoi soulever pour progresser.</p>
-        <p class="auth__lead">Crée un compte pour retrouver tes séances sur un ${newPhone()}.</p>
+        <h1 class="auth__title auth__title--welcome" id="authTitle" tabindex="-1">${t('auth.welcomeTitle')}</h1>
+        <p class="auth__tagline">${t('auth.welcomeTagline')}</p>
+        <p class="auth__lead">${t('auth.welcomeLead', { phone: newPhone() })}</p>
       </div>
       ${welcomeSignInHtml()}
-      <p class="auth__again">Déjà un compte ? Utilise le même moyen qu'avant.</p>
-      <button class="auth__skip" data-action="auth-skip" aria-describedby="authSkipNote">Commencer sans compte</button>
-      <p class="auth__foot" id="authSkipNote">Facultatif, sans publicité. Tu pourras créer un compte plus tard dans Réglages. <button class="link-inline" data-action="account-privacy">Confidentialité</button></p>
+      <p class="auth__again">${t('account.alreadyAccount')}</p>
+      <button class="auth__skip" data-action="auth-skip" aria-describedby="authSkipNote">${t('auth.skip')}</button>
+      <p class="auth__foot" id="authSkipNote">${t('auth.skipNote')} <button class="link-inline" data-action="account-privacy">${t('account.privacy')}</button></p>
       <p class="auth__error" id="authError" role="alert"></p>`,
 
   email: () => `
-      <h1 class="auth__title auth__title--left" id="authTitle" tabindex="-1">${flow.mode === 'link' ? 'Ajouter une adresse e‑mail' : 'Adresse e‑mail'}</h1>
-      <p class="auth__lead auth__lead--left">${flow.mode === 'link' ? 'Un code arrive par e‑mail pour la confirmer. Elle servira ensuite à te connecter.' : 'Un code à 6 chiffres arrive par e‑mail. Aucun mot de passe.'}</p>
+      <h1 class="auth__title auth__title--left" id="authTitle" tabindex="-1">${t(flow.mode === 'link' ? 'auth.emailAddTitle' : 'auth.emailTitle')}</h1>
+      <p class="auth__lead auth__lead--left">${t(flow.mode === 'link' ? 'auth.emailAddLead' : 'auth.emailLead')}</p>
       <form class="auth__form" data-form="email" novalidate>
-        <label class="visually-hidden" for="authEmail">Adresse e-mail</label>
+        <label class="visually-hidden" for="authEmail">${t('auth.emailLabel')}</label>
         <input class="auth__input" id="authEmail" type="email" inputmode="email" autocomplete="email" maxlength="254" autocapitalize="none"
-          autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="nom@exemple.fr" value="${esc(flow.email)}" aria-describedby="authError">
+          autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="${t('auth.emailPlaceholder')}" value="${esc(flow.email)}" aria-describedby="authError">
         <p class="auth__error" id="authError" role="alert"></p>
-        <button class="btn btn--primary auth__primary" type="submit" data-role="send" ${emailLooksValid(normalizeEmail(flow.email)) ? '' : 'disabled'}>Recevoir un code</button>
+        <button class="btn btn--primary auth__primary" type="submit" data-role="send" ${emailLooksValid(normalizeEmail(flow.email)) ? '' : 'disabled'}>${t('auth.sendCode')}</button>
       </form>`,
 
   code: () => `
-      <h1 class="auth__title auth__title--left" id="authTitle" tabindex="-1">Saisis le code</h1>
-      <p class="auth__lead auth__lead--left">Envoyé à <strong class="auth__email">${esc(flow.email)}</strong>. Valable 10 minutes. Regarde aussi dans les indésirables.</p>
+      <h1 class="auth__title auth__title--left" id="authTitle" tabindex="-1">${t('auth.codeTitle')}</h1>
+      <p class="auth__lead auth__lead--left">${t('auth.codeLead', { email: `<strong class="auth__email">${esc(flow.email)}</strong>` })}</p>
       <p class="auth__last-code" id="authLastCode" ${flow.resent ? '' : 'hidden'}>${LAST_CODE_ONLY}</p>
       <form class="auth__form" data-form="code" novalidate>
-        <label class="visually-hidden" for="authCode">Code à 6 chiffres</label>
+        <label class="visually-hidden" for="authCode">${t('auth.codeLabel')}</label>
         <input class="auth__input auth__code num" id="authCode" type="text" inputmode="numeric" autocomplete="one-time-code"
           pattern="[0-9]*" maxlength="${OTP_LENGTH + 4}" enterkeyhint="done" placeholder="······" aria-describedby="authError">
         <p class="auth__error" id="authError" role="alert"></p>
-        <button class="btn btn--primary auth__primary" type="submit" data-role="verify" disabled>Valider</button>
+        <button class="btn btn--primary auth__primary" type="submit" data-role="verify" disabled>${t('auth.codeVerify')}</button>
       </form>
       <div class="auth__links">
-        <button class="auth__link num" data-action="auth-resend" id="authResend" disabled>Renvoyer le code</button>
-        ${flow.mode === 'reauth' ? '' : '<button class="auth__link" data-action="auth-change-email">Changer d\'adresse</button>'}
+        <button class="auth__link num" data-action="auth-resend" id="authResend" disabled>${t('auth.resend')}</button>
+        ${flow.mode === 'reauth' ? '' : `<button class="auth__link" data-action="auth-change-email">${t('auth.changeEmail')}</button>`}
       </div>`,
 
   username: () => {
     const next = flow.mode === 'profile' ? usernameNextChange(account.profile) : 0;
     const valid = !usernameProblem(normalizeUsername(flow.username));
     return `
-      <button class="auth__avatar" data-action="auth-open-avatar" aria-label="${esc(`Avatar : ${avatarName(flow.avatar)}. Modifier`)}">
-        ${flowAvatarHtml()}<span class="auth__avatar-edit" aria-hidden="true">Modifier</span>
+      <button class="auth__avatar" data-action="auth-open-avatar" aria-label="${esc(t('auth.avatarAria', { name: avatarName(flow.avatar) }))}">
+        ${flowAvatarHtml()}<span class="auth__avatar-edit" aria-hidden="true">${t('common.edit')}</span>
       </button>
-      <h1 class="auth__title" id="authTitle" tabindex="-1">${flow.first ? 'Choisis ton pseudo' : 'Pseudo'}</h1>
-      <p class="auth__lead">${flow.context === 'coach' ? `${myCoachWord('Ton')} te reconnaîtra avec ce pseudo.` : 'Tes amis te trouveront avec ce pseudo si le social est activé.'}</p>
+      <h1 class="auth__title" id="authTitle" tabindex="-1">${t(flow.first ? 'auth.usernameFirstTitle' : 'auth.usernameTitle')}</h1>
+      <p class="auth__lead">${flow.context === 'coach' ? t('auth.usernameLeadCoach', { coach: myCoachWord('Ton') }) : t('auth.usernameLead')}</p>
       ${flow.first && flow.cancelExpired ? cancelExpiredHtml()
         : flow.first && flow.notice ? `<div class="auth__notice" role="note"><p>${esc(flow.notice)}</p>
-        <button class="auth__notice-btn" data-action="auth-cancel-account">Me reconnecter autrement</button></div>` : ''}
+        <button class="auth__notice-btn" data-action="auth-cancel-account">${t('auth.otherWay')}</button></div>` : ''}
       <form class="auth__form" data-form="username" novalidate>
-        <label class="visually-hidden" for="authUsername">Pseudo</label>
+        <label class="visually-hidden" for="authUsername">${t('auth.usernameTitle')}</label>
         <div class="auth__at-field"><span class="auth__at" aria-hidden="true">@</span>
           <input class="auth__input auth__input--at" id="authUsername" type="text" autocomplete="username" autocapitalize="none"
-            autocorrect="off" spellcheck="false" maxlength="30" enterkeyhint="done" placeholder="pseudo" value="${esc(flow.username)}"
+            autocorrect="off" spellcheck="false" maxlength="30" enterkeyhint="done" placeholder="${t('auth.usernamePlaceholder')}" value="${esc(flow.username)}"
             aria-describedby="authUsernameStatus" ${next ? 'disabled' : ''}></div>
-        <p class="auth__status" id="authUsernameStatus" aria-live="polite">${next ? esc(`Prochain changement possible le ${fmtDate(next, 'day')}.`) : USERNAME_HELP}</p>
-        <button class="btn btn--primary auth__primary" type="submit" data-role="save" ${next || !valid ? 'disabled' : ''}>${flow.first ? 'Continuer' : 'Enregistrer'}</button>
+        <p class="auth__status" id="authUsernameStatus" aria-live="polite">${next ? esc(t('auth.usernameNext', { date: fmtDate(next, 'day') })) : USERNAME_HELP}</p>
+        <button class="btn btn--primary auth__primary" type="submit" data-role="save" ${next || !valid ? 'disabled' : ''}>${t(flow.first ? 'common.continue' : 'common.save')}</button>
       </form>
       ${flow.first ? `<div class="auth__referral-slot" id="authReferralSlot">${referralLinkHtml()}</div>` : ''}
-      ${flow.first ? '<button class="auth__skip" data-action="auth-later">Plus tard</button>' : ''}
-      ${flow.first && !flow.notice && !flow.cancelExpired ? `<p class="auth__again auth__again--link">Tu avais déjà un compte ? <button class="link-inline auth__again-btn" data-action="auth-cancel-account">Reconnecte-toi</button></p>` : ''}`;
+      ${flow.first ? `<button class="auth__skip" data-action="auth-later">${t('common.later')}</button>` : ''}
+      ${flow.first && !flow.notice && !flow.cancelExpired ? `<p class="auth__again auth__again--link">${t('auth.hadAccount')} <button class="link-inline auth__again-btn" data-action="auth-cancel-account">${t('auth.signBackIn')}</button></p>` : ''}`;
   },
 
   referral: () => `
-      <h1 class="auth__title auth__title--left" id="authTitle" tabindex="-1">Code d'${coachWord('un')} ou d'un ami</h1>
-      <p class="auth__lead auth__lead--left">Si quelqu'un t'a fait découvrir l'app, saisis son code. Facultatif.</p>
+      <h1 class="auth__title auth__title--left" id="authTitle" tabindex="-1">${t('auth.referralCodeTitle', { coach: coachWord('un') })}</h1>
+      <p class="auth__lead auth__lead--left">${t('auth.referralLead')}</p>
       <form class="auth__form" data-form="referral" novalidate>
-        <label class="visually-hidden" for="authReferral">Code</label>
+        <label class="visually-hidden" for="authReferral">${t('auth.referralLabel')}</label>
         <input class="auth__input auth__referral" id="authReferral" type="text" autocomplete="off" autocapitalize="characters"
-          autocorrect="off" spellcheck="false" maxlength="30" enterkeyhint="done" placeholder="CODE" value="${esc(flow.referralCode)}" aria-describedby="authError authReferralNote">
+          autocorrect="off" spellcheck="false" maxlength="30" enterkeyhint="done" placeholder="${t('auth.referralPlaceholder')}" value="${esc(flow.referralCode)}" aria-describedby="authError authReferralNote">
         <p class="auth__error" id="authError" role="alert"></p>
-        <button class="btn btn--primary auth__primary" type="submit" data-role="referral" ${normalizeReferralCode(flow.referralCode) ? '' : 'disabled'}>Valider</button>
+        <button class="btn btn--primary auth__primary" type="submit" data-role="referral" ${normalizeReferralCode(flow.referralCode) ? '' : 'disabled'}>${t('auth.referralSubmit')}</button>
       </form>
-      <p class="auth__foot" id="authReferralNote">Le code, gardé sur le compte, sert à rémunérer la personne qui t'a parlé de l'app. Il ne lui donne accès ni au compte ni aux séances. <button class="link-inline" data-action="account-privacy">Confidentialité</button></p>`,
+      <p class="auth__foot" id="authReferralNote">${t('auth.referralNote')} <button class="link-inline" data-action="account-privacy">${t('account.privacy')}</button></p>`,
 
   avatar: () => `
-      <h1 class="auth__title" id="authTitle" tabindex="-1">Choisis ton avatar</h1>
-      <p class="auth__lead">Un emoji, ou l'initiale de ton pseudo.</p>
+      <h1 class="auth__title" id="authTitle" tabindex="-1">${t('auth.avatarTitle')}</h1>
+      <p class="auth__lead">${t('auth.avatarLead')}</p>
       <div class="avatar-grid" role="group" aria-labelledby="authTitle">
         <button class="avatar-pick avatar-pick--initial" data-action="auth-avatar" data-emoji="" aria-label="${NO_AVATAR_NAME}" aria-pressed="${flow.avatar === null}">${avatarInitial(flowUsername()) ? esc(avatarInitial(flowUsername())) : icon('dumbbell', 24)}</button>
         ${AVATAR_EMOJIS.map(a => `<button class="avatar-pick" data-action="auth-avatar" data-emoji="${a.emoji}" aria-label="${esc(a.name)}" aria-pressed="${a.emoji === flow.avatar}">${a.emoji}</button>`).join('')}
@@ -223,7 +223,7 @@ const AUTH_STEPS = {
 
 // Annulation refusée (compte de plus de 10 min) : seul ce message reste, à la place de « Nouveau
 // compte créé. Déjà un compte ? » et de son bouton (qui ne peut plus rien faire)
-const CANCEL_EXPIRED_TEXT = 'Ce nouveau compte vide a plus de 10 minutes. Supprime-le dans Réglages › Compte › Supprimer mon compte. L\'ancien compte reste intact.';
+const CANCEL_EXPIRED_TEXT = t('auth.cancelExpired');
 function cancelExpiredHtml() {
   return `<div class="auth__notice auth__notice--alone" role="alert"><p>${esc(CANCEL_EXPIRED_TEXT)}</p></div>`;
 }
@@ -306,7 +306,7 @@ async function submitReferral() {
   if (!r.ok) { authError(referralErrorText(r.kind)); flow.root.querySelector('#authReferral')?.focus(); return; }
   haptic('success');
   // Parrain coach : rappel affiché sous « Parrainé par » (pseudo, Réglages › Compte), pas dans le toast
-  const text = `Parrainé par ${r.data.name}`;
+  const text = t('auth.referredBy', { name: r.data.name });
   if (flow.mode === 'referral') { closeAuthFlow('saved'); render(); showToast(text); return; }
   announce(text);
   authBack();
@@ -344,7 +344,7 @@ async function submitCode(code) {
   if (input) input.readOnly = false;
   if (flow.mode === 'link') {
     if (!r.ok) return codeFailed(r.kind);
-    closeAuthFlow('linked'); showToast('Adresse e-mail ajoutée aux moyens de connexion');
+    closeAuthFlow('linked'); showToast(t('auth.emailLinked'));
     return;
   }
   if (flow.mode === 'reauth') {
@@ -378,7 +378,7 @@ function startResendTick() {
     if (!btn) { clearInterval(flow.tick); return; }
     const left = Math.ceil((flow.sentAt + OTP_RESEND_MS - Date.now()) / 1000);
     btn.disabled = left > 0 || flow.busy;
-    btn.textContent = left > 0 ? `Renvoyer le code (${left} s)` : 'Renvoyer le code';
+    btn.textContent = left > 0 ? t('auth.resendIn', { n: left }) : t('auth.resend');
     if (left <= 0) clearInterval(flow.tick);
   };
   update();
@@ -402,7 +402,7 @@ async function resendCode() {
   flow.root.querySelector('#authLastCode')?.removeAttribute('hidden');
   const input = flow.root.querySelector('#authCode');
   if (input) { input.value = ''; input.focus(); }
-  announce(`Nouveau code envoyé. ${LAST_CODE_ONLY}`);
+  announce(t('auth.newCodeSent', { last: LAST_CODE_ONLY }));
   startResendTick();
 }
 
@@ -432,11 +432,11 @@ async function signInWithProvider(provider, el) {
   try { r = await accountSignInWith(provider, askMergeOtherAccount); }
   catch { r = { ok: false, reason: 'server' }; }
   finally { setBusy(false); if (el?.isConnected) el.disabled = false; notifyAccount(); }
-  if (r.reason === 'cancel') { if (r.discarded) announce('Compte annulé'); return; }
+  if (r.reason === 'cancel') { if (r.discarded) announce(t('auth.accountCanceled')); return; }
   if (!r.ok && r.reason !== 'sync') {
     // Hors ligne : la cause, pas « Connexion impossible »
     const msg = navigator.onLine === false ? authErrorText('offline')
-      : r.reason === 'provider' ? `Connexion avec ${provider === 'apple' ? 'Apple' : 'Google'} impossible.` : authErrorText(r.kind);
+      : r.reason === 'provider' ? t('auth.providerFailed', { name: provider === 'apple' ? 'Apple' : 'Google' }) : authErrorText(r.kind);
     if (flow.root) authError(msg); else showToast(msg, { error: true });
     return;
   }
@@ -460,15 +460,15 @@ async function checkUsername() {
   status.className = 'auth__status';
   if (!flow.username.trim()) { status.textContent = USERNAME_HELP; return; }
   const bad = usernameProblem(name);
-  const shown = name !== flow.username.trim() ? ` · enregistré @${name}` : '';
+  const shown = name !== flow.username.trim() ? t('auth.savedAs', { name }) : '';
   if (bad) { status.textContent = USERNAME_TEXT[bad]; status.classList.add('auth__status--bad'); return; }
-  if (name === account.profile?.username) { status.textContent = 'C\'est ton pseudo actuel'; return; }
+  if (name === account.profile?.username) { status.textContent = t('auth.usernameCurrent'); return; }
   const seq = ++flow.checkSeq;
-  status.textContent = `Vérification…${shown}`;
+  status.textContent = t('auth.usernameChecking', { shown });
   const free = await accountUsernameAvailable(name);
   if (seq !== flow.checkSeq || !flow.root) return;
-  if (free === null) { status.textContent = `Disponibilité vérifiée à l'enregistrement${shown}`; return; }
-  status.textContent = free ? `Disponible${shown}` : takenText();
+  if (free === null) { status.textContent = t('auth.usernameCheckLater', { shown }); return; }
+  status.textContent = free ? t('auth.usernameAvailable', { shown }) : takenText();
   status.classList.add(free ? 'auth__status--ok' : 'auth__status--bad');
   if (!free && save) save.disabled = true;
 }
@@ -494,7 +494,7 @@ async function submitUsername() {
   if (!r.ok) { fail(r.kind === 'taken' ? takenText() : USERNAME_TEXT[r.kind] || USERNAME_TEXT.server); return; }
   closeAuthFlow('saved');
   render();
-  showToast(flow.first ? `Bienvenue, ${name}` : 'Pseudo enregistré');
+  showToast(flow.first ? t('auth.welcomeToast', { name }) : t('auth.usernameSaved'));
 }
 
 registerActions({
@@ -516,7 +516,7 @@ registerActions({
     if (flow.avatar !== validAvatar(account.profile?.avatar)) await accountSaveProfile({ avatar: flow.avatar });
     closeAuthFlow(null);
     render();
-    showToast('Tu pourras choisir ton pseudo dans Réglages › Compte');
+    showToast(t('auth.usernameLater'));
   },
   'auth-open-avatar': () => authGo('avatar'),
   'auth-referral': () => authGo('referral'),
@@ -557,8 +557,8 @@ registerActions({
     if (!r.ok) {
       el.disabled = false;
       const status = flow.root.querySelector('#authUsernameStatus');
-      status.textContent = r.reason === 'kept' ? 'Ce compte contient déjà des données, il est gardé. Pour te déconnecter : Réglages › Compte.'
-        : navigator.onLine === false ? authErrorText('offline') : 'Annulation impossible. Réessaie dans un moment.';
+      status.textContent = r.reason === 'kept' ? t('auth.cancelKept')
+        : navigator.onLine === false ? authErrorText('offline') : t('auth.cancelFailed');
       status.className = 'auth__status auth__status--bad';
       haptic('medium');
       return;
@@ -571,6 +571,6 @@ registerActions({
       Object.assign(flow, { steps: [], first: false, notice: '', cancelExpired: false, closable: false, username: '', avatar: DEFAULT_AVATAR });
       authGo('welcome');
     } else closeAuthFlow(null);
-    showToast('Compte annulé. Reconnecte-toi avec le même moyen qu\'avant');
+    showToast(t('auth.cancelDone'));
   },
 });

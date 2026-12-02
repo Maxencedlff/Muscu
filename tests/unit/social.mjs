@@ -11,7 +11,7 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     const bad = files.flatMap(f => fs.readFileSync(path.join(dir, f), 'utf8').split('\n')
       .filter(l => /Social › Mes élèves|Amis › |onglet Amis|Réglages › Amis/.test(l)).map(l => `${f} : ${l.trim().slice(0, 80)}`));
     sameJSON(bad, []);
-    assert.ok(fs.readFileSync(path.join(dir, 'features/diet-editor.js'), 'utf8').includes('Coach › Élèves'), 'plans diète : envoyés depuis Coach › Élèves');
+    assert.ok(fs.readFileSync(path.join(dir, 'core/lang/fr/diete.js'), 'utf8').includes('Coach › Élèves'), 'plans diète : envoyés depuis Coach › Élèves');
   });
   test('amis : séance d\'un autre réduite à la liste blanche, champs bornés', () => {
     const s = run(`cleanPublicSession({ date: 1e12, duration: 3e6, programme: 'ppl', category: 'push', label: 'Push', notes: 'privé', bodyKg: 80, hidden: true, extra: 1,

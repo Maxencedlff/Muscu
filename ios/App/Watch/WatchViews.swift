@@ -23,7 +23,7 @@ struct WatchRootView: View {
                     IdleView(next: model.state?.next)
                 }
             }
-            .navigationTitle(model.state?.active == true ? (model.state?.title ?? "Séance") : "MDLF")
+            .navigationTitle(model.state?.active == true ? (model.state?.title ?? L("Séance", "Workout")) : "MDLF")
         }
         .task(id: model.state?.rest?.endTime) {
             now = Date()
@@ -57,10 +57,10 @@ private struct IdleView: View {
                 .foregroundStyle(WatchTint.color(next?.tint))
                 .accessibilityHidden(true)
             if let next {
-                Text("Prochaine séance").font(.footnote).foregroundStyle(.secondary)
+                Text(L("Prochaine séance", "Next workout")).font(.footnote).foregroundStyle(.secondary)
                 Text(next.title).font(.headline).multilineTextAlignment(.center)
             }
-            Text("Démarre ta séance sur l'iPhone")
+            Text(L("Démarre ta séance sur l'iPhone", "Start your workout on your iPhone"))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -271,7 +271,7 @@ private struct SetsProgress: View {
 
     var body: some View {
         if total > 0 {
-            Text("\(done) séries sur \(total)")
+            Text(L("\(done) séries sur \(total)", "\(done) of \(total) sets"))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -284,11 +284,11 @@ private struct ConnectionNote: View {
 
     var body: some View {
         if !model.reachable {
-            Label("iPhone hors de portée", systemImage: "iphone.slash")
+            Label(L("iPhone hors de portée", "iPhone out of range"), systemImage: "iphone.slash")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         } else if model.failed {
-            Label("Pas arrivé, réessaie", systemImage: "exclamationmark.triangle")
+            Label(L("Pas arrivé, réessaie", "Didn't go through, try again"), systemImage: "exclamationmark.triangle")
                 .font(.footnote)
                 .foregroundStyle(WatchTint.brand)   // l'orange de l'app, pas l'orange système
         }

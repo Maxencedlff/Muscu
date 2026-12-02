@@ -20,15 +20,15 @@ const PLAN_MAX_PHASES = 30, PLAN_MAX_WEEKS = 52, PLAN_NAME_MAX = 40, PLAN_PROG_M
 // Objectifs (même liste que le serveur) : libellé et couleur (jetons de css/base.css). Jamais l'orange,
 // réservé à « à relancer » dans Mes élèves (une couleur, un sens : docs/COACH_SUIVI.md)
 const PLAN_GOALS = [
-  { goal: 'bulk',     label: 'Prise de masse', color: 'var(--brown)' },
-  { goal: 'cut',      label: 'Sèche',          color: 'var(--teal)' },
-  { goal: 'mini_cut', label: 'Mini cut',       color: 'var(--indigo)' },
-  { goal: 'maintain', label: 'Maintien',       color: 'var(--green)' },
-  { goal: 'comeback', label: 'Reprise',        color: 'var(--yellow)' },
-  { goal: 'strength', label: 'Force',          color: 'var(--red)' },
-  { goal: 'prep',     label: 'Préparation',    color: 'var(--purple)' },
-  { goal: 'deload',   label: 'Décharge',       color: 'var(--chart-bar)' },
-  { goal: 'other',    label: 'Autre',          color: 'var(--tint)' },
+  { goal: 'bulk',     label: t('plan.goalBulk'), color: 'var(--brown)' },
+  { goal: 'cut',      label: t('plan.goalCut'), color: 'var(--teal)' },
+  { goal: 'mini_cut', label: t('plan.goalMiniCut'), color: 'var(--indigo)' },
+  { goal: 'maintain', label: t('plan.goalMaintain'), color: 'var(--green)' },
+  { goal: 'comeback', label: t('plan.goalComeback'), color: 'var(--yellow)' },
+  { goal: 'strength', label: t('plan.goalStrength'), color: 'var(--red)' },
+  { goal: 'prep',     label: t('plan.goalPrep'), color: 'var(--purple)' },
+  { goal: 'deload',   label: t('plan.goalDeload'), color: 'var(--chart-bar)' },
+  { goal: 'other',    label: t('plan.goalOther'), color: 'var(--tint)' },
 ];
 const PLAN_GOAL_IDS = PLAN_GOALS.map(g => g.goal);
 const PLAN_DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -74,13 +74,17 @@ function phaseProgress(p, today = planToday()) {
 // « Semaine 3 sur 6 », « Dans 5 jours », « Demain », « Terminée »
 function phaseStatusText(p, today = planToday()) {
   const g = phaseProgress(p, today);
-  if (g.status === 'current') return `Semaine ${g.week} sur ${p.weeks}`;
-  if (g.status === 'done') return 'Terminée';
-  return g.daysTo === 1 ? 'Demain' : g.daysTo < 7 ? `Dans ${g.daysTo} jours` : `Dans ${plural(Math.round(g.daysTo / 7), 'semaine', 'semaines')}`;
+  if (g.status === 'current') return t('plan.weekOf', { week: g.week, weeks: p.weeks });
+  if (g.status === 'done') return t('plan.done');
+  return g.daysTo === 1 ? t('plan.tomorrow') : g.daysTo < 7 ? t('plan.inDays', { n: g.daysTo }) : t('plan.inWeeks', { n: Math.round(g.daysTo / 7) });
 }
 // « Du 9 nov. au 20 déc. »
 function phaseRangeText(p) {
-  return `Du ${fmtDate(planTs(p.start), 'short')} au ${fmtDate(planTs(phaseLastDay(p)), 'short')}`;
+  return t('plan.range', { from: fmtDate(planTs(p.start), 'short'), to: fmtDate(planTs(phaseLastDay(p)), 'short') });
+}
+// Même plage au milieu d'une phrase : « du 9 nov. au 20 déc. », « from Nov 9 to Dec 20 » (mois anglais gardés en majuscule)
+function phaseRangeMid(p) {
+  return t('plan.rangeMid', { from: fmtDate(planTs(p.start), 'short'), to: fmtDate(planTs(phaseLastDay(p)), 'short') });
 }
 
 // Phases triées (début croissant) ; en cours, prochaine, et dernière terminée

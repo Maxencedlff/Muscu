@@ -13,7 +13,19 @@ class MainViewController: CAPBridgeViewController {
     override open func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
         let configuration = super.webViewConfiguration(for: instanceConfiguration)
         configuration.defaultWebpagePreferences.preferredContentMode = .mobile
+        configuration.userContentController.addUserScript(Self.localeScript())
         return configuration
+    }
+
+    /// Langue de l'app (docs/ANGLAIS.md, js/core/i18n.js) : première langue choisie dans les réglages d'iOS (« en-US »,
+    /// « fr-FR »), posée en window.MDLF_LOCALE avant tout script de la page, fenêtre principale seulement. La vue web
+    /// peut sinon répondre la langue de localisation de l'app à navigator.language. Valeur passée en JSON (aucune
+    /// injection possible), réduite aux caractères d'un code de langue.
+    static func localeScript() -> WKUserScript {
+        let raw = Locale.preferredLanguages.first ?? "fr-FR"
+        let code = String(raw.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || $0 == "-" || $0 == "_" }.prefix(35))
+        let json = (try? JSONSerialization.data(withJSONObject: [code])).flatMap { String(data: $0, encoding: .utf8) } ?? "[\"fr-FR\"]"
+        return WKUserScript(source: "window.MDLF_LOCALE = \(json)[0];", injectionTime: .atDocumentStart, forMainFrameOnly: true)
     }
 
     override open func capacitorDidLoad() {

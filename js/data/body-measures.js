@@ -12,16 +12,16 @@
 'use strict';
 
 const BODY_MEASURES = [
-  { key: 'chest',     label: 'Poitrine' },
-  { key: 'waist',     label: 'Taille' },
-  { key: 'hips',      label: 'Hanches' },
-  { key: 'shoulders', label: 'Épaules' },
-  { key: 'neck',      label: 'Cou' },
-  { key: 'armL',      label: 'Bras gauche' },
-  { key: 'armR',      label: 'Bras droit' },
-  { key: 'thighL',    label: 'Cuisse gauche' },
-  { key: 'thighR',    label: 'Cuisse droite' },
-  { key: 'calf',      label: 'Mollet' },
+  { key: 'chest',     label: t('measure.chest') },
+  { key: 'waist',     label: t('measure.waist') },
+  { key: 'hips',      label: t('measure.hips') },
+  { key: 'shoulders', label: t('measure.shoulders') },
+  { key: 'neck',      label: t('measure.neck') },
+  { key: 'armL',      label: t('measure.armL') },
+  { key: 'armR',      label: t('measure.armR') },
+  { key: 'thighL',    label: t('measure.thighL') },
+  { key: 'thighR',    label: t('measure.thighR') },
+  { key: 'calf',      label: t('measure.calf') },
 ];
 const BODY_MEASURE_KEYS = BODY_MEASURES.map(m => m.key);
 const BODY_MEASURE_MAX  = 400;         // valeurs gardées par mesure (plus d'un an de mesures quotidiennes)

@@ -43,8 +43,8 @@ export default function ({ test, run, app, assert, ROOT }) {
     assert.ok(!/\bson coach|\bil\b/.test(st[6].text), 'accordé au coach');
     assert.equal(steps({ coach: 'coach' })[6].title, 'Coach');
     assert.equal(steps({ live: true })[0].title, 'Reprendre', 'séance en cours : le bouton affiché');
-    // Libellés vérifiés dans le code de l'écran (un renommage fait échouer ce test)
-    const src = ['js/features/dashboard.js', 'js/ui/router.js', 'js/features/nutrition-ui.js', 'js/features/defis-ui.js'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n').replace(/\\'/g, '\'');
+    // Libellés vérifiés dans le code de l'écran ou dans son dictionnaire français (un renommage fait échouer ce test)
+    const src = ['js/features/dashboard.js', 'js/ui/router.js', 'js/features/nutrition-ui.js', 'js/features/defis-ui.js', 'js/core/lang/fr/ecrans.js'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n').replace(/\\'/g, '\'');
     for (const t of ['Démarrer', 'Reprendre', 'Au programme', 'À battre aujourd\'hui', 'Programme', 'Progrès', 'Social', 'Nutrition', 'Défis']) assert.ok(src.includes(t), t);
     // Sélecteurs : barre d'onglets (fixe, sans défilement) ou carte de la prochaine séance
     steps({ coach: 'student' }).forEach(s => assert.equal(!!s.fixed, s.sel.startsWith('.tabbar'), s.id));

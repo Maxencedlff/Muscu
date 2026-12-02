@@ -10,13 +10,13 @@ const deskVisioOpts = { rpc: (fn, args) => deskRpc(fn, args) };
 const deskVs = { live: null, ring: null, ringOff: null, ringUser: null, timer: null };
 
 const deskVisioOn = () => !!desk.user && !deskHosted() && visio.available !== false && typeof RTCPeerConnection === 'function';
-const deskVisioName = uid => view.dash?.rows?.find(r => r.id === uid)?.name || 'ton élève';
+const deskVisioName = uid => view.dash?.rows?.find(r => r.id === uid)?.name || t('site.chat.yourStudent');
 
 // Boutons de l'en-tête de la fiche (à côté d'« Écrire »)
 function deskVisioBtnHtml(r) {
   if (!deskVisioOn() || !r) return '';
-  return `<button type="button" class="btn" data-vs="call" data-id="${esc(r.id)}">${deskIcon('video', 'sm')}Appel vidéo</button>
-      <button type="button" class="btn" data-vs="propose" data-id="${esc(r.id)}">${deskIcon('calendar', 'sm')}Proposer une visio</button>`;
+  return `<button type="button" class="btn" data-vs="call" data-id="${esc(r.id)}">${deskIcon('video', 'sm')}${t('site.visio.call')}</button>
+      <button type="button" class="btn" data-vs="propose" data-id="${esc(r.id)}">${deskIcon('calendar', 'sm')}${t('site.visio.propose')}</button>`;
 }
 // Visios prévues avec cet élève, sous l'en-tête de la fiche (mêmes règles que l'app : visioScheduled, visioStateText)
 function deskVisioPlanHtml(r, now = Date.now()) {
@@ -25,11 +25,11 @@ function deskVisioPlanHtml(r, now = Date.now()) {
   if (!list.length) return '';
   const rows = list.map(c => {
     const join = ['accepted', 'live'].includes(c.state) && visioJoinWindow(c, now)
-      ? `<button type="button" class="btn fill" data-vs="join" data-id="${esc(c.id)}">${deskIcon('video', 'sm')}Rejoindre</button>` : '';
-    const cancel = ['proposed', 'accepted'].includes(c.state) ? `<button type="button" class="btn link" data-vs="cancel" data-id="${esc(c.id)}">Annuler</button>` : '';
+      ? `<button type="button" class="btn fill" data-vs="join" data-id="${esc(c.id)}">${deskIcon('video', 'sm')}${t('site.visio.join')}</button>` : '';
+    const cancel = ['proposed', 'accepted'].includes(c.state) ? `<button type="button" class="btn link" data-vs="cancel" data-id="${esc(c.id)}">${t('common.cancel')}</button>` : '';
     return `<li><div class="row"><span class="grow"><span class="strong num">${esc(visioWhenText(c, now))}</span> <span class="t2">${esc(visioStateText(c, now))}</span></span>${join}${cancel}</div></li>`;
   }).join('');
-  return `<section class="vs-plan" aria-labelledby="vs-plan-h"><h2 class="gh" id="vs-plan-h">Visios prévues</h2><ul class="group">${rows}</ul></section>`;
+  return `<section class="vs-plan" aria-labelledby="vs-plan-h"><h2 class="gh" id="vs-plan-h">${t('site.visio.planned')}</h2><ul class="group">${rows}</ul></section>`;
 }
 
 // Proposer un créneau : jour, heure, durée (dialogue modal, Échap annule) ; demain à la même heure ronde par défaut
@@ -40,14 +40,14 @@ function deskVisioPropose(id) {
   const dlg = document.createElement('dialog');
   dlg.className = 'confirm vs-dlg';
   dlg.setAttribute('aria-labelledby', 'vs-dlg-t');
-  dlg.innerHTML = `<h2 id="vs-dlg-t" class="dlg-t">Proposer une visio à ${esc(name)}</h2>
+  dlg.innerHTML = `<h2 id="vs-dlg-t" class="dlg-t">${t('site.visio.proposeTo', { name: esc(name) })}</h2>
     <form class="vs-form" method="dialog">
-      <label class="fld"><span>Jour</span><input type="date" id="vs-day" required value="${localISO(d.getTime())}" min="${localISO(Date.now())}"></label>
-      <label class="fld"><span>Heure</span><input type="time" id="vs-time" required value="${String(d.getHours()).padStart(2, '0')}:00"></label>
-      <label class="fld"><span>Durée</span><select id="vs-dur" class="vs-sel">${VISIO_DURATIONS.map(m => `<option value="${m}"${m === 30 ? ' selected' : ''}>${m} min</option>`).join('')}</select></label>
+      <label class="fld"><span>${t('site.visio.day')}</span><input type="date" id="vs-day" required value="${localISO(d.getTime())}" min="${localISO(Date.now())}"></label>
+      <label class="fld"><span>${t('site.visio.time')}</span><input type="time" id="vs-time" required value="${String(d.getHours()).padStart(2, '0')}:00"></label>
+      <label class="fld"><span>${t('site.visio.duration')}</span><select id="vs-dur" class="vs-sel">${VISIO_DURATIONS.map(m => `<option value="${m}"${m === 30 ? ' selected' : ''}>${t('site.visio.minutes', { n: m })}</option>`).join('')}</select></label>
       <p class="dlg-p" id="vs-err" role="alert"></p>
-      <p class="dlg-p muted">${esc(name)} reçoit la proposition dans l'app et l'accepte ou la refuse. Une fois acceptée, un rappel lui arrive 10 minutes avant.</p>
-      <div class="dlg-f"><button type="button" class="btn" data-cf="no">Annuler</button><button type="submit" class="btn fill">Proposer</button></div>
+      <p class="dlg-p muted">${t('site.visio.proposeHelp', { name: esc(name) })}</p>
+      <div class="dlg-f"><button type="button" class="btn" data-cf="no">${t('common.cancel')}</button><button type="submit" class="btn fill">${t('site.visio.proposeOk')}</button></div>
     </form>`;
   document.body.appendChild(dlg);
   const err = dlg.querySelector('#vs-err');
@@ -63,7 +63,7 @@ function deskVisioPropose(id) {
     if (!r.ok) { if (r.kind === 'signed_out') return deskEndSession(); err.textContent = visioErrorText(r.kind); return; }
     visioRingSend(deskClient(), id, { t: 'answered', call: r.call.id });
     dlg.close();
-    deskToast(`Visio proposée à ${name}`);
+    deskToast(t('site.visio.proposed', { name }));
     deskRender();
   });
   dlg.showModal();
@@ -71,7 +71,7 @@ function deskVisioPropose(id) {
 }
 async function deskVisioCancel(callId) {
   const c = visio.calls.find(x => x.id === callId);
-  if (!c || !(await deskConfirm({ title: 'Annuler cette visio ?', text: `${visioWhenText(c)}. ${deskVisioName(c.with)} le verra dans l'app.`, ok: 'Annuler la visio', danger: true }))) return;
+  if (!c || !(await deskConfirm({ title: t('site.visio.cancelTitle'), text: t('site.visio.cancelText', { when: visioWhenText(c), name: deskVisioName(c.with) }), ok: t('site.visio.cancelOk'), danger: true }))) return;
   const r = await visioCancel(callId, deskVisioOpts);
   if (!r.ok) { deskToast(visioErrorText(r.kind)); return; }
   visioRingSend(deskClient(), c.with, { t: 'answered', call: callId });
@@ -126,7 +126,7 @@ function deskVisioClosing(live, st) {
     visioHangupSoon(live.id, deskVisioOpts);
     visioRingSend(deskClient(), live.other, { t: 'cancel', call: live.id });
   }
-  if (st.reason === 'denied') deskToast('Autorise la caméra et le micro pour coach.mdlf.app (icône à gauche de l\'adresse), puis rappelle.');
+  if (st.reason === 'denied') deskToast(t('site.visio.denied'));
   const close = () => {
     live.view.destroy();
     if (deskVs.live === live) deskVs.live = null;
@@ -145,7 +145,7 @@ function deskVisioAnswered() {
 
 // Refus : le plafond du mois dans un dialogue (texte long, avec quoi faire), le reste en bandeau
 function deskVisioRefusal(kind) {
-  if (kind === 'quota') deskConfirm({ title: 'Appels vidéo indisponibles', text: visioErrorText('quota', true), ok: 'OK', cancel: false });
+  if (kind === 'quota') deskConfirm({ title: t('site.visio.unavailable'), text: visioErrorText('quota', true), ok: t('common.ok'), cancel: false });
   else deskToast(visioErrorText(kind, true));
 }
 async function deskVisioCall(id) {
@@ -162,24 +162,24 @@ async function deskVisioCall(id) {
 async function deskVisioReport() {
   const live = deskVs.live;
   if (!live) return;
-  const reason = await deskChoose({ title: `Signaler ${live.name}`,
-    text: `Pourquoi ? ${live.name} ne saura pas que c'est toi. Les 50 derniers messages sont joints pour l'équipe de modération. La vidéo n'est jamais enregistrée.`,
-    options: REPORT_REASONS.map(x => [x.reason, x.label]), ok: 'Signaler', danger: true });
+  const reason = await deskChoose({ title: t('social.reportName', { name: live.name }),
+    text: t('site.visio.reportWhy', { name: live.name }),
+    options: REPORT_REASONS.map(x => [x.reason, x.label]), ok: t('social.report'), danger: true });
   if (!reason) return;
   const r = await chatReport(live.other, reason, { ...deskVisioOpts, reportAlert: deskReportAlert });
-  live.view.note(r.ok ? 'Signalement envoyé. Il sera traité sous 24 heures.' : r.kind === 'report_rate' ? 'Déjà 10 signalements en 24 heures : réessaie demain.' : coachErrorText(r.kind));
+  live.view.note(r.ok ? t('site.visio.reportSent') : r.kind === 'report_rate' ? t('site.visio.reportRate') : coachErrorText(r.kind));
 }
 // Bloquer depuis l'appel : raccroche, puis bloque (le blocage coupe le suivi, docs/COACH_WEB.md « Blocage »)
 async function deskVisioBlock() {
   const live = deskVs.live;
   if (!live) return;
-  const ok = await deskConfirm({ title: `Bloquer ${live.name} ?`,
-    text: `L'appel s'arrête. Bloquer coupe le suivi : vos messages, programmes, bilans et partages sont retirés, et ${live.name} ne pourra plus t'appeler. Personne n'est averti.`,
-    ok: 'Bloquer', danger: true });
+  const ok = await deskConfirm({ title: t('social.blockConfirmTitle', { name: live.name }),
+    text: t('site.visio.blockText', { name: live.name }),
+    ok: t('social.block'), danger: true });
   if (!ok) return;
   live.call.hangup();
   const r = await deskRpc('block_user', { target: live.other });
-  deskToast(r.ok ? `${live.name} est bloqué.` : coachErrorText(r.kind));
+  deskToast(r.ok ? t('site.visio.blocked', { name: live.name }) : coachErrorText(r.kind));
   if (r.ok) deskRefresh({ force: true });
 }
 
@@ -194,11 +194,11 @@ function deskVisioRingShow(row) {
   ring.timer = setTimeout(() => { if (deskVs.ring === ring) deskVisioRingHide(); }, Math.max(1000, VISIO_RING_MS - (Date.now() - row.createdAt)));
   // Onglet derrière une autre fenêtre : son titre alterne « Appel de lea » tant que ça sonne
   ring.title = document.title;
-  ring.blink = setInterval(() => { document.title = document.title === ring.title ? `Appel de ${deskVisioName(row.with)}` : ring.title; }, 1000);
+  ring.blink = setInterval(() => { document.title = document.title === ring.title ? t('site.visio.callFrom', { name: deskVisioName(row.with) }) : ring.title; }, 1000);
   // Sonnerie : le navigateur la refuse si la page n'a reçu aucun clic depuis son ouverture (règle d'autolecture de
   // Chrome et Safari) ; l'écran qui sonne le dit alors, le titre de l'onglet clignote quand même
-  visioSoundPlay('ring', { onBlocked: () => { if (deskVs.ring === ring) ring.view.note('Sonnerie bloquée par le navigateur : clique une fois dans la page après l\'avoir ouverte pour l\'entendre.'); } });
-  deskAnnounce(`${deskVisioName(row.with)} t'appelle en vidéo`);
+  visioSoundPlay('ring', { onBlocked: () => { if (deskVs.ring === ring) ring.view.note(t('site.visio.ringBlocked')); } });
+  deskAnnounce(t('site.visio.ringing', { name: deskVisioName(row.with) }));
 }
 function deskVisioRingHide() {
   const ring = deskVs.ring;
@@ -224,7 +224,7 @@ async function deskVisioAnswer(row, accept) {
   }
   const r = await visioAnswer(row.id, true, deskVisioOpts);
   deskVisioRingHide();
-  if (!r.ok) { visioMarkEnded(row.id); deskToast(r.kind === 'not_found' ? 'L\'appel est terminé.' : visioErrorText(r.kind)); return; }
+  if (!r.ok) { visioMarkEnded(row.id); deskToast(r.kind === 'not_found' ? t('site.visio.ended') : visioErrorText(r.kind)); return; }
   visioRingSend(deskClient(), row.with, { t: 'answered', call: row.id });
   deskVisioOpen(r.call || row, { instant: false });
 }

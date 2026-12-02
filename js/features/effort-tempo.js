@@ -7,9 +7,11 @@
 
 // Mots des phases, selon que le mouvement commence en poussant (développé) ou en tirant (traction)
 const TEMPO_WORDS = {
-  push: { ecc: 'Descends', bottom: 'Tiens', con: 'Pousse', top: 'Tiens' },
-  pull: { con: 'Tire', top: 'Tiens', ecc: 'Relâche', bottom: 'Tiens' },
+  push: { ecc: t('effort.tempoLower'), bottom: t('effort.tempoHold'), con: t('effort.tempoPush'), top: t('effort.tempoHold') },
+  pull: { con: t('effort.tempoPull'), top: t('effort.tempoHold'), ecc: t('effort.tempoRelease'), bottom: t('effort.tempoHold') },
 };
+// Clé du membre qui change (« Change de bras », « Bras suivant ») : bras, jambe, sinon côté
+const tempoLimbKey = limb => (limb === 'bras' ? 'Arm' : limb === 'jambe' ? 'Leg' : 'Side');
 // Sons des phases (js/core/haptics-audio.js) : un geste qui descend ou qui monte au début du mouvement,
 // un coup léger au début des pauses et à chaque seconde d'une phase longue. Tous durent moins de 0,4 s :
 // le son natif coupe le précédent, et il en part au plus un par seconde.
@@ -48,20 +50,20 @@ function updateTempoUI(e) {
   const goal = tempoGoal(e, c), side = tempoSidePrefix(e, c), limb = e.sides === 2 ? unilateralLimb(ex) || 'côté' : null;
   if (c.phase === 'prep') {
     if (time) time.innerHTML = `${c.prepLeft}`;
-    if (sub) sub.textContent = `${side}Mets-toi en place`;
-    if (stop) stop.textContent = 'Commencer';
+    if (sub) sub.textContent = `${side}${t('effort.getSet')}`;
+    if (stop) stop.textContent = t('effort.start');
     if (bar) bar.setAttribute('stroke-dashoffset', RING_BIG * (c.prepLeft / (e.prep || EFFORT_PREP_S)));
   } else if (c.phase === 'switch') {
     if (time) time.innerHTML = `${c.switchLeft}`;
-    if (sub) sub.textContent = `Change de ${limb}`;
-    if (stop) stop.textContent = 'Commencer';
+    if (sub) sub.textContent = t(`effort.switch${tempoLimbKey(limb)}`);
+    if (stop) stop.textContent = t('effort.start');
     if (bar) bar.setAttribute('stroke-dashoffset', RING_BIG * (c.switchLeft / EFFORT_SWITCH_S));
   } else if (c.phase !== 'done') {
     if (time) time.innerHTML = `<span class="tempo__word">${words[c.phase]}</span><span class="tempo__left">${c.phaseLeft}</span>`;
     // « Rep 3 sur 10 » insécable : sur un petit écran, la ligne se coupe après « Bras gauche · »
-    if (sub) sub.textContent = side + (goal ? `Rep\u00a0${c.rep}\u00a0sur\u00a0${goal}` : `Rep\u00a0${c.rep}`);
+    if (sub) sub.textContent = side + (goal ? t('effort.repOf', { rep: String(c.rep), goal: String(goal) }) : t('effort.repN', { rep: String(c.rep) }));
     // Premier côté : le bouton passe au second (comme « Côté suivant » du gainage latéral)
-    if (stop) stop.textContent = e.sides === 2 && c.side === 1 ? `${capitalize(limb)} suivant${limb === 'jambe' ? 'e' : ''}` : 'Arrêter';
+    if (stop) stop.textContent = e.sides === 2 && c.side === 1 ? t(`effort.next${tempoLimbKey(limb)}`) : t('effort.stop');
     if (bar) bar.setAttribute('stroke-dashoffset', goal ? RING_BIG * (1 - (c.rep - 1) / goal) : 0);
   }
   // Un son à chaque seconde, comme un métronome à 60 : le geste de la phase à son début, un coup léger
@@ -79,11 +81,11 @@ function updateTempoUI(e) {
     if (c.phase === 'prep' || c.phase === 'switch') {
       playMelody('tick');
       // Changement de côté : dit et marqué d'une vibration, comme le gainage latéral
-      if (c.phase === 'switch' && lastPhase !== 'switch') { announce(`Change de ${limb}, au tour ${limb === 'jambe' ? 'de la' : 'du'} ${sideWord(ex, 2)}`); haptic(); }
+      if (c.phase === 'switch' && lastPhase !== 'switch') { announce(t(`effort.switch${tempoLimbKey(limb)}`) + t(limb === 'jambe' ? 'effort.turnFem' : 'effort.turnMasc', { side: sideWord(ex, 2) })); haptic(); }
     } else if (newRep) {
       playMelody(TEMPO_REP_NOTES[c.phase] || 'tempoRepDown');
       sayCount(c.rep);
-      const rep = goal && c.rep === goal ? 'Dernière rep' : `Rep ${c.rep}`;
+      const rep = goal && c.rep === goal ? t('effort.lastRep') : t('effort.repSpoken', { rep: String(c.rep) });
       announce(e.sides === 2 && (fromWait || sideChanged) ? `${sideName(ex, c.side)}, ${rep.toLowerCase()}` : rep);
       if (fromWait) haptic();
     } else if (moving) playMelody(newPhase ? tempoPhaseNote(e, c.phase) : 'tempoTick');
@@ -104,13 +106,13 @@ function stopTempoEarly(e) {
   }
   const done = c.rep - 1;
   if (e.sides === 2 && c.side === 1) {
-    if (done < 1) { cancelEffort(); showToast('Aucune rep complète'); return; }
+    if (done < 1) { cancelEffort(); showToast(t('effort.noFullRep')); return; }
     Object.assign(e, { side1Reps: done, side2Start: now + EFFORT_SWITCH_S * 1000 });
     delete e.side2Prep;
     persistSession(); updateTempoUI(e); return;
   }
   if (e.sides === 2) { finishTempo(now, c.side1Reps, done >= 1 ? done : null); return; }
-  if (done < 1) { cancelEffort(); showToast('Aucune rep complète'); return; }
+  if (done < 1) { cancelEffort(); showToast(t('effort.noFullRep')); return; }
   finishEffort(now, done);
 }
 

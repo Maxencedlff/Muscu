@@ -29,10 +29,14 @@ d'envoi décrit à la fin.
 Le texte vit dans `js/data/newsletter.js` (`NEWSLETTER_CONSENT_TEXT`), montré sous l'interrupteur et lu
 par VoiceOver (`aria-describedby`). **Changer le texte = nouvelle version** : ajouter une ligne ici et
 monter `NEWSLETTER_CONSENT_VERSION` (`tests/unit/juridique.mjs` vérifie que le texte en cours figure ici).
+Le serveur ne garde que la version (ni le texte ni la langue) : chaque texte montré a donc sa propre version, la
+traduction anglaise comprise (`NEWSLETTER_CONSENT_EN`, montrée et envoyée quand l'app est en anglais,
+`newsletterConsent()`). La prochaine version, en français ou en anglais, prend le numéro suivant (v3).
 
 | Version | Depuis | Texte exact |
 |---|---|---|
 | v1 | 31/10/2026 (pas encore publiée) | Je veux recevoir par e-mail la lettre d'information de MDLF Training (nouveautés de l'app, au plus une par mois). Je peux me désinscrire à tout moment, ici ou par le lien de chaque e-mail. |
+| v2 | 02/12/2026 (anglais, traduction de v1, pas encore publiée) | I want to receive the MDLF Training newsletter by email (app news, at most once a month). I can unsubscribe at any time, here or with the link in each email. |
 
 ## Serveur (`supabase/migrations/20261031230000_newsletter.sql`)
 - `public.newsletter_subscriptions (user_id pk → auth.users on delete cascade, consented_at, consent_version

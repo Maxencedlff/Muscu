@@ -44,7 +44,7 @@ function prescLowText(max) {
 function renderCoachPresc(uid) {
   const route = currentRoute();
   const { e, progId, cat } = coachPrescCtx(route);
-  if (!e) return `<div class="view view--grouped">${navBar({ title: 'Charge et reps' })}<div class="scr"><div class="empty-note">Cet exercice n'est plus dans ton programme.</div></div></div>`;
+  if (!e) return `<div class="view view--grouped">${navBar({ title: t('presc.title') })}<div class="scr"><div class="empty-note">${t('presc.gone')}</div></div></div>`;
   const d = coachPrescDraftFor(route), who = esc(personName(coachStudent(uid))), u = unitLbl();
   const inKg = (id, value, label, ph = '—', attrs = '') => `
             <span class="field-suffix">
@@ -52,7 +52,7 @@ function renderCoachPresc(uid) {
                      value="${esc(value)}" placeholder="${esc(ph)}" aria-label="${esc(label)}">
               <span aria-hidden="true">${u}</span>
             </span>`;
-  const modes = [[false, 'Fourchette'], [true, 'Fixe']].map(([f, label]) =>
+  const modes = [[false, t('program.repRange')], [true, t('program.repFixed')]].map(([f, label]) =>
     `<button class="segmented__btn ${d.fixed === f ? 'segmented__btn--active' : ''}" aria-pressed="${d.fixed === f}" data-action="coach-presc-mode" data-fixed="${f}">${label}</button>`).join('');
   const repIn = (id, value, label, ph = '') => `
             <span class="field-suffix">
@@ -61,45 +61,45 @@ function renderCoachPresc(uid) {
               <span aria-hidden="true">reps</span>
             </span>`;
   const repsFields = d.fixed ? `
-          <label class="cell cell--ctl"><span class="cell__body"><span class="cell__title">Reps par série</span></span>${repIn('cpMax', d.max, 'Reps par série')}</label>`
+          <label class="cell cell--ctl"><span class="cell__body"><span class="cell__title">${t('program.repsPerSet')}</span></span>${repIn('cpMax', d.max, t('program.repsPerSet'))}</label>`
     : `
-          <label class="cell cell--ctl"><span class="cell__body"><span class="cell__title">Bas de fourchette</span></span>${repIn('cpMin', d.min, 'Bas de fourchette de reps', String(Math.max(1, (num(d.max, 1, 100, true) ?? 12) - 4)))}</label>
-          <label class="cell cell--ctl"><span class="cell__body"><span class="cell__title">Haut de fourchette</span></span>${repIn('cpMax', d.max, 'Haut de fourchette de reps')}</label>`;
+          <label class="cell cell--ctl"><span class="cell__body"><span class="cell__title">${t('program.rangeLow')}</span></span>${repIn('cpMin', d.min, t('program.rangeLowLabel'), String(Math.max(1, (num(d.max, 1, 100, true) ?? 12) - 4)))}</label>
+          <label class="cell cell--ctl"><span class="cell__body"><span class="cell__title">${t('program.rangeHigh')}</span></span>${repIn('cpMax', d.max, t('program.rangeHighLabel'))}</label>`;
   // Sa dernière fois, d'après ses séances que j'ai chargées (écran de l'élève) : rien si je ne la vois pas
   const last = blockRole(e) ? null : studentLastLoads(coachSessions(uid).rows, e.name);   // pré-fatigue : rien à reprendre
   const lastTxt = last ? `${last.kg.map((kg, i) => `${fmtW(kg)} ${u} × ${last.reps[i]}`).slice(0, 3).join(', ')}${last.kg.length > 3 ? '…' : ''}` : '';
   const lastCell = last ? `
           <button class="cell cell--action presc-last" data-action="coach-presc-last">
-            <span class="cell__body"><span class="cell__title">Reprendre sa dernière fois</span><span class="cell__sub num">${esc(lastTxt)} · ${esc(fmtDate(last.doneAt, 'short'))}</span></span>
+            <span class="cell__body"><span class="cell__title">${t('presc.useLast')}</span><span class="cell__sub num">${esc(lastTxt)} · ${esc(fmtDate(last.doneAt, 'short'))}</span></span>
           </button>` : '';
   const sets = e.sets || 3;
   const perSet = sets > 1 ? `
-        <div class="group-title">Série par série</div>
+        <div class="group-title">${t('presc.perSet')}</div>
         <div class="group">${d.loads.map((v, i) => {
           const tag = prescSetTag(e, i);
           return `
-          <label class="cell cell--ctl"><span class="cell__body"><span class="cell__title">Série ${i + 1}</span>${tag ? `<span class="cell__sub">${esc(tag)}</span>` : ''}</span>${inKg(`cpSet${i}`, v, `Charge de la série ${i + 1}${tag ? `, ${tag}` : ''}, en ${u === 'kg' ? 'kilos' : 'livres'}`, d.load || '—', `data-i="${i}"`)}</label>`;
+          <label class="cell cell--ctl"><span class="cell__body"><span class="cell__title">${t('presc.setN', { i: i + 1 })}</span>${tag ? `<span class="cell__sub">${esc(tag)}</span>` : ''}</span>${inKg(`cpSet${i}`, v, t(u === 'kg' ? 'presc.setLoadKg' : 'presc.setLoadLbs', { i: i + 1, tag: tag ? `, ${tag}` : '' }), d.load || '—', `data-i="${i}"`)}</label>`;
         }).join('')}
         </div>
-        <div class="group-foot">Laisse vide pour la même charge sur toutes les séries. Utile pour un top set plus lourd suivi de back-off allégés.</div>` : '';
+        <div class="group-foot">${t('presc.perSetFoot')}</div>` : '';
   return `
     <div class="view view--grouped coach-presc-view">
-      ${navBar({ title: 'Charge et reps', large: false,
-          left: '<button class="navbar__text" data-action="coach-presc-cancel">Annuler</button>',
-          right: '<button class="navbar__text navbar__text--bold" data-action="coach-presc-ok">OK</button>' })}
+      ${navBar({ title: t('presc.title'), large: false,
+          left: `<button class="navbar__text" data-action="coach-presc-cancel">${t('common.cancel')}</button>`,
+          right: `<button class="navbar__text navbar__text--bold" data-action="coach-presc-ok">${t('common.ok')}</button>` })}
       <div class="scr">
-        <h1 class="scr-title">${esc(blockName(e, data.programmes[progId]?.exercises?.[cat]))}</h1>
-        <p class="scr-sub">Pour ${who} · ${plural(sets, 'série', 'séries')}</p>
-        <div class="group-title">Reps</div>
+        <h1 class="scr-title">${esc(blockNameShown(e, data.programmes[progId]?.exercises?.[cat]))}</h1>
+        <p class="scr-sub">${t('presc.forWho', { who, sets: t('common.sets', { n: sets }) })}</p>
+        <div class="group-title">${t('presc.reps')}</div>
         <div class="group">
-          <div class="cell cell--ctl cell--wrap"><div class="segmented seg-full" role="group" aria-label="Répétitions">${modes}</div></div>${repsFields}
+          <div class="cell cell--ctl cell--wrap"><div class="segmented seg-full" role="group" aria-label="${t('program.repetitions')}">${modes}</div></div>${repsFields}
         </div>
-        <div class="group-foot">${d.fixed ? 'Le même nombre à chaque série.' : 'Ton élève vise le haut de la fourchette. L\'app ne monte jamais la charge à ta place.'}</div>
-        <div class="group-title">Charge</div>
+        <div class="group-foot">${d.fixed ? t('presc.fixedFoot') : t('presc.rangeFoot')}</div>
+        <div class="group-title">${t('presc.load')}</div>
         <div class="group">
-          <label class="cell cell--ctl"><span class="cell__body"><span class="cell__title">Toutes les séries</span></span>${inKg('cpLoad', d.load, `Charge de toutes les séries, en ${u === 'kg' ? 'kilos' : 'livres'}`)}</label>${lastCell}
+          <label class="cell cell--ctl"><span class="cell__body"><span class="cell__title">${t('presc.allSets')}</span></span>${inKg('cpLoad', d.load, t(u === 'kg' ? 'presc.allLoadKg' : 'presc.allLoadLbs'))}</label>${lastCell}
         </div>
-        <div class="group-foot">Facultatif. Sans charge, ${who} reprend celle de la dernière fois. De 0 à ${prescUnitMax()} ${u}, ${u === 'kg' ? 'demi-kilos' : 'demi-livres'} acceptés. Si ${who} soulève autre chose, tu verras l'écart dans ses séances.</div>
+        <div class="group-foot">${t(u === 'kg' ? 'presc.loadFootKg' : 'presc.loadFootLbs', { who, max: String(prescUnitMax()), u })}</div>
         ${perSet}
       </div>
     </div>`;
@@ -152,14 +152,14 @@ registerActions({
     coachPrescDraft.loads = coachPrescDraft.loads.map((_, i) => (last.kg[i] !== undefined && last.kg[i] !== first ? prescKgTxt(last.kg[i]) : ''));
     haptic();
     render();
-    announce(`Charge reprise : ${fmtW(first)} ${unitLbl()}`);
+    announce(t('presc.lastAnnounce', { w: fmtW(first), u: unitLbl() }));
   },
   'coach-presc-cancel': () => { coachPrescDraft = null; goBack(); },
   'coach-presc-ok': () => {
     const { cat, exId, e } = coachPrescCtx(currentRoute());
     const d = coachPrescDraft;
     if (!e || !d || !coachSendDraft) { goBack(); return; }
-    const unitMsg = `Charge de 0 à ${prescUnitMax()} ${unitLbl()}, par ${data.unit === 'lbs' ? 'demi-livre' : 'demi-kilo'}`;
+    const unitMsg = t(data.unit === 'lbs' ? 'presc.unitMsgLbs' : 'presc.unitMsgKg', { max: String(prescUnitMax()), u: unitLbl() });
     const load = prescParseKg(d.load);
     if (load === false) { flagInvalid($('#cpLoad'), unitMsg); return; }
     const loads = [];
@@ -169,11 +169,11 @@ registerActions({
       loads.push(v);
     }
     const max = num(d.max, 1, 100, true);
-    if (max === null) { flagInvalid($('#cpMax'), 'Reps de 1 à 100'); return; }
+    if (max === null) { flagInvalid($('#cpMax'), t('presc.repsBounds')); return; }
     let min = null;
     if (!d.fixed && String(d.min).trim() !== '') {
       min = num(d.min, 1, 99, true);
-      if (min === null || min >= max) { flagInvalid($('#cpMin'), 'Le bas doit être sous le haut'); return; }
+      if (min === null || min >= max) { flagInvalid($('#cpMin'), t('presc.lowBelowHigh')); return; }
     }
     // Reps : gardées seulement si elles changent celles du programme (le programme modifié ensuite fait foi sinon)
     const same = d.fixed ? fixedReps(e) === max : !fixedReps(e) && (e.repMax ?? 12) === max && (repSpanOf(e)?.[0] ?? null) === (min ?? repSpanOf({ ...e, repMax: max, repMin: null })?.[0] ?? null);

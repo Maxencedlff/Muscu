@@ -82,6 +82,37 @@ export default function ({ test, run, assert, ROOT }) {
     assert.ok(lab('repos').includes('Repos par défaut'), 'repos');
   });
 
+  // Anglais (docs/ANGLAIS.md) : chaque texte du guide a sa traduction, avec les mêmes libellés [entre crochets], dans le
+  // même ordre ; un libellé français tiré d'un dictionnaire (bouton déjà traduit) ou un nom d'exercice de la bibliothèque
+  // doit être, en anglais, le texte anglais de ce bouton. Libellés d'écrans pas encore traduits : seul leur nombre compte.
+  test('guide en anglais : textes complets, libellés anglais réels de l\'app', () => {
+    const res = run(`(() => {
+      const fr = { tonCoach: 'Ton coach', tonCoachLow: 'ton coach', monCoach: 'Mon coach', monCoachLow: 'mon coach', unCoach: 'un coach', leCoach: 'le coach', il: 'il' };
+      const en = { tonCoach: 'Your coach', tonCoachLow: 'your coach', monCoach: 'My coach', monCoachLow: 'my coach', unCoach: 'a coach', leCoach: 'the coach', il: 'they' };
+      const forms = v => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v) : []);
+      const byFr = new Map();
+      for (const [k, v] of Object.entries(I18N.fr)) if (!k.startsWith('guide.')) for (const s of forms(v)) {
+        if (!byFr.has(s)) byFr.set(s, new Set());
+        forms(I18N.en[k]).forEach(e => byFr.get(s).add(e));
+      }
+      const labels = s => [...s.matchAll(/\\[([^\\]]+)\\]/g)].map(m => m[1]);
+      return Object.keys(I18N.fr).filter(k => k.startsWith('guide.') && typeof I18N.fr[k] === 'string').map(k => {
+        const a = tIn('fr', k, fr), b = tIn('en', k, en);
+        const la = labels(a), lb = labels(b);
+        const expect = la.map(l => (I18N.en['ex:' + l] ? [I18N.en['ex:' + l]] : [...(byFr.get(l) || [])]));
+        return { k, b, la, lb, expect };
+      });
+    })()`);
+    const pb = [];
+    for (const { k, b, la, lb, expect } of res) {
+      if (/[àâçéèêëîïôùûüœ«»]/i.test(b)) pb.push(`${k} : texte français en anglais « ${b} »`);
+      if (/(S\d|Lead)(Photos)?$/.test(k) && (b.length > 220 || !/[.…!?)]$/.test(b))) pb.push(`${k} : longueur ou point final « ${b} »`);
+      if (la.length !== lb.length) { pb.push(`${k} : ${la.length} libellés en français, ${lb.length} en anglais`); continue; }
+      expect.forEach((ok, i) => { if (ok.length && !ok.includes(lb[i])) pb.push(`${k} : [${lb[i]}] au lieu de [${ok.join('] ou [')}] (« ${la[i]} »)`); });
+    }
+    assert.deepEqual(pb, []);
+  });
+
   test('guide : sujets réservés à l\'iPhone signalés', () => {
     const iphone = run('GUIDE_TOPICS.filter(t => t.iphone).map(t => t.id)');
     ['sante', 'musique', 'courses-sante', 'ecran-verrouille', 'icloud', 'compte'].forEach(id => assert.ok(iphone.includes(id), id));

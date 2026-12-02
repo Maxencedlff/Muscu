@@ -26,6 +26,7 @@ async function sendWith(rows: Record<string, unknown>[]) {
     env: { PUSH_CRON_SECRET: PUSH_SECRET, APNS_KEY_P8: p8, APNS_KEY_ID: 'FAUXKEY123', APNS_TEAM_ID: 'FAUXTEAM12' },
     routes: {
       'POST /rest/v1/rpc/push_claim': () => { const r = claimed ? [] : rows; claimed = true; return jsonResponse(r); },
+      'POST /rest/v1/rpc/langs_for_push': () => jsonResponse({}),
       'POST /rest/v1/rpc/push_auth_get': () => jsonResponse(null),
       'POST /rest/v1/rpc/push_auth_swap': (c) => { const b = JSON.parse(c.body); return jsonResponse({ token: b.token, iat: b.iat, key_id: b.key_id }); },
       'POST /rest/v1/rpc/push_done': () => jsonResponse(null),

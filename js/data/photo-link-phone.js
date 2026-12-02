@@ -83,7 +83,7 @@ async function plinkPhoneFinish(ctx, wrapKey, key) {
   if (!me || me !== ctx.coach) return { ok: false, kind: 'signed_out' };
   // La clé du serveur doit être encore celle vue au début (changée entre-temps sur un autre iPhone : on s'arrête)
   if (!cphSameKey(cphCoach.key, key)) return { ok: false, kind: 'key_changed' };
-  const s = await cphSecret(false, 'Relier un ordinateur', key.key_id);
+  const s = await cphSecret(false, t('plink.reasonLink'), key.key_id);
   if (s.refused) {
     await coachRpc('coach_photo_pair_cancel', { pair: ctx.pair });
     return { ok: false, ...s.refused };
@@ -103,17 +103,17 @@ async function plinkPhoneFinish(ctx, wrapKey, key) {
 }
 
 const PLINK_ERRORS = {
-  bad_qr: 'Ce n\'est pas un code de MDLF Coach. Ouvre coach.mdlf.app sur l\'ordinateur, puis « Relier cet ordinateur ».',
-  other_account: 'Ce code a été affiché sur un ordinateur connecté à un autre compte MDLF. Connecte-toi d\'abord avec ton compte sur l\'ordinateur.',
-  no_key: 'Active d\'abord la réception des photos de bilan (Coach › Mes élèves).',
-  expired: 'Ce code a expiré ou a déjà servi. Affiche un nouveau code sur l\'ordinateur.',
-  used: 'Ce code a déjà servi. Affiche un nouveau code sur l\'ordinateur.',
-  mismatch: 'Le serveur ne donne pas la même clé que le code : rien n\'a été envoyé. Réessaie avec un nouveau code.',
-  key_changed: 'Ta clé des photos a changé entre-temps. Recommence.',
-  too_many: 'Tu as déjà 5 ordinateurs reliés. Retire-en un d\'abord.',
-  rate_limited: 'Trop d\'essais en une heure. Réessaie plus tard.',
-  disabled: 'Les photos de bilan sont suspendues pour l\'instant.',
-  missing: 'Le serveur de MDLF n\'a pas encore reçu cette fonction. Réessaie plus tard.',
+  get bad_qr() { return t('plink.errBadQr'); },
+  get other_account() { return t('plink.errOtherAccount'); },
+  get no_key() { return t('plink.errNoKey'); },
+  get expired() { return t('plink.errExpired'); },
+  get used() { return t('plink.errUsed'); },
+  get mismatch() { return t('plink.errMismatch'); },
+  get key_changed() { return t('plink.errKeyChanged'); },
+  get too_many() { return t('plink.errTooMany'); },
+  get rate_limited() { return t('plink.errRateLimited'); },
+  get disabled() { return t('plink.errDisabled'); },
+  get missing() { return t('plink.errMissing'); },
 };
 function plinkErrorText(kind) { return PLINK_ERRORS[kind] || coachErrorText(kind); }
 

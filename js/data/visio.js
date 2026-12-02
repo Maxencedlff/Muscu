@@ -90,11 +90,11 @@ function visioReminderPlan(calls, nameOf, now = Date.now()) {
   const accepted = calls.filter(c => c.kind === 'scheduled' && c.state === 'accepted' && c.startsAt > now - 60_000)
     .sort((a, b) => a.startsAt - b.startsAt);
   for (const c of accepted) {
-    const who = nameOf(visioKeyOf(c)) || (c.asCoach ? 'ton élève' : myCoachWord('ton'));
+    const who = nameOf(visioKeyOf(c)) || (c.asCoach ? t('visio.yourClient') : myCoachWord('ton'));
     const at = fmtTime(c.startsAt);
     for (const [when, title, body] of [
-      [c.startsAt - VISIO_EARLY_MS, `Visio avec ${who} dans 10 min`, `À ${at}. Ouvre l'app pour la rejoindre.`],
-      [c.startsAt, `Visio avec ${who} maintenant`, 'Touche pour ouvrir l\'app et rejoindre la visio.'],
+      [c.startsAt - VISIO_EARLY_MS, t('visio.remindSoonTitle', { who }), t('visio.remindSoonBody', { at })],
+      [c.startsAt, t('visio.remindNowTitle', { who }), t('visio.remindNowBody')],
     ]) if (when > now && out.length < VISIO_NOTIF_MAX) out.push({ id: VISIO_NOTIF_BASE + out.length, at: when, title, body, call: c.id });
   }
   return out;
@@ -102,15 +102,15 @@ function visioReminderPlan(calls, nameOf, now = Date.now()) {
 // Ligne d'une visio planifiée : « Demain à 18:30 · 30 min » (jours du calendrier, comme le reste de l'app)
 function visioWhenText(call, now = Date.now()) {
   const days = -daysAgo(call.startsAt, now);
-  const day = days === 0 ? 'Aujourd\'hui' : days === 1 ? 'Demain' : fmtDate(call.startsAt, 'day').replace(/^./, ch => ch.toUpperCase());
-  return `${day} à ${fmtTime(call.startsAt)} · ${call.durationMin} min`;
+  const day = days === 0 ? t('common.today') : days === 1 ? t('plan.tomorrow') : fmtDate(call.startsAt, 'day').replace(/^./, ch => ch.toUpperCase());
+  return t('visio.when', { day, time: fmtTime(call.startsAt), dur: String(call.durationMin) });
 }
 function visioStateText(call, now = Date.now()) {
-  if (call.state === 'declined') return call.asCoach ? 'Refusée' : 'Tu as refusé';
-  if (call.state === 'cancelled') return 'Annulée';
-  if (call.state === 'proposed') return call.asCoach ? 'En attente de réponse' : 'À confirmer';
-  if (visioJoinWindow(call, now)) return 'Tu peux la rejoindre';
-  return 'Confirmée';
+  if (call.state === 'declined') return call.asCoach ? t('visio.stDeclined') : t('visio.stYouDeclined');
+  if (call.state === 'cancelled') return t('visio.stCancelled');
+  if (call.state === 'proposed') return call.asCoach ? t('visio.stAwaiting') : t('visio.stToConfirm');
+  if (visioJoinWindow(call, now)) return t('visio.stCanJoin');
+  return t('visio.stConfirmed');
 }
 
 // ── Logique pure : machine d'états de l'appel en cours ───────
@@ -162,27 +162,27 @@ function visioClock(s, now = Date.now()) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 }
 const VISIO_END_TEXT = {
-  hangup: 'Appel terminé', remote: 'Appel terminé', declined: 'Appel refusé', 'no-answer': 'Pas de réponse',
-  denied: 'Caméra ou micro refusés', nomedia: 'Aucune caméra ni aucun micro trouvés', failed: 'Connexion perdue',
-  gone: 'Appel impossible', signal: 'Connexion impossible', limit: 'Durée maximale atteinte : 90 minutes',
+  hangup: t('visio.callOver'), remote: t('visio.callOver'), declined: t('visio.endDeclined'), 'no-answer': t('visio.endNoAnswer'),
+  denied: t('visio.endDenied'), nomedia: t('visio.endNoMedia'), failed: t('visio.endFailed'),
+  gone: t('visio.endGone'), signal: t('visio.endSignal'), limit: t('visio.endLimit'),
 };
 // Plafond mensuel du relais (zéro frais chez Cloudflare) : même texte au lancement et en fin d'appel
 const VISIO_QUOTA_TEXT = {
-  student: () => `Les appels vidéo sont indisponibles jusqu'au 1er du mois. Écris à ${myCoachWord('ton')} en attendant.`,
-  coach: () => 'Les appels vidéo sont indisponibles jusqu\'au 1er du mois (limite mensuelle atteinte). Écris à ton élève en attendant.',
+  student: () => t('visio.quotaClient', { coach: myCoachWord('ton') }),
+  coach: () => t('visio.quotaCoach'),
 };
 function visioQuotaText(asCoach) { return VISIO_QUOTA_TEXT[asCoach ? 'coach' : 'student'](); }
 function visioEndText(reason, asCoach = false) { return reason === 'quota' ? visioQuotaText(asCoach) : VISIO_END_TEXT[reason] || VISIO_END_TEXT.failed; }
 const VISIO_ERROR_TEXT = {
-  offline: 'Pas d\'Internet : réessaie avec du réseau.',
-  rate_limited: 'Trop d\'appels d\'un coup. Réessaie dans une heure.',
-  not_found: 'Cet appel n\'est plus possible.',
-  invalid_slot: 'Choisis un créneau entre 5 minutes et 60 jours d\'ici.',
-  overlap: 'Tu as déjà une visio prévue sur ce créneau.',
-  too_many: 'Déjà 10 visios prévues avec cette personne.',
-  missing: 'La visio n\'est pas encore disponible.',
-  call_limit: 'Un appel dure 90 minutes au plus.',
-  server: 'La visio ne répond pas. Réessaie dans un instant.',
+  offline: t('visio.errOffline'),
+  rate_limited: t('visio.errRate'),
+  not_found: t('visio.errNotFound'),
+  invalid_slot: t('visio.errSlot'),
+  overlap: t('visio.errOverlap'),
+  too_many: t('visio.errTooMany'),
+  missing: t('visio.errMissing'),
+  call_limit: t('visio.errCallLimit'),
+  server: t('visio.errServer'),
 };
 function visioErrorText(kind, asCoach = false) {
   if (kind === 'quota') return visioQuotaText(asCoach);

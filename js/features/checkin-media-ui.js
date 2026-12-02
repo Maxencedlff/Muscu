@@ -17,7 +17,9 @@
 'use strict';
 
 const ckmWho = () => esc(coachName() || myCoachWord('ton'));
-const CKM_LABEL = { video: 'Vidéo', voice: 'Message vocal' };
+const CKM_LABEL = { video: t('media.video'), voice: t('media.voice') };
+// Nom en tête de phrase : majuscule en anglais (« Your coach can open them »), le français ne change pas
+const ckmCap = s => (isEn() && s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const ckmItemLabel = m => `${CKM_LABEL[m.kind]}, ${ckmClock(m.durationMs)}`;
 let ckmPreparing = false;   // vidéo choisie, en cours de réencodage par le module natif (quelques secondes)
 
@@ -25,23 +27,23 @@ let ckmPreparing = false;   // vidéo choisie, en cours de réencodage par le mo
 
 // Une ligne par fichier joint : sorte et durée, « Retirer »
 function ckmRowHtml(m) {
-  const sub = m.sentAt ? `Jointe le ${esc(fmtDate(m.sentAt, 'short'))}` : 'Jointe';
+  const video = m.kind === 'video', date = m.sentAt ? esc(fmtDate(m.sentAt, 'short')) : '';
+  const sub = date ? t(video ? 'media.attachedVideoOn' : 'media.attachedVoiceOn', { date }) : t(video ? 'media.attachedVideo' : 'media.attachedVoice');
   return `
           <div class="cell ckm-row">
             <span class="ckm-ico" aria-hidden="true">${icon(m.kind === 'video' ? 'video' : 'mic', 20)}</span>
             <span class="cell__body"><span class="cell__title">${CKM_LABEL[m.kind]} · <span class="num">${ckmClock(m.durationMs)}</span></span>
-              <span class="cell__sub">${m.kind === 'video' ? sub : sub.replace('Jointe', 'Joint')}</span></span>
-            <button class="cph-remove" data-action="ckm-remove" data-id="${esc(m.id)}" aria-label="Retirer : ${esc(m.kind === 'video' ? 'vidéo' : 'message vocal')} de ${esc(ckmSpoken(m.durationMs))}">Retirer</button>
+              <span class="cell__sub">${sub}</span></span>
+            <button class="cph-remove" data-action="ckm-remove" data-id="${esc(m.id)}" aria-label="${esc(t('media.removeAria', { what: t(video ? 'media.videoLower' : 'media.voiceLower'), len: ckmSpoken(m.durationMs) }))}">${t('media.remove')}</button>
           </div>`;
 }
 // Fichier supprimé par le coach : une ligne dans le bilan, pour que l'élève le sache (rien d'autre n'en reste)
 function ckmRemovedHtml(x) {
-  const what = x.kind === 'video' ? 'Supprimée' : 'Supprimé';
   return `
           <div class="cell ckm-row ckm-row--gone">
             <span class="ckm-ico" aria-hidden="true">${icon(x.kind === 'video' ? 'video' : 'mic', 20)}</span>
             <span class="cell__body"><span class="cell__title">${CKM_LABEL[x.kind]} · <span class="num">${ckmClock(x.durationMs)}</span></span>
-              <span class="cell__sub">${what} par ${ckmWho()}${x.at ? ` le ${esc(fmtDate(x.at, 'short'))}` : ''}</span></span>
+              <span class="cell__sub">${t('media.removedBy', { video: x.kind === 'video', who: ckmWho(), date: x.at ? esc(fmtDate(x.at, 'short')) : '' })}</span></span>
           </div>`;
 }
 const ckmRemovedOf = reqId => (ckmListed() ? (ckm.state.removed || []).filter(x => x.requestId === reqId) : []);
@@ -50,9 +52,9 @@ const ckmRemovedOf = reqId => (ckmListed() ? (ckm.state.removed || []).filter(x 
 function ckmAddHtml(req, kind) {
   const can = ckmCanAdd(req.id, kind);
   if (!can.ok) return can.why === 'too_many'
-    ? `<div class="cell"><span class="cell__body"><span class="cell__sub">${kind === 'video' ? `${CKM_TOTAL} vidéos envoyées à ${ckmWho()} : retires-en une dans ${myCoachWord('Mon')} pour en joindre une autre.` : `${CKM_TOTAL} vocaux envoyés à ${ckmWho()} : retires-en un dans ${myCoachWord('Mon')} pour en joindre un autre.`}</span></span></div>` : '';
+    ? `<div class="cell"><span class="cell__body"><span class="cell__sub">${t(kind === 'video' ? 'media.tooManyVideo' : 'media.tooManyVoice', { total: String(CKM_TOTAL), who: ckmWho(), mine: myCoachWord('Mon') })}</span></span></div>` : '';
   const busy = ckm.busy === kind, prep = kind === 'video' && ckmPreparing;
-  const label = prep ? 'Préparation de la vidéo…' : busy ? 'Envoi…' : kind === 'video' ? 'Ajouter une vidéo' : 'Ajouter un vocal';
+  const label = prep ? t('media.preparing') : busy ? t('checkin.sending') : kind === 'video' ? t('media.addVideo') : t('media.addVoice');
   return `
           <button class="cell cell--action ckm-add" data-action="${kind === 'video' ? 'ckm-video' : 'ckm-voice'}" data-id="${esc(req.id)}" ${ckm.busy || ckmPreparing ? 'disabled' : ''}${busy || prep ? ' aria-busy="true"' : ''}>
             ${icon(kind === 'video' ? 'video' : 'mic', 20)}<span>${label}</span></button>`;
@@ -61,29 +63,29 @@ function ckmAddHtml(req, kind) {
 function ckmSectionHtml(req) {
   if (!account.user || !myCoach() || !req) return '';
   const who = ckmWho();
-  const head = `<h2 class="group-title coach-title">Pour ${who}</h2>`;
+  const head = `<h2 class="group-title coach-title">${t('media.forWho', { who })}</h2>`;
   const mine = ckmListed() ? ckmOfRequest(ckm.state.media, req.id) : [];
   const note = txt => `${head}<div class="group"><div class="cell"><span class="cell__body"><span class="cell__sub">${txt}</span></span></div>${mine.map(ckmRowHtml).join('')}</div>`;
   // Rien de déjà joint et rien à proposer : la rubrique n'existe pas (navigateur, Android, serveur d'avant)
   if (!ckmNative() && !mine.length) return '';
-  if (ckmAgeBlocked()) return mine.length ? note('Les vidéos et vocaux de bilan sont réservés aux 18 ans et plus. Tu peux retirer ce qui est déjà joint.') : '';
-  if (!ckm.state) return ckm.missing ? '' : note(ckm.error === 'offline' ? 'Pas d\'Internet : la vidéo et le vocal s\'ajoutent avec du réseau.' : 'Chargement…');
-  if (ckmDisabled()) return mine.length ? note('L\'ajout de vidéos et de vocaux est suspendu en ce moment. Tu peux retirer ce qui est déjà joint.') : '';
-  if (!ckm.state.ready) return note(`${who} n'a pas encore activé la réception des photos et vidéos de bilan.`);
+  if (ckmAgeBlocked()) return mine.length ? note(t('media.adultAttached')) : '';
+  if (!ckm.state) return ckm.missing ? '' : note(ckm.error === 'offline' ? t('media.offline') : t('checkin.loading'));
+  if (ckmDisabled()) return mine.length ? note(t('media.pausedAttached')) : '';
+  if (!ckm.state.ready) return note(t('media.notReady', { who: ckmCap(who) }));
   const byKind = k => mine.filter(m => m.kind === k).map(ckmRowHtml).join('') + ckmRemovedOf(req.id).filter(x => x.kind === k).map(ckmRemovedHtml).join('');
   return `${head}
         <div class="group ckm-group">
           ${byKind('video')}${ckmAddHtml(req, 'video')}
           ${byKind('voice')}${ckmAddHtml(req, 'voice')}
         </div>
-        <p class="group-foot">Une exécution à corriger, une question à l'oral : chiffrés sur ${thePhone()}, seul ${who} pourra les ouvrir, une fois ce bilan envoyé. Tu peux les retirer quand tu veux.</p>`;
+        <p class="group-foot">${t('media.sectionFoot', { phone: thePhone(), who })}</p>`;
 }
 // Bilan envoyé (ou en attente du réseau) : ce qui est joint, retirable
 function ckmDoneHtml(req) {
   const mine = ckmListed() ? ckmOfRequest(ckm.state.media, req.id) : [], gone = ckmRemovedOf(req.id);
   if (!mine.length && !gone.length) return '';
-  return `<h2 class="group-title">Joint au bilan</h2><div class="group">${mine.map(ckmRowHtml).join('')}${gone.map(ckmRemovedHtml).join('')}</div>
-        <p class="group-foot">${ckmWho()} peut les ouvrir. Retirés, ils sont effacés de chez ${ckmWho()} et du serveur.</p>`;
+  return `<h2 class="group-title">${t('media.attachedTitle')}</h2><div class="group">${mine.map(ckmRowHtml).join('')}${gone.map(ckmRemovedHtml).join('')}</div>
+        <p class="group-foot">${t('media.doneFoot', { who: ckmCap(ckmWho()), whoIn: ckmWho() })}</p>`;
 }
 
 // ── Avant de joindre : âge, clé du coach ────────────────────
@@ -91,8 +93,8 @@ function ckmDoneHtml(req) {
 async function ckmChecks() {
   if (ckmAgeBlocked()) { showToast(ckmErrorText('not_adult'), { error: true }); return false; }
   if (ckm.state && !ckm.state.adult) {
-    const ok = await dialog({ title: 'As-tu 18 ans ou plus ?', message: 'Les photos, vidéos et vocaux de bilan sont réservés aux 18 ans et plus.',
-      actions: [{ label: 'Non', style: 'cancel' }, { label: 'J\'ai 18 ans ou plus', value: true, style: 'preferred' }] });
+    const ok = await dialog({ title: t('checkin.adultAsk'), message: t('media.adultOnly'),
+      actions: [{ label: t('common.no'), style: 'cancel' }, { label: t('checkin.adultYes'), value: true, style: 'preferred' }] });
     if (!ok) return false;
     const r = await cphDeclareAdult();
     if (!r.ok) { showToast(coachErrorText(r.kind), { error: true }); return false; }
@@ -103,8 +105,8 @@ async function ckmChecks() {
   const pin = typeof cphPinOf === 'function' ? cphPinOf() : null, key = ckm.state?.key;
   if (pin && key && pin !== key.public_key) {
     const code = await coachKeyCode(key.public_key);
-    const ok = await dialog({ title: `La clé de ${myCoachWord('ton')} a changé`, message: `${myCoachWord('Ton')} a peut-être changé d'iPhone. Avant d'envoyer, vérifiez ensemble que son app montre ce code : ${code}.`,
-      actions: [{ label: 'Annuler', style: 'cancel' }, { label: 'C\'est le même code', value: true, style: 'preferred' }] });
+    const ok = await dialog({ title: t('media.keyChangedTitle', { coach: myCoachWord('ton') }), message: t('media.keyChangedText', { coach: myCoachWord('Ton'), code }),
+      actions: [{ label: t('common.cancel'), style: 'cancel' }, { label: t('media.sameCode'), value: true, style: 'preferred' }] });
     if (!ok) return false;
     cphPinKey(key.public_key);
   }
@@ -112,23 +114,23 @@ async function ckmChecks() {
 }
 
 const CKM_ERRORS = {
-  unavailable: 'Mets à jour l\'app pour joindre une vidéo ou un vocal.',
-  not_adult: 'Les photos, vidéos et vocaux de bilan sont réservés aux 18 ans et plus.',
-  disabled: 'L\'ajout de vidéos et de vocaux est suspendu en ce moment.',
-  get not_ready() { return `${myCoachWord('Ton')} n'a pas encore activé la réception des photos et vidéos de bilan.`; },
-  request_full: 'Ce bilan a déjà tout ce qu\'il peut recevoir : retires-en un pour en joindre un autre.',
-  get too_many() { return `Limite atteinte chez ${myCoachWord('ton')} : retire d'anciens fichiers dans ${myCoachWord('Mon')} › Vidéos et vocaux.`; },
-  get closed() { return `Ce bilan est envoyé ou fermé : rien ne peut plus y être joint.`; },
-  too_long: 'Trop long : 60 secondes au plus pour une vidéo, 2 minutes pour un vocal.',
-  too_short: 'Trop court : une seconde au moins.',
-  too_big: 'Fichier trop lourd, même compressé. Choisis une vidéo plus courte.',
-  unreadable: 'Ce fichier ne peut pas être envoyé. Réessaie, ou choisis-en un autre.',
-  invalid_media: 'Ce fichier ne peut pas être envoyé.',
-  not_uploaded: 'Envoi interrompu, rien n\'est resté sur le serveur. Réessaie.',
-  denied_camera: 'L\'app n\'a pas accès à l\'appareil photo. Autorise-le dans Réglages › MDLF Training.',
-  denied_mic: 'L\'app n\'a pas accès au micro. Autorise-le dans Réglages › MDLF Training.',
-  failed: 'Enregistrement impossible. Réessaie.',
-  busy_video: 'Une vidéo est déjà en préparation : patiente quelques secondes, puis réessaie.',
+  unavailable: t('media.errUnavailable'),
+  not_adult: t('media.adultOnly'),
+  disabled: t('media.errDisabled'),
+  get not_ready() { return t('media.notReady', { who: myCoachWord('Ton') }); },
+  request_full: t('media.errRequestFull'),
+  get too_many() { return t('media.errTooMany', { coach: myCoachWord('ton'), mine: myCoachWord('Mon') }); },
+  closed: t('media.errClosed'),
+  too_long: t('media.errTooLong'),
+  too_short: t('media.errTooShort'),
+  too_big: t('media.errTooBig'),
+  unreadable: t('media.errUnreadable'),
+  invalid_media: t('media.errInvalid'),
+  not_uploaded: t('media.errNotUploaded'),
+  denied_camera: t('media.errCamera'),
+  denied_mic: t('media.errMic'),
+  failed: t('media.errFailed'),
+  busy_video: t('media.errBusyVideo'),
 };
 function ckmErrorText(kind) { return CKM_ERRORS[kind] || coachErrorText(kind); }
 
@@ -137,8 +139,8 @@ async function ckmAttachFlow(reqId, kind, file) {
   if (currentView() === 'checkin') { const y = window.scrollY; render(); window.scrollTo(0, y); }
   if (!r.ok) { showToast(ckmErrorText(r.kind), { error: true }); return false; }
   haptic('success');
-  announce(kind === 'video' ? 'Vidéo jointe au bilan' : 'Vocal joint au bilan');
-  showToast(kind === 'video' ? 'Vidéo jointe au bilan' : 'Vocal joint au bilan');
+  announce(t(kind === 'video' ? 'media.videoAttached' : 'media.voiceAttached'));
+  showToast(t(kind === 'video' ? 'media.videoAttached' : 'media.voiceAttached'));
   return true;
 }
 
@@ -154,14 +156,14 @@ async function ckmVideoFlow(reqId) {
   if (!(await ckmChecks())) return;
   let file = null;
   for (;;) {
-    const src = await dialog({ type: 'sheet', title: 'Ajouter une vidéo', message: '60 secondes au plus : une série, une exécution à corriger.',
-      actions: [{ label: 'Filmer', value: 'camera' }, { label: 'Choisir dans Photos', value: 'library' }, { label: 'Annuler', style: 'cancel' }] });
+    const src = await dialog({ type: 'sheet', title: t('media.addVideo'), message: t('media.videoSheetText'),
+      actions: [{ label: t('media.film'), value: 'camera' }, { label: t('media.pickPhotos'), value: 'library' }, { label: t('common.cancel'), style: 'cancel' }] });
     if (src !== 'camera' && src !== 'library') return;
     // Le module choisit puis réencode (quelques secondes, sans écran natif) : l'état est dit AVANT l'appel, bouton
     // occupé et annonce VoiceOver, pour que rien ne semble figé au retour du sélecteur
     ckmPreparing = true;
     ckmRepaintSection();
-    announce('Préparation de la vidéo');
+    announce(t('media.preparingAnnounce'));
     let r;
     try { r = await NativeMedia.pickVideo({ source: src, maxSeconds: CKM_KINDS.video.maxMs / 1000 }); }
     finally { ckmPreparing = false; ckmRepaintSection(); }
@@ -186,15 +188,15 @@ async function ckmPreviewSheet(kind, file) {
   const url = NativeMedia.fileUrl(file.path);
   const who = ckmWho();
   const player = kind === 'video'
-    ? `<video class="ckm-player" src="${esc(url)}" controls playsinline preload="metadata" aria-label="Ta vidéo, ${esc(ckmSpoken(file.durationMs))}"></video>`
-    : `<audio class="ckm-audio" src="${esc(url)}" controls preload="metadata" aria-label="Ton message, ${esc(ckmSpoken(file.durationMs))}"></audio>`;
+    ? `<video class="ckm-player" src="${esc(url)}" controls playsinline preload="metadata" aria-label="${esc(t('media.yourVideoAria', { len: ckmSpoken(file.durationMs) }))}"></video>`
+    : `<audio class="ckm-audio" src="${esc(url)}" controls preload="metadata" aria-label="${esc(t('media.yourVoiceAria', { len: ckmSpoken(file.durationMs) }))}"></audio>`;
   let choice = null;
-  const p = sheet({ title: kind === 'video' ? 'Ta vidéo' : 'Ton message', cancel: 'Annuler', confirm: '', body: `
+  const p = sheet({ title: kind === 'video' ? t('media.yourVideo') : t('media.yourVoice'), cancel: t('common.cancel'), confirm: '', body: `
     ${player}
     <p class="ckm-len num">${ckmClock(file.durationMs)}</p>
-    <button class="btn btn--primary btn--full" data-ckmp="join">Joindre au bilan</button>
-    <button class="btn btn--secondary btn--full ckm-gap" data-ckmp="again">${kind === 'video' ? 'Choisir une autre vidéo' : 'Refaire'}</button>
-    <p class="mpick__foot">Chiffré${kind === 'video' ? 'e' : ''} sur ${thePhone()} avant l'envoi : seul ${who} pourra ${kind === 'video' ? 'la voir' : 'l\'écouter'}, une fois ce bilan envoyé. Sans la localisation ni aucune autre donnée du fichier. Tu pourras ${kind === 'video' ? 'la' : 'le'} retirer.</p>` });
+    <button class="btn btn--primary btn--full" data-ckmp="join">${t('media.join')}</button>
+    <button class="btn btn--secondary btn--full ckm-gap" data-ckmp="again">${kind === 'video' ? t('media.otherVideo') : t('media.redo')}</button>
+    <p class="mpick__foot">${t(kind === 'video' ? 'media.previewFootVideo' : 'media.previewFootVoice', { phone: thePhone(), who })}</p>` });
   const root = [...document.querySelectorAll('.sheet-root')].pop();
   root?.addEventListener('click', e => {
     const b = e.target.closest('[data-ckmp]');
@@ -216,17 +218,17 @@ async function ckmVoiceFlow(reqId) {
   const maxS = CKM_KINDS.voice.maxMs / 1000;
   const st = { phase: 'idle', file: null, t0: 0, timer: 0, level: 0 };
   const bars = Array.from({ length: 24 }, () => '<span class="ckmv__bar"></span>').join('');
-  const p = sheet({ title: 'Message vocal', cancel: 'Annuler', confirm: '', body: `
+  const p = sheet({ title: t('media.voice'), cancel: t('common.cancel'), confirm: '', body: `
     <div class="ckmv" data-phase="idle">
       <p class="ckmv__time num" aria-hidden="true">0:00 <span class="ckmv__max">/ ${ckmClock(maxS * 1000)}</span></p>
       <div class="ckmv__meter" aria-hidden="true">${bars}</div>
-      <button class="ckmv__rec" data-ckmv="rec" aria-label="Enregistrer">${icon('mic', 30)}</button>
-      <p class="ckmv__hint" role="status">Touche pour enregistrer, touche de nouveau pour arrêter. ${ckmClock(maxS * 1000)} au plus.</p>
+      <button class="ckmv__rec" data-ckmv="rec" aria-label="${t('media.record')}">${icon('mic', 30)}</button>
+      <p class="ckmv__hint" role="status">${t('media.voiceHint', { max: ckmClock(maxS * 1000) })}</p>
       <div class="ckmv__after"></div>
     </div>` });
   const root = [...document.querySelectorAll('.sheet-root')].pop();
   const $r = sel => root?.querySelector(sel);
-  const paintTime = () => { const t = $r('.ckmv__time'); if (t) t.firstChild.textContent = `${ckmClock(Date.now() - st.t0)} `; };
+  const paintTime = () => { const el = $r('.ckmv__time'); if (el) el.firstChild.textContent = `${ckmClock(Date.now() - st.t0)} `; };
   const paintLevel = level => {
     const all = root?.querySelectorAll('.ckmv__bar');
     if (!all) return;
@@ -244,17 +246,17 @@ async function ckmVoiceFlow(reqId) {
     if (rec) {
       rec.hidden = phase === 'done';
       rec.innerHTML = icon(phase === 'rec' ? 'stop' : 'mic', 30);
-      rec.setAttribute('aria-label', phase === 'rec' ? 'Arrêter l\'enregistrement' : 'Enregistrer');
+      rec.setAttribute('aria-label', phase === 'rec' ? t('media.stopRecording') : t('media.record'));
       rec.disabled = phase === 'wait';
     }
     const hint = $r('.ckmv__hint');
-    if (hint) hint.textContent = phase === 'rec' ? 'Enregistrement… touche pour arrêter.' : phase === 'done' ? `Message de ${ckmSpoken(st.file?.durationMs)}.` : phase === 'wait' ? 'Un instant…' : `Touche pour enregistrer, touche de nouveau pour arrêter. ${ckmClock(maxS * 1000)} au plus.`;
+    if (hint) hint.textContent = phase === 'rec' ? t('media.recordingHint') : phase === 'done' ? t('media.voiceLen', { len: ckmSpoken(st.file?.durationMs) }) : phase === 'wait' ? t('media.wait') : t('media.voiceHint', { max: ckmClock(maxS * 1000) });
     const after = $r('.ckmv__after');
     if (after) after.innerHTML = phase === 'done' && st.file ? `
-        <audio class="ckm-audio" src="${esc(NativeMedia.fileUrl(st.file.path))}" controls preload="metadata" aria-label="Réécouter ton message, ${esc(ckmSpoken(st.file.durationMs))}"></audio>
-        <button class="btn btn--primary btn--full" data-ckmv="join">Joindre au bilan</button>
-        <button class="btn btn--secondary btn--full ckm-gap" data-ckmv="redo">Refaire</button>
-        <p class="mpick__foot">Chiffré sur ${thePhone()} avant l'envoi : seul ${ckmWho()} pourra l'écouter, une fois ce bilan envoyé. Tu pourras le retirer.</p>` : '';
+        <audio class="ckm-audio" src="${esc(NativeMedia.fileUrl(st.file.path))}" controls preload="metadata" aria-label="${esc(t('media.replayAria', { len: ckmSpoken(st.file.durationMs) }))}"></audio>
+        <button class="btn btn--primary btn--full" data-ckmv="join">${t('media.join')}</button>
+        <button class="btn btn--secondary btn--full ckm-gap" data-ckmv="redo">${t('media.redo')}</button>
+        <p class="mpick__foot">${t('media.voiceFoot', { phone: thePhone(), who: ckmWho() })}</p>` : '';
   };
   const start = async () => {
     setPhase('wait');
@@ -266,7 +268,7 @@ async function ckmVoiceFlow(reqId) {
     }
     st.t0 = Date.now();
     setPhase('rec');
-    announce('Enregistrement');
+    announce(t('media.recording'));
     haptic();
     st.timer = setInterval(paintTime, 250);
   };
@@ -286,7 +288,7 @@ async function ckmVoiceFlow(reqId) {
     if (!b) return;
     const a = b.dataset.ckmv;
     if (a === 'rec') { if (st.phase === 'idle') await start(); else if (st.phase === 'rec') await stop(); }
-    else if (a === 'redo') { if (st.file) NativeMedia.discard(st.file.path); st.file = null; root.querySelectorAll('.ckmv__bar').forEach(x => { x.dataset.h = '0'; }); const t = $r('.ckmv__time'); if (t) t.firstChild.textContent = '0:00 '; setPhase('idle'); $r('[data-ckmv="rec"]')?.focus(); }
+    else if (a === 'redo') { if (st.file) NativeMedia.discard(st.file.path); st.file = null; root.querySelectorAll('.ckmv__bar').forEach(x => { x.dataset.h = '0'; }); const el = $r('.ckmv__time'); if (el) el.firstChild.textContent = '0:00 '; setPhase('idle'); $r('[data-ckmv="rec"]')?.focus(); }
     else if (a === 'join' && st.file) { const f = st.file; st.file = null; st.phase = 'joined'; root._close?.('join'); await ckmAttachFlow(reqId, 'voice', f); }
   });
   await p;
@@ -301,11 +303,11 @@ async function ckmVoiceFlow(reqId) {
 
 async function ckmRemoveFlow(id) {
   const m = ckm.state?.media.find(x => x.id === id);
-  const what = m?.kind === 'voice' ? 'ce message vocal' : 'cette vidéo';
-  if (!(await confirmSheet(`Retirer ${what} ?`, `${coachName() || myCoachWord('Ton')} ne pourra plus ${m?.kind === 'voice' ? 'l\'écouter' : 'la voir'}. ${m?.kind === 'voice' ? 'Il est effacé' : 'Elle est effacée'} du serveur.`, 'Retirer'))) return;
+  const voice = m?.kind === 'voice', who = coachName() || myCoachWord('Ton');
+  if (!(await confirmSheet(t(voice ? 'media.removeVoiceTitle' : 'media.removeVideoTitle'), t(voice ? 'media.removeVoiceText' : 'media.removeVideoText', { who }), t('media.remove')))) return;
   const r = await ckmRemove(id);
   if (!r.ok) { showToast(coachErrorText(r.kind), { error: true }); return; }
-  announce(m?.kind === 'voice' ? 'Vocal retiré' : 'Vidéo retirée');
+  announce(t(m?.kind === 'voice' ? 'media.voiceRemoved' : 'media.videoRemoved'));
   if (['checkin', 'ckm-mine'].includes(currentView())) { const y = window.scrollY; render(); window.scrollTo(0, y); }
 }
 
@@ -318,22 +320,22 @@ function ckmMineCellHtml() {
         <div class="group">
           <button class="cell cell--nav" data-action="ckm-open-mine">
             ${icon('video', 20)}
-            <span class="cell__body"><span class="cell__title">Vidéos et vocaux</span>
-              <span class="cell__sub">${plural(n, 'fichier envoyé', 'fichiers envoyés')}</span></span>
+            <span class="cell__body"><span class="cell__title">${t('media.title')}</span>
+              <span class="cell__sub">${t('media.filesSent', { n })}</span></span>
             ${icon('chevron.right', 16)}
           </button>
         </div>`;
 }
 function renderCkmMine() {
-  const head = navBar({ title: 'Vidéos et vocaux', large: false });
+  const head = navBar({ title: t('media.title'), large: false });
   const view = body => `<div class="view view--grouped ckm-mine-view">${head}<div class="scr">${body}</div></div>`;
-  if (!account.user || !coachRole().hasCoach) return view('<div class="empty-note">Aucun fichier envoyé.</div>');
-  if (!ckm.state) return view(ckm.error && !ckm.missing ? coachOfflineNote(ckm.error, 'Pas d\'Internet. Tes fichiers envoyés s\'afficheront avec du réseau.') : '<div class="empty-note">Chargement…</div>');
+  if (!account.user || !coachRole().hasCoach) return view(`<div class="empty-note">${t('media.noFiles')}</div>`);
+  if (!ckm.state) return view(ckm.error && !ckm.missing ? coachOfflineNote(ckm.error, t('media.mineOffline')) : `<div class="empty-note">${t('checkin.loading')}</div>`);
   const rows = ckm.state.media.map(ckmRowHtml).join('');
   return view(`
-        ${coachTitle(`Avec ${ckmWho()}`)}
-        <div class="group">${rows || '<div class="cell"><span class="cell__sub">Aucun fichier envoyé.</span></div>'}</div>
-        <div class="group-foot">${ckmWho()} ne les voit que dans les bilans envoyés. Si tu quittes ${myCoachWord('ton')} ou supprimes ton compte, tout lui est retiré. Sinon, ils sont effacés avec le bilan, au plus tard 24 mois après.</div>`);
+        ${coachTitle(t('media.withWho', { who: ckmWho() }))}
+        <div class="group">${rows || `<div class="cell"><span class="cell__sub">${t('media.noFiles')}</span></div>`}</div>
+        <div class="group-foot">${t('media.mineFoot', { who: ckmCap(ckmWho()), coach: myCoachWord('ton') })}</div>`);
 }
 SCREENS.set('ckm-mine', { render: () => renderCkmMine(), enter: () => { ckmRefresh(); } });
 

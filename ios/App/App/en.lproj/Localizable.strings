@@ -1,0 +1,6 @@
+/* Siri shortcut texts (AppExtras/StartSessionIntent.swift): App Intent title and description.
+   Key = the French text exactly as written in the Swift source (LocalizedStringResource reads the Localizable table). */
+
+"Démarrer ma séance" = "Start my workout";
+
+"Ouvre MDLF Training sur la prochaine séance de ton programme, ou sur la séance en cours." = "Opens MDLF Training on the next workout of your program, or on the workout in progress.";

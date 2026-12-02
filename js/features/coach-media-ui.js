@@ -25,13 +25,13 @@ function ckmCoachCellHtml(uid) {
   const n = f.media.length;
   if (f.loadedAt && !n) return '';   // rien reçu : pas de ligne vide de plus dans la fiche
   const v = f.media.filter(m => m.kind === 'video').length, a = n - v;
-  const what = [v ? plural(v, 'vidéo', 'vidéos') : '', a ? plural(a, 'vocal', 'vocaux') : ''].filter(Boolean).join(', ');
+  const what = [v ? t('media.videos', { n: v }) : '', a ? t('media.voices', { n: a }) : ''].filter(Boolean).join(', ');
   return `
         <div class="group">
           <button class="cell cell--nav" data-action="ckm-coach-open" data-uid="${esc(uid)}">
             ${icon('video', 20)}
-            <span class="cell__body"><span class="cell__title">Vidéos et vocaux</span>
-              <span class="cell__sub">${n ? esc(what) : 'Ouverture avec Face ID'}</span></span>
+            <span class="cell__body"><span class="cell__title">${t('media.title')}</span>
+              <span class="cell__sub">${n ? esc(what) : t('media.opensFaceId')}</span></span>
             ${icon('chevron.right', 16)}
           </button>
         </div>`;
@@ -43,24 +43,25 @@ function ckmCoachCellHtml(uid) {
 function ckmRequestTitle(uid, requestId, at) {
   const r = (typeof coachCk !== 'undefined' ? coachCk.students[uid]?.list : null)?.find(x => x.id === requestId);
   const day = r?.answeredAt || at;
-  return `${r?.name || 'Bilan'}${day ? ` du ${fmtDate(day, 'short')}` : ''}`;
+  const name = checkinNameShown(r?.name || 'Bilan');
+  return day ? t('media.requestOn', { name, date: fmtDate(day, 'short') }) : name;
 }
 function renderCkmCoach(uid) {
   const p = coachStudent(uid);
-  const right = ckmView.phase === 'open' ? '<button class="navbar__text" data-action="cph-lock" aria-label="Verrouiller les vidéos et vocaux">Verrouiller</button>' : '';
+  const right = ckmView.phase === 'open' ? `<button class="navbar__text" data-action="cph-lock" aria-label="${t('media.lockAria')}">${t('media.lock')}</button>` : '';
   const head = navBar({ title: '', right });
   const view = (body, cls = '') => `<div class="view view--grouped coach-media-view ${cls}">${head}<div class="scr">${body}</div></div>`;
-  if (!p) return view(`<div class="empty-note">${coach.state ? 'Cette personne ne fait plus partie de tes élèves.' : 'Chargement…'}</div>`);
+  if (!p) return view(`<div class="empty-note">${coach.state ? t('media.notClient') : t('checkin.loading')}</div>`);
   const who = esc(personName(p));
-  if (!ckmCoachShown()) return view('<div class="empty-note">Les vidéos et vocaux de bilan ne sont pas disponibles ici.</div>');
+  if (!ckmCoachShown()) return view(`<div class="empty-note">${t('media.notHere')}</div>`);
   if (ckmView.phase !== 'open') {
-    const txt = ckmView.phase === 'loading' ? 'Ouverture…' : ckmView.msg || `Ouvre-les avec Face ID ou le code de ton ${phoneName()}.`;
+    const txt = ckmView.phase === 'loading' ? t('media.opening') : ckmView.msg || t('media.openWith', { phone: phoneName() });
     return view(`
         <div class="pv-center">
           <div class="pv-glyph pv-glyph--sm" aria-hidden="true">${icon('lock', 26)}</div>
-          <h1 class="pv-title" id="ckmTitle" tabindex="-1">Vidéos et vocaux ${elide('de', who)}</h1>
+          <h1 class="pv-title" id="ckmTitle" tabindex="-1">${t('media.titleOf', { who })}</h1>
           <p class="pv-sub" role="status">${esc(txt)}</p>
-          ${ckmView.phase === 'locked' ? `<button class="btn btn--primary pv-cta pv-open" data-action="ckm-coach-unlock">${icon('faceid', 20)}<span>Ouvrir</span></button>` : ''}
+          ${ckmView.phase === 'locked' ? `<button class="btn btn--primary pv-cta pv-open" data-action="ckm-coach-unlock">${icon('faceid', 20)}<span>${t('media.open')}</span></button>` : ''}
         </div>`, 'pv-locked');
   }
   const f = ckmCoachOf(uid);
@@ -76,16 +77,16 @@ function renderCkmCoach(uid) {
           <div class="cell ckm-row">
             <span class="ckm-ico" aria-hidden="true">${icon(m.kind === 'video' ? 'video' : 'mic', 20)}</span>
             <span class="cell__body"><span class="cell__title">${CKM_LABEL[m.kind]} · <span class="num">${ckmClock(m.durationMs)}</span></span>
-              ${m.sentAt ? `<span class="cell__sub">Reçu${m.kind === 'video' ? 'e' : ''} le ${esc(fmtDate(m.sentAt, 'short'))}</span>` : ''}</span>
-            <button class="ckm-play" data-action="ckm-coach-play" data-id="${esc(m.id)}" ${opening ? 'disabled aria-busy="true"' : ''} aria-label="${m.kind === 'video' ? 'Regarder la vidéo' : 'Écouter le message'} de ${esc(ckmSpoken(m.durationMs))}">${opening ? 'Ouverture…' : m.kind === 'video' ? 'Regarder' : 'Écouter'}</button>
+              ${m.sentAt ? `<span class="cell__sub">${t(m.kind === 'video' ? 'media.receivedVideo' : 'media.receivedVoice', { date: esc(fmtDate(m.sentAt, 'short')) })}</span>` : ''}</span>
+            <button class="ckm-play" data-action="ckm-coach-play" data-id="${esc(m.id)}" ${opening ? 'disabled aria-busy="true"' : ''} aria-label="${t(m.kind === 'video' ? 'media.watchAria' : 'media.listenAria', { len: esc(ckmSpoken(m.durationMs)) })}">${opening ? t('media.opening') : m.kind === 'video' ? t('media.watch') : t('media.listen')}</button>
           </div>`; }).join('')}
         </div>`;
   }).join('');
-  const foot = `<div class="group-foot">Envoyés par ${who} dans ses bilans, chiffrés pour toi uniquement. ${who} peut les retirer, et ils disparaissent si le suivi s'arrête. Sans son accord écrit, ne les enregistre pas et ne les partage pas.</div>`;
+  const foot = `<div class="group-foot">${t('media.coachFoot', { who })}</div>`;
   return view(`
-        <h1 class="scr-title" id="ckmTitle" tabindex="-1">Vidéos et vocaux</h1>
-        <p class="scr-sub">${who} · verrouillés après 1 min sans action</p>
-        ${list || `<div class="empty-note">${f.loading ? 'Chargement…' : `${who} ne t'a pas encore envoyé de vidéo ni de vocal.`}</div>`}
+        <h1 class="scr-title" id="ckmTitle" tabindex="-1">${t('media.title')}</h1>
+        <p class="scr-sub">${t('media.lockedSub', { who })}</p>
+        ${list || `<div class="empty-note">${f.loading ? t('checkin.loading') : t('media.nothingYet', { who })}</div>`}
         ${foot}`);
 }
 function ckmCoachPaint() { if (currentView() === 'coach-media') render(); }
@@ -112,8 +113,8 @@ async function ckmCoachUnlockFlow() {
   if (currentView() !== 'coach-media' || ckmView.uid !== uid) return;
   if (!r.ok) {
     ckmView.phase = 'locked';
-    ckmView.msg = r.mismatch || r.missing ? 'La clé de tes photos demande ton attention : ouvre Photos de bilan dans la fiche de ton élève.'
-      : r.nopasscode ? `Active un code dans Réglages › Face ID et code.` : r.canceled || r.stale ? '' : 'Ouverture impossible. Réessaie.';
+    ckmView.msg = r.mismatch || r.missing ? t('media.keyAttention')
+      : r.nopasscode ? t('media.setPasscode') : r.canceled || r.stale ? '' : t('media.openFailed');
     ckmCoachPaint();
     return;
   }
@@ -135,7 +136,7 @@ async function ckmCoachPlay(id) {
     const blob = await ckmCoachFetch(uid, m);
     ckmView.opening = null;
     if (!cphIsOpen() || currentView() !== 'coach-media') return;
-    if (!blob) { ckmCoachPaint(); showToast('Ce fichier ne s\'ouvre pas sur cet appareil.', { error: true }); return; }
+    if (!blob) { ckmCoachPaint(); showToast(t('media.wontOpen'), { error: true }); return; }
     url = URL.createObjectURL(blob);
     ckmUrls.set(id, url);
     ckmCoachPaint();
@@ -144,10 +145,10 @@ async function ckmCoachPlay(id) {
   const player = m.kind === 'video'
     ? `<video class="ckm-player" src="${esc(url)}" controls playsinline preload="metadata" controlslist="nodownload noplaybackrate" disablepictureinpicture disableremoteplayback aria-label="${esc(label)}"></video>`
     : `<audio class="ckm-audio" src="${esc(url)}" controls preload="metadata" controlslist="nodownload" aria-label="${esc(label)}"></audio>`;
-  const p = sheet({ title: ckmItemLabel(m), cancel: 'Fermer', confirm: '', body: `
+  const p = sheet({ title: ckmItemLabel(m), cancel: t('common.close'), confirm: '', body: `
     <div class="ckm-big">${player}</div>
-    <button class="btn btn--danger btn--full" data-action="ckm-coach-hide" data-id="${esc(m.id)}">${m.kind === 'video' ? 'Supprimer cette vidéo' : 'Supprimer ce vocal'}</button>
-    <p class="mpick__foot">${m.kind === 'video' ? 'Elle est supprimée' : 'Il est supprimé'} de chez toi et du serveur ; ton élève le voit dans son bilan. Contenu inapproprié ? Ouvre vos messages, touche ⋯ puis Signaler.</p>` });
+    <button class="btn btn--danger btn--full" data-action="ckm-coach-hide" data-id="${esc(m.id)}">${m.kind === 'video' ? t('media.deleteVideo') : t('media.deleteVoice')}</button>
+    <p class="mpick__foot">${t(m.kind === 'video' ? 'media.deletedFootVideo' : 'media.deletedFootVoice')}</p>` });
   // Lecture en cours : la session ne se referme pas pour inactivité (une vidéo de 60 s se regarde sans toucher)
   const root = [...document.querySelectorAll('.sheet-root')].pop();
   root?.querySelector('video, audio')?.addEventListener('timeupdate', () => cphTouch());
@@ -167,7 +168,7 @@ onCphLock(reason => {
   document.querySelectorAll('.sheet-root').forEach(el => { if (el.querySelector('.ckm-big')) { el.querySelectorAll('video, audio').forEach(x => { try { x.pause(); } catch { /* rien */ } }); el._close?.('locked'); el.remove(); } });
   ckmRevoke();
   if (reason === 'leave' || currentView() !== 'coach-media') return;
-  ckmView = { ...ckmView, phase: 'locked', opening: null, msg: reason === 'idle' ? 'Verrouillés après 1 min sans action.' : '' };
+  ckmView = { ...ckmView, phase: 'locked', opening: null, msg: reason === 'idle' ? t('media.lockedIdle') : '' };
   ckmCoachPaint();
 });
 document.addEventListener('contextmenu', e => { if (e.target.closest?.('.coach-media-view, .ckm-big')) e.preventDefault(); });
@@ -179,12 +180,12 @@ registerActions({
   'ckm-coach-play': (e, el) => ckmCoachPlay(el.dataset.id),
   'ckm-coach-hide': async (e, el) => {
     const id = el.dataset.id, uid = ckmView.uid;
-    if (!(await confirmSheet('Supprimer ce fichier ?', `Il sera supprimé de ton ${phoneName()} et du serveur. Ton élève le verra dans son bilan et pourra t'en envoyer un autre au prochain.`, 'Supprimer'))) return;
+    if (!(await confirmSheet(t('media.deleteFileAsk'), t('media.deleteFileText', { phone: phoneName() }), t('common.delete')))) return;
     const r = await ckmCoachHide(uid, id);
     if (!r.ok) { showToast(coachErrorText(r.kind), { error: true }); return; }
     document.querySelectorAll('.sheet-root').forEach(x => { if (x.querySelector('.ckm-big')) x._close?.(null); });
     if (ckmUrls.has(id)) { URL.revokeObjectURL(ckmUrls.get(id)); ckmUrls.delete(id); }
-    showToast('Fichier supprimé');
+    showToast(t('media.fileDeleted'));
     ckmCoachPaint();
   },
 });

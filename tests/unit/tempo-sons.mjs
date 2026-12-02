@@ -161,6 +161,10 @@ export default function ({ test, assert, sameJSON, ROOT }) {
     assert.equal(opened, 0, 'aucun contexte Web Audio dans l\'app');
   });
 
+  // Textes de la série guidée (t(), js/core/i18n.js) : langue et dictionnaires français, avant effort-tempo.js
+  const TEMPO_I18N = () => ['js/core/i18n.js', 'js/core/lang/fr/commun.js', 'js/core/lang/fr/seance.js']
+    .map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n') + '\n';
+
   test('série au tempo : un son par seconde, le geste au début de chaque mouvement, l\'accent à chaque rep', () => {
     // effort-tempo.js chargé seul, l'interface et les sons remplacés par des enregistreurs
     const played = [], said = [];
@@ -169,7 +173,7 @@ export default function ({ test, assert, sameJSON, ROOT }) {
       announce() {}, haptic() {}, finishEffort() {}, persistSession() {},
     };
     const c = vm.createContext(box);
-    vm.runInContext('let effortLastSecond = null;\n' + fs.readFileSync(path.join(ROOT, 'js/data/effort-clock.js'), 'utf8')
+    vm.runInContext(TEMPO_I18N() + 'let effortLastSecond = null;\n' + fs.readFileSync(path.join(ROOT, 'js/data/effort-clock.js'), 'utf8')
       + '\n' + fs.readFileSync(path.join(ROOT, 'js/features/effort-tempo.js'), 'utf8')
       + '\nDate.now = () => this.now; this.updateTempoUI = updateTempoUI;', c);
     const serie = (tempo, conFirst) => {
@@ -199,7 +203,7 @@ export default function ({ test, assert, sameJSON, ROOT }) {
       sideName: (x, side) => (side === 1 ? 'Bras gauche' : 'Bras droit'), sideWord: (x, side) => (side === 1 ? 'bras gauche' : 'bras droit'),
     };
     const c = vm.createContext(box);
-    vm.runInContext('let effortLastSecond = null;\n' + fs.readFileSync(path.join(ROOT, 'js/data/effort-clock.js'), 'utf8')
+    vm.runInContext(TEMPO_I18N() + 'let effortLastSecond = null;\n' + fs.readFileSync(path.join(ROOT, 'js/data/effort-clock.js'), 'utf8')
       + '\n' + fs.readFileSync(path.join(ROOT, 'js/features/effort-tempo.js'), 'utf8')
       + '\nDate.now = () => this.now; this.updateTempoUI = updateTempoUI;', c);
     // 1-0-1-0 : 2 s par rep, 2 reps par bras ; préparation 2 s, bras gauche de 2 à 6 s, changement de 6 à 11 s, bras droit de 11 à 15 s

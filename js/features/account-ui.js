@@ -15,9 +15,9 @@ const MAIL_ICON = '<svg class="auth-btn__logo" viewBox="0 0 24 24" aria-hidden="
 
 // Page publique (aussi déclarée dans App Store Connect) ; _blank l'ouvre dans Safari, hors de l'app
 const PRIVACY_URL = 'https://mdlf.app/privacy.html#compte';
-const PROVIDER_NAMES = { apple: 'Apple', google: 'Google', email: 'un e-mail' };
+const PROVIDER_NAMES = { apple: 'Apple', google: 'Google', email: t('account.providerEmail') };
 // « Tu étais connecté avec … », « utilise … » : moyen de la dernière connexion
-const METHOD_PHRASE = { apple: 'Apple', google: 'Google', email: 'un code par e‑mail' };
+const METHOD_PHRASE = { apple: 'Apple', google: 'Google', email: t('account.methodEmail') };
 
 // « e‑mail » : trait d'union insécable (U+2011), jamais coupé en fin de ligne sur un petit écran
 // Boutons de connexion, du plus au moins recommandé (Bienvenue et Compte), dans l'ordre du système
@@ -25,11 +25,11 @@ const METHOD_PHRASE = { apple: 'Apple', google: 'Google', email: 'un code par e�
 // son client n'est pas configuré dans l'app (account.google).
 const SIGN_IN_BUTTONS = {
   apple: () => `
-    <button class="auth-btn auth-btn--apple" data-action="auth-provider" data-provider="apple">${APPLE_LOGO}<span>Continuer avec Apple</span></button>`,
+    <button class="auth-btn auth-btn--apple" data-action="auth-provider" data-provider="apple">${APPLE_LOGO}<span>${t('account.continueApple')}</span></button>`,
   google: () => (account.google ? `
-    <button class="auth-btn auth-btn--google" data-action="auth-provider" data-provider="google">${GOOGLE_LOGO}<span>Continuer avec Google</span></button>` : ''),
+    <button class="auth-btn auth-btn--google" data-action="auth-provider" data-provider="google">${GOOGLE_LOGO}<span>${t('account.continueGoogle')}</span></button>` : ''),
   email: () => `
-    <button class="auth-btn auth-btn--mail" data-action="auth-email">${MAIL_ICON}<span>Continuer avec un e‑mail</span></button>`,
+    <button class="auth-btn auth-btn--mail" data-action="auth-email">${MAIL_ICON}<span>${t('account.continueEmail')}</span></button>`,
 };
 function signInButtonsHtml() {
   return PT.signInProviders.map(p => SIGN_IN_BUTTONS[p]()).join('');
@@ -43,14 +43,14 @@ function signInButtonsHtml() {
 // ne tient pas dans une demi-largeur d'iPhone), nommé en entier pour VoiceOver. Apple n'est jamais un moyen secondaire :
 // sur iPhone il est le bouton principal, et il n'existe pas sur Android
 const SIGN_IN_ALT = {
-  google: () => `<button class="auth-btn auth-btn--alt auth-btn--google auth-btn--icon" data-action="auth-provider" data-provider="google" aria-label="Continuer avec Google">${GOOGLE_LOGO}</button>`,
-  email: () => `<button class="auth-btn auth-btn--alt auth-btn--mail" data-action="auth-email" aria-label="Continuer avec un e‑mail">${MAIL_ICON}<span>E‑mail</span></button>`,
+  google: () => `<button class="auth-btn auth-btn--alt auth-btn--google auth-btn--icon" data-action="auth-provider" data-provider="google" aria-label="${t('account.continueGoogle')}">${GOOGLE_LOGO}</button>`,
+  email: () => `<button class="auth-btn auth-btn--alt auth-btn--mail" data-action="auth-email" aria-label="${t('account.continueEmail')}">${MAIL_ICON}<span>${t('account.emailShort')}</span></button>`,
 };
 function welcomeSignInHtml() {
   const [main, ...alt] = PT.signInProviders.filter(p => p !== 'google' || account.google);
   if (!main) return '';
   const others = alt.length ? `
-      <p class="auth-alt__title" id="authAltTitle">Ou continuer avec</p>
+      <p class="auth-alt__title" id="authAltTitle">${t('account.orContinue')}</p>
       <div class="auth-alt" role="group" aria-labelledby="authAltTitle">${alt.map(p => SIGN_IN_ALT[p]()).join('')}</div>` : '';
   return `<div class="auth-buttons">${SIGN_IN_BUTTONS[main]()}</div>${others}`;
 }
@@ -68,10 +68,10 @@ function avatarHtml(size = 'm', emoji = account.profile?.avatar, username = acco
   if (initial) return `<span class="avatar avatar--${size} avatar--initial${on}" aria-hidden="true"${tag}>${esc(initial)}${photo}</span>`;
   return `<span class="avatar avatar--${size} avatar--empty${on}" aria-hidden="true"${tag}>${icon('person.crop.circle', size === 'xl' ? 40 : 28)}${photo}</span>`;
 }
-function accountName() { return account.profile?.username || 'Mon compte'; }
+function accountName() { return account.profile?.username || t('account.myAccount'); }
 function providerLine(user = account.user) {
   const p = primaryProvider(user);
-  return p ? `Connecté avec ${PROVIDER_NAMES[p] === 'un e-mail' ? 'un code par e-mail' : PROVIDER_NAMES[p]}` : 'Connecté';
+  return p ? t('account.signedInWith', { how: p === 'email' ? t('account.emailCodePlain') : PROVIDER_NAMES[p] }) : t('account.signedIn');
 }
 
 // ── Réglages : cellule du compte en tête ────────────────────
@@ -85,12 +85,12 @@ function renderAccountGroup() {
 
 function renderAccountGroupInner() {
   if (!account.ready) {
-    return `<div class="cell account-cell"><span class="cell__body"><span class="cell__sub">Chargement…</span></span></div>`;
+    return `<div class="cell account-cell"><span class="cell__body"><span class="cell__sub">${t('account.loading')}</span></span></div>`;
   }
   const signedIn = !!account.user;
-  const name = signedIn ? accountName() : 'Se connecter';
+  const name = signedIn ? accountName() : t('account.signIn');
   const info = signedIn ? null : accountReconnectInfo();
-  const sub = signedIn ? 'Compte et sauvegarde' : info?.ended ? 'Déconnecté' : info ? 'Reconnecte-toi pour reprendre la sauvegarde' : 'Sauvegarde tes séances sur un compte';
+  const sub = signedIn ? t('account.cellSub') : info?.ended ? t('account.signedOut') : info ? t('account.cellSubReconnect') : t('account.cellSubOut');
   return `
           <button class="cell cell--nav account-cell${signedIn ? '' : ' account-cell--out'}" data-action="go-account" aria-label="${esc(signedIn ? `${name}, ${sub}` : `${name}. ${sub}`)}">
             ${avatarHtml('l')}
@@ -103,21 +103,21 @@ function renderAccountGroupInner() {
 
 // « Sauvegardé aujourd'hui à 10:02 », « hier à … », « le 21 oct. à … »
 function savedAtText(ts) {
-  const d = new Date(ts), time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const d = new Date(ts), time = d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
   const days = daysAgo(ts);
-  if (days <= 0) return `aujourd'hui à ${time}`;
-  if (days === 1) return `hier à ${time}`;
-  return `le ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} à ${time}`;
+  if (days <= 0) return t('account.savedToday', { time });
+  if (days === 1) return t('account.savedYesterday', { time });
+  return t('account.savedOn', { date: d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' }), time });
 }
 
 function syncStatusText() {
-  if (account.syncing) return 'Sauvegarde…';
-  if (account.error === 'offline') return 'Pas d\'Internet : sauvegarde dès que le réseau revient';
-  if (account.error === 'conflict') return 'Synchro en conflit avec un autre appareil, nouvel essai à la prochaine synchro';
-  if (account.error) return `Sauvegarde impossible pour le moment. Les séances restent sur ${thisPhone()}, l'app réessaiera toute seule`;
+  if (account.syncing) return t('account.syncing');
+  if (account.error === 'offline') return t('account.syncOffline');
+  if (account.error === 'conflict') return t('account.syncConflict');
+  if (account.error) return t('account.syncError', { phone: thisPhone() });
   // Heure fixe plutôt que « il y a N min » : la ligne n'est redessinée qu'à la sauvegarde suivante
-  if (account.lastSync) return `Sauvegardé ${savedAtText(account.lastSync)} · ${plural((data.history || []).length, 'séance', 'séances')}`;
-  return 'Sauvegarde en attente';
+  if (account.lastSync) return t('account.syncSaved', { when: savedAtText(account.lastSync), count: t('common.sessions', { n: String((data.history || []).length) }) });
+  return t('account.syncPending');
 }
 
 // Ligne d'un moyen de connexion : relié (avec « Retirer » dans sa feuille), « Ajouter », ou pour
@@ -127,7 +127,7 @@ function methodState(provider, user = account.user) {
   if (identityOf(user, provider)) return 'linked';
   return provider === 'email' && signInEmailOf(user) ? 'active' : 'add';
 }
-const METHOD_VALUE = { linked: 'Relié', active: 'Relié', add: 'Ajouter' };
+const METHOD_VALUE = { linked: t('account.methodLinked'), active: t('account.methodLinked'), add: t('account.methodAdd') };
 function methodCellHtml({ provider, label }) {
   const state = methodState(provider);
   const logo = { apple: APPLE_LOGO, google: GOOGLE_LOGO, email: MAIL_ICON }[provider];
@@ -146,16 +146,16 @@ function methodCellHtml({ provider, label }) {
 }
 
 function renderAccount() {
-  const back = { title: 'Compte' };
+  const back = { title: t('account.title') };
   if (!accountAvailable()) return `<div class="view view--grouped account-view">${navBar(back)}<div class="scr"></div></div>`;
   if (!account.user) {
     // iPhone restauré (compte de l'appareil sans session) : on dit avec quoi se reconnecter ; session
     // finie hors de l'app (compte supprimé, connexion expirée) : on le dit, avec le moyen d'avant
     const info = accountReconnectInfo();
-    const title = info?.ended ? 'Déconnecté' : info ? 'Reconnecte-toi' : 'Sauvegarde des séances';
+    const title = info?.ended ? t('account.signedOutTitle') : info ? t('account.reconnectTitle') : t('account.backupTitle');
     const lead = info?.ended ? `${sessionEndedText()} ${reconnectLine(info)}.`
-      : info ? `${reconnectLine(info)}. Utilise le même moyen pour reprendre la sauvegarde.`
-      : `Retrouve tes séances sur un ${newPhone()}. Facultatif.`;
+      : info ? t('account.reconnectLead', { line: reconnectLine(info) })
+      : t('account.outLead', { phone: newPhone() });
     return `
     <div class="view view--grouped account-view account-view--out">
       ${navBar(back)}
@@ -164,10 +164,10 @@ function renderAccount() {
           ${avatarHtml('xl')}
           <h2 class="account-hero__name">${title}</h2>
           <p class="account-hero__sub">${esc(lead)}</p>
-          ${info ? '' : '<p class="account-hero__sub">Déjà un compte ? Utilise le même moyen qu\'avant.</p>'}
+          ${info ? '' : `<p class="account-hero__sub">${t('account.alreadyAccount')}</p>`}
         </div>
         <div class="auth-buttons">${signInButtonsHtml()}</div>
-        <p class="account-foot">${PT.accountFoot()} <button class="link-inline" data-action="account-privacy">Confidentialité</button></p>
+        <p class="account-foot">${PT.accountFoot()} <button class="link-inline" data-action="account-privacy">${t('account.privacy')}</button></p>
       </div>
     </div>`;
   }
@@ -187,44 +187,44 @@ function renderAccount() {
 
         <div class="group">
           <button class="cell cell--nav" data-action="account-edit-username">
-            <span class="cell__body"><span class="cell__title">Pseudo</span></span>
-            <span class="cell__value">${p?.username ? esc(p.username) : 'Choisir'}</span>
+            <span class="cell__body"><span class="cell__title">${t('auth.usernameTitle')}</span></span>
+            <span class="cell__value">${p?.username ? esc(p.username) : t('account.choose')}</span>
             ${icon('chevron.right', 16)}
           </button>
           ${profilePhotoOn() && !pph.state?.banned ? '' : `<button class="cell cell--nav" data-action="account-edit-avatar">
-            <span class="cell__body"><span class="cell__title">Avatar</span></span>
+            <span class="cell__body"><span class="cell__title">${t('account.avatar')}</span></span>
             ${validAvatar(p?.avatar) ? `<span class="cell__value account-emoji" aria-label="${esc(avatarName(p.avatar))}">${esc(p.avatar)}</span>`
-              : '<span class="cell__value">Aucun</span>'}
+              : `<span class="cell__value">${t('account.none')}</span>`}
             ${icon('chevron.right', 16)}
           </button>`}${profilePhotoCellHtml()}
         </div>
-        <div class="group-foot">${profilePhotoOn() ? `Tes amis (si le social est activé) et ${myCoachWord('ton')} voient ton pseudo, ton avatar et ta photo. Personne d'autre ne voit la photo.`
-          : 'Tes amis voient ton pseudo et ton avatar si le social est activé. Sinon, ils ne sont visibles que par toi.'}</div>
+        <div class="group-foot">${profilePhotoOn() ? t('account.profileFootPhoto', { coach: myCoachWord('ton') })
+          : t('account.profileFoot')}</div>
 ${referralGroupHtml()}
 
-        <div class="group-title">Moyens de connexion</div>
+        <div class="group-title">${t('account.methodsTitle')}</div>
         <div class="group">${methods.map(methodCellHtml).join('')}</div>
-        <div class="group-foot">Chacun permet de te connecter. Il en faut au moins un.</div>
+        <div class="group-foot">${t('account.methodsFoot')}</div>
 
-        <div class="group-title">Sauvegarde</div>
+        <div class="group-title">${t('account.backupGroup')}</div>
         <div class="group">
           <div class="cell">
             <span class="cell__body">
-              <span class="cell__title">Sauvegarde automatique</span>
+              <span class="cell__title">${t('account.autoBackup')}</span>
               <span class="cell__sub" id="syncStatus">${esc(syncStatusText())}</span>
             </span>
           </div>
-          <button class="cell cell--action" data-action="account-sync" ${account.syncing ? 'disabled' : ''}><span class="cell__title">Sauvegarder maintenant</span></button>
+          <button class="cell cell--action" data-action="account-sync" ${account.syncing ? 'disabled' : ''}><span class="cell__title">${t('account.backupNow')}</span></button>
         </div>
-        <div class="group-foot">Après chaque séance. Poids du corps et données Santé restent sur ${thePhone()}. <button class="link-inline" data-action="account-privacy">Confidentialité</button></div>
+        <div class="group-foot">${t('account.backupFoot', { phone: thePhone() })} <button class="link-inline" data-action="account-privacy">${t('account.privacy')}</button></div>
 ${renderNewsletterGroup()}
 
         <div class="group group--gap">
-          <button class="cell cell--action" data-action="account-sign-out"><span class="cell__title">Se déconnecter</span></button>
+          <button class="cell cell--action" data-action="account-sign-out"><span class="cell__title">${t('account.signOut')}</span></button>
         </div>
-        <div class="group-foot">Les données restent sur ${thisPhone()} après la déconnexion.</div>
+        <div class="group-foot">${t('account.signOutFoot', { phone: thisPhone() })}</div>
         <div class="group">
-          <button class="cell cell--destructive" data-action="account-delete"><span class="cell__title">Supprimer mon compte</span></button>
+          <button class="cell cell--destructive" data-action="account-delete"><span class="cell__title">${t('account.deleteAccount')}</span></button>
         </div>
       </div>
     </div>`;
@@ -239,24 +239,24 @@ function referralGroupHtml() {
   if (v.referrer) return `
         <div class="group">
           <div class="cell referral-cell">
-            <span class="cell__body"><span class="cell__title">${esc(`Parrainé par ${v.referrer}`)}</span></span>
+            <span class="cell__body"><span class="cell__title">${esc(t('auth.referredBy', { name: v.referrer }))}</span></span>
           </div>
           ${referralSuggestJoin(v) ? `<button class="cell cell--action" data-action="coach-join">
-            <span class="cell__body"><span class="cell__title">Rejoindre ${coachWord('ce')}</span><span class="cell__sub">${esc(`Entre son code pour que ${v.referrer} suive tes séances`)}</span></span>
+            <span class="cell__body"><span class="cell__title">${t('account.referralJoin', { coach: coachWord('ce') })}</span><span class="cell__sub">${esc(t('account.referralJoinSub', { name: v.referrer }))}</span></span>
           </button>` : ''}
         </div>
-        <div class="group-foot">Ce parrainage ne donne accès ni à ton compte ni à tes séances.</div>
+        <div class="group-foot">${t('account.referralFoot')}</div>
 `;
   if (!v.canEnter) return '';
-  const until = v.until ? ` Jusqu'au ${fmtDate(v.until, 'day')}.` : '';
+  const until = v.until ? t('account.referralUntil', { date: fmtDate(v.until, 'day') }) : '';
   return `
         <div class="group">
           <button class="cell cell--nav" data-action="account-referral">
-            <span class="cell__body"><span class="cell__title">Code d'${coachWord('un')} ou d'un ami</span></span>
+            <span class="cell__body"><span class="cell__title">${t('auth.referralCodeTitle', { coach: coachWord('un') })}</span></span>
             ${icon('chevron.right', 16)}
           </button>
         </div>
-        <div class="group-foot">${esc(`Facultatif, si quelqu'un t'a fait découvrir l'app.${until}`)}</div>
+        <div class="group-foot">${esc(t('account.referralOptional', { until }))}</div>
 `;
 }
 
@@ -267,19 +267,19 @@ function setLsFlag(key) { try { localStorage.setItem(key, '1'); } catch { /* red
 
 // « Tu étais connecté avec Apple · max.dlf »
 function reconnectLine(info) {
-  const how = info.method ? `Tu étais connecté avec ${METHOD_PHRASE[info.method] || info.method}` : 'Tu étais connecté à un compte';
+  const how = info.method ? t('account.wasSignedInWith', { how: METHOD_PHRASE[info.method] || info.method }) : t('account.wasSignedIn');
   return info.username ? `${how} · ${info.username}` : how;
 }
 
 // La déconnexion est toujours locale (aucun appareil n'en déconnecte un autre) : compte supprimé, ou
 // jeton refusé par le serveur, ou accès Apple retiré
-const sessionEndedText = () => `Tu as été déconnecté : compte supprimé ou connexion expirée. Les séances restent sur ${thisPhone()}.`;
+const sessionEndedText = () => t('account.sessionEnded', { phone: thisPhone() });
 
 // Bouton de la carte : le moyen d'avant nommé (Apple, Google : sa fenêtre directement ; e-mail :
 // l'adresse préremplie, account-reconnect)
 function reconnectButtonLabel(info) {
-  if ((info.method === 'apple' && appleSignInHere()) || info.method === 'google') return `Me reconnecter avec ${PROVIDER_NAMES[info.method]}`;
-  return info.method === 'email' ? 'Me reconnecter par e‑mail' : 'Me reconnecter';
+  if ((info.method === 'apple' && appleSignInHere()) || info.method === 'google') return t('account.reconnectWith', { name: PROVIDER_NAMES[info.method] });
+  return info.method === 'email' ? t('account.reconnectEmail') : t('account.reconnect');
 }
 
 // Carte compacte sous « Démarrer » (titre, action, croix) : jamais devant la séance du jour.
@@ -292,13 +292,13 @@ function accountHomeCard() {
     return `
     <section class="home-card account-card account-card--reconnect" aria-labelledby="accountCardTitle">
       <div class="account-card__text">
-        <h2 class="account-card__title" id="accountCardTitle">Déconnecté</h2>
+        <h2 class="account-card__title" id="accountCardTitle">${t('account.signedOutTitle')}</h2>
         <p class="account-card__sub">${sessionEndedText()}</p>
         ${info.method || info.username ? `<p class="account-card__sub">${esc(reconnectLine(info))}</p>` : ''}
       </div>
       ${info.method ? `<button class="account-card__btn" data-action="account-reconnect">${esc(reconnectButtonLabel(info))}</button>`
-        : '<button class="account-card__btn" data-action="go-account">Se connecter</button>'}
-      <button class="account-card__close" data-action="account-reconnect-close" aria-label="Fermer">${icon('xmark', 16)}</button>
+        : `<button class="account-card__btn" data-action="go-account">${t('account.signIn')}</button>`}
+      <button class="account-card__close" data-action="account-reconnect-close" aria-label="${t('common.close')}">${icon('xmark', 16)}</button>
     </section>`;
   }
   if (info) {
@@ -306,20 +306,20 @@ function accountHomeCard() {
     return `
     <section class="home-card account-card account-card--reconnect" aria-labelledby="accountCardTitle">
       <div class="account-card__text">
-        <h2 class="account-card__title" id="accountCardTitle">Reprends ta sauvegarde</h2>
+        <h2 class="account-card__title" id="accountCardTitle">${t('account.resumeBackup')}</h2>
         <p class="account-card__sub">${esc(reconnectLine(info))}</p>
       </div>
       <button class="account-card__btn" data-action="account-reconnect">${esc(reconnectButtonLabel(info))}</button>
-      <button class="account-card__close" data-action="account-reconnect-close" aria-label="Fermer">${icon('xmark', 16)}</button>
+      <button class="account-card__close" data-action="account-reconnect-close" aria-label="${t('common.close')}">${icon('xmark', 16)}</button>
     </section>`;
   }
   if (!accountCardShown({ accountAvailable: accountAvailable(), ready: account.ready, signedIn: !!account.user,
     welcomeSeen: lsFlag(WELCOME_SEEN_KEY), cardClosed: lsFlag(ACCOUNT_CARD_KEY) })) return '';
   return `
     <section class="home-card account-card" aria-labelledby="accountCardTitle">
-      <div class="account-card__text"><h2 class="account-card__title" id="accountCardTitle">Sauvegarde tes séances</h2></div>
-      <button class="account-card__btn" data-action="go-account">Créer un compte</button>
-      <button class="account-card__close" data-action="account-card-close" aria-label="Fermer">${icon('xmark', 16)}</button>
+      <div class="account-card__text"><h2 class="account-card__title" id="accountCardTitle">${t('account.cardTitle')}</h2></div>
+      <button class="account-card__btn" data-action="go-account">${t('account.createAccount')}</button>
+      <button class="account-card__close" data-action="account-card-close" aria-label="${t('common.close')}">${icon('xmark', 16)}</button>
     </section>`;
 }
 
@@ -408,20 +408,21 @@ function keepOnlyDeviceSettings() {
 
 // Connexion sur un iPhone qui contient les séances d'un autre compte
 async function askMergeOtherAccount(n, pending, previous = null) {
-  const s = pending > 1 ? 's' : '';
   // pending : compté sur l'état de synchro de l'autre compte (toutes les séances si sa session a pris
   // fin hors de l'app). previous : compte d'avant connu seulement par la copie iCloud de l'app, sans
   // état de synchro : rien n'est promis (ni « elles restent », ni « nulle part ailleurs »)
   const from = previous ? [LOGIN_PROVIDERS.find(p => p.provider === previous.method)?.label, previous.username].filter(Boolean).join(' · ') : '';
-  const where = previous ? `${n > 1 ? 'Ces séances viennent' : 'Cette séance vient'} de ton compte précédent${from ? ` (${from})` : ''}. ${n > 1 ? 'Les ajouter' : 'L\'ajouter'} à ce compte ?`
-    : !pending ? `${n > 1 ? 'Elles restent' : 'Elle reste'} sur l'autre compte.`
-    : `${pending === n ? (n > 1 ? 'Elles' : 'Elle') : `${pending} d'entre elles`} ne ${pending > 1 ? 'sont' : 'est'} enregistrée${s} nulle part ailleurs : les retirer les supprimerait.`;
-  const choice = await dialog({ type: 'sheet', title: `Des séances sont déjà sur ${thisPhone()}`,
-    message: previous ? `${ThisPhone()} contient ${plural(n, 'séance', 'séances')}. ${where}` : `${ThisPhone()} contient ${plural(n, 'séance', 'séances')} d'un autre compte. ${where}`,
+  const where = previous ? t('account.mergePrevious', { n, from: from ? ` (${from})` : '' })
+    : !pending ? t('account.mergeStays', { n })
+    : pending === n ? t('account.mergePendingAll', { n })
+    : t('account.mergePendingSome', { n: String(pending) });
+  const count = t('common.sessions', { n: String(n) });
+  const choice = await dialog({ type: 'sheet', title: t('account.mergeTitle', { phone: thisPhone() }),
+    message: t(previous ? 'account.mergeMsgPrevious' : 'account.mergeMsgOther', { phone: ThisPhone(), count, where }),
     actions: [
-      { label: 'Les ajouter à ce compte', value: 'add', style: 'preferred' },
-      { label: `Les retirer de ${thisPhone()}`, value: 'replace', style: 'destructive' },
-      { label: 'Annuler', value: null, style: 'cancel' },
+      { label: t('account.mergeAdd'), value: 'add', style: 'preferred' },
+      { label: t('account.mergeRemove', { phone: thisPhone() }), value: 'replace', style: 'destructive' },
+      { label: t('common.cancel'), value: null, style: 'cancel' },
     ] });
   if (choice === 'replace') keepOnlyDeviceSettings();
   return choice || null;
@@ -432,31 +433,30 @@ async function askMergeOtherAccount(n, pending, previous = null) {
 // second compte. Affiché sur l'écran du pseudo qui suit, avec « Me reconnecter autrement »
 // (auth-flow.js). Sans indice, rien d'inquiétant : une ligne discrète sous « Plus tard » suffit.
 function newAccountNotice(res) {
-  return res?.isNew && res.hadAccount ? 'Nouveau compte créé. Déjà un compte ?' : '';
+  return res?.isNew && res.hadAccount ? t('account.newAccountNotice') : '';
 }
 
 // Connexion réussie (Apple, Google ou code) : ce qui est arrivé (récupéré) et parti (sauvegardé) ;
 // synchro ratée : réseau ou serveur, « récupération » sur un iPhone qui n'avait encore rien
 function signedInToast(res) {
   if (res.reason === 'sync') {
-    const what = res.newDevice ? 'chargement des séances' : 'sauvegarde';
-    return res.error === 'offline' ? `Connecté. Pas d'Internet : ${what} dès que le réseau revient`
-      : `Connecté. ${what[0].toUpperCase() + what.slice(1)} impossible pour le moment, l'app réessaiera toute seule`;
+    if (res.error === 'offline') return t(res.newDevice ? 'account.toastOfflineLoad' : 'account.toastOfflineBackup');
+    return t(res.newDevice ? 'account.toastFailLoad' : 'account.toastFailBackup');
   }
   // Court (une ligne de toast sur un iPhone SE) : « 120 séances récupérées, 3 sauvegardées »
   const parts = [];
-  if (res.received) parts.push(plural(res.received, 'séance récupérée', 'séances récupérées'));
-  if (res.sent) parts.push(res.received ? `${res.sent} enregistrée${res.sent > 1 ? 's' : ''}` : plural(res.sent, 'séance enregistrée', 'séances enregistrées'));
-  return parts.length ? parts.join(', ') : 'Connecté : tout est à jour';
+  if (res.received) parts.push(t('account.toastReceived', { n: String(res.received) }));
+  if (res.sent) parts.push(t(res.received ? 'account.toastSentShort' : 'account.toastSent', { n: String(res.sent) }));
+  return parts.length ? parts.join(', ') : t('account.toastUpToDate');
 }
 const SIGNED_IN_TOAST_MS = 3500;
 
 // Moyen de connexion ajouté ou retiré depuis moins de 24 h : suppression refusée (par le serveur aussi), date dite
 async function identityRecentDialog(retryAt) {
-  const when = retryAt ? ` à partir du ${fmtDate(retryAt, 'day')} à ${fmtTime(retryAt)}` : ' dans 24 heures';
-  await dialog({ title: 'Suppression possible plus tard',
-    message: `Un moyen de connexion vient de changer. Par sécurité, la suppression du compte sera possible${when}.`,
-    actions: [{ label: 'OK', style: 'preferred' }] });
+  const when = retryAt ? t('account.deleteFrom', { date: fmtDate(retryAt, 'day'), time: fmtTime(retryAt) }) : t('account.deleteIn24h');
+  await dialog({ title: t('account.deleteLaterTitle'),
+    message: t('account.deleteLaterMsg', { when }),
+    actions: [{ label: t('common.ok'), style: 'preferred' }] });
 }
 
 const APPLE_MANUAL_REVOKE = PT.appleManualRevoke;
@@ -473,39 +473,39 @@ async function deleteAccountFlow() {
   const res = await accountDelete();
   if (res.reason === 'cancel') return;
   if (res.reason === 'identity_recent') { await identityRecentDialog(res.retryAt); return; }
-  if (res.reason === 'reauth') { showToast('Confirme d\'abord ton identité, puis réessaie', { error: true }); return; }
+  if (res.reason === 'reauth') { showToast(t('account.reauthFirst'), { error: true }); return; }
   if (!res.ok) {
-    const msg = { apple: navigator.onLine === false ? authErrorText('offline') : 'Connexion avec Apple impossible, réessaie', other_account: authErrorText('other_account') }[res.reason] || 'Suppression impossible, vérifie ta connexion';
+    const msg = { apple: navigator.onLine === false ? authErrorText('offline') : t('account.appleFailed'), other_account: authErrorText('other_account') }[res.reason] || t('account.deleteFailed');
     showToast(msg, { error: true });
     return;
   }
-  const wipe = await dialog({ type: 'sheet', title: 'Compte supprimé',
-    message: `Que faire des données de ${thisPhone()} ?`,
+  const wipe = await dialog({ type: 'sheet', title: t('account.deletedTitle'),
+    message: t('account.deletedMsg', { phone: thisPhone() }),
     actions: [
-      { label: `Les garder sur ${thisPhone()}`, value: 'keep', style: 'preferred' },
-      { label: 'Les supprimer aussi', value: 'wipe', style: 'destructive' },
+      { label: t('account.deletedKeep', { phone: thisPhone() }), value: 'keep', style: 'preferred' },
+      { label: t('account.deletedWipe'), value: 'wipe', style: 'destructive' },
     ] });
   if (wipe === 'wipe') wipeLocalData();
   if (currentView() === 'account') goBack(); else render();
   if (res.apple && !res.revoked) {
-    await dialog({ title: 'Dernière étape', message: APPLE_MANUAL_REVOKE, actions: [{ label: 'OK', style: 'preferred' }] });
-  } else showToast('Compte supprimé');
+    await dialog({ title: t('account.lastStep'), message: APPLE_MANUAL_REVOKE, actions: [{ label: t('common.ok'), style: 'preferred' }] });
+  } else showToast(t('account.deletedToast'));
 }
 
 // Nouvelle connexion avec un moyen déjà relié (Apple, Google ou un code par e-mail) : avant la
 // suppression d'un compte sans Apple (exigée par le serveur), et avant l'ajout d'un moyen de connexion
 // (confort : le serveur ne l'exige pas, mais relier un moyen sur une session restée ouverte n'a pas à
 // être aussi simple qu'un tap). true si la session est maintenant récente.
-const REAUTH_LABELS = { apple: 'Avec Apple', google: 'Avec Google', email: 'Code par e‑mail' };
-const REAUTH_PURPOSE = { delete: 'Pour supprimer ton compte, reconnecte-toi.', link: 'Pour ajouter un moyen de connexion, reconnecte-toi d\'abord avec un moyen déjà relié.' };
+const REAUTH_LABELS = { apple: t('account.reauthApple'), google: t('account.reauthGoogle'), email: t('account.reauthEmail') };
+const REAUTH_PURPOSE = { delete: t('account.reauthDelete'), link: t('account.reauthLink') };
 async function reauthenticate(purpose = 'delete') {
   const methods = reauthMethods();
-  if (!methods.length) { showToast('Confirmation impossible : aucun moyen de connexion', { error: true }); return false; }
-  const choice = methods.length === 1 && purpose === 'delete' ? methods[0] : await dialog({ type: 'sheet', title: 'Confirme ton identité',
+  if (!methods.length) { showToast(t('account.reauthNone'), { error: true }); return false; }
+  const choice = methods.length === 1 && purpose === 'delete' ? methods[0] : await dialog({ type: 'sheet', title: t('account.reauthTitle'),
     message: REAUTH_PURPOSE[purpose],
     actions: [
       ...methods.map((m, i) => ({ label: REAUTH_LABELS[m], value: m, style: i ? 'default' : 'preferred' })),
-      { label: 'Annuler', value: null, style: 'cancel' },
+      { label: t('common.cancel'), value: null, style: 'cancel' },
     ] });
   if (choice === 'google' || choice === 'apple') {
     const r = choice === 'google' ? await accountReauthGoogle() : await accountReauthApple();
@@ -524,24 +524,24 @@ async function methodAction(provider) {
   const label = LOGIN_PROVIDERS.find(p => p.provider === provider)?.label || provider;
   if (identityOf(account.user, provider)) {
     if (!canUnlink(account.user, provider)) {
-      await dialog({ title: `${label} est ton seul moyen de connexion`, message: 'Ajoute d\'abord un autre moyen de connexion, puis retire celui-ci.', actions: [{ label: 'OK', style: 'preferred' }] });
+      await dialog({ title: t('account.onlyMethodTitle', { name: label }), message: t('account.onlyMethodMsg'), actions: [{ label: t('common.ok'), style: 'preferred' }] });
       return;
     }
     const apple = provider === 'apple' && appleSignInHere();
-    if (!(await confirmSheet(`Retirer ${label} ?`, `Tu ne pourras plus te connecter avec ${PROVIDER_NAMES[provider]}. Le compte et les données ne changent pas.${apple ? ' Apple te demandera de confirmer ton identité.' : ''}`, `Retirer ${label}`))) return;
+    if (!(await confirmSheet(t('account.unlinkTitle', { name: label }), t('account.unlinkMsg', { name: PROVIDER_NAMES[provider], extra: apple ? ` ${t('account.appleWillConfirm')}` : '' }), t('account.unlinkBtn', { name: label })))) return;
     const r = await accountUnlink(provider);
     if (r.reason === 'cancel') return;
     // Retrait d'Apple non révoqué : l'alerte (qui remplace tout toast) le dit elle-même
-    if (r.ok && provider === 'apple' && !r.revoked) { await dialog({ title: 'Apple retiré : dernière étape', message: APPLE_MANUAL_REVOKE, actions: [{ label: 'OK', style: 'preferred' }] }); return; }
-    showToast(r.ok ? `${label} retiré` : authErrorText(r.kind), { error: !r.ok });
+    if (r.ok && provider === 'apple' && !r.revoked) { await dialog({ title: t('account.appleRemovedTitle'), message: APPLE_MANUAL_REVOKE, actions: [{ label: t('common.ok'), style: 'preferred' }] }); return; }
+    showToast(r.ok ? t('account.unlinked', { name: label }) : authErrorText(r.kind), { error: !r.ok });
     return;
   }
   // E-mail d'un compte qui a déjà une adresse (Google) : rien à ajouter, les codes y arrivent déjà
   if (provider === 'email' && !canAddEmail(account.user)) {
     const addr = signInEmailOf(account.user);
-    await dialog({ title: 'Connexion par code',
-      message: addr ? `Tu peux déjà te connecter avec un code envoyé à ${addr}, l'adresse de ton compte.` : authErrorText('email_unconfirmed'),
-      actions: [{ label: 'OK', style: 'preferred' }] });
+    await dialog({ title: t('account.codeSignInTitle'),
+      message: addr ? t('account.codeSignInMsg', { email: addr }) : authErrorText('email_unconfirmed'),
+      actions: [{ label: t('common.ok'), style: 'preferred' }] });
     return;
   }
   // Session ancienne : nouvelle connexion avec un moyen déjà relié avant d'en ajouter un
@@ -551,25 +551,25 @@ async function methodAction(provider) {
   if (r.reason === 'cancel') return;
   // Déjà relié à un autre compte : la marche à suivre, pas une impasse
   if (r.kind === 'identity_exists') { await identityExistsDialog(provider); return; }
-  showToast(r.ok ? `${label} ajouté aux moyens de connexion` : authErrorText(r.kind || 'provider'), { error: !r.ok });
+  showToast(r.ok ? t('account.linked', { name: label }) : authErrorText(r.kind || 'provider'), { error: !r.ok });
 }
 
 async function identityExistsDialog(provider) {
-  await dialog({ title: identityExistsTitle(provider), message: identityExistsText(provider), actions: [{ label: 'OK', style: 'preferred' }] });
+  await dialog({ title: identityExistsTitle(provider), message: identityExistsText(provider), actions: [{ label: t('common.ok'), style: 'preferred' }] });
 }
 
 // Moyen à utiliser pour se reconnecter à ce compte (« Se déconnecter »)
 function reconnectHint() {
   const c = readLoginCache();
   const m = (c?.userId === account.user?.id && c.method) || primaryProvider(account.user);
-  if (m === 'email' && signInEmailOf(account.user)) return `Pour te reconnecter, demande un code à ${signInEmailOf(account.user)}.`;
-  return m ? `Pour te reconnecter, utilise ${METHOD_PHRASE[m]}.` : 'Tu pourras te reconnecter à tout moment.';
+  if (m === 'email' && signInEmailOf(account.user)) return t('account.hintEmail', { email: signInEmailOf(account.user) });
+  return m ? t('account.hintMethod', { how: METHOD_PHRASE[m] }) : t('account.hintAny');
 }
 // « Se déconnecter ? » : ce qui n'est pas encore sauvegardé et avec quoi revenir
 function signOutMessage() {
   const n = account.user ? accountPendingCount(account.user.id) : 0;
-  const pending = n ? `${plural(n, 'séance pas encore enregistrée', 'séances pas encore enregistrées')} sur le compte : ${n > 1 ? 'elles restent' : 'elle reste'} sur ${thisPhone()} et ${n > 1 ? 'le seront' : 'le sera'} quand tu te reconnecteras.`
-    : `Les données restent sur ${thisPhone()} et sur le compte.`;
+  const pending = n ? t('account.signOutPending', { n: String(n), phone: thisPhone() })
+    : t('account.signOutKept', { phone: thisPhone() });
   return `${pending} ${reconnectHint()}`;
 }
 
@@ -590,12 +590,12 @@ registerActions({
   'account-sync': async () => {
     if (account.syncing) return;
     const ok = await syncNow();
-    showToast(ok ? 'Sauvegardé' : syncStatusText(), { error: !ok });
+    showToast(ok ? t('account.savedToast') : syncStatusText(), { error: !ok });
   },
   'account-sign-out': async () => {
-    if (!(await confirmSheet('Se déconnecter ?', signOutMessage(), 'Se déconnecter'))) return;
+    if (!(await confirmSheet(t('account.signOutTitle'), signOutMessage(), t('account.signOut')))) return;
     await accountSignOut();
-    showToast('Déconnecté');
+    showToast(t('account.signedOut'));
   },
   'account-method': async (e, el) => { await methodAction(el.dataset.provider); },
   'account-edit-username': async () => {
@@ -606,22 +606,22 @@ registerActions({
   },
   'account-delete': async () => {
     const apple = hasApple(account.user) && appleSignInHere();
-    const message = `Le compte, le pseudo et tout ce qui est enregistré dessus seront supprimés définitivement. Les séances de ${thisPhone()} ne sont pas touchées : tu choisiras ensuite de les garder ou non. Tes autres appareils seront déconnectés et garderont leurs séances. ${apple ? 'Apple te demandera de confirmer ton identité.' : 'Tu confirmeras ton identité en te reconnectant.'}`;
+    const message = t('account.deleteMsg', { phone: thisPhone(), confirm: t(apple ? 'account.appleWillConfirm' : 'account.confirmBySignIn') });
     // Abonnement en cours : supprimer le compte ne l'arrête pas, c'est Apple qui facture. On le dit et
     // on mène à la gestion chez Apple (exigence d'Apple pour la suppression de compte :
     // https://developer.apple.com/support/offering-account-deletion-in-your-app/)
     if (typeof accessStatus === 'function' && accessStatus() === 'active') {
       // Android avant Google Play (Native.store.available faux) : pas de bouton vers une boutique qui ne vend rien ici
-      const choice = await dialog({ type: 'sheet', title: 'Supprimer ton compte ?',
+      const choice = await dialog({ type: 'sheet', title: t('account.deleteTitle'),
         message: `${PT.payDeleteActive} ${message}`,
         actions: [
           ...(!Native.store.soon ? [{ label: PT.payManage, value: 'manage', style: 'preferred' }] : []),
-          { label: 'Supprimer mon compte', value: 'delete', style: 'destructive' },
-          { label: 'Annuler', style: 'cancel' },
+          { label: t('account.deleteAccount'), value: 'delete', style: 'destructive' },
+          { label: t('common.cancel'), style: 'cancel' },
         ] });
       if (choice === 'manage') { window.open(payManageUrl(), '_blank'); return; }
       if (choice !== 'delete') return;
-    } else if (!(await confirmSheet('Supprimer ton compte ?', message, 'Supprimer mon compte'))) return;
+    } else if (!(await confirmSheet(t('account.deleteTitle'), message, t('account.deleteAccount')))) return;
     await deleteAccountFlow();
   },
 });

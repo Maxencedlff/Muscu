@@ -9,7 +9,9 @@
 // 3. File prise par public.push_claim (clé serveur), 100 lignes par tour, 5 tours au plus par appel ;
 //    une ligne par appareil. Lignes plus voulues (type éteint, blocage) ou sans appareil : soldées sans
 //    envoi. Forme du coach (« Commentaire de la coach ») : public.push_actor_forms, seulement pour les commentaires ;
-//    absente (migration 20261122010000 pas appliquée) ou en erreur : texte d'avant, rien n'est retenu. Envoi à APNs 10 par 10 (HTTP/2, fetch de Deno), suite donnée par apnsOutcome.
+//    absente (migration 20261122010000 pas appliquée) ou en erreur : texte d'avant, rien n'est retenu. Langue du
+//    destinataire (anglais : textes de PUSH_KINDS_EN) : public.langs_for_push, pour toutes les lignes voulues ; absente
+//    (migration 20261203060000 pas appliquée) ou en erreur : français, rien n'est retenu. Envoi à APNs 10 par 10 (HTTP/2, fetch de Deno), suite donnée par apnsOutcome.
 // 4. public.push_done solde les notifications traitées et retire les jetons morts. Les « nouvel essai »
 //    restent en file (reprises 5 minutes plus tard, 5 essais au plus).
 // 5. Réponse : { sent, dead, retry, dropped, skipped } ; aucun jeton ni contenu dans les journaux.
@@ -22,11 +24,11 @@
 //    porte la clé voip que si un push VoIP a été traité.
 import { adminClient, env, json } from '../_shared/http.ts';
 import { apnsOutcome, apnsRequest, apnsVoipRequest, FORM_KINDS, providerToken, providerTokenCache, pushMessage, sameSecret, settledIds, voipDoneArgs,
-  voipMessage, voipOutcome, withActorForms } from './push-policy.js';
+  voipMessage, voipOutcome, withActorForms, withLangs } from './push-policy.js';
 
 // reaction et label (réaction) ; label et minutes (séance d'un élève) : relus par push_claim, facultatifs
 type ClaimRow = { id: number; kind: string; ref: string; token: string | null; env: string | null; actor_name: string | null; wanted: boolean;
-  reaction?: string | null; label?: string | null; minutes?: number | null; actor_form?: string | null };
+  reaction?: string | null; label?: string | null; minutes?: number | null; actor_form?: string | null; lang?: string };
 type Result = { id: number; outcome: 'sent' | 'dead_token' | 'retry' | 'drop' | 'skip'; token?: string };
 
 // Ligne de push_voip_claim (une par iPhone)
@@ -168,6 +170,13 @@ export async function handler(req: Request): Promise<Response> {
       // PGRST202 : migration 20261122010000 pas appliquée, cas prévu, rien au journal
       if (formErr && formErr.code !== 'PGRST202') console.error('push-send: push_actor_forms', formErr.code);
       else rows = withActorForms(rows, forms) as ClaimRow[];
+    }
+    const langIds = [...new Set(rows.filter((r) => r.wanted).map((r) => r.id))];
+    if (langIds.length) {
+      const { data: langs, error: langErr } = await admin.rpc('langs_for_push', { ids: langIds });
+      // PGRST202 : migration 20261203060000 pas appliquée, cas prévu, rien au journal
+      if (langErr && langErr.code !== 'PGRST202') console.error('push-send: langs_for_push', langErr.code);
+      else if (!langErr) rows = withLangs(rows, langs) as ClaimRow[];
     }
     const results: Result[] = [];
     for (let i = 0; i < rows.length; i += PARALLEL) {

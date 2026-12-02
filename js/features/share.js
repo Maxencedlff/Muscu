@@ -103,13 +103,13 @@ function blobDataUrl(blob) {
 }
 
 // Formats proposés pour une séance : story (9:16) et carré (fil, messages)
-const SHARE_FORMATS = { story: { label: 'Story', hint: 'Pour une story Instagram' }, square: { label: 'Carré', hint: 'Pour le fil et les messages' } };
+const SHARE_FORMATS = { story: { label: t('share.story'), hint: t('share.storyHint') }, square: { label: t('share.square'), hint: t('share.squareHint') } };
 
 // alt : description de l'image pour VoiceOver (shareStoryAlt, recapPageAlt) ; formats : choix story / carré ;
 // tools : réglages propres à l'image (affiche du coach) : { rows } posés sous le choix du format
 function sharePreviewBody(alt, formats = false, tools = null) {
   const seg = formats ? `
-      <div class="segmented seg-full share-preview__formats" role="group" aria-label="Format de l'image">
+      <div class="segmented seg-full share-preview__formats" role="group" aria-label="${t('share.formatLabel')}">
         ${Object.entries(SHARE_FORMATS).map(([k, f]) => `<button type="button" class="segmented__btn${k === 'story' ? ' segmented__btn--active' : ''}" aria-pressed="${k === 'story'}" data-action="share-format" data-f="${k}">${f.label}</button>`).join('')}
       </div>` : '';
   const frame = `
@@ -118,7 +118,7 @@ function sharePreviewBody(alt, formats = false, tools = null) {
       </div>`;
   const send = `
       <button class="btn btn--primary btn--full share-preview__send" data-action="share-story-send" disabled>
-        ${icon('square.and.arrow.up', 22)}<span>Partager</span>
+        ${icon('square.and.arrow.up', 22)}<span>${t('share.send')}</span>
       </button>
       <p class="share-preview__hint">${SHARE_FORMATS.story.hint}</p>`;
   // Avec des réglages (affiche du coach) : l'aperçu de l'image entière FIXÉ en haut de la feuille (hauteur bornée, un
@@ -135,7 +135,7 @@ function sharePreviewBody(alt, formats = false, tools = null) {
     <div class="share-preview share-preview--tools">
       <div class="share-preview__top">
         <button type="button" class="share-preview__zoom" data-action="share-preview-zoom" aria-label="${esc(sharePreviewZoomLabel(alt))}">${frame}</button>
-        <button type="button" class="share-preview__seebig" data-action="share-preview-zoom">${icon('arrow.up.left.and.arrow.down.right', 16)}<span>Voir en grand</span></button>
+        <button type="button" class="share-preview__seebig" data-action="share-preview-zoom">${icon('arrow.up.left.and.arrow.down.right', 16)}<span>${t('share.seeBig')}</span></button>
       </div>
       ${tools.rows || ''}${seg}
       ${help ? `<p class="share-preview__hint share-preview__help share-preview__help--flow">${help}</p>` : ''}
@@ -150,7 +150,7 @@ function sharePreviewBody(alt, formats = false, tools = null) {
 }
 
 // Nom lu par VoiceOver sur l'aperçu touchable (8e panel) : la description complète de l'image, puis ce que fait le toucher
-function sharePreviewZoomLabel(alt) { return `${String(alt || 'Image').replace(/\.$/, '')}. Touche deux fois pour voir en grand.`; }
+function sharePreviewZoomLabel(alt) { return t('share.zoomLabel', { alt: String(alt || t('share.image')).replace(/\.$/, '') }); }
 
 // Feuille d'aperçu commune aux images partagées (séance, écran d'un récap : js/features/recap.js).
 // state : { stats: { title }, name (fichier), alt, … } devient shareState le temps de l'aperçu ;
@@ -161,7 +161,7 @@ async function openStoryPreview(state, draw) {
   if (shareState) return false;
   Object.assign(state, { blob: null, file: null, busy: false, format: 'story', baseName: state.name, draw, drawn: 0 });
   shareState = state;
-  sheet({ title: 'Aperçu', cancel: 'Fermer', confirm: '', body: sharePreviewBody(state.alt, !!state.formats, state.tools || null) })
+  sheet({ title: t('share.preview'), cancel: t('common.close'), confirm: '', body: sharePreviewBody(state.alt, !!state.formats, state.tools || null) })
     .then(() => { if (shareState === state) shareState = null; state.onClose?.(); });
   const root = [...document.querySelectorAll('.sheet-root')].pop();
   state.root   = root;
@@ -188,7 +188,7 @@ async function sharePreviewDraw(state) {
       state.file = new File([state.blob], state.name, { type: 'image/png' });
     }
   } catch {
-    if (n === state.drawn) showToast('Image impossible à créer');
+    if (n === state.drawn) showToast(t('share.imageFailed'));
     return;
   }
   // canSend (affiche du coach) : partage refusé tant qu'il manque une donnée (le nom), la note dit laquelle
@@ -207,7 +207,7 @@ async function openSharePreview(id) {
     (canvas, format) => renderShareStory(entry, { stats, canvas, format }));
 }
 
-const SHARE_MESSAGES = { downloaded: 'Image enregistrée', failed: 'Partage impossible' };
+const SHARE_MESSAGES = { downloaded: t('share.downloaded'), failed: t('share.failed') };
 
 registerActions({
   'share-story': (e, el) => { openSharePreview(el.dataset.id); },
@@ -283,9 +283,9 @@ function sharePreviewZoom() {
   try { url = st.canvas.toDataURL('image/png'); } catch { return; }
   const el = document.createElement('div');
   el.className = 'share-zoom';
-  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Image en plein écran');
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', t('share.zoomDialog'));
   el.innerHTML = `<img class="share-zoom__img" src="${url}" alt="${esc(st.canvas.getAttribute('aria-label') || '')}">
-    <button type="button" class="btn btn--secondary share-zoom__close">Fermer</button>`;
+    <button type="button" class="btn btn--secondary share-zoom__close">${t('common.close')}</button>`;
   const close = () => { el.remove(); st.root?.querySelector('.share-preview__zoom')?.focus({ preventScroll: true }); };
   el.addEventListener('click', close);
   document.body.appendChild(el);
@@ -295,7 +295,7 @@ function sharePreviewZoom() {
 // Bouton commun du bilan et du détail d'une séance
 function shareStoryButton(id, cls = '') {
   return `<button class="btn btn--secondary btn--full share-btn ${cls}" data-action="share-story" data-id="${esc(id)}">
-    ${icon('square.and.arrow.up', 22)}<span>Partager la séance</span></button>`;
+    ${icon('square.and.arrow.up', 22)}<span>${t('share.shareSession')}</span></button>`;
 }
 
 // ── Partage d'un texte (programme, invitation d'un élève) ───────
@@ -305,7 +305,7 @@ function shareStoryButton(id, cls = '') {
 // rien faire (retours de Sophie du 26/11 : « Envoyer ce programme » et « Inviter un élève » ne montraient rien sur le web).
 // → 'shared' | 'copied' | 'cancelled' | 'failed'
 // failed : le seul message affiché quand ni le partage ni la copie ne marchent (un seul toast, jamais deux à la suite)
-async function shareTextFlow(text, { title = '', copied = 'Copié, à coller dans un message', failed = 'Partage impossible' } = {}) {
+async function shareTextFlow(text, { title = '', copied = t('share.copied'), failed = t('share.failed') } = {}) {
   if (Native.isNative) {
     const r = await Native.shareText(text, title);
     if (r === 'failed') { showToast(failed, { error: true }); return 'failed'; }

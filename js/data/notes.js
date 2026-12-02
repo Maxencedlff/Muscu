@@ -78,7 +78,7 @@ function setNotesOf(ex) {
   return sets.map((s, si) => ({ s, si })).filter(({ s }) => cleanNote(s?.note)).map(({ s, si }) => ({
     si, text: cleanNote(s.note),
     // Bloc de pré-fatigue (js/data/blocks.js) : ses séries gardent leur numéro
-    label: warmLook(ex, s) ? `Échauffement ${sets.slice(0, si + 1).filter(x => x?.warmup === true).length}` : `Série ${blockSetNo(ex, si)}`,
+    label: warmLook(ex, s) ? t('note.warmupN', { n: sets.slice(0, si + 1).filter(x => x?.warmup === true).length }) : t('note.setN', { n: blockSetNo(ex, si) }),
   }));
 }
 

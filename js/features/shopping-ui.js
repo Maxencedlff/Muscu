@@ -27,15 +27,15 @@ function shopCtx() {
 function shopEntryHtml(plan) {
   if (!plan || !dietPlanHasItems(plan)) return '';
   return `<div class="group group--gap"><button class="cell cell--nav shop-entry" data-action="go-diet-shop">
-      ${dietActIconHtml('cart')}<span class="cell__body"><span class="cell__title">Liste de courses</span><span class="cell__sub">Les quantités de ton plan, rayon par rayon</span></span>${icon('chevron.right', 16)}</button></div>`;
+      ${dietActIconHtml('cart')}<span class="cell__body"><span class="cell__title">${t('shop.title')}</span><span class="cell__sub">${t('shop.entrySub')}</span></span>${icon('chevron.right', 16)}</button></div>`;
 }
 
-const SHOP_PERIOD_LABEL = { week: 'Cette semaine', next7: '7 jours', pick: 'Au choix' };
+const SHOP_PERIOD_LABEL = { week: t('shop.periodWeek'), next7: t('shop.periodNext7'), pick: t('shop.periodPick') };
 
 function shopRowHtml(r) {
   const name = foodName(r.name);
-  const sub = [r.qty?.sub, r.cooked ? 'pesé cuit' : '', r.extra ? 'ajouté à la main' : ''].filter(Boolean).join(' · ');
-  const spoken = `${name}${r.qty ? `, ${r.qty.spoken}` : ''}${r.cooked ? ', pesé cuit' : ''}${r.done ? ', dans le panier' : ''}`;
+  const sub = [r.qty?.sub, r.cooked ? t('shop.cooked') : '', r.extra ? t('shop.extra') : ''].filter(Boolean).join(' · ');
+  const spoken = `${name}${r.qty ? `, ${r.qty.spoken}` : ''}${r.cooked ? t('shop.shareCooked') : ''}${r.done ? t('shop.inCartSp') : ''}`;
   return `<button class="cell shop-row${r.done ? ' shop-row--done' : ''}" data-action="shop-toggle" data-swipe-del="shop-del" data-key="${esc(r.key)}" aria-pressed="${r.done}" aria-label="${esc(spoken)}">
         <span class="shop-check${r.done ? ' shop-check--on' : ''}" aria-hidden="true">${icon('checkmark', 16)}</span>
         <span class="cell__body" aria-hidden="true"><span class="cell__title shop-row__name">${esc(name)}</span>${sub ? `<span class="cell__sub num">${esc(sub)}</span>` : ''}</span>
@@ -46,7 +46,7 @@ function shopRowHtml(r) {
 function shopAisleHtml(g) {
   const done = g.rows.filter(r => r.done).length;
   return `<h2 class="group-title shop-aisle"><span class="shop-aisle__ico" aria-hidden="true">${icon(g.aisle.icon, 18)}</span><span class="shop-aisle__name">${esc(g.aisle.label)}</span>
-        <span class="shop-aisle__n num">${done ? `${done} sur ${g.rows.length}` : g.rows.length}</span></h2>
+        <span class="shop-aisle__n num">${done ? t('shop.doneOf', { done, n: g.rows.length }) : g.rows.length}</span></h2>
       <div class="group shop-group">${g.rows.map(shopRowHtml).join('')}</div>`;
 }
 
@@ -55,55 +55,55 @@ function shopDaysHtml(c) {
   const mode = c.plan.days?.mode, n = c.s.days.length;
   if (mode === 'session') {
     return `<div class="group shop-train"><div class="cell cell--ctl cell--wrap">
-          <span class="cell__body"><span class="cell__title num" id="shopTrainVal">${plural(c.train, 'séance prévue', 'séances prévues')} sur ${plural(n, 'jour', 'jours')}</span><span class="cell__sub">Les autres jours prennent les repas des jours de repos.</span></span>
-          <div class="stepper" role="group" aria-label="Séances prévues">
-            <button data-action="shop-train" data-d="-1" aria-label="Une séance de moins"${c.train <= 0 ? ' disabled' : ''}>${icon('minus', 18)}</button>
-            <button data-action="shop-train" data-d="1" aria-label="Une séance de plus"${c.train >= n ? ' disabled' : ''}>${icon('plus', 18)}</button>
+          <span class="cell__body"><span class="cell__title num" id="shopTrainVal">${t('shop.trainOf', { train: t('shop.trainN', { n: c.train }), days: t('common.days', { n }) })}</span><span class="cell__sub">${t('shop.trainSub')}</span></span>
+          <div class="stepper" role="group" aria-label="${t('shop.trainAria')}">
+            <button data-action="shop-train" data-d="-1" aria-label="${t('shop.trainLess')}"${c.train <= 0 ? ' disabled' : ''}>${icon('minus', 18)}</button>
+            <button data-action="shop-train" data-d="1" aria-label="${t('shop.trainMore')}"${c.train >= n ? ' disabled' : ''}>${icon('plus', 18)}</button>
           </div></div></div>`;
   }
   if (mode === 'week') {
     const k = shopKindCount(c.plan, c.s.days);
-    return `<p class="shop-note">${k.t && k.r ? `${plural(k.t, 'jour', 'jours')} d'entraînement et ${k.r} de repos, comme le prévoit ton plan.` : k.t ? 'Que des jours d\'entraînement, comme le prévoit ton plan.' : 'Que des jours de repos, comme le prévoit ton plan.'}</p>`;
+    return `<p class="shop-note">${k.t && k.r ? t('shop.weekMix', { n: k.t, r: k.r }) : t(k.t ? 'shop.weekTrainOnly' : 'shop.weekRestOnly')}</p>`;
   }
   return '';
 }
 
 function renderShop() {
   const c = shopCtx();
-  const share = c?.view.total ? `<button class="navbar__icon" data-action="shop-share" aria-label="Partager la liste">${icon('square.and.arrow.up', 22)}</button>` : '';
-  const head = navBar({ title: 'Liste de courses', large: true, right: share });
-  if (!c) return `<div class="view view--grouped shop-view">${head}<div class="scr"><div class="empty-note">Suis un plan de nutrition pour en tirer ta liste de courses.</div></div></div>`;
+  const share = c?.view.total ? `<button class="navbar__icon" data-action="shop-share" aria-label="${t('shop.shareAria')}">${icon('square.and.arrow.up', 22)}</button>` : '';
+  const head = navBar({ title: t('shop.title'), large: true, right: share });
+  if (!c) return `<div class="view view--grouped shop-view">${head}<div class="scr"><div class="empty-note">${t('shop.noPlan')}</div></div></div>`;
   const { s, view } = c, n = s.days.length;
   const seg = Object.entries(SHOP_PERIOD_LABEL).map(([p, l]) => `<button class="segmented__btn${s.period === p ? ' segmented__btn--active' : ''}" aria-pressed="${s.period === p}" data-action="shop-period" data-p="${p}">${l}</button>`).join('');
   const ratio = view.total ? view.done / view.total : 0;
   const progress = view.total ? `
-        <div class="shop-progress" role="group" aria-label="${esc(`${view.done} articles sur ${view.total} dans le panier`)}">
+        <div class="shop-progress" role="group" aria-label="${esc(t('shop.progressAria', { done: view.done, total: view.total }))}">
           <span class="shop-progress__ico" aria-hidden="true">${icon('cart', 22)}</span>
           <span class="shop-progress__body" aria-hidden="true">
-            <span class="shop-progress__txt"><b class="num">${view.done}</b> sur <span class="num">${view.total}</span> dans le panier</span>
+            <span class="shop-progress__txt">${t('shop.progress', { done: `<b class="num">${view.done}</b>`, total: `<span class="num">${view.total}</span>` })}</span>
             <span class="shop-bar"><span class="shop-bar__fill${view.done === view.total ? ' shop-bar__fill--full' : ''}" style="width:${(ratio * 100).toFixed(1)}%"></span></span>
           </span>
         </div>` : '';
   const empty = !view.planItems && !s.extra.length
-    ? '<div class="empty-note">Ton plan n\'a pas encore d\'aliment. Ajoute-les dans Mon plan, ou ajoute un article ici.</div>' : '';
+    ? `<div class="empty-note">${t('shop.emptyPlan')}</div>` : '';
   return `
     <div class="view view--grouped shop-view">
       ${head}
       <div class="scr">
-        <p class="shop-plan">Plan : <b>${esc(c.plan.name)}</b></p>
-        <div class="segmented seg-full shop-period" role="group" aria-label="Période">${seg}</div>
-        <p class="shop-range num">${esc(shopRangeText(s).replace(/^du /, 'Du '))} · ${plural(n, 'jour', 'jours')}</p>
+        <p class="shop-plan">${t('shop.sharePlan', { plan: `<b>${esc(c.plan.name)}</b>` })}</p>
+        <div class="segmented seg-full shop-period" role="group" aria-label="${t('shop.periodAria')}">${seg}</div>
+        <p class="shop-range num">${esc(shopRangeText(s).replace(/^du /, 'Du '))} · ${t('common.days', { n })}</p>
         ${shopDaysHtml(c)}
         ${progress}
         ${empty}
         ${view.aisles.map(shopAisleHtml).join('')}
         <div class="group group--gap">
-          <button class="cell cell--action" data-action="shop-add">${icon('plus', 20)}<span>Ajouter un article</span></button>
-          ${view.total ? `<button class="cell cell--action" data-action="shop-remove-pick">${icon('trash', 20)}<span>Retirer des articles…</span></button>` : ''}
-          ${view.gone ? `<button class="cell cell--action" data-action="shop-restore">${icon('arrow.clockwise', 20)}<span>Remettre ${view.gone > 1 ? `les ${view.gone} articles retirés` : 'l\'article retiré'}</span></button>` : ''}
-          ${view.done ? `<button class="cell cell--action" data-action="shop-uncheck">${icon('xmark', 20)}<span>Tout décocher</span></button>` : ''}
+          <button class="cell cell--action" data-action="shop-add">${icon('plus', 20)}<span>${t('shop.addItem')}</span></button>
+          ${view.total ? `<button class="cell cell--action" data-action="shop-remove-pick">${icon('trash', 20)}<span>${t('shop.removeItems')}</span></button>` : ''}
+          ${view.gone ? `<button class="cell cell--action" data-action="shop-restore">${icon('arrow.clockwise', 20)}<span>${t('shop.restore', { n: view.gone })}</span></button>` : ''}
+          ${view.done ? `<button class="cell cell--action" data-action="shop-uncheck">${icon('xmark', 20)}<span>${t('shop.uncheckAll')}</span></button>` : ''}
         </div>
-        <div class="group-foot">Quantités des repas prévus additionnées sur ces jours, sans les repas masqués, arrondies au-dessus pour l'achat. Les aliments pesés cuits sont comptés cuits. La liste reste sur ${thisPhone()}.</div>
+        <div class="group-foot">${t('shop.foot', { phone: thisPhone() })}</div>
       </div>
     </div>`;
 }
@@ -120,13 +120,13 @@ async function shopPickDays(s, today) {
   const row = day => {
     const on = sel.has(day), title = dietDayTitle(day);
     return `<button type="button" class="sheet-list__row diet-dpick__row${on ? ' diet-dpick__row--on' : ''}" role="checkbox" aria-checked="${on}" data-spick="${day}">
-          <span class="diet-dpick__txt"><span class="diet-dpick__title">${esc(title)}</span>${title === 'Aujourd\'hui' ? `<span class="diet-dpick__sub">${esc(shopDayShort(day))}</span>` : ''}</span>
+          <span class="diet-dpick__txt"><span class="diet-dpick__title">${esc(title)}</span>${day === today ? `<span class="diet-dpick__sub">${esc(shopDayShort(day))}</span>` : ''}</span>
           <span class="diet-dpick__mark" aria-hidden="true">${on ? icon('checkmark', 18) : ''}</span></button>`;
   };
   const rows = () => `<div class="sheet-list">${all.slice(0, 7).map(row).join('')}</div><div class="sheet-list">${all.slice(7).map(row).join('')}</div>
       <p class="diet-form__err" id="shopDaysErr" role="alert"></p>`;
-  const p = sheet({ title: 'Jours des courses', confirm: 'OK', body: `<div class="diet-dpick shop-dpick">${rows()}</div>`, onConfirm: panel => {
-    if (!sel.size) { $('#shopDaysErr', panel).textContent = 'Coche au moins un jour.'; return false; }
+  const p = sheet({ title: t('shop.daysTitle'), confirm: t('common.ok'), body: `<div class="diet-dpick shop-dpick">${rows()}</div>`, onConfirm: panel => {
+    if (!sel.size) { $('#shopDaysErr', panel).textContent = t('diet.pickOneDay'); return false; }
     return { days: [...sel].sort() };
   } });
   const root = [...document.querySelectorAll('.sheet-root')].pop();
@@ -149,8 +149,8 @@ async function shopPickRows(rows) {
           <span class="diet-dpick__txt"><span class="diet-dpick__title">${esc(foodName(r.name))}</span>${r.qty ? `<span class="diet-dpick__sub num">${esc(r.qty.main)}</span>` : ''}</span>
           <span class="diet-dpick__mark" aria-hidden="true">${sel.has(r.key) ? icon('checkmark', 18) : ''}</span></button>`;
   const body = () => `<div class="sheet-list">${rows.map(row).join('')}</div><p class="diet-form__err" id="shopRowsErr" role="alert"></p>`;
-  const p = sheet({ title: 'Retirer des articles', confirm: 'Retirer', body: `<div class="diet-dpick shop-rpick">${body()}</div>`, onConfirm: panel => {
-    if (!sel.size) { $('#shopRowsErr', panel).textContent = 'Coche au moins un article.'; return false; }
+  const p = sheet({ title: t('shop.removeTitle'), confirm: t('shop.remove'), body: `<div class="diet-dpick shop-rpick">${body()}</div>`, onConfirm: panel => {
+    if (!sel.size) { $('#shopRowsErr', panel).textContent = t('shop.pickOneItem'); return false; }
     return { keys: [...sel] };
   } });
   const root = [...document.querySelectorAll('.sheet-root')].pop();
@@ -175,7 +175,7 @@ registerActions({
     if (!c) return;
     const on = shopToggle(data, c.s, el.dataset.key);
     save(); haptic(on ? 'success' : 'light'); render();
-    announce(on ? 'Dans le panier' : 'Retiré du panier');
+    announce(t(on ? 'shop.inCart' : 'shop.outCart'));
   },
   'shop-del': (e, el) => {
     const c = shopCtx(), key = el.dataset.key;
@@ -184,11 +184,11 @@ registerActions({
     if (!row) return;
     const undo = shopRemove(data, c.s, key);
     save(); haptic('light'); render();
-    showToast(`Retiré : ${foodName(row.name)}`, { action: 'Annuler', duration: 5000, onAction: () => {
+    showToast(t('diet.toastRemoved', { what: foodName(row.name) }), { action: t('diet.undo'), duration: 5000, onAction: () => {
       const now = shopCtx();
       if (!now) return;
       shopUndoRemove(data, now.s, undo);
-      save(); render(); announce(`Remis : ${foodName(row.name)}`);
+      save(); render(); announce(t('diet.toastRestored', { what: foodName(row.name) }));
     } });
   },
   // Retirer plusieurs articles d'un coup (et la voie de VoiceOver, qui ne balaie pas) ; Annuler les remet tous
@@ -202,9 +202,9 @@ registerActions({
     const undos = [];
     for (const k of keys) { undos.push(shopRemove(data, s, k)); s = shopState(data, c.planId, c.today); }
     save(); haptic('light'); render();
-    showToast(keys.length > 1 ? `${keys.length} articles retirés` : `Retiré : ${foodName(rows.find(r => r.key === keys[0]).name)}`, { action: 'Annuler', duration: 5000, onAction: () => {
+    showToast(keys.length > 1 ? t('shop.removedN', { n: keys.length }) : t('diet.toastRemoved', { what: foodName(rows.find(r => r.key === keys[0]).name) }), { action: t('diet.undo'), duration: 5000, onAction: () => {
       for (const u of undos.reverse()) { const now = shopCtx(); if (now) shopUndoRemove(data, now.s, u); }
-      save(); render(); announce('Articles remis');
+      save(); render(); announce(t('shop.restoredAll'));
     } });
   },
   'shop-period': async (e, el) => {
@@ -220,7 +220,7 @@ registerActions({
     }
     save(); haptic('light'); render();
     const now = shopCtx();
-    announce(`${SHOP_PERIOD_LABEL[now.s.period]}, ${plural(now.s.days.length, 'jour', 'jours')}`);
+    announce(`${SHOP_PERIOD_LABEL[now.s.period]}, ${t('common.days', { n: now.s.days.length })}`);
   },
   'shop-train': (e, el) => {
     const c = shopCtx();
@@ -228,18 +228,18 @@ registerActions({
     const n = shopSetTrain(data, c.s, c.train + Number(el.dataset.d || 0));
     if (n === c.train) return;
     save(); haptic('light'); render();
-    announce(`${plural(n, 'séance prévue', 'séances prévues')} sur ${c.s.days.length} jours`);
+    announce(t('shop.trainAnnounce', { train: t('shop.trainN', { n }), d: c.s.days.length }));
   },
   'shop-add': async () => {
     const c = shopCtx();
     if (!c) return;
-    if (c.s.extra.length >= SHOP_EXTRA_MAX) { showToast(`${SHOP_EXTRA_MAX} articles ajoutés au plus`, { error: true }); return; }
-    const name = await askText({ title: 'Ajouter un article', message: 'Il se range dans Autres.', placeholder: 'Par exemple : éponges', confirm: 'Ajouter', max: SHOP_NAME_MAX });
+    if (c.s.extra.length >= SHOP_EXTRA_MAX) { showToast(t('shop.extraFull', { n: SHOP_EXTRA_MAX }), { error: true }); return; }
+    const name = await askText({ title: t('shop.addItem'), message: t('shop.addMsg'), placeholder: t('shop.addPh'), confirm: t('diet.add'), max: SHOP_NAME_MAX });
     if (!name) return;
     const now = shopCtx();
     if (!now || !shopAddExtra(data, now.s, name)) return;
     save(); haptic('light'); render();
-    announce(`Ajouté : ${name}`);
+    announce(t('diet.toastAdded', { what: name }));
   },
   'shop-restore': () => {
     const c = shopCtx();
@@ -247,14 +247,14 @@ registerActions({
     const n = shopRestoreAll(data, c.s);
     if (!n) return;
     save(); haptic('light'); render();
-    showToast(n > 1 ? `${n} articles remis` : 'Article remis');
+    showToast(t('shop.restoredN', { n }));
   },
   'shop-uncheck': () => {
     const c = shopCtx();
     if (!c) return;
     const before = shopUncheckAll(data, c.s);
     save(); haptic('light'); render();
-    showToast('Tout est décoché', { action: 'Annuler', duration: 5000, onAction: () => { shopWrite(data, before); save(); render(); } });
+    showToast(t('shop.unchecked'), { action: t('diet.undo'), duration: 5000, onAction: () => { shopWrite(data, before); save(); render(); } });
   },
   'shop-share': async () => {
     const c = shopCtx();
@@ -265,5 +265,5 @@ registerActions({
 // Texte partagé : ce qui reste à prendre, par rayon ; aucun nombre de calories
 function shopShare(c) {
   const text = shopShareText(c.view, { range: shopRangeText(c.s), plan: c.plan.name });
-  return shareTextFlow(text, { title: 'Liste de courses', copied: 'Liste copiée, à coller dans un message' });
+  return shareTextFlow(text, { title: t('shop.title'), copied: t('shop.copied') });
 }

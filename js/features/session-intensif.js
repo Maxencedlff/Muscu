@@ -39,8 +39,8 @@ function techNextSub() {
 // Même aspect que le numéro (sans indice visuel : le point gris dessous ne disait rien, panel vague 4) ; raccourci du
 // choix « Technique… » du menu ⋯ de la série (techMenuActions) ; zone de 44 px (session.css)
 function setTechNumHtml(ex, ei, si) {
-  const t = setTech(ex.sets[si]);
-  return `<button class="set-n set-tech-n num" data-action="tech-set" data-ei="${ei}" data-si="${si}" aria-label="${setSpokenName(ex, si)} : technique d'intensification${t ? `, ${TECHS[t].label}` : ''}">${setDisplayNo(ex.sets, si)}</button>`;
+  const tech = setTech(ex.sets[si]);
+  return `<button class="set-n set-tech-n num" data-action="tech-set" data-ei="${ei}" data-si="${si}" aria-label="${t('tech.numAria', { set: setSpokenName(ex, si) })}${tech ? `, ${TECHS[tech].label}` : ''}">${setDisplayNo(ex.sets, si)}</button>`;
 }
 
 // Technique prescrite par le programme d'un coach (intens) : l'élève ne la retire pas d'un toucher (pas de ×, ni
@@ -54,9 +54,9 @@ function techPrescribed(ex) {
 // rapportait, ni ce que faisait le ×). Retirer : le numéro de la série ou ⋯ › Technique d'intensification.
 // spoken : lue par VoiceOver (série à faire) ; série validée : dans sa phrase, pastille cachée
 function techPillHtml(s, { spoken = true } = {}) {
-  const t = setTech(s);
-  if (!t || TECHS[t].sub) return '';
-  return `<span class="tech-pill"${spoken ? '' : ' aria-hidden="true"'}><span class="tech-pill__name">${TECHS[t].label}</span>${TECHS[t].hint ? ` <span class="tech-pill__hint">${TECHS[t].hint}</span>` : ''}</span>`;
+  const tech = setTech(s);
+  if (!tech || TECHS[tech].sub) return '';
+  return `<span class="tech-pill"${spoken ? '' : ' aria-hidden="true"'}><span class="tech-pill__name">${TECHS[tech].label}</span>${TECHS[tech].hint ? ` <span class="tech-pill__hint">${TECHS[tech].hint}</span>` : ''}</span>`;
 }
 
 // Sous la série (drop set, rest-pause, cluster) : titre de la technique (+ une sous-série, retirer), puis une ligne par
@@ -66,11 +66,12 @@ function techPillHtml(s, { spoken = true } = {}) {
 // sans légende, et « + drop aux 2 bras » quand la série est notée par bras (16 juges du 26/11 : quoi retirer, à quel bras ajouter ;
 // 2e tour du 27/11 : « (2 bras) » ne disait pas si le drop était commun)
 function techBtnsHtml(ex, ei, s, si) {
-  const T = TECHS[setTech(s)], name = setSpokenName(ex, si).toLowerCase(), two = hasSide2(s) ? `, pour les 2 ${unilateralLimb(ex) === 'jambe' ? 'jambes' : 'bras'}` : '';
+  const leg = unilateralLimb(ex) === 'jambe';
+  const T = TECHS[setTech(s)], name = setSpokenName(ex, si).toLowerCase(), two = hasSide2(s) ? t(leg ? 'tech.forBothLegs' : 'tech.forBothArms') : '';
   const add = (s.sub || []).length < TECH_SUB_MAX
-    ? `<button class="tech__add" data-action="tech-add-sub" data-ei="${ei}" data-si="${si}" aria-label="Ajouter ${T.fem ? 'une' : 'un'} ${T.subName}, ${name}${two}">${icon('plus', 14)}${T.subName}${two ? '<span class="tech__both" aria-hidden="true">aux 2\u00a0' + (unilateralLimb(ex) === 'jambe' ? 'jambes' : 'bras') + '</span>' : ''}</button>` : '';
+    ? `<button class="tech__add" data-action="tech-add-sub" data-ei="${ei}" data-si="${si}" aria-label="${t('tech.addAria', { sub: T.subA, name, two })}">${icon('plus', 14)}${T.subName}${two ? `<span class="tech__both" aria-hidden="true">${t(leg ? 'tech.bothLegs' : 'tech.bothArms')}</span>` : ''}</button>` : '';
   return `<span class="tech__btns">${add}
-        ${techPrescribed(ex) ? '' : `<button class="tech__x" data-action="tech-remove" data-ei="${ei}" data-si="${si}" aria-label="Retirer le ${T.label.toLowerCase()} de la ${name}${two}"><span aria-hidden="true">Retirer</span></button>`}</span>`;
+        ${techPrescribed(ex) ? '' : `<button class="tech__x" data-action="tech-remove" data-ei="${ei}" data-si="${si}" aria-label="${t('tech.removeAria', { tech: T.label.toLowerCase(), name, two })}"><span aria-hidden="true">${t('tech.remove')}</span></button>`}</span>`;
 }
 // Série notée par bras (js/features/session-unilateral.js) : le même titre sur les deux blocs, « Drop set · bras gauche »
 // et « Drop set · bras droit », et un seul « + drop » et × après la dernière ligne de drop, « pour les 2 bras » (panel du
@@ -92,9 +93,9 @@ function techRirHtml(ex, ei, s, si) {
   return rirPickerHtml(ei, si, s, ex);
 }
 function techBlockHtml(ex, ei, s, si) {
-  const t = setTech(s);
-  if (!t || !canTech(ex) || !TECHS[t].sub) return '';
-  const T = TECHS[t], name = setSpokenName(ex, si).toLowerCase();
+  const tech = setTech(s);
+  if (!tech || !canTech(ex) || !TECHS[tech].sub) return '';
+  const T = TECHS[tech], name = setSpokenName(ex, si).toLowerCase();
   const rows = (s.sub || []).map((x, k) => subRowHtml(ex, ei, s, si, x, k)).join('');
   const sides = hasSide2(s);
   return `
@@ -114,7 +115,9 @@ function subRowHtml(ex, ei, s, si, x, k, side = 1) {
   // « Drop 1 », « Mini-série 1 », « Bloc 1 » : le nom en toutes lettres (panel du 20/11 : « +1 » se lisait « +1 rep » ou
   // « +1 série »), sur deux lignes dans la colonne du numéro
   const T = TECHS[setTech(s)], tag = `${capitalize(T.subName)}&nbsp;${k + 1}`, kind = loadKind(ex), two = side === 2, host = two ? s.side2 : s;
-  const spoken = `${T.subName} ${k + 1}, ${setSpokenName(ex, si).toLowerCase()}${hasSide2(s) ? `, ${sideName(ex, side).toLowerCase()}` : ''}, ${esc(ex.name)}`;
+  // Après le nom de la sous-série (« drop », « la mini-série ») : « 1, série 2, bras droit, Curl »
+  const tail = `${k + 1}, ${setSpokenName(ex, si).toLowerCase()}${hasSide2(s) ? `, ${sideName(ex, side).toLowerCase()}` : ''}, ${esc(exName(ex.name))}`;
+  const spoken = `${T.subName} ${tail}`;
   // Sans dernière fois : rien (le « — » sous « Drop 1 » se lisait comme une valeur, panel du 21/11)
   const prev = x.prev ? `<span class="set-prev__val">${hasLoad(x.prev.weight) ? fmtW(x.prev.weight, { plain: true }) + '&nbsp;×&nbsp;' : ''}${esc(x.prev.reps)}</span>` : '';
   const at = `data-ei="${ei}" data-si="${si}" data-k="${k}"${two ? ' data-side="2"' : ''}`;
@@ -125,7 +128,7 @@ function subRowHtml(ex, ei, s, si, x, k, side = 1) {
     const u = undoForSet(ex, si, k, side);
     return `
       <div class="session-set session-set--done session-set--sub" data-action="sub-reopen" ${at} ${u ? '' : 'role="button" tabindex="0"'}>
-        <span class="sr-text">${capitalize(spoken)} validé${T.fem ? 'e' : ''}, ${esc(measureSetTxt(x, 'reps', kind))}. Modifier</span>
+        <span class="sr-text">${capitalize(spoken)} ${T.subDone}, ${esc(measureSetTxt(x, 'reps', kind))}. ${t('tech.editWord')}</span>
         ${withSideTag(`<span class="set-n tech-tag" aria-hidden="true">${tag}</span>`, ex, s, side)}
         <span class="set-prev num" aria-hidden="true">${prev}</span>
         <span class="set-val set-val--w num" aria-hidden="true" data-lbl="${unitLbl()}">${w || '—'}</span>
@@ -145,12 +148,12 @@ function subRowHtml(ex, ei, s, si, x, k, side = 1) {
   return `
       <div class="session-set session-set--sub ${cur ? 'session-set--subcur' : ''}" ${cur ? 'aria-current="step" ' : ''}${at}>
         ${withSideTag(`<span class="set-n tech-tag" aria-hidden="true">${tag}</span>`, ex, s, side)}
-        <span class="set-prev num">${x.prev ? '<span class="visually-hidden">La dernière fois </span>' : ''}${prev}</span>
+        <span class="set-prev num">${x.prev ? `<span class="visually-hidden">${t('tech.lastTime')} </span>` : ''}${prev}</span>
         <input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" class="set-input num" data-action="sub-weight" ${at}
-               value="${esc(fmtW(kg, { plain: true }))}" placeholder="—" aria-label="${loadSpoken(ex)}, ${spoken}, en ${unitLbl()}">
+               value="${esc(fmtW(kg, { plain: true }))}" placeholder="—" aria-label="${t('tech.weightAria', { load: loadSpoken(ex), spoken, unit: unitLbl() })}">
         <input type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" class="set-input set-input--required num" data-action="sub-reps" ${at}
-               value="${esc(goal)}" placeholder="reps" aria-label="Répétitions, ${spoken}">
-        <button class="set-check-zone ${wait ? 'set-check-zone--wait' : ''}" data-action="sub-validate" ${at} ${wait ? 'aria-disabled="true"' : ''} aria-label="Valider ${T.fem ? 'la' : 'le'} ${spoken}"><span class="set-check"></span></button>
+               value="${esc(goal)}" placeholder="reps" aria-label="${t('tech.repsAria', { spoken })}">
+        <button class="set-check-zone ${wait ? 'set-check-zone--wait' : ''}" data-action="sub-validate" ${at} ${wait ? 'aria-disabled="true"' : ''} aria-label="${t('tech.validateAria', { sub: `${T.subThe} ${tail}` })}"><span class="set-check"></span></button>
       </div>`;
 }
 
@@ -162,10 +165,10 @@ async function techMenuChoice(ei, choice) {
   if (!idx.length) return;
   const kind = loadKind(ex);
   // N'importe quelle série, ou toutes (retour d'un coach du 24/11 : le cluster en première série)
-  const si = idx.length === 1 ? idx[0] : await dialog({ type: 'sheet', title: 'Sur quelle série ?', actions: [
-    ...idx.map(i => { const s = ex.sets[i], t = setTech(s); return { label: `${setSpokenName(ex, i)}${s.reps !== '' || hasLoad(s.weight) ? ` · ${measureSetTxt(s, 'reps', kind)}` : ''}${t ? ` · ${TECHS[t].label}` : ''}`, value: i }; }),
-    { label: 'Toutes les séries', value: 'all' },
-    { label: 'Annuler', style: 'cancel' },
+  const si = idx.length === 1 ? idx[0] : await dialog({ type: 'sheet', title: t('tech.whichSet'), actions: [
+    ...idx.map(i => { const s = ex.sets[i], tech = setTech(s); return { label: `${setSpokenName(ex, i)}${s.reps !== '' || hasLoad(s.weight) ? ` · ${measureSetTxt(s, 'reps', kind)}` : ''}${tech ? ` · ${TECHS[tech].label}` : ''}`, value: i }; }),
+    { label: t('tech.allSets'), value: 'all' },
+    { label: t('common.cancel'), style: 'cancel' },
   ] });
   if (activeSession?.exercises[ei] !== ex) return;
   if (si === 'all') await openTechSheetAll(ei, idx);
@@ -176,36 +179,36 @@ async function techMenuChoice(ei, choice) {
 async function openTechSheetAll(ei, idx) {
   const ex = activeSession?.exercises[ei];
   if (!ex || !canTech(ex)) return;
-  const ts = idx.map(i => setTech(ex.sets[i])), same = ts.every(t => t && t === ts[0]) ? ts[0] : null;
-  const t = await dialog({ type: 'sheet', title: `Toutes les séries · ${ex.name}`, actions: [
+  const ts = idx.map(i => setTech(ex.sets[i])), same = ts.every(x => x && x === ts[0]) ? ts[0] : null;
+  const choice = await dialog({ type: 'sheet', title: t('tech.allSetsOf', { name: exName(ex.name) }), actions: [
       ...TECH_IDS.filter(id => TECHS[id].sub).map(id => ({ label: `${id === same ? '✓ ' : ''}${TECHS[id].label}`, sub: TECHS[id].desc, value: id })),
-      ...(ts.some(Boolean) && !techPrescribed(ex) ? [{ label: 'Retirer les techniques', value: 'none', style: 'destructive' }] : []),
-      { label: 'Annuler', style: 'cancel' },
+      ...(ts.some(Boolean) && !techPrescribed(ex) ? [{ label: t('tech.removeAll'), value: 'none', style: 'destructive' }] : []),
+      { label: t('common.cancel'), style: 'cancel' },
     ] });
-  if (!t || activeSession?.exercises[ei] !== ex) return;
-  setTechOn(ei, idx, t === 'none' ? null : t);
+  if (!choice || activeSession?.exercises[ei] !== ex) return;
+  setTechOn(ei, idx, choice === 'none' ? null : choice);
 }
 // Feuille d'une série : les cinq techniques (celle de la série cochée), retirer, annuler
 async function openTechSheet(ei, si) {
   const ex = activeSession?.exercises[ei], s = ex?.sets[si];
   if (!s || isWarmupSet(s) || !canTech(ex)) return;
   const cur = setTech(s);
-  const t = await dialog({ type: 'sheet', title: `${setSpokenName(ex, si)} · ${ex.name}`, actions: [
+  const choice = await dialog({ type: 'sheet', title: `${setSpokenName(ex, si)} · ${exName(ex.name)}`, actions: [
       ...TECH_IDS.map(id => ({ label: `${id === cur ? '✓ ' : ''}${TECHS[id].label}`, sub: TECHS[id].desc, value: id })),
-      ...(cur && !techPrescribed(ex) ? [{ label: 'Retirer la technique', value: 'none', style: 'destructive' }] : []),
-      { label: 'Annuler', style: 'cancel' },
+      ...(cur && !techPrescribed(ex) ? [{ label: t('tech.removeOne'), value: 'none', style: 'destructive' }] : []),
+      { label: t('common.cancel'), style: 'cancel' },
     ] });
-  if (!t || activeSession?.exercises[ei]?.sets[si] !== s) return;
-  setTechOn(ei, si, t === 'none' ? null : t);
+  if (!choice || activeSession?.exercises[ei]?.sets[si] !== s) return;
+  setTechOn(ei, si, choice === 'none' ? null : choice);
 }
 // si : une série, ou plusieurs (« Toutes les séries »)
-function setTechOn(ei, si, t) {
+function setTechOn(ei, si, tech) {
   const ex = activeSession?.exercises[ei], many = Array.isArray(si);
   const ss = (many ? si : [si]).map(i => ex?.sets[i]).filter(Boolean);
   if (!ss.length) return;
   const before = ss.map(s => ({ s, tech: s.tech, sub: s.sub ? clone(s.sub) : undefined, side2: s.side2 ? clone(s.side2) : undefined }));
-  const changed = ss.filter(s => applyTech(s, t));
-  if (!changed.length) { if (t) showToast(many ? `Déjà toutes en ${TECHS[t].label.toLowerCase()}` : `Déjà en ${TECHS[t].label.toLowerCase()}`); return; }
+  const changed = ss.filter(s => applyTech(s, tech));
+  if (!changed.length) { if (tech) showToast(t(many ? 'tech.alreadyAll' : 'tech.already', { tech: TECHS[tech].label.toLowerCase() })); return; }
   changed.forEach(s => techSides(ex, s));   // exercice unilatéral : drop set de chaque côté (js/data/unilateral.js)
   haptic();
   persistSession();
@@ -220,8 +223,8 @@ function setTechOn(ei, si, t) {
   };
   // Ligne au-dessus de la carte (« Rest-pause · série 1 · Annuler ») : dans la colonne « Avant », un « Annuler » seul
   // remplaçait la valeur d'avant à côté du × de la technique, sans dire ce qu'il annulait (panel t5)
-  const where = many ? 'toutes les séries' : setSpokenName(ex, si).toLowerCase();
-  sessionUndo(t ? `${TECHS[t].label} · ${where}` : `Technique retirée · ${where}`, { target: { ex }, onAction: undo });
+  const where = many ? t('tech.allSetsLower') : setSpokenName(ex, si).toLowerCase();
+  sessionUndo(tech ? `${TECHS[tech].label} · ${where}` : t('tech.removed', { where }), { target: { ex }, onAction: undo });
 }
 
 // ── Validation d'une sous-série ──────────────────────────────
@@ -245,8 +248,8 @@ function restAfterStep(ei, s, follows) {
 }
 // Texte de la ligne « Annuler » : ce qui est défait d'abord, puis ce qui suit (l'autre côté, l'exercice enchaîné)
 function stepUndoText(ex, done, { nx, chain }) {
-  if (chain) return `${done} · enchaîne ${activeSession.exercises[chain.ei].name}`;
-  return nx?.k < 0 ? `${done} · puis ${sideName(ex, 2).toLowerCase()}` : done;
+  if (chain) return t('tech.chain', { done, name: exName(activeSession.exercises[chain.ei].name) });
+  return nx?.k < 0 ? t('tech.then', { done, next: sideName(ex, 2).toLowerCase() }) : done;
 }
 
 function validateSub(ds) {
@@ -254,16 +257,16 @@ function validateSub(ds) {
   if (!hit?.x || hit.x.done) return;
   const { s, host, side, x, k } = hit, ei = parseInt(ds.ei), si = parseInt(ds.si), two = side === 2;
   const ex = activeSession.exercises[ei], T = TECHS[setTech(s)];
-  if (!s.done) { showToast(`Valide d'abord la ${setSpokenName(ex, si).toLowerCase()}`); return; }
-  if (two && !host.done) { showToast(`Valide d'abord ${sideRef(ex, 2)}`); return; }
+  if (!s.done) { showToast(t('tech.firstSet', { set: setSpokenName(ex, si).toLowerCase() })); return; }
+  if (two && !host.done) { showToast(t('tech.firstRef', { ref: sideRef(ex, 2) })); return; }
   const first = host.sub.findIndex(y => !y.done);
-  if (first < k) { showToast(`Valide d'abord ${T.fem ? 'la' : 'le'} ${T.subName} ${first + 1}`); return; }
+  if (first < k) { showToast(t('tech.firstRef', { ref: `${T.subThe} ${first + 1}` })); return; }
   const q = sel => document.querySelector(`[data-action="${sel}"][data-ei="${ei}"][data-si="${si}"][data-k="${k}"]${two ? '[data-side="2"]' : ':not([data-side])'}`);
   const wIn = q('sub-weight'), rIn = q('sub-reps');
   restoreClearedInput(wIn); restoreClearedInput(rIn);
   if (wIn && !weightOk(wIn.value)) { flagInvalid(wIn, weightMsg()); return; }
   const reps = num(two ? side2SubRepsGoal(s, k) : String(x.reps ?? '').trim() || x.prev?.reps || '', 1, MEASURES.reps.max, true);
-  if (reps === null) { flagInvalid(rIn, 'Note tes reps'); return; }
+  if (reps === null) { flagInvalid(rIn, t('tech.noteReps')); return; }
   const wasAuto = !!x.auto, wasReps = x.reps;
   // Repos : seulement si la sous-série suit la dernière validation ; un rattrapage ou une correction
   // laisse le repos en cours tel quel
@@ -282,7 +285,7 @@ function validateSub(ds) {
   render();
   if (follows) scrollToCurrent(true, true);
   else requestAnimationFrame(focusCurrentSet);   // rattrapage : le ✓ touché a disparu, le focus va à la série à faire
-  const done = `${capitalize(T.subName)} ${k + 1} validé${T.fem ? 'e' : ''}${two ? ` · ${sideName(ex, 2).toLowerCase()}` : ''}`;
+  const done = `${capitalize(T.subName)} ${k + 1} ${T.subDone}${two ? ` · ${sideName(ex, 2).toLowerCase()}` : ''}`;
   // Comme après une série (validateSet) : ce que « Annuler » défait d'abord, puis ce qui suit
   // Série notée par bras : « Annuler » dans le bandeau au-dessus de la carte, « Avant » reste dans la ligne (panel du 21/11)
   // Série par bras : « au tour du droit », ou « Série 3 validée » après la dernière étape (sideStepText)

@@ -19,13 +19,14 @@
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
+// Noms des rayons dans la langue de l'app (fixée au chargement : changer de langue recharge l'app)
 const SHOP_AISLES = [
-  { id: 'fl', label: 'Fruits et légumes', icon: 'food.r' },
-  { id: 'vp', label: 'Viandes et poissons', icon: 'food.v' },
-  { id: 'cr', label: 'Crémerie', icon: 'food.l' },
-  { id: 'ep', label: 'Épicerie', icon: 'food.f' },
-  { id: 'sg', label: 'Surgelés', icon: 'snowflake' },
-  { id: 'au', label: 'Autres', icon: 'bag' },
+  { id: 'fl', label: t('shop.aisleFl'), icon: 'food.r' },
+  { id: 'vp', label: t('shop.aisleVp'), icon: 'food.v' },
+  { id: 'cr', label: t('shop.aisleCr'), icon: 'food.l' },
+  { id: 'ep', label: t('shop.aisleEp'), icon: 'food.f' },
+  { id: 'sg', label: t('shop.aisleSg'), icon: 'snowflake' },
+  { id: 'au', label: t('shop.aisleAu'), icon: 'bag' },
 ];
 const SHOP_AISLE_IDS = SHOP_AISLES.map(a => a.id);
 const SHOP_PERIODS = ['week', 'next7', 'pick'];
@@ -137,13 +138,13 @@ function shopAmountText(g, liquid = false) {
   if (v >= 100) return `${Math.ceil(v / 10) * 10} g`;
   return `${Math.max(5, Math.ceil(v / 5) * 5)} g`;
 }
-const shopAmountSpoken = t => t.replace(/ kg$/, ' kilos').replace(/ g$/, ' grammes').replace(/ L$/, ' litres').replace(/ ml$/, ' millilitres');
+const shopAmountSpoken = s => s.replace(/ kg$/, ` ${t('shop.kilos')}`).replace(/ g$/, ` ${t('shop.grams')}`).replace(/ L$/, ` ${t('shop.litres')}`).replace(/ ml$/, ` ${t('shop.millilitres')}`);
 // Quantité affichée : { main, sub, spoken } ; « 14 œufs » et « 700 g » dessous, ou « 1,2 kg » seul
 function shopQty(x) {
   const liquid = shopIsLiquid(x), amount = shopAmountText(x.g, liquid), u = shopUnit(x);
   if (!u) return { main: amount, sub: '', spoken: shopAmountSpoken(amount) };
   const n = shopUnitCount(x.g, u);
-  return { main: portionText(n, u), sub: amount, n, spoken: `${portionSpoken(n, u)}, environ ${shopAmountSpoken(amount)}` };
+  return { main: portionText(n, u), sub: amount, n, spoken: t('shop.qtySpoken', { unit: portionSpoken(n, u), amount: shopAmountSpoken(amount) }) };
 }
 
 // ── Liste ───────────────────────────────────────────────────
@@ -180,7 +181,7 @@ function shopBuild(plan, days, { train = 0, grpOf = null } = {}) {
   }
   const out = [...map.values()].map(x => ({ ...x, aisle: shopAisle(x, grpOf && x.food ? grpOf(x.food) : null), qty: shopQty(x),
     cooked: shopWeighedCooked(x) }));
-  return out.sort((a, b) => SHOP_AISLE_IDS.indexOf(a.aisle) - SHOP_AISLE_IDS.indexOf(b.aisle) || a.name.localeCompare(b.name, 'fr'));
+  return out.sort((a, b) => SHOP_AISLE_IDS.indexOf(a.aisle) - SHOP_AISLE_IDS.indexOf(b.aisle) || a.name.localeCompare(b.name, LOCALE));
 }
 
 // ── État (data.shopList) ────────────────────────────────────
@@ -294,27 +295,33 @@ function shopView(plan, s, opts = {}) {
   return { aisles, total: rows.length, done: rows.filter(r => r.done).length, gone: items.filter(x => gone.has(x.key)).length, planItems: items.length };
 }
 // « du lun. 30 nov. au dim. 6 déc. », « mer. 2 déc. », jours au choix : « 3 jours : lun. 30 nov., mer. 2, ven. 4 déc. »
+// En anglais : « Mon Nov 30 to Sun Dec 6 ». Jour de la semaine abrégé par Intl (« lun. », « Mon »)
 function shopDayShort(day) { return fmtDate(new Date(`${day}T12:00:00`).getTime(), 'short'); }
-function shopWeekdayShort(day) { return ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'][dietWeekdayOf(day)]; }
+let shopWeekdayFmt = null;
+function shopWeekdayShort(day) {
+  shopWeekdayFmt ||= new Intl.DateTimeFormat(LOCALE, { weekday: 'short' });
+  return shopWeekdayFmt.format(new Date(`${day}T12:00:00`));
+}
 function shopRangeText(s) {
   const d = s.days, one = x => `${shopWeekdayShort(x)} ${shopDayShort(x)}`;
   if (d.length === 1) return one(d[0]);
   const contiguous = d.every((x, i) => !i || shopAddDays(d[i - 1], 1) === x);
-  if (contiguous) return `du ${one(d[0])} au ${one(d[d.length - 1])}`;
+  if (contiguous) return t('shop.rangeFromTo', { from: one(d[0]), to: one(d[d.length - 1]) });
   return d.map(one).join(', ');
 }
 // Texte envoyé par la feuille de partage : ce qui reste à prendre (tout, si tout est coché), par rayon
 function shopShareText(view, { range = '', plan = '' } = {}) {
   const left = view.done < view.total;
-  const lines = [`Liste de courses${range ? ` (${range})` : ''}`];
-  if (plan) lines.push(`Plan : ${plan}`);
+  const lines = [`${t('shop.title')}${range ? ` (${range})` : ''}`];
+  if (plan) lines.push(t('shop.sharePlan', { plan }));
   for (const g of view.aisles) {
     const rows = g.rows.filter(r => !left || !r.done);
     if (!rows.length) continue;
     lines.push('', g.aisle.label);
     for (const r of rows) {
       const n = typeof foodName === 'function' ? foodName(r.name) : r.name;
-      lines.push(`- ${n}${r.qty ? ` : ${r.qty.main.replace(/ /g, ' ')}${r.qty.sub ? ` (${r.qty.sub.replace(/ /g, ' ')})` : ''}` : ''}${r.cooked ? ', pesé cuit' : ''}`);
+      const qty = r.qty ? t('shop.shareQty', { main: r.qty.main.replace(/ /g, ' '), sub: r.qty.sub ? ` (${r.qty.sub.replace(/ /g, ' ')})` : '' }) : '';
+      lines.push(`- ${n}${qty}${r.cooked ? t('shop.shareCooked') : ''}`);
     }
   }
   return lines.join('\n');

@@ -452,4 +452,86 @@ export default function ({ test, run, assert, sameJSON, nativeContext, ROOT }) {
       run(`accountAvailable = __saved.avail; Object.assign(account, __saved.acc); data = __saved.data; delete globalThis.__saved;`);
     }
   });
+
+  // Langue envoyée au compte (js/data/account-lang.js) : faux client (rpc et auth.updateUser notés), jamais le réseau
+  test('compte : langue envoyée une fois par compte et par langue, hors ligne réessayée, serveur d\'avant ignoré', async () => {
+    const pick = o => call('accountLangToSend(o)', { o });
+    assert.equal(pick({ userId: 'u1', lang: 'en', sent: null }), 'en');
+    assert.equal(pick({ userId: 'u1', lang: 'en', sent: 'u1:en' }), null, 'déjà envoyée');
+    assert.equal(pick({ userId: 'u1', lang: 'fr', sent: 'u1:en' }), 'fr', 'langue changée');
+    assert.equal(pick({ userId: 'u2', lang: 'en', sent: 'u1:en' }), 'en', 'autre compte');
+    assert.equal(pick({ userId: 'u1', lang: 'de', sent: null }), null, 'langue inconnue');
+    assert.equal(pick({ userId: '', lang: 'en', sent: null }), null, 'sans compte');
+    run(`globalThis.__lang = { calls: [], rpc: () => ({ error: null }), meta: () => ({ error: null }) };
+      globalThis.__langClient = {
+        rpc: async (fn, args) => { __lang.calls.push(['rpc', fn, JSON.stringify(args)]); return __lang.rpc(); },
+        auth: { updateUser: async a => { __lang.calls.push(['meta', JSON.stringify(a)]); return __lang.meta(); } },
+      };
+      globalThis.__langReset = () => { Object.assign(accountLangState, { busy: false, missing: false, failedAt: 0 }); __lang.calls = []; localStorage.removeItem('mdlf_account_lang'); };
+      __langReset();`);
+    const sync = (o = {}) => run(`accountLangSync({ client: __langClient, user: ${JSON.stringify(o.user ?? { id: 'u1', user_metadata: {} })}, lang: ${JSON.stringify(o.lang ?? 'en')}, now: ${o.now ?? 1_000_000} })`);
+    const calls = () => JSON.parse(run('JSON.stringify(__lang.calls)'));
+    try {
+      // Première fois : la RPC (notifications) puis les métadonnées (e-mail du code), marque posée
+      assert.equal(await sync(), 'sent');
+      sameJSON(calls(), [['rpc', 'account_set_lang', '{"p_lang":"en"}'], ['meta', '{"data":{"lang":"en"}}']]);
+      assert.equal(run(`localStorage.getItem('mdlf_account_lang')`), 'u1:en');
+      // Déjà envoyée : rien ; autre langue (Réglages, après rechargement) : renvoyée
+      assert.equal(await sync(), 'skip');
+      assert.equal(calls().length, 2, 'une seule fois');
+      assert.equal(await sync({ lang: 'fr' }), 'sent');
+      sameJSON(calls().slice(2), [['rpc', 'account_set_lang', '{"p_lang":"fr"}'], ['meta', '{"data":{"lang":"fr"}}']]);
+      // Métadonnées déjà bonnes : pas d'updateUser
+      run('__langReset()');
+      assert.equal(await sync({ user: { id: 'u1', user_metadata: { lang: 'en' } } }), 'sent');
+      sameJSON(calls().map(c => c[0]), ['rpc'], 'métadonnées déjà à jour');
+      // Sans compte ni client : rien
+      run('__langReset()');
+      assert.equal(await run(`accountLangSync({ client: null, user: { id: 'u1' }, lang: 'en' })`), 'skip');
+      assert.equal(await run(`accountLangSync({ client: __langClient, user: null, lang: 'en' })`), 'skip');
+      assert.equal(calls().length, 0);
+      // Hors ligne : échec silencieux, pas de nouvel essai avant 60 s, puis renvoyée
+      run(`__langReset(); __lang.rpc = () => { throw new TypeError('Failed to fetch'); }`);
+      assert.equal(await sync({ now: 1_000_000 }), 'failed');
+      assert.equal(run(`localStorage.getItem('mdlf_account_lang')`), null, 'pas de marque');
+      assert.equal(await sync({ now: 1_030_000 }), 'wait');
+      assert.equal(calls().length, 1, 'pas de rafale');
+      run(`__lang.rpc = () => ({ error: null })`);
+      assert.equal(await sync({ now: 1_061_000 }), 'sent', 'réseau revenu');
+      // Erreur du serveur (rendue, pas levée) : même chose
+      run(`__langReset(); __lang.rpc = () => ({ error: { code: '57014', message: 'canceling statement' } })`);
+      assert.equal(await sync(), 'failed');
+      // Métadonnées refusées : pas de marque (réessayé), la RPC a bien été faite
+      run(`__langReset(); __lang.rpc = () => ({ error: null }); __lang.meta = () => ({ error: { message: 'boom' } })`);
+      assert.equal(await sync(), 'failed');
+      assert.equal(run(`localStorage.getItem('mdlf_account_lang')`), null);
+      run(`__lang.meta = () => ({ error: null })`);
+      // Serveur sans la migration (PGRST202) : plus rien demandé jusqu'au prochain lancement, jamais d'erreur
+      run(`__langReset(); __lang.rpc = () => ({ error: { code: 'PGRST202', message: 'Could not find the function public.account_set_lang(p_lang) in the schema cache' } })`);
+      assert.equal(await sync(), 'missing');
+      assert.equal(await sync({ now: 9_000_000 }), 'missing');
+      sameJSON(calls().map(c => c[0]), ['rpc'], 'une seule demande, pas de métadonnées');
+      // Deux appels en même temps (connexion + fin de synchro) : un seul envoi
+      run(`__langReset(); __lang.rpc = () => ({ error: null })`);
+      const both = await run(`Promise.all([accountLangSync({ client: __langClient, user: { id: 'u3' }, lang: 'en', now: 1 }), accountLangSync({ client: __langClient, user: { id: 'u3' }, lang: 'en', now: 1 })])`);
+      sameJSON([...both], ['sent', 'busy']);
+      assert.equal(calls().filter(c => c[0] === 'rpc').length, 1);
+    } finally {
+      run(`__langReset(); delete globalThis.__lang; delete globalThis.__langClient; delete globalThis.__langReset;`);
+    }
+  });
+
+  test('compte : langue de l\'app dans le premier code (compte neuf) et marque documentée', () => {
+    const src = read('js/data/account.js');
+    assert.ok(/signInWithOtp\(\{ email, options: \{ shouldCreateUser: create, data: \{ lang: LANG \} \} \}\)/.test(src), 'options.data.lang');
+    assert.ok(read('ARCHITECTURE.md').includes('`mdlf_account_lang`'), 'clé de stockage documentée');
+    for (const f of ['index.html', 'sw.js']) assert.ok(read(f).includes('js/data/account-lang.js'), `chargé par ${f}`);
+    for (const f of ['magic_link', 'confirmation', 'email_change']) {
+      const tpl = read(`supabase/templates/${f}.html`);
+      const [en, fr] = tpl.split('{{ else }}');
+      assert.ok(tpl.startsWith('{{ if eq (printf "%v" .Data.lang) "en" }}') && tpl.trim().endsWith('{{ end }}'), `${f} : anglais si lang vaut en`);
+      assert.ok(en.includes('{{ .Token }}') && fr.includes('{{ .Token }}') && en.includes('lang="en"') && fr.includes('lang="fr"'), `${f} : le code dans les deux langues`);
+      assert.ok(!/[àâçéèêîôû]/i.test(en), `${f} : pas de français dans la partie anglaise`);
+    }
+  });
 }

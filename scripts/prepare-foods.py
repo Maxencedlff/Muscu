@@ -3,10 +3,12 @@
 
 Source : Anses. 2025. Table de composition nutritionnelle des aliments Ciqual (version du 03/11/2025),
 https://doi.org/10.57745/RDMHWY, Licence Ouverte Etalab 2.0 (réutilisation libre avec mention de la source
-et de la version, données non altérées). Fichier lu : « Table Ciqual 2025_FR_2025_11_03.xlsx ».
+et de la version, données non altérées). Fichiers lus, tous deux du même jeu de données (version du 03/11/2025) :
+« Table Ciqual 2025_FR_2025_11_03.xlsx » (valeurs) et « alim_2025_11_03.xml » (noms des aliments, dont le nom anglais
+alim_nom_eng, absent du tableur ; même alim_code).
 
-Lancer depuis la racine du dépôt, le fichier téléchargé rangé dans un dossier à part (jamais dans le dépôt) :
-    python3 -I scripts/prepare-foods.py /chemin/vers/Table_Ciqual_2025_FR.xlsx data/foods.json
+Lancer depuis la racine du dépôt, les fichiers téléchargés rangés dans un dossier à part (jamais dans le dépôt) :
+    python3 -I scripts/prepare-foods.py /chemin/vers/Table_Ciqual_2025_FR.xlsx /chemin/vers/alim_2025_11_03.xml data/foods.json
 
 Bibliothèque standard seulement (zipfile + xml.etree), déterministe : même fichier, même sortie.
 Lecture (conventions de la documentation Ciqual 2025, pages 9, 10 et 16, puis choix de l'app) :
@@ -21,8 +23,9 @@ règlement, 4 P + 4 G + 9 L + 2 fibres + 7 alcool, SEULEMENT si protéines, fibr
 l'aliment est écarté (une eau-de-vie dont l'alcool est inconnu donnerait 0 kcal). Ces aliments portent e = 1.
 Colonnes écrites : code, nom, famille, kcal, protéines, glucides, lipides, sucres (null si inconnus),
 sous-groupe Ciqual (entier, 301 = pâtes, riz et céréales), e (1 : énergie calculée par l'app), sel (g pour 100 g,
-« Sel chlorure de sodium », null si inconnu ; « traces » et « < x » : 0, comme les autres colonnes).
-Alias (ALIASES) : [nom, code], écrits à part ; une app qui ne les connaît pas les ignore.
+« Sel chlorure de sodium », null si inconnu ; « traces » et « < x » : 0, comme les autres colonnes), en (nom anglais
+Ciqual, alim_nom_eng du XML, espaces en trop retirés, rien d'autre ; affiché quand l'app est en anglais).
+Alias (ALIASES) : [nom, code, nom anglais], écrits à part ; une app qui ne les connaît pas les ignore.
 Aliments infantiles (groupe 11) et ligne « aliment moyen » (groupe 00) écartés.
 
 Famille d'équivalence (colonne « fam », règle des remplacements : docs/NUTRITION_V1.md, js/data/food-swap.js),
@@ -73,15 +76,16 @@ COLS = {
 # inventée. L'app affiche le nom de l'alias et, dessous, l'aliment Ciqual dont viennent les valeurs (« Valeurs Ciqual :
 # Farine de riz »). Ajouter un alias seulement si l'aliment Ciqual est vraiment le même produit (« blanc de poulet » =
 # filet de poulet), jamais un voisin (whey ≠ lactosérum en poudre, skyr ≠ fromage blanc : absents de Ciqual)
+# Nom anglais de l'alias : le nom courant d'une salle américaine (affiché et cherché quand l'app est en anglais)
 ALIASES = [
-    ('Crème de riz', 9520),               # farine de riz fine, vendue « crème de riz » en salle : Farine de riz
-    ('Blanc de poulet, cru', 36017),      # Poulet, filet sans peau cru
-    ('Blanc de poulet, grillé', 36018),   # Poulet, filet sans peau grillé/poêlé
-    ('Filet de poulet, cru', 36017),
-    ('Filet de poulet, grillé', 36018),
-    ('Blanc de dinde, grillé', 36306),    # Dinde, escalope grillée/poêlée
-    ('Porridge à l\'eau', 9313),          # Flocons d'avoine bouillis/cuits à l'eau
-    ('Lait d\'amande', 18107),            # Boisson à l'amande, nature, sans sucres ajoutés
+    ('Crème de riz', 9520, 'Cream of rice'),                  # farine de riz fine, vendue « crème de riz » en salle : Farine de riz
+    ('Blanc de poulet, cru', 36017, 'Chicken breast, raw'),   # Poulet, filet sans peau cru
+    ('Blanc de poulet, grillé', 36018, 'Chicken breast, grilled'),   # Poulet, filet sans peau grillé/poêlé
+    ('Filet de poulet, cru', 36017, 'Chicken fillet, raw'),
+    ('Filet de poulet, grillé', 36018, 'Chicken fillet, grilled'),
+    ('Blanc de dinde, grillé', 36306, 'Turkey breast, grilled'),     # Dinde, escalope grillée/poêlée
+    ('Porridge à l\'eau', 9313, 'Oatmeal, made with water'),         # Flocons d'avoine bouillis/cuits à l'eau
+    ('Lait d\'amande', 18107, 'Almond milk'),                        # Boisson à l'amande, nature, sans sucres ajoutés
 ]
 
 
@@ -100,6 +104,16 @@ def read_sheet(path):
                 continue
             vals[col] = strings[int(v.text)] if cell.get('t') == 's' else v.text
         out.append(vals)
+    return out
+
+
+def read_english(path):
+    """Noms anglais du fichier XML des aliments Ciqual : { alim_code: alim_nom_eng } (vides écartés)."""
+    out = {}
+    for a in ET.parse(path).getroot().findall('ALIM'):
+        code, eng = (a.findtext('alim_code') or '').strip(), clean_name(a.findtext('alim_nom_eng'))
+        if code.isdigit() and eng:
+            out[int(code)] = eng
     return out
 
 
@@ -127,8 +141,9 @@ def clean_name(name):
     return re.sub(r'\s+', ' ', str(name or '')).strip()
 
 
-def main(src, dst):
+def main(src, src_xml, dst):
     rows = read_sheet(src)
+    english = read_english(src_xml)
     head = {k: next(col for col, h in rows[0].items() if test(clean_name(h).replace('\n', ' ')))
             for k, test in COLS.items()}
     foods, skipped = [], 0
@@ -154,7 +169,7 @@ def main(src, dst):
         # Sucres (null si inconnus) et sous-groupe Ciqual : départagent les remplaçants (même rayon d'abord)
         foods.append([int(code), name, fam, round(kcal), round(p, 1), round(c, 1), round(f, 1),
                       None if sugar is None else round(sugar, 1), int(r.get(head['grp'])), calc,
-                      None if salt is None else half_up(salt, '0.01')])
+                      None if salt is None else half_up(salt, '0.01'), english.get(int(code))])
     foods.sort(key=lambda x: x[0])
     out = {
         'v': 1,
@@ -162,17 +177,18 @@ def main(src, dst):
         'version': 'Ciqual 2025, version du 03/11/2025',
         'licence': 'Licence Ouverte Etalab 2.0',
         'url': 'https://doi.org/10.57745/RDMHWY',
-        'cols': ['code', 'nom', 'fam', 'kcal', 'p', 'g', 'l', 'sucres', 'ssgrp', 'e', 'sel'],
+        'cols': ['code', 'nom', 'fam', 'kcal', 'p', 'g', 'l', 'sucres', 'ssgrp', 'e', 'sel', 'en'],
         'foods': foods,
-        'alias': [[name, code] for name, code in ALIASES if any(f[0] == code for f in foods)],
+        'alias': [[name, code, en] for name, code, en in ALIASES if any(f[0] == code for f in foods)],
     }
     with open(dst, 'w', encoding='utf-8') as fh:
         json.dump(out, fh, ensure_ascii=False, separators=(',', ':'))
         fh.write('\n')
-    print(f'{len(foods)} aliments écrits dans {dst}, {skipped} écartés')
+    no_en = sum(1 for f in foods if not f[-1])
+    print(f'{len(foods)} aliments écrits dans {dst}, {skipped} écartés, {no_en} sans nom anglais')
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 4:
         sys.exit(__doc__)
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], sys.argv[3])

@@ -11,6 +11,8 @@
 //    ou demande de bilan (checkin, checkin_reminder).
 //    Accord du coach (actor_form, 'il' | 'elle' | 'neutre', relue par push_actor_forms pour les commentaires) :
 //    « Commentaire de la coach » pour 'elle', sinon le texte d'avant.
+//    Langue du destinataire (lang, 'en' posé par withLangs depuis langs_for_push, docs/ANGLAIS.md section Serveur) : les
+//    mêmes notifications en anglais (PUSH_KINDS_EN) ; toute autre valeur ou absente : le français, inchangé.
 // 2. Requête APNs (documentation Apple « Sending notification requests to APNs ») : HTTP/2, POST
 //    /3/device/<jeton>, en-têtes authorization (jeton du fournisseur), apns-push-type alert, apns-topic
 //    (identifiant de l'app), apns-priority 10, apns-expiration (24 h : après, la notification n'a plus de
@@ -40,8 +42,8 @@ function plainLine(v, max) {
   const s = typeof v === 'string' ? [...v].filter(c => c.charCodeAt(0) >= 32 && c.charCodeAt(0) !== 127).join('').trim() : '';
   return [...s].slice(0, max).join('').trim();
 }
-// Pseudo affiché ; sinon « Quelqu'un »
-function actorName(name) { return plainLine(name, NAME_MAX) || 'Quelqu’un'; }
+// Pseudo affiché ; sinon « Quelqu'un » (« Someone » en anglais)
+function actorName(name, lang = 'fr') { return plainLine(name, NAME_MAX) || (lang === 'en' ? 'Someone' : 'Quelqu’un'); }
 
 // Réactions (liste fermée, la même que la contrainte bravos_kind et REACTIONS de js/data/social.js)
 export const REACTION_EMOJI = Object.freeze({ like: '❤️', clap: '👏', fire: '🔥', strong: '💪', trophy: '🏆', wow: '😮' });
@@ -80,6 +82,39 @@ export const PUSH_KINDS = Object.freeze({
   checkin_reminder: (who) => ({ title: 'Rappel : ton bilan', body: `${who} attend ton bilan` }),
 });
 
+// Les mêmes en anglais (destinataire qui a l'app en anglais) : mêmes clés, mêmes règles de contenu (test
+// tests/unit/push.mjs). En anglais, « coach » ne s'accorde pas : actor_form ne change rien.
+export const PUSH_KINDS_EN = Object.freeze({
+  reaction: (who, row = {}) => {
+    const emoji = Object.hasOwn(REACTION_EMOJI, row.reaction) ? REACTION_EMOJI[row.reaction] : '';
+    const label = plainLine(row.label, NAME_MAX);
+    return { title: 'New Reaction',
+      body: emoji ? `${who} reacted ${emoji} to your workout${label ? ` ${label}` : ''}` : `${who} liked your workout` };
+  },
+  follow_request:  (who) => ({ title: 'New Follow Request', body: `${who} wants to follow your workouts` }),
+  coach_note:      (who) => ({ title: 'Comment from Your Coach', body: `${who} commented on your workout` }),
+  coach_programme: (who) => ({ title: 'New Program', body: `${who} sent you a program` }),
+  comment:         (who) => ({ title: 'New Comment', body: `${who} commented on your workout` }),
+  chat_message:    (who) => ({ title: 'New Message', body: `${who} sent you a message` }),
+  student_session: (who, row = {}) => {
+    const label = plainLine(row.label, NAME_MAX);
+    const min = Number.isInteger(row.minutes) && row.minutes >= 1 && row.minutes <= 1440 ? ` · ${row.minutes} min` : '';
+    return { title: 'Workout Finished', body: `${who} finished ${label || 'a workout'}${min}` };
+  },
+  student_digest: (who, row = {}) => ({
+    title: 'Workouts Finished',
+    body: row.count === 1 ? '1 client finished their workout' : `${row.count} clients finished their workouts`,
+  }),
+  checkin:          (who) => ({ title: 'Check-In Due', body: `${who} asked for your check-in` }),
+  checkin_reminder: (who) => ({ title: 'Reminder: Your Check-In', body: `${who} is waiting for your check-in` }),
+});
+
+// Réponse de langs_for_push ({ "<id>": "en" }) posée sur les lignes (lang) ; valeur inconnue ou absente : rien (français)
+export function withLangs(rows, langs) {
+  const l = langs && typeof langs === 'object' && !Array.isArray(langs) ? langs : {};
+  return rows.map((r) => (Object.hasOwn(l, String(r.id)) && l[String(r.id)] === 'en' ? { ...r, lang: 'en' } : r));
+}
+
 // Résumé : nombre d'élèves entier de 1 à 10 000, sinon rien à envoyer
 const validDigestCount = (n) => Number.isInteger(n) && n >= 1 && n <= 10000;
 
@@ -98,7 +133,8 @@ export function withActorForms(rows, forms) {
 export function pushMessage(row) {
   if (!row || row.wanted !== true) return { skip: 'unwanted' };
   if (!validDeviceToken(row.token)) return { skip: 'no_device' };
-  const make = PUSH_KINDS[row.kind];
+  const en = row.lang === 'en';
+  const make = Object.hasOwn(PUSH_KINDS, row.kind) ? (en ? PUSH_KINDS_EN : PUSH_KINDS)[row.kind] : null;
   if (!make) return { skip: 'unknown_kind' };
   if (row.kind === 'student_digest') {
     if (!validDigestCount(row.count)) return { skip: 'invalid_count' };
@@ -107,9 +143,10 @@ export function pushMessage(row) {
   const ref = typeof row.ref === 'string' ? row.ref.slice(0, 64) : '';
   // Plan diète envoyé par le canal des programmes (id diet_<…>, docs/NUTRITION_V1.md) : dit comme tel
   if (row.kind === 'coach_programme' && ref.startsWith('diet_')) {
-    return { title: 'Plan de nutrition', body: `${actorName(row.actor_name)} t’a envoyé un plan de nutrition`, kind: row.kind, ref };
+    return en ? { title: 'Meal Plan', body: `${actorName(row.actor_name, 'en')} sent you a meal plan`, kind: row.kind, ref }
+      : { title: 'Plan de nutrition', body: `${actorName(row.actor_name)} t’a envoyé un plan de nutrition`, kind: row.kind, ref };
   }
-  return { ...make(actorName(row.actor_name), row), kind: row.kind, ref };
+  return { ...make(actorName(row.actor_name, en ? 'en' : 'fr'), row), kind: row.kind, ref };
 }
 
 // Requête HTTP vers APNs pour une ligne (message déjà construit par pushMessage)

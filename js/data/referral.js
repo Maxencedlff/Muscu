@@ -57,17 +57,18 @@ function referralErrorKind(error) {
   for (const k of ['already_referred', 'too_late', 'rate_limited', 'invalid_code', 'not_found']) if (msg.includes(k)) return k;
   return 'server';
 }
+// Clé du dictionnaire (js/core/lang/*/social.js) de chaque erreur : texte dans la langue de l'app
 const REFERRAL_ERROR_TEXT = {
-  invalid_code: 'Code inconnu. Vérifie l\'orthographe auprès de la personne qui te l\'a donné.',
-  already_referred: 'Ton compte a déjà un parrain.',
-  too_late: 'Le code se saisit dans les 30 jours qui suivent la création du compte.',
-  rate_limited: 'Trop d\'essais aujourd\'hui. Réessaie demain.',
-  offline: 'Pas d\'Internet : réessaie avec du réseau.',
-  signed_out: 'Connecte-toi d\'abord à ton compte.',
-  not_found: 'Connecte-toi d\'abord à ton compte.',
-  server: 'Vérification impossible pour l\'instant, réessaie dans un moment.',
+  invalid_code: 'referral.errInvalidCode',
+  already_referred: 'referral.errAlready',
+  too_late: 'referral.errTooLate',
+  rate_limited: 'referral.errRate',
+  offline: 'referral.errOffline',
+  signed_out: 'referral.errSignedOut',
+  not_found: 'referral.errSignedOut',
+  server: 'referral.errServer',
 };
-function referralErrorText(kind) { return REFERRAL_ERROR_TEXT[kind] || REFERRAL_ERROR_TEXT.server; }
+function referralErrorText(kind) { return t(Object.hasOwn(REFERRAL_ERROR_TEXT, kind) ? REFERRAL_ERROR_TEXT[kind] : REFERRAL_ERROR_TEXT.server); }
 
 // ── État ────────────────────────────────────────────────────
 

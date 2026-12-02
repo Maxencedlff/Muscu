@@ -20,20 +20,25 @@ const ARGS = ['3 mois', '7,77 € par mois ou 77,77 € par an'];
 // l'iPhone, un identifiant Apple relié au compte se retire chez Apple. Toute autre mention échoue.
 const ANDROID_APPLE_OK = ['payManageFoot', 'payDoubleTrial', 'payDeleteActive', 'appleManualRevoke'];
 const APPLE_WORDS = /iPhone|iPad|Apple|iCloud|Face ID|Touch ID|Safari|Temps d'écran|trousseau|App Store|TestFlight|StoreKit/;
+// Même liste en anglais (docs/ANGLAIS.md) : noms des réglages d'iOS en anglais
+const APPLE_WORDS_EN = /iPhone|iPad|Apple|iCloud|Face ID|Touch ID|Safari|Screen Time|Keychain|App Store|TestFlight|StoreKit/;
+// Textes qui dépendent de l'appareil, aussi rendus en français pour comparer au relevé
+const ADMIN_KEYS = ['payManageUrl', 'signInProviders', 'minBuildKey', 'latestNativeBuild'];
 
 export default function ({ test, assert, sameJSON, nativeContext, ROOT }) {
   const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
   // native.js puis platform-texts.js, comme index.html, dans une coquille donnée (null : navigateur)
-  const load = (platform, { store = false, ua = platform === 'android' ? PIXEL : IPHONE } = {}) => {
-    const box = { console, localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+  const load = (platform, { store = false, ua = platform === 'android' ? PIXEL : IPHONE, lang = null } = {}) => {
+    const box = { console, localStorage: { getItem: k => (k === 'mdlf_lang' ? lang : null), setItem() {}, removeItem() {} }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
       setTimeout: () => 0, clearTimeout() {}, URLSearchParams, navigator: { userAgent: ua, maxTouchPoints: 5 },
       Capacitor: platform ? { isNativePlatform: () => true, getPlatform: () => platform, isPluginAvailable: n => store && n === 'MdlfStore',
         registerPlugin: () => new Proxy({}, { get: () => async () => ({}) }) } : undefined };
     box.window = box;
     const c = vm.createContext(box);
-    for (const f of ['js/platform/native.js', 'js/data/platform-texts.js']) vm.runInContext(read(f), c, { filename: f });
-    vm.runInContext('this.X = { Native, PT, PLATFORM_TEXTS, byPlatform, playSubscriptionsUrl };', c);
+    for (const f of ['js/platform/native.js', 'js/core/i18n.js', 'js/core/lang/fr/donnees.js', 'js/core/lang/en/donnees.js',
+      'js/core/lang/fr/abonnement.js', 'js/core/lang/en/abonnement.js', 'js/data/platform-texts.js']) vm.runInContext(read(f), c, { filename: f });
+    vm.runInContext('this.X = { Native, PT, PLATFORM_TEXTS, byPlatform, playSubscriptionsUrl, platformTextsIn, LANG };', c);
     return c.X;
   };
   // Chaque texte évalué (fonctions appelées avec ARGS), dans l'ordre des clés
@@ -123,5 +128,41 @@ export default function ({ test, assert, sameJSON, nativeContext, ROOT }) {
     const { PT } = load('android');
     assert.doesNotMatch(PT.payNoStore.join(' '), /compte MDLF|Connecte-toi/, 'rien à reconnecter tant que rien ne s\'achète');
     assert.doesNotMatch(PT.payCodeNote, /Google Play|Play Store/, 'aucun code promo Google Play');
+  });
+
+  // Anglais (docs/ANGLAIS.md, vague 2) : chaque texte de PLATFORM_TEXTS a sa version anglaise, sauf les réglages techniques
+  test('textes système : anglais complet sur iOS et Android, copies françaises identiques au relevé', () => {
+    for (const platform of ['ios', 'android']) {
+      const X = load(platform, { store: true });
+      const fr = X.platformTextsIn('fr')[platform], en = X.platformTextsIn('en')[platform], base = X.PLATFORM_TEXTS[platform];
+      const keys = o => Object.keys(o).sort();
+      sameJSON(keys(en), keys(base).filter(k => !ADMIN_KEYS.includes(k) && (platform === 'android' || k !== 'minBuildStore')), `${platform} : clés anglaises`);
+      sameJSON(keys(en.accessErrors), keys(base.accessErrors), `${platform} : erreurs d'achat`);
+      // Copies françaises du dictionnaire = textes de PLATFORM_TEXTS (mêmes variables, rien d'oublié)
+      const pick = o => Object.fromEntries(Object.keys(en).map(k => [k, o[k]]));
+      sameJSON(flat(fr), flat(pick(base)), `${platform} : copies françaises du dictionnaire`);
+      // Rien de français ni de clé non traduite dans l'anglais
+      for (const [k, v] of Object.entries(flat(en))) {
+        const s = JSON.stringify(v);
+        assert.doesNotMatch(s, /[éèàùçêô«»]|pay\.pt|data\.pt/, `${platform}.${k} : ${s}`);
+      }
+    }
+    // Android en anglais : rien d'Apple là où ce n'est pas vrai (mêmes exceptions qu'en français)
+    const android = flat(load('android', { store: true }).platformTextsIn('en').android);
+    const bad = Object.entries(android).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.entries(v).map(([kk, vv]) => [`${k}.${kk}`, vv]) : [[k, v]]))
+      .filter(([k, v]) => !ANDROID_APPLE_OK.includes(k) && APPLE_WORDS_EN.test(JSON.stringify(v)));
+    sameJSON(bad, []);
+    // L'app en anglais lit bien l'anglais ; en français, PT reste la variante d'origine
+    const en = load('android', { store: true, lang: 'en' });
+    assert.equal(en.LANG, 'en');
+    assert.equal(en.PT.payOfferCode, 'I Have a Google Play Code');
+    assert.equal(en.PT.minBuildStore.label, 'the Play Store');
+    assert.equal(en.PT.minBuildKey, 'min_build_android');
+    const ios = load('ios', { store: true, lang: 'en' });
+    assert.match(ios.PT.payTermsRenew, /^Subscription automatically renews for the same period unless canceled at least 24 hours before the end of the current period\./);
+    assert.equal(ios.PT.payHeroTrial('3 months'), '3 months free, then your subscription continues unless you cancel at least 24 hours before the end of the trial.');
+    assert.equal(ios.PT.payManageUrl(null), 'https://apps.apple.com/account/subscriptions');
+    const fr = load('ios', { store: true, lang: 'fr' });
+    assert.equal(fr.PT, fr.PLATFORM_TEXTS.ios, 'français : la variante d\'origine, telle quelle');
   });
 }

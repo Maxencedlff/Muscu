@@ -10,17 +10,17 @@ function trashCount() {
   return (data.trash || []).length + archivedProgrammes().length;
 }
 
-function trashSessionCell(t) {
-  const h    = t.entry;
+function trashSessionCell(item) {
+  const h    = item.entry;
   const meta = sessionMeta(h.category, entryProg(h));
-  const left = trashDaysLeft(t);
+  const left = trashDaysLeft(item);
   return `
     <div class="hrow">
       <button class="hcell" data-action="trash-session" data-id="${esc(h.id)}">
         <span class="hcell__dot" style="background:${meta.color}"></span>
         <span class="hcell__body">
           <span class="hcell__top"><span class="hcell__title">${meta.label}</span><span class="hcell__date">${fmtDate(h.date)}</span></span>
-          <span class="hcell__sub">Supprimée ${agoText(t.deletedAt)} · encore ${plural(left, 'jour', 'jours')}</span>
+          <span class="hcell__sub">${t('trash.deletedAgo', { ago: agoText(item.deletedAt), left: t('common.days', { n: String(left) }) })}</span>
         </span>
         ${icon('chevron.right', 16)}
       </button>
@@ -33,9 +33,9 @@ function trashProgrammeCell([id, p]) {
     <button class="cell cell--nav" data-action="trash-programme" data-id="${esc(id)}">
       <span class="cell__body">
         <span class="cell__title">${esc(p.name)}</span>
-        <span class="cell__sub">${n ? `${plural(n, 'séance', 'séances')} dans l'historique` : 'Aucune séance faite'}</span>
+        <span class="cell__sub">${n ? t('trash.inHistory', { n: String(n) }) : t('trash.noSessionDone')}</span>
       </span>
-      <span class="cell__value">Restaurer</span>
+      <span class="cell__value">${t('trash.restore')}</span>
     </button>`;
 }
 
@@ -43,21 +43,21 @@ function renderTrash() {
   const sessions = data.trash || [];
   const progs    = archivedProgrammes();
   const body = !sessions.length && !progs.length
-    ? `<div class="empty-note">Aucun élément supprimé.<br>Les séances et programmes supprimés s'affichent ici.</div>`
+    ? `<div class="empty-note">${t('trash.emptyTitle')}<br>${t('trash.emptyText')}</div>`
     : `${progs.length ? `
-        <div class="group-title">Programmes</div>
+        <div class="group-title">${t('trash.programmes')}</div>
         <div class="group">${progs.map(trashProgrammeCell).join('')}</div>
-        <div class="group-foot">Un programme supprimé reste ici jusqu'à ce que tu le restaures.</div>` : ''}
+        <div class="group-foot">${t('trash.programmesFoot')}</div>` : ''}
       ${sessions.length ? `
-        <div class="group-title">Séances</div>
+        <div class="group-title">${t('trash.sessions')}</div>
         <div class="group">${sessions.map(trashSessionCell).join('')}</div>
-        <div class="group-foot">Les séances sont supprimées définitivement au bout de ${TRASH_DAYS} jours.</div>
+        <div class="group-foot">${t('trash.sessionsFoot', { days: String(TRASH_DAYS) })}</div>
         <div class="group group--gap">
-          <button class="cell cell--destructive" data-action="trash-empty">${sessions.length > 1 ? `Supprimer les ${sessions.length} séances` : 'Supprimer la séance'}</button>
+          <button class="cell cell--destructive" data-action="trash-empty">${t('trash.deleteSessions', { n: String(sessions.length) })}</button>
         </div>` : ''}`;
   return `
     <div class="view trash-view view--grouped">
-      ${navBar({ title: 'Supprimés récemment' })}
+      ${navBar({ title: t('trash.title') })}
       <div class="scr">${body}</div>
     </div>`;
 }
@@ -65,36 +65,36 @@ function renderTrash() {
 registerActions({
   'go-trash': () => navigate('trash'),
   'trash-session': async (e, el) => {
-    const t = (data.trash || []).find(x => x.entry.id === el.dataset.id);
-    if (!t) return;
-    const meta = sessionMeta(t.entry.category, entryProg(t.entry));
-    const choice = await dialog({ type: 'sheet', title: `${meta.label} du ${fmtDate(t.entry.date)}`, actions: [
-      { label: 'Restaurer dans l\'historique', value: 'restore', style: 'preferred' },
-      { label: 'Supprimer définitivement', value: 'purge', style: 'destructive' },
-      { label: 'Annuler', style: 'cancel' },
+    const item = (data.trash || []).find(x => x.entry.id === el.dataset.id);
+    if (!item) return;
+    const meta = sessionMeta(item.entry.category, entryProg(item.entry));
+    const choice = await dialog({ type: 'sheet', title: t('trash.sessionOf', { label: meta.label, date: fmtDate(item.entry.date) }), actions: [
+      { label: t('trash.restoreToHistory'), value: 'restore', style: 'preferred' },
+      { label: t('trash.deleteForever'), value: 'purge', style: 'destructive' },
+      { label: t('common.cancel'), style: 'cancel' },
     ] });
     if (choice === 'restore') {
-      restoreFromTrash(t.entry.id);
+      restoreFromTrash(item.entry.id);
       historyChanged();
-      render(); showToast('Séance restaurée');
+      render(); showToast(t('trash.sessionRestored'));
     } else if (choice === 'purge') {
-      if (!(await confirmSheet('Supprimer définitivement ?', 'La séance ne pourra plus être restaurée.', 'Supprimer'))) return;
-      purgeFromTrash(t.entry.id);
-      save(); render(); showToast('Séance supprimée');
+      if (!(await confirmSheet(t('trash.deleteForeverQ'), t('trash.cannotRestore'), t('common.delete')))) return;
+      purgeFromTrash(item.entry.id);
+      save(); render(); showToast(t('trash.sessionDeleted'));
     }
   },
   'trash-programme': async (e, el) => {
     const up = data.userProgrammes?.[el.dataset.id];
     if (!up?.archived) return;
-    if (!(await confirmSheet(`Restaurer « ${up.name} » ?`, 'Il revient dans tes programmes avec ses séances.', 'Restaurer', false))) return;
+    if (!(await confirmSheet(t('trash.restoreProgQ', { name: up.name }), t('trash.restoreProgMsg'), t('trash.restore'), false))) return;
     restoreProgramme(el.dataset.id);
-    save(); render(); showToast('Programme restauré');
+    save(); render(); showToast(t('trash.programmeRestored'));
   },
   'trash-empty': async () => {
     const n = (data.trash || []).length;
     if (!n) return;
-    if (!(await confirmSheet(n > 1 ? `Supprimer les ${n} séances définitivement ?` : 'Supprimer la séance définitivement ?', n > 1 ? 'Elles ne pourront plus être restaurées.' : 'Elle ne pourra plus être restaurée.', 'Tout supprimer'))) return;
+    if (!(await confirmSheet(t('trash.emptyQ', { n: String(n) }), t('trash.emptyMsg', { n: String(n) }), t('trash.deleteAll')))) return;
     emptyTrash();
-    save(); render(); showToast('Corbeille vidée');
+    save(); render(); showToast(t('trash.emptied'));
   },
 });

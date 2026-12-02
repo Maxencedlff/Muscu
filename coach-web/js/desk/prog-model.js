@@ -14,7 +14,7 @@
 'use strict';
 
 const DESK_PG_RESTS = [30, 45, 60, 75, 90, 120, 150, 180, 240, 300];   // repos proposés (s) ; '' : celui de l'élève
-const DESK_PG_TECHS = [['', 'Aucune'], ['drop', 'Drop set'], ['rp', 'Rest-pause'], ['cluster', 'Cluster'], ['topback', INTENS_PLANS.topback.label]];
+const DESK_PG_TECHS = [['', t('sited.techNone')], ['drop', 'Drop set'], ['rp', 'Rest-pause'], ['cluster', 'Cluster'], ['topback', INTENS_PLANS.topback.label]];
 const DESK_PG_SETS_MAX = 10;   // séries d'un exercice (cleanSentProgramme)
 const DESK_PG_EX_MAX = 40;     // exercices d'une séance
 let deskPgSeq = 0;
@@ -169,6 +169,19 @@ function deskPgNewSession(i) {
   const k = DESK_PG_SESS_KEYS[i] || String(i + 1);
   return { key: `s${k}`, label: `Séance ${k}`, color: '#8E8E93', exercises: [] };
 }
+// Noms par défaut d'un programme créé ici (« Programme de Léa », « Séance A ») : enregistrés et envoyés en français,
+// comme les noms par défaut des plans (dietNameShown) ; affichés dans la langue du site. Un nom tapé reste tel quel
+function deskPgNameShown(name, studentName) {
+  const who = String(studentName || '').trim();
+  if (!isEn()) return name;
+  if (name === 'Programme de mon élève') return t('sited.pgBlankNoName');
+  return who && name === `Programme de ${who}`.slice(0, 40).trim() ? t('sited.pgBlankName', { name: who }) : name;
+}
+function deskPgSessShown(s) {
+  const m = /^s([A-G])$/.exec(s?.key || '');
+  if (isEn() && m && s.label === `Séance ${m[1]}`) return t('sited.sessionN', { k: m[1] });
+  return sessionLabelShown(s?.key, s?.label);
+}
 // Séance ajoutée au programme créé ici : la lettre suivante libre ; null au-delà de DESK_PG_SESS_MAX
 function deskPgAddSession(draft) {
   if (!draft || draft.sessions.length >= DESK_PG_SESS_MAX) return null;
@@ -183,8 +196,11 @@ function deskPgEmptySession(draft) { return draft?.sessions.find(s => !s.exercis
 
 // Nouvel exercice : valeurs de l'app (3 séries, 8 à 12 reps, repos de l'élève)
 function deskPgNewExercise(name) {
-  const n = String(name || '').trim().slice(0, 80);
+  let n = String(name || '').trim().slice(0, 80);
   if (!n) return null;
+  // Nom anglais d'une fiche (proposé en anglais) : le nom enregistré reste celui de la bibliothèque
+  const ent = isEn() ? catalogueEntry(n) : null;
+  if (ent && normName(exName(ent.name)) === normName(n)) n = ent.name;
   const e = { name: currentExerciseName(n), sets: 3, repMin: 8, repMax: 12, _k: `x${++deskPgSeq}` };
   if (measureOf(e) !== 'reps') { delete e.repMin; delete e.repMax; }
   return e;
@@ -211,7 +227,7 @@ function deskPgLast(rows, e) {
   let status = null;
   if (p) status = last.reps.some(n => n < p.lo) ? 'under' : last.reps.every(n => n >= p.hi) ? 'top' : 'in';
   const fixed = !!fixedReps(e);
-  const word = { under: fixed ? 'Sous les reps prévues' : 'Sous la fourchette', top: fixed ? 'Reps atteintes : monter' : 'Haut de fourchette : monter', in: 'Dans la fourchette' }[status] || '';
+  const word = { under: t(fixed ? 'sited.lastUnderFixed' : 'sited.lastUnder'), top: t(fixed ? 'sited.lastTopFixed' : 'sited.lastTop'), in: t('sited.lastIn') }[status] || '';
   return { text, status, word, doneAt: last.doneAt, kg: last.kg };
 }
 
@@ -261,5 +277,5 @@ function deskPgForOther(draft, theirs) {
 // Texte de l'envoi : « envoyé le 26 oct., vu par Léa » / « pas encore ouvert »
 function deskPgSentText(p, name) {
   if (!p?.sentAt) return '';
-  return `envoyé le ${fmtDate(p.sentAt, 'short')} · ${p.seen ? `vu par ${name}` : 'pas encore ouvert'}`;
+  return `${t('sited.sentOn', { date: fmtDate(p.sentAt, 'short') })} · ${p.seen ? t('sited.seenBy', { name }) : t('sited.notOpened')}`;
 }

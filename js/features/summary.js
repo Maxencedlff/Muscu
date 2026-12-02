@@ -51,15 +51,16 @@ function buildSummary(entry) {
     const trend = b ? bestSetTrend(b, pb) : null;
     // Progrès de la meilleure série (ligne sous le titre) : charge gagnée, sinon reps gagnées ; durée, cardio et aide à part
     const gain = trend === 'up' && measureOf(ex) === 'reps' && !isAssisted(ex) ? (b.w > pb.w ? { w: b.w - pb.w } : { r: b.r - pb.r }) : null;
-    rows.push({ name: blockName(ex, entry.exercises), weight: bs.s.weight, reps: bs.s.reps, dist: bs.s.dist, measure: measureOf(ex), kind: setKind(ex), trend, gain });
+    // Nom affiché (exName), suivi du rang du bloc (« (2e) », blockName) : le nom enregistré reste celui de l'historique
+    rows.push({ name: exName(ex.name) + blockName(ex, entry.exercises).slice(String(ex.name ?? '').length), weight: bs.s.weight, reps: bs.s.reps, dist: bs.s.dist, measure: measureOf(ex), kind: setKind(ex), trend, gain });
   });
   // 1RM estimé battu sans autre record : pour soi seulement (jamais noté dans la séance ni partagé) ; un seul par exercice,
   // ses blocs ensemble (le même exercice deux fois, js/data/blocks.js)
   exerciseGroups(entry.exercises).forEach(({ ex }) => {
     const e1s = !noted.some(r => normName(r.ex) === normName(ex.name)) && e1rmRecordSet(ex, priorOf(ex));
-    if (e1s) e1rm.push({ name: ex.name, label: 'Record 1RM est.', weight: e1s.weight, reps: e1s.reps, measure: 'reps', kind: setKind(ex) });
+    if (e1s) e1rm.push({ name: exName(ex.name), label: t('record.e1rm'), weight: e1s.weight, reps: e1s.reps, measure: 'reps', kind: setKind(ex) });
   });
-  const records = [...noted.map(r => ({ name: r.ex, label: notedLabel(r), txt: notedValueTxt(r) })), ...e1rm];
+  const records = [...noted.map(r => ({ name: exName(r.ex), label: notedLabel(r), txt: notedValueTxt(r) })), ...e1rm];
   return {
     id: entry.id, programme: entry.programme, category: entry.category, date: entry.date,
     duration: entry.duration, sets: entry.exercises.reduce((a, e) => a + workSets(e.sets).length, 0),   // séries de travail
@@ -77,22 +78,22 @@ function buildSummary(entry) {
 function summaryLine(sm, weekCount = weekStats(sm.date).count) {
   const parts = [];
   const n = sm.recordCount ?? 0;
-  if (n) parts.push(plural(n, 'record battu', 'records battus'));
+  if (n) parts.push(t('summary.recordsBeaten', { n }));
   const top = sm.rows.filter(r => r.gain).sort((a, b) => (b.gain.w || 0) - (a.gain.w || 0) || (b.gain.r || 0) - (a.gain.r || 0))[0];
   if (top) {
-    // Nom en minuscule dans la phrase, sauf un sigle (« RDL »)
-    const name = /^.\p{Ll}/u.test(top.name) ? top.name.charAt(0).toLowerCase() + top.name.slice(1) : top.name;
-    parts.push(`+${top.gain.w ? `${fmtW(top.gain.w)} ${unitLbl()}` : plural(top.gain.r, 'rep', 'reps')} sur ${name}`);
+    // Nom en minuscule dans la phrase, sauf un sigle (« RDL ») ; en anglais, le nom garde ses capitales (« Bench Press »)
+    const name = !isEn() && /^.\p{Ll}/u.test(top.name) ? top.name.charAt(0).toLowerCase() + top.name.slice(1) : top.name;
+    parts.push(t('summary.gainOn', { gain: top.gain.w ? `${fmtW(top.gain.w)} ${unitLbl()}` : t('common.reps', { n: top.gain.r }), name }));
   }
   if (parts.length) return parts.join(' · ');
-  return `Séance faite · ${weekCount > 1 ? `${weekCount} cette semaine` : 'la 1re cette semaine'}`;
+  return weekCount > 1 ? t('summary.doneWeek', { n: weekCount }) : t('summary.doneWeekFirst');
 }
 
 const TREND_HTML = {
-  up:   '<span class="sum-trend sum-trend--up" aria-label="en progrès">↑</span>',
-  down: '<span class="sum-trend sum-trend--down" aria-label="en baisse">↓</span>',
+  up:   `<span class="sum-trend sum-trend--up" aria-label="${t('summary.trendUp')}">↑</span>`,
+  down: `<span class="sum-trend sum-trend--down" aria-label="${t('summary.trendDown')}">↓</span>`,
   // Égal : rien à l'écran (un « = » gris ne se lisait pas, vague 3-t4), dit à VoiceOver
-  same: '<span class="sum-trend" aria-hidden="true"></span><span class="visually-hidden">, comme la dernière fois</span>',
+  same: `<span class="sum-trend" aria-hidden="true"></span><span class="visually-hidden">${t('summary.trendSame')}</span>`,
 };
 const NO_TREND_HTML = '<span class="sum-trend" aria-hidden="true"></span>';
 
@@ -116,7 +117,7 @@ function sumTileValueHtml(txt) {
 // Durée sous la minute : « < 1 min », dit « moins d'une minute » (juges du 26/11 : « 0 min » après une séance courte)
 function sumDurationHtml(ms) {
   if ((ms || 0) >= 60000) return sumTileValueHtml(fmtDuration(ms));
-  return `<span aria-hidden="true">&lt;\u00a01<span class="sum-tile__unit">\u00a0min</span></span><span class="visually-hidden">moins d'une minute</span>`;
+  return `<span aria-hidden="true">&lt;\u00a01<span class="sum-tile__unit">\u00a0min</span></span><span class="visually-hidden">${t('summary.underMinute')}</span>`;
 }
 
 function summaryDeltaHtml(delta, volume = 0) {
@@ -124,14 +125,14 @@ function summaryDeltaHtml(delta, volume = 0) {
   const v = fmtVolume(Math.abs(delta)), up = delta > 0;
   // Juges du 26/11 : « ↑ 124 kg sur la dernière fois » mal dit, sur 3 lignes : « 124 kg de plus », puis « que la dernière
   // fois » dessous ; en mots, sans signe ni flèche (panel t6 : pas de signe moins)
-  const more = up ? 'de plus' : 'de moins';
-  return `<span class="sum-tile__delta ${up ? 'sum-tile__delta--up' : ''}"><span aria-hidden="true"><span class="sum-tile__delta-n">${v} ${more}</span> <span class="sum-tile__delta-why">que la dernière fois</span></span><span class="visually-hidden">, ${v} ${more} que la dernière fois</span></span>`;
+  const more = up ? t('summary.more') : t('summary.less'), why = t('summary.thanLast');
+  return `<span class="sum-tile__delta ${up ? 'sum-tile__delta--up' : ''}"><span aria-hidden="true"><span class="sum-tile__delta-n">${v} ${more}</span> <span class="sum-tile__delta-why">${why}</span></span><span class="visually-hidden">, ${v} ${more} ${why}</span></span>`;
 }
 
 function summaryRecordsHtml(records) {
   if (!records.length) return '';
   return `
-        <div class="sum-section-title">Nouveaux records</div>
+        <div class="sum-section-title">${t('summary.newRecords')}</div>
         <div class="sum-list sum-records">
           ${records.map(r => `
             <div class="sum-row sum-record">
@@ -145,7 +146,7 @@ function summaryRecordsHtml(records) {
 function summaryRowsHtml(rows) {
   return rows.map(r => `
             <div class="sum-row">
-              <div class="sum-row__main"><div class="sum-row__name">${esc(r.name)}</div><div class="sum-row__sub">Meilleure série</div></div>
+              <div class="sum-row__main"><div class="sum-row__name">${esc(r.name)}</div><div class="sum-row__sub">${t('summary.bestSet')}</div></div>
               <div class="sum-row__val num">${summarySetTxt(r)}</div>
               ${TREND_HTML[r.trend] || NO_TREND_HTML}
             </div>`).join('');
@@ -158,12 +159,12 @@ function summaryUnknownMusclesHtml(h) {
     .map(e => [normName(e.name), e.name])).values()];
   if (!names.length) return '';
   return `
-        <div class="sum-section-title">Muscles à choisir</div>
+        <div class="sum-section-title">${t('summary.musclesTitle')}</div>
         <div class="sum-list">
           ${names.map(n => `
             <button class="sum-row sum-row--action" data-action="declare-muscles" data-name="${esc(n)}">
-              <div class="sum-row__main"><div class="sum-row__name">${esc(n)}</div><div class="sum-row__sub">Pour la récupération et Progrès</div></div>
-              <span class="sum-row__cta">Choisir</span>
+              <div class="sum-row__main"><div class="sum-row__name">${esc(exName(n))}</div><div class="sum-row__sub">${t('summary.musclesSub')}</div></div>
+              <span class="sum-row__cta">${t('summary.musclesCta')}</span>
             </button>`).join('')}
         </div>`;
 }
@@ -180,7 +181,7 @@ function summaryOrderHtml(sm, h) {
   if (sm.orderKept) return `
         <div class="sum-list sum-order" id="sumOrder" role="status" tabindex="-1">
           <div class="sum-row">
-            <div class="sum-row__main"><div class="sum-row__name">Ordre gardé</div><div class="sum-row__sub">La prochaine séance ${esc(sessionTitle(sm.category, sm.programme))} suivra cet ordre</div></div>
+            <div class="sum-row__main"><div class="sum-row__name">${t('summary.orderKept')}</div><div class="sum-row__sub">${t('summary.orderKeptSub', { name: esc(sessionTitle(sm.category, sm.programme)) })}</div></div>
             <span class="sum-order__check" aria-hidden="true">${icon('checkmark', 18)}</span>
           </div>
         </div>`;
@@ -188,8 +189,8 @@ function summaryOrderHtml(sm, h) {
   return `
         <div class="sum-list sum-order" id="sumOrder">
           <button class="sum-row sum-row--action" data-action="summary-keep-order">
-            <div class="sum-row__main"><div class="sum-row__name">Garder cet ordre</div><div class="sum-row__sub">Même ordre à la prochaine séance</div></div>
-            <span class="sum-row__cta">Garder</span>
+            <div class="sum-row__main"><div class="sum-row__name">${t('summary.keepOrder')}</div><div class="sum-row__sub">${t('summary.keepOrderSub')}</div></div>
+            <span class="sum-row__cta">${t('summary.keepOrderCta')}</span>
           </button>
         </div>`;
 }
@@ -220,29 +221,29 @@ function renderSummary() {
           <p class="sum-line">${sm.recordCount ? medalSvg(18) : ''}<span>${esc(summaryLine(sm))}</span></p>
         </div>
         <div class="sum-tiles sum-tiles--hero">
-          <div class="sum-tile"><div class="sum-tile__label">Durée</div><div class="sum-tile__value num">${sumDurationHtml(sm.duration)}</div></div>
+          <div class="sum-tile"><div class="sum-tile__label">${t('summary.duration')}</div><div class="sum-tile__value num">${sumDurationHtml(sm.duration)}</div></div>
           ${sm.volume > 0 || !sm.reps
-            ? `<div class="sum-tile sum-tile--hero">${summaryBodyHtml(h)}<div class="sum-tile__label">Soulevé</div><div class="sum-tile__value num">${sumTileValueHtml(fmtVolume(sm.volume))}</div>${summaryDeltaHtml(sm.delta, sm.volume)}</div>`
+            ? `<div class="sum-tile sum-tile--hero">${summaryBodyHtml(h)}<div class="sum-tile__label">${t('summary.volume')}</div><div class="sum-tile__value num">${sumTileValueHtml(fmtVolume(sm.volume))}</div>${summaryDeltaHtml(sm.delta, sm.volume)}</div>`
             : `<div class="sum-tile sum-tile--hero">${summaryBodyHtml(h)}<div class="sum-tile__label">Reps</div><div class="sum-tile__value num">${sm.reps}</div></div>`}
-          <div class="sum-tile"><div class="sum-tile__label">Séries</div><div class="sum-tile__value num">${sm.sets}</div></div>
+          <div class="sum-tile"><div class="sum-tile__label">${t('summary.sets')}</div><div class="sum-tile__value num">${sm.sets}</div></div>
         </div>
-        ${sm.needsBodyKg ? `<button class="sum-hint" data-action="set-body-weight">Ajoute ton poids pour compter les exercices au poids du corps ${icon('chevron.right', 14)}</button>` : ''}
+        ${sm.needsBodyKg ? `<button class="sum-hint" data-action="set-body-weight">${t('summary.bodyKgHint')} ${icon('chevron.right', 14)}</button>` : ''}
         ${shareStoryButton(sm.id, 'sum-share')}
         ${summaryRecordsHtml(sm.records)}
         ${summaryStrengthHtml(h)}
-        <div class="sum-section-title">Exercices</div>
+        <div class="sum-section-title">${t('summary.exercises')}</div>
         <div class="sum-list">
           ${summaryRowsHtml(sm.rows)}
         </div>
         ${summaryOrderHtml(sm, h)}
         ${summaryUnknownMusclesHtml(h)}
         <div class="sum-section-title">Notes</div>
-        <textarea id="summaryNotes" class="sum-notes" rows="3" maxlength="${SESSION_NOTES_MAX}" placeholder="Comment s'est passée la séance ?"
-                  aria-label="Notes de séance">${esc(h?.notes || '')}</textarea>
+        <textarea id="summaryNotes" class="sum-notes" rows="3" maxlength="${SESSION_NOTES_MAX}" placeholder="${t('summary.notesPlaceholder')}"
+                  aria-label="${t('summary.notesLabel')}">${esc(h?.notes || '')}</textarea>
         ${coachNotesHint()}
         ${summarySocialGroup(h)}
         ${stravaSummaryGroup(h)}
-        <div class="sum-done-bar"><button class="sum-done" data-action="summary-done">Terminé</button></div>
+        <div class="sum-done-bar"><button class="sum-done" data-action="summary-done">${t('summary.done')}</button></div>
       </div>
     </div>`;
 }
@@ -280,12 +281,12 @@ function summaryNotesInput(value) {
 function askFinishSession(done, total) {
   const dur = fmtDuration(Date.now() - activeSession.startedAt);
   return dialog({ type: 'sheet',
-    title: done ? 'Terminer la séance ?' : 'Aucune série validée',
-    message: done ? `${done} / ${total} séries · ${dur}` : 'Valide au moins une série pour enregistrer la séance.',
+    title: done ? t('summary.finishTitle') : t('summary.noSetsTitle'),
+    message: done ? t('summary.finishMsg', { done, total, dur }) : t('summary.noSetsMsg'),
     actions: [
-      ...(done ? [{ label: 'Enregistrer la séance', value: 'save', style: 'preferred' }] : []),
-      { label: 'Abandonner la séance', value: 'discard', style: 'destructive' },
-      { label: done ? 'Continuer' : 'Continuer la séance', style: 'cancel' },
+      ...(done ? [{ label: t('summary.saveSession'), value: 'save', style: 'preferred' }] : []),
+      { label: t('summary.discardSession'), value: 'discard', style: 'destructive' },
+      { label: done ? t('common.continue') : t('summary.continueSession'), style: 'cancel' },
     ] });
 }
 
@@ -350,11 +351,11 @@ async function saveSessionEntry() {
   recomputePRFromHistory();
   if (save(true)) return entry;
 
-  const act = await dialog({ title: 'Espace de stockage plein',
-    message: 'Exporte tes données pour ne pas perdre cette séance.',
+  const act = await dialog({ title: t('summary.storageFullTitle'),
+    message: t('summary.storageFullMsg'),
     actions: [
-      { label: 'Plus tard', style: 'cancel' },
-      { label: 'Exporter', value: 'export', style: 'preferred' },
+      { label: t('common.later'), style: 'cancel' },
+      { label: t('summary.export'), value: 'export', style: 'preferred' },
     ] });
   if (act === 'export') await exportData(themePref());
   data.history = data.history.filter(h => h !== entry);
@@ -371,8 +372,8 @@ registerActions({
     const { total, done } = sessionSetCounts();
     const choice = await askFinishSession(done, total);
     if (choice === 'discard') {
-      if (done && !(await confirmSheet('Abandonner la séance ?', `Les ${done} séries validées seront perdues.`, 'Abandonner'))) return;
-      leaveSession('Séance abandonnée');
+      if (done && !(await confirmSheet(t('summary.discardTitle'), t('summary.discardMsg', { n: done }), t('summary.discard')))) return;
+      leaveSession(t('summary.discarded'));
       return;
     }
     if (choice !== 'save') return;
@@ -397,8 +398,8 @@ registerActions({
     openSummary(); window.scrollTo(0, 0);
     // Le bilan montre déjà que la séance est enregistrée : pas de toast sur son titre, annonce VoiceOver.
     // Ferme le toast « Série validée · Annuler » de la dernière série, devenu sans objet.
-    document.querySelectorAll('.toast').forEach(t => t.remove());
-    announce('Séance enregistrée');
+    document.querySelectorAll('.toast').forEach(el => el.remove());
+    announce(t('summary.saved'));
   },
   'summary-keep-order': () => {
     const sm = lastSummary, list = sm && summaryOrderList(sm);

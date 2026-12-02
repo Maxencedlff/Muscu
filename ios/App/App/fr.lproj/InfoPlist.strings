@@ -1,0 +1,19 @@
+/* Textes des autorisations d'iOS en français : copie exacte de ceux d'Info.plist (langue de développement fr). */
+
+"NSAppleMusicUsageDescription" = "MDLF Training affiche le morceau en cours et te permet de le contrôler pendant ta séance.";
+
+"NSCameraUsageDescription" = "MDLF Training utilise l'appareil photo pour scanner le code-barres d'un aliment ou le QR code qui relie ton ordinateur (coach), pour photographier ou numériser un programme d'entraînement sur papier (le texte est lu directement sur ton appareil ; la photo part telle quelle, à Anthropic, seulement si tu demandes l'aide de l'IA), pour ta photo de profil, pour tes photos de progression, et pendant un appel vidéo avec ton coach ou ton élève (l'image va directement à l'autre personne, chiffrée de bout en bout, et n'est jamais enregistrée). Elles sont gardées chiffrées dans ton coffre sur ton iPhone ; seules celles que tu choisis d'envoyer à ton coach comme photos de bilan partent, chiffrées pour lui seul. Dans un bilan, il sert aussi à filmer une courte vidéo d'une exécution pour ton coach : elle est chiffrée sur ton iPhone pour lui seul et ne part que si tu la joins au bilan.";
+
+"NSMicrophoneUsageDescription" = "MDLF Training utilise le micro quand tu dictes ton programme d'entraînement, quand tu enregistres un message vocal ou une vidéo pour ton coach dans un bilan, et pendant un appel vidéo avec ton coach ou ton élève. Dictée : ta voix est transformée en texte directement sur ton appareil, elle n'est ni enregistrée ni envoyée. Bilan : le son est chiffré sur ton appareil pour ton coach seul, et ne part que si tu le joins au bilan. Appel vidéo : ta voix va directement à l'autre personne, chiffrée de bout en bout, et l'appel n'est jamais enregistré.";
+
+"NSSpeechRecognitionUsageDescription" = "MDLF Training transforme ta dictée en texte pour remplir ton programme d'entraînement. La reconnaissance se fait sur ton appareil, hors ligne. Si ton appareil ne sait pas le faire hors ligne, la dictée n'est pas proposée.";
+
+"NSPhotoLibraryUsageDescription" = "MDLF Training ouvre ta photothèque pour choisir ta photo de profil, visible de tes amis et de ton coach, ou une photo de progression. Une photo de progression est gardée chiffrée dans ton coffre sur ton iPhone ; elle ne part que si tu choisis de l'envoyer à ton coach comme photo de bilan, chiffrée pour lui seul. Dans un bilan, tu peux aussi y choisir une courte vidéo d'une exécution : elle est chiffrée sur ton iPhone pour ton coach seul et ne part que si tu la joins au bilan.";
+
+"NSPhotoLibraryAddUsageDescription" = "MDLF Training enregistre l'image de ta séance dans Photos quand tu choisis « Enregistrer l'image ».";
+
+"NSFaceIDUsageDescription" = "MDLF Training utilise Face ID pour ouvrir ton coffre à photos de progression.";
+
+"NSHealthShareUsageDescription" = "MDLF Training lit ton poids dans Santé pour suivre ta prise de masse à côté de tes charges, tes courses et sorties vélo (Apple Watch, Strava…) pour les afficher dans ton historique et tenir compte de la fatigue de tes jambes, et ton sommeil pour afficher ta nuit à côté de ta récupération. Ces données restent sur ton iPhone. Seule exception, si tu l'actives toi-même dans « Partager avec mon coach » : l'app lit aussi tes pas et tes entraînements cardio, et envoie à ton coach, à lui seul, un résumé de chaque jour (nombre de pas, durée de sommeil, minutes de cardio), qui sert aussi à préremplir les bilans qu'il te demande. Rien d'autre de Santé ne quitte ton iPhone.";
+
+"NSHealthUpdateUsageDescription" = "MDLF Training enregistre tes séances terminées dans Santé : la musculation comme entraînement « Musculation », le cardio fait sur une machine (tapis, vélo, elliptique, rameur, escaliers) dans son type, avec sa durée, l'énergie estimée et la distance.";

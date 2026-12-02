@@ -17,7 +17,7 @@ let persistWarned = false; // un seul avertissement « stockage plein » par sé
 // target : { ex, si } (série), { ex } (exercice), { at } (exercice retiré, sa position) ; sans onAction, le texte seul.
 const SESS_UNDO_MS = 6000;
 let sessUndo = null;
-function sessionUndo(text, { target = {}, label = 'Annuler', onAction = null, state = '', ms = onAction ? SESS_UNDO_MS : 3000, paint = true, assertive = false } = {}) {
+function sessionUndo(text, { target = {}, label = t('common.cancel'), onAction = null, state = '', ms = onAction ? SESS_UNDO_MS : 3000, paint = true, assertive = false } = {}) {
   clearTimeout(sessUndo?.timer);
   document.querySelector('.toast')?.remove();
   sessUndo = { ...target, text, label, onAction, state };
@@ -29,7 +29,7 @@ function sessionUndo(text, { target = {}, label = 'Annuler', onAction = null, st
     if (inSession()) collapseExUndo(render);
   };
   sessUndo.timer = setTimeout(expire, ms);
-  announce(onAction ? `${text}. ${label} disponible` : text, assertive);   // une erreur : annoncée en assertif, comme son toast
+  announce(onAction ? t('session.undoAvailable', { text, label }) : text, assertive);   // une erreur : annoncée en assertif, comme son toast
   if (!inSession()) return;
   // paint false (message d'une saisie refusée) : la ligne est posée sans redessiner, pour garder le champ signalé et le focus
   const card = paint ? null : exCardOf(activeSession.exercises.indexOf(sessUndo.ex));
@@ -241,7 +241,7 @@ function persistSession() {
   syncWatch();
   if (saved || !activeSession || persistWarned) return;
   persistWarned = true;
-  showToast('Stockage plein, séance non enregistrée', { error: true });
+  showToast(t('session.storageFull'), { error: true });
 }
 
 function endSession() {
@@ -288,8 +288,14 @@ function exBadges(ex) {
   if (all !== ex.sets) for (const k of [...badges.keys()]) if (!ex.sets.includes(k)) badges.delete(k);
   return badges;
 }
+// Nom affiché d'un bloc (blockName, js/data/blocks.js : « Squat (2e) ») : le nom de l'exercice dans la
+// langue de l'app (exName), le reste tel quel. Affichage seulement : jamais pour comparer ni enregistrer.
+function blockNameShown(ex, xs) {
+  const n = blockName(ex, xs), raw = String(ex?.name ?? '');
+  return raw && n.startsWith(raw) ? exName(raw) + n.slice(raw.length) : n;
+}
 // Nom affiché d'un exercice de la séance : « Extension quadriceps (2e) » pour son 2e bloc (js/data/blocks.js)
-function exLabel(ex) { return blockName(ex, activeSession?.exercises); }
+function exLabel(ex) { return blockNameShown(ex, activeSession?.exercises); }
 
 // Objectif de reps (ou de durée) d'une série : la même série la dernière fois, sinon l'objectif par
 // défaut de l'exercice (premier essai). Montré en gris dans la case vide, pris si elle le reste.
@@ -346,7 +352,7 @@ function nextSetParts() {
   // Sous-série sans objectif de reps (pas faite la dernière fois) : sa charge seule, « Reprise 1 · 70 kg »
   const load = String(s.reps ?? '') !== '' ? ` · ${m !== 'reps' || kind !== 'charge' ? measureSetTxt(s, m, kind) : loadTimes(s.weight) + s.reps}`
     : sub && hasLoad(s.weight) ? ` · ${fmtW(s.weight, { plain: true })} ${unitLbl()}` : '';
-  const step = sub ? sub.label : warmLook(ex, s) ? 'Échauffement' : `${holdGuide(ex) ? 'Maintien' : 'Série'} ${blockSetNo(ex, cur.si)}${hasSide2(s) ? ` · ${sideWord(ex, 1)}` : unilateralLimb(ex) && !isWarmupSet(s) ? ` · 2 ${unilateralLimb(ex) === 'jambe' ? 'jambes' : 'bras'}` : ''}`;   // compte des séries de travail, comme leur ligne ; par bras : le bras qui commence ; un bras sur une ligne : « 2 bras »
+  const step = sub ? sub.label : warmLook(ex, s) ? t('warmup.label') : `${t(holdGuide(ex) ? 'session.holdN' : 'session.setN', { n: String(blockSetNo(ex, cur.si)) })}${hasSide2(s) ? ` · ${sideWord(ex, 1)}` : unilateralLimb(ex) && !isWarmupSet(s) ? ` · ${t(unilateralLimb(ex) === 'jambe' ? 'session.twoLegs' : 'session.twoArms')}` : ''}`;   // compte des séries de travail, comme leur ligne ; par bras : le bras qui commence ; un bras sur une ligne : « 2 bras »
   return { name: exLabel(ex), step, load, tail: step + load, sub: !!sub, side: !sub && hasSide2(s) };
 }
 // « Développé incliné · Série 1 · 30 kg × 10 »
@@ -374,18 +380,18 @@ function bumpReady(ex) {
 // insécables dans chaque morceau : une ligne ne se coupe qu'après un « · » suivi d'un morceau entier.
 function doneExtraLines(ex) {
   if (measureOf(ex) !== 'reps') return [];
-  const work = workSets(ex.sets), kind = loadKind(ex), nb = t => t.replace(/ /g, '\u00a0'), up = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const work = workSets(ex.sets), kind = loadKind(ex), nb = x => x.replace(/ /g, '\u00a0'), up = x => x.charAt(0).toUpperCase() + x.slice(1);
   const subsTxt = xs => xs.map(x => measureSetTxt(x, 'reps', kind)).join(', ');
   const parts = work.filter(s => subSetsOf(s).length).map(s => {
     const name = up(TECHS[setTech(s)].subName), a = subsTxt(subSetsOf(s)), b = hasSide2(s) ? subsTxt(side2SubsOf(s)) : null;
     if (b === null || b === a) return nb(`${name} ${a}`);
-    return `${nb(`${name} :`)} ${nb(`${sideShort(ex, 1).toLowerCase()} ${a}`)} · ${nb(`${sideShort(ex, 2).toLowerCase()} ${b || '—'}`)}`;
+    return `${nb(t('session.colonLabel', { label: name }))} ${nb(`${sideShort(ex, 1).toLowerCase()} ${a}`)} · ${nb(`${sideShort(ex, 2).toLowerCase()} ${b || '—'}`)}`;
   });
   const lines = parts.length ? [parts.join(' · ')] : [];
   const two = work.filter(hasSide2);
   // Chaque bras, toujours (la 1re ligne ne dit plus que « 3 séries · 14 kg · 2 bras »)
   if (two.length) {
-    const txt = (sets, side) => `${sideName(ex, side)} : ${setsTextRead(sets, 'reps', kind)}`;
+    const txt = (sets, side) => t('session.sideLine', { side: sideName(ex, side), sets: setsTextRead(sets, 'reps', kind) });
     lines.push(txt(two, 1), txt(two.map(s => s.side2), 2));
   }
   return lines;
@@ -403,7 +409,7 @@ function doneSummary(ex) {
   // « Bras droit : … » (doneExtraLines ; panel du 21/11 : « 3 × 10/10/9 » ne disait que le bras gauche)
   if (work.some(hasSide2)) {
     const w2 = Math.max(maxW, ...work.map(s => parseFloat(s.side2?.weight) || 0));
-    return `${plural(work.length, 'série', 'séries')}${w2 ? ` · ${fmtW(w2, { plain: true })} ${unitLbl()}` : ''} · 2\u00a0${unilateralLimb(ex) === 'jambe' ? 'jambes' : 'bras'}`;
+    return `${t('common.sets', { n: work.length })}${w2 ? ` · ${fmtW(w2, { plain: true })} ${unitLbl()}` : ''} · ${t(unilateralLimb(ex) === 'jambe' ? 'session.twoLegsNb' : 'session.twoArmsNb')}`;
   }
   return `${work.length} × ${same ? reps[0] : reps.join('/')}${maxW ? ` · ${fmtW(maxW, { plain: true })} ${unitLbl()}` : ''}`;
 }
@@ -442,9 +448,9 @@ function renderSession() {
         title: `<span class="navbar__title-main"${longTitle !== meta.label ? ` data-short="${meta.label}"` : ''}>${longTitle}</span>
                 <span class="navbar__title-ex" aria-hidden="true"></span>
                 <span class="navbar__title-sub session-sub num"><span id="session-count">${done}/${total}</span> · <span id="session-clock">${fmtClock(Date.now() - activeSession.startedAt)}</span></span>`,
-        left: `<button class="navbar__icon" data-action="back" aria-label="Réduire la séance">${icon('chevron.down', 24)}</button>`,
-        right: `<button class="navbar__text navbar__text--bold" data-action="finish-session">Terminer</button>`,
-        extra: `<div class="progress-bar session-progress" role="progressbar" aria-label="Séries validées" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}">
+        left: `<button class="navbar__icon" data-action="back" aria-label="${t('session.minimize')}">${icon('chevron.down', 24)}</button>`,
+        right: `<button class="navbar__text navbar__text--bold" data-action="finish-session">${t('session.finish')}</button>`,
+        extra: `<div class="progress-bar session-progress" role="progressbar" aria-label="${t('session.setsDone')}" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}">
           <div class="progress-bar__fill" style="width:${pct}%"></div>
         </div>` })}
       <div class="session-content">
@@ -453,7 +459,7 @@ function renderSession() {
         ${lastSessionNoteHtml()}
         ${exHtml}
         ${sessionFinishBtnHtml(total, done)}
-        <button class="session-add-ex-btn" data-action="add-session-ex">${icon('plus', 20)} Ajouter un exercice</button>
+        <button class="session-add-ex-btn" data-action="add-session-ex">${icon('plus', 20)} ${t('session.axAddTitle')}</button>
       </div>
     </div>
     ${renderRestOverlay()}`;
@@ -464,7 +470,7 @@ function renderSession() {
 function sessionFinishBtnHtml(total, done) {
   const xs = activeSession.exercises;
   if (!total || done < total || xs.some((x, ei) => techPending(xs, activeSession.lastDone, ei))) return '';
-  return '<button class="btn btn--primary btn--full session-finish-btn" data-action="finish-session">Terminer la séance</button>';
+  return `<button class="btn btn--primary btn--full session-finish-btn" data-action="finish-session">${t('session.finishWorkout')}</button>`;
 }
 
 // Exercice terminé : une ligne de résumé qui se déplie au tap
@@ -517,7 +523,7 @@ function exVolumeHtml(ex, allDone) {
   const prevVol  = comparableVolume(ex, prevSl, currentBodyKg(), doneSets);
   const delta    = curVol - prevVol;
   return curVol > 0 && prevVol > 0 && Math.round(delta) > 0
-    ? ` · <span class="ex-vol__delta ${allDone ? 'ex-vol__delta--up' : ''}">+${fmtVolume(delta)} de volume</span><span class="visually-hidden"> de plus que la dernière fois</span>` : '';
+    ? ` · <span class="ex-vol__delta ${allDone ? 'ex-vol__delta--up' : ''}">${t('session.volumeUp', { vol: fmtVolume(delta) })}</span><span class="visually-hidden">${t('session.volumeUpSr')}</span>` : '';
 }
 
 // Sous le nom : seulement la prescription du coach (« Coach : 60 kg × 8 », sa charge reste affichée toute la séance).
@@ -525,9 +531,9 @@ function exVolumeHtml(ex, allDone) {
 // cls : 'ex-goal--member' sous un exercice de superset (aligné sur son nom)
 function exGoalHtml(ex, cls = '') {
   const d = sessExData(ex);
-  const t = d && measureOf(d) === 'reps' && hasPrescLoad(d) ? exerciseGoal(activeSession.category, d, activeSession.programme) : null;
-  if (!t?.coach) return exBeatHtml(ex, cls);
-  return `<div class="ex-goal ex-goal--coach num ${cls}"><span aria-hidden="true">Coach : ${esc(t.text)}</span><span class="visually-hidden">Prescrit par ${myCoachWord('ton')} : ${esc(t.spoken)}</span></div>`;
+  const goal = d && measureOf(d) === 'reps' && hasPrescLoad(d) ? exerciseGoal(activeSession.category, d, activeSession.programme) : null;
+  if (!goal?.coach) return exBeatHtml(ex, cls);
+  return `<div class="ex-goal ex-goal--coach num ${cls}"><span aria-hidden="true">${t('session.coachPresc', { text: esc(goal.text) })}</span><span class="visually-hidden">${t('session.prescBy', { coach: myCoachWord('ton'), text: esc(goal.spoken) })}</span></div>`;
 }
 
 // « À battre : 42,5 kg × 8 » : l'objectif de l'accueil (exerciseGoal, même calcul), sous le nom, avec sa raison en une
@@ -538,17 +544,17 @@ function exGoalHtml(ex, cls = '') {
 function exBeatHtml(ex, cls = '') {
   const d = sessExData(ex);
   if (!d || measureOf(ex) !== 'reps' || ex.sets.every(s => s.done)) return '';
-  const t = exerciseGoal(activeSession.category, d, activeSession.programme);
-  if (!t?.goal) return '';
+  const goal = exerciseGoal(activeSession.category, d, activeSession.programme);
+  if (!goal?.goal) return '';
   const lp = lastPerf(activeSession.programme, activeSession.category, d);
   const best = lp ? bestSet(weakSets(lp.ex.sets).filter(s => (parseInt(s.reps) || 0) > 0)) : null;
-  const heavier = best && t.goal.w > best.w, fewer = heavier && t.goal.r < best.r;
-  const why = fewer ? 'Plus lourd, donc moins de reps : c\'est normal.' : heavier ? 'Un peu plus lourd que la dernière fois.'
-    : best && t.goal.r > best.r ? 'Une rep de plus que la dernière fois.' : 'Refais au moins aussi bien que la dernière fois.';
+  const heavier = best && goal.goal.w > best.w, fewer = heavier && goal.goal.r < best.r;
+  const why = fewer ? t('session.beatWhyFewer') : heavier ? t('session.beatWhyHeavier')
+    : best && goal.goal.r > best.r ? t('session.beatWhyOneRep') : t('session.beatWhyMatch');
   const ei = activeSession.exercises.indexOf(ex);
-  const kg = `${fmtW(t.goal.w, { plain: true })} ${unitLbl()}`;
-  const btn = heavier && bumpReady(ex) ? `<button class="bump-chip ex-beat__btn" data-action="bump-weight" data-ei="${ei}" aria-label="Mettre ${kg} dans les cases, ${esc(exLabel(ex))}">Mettre ${kg}</button>` : '';
-  return `<div class="ex-beat ${cls}"><p class="ex-beat__txt"><b class="num">À battre : ${esc(t.text)}</b> <span>${why}</span></p>${btn}</div>`;
+  const kg = `${fmtW(goal.goal.w, { plain: true })} ${unitLbl()}`;
+  const btn = heavier && bumpReady(ex) ? `<button class="bump-chip ex-beat__btn" data-action="bump-weight" data-ei="${ei}" aria-label="${t('session.bumpAria', { load: kg, name: esc(exLabel(ex)) })}">${t('session.bump', { load: kg })}</button>` : '';
+  return `<div class="ex-beat ${cls}"><p class="ex-beat__txt"><b class="num">${t('session.toBeat', { text: esc(goal.text) })}</b> <span>${why}</span></p>${btn}</div>`;
 }
 
 // Exercice jamais fait (aucune dernière fois, aucune charge prévue) et rien de validé : une ligne grise dit quelle
@@ -562,7 +568,7 @@ function exFirstTimeHtml(ex, cls = '') {
   // Le nombre de la case Reps (12 par défaut) : la consigne disait « 15 fois » face à une case à 12 (retour d'Inès du 26/11)
   const s0 = workSets(ex.sets).find(s => !s.done);
   const reps = parseInt(s0?.reps) || parseInt(s0 && setGoal(ex, s0)) || 12;   // case vide : son nombre en gris (setGoal)
-  return `<div class="ex-first ${cls}">Première fois : prends une charge que tu pourrais soulever ${reps + 3} fois, et fais-en ${reps}</div>`;
+  return `<div class="ex-first ${cls}">${t('session.firstTime', { max: String(reps + 3), reps: String(reps) })}</div>`;
 }
 
 // Sous-titre de la carte : record, repos de l'exercice (modifiable), hausse de volume
@@ -581,10 +587,10 @@ function exSubHtml(ex, ei, allDone) {
   const pr   = measureOf(ex) === 'reps' && !blockRole(ex) && headRecordShown() && sessExData(ex)?.pr ? liveHeadRecord(ex, sessExData(ex).pr) : null;
   const rest = fmtRest(exRest(ex));
   const tempo = parseTempo(ex.tempo) && measureOf(ex) === 'reps'
-    ? `<span class="tempo-pill num" aria-label="Tempo ${esc(shortTempo(ex.tempo))}${ex.tempoGuide === true ? ', guidé au son' : ''}">${ex.tempoGuide === true ? icon('music', 12) : ''}Tempo ${esc(shortTempo(ex.tempo))}</span> `
+    ? `<span class="tempo-pill num" aria-label="${t(ex.tempoGuide === true ? 'session.tempoSetGuided' : 'session.tempoOf', { tempo: esc(shortTempo(ex.tempo)) })}">${ex.tempoGuide === true ? icon('music', 12) : ''}${t('session.tempoOf', { tempo: esc(shortTempo(ex.tempo)) })}</span> `
     : '';
   const range = repRangeHtml(ex);
-  return `${tempo}${range ? `<span class="num">${range}</span> · ` : ''}${pr ? `<span class="num">Record ${fmtW(pr.weight, { plain: true })} × ${esc(pr.reps)}</span> · ` : ''}<button class="ex-rest-link num" data-action="set-ex-rest" data-ei="${ei}" aria-label="Repos ${fmtRestSpoken(exRest(ex))}, modifier">Repos ${rest}</button>${exVolumeHtml(ex, allDone)}`;
+  return `${tempo}${range ? `<span class="num">${range}</span> · ` : ''}${pr ? `<span class="num">${t('session.recordHead', { w: fmtW(pr.weight, { plain: true }), r: esc(pr.reps) })}</span> · ` : ''}<button class="ex-rest-link num" data-action="set-ex-rest" data-ei="${ei}" aria-label="${t('rest.linkAria', { time: fmtRestSpoken(exRest(ex)) })}">${t('rest.link', { time: rest })}</button>${exVolumeHtml(ex, allDone)}`;
 }
 
 function renderExerciseCard(ex, ei, cur) {
@@ -603,7 +609,7 @@ function renderExerciseCard(ex, ei, cur) {
   // et ses sous-séries sous la série (js/features/session-intensif.js), puis le second côté d'une série notée par bras
   // (js/features/session-unilateral.js)
   // Bloc de pré-fatigue (js/data/blocks.js) : « Pré-fatigue » en tête, comme « Échauffement »
-  const rows = delUndoRows(ex, ex.sets.map((s, si) => `${si === 0 && blockRole(ex) === 'prefat' ? '<div class="sets__caption">Pré-fatigue</div>' : si === 0 && warmLook(ex, s) ? '<div class="sets__caption">Échauffement</div>' : ''}${hasSide2(s) ? `<div class="sets__caption sets__caption--pair" aria-hidden="true">Série ${setDisplayNo(ex.sets, si)}</div>` : ''}${renderSetRow(ex, ei, s, si, cur)}${techBlockHtml(ex, ei, s, si)}${side2RowsHtml(ex, ei, s, si)}`)).join('');
+  const rows = delUndoRows(ex, ex.sets.map((s, si) => `${si === 0 && blockRole(ex) === 'prefat' ? `<div class="sets__caption">${t('session.capPrefat')}</div>` : si === 0 && warmLook(ex, s) ? `<div class="sets__caption">${t('warmup.label')}</div>` : ''}${hasSide2(s) ? `<div class="sets__caption sets__caption--pair" aria-hidden="true">${t('session.setN', { n: String(setDisplayNo(ex.sets, si)) })}</div>` : ''}${renderSetRow(ex, ei, s, si, cur)}${techBlockHtml(ex, ei, s, si)}${side2RowsHtml(ex, ei, s, si)}`)).join('');
 
   // Exercice de la série à faire : sa vignette cerclée d'orange (la série en cours, seul autre orange de la carte)
   const isCur = cur && cur.ei === ei;
@@ -616,10 +622,10 @@ function renderExerciseCard(ex, ei, cur) {
         ${allDone
           ? `<button class="ex-card__name ex-card__name--btn" data-action="toggle-ex" data-ei="${ei}" aria-expanded="true">${esc(exLabel(ex))}</button>`
           : howTo
-            ? `<h2 class="ex-card__name ex-card__name--howto"><button class="ex-howto" data-action="ex-howto" data-ei="${ei}" aria-label="${esc(exLabel(ex))}, comment faire"><span class="ex-howto__text">${howToNameHtml(exLabel(ex))}</span></button></h2>`
+            ? `<h2 class="ex-card__name ex-card__name--howto"><button class="ex-howto" data-action="ex-howto" data-ei="${ei}" aria-label="${t('session.howToAria', { name: esc(exLabel(ex)) })}"><span class="ex-howto__text">${howToNameHtml(exLabel(ex))}</span></button></h2>`
             : `<h2 class="ex-card__name">${esc(exLabel(ex))}</h2>`}
-        <span class="ex-card__count num"><span aria-hidden="true">${doneN}/${ex.sets.length}</span><span class="visually-hidden">${doneN} sur ${ex.sets.length} ${setNoun(ex, ex.sets.length)} ${holdGuide(ex) ? (ex.sets.length > 1 ? 'validés' : 'validé') : (ex.sets.length > 1 ? 'validées' : 'validée')}</span></span>
-        <button class="ex-card__more" data-action="ex-menu" data-ei="${ei}" aria-label="Options de ${esc(exLabel(ex))}">${icon('ellipsis', 22)}</button>
+        <span class="ex-card__count num"><span aria-hidden="true">${doneN}/${ex.sets.length}</span><span class="visually-hidden">${t(holdGuide(ex) ? 'session.countSrHold' : 'session.countSrSet', { done: String(doneN), n: ex.sets.length })}</span></span>
+        <button class="ex-card__more" data-action="ex-menu" data-ei="${ei}" aria-label="${t('session.optionsOf', { name: esc(exLabel(ex)) })}">${icon('ellipsis', 22)}</button>
       </div>
       ${exGoalHtml(ex)}${exFirstTimeHtml(ex)}
       ${gripLineHtml(ex, ei)}
@@ -630,16 +636,16 @@ function renderExerciseCard(ex, ei, cur) {
       ${bandPickerHtml(ex, ei)}
       ${coachSessionTipHtml(ex)}
       ${sideFirstLinkHtml(ex, ei)}
-      <div class="sets${ex.sets.some(st => warmLook(ex, st)) ? ' sets--warm' : ''}${exBySide(ex) ? ' sets--sides' : ex.sets.some(st => TECHS[setTech(st)]?.sub) ? ' sets--tech' : ''}${holdGuide(ex) ? ' sets--noload' : ''}" role="group" aria-label="${holdGuide(ex) ? 'Maintiens' : 'Séries'} de ${esc(exLabel(ex))}${blockRole(ex) ? `, ${blockRoleLabel(ex).toLowerCase()}` : ''}">
+      <div class="sets${ex.sets.some(st => warmLook(ex, st)) ? ' sets--warm' : ''}${exBySide(ex) ? ' sets--sides' : ex.sets.some(st => TECHS[setTech(st)]?.sub) ? ' sets--tech' : ''}${holdGuide(ex) ? ' sets--noload' : ''}" role="group" aria-label="${t(holdGuide(ex) ? 'session.holdsOfAria' : 'session.setsOfAria', { name: esc(exLabel(ex)) })}${blockRole(ex) ? `, ${blockRoleLabel(ex).toLowerCase()}` : ''}">
         <div class="sets__head" aria-hidden="true">
-          <span>${holdGuide(ex) ? 'N°' : 'Série'}</span><span>Avant</span>
+          <span>${holdGuide(ex) ? t('session.colNo') : t('session.colSet')}</span><span>${t('session.colPrev')}</span>
           <span>${loadHeader(ex)}</span><span>${countHeader(ex)}</span>
           <span>${icon('checkmark', 14)}</span>
         </div>
         ${rows}
       </div>
       <div class="ex-card__foot">
-        <button class="add-set-link" data-action="add-set" data-ei="${ei}" aria-label="Ajouter ${holdGuide(ex) ? 'un maintien' : 'une série'}, ${esc(ex.name)}">${icon('plus', 16)} ${holdGuide(ex) ? 'Maintien' : 'Série'}</button>
+        <button class="add-set-link" data-action="add-set" data-ei="${ei}" aria-label="${t(holdGuide(ex) ? 'session.addHoldAria' : 'session.addSetAria', { name: esc(exName(ex.name)) })}">${icon('plus', 16)} ${holdGuide(ex) ? t('session.hold') : t('session.colSet')}</button>
         ${exNoteFootHtml(ex, ei)}
         ${orderBtnHtml(ei, cur)}
       </div>
@@ -683,16 +689,16 @@ function renderGroupCard(members, cur, tags) {
         <div class="ss-member">
           <span class="ss-tag" aria-hidden="true">${tags[ei]}</span>
           ${howTo
-            ? `<button class="ex-howto ss-member__name" data-action="ex-howto" data-ei="${ei}" aria-label="${esc(exLabel(ex))}, comment faire"><span class="ex-howto__text">${howToNameHtml(exLabel(ex))}</span></button>`
+            ? `<button class="ex-howto ss-member__name" data-action="ex-howto" data-ei="${ei}" aria-label="${t('session.howToAria', { name: esc(exLabel(ex)) })}"><span class="ex-howto__text">${howToNameHtml(exLabel(ex))}</span></button>`
             : `<span class="ss-member__name">${esc(exLabel(ex))}</span>`}
-          <span class="ex-card__count num"><span aria-hidden="true">${n}/${ex.sets.length}</span><span class="visually-hidden">${n} sur ${plural(ex.sets.length, 'série validée', 'séries validées')}</span></span>
-          <button class="ex-card__more" data-action="ex-menu" data-ei="${ei}" aria-label="Options de ${esc(exLabel(ex))}">${icon('ellipsis', 22)}</button>
+          <span class="ex-card__count num"><span aria-hidden="true">${n}/${ex.sets.length}</span><span class="visually-hidden">${t('session.countSrSet', { done: String(n), n: ex.sets.length })}</span></span>
+          <button class="ex-card__more" data-action="ex-menu" data-ei="${ei}" aria-label="${t('session.optionsOf', { name: esc(exLabel(ex)) })}">${icon('ellipsis', 22)}</button>
         </div>${exGoalHtml(ex, 'ex-goal--member')}${exFirstTimeHtml(ex, 'ex-goal--member')}`;
   }).join('');
 
-  const rounds = ssRounds(xs, members).map((round, t) => `
-        <div class="ss-round" role="group" aria-label="Tour ${t + 1}">
-          <div class="ss-round__title">Tour ${t + 1}</div>
+  const rounds = ssRounds(xs, members).map((round, ri) => `
+        <div class="ss-round" role="group" aria-label="${t('session.roundN', { n: String(ri + 1) })}">
+          <div class="ss-round__title">${t('session.roundN', { n: String(ri + 1) })}</div>
           ${round.map(({ ei, si }) => `${renderSetRow(xs[ei], ei, xs[ei].sets[si], si, cur, tags[ei])}${techBlockHtml(xs[ei], ei, xs[ei].sets[si], si)}${side2RowsHtml(xs[ei], ei, xs[ei].sets[si], si, tags[ei])}`).join('')}
         </div>`).join('');
   const rest = fmtRest(exRest(xs[members.at(-1)]));
@@ -708,23 +714,23 @@ function renderGroupCard(members, cur, tags) {
         ${allDone
           ? `<button class="ex-card__name ex-card__name--btn" data-action="toggle-ex" data-ei="${head}" aria-expanded="true">${kind}</button>`
           : `<h2 class="ex-card__name">${kind}</h2>`}
-        <span class="ex-card__count num"><span aria-hidden="true">${doneN}/${total}</span><span class="visually-hidden">${doneN} sur ${plural(total, 'série validée', 'séries validées')}</span></span>
+        <span class="ex-card__count num"><span aria-hidden="true">${doneN}/${total}</span><span class="visually-hidden">${t('session.countSrSet', { done: String(doneN), n: total })}</span></span>
       </div>
-      <div class="ex-card__sub"><button class="ex-rest-link num" data-action="set-ex-rest" data-ei="${members.at(-1)}" aria-label="Repos ${fmtRestSpoken(exRest(xs[members.at(-1)]))} après chaque tour, modifier">Repos ${rest} après chaque tour</button></div>
+      <div class="ex-card__sub"><button class="ex-rest-link num" data-action="set-ex-rest" data-ei="${members.at(-1)}" aria-label="${t('rest.roundLinkAria', { time: fmtRestSpoken(exRest(xs[members.at(-1)])) })}">${t('rest.roundLink', { time: rest })}</button></div>
       <div class="ss-members">${legend}</div>
       ${members.map(ei => gripLineHtml(xs[ei], ei, tags[ei])).join('')}
       ${members.map(ei => exNoteLineHtml(xs[ei], ei, tags[ei])).join('')}
       ${members.map(ei => coachSessionTipHtml(xs[ei], tags[ei])).join('')}
-      <div class="sets${exs.some(ex => ex.sets.some(st => warmLook(ex, st))) ? ' sets--warm' : ''}" role="group" aria-label="Séries du ${kind.toLowerCase()}">
+      <div class="sets${exs.some(ex => ex.sets.some(st => warmLook(ex, st))) ? ' sets--warm' : ''}" role="group" aria-label="${t('session.setsOfKind', { kind: kind.toLowerCase() })}">
         <div class="sets__head" aria-hidden="true">
-          <span>Exo</span><span>Avant</span>
+          <span>${t('session.colEx')}</span><span>${t('session.colPrev')}</span>
           <span>${loadHeader(m0, exs.every(isDumbbellExercise))}</span><span>${countHeader(m0)}</span>
           <span>${icon('checkmark', 14)}</span>
         </div>
         ${rounds}
       </div>
       <div class="ex-card__foot">
-        <button class="add-set-link" data-action="add-round" data-ei="${head}" aria-label="Ajouter un tour, ${esc(members.map(ei => xs[ei].name).join(', '))}">${icon('plus', 16)} Tour</button>
+        <button class="add-set-link" data-action="add-round" data-ei="${head}" aria-label="${t('session.addRoundAria', { names: esc(members.map(ei => exName(xs[ei].name)).join(', ')) })}">${icon('plus', 16)} ${t('session.round')}</button>
         ${orderBtnHtml(head, cur)}
       </div>
     </div>`;
@@ -742,7 +748,7 @@ function renderDoneSetRow(ex, ei, s, si, prev, del, tag) {
   const side = hasSide2(s);   // nom du côté : dans la colonne du numéro (withSideTag)
   const first  = setFirstValue(s, m);
   const kind   = m === 'cardio' ? 'charge' : m === 'time' ? 'lest' : loadKind(ex);
-  const load   = first ? `${{ charge: '', lest: 'plus ', aide: 'aide de ' }[kind]}${first} ${m === 'cardio' ? 'kilomètres' : data.unit === 'lbs' ? 'livres' : 'kilos'}, ` : '';
+  const load   = first ? `${{ charge: '', lest: t('session.spPlus'), aide: t('session.spAssist') }[kind]}${first} ${t(m === 'cardio' ? 'session.spKm' : data.unit === 'lbs' ? 'session.spLbs' : 'session.spKg')}, ` : '';
   const pk     = m === 'cardio' ? paceKind(ex) : null;
   const pace   = pk ? cardioPace(s.dist, setMinutes(s), pk) : null;
   const mach   = m === 'cardio' ? machineTxt(s.machine) : '';
@@ -752,8 +758,8 @@ function renderDoneSetRow(ex, ei, s, si, prev, del, tag) {
   // s'intercalait entre la série et sa mini-série pendant la pause de 15 s (panel vague 4)
   const sub    = TECHS[setTech(s)]?.sub || hasSide2(s);   // le second côté suit, sans repos : pas de sélecteur entre les deux
   const rir    = m === 'reps' && !warm ? (last && rirShown() && !sub ? rirPickerHtml(ei, si, s, ex) : rirBadgeHtml(s)) : '';
-  const rirSpoken = cleanRir(s.rir) !== null ? `, ${rirTxt(s.rir)} en réserve` : '';
-  const noteSpoken = cleanNote(s.note) ? `, avec note : ${esc(cleanNote(s.note))}` : '';   // js/features/session-notes.js
+  const rirSpoken = cleanRir(s.rir) !== null ? t('session.rirSpoken', { n: rirTxt(s.rir) }) : '';
+  const noteSpoken = cleanNote(s.note) ? t('session.noteSpoken', { note: esc(cleanNote(s.note)) }) : '';   // js/features/session-notes.js
   // La ligne se corrige au toucher (data-action sur la ligne) ; pour VoiceOver, le bouton « Modifier » est sa phrase, pas
   // la ligne entière : la case « Avant » (sa note) et « Annuler » sont des boutons à part, jamais un bouton dans un bouton.
   // « Annuler » en ligne pendant 6 s : la phrase n'est plus annoncée comme un bouton, « Annuler » a sa propre action
@@ -762,7 +768,7 @@ function renderDoneSetRow(ex, ei, s, si, prev, del, tag) {
       <div class="set-swipe">
         ${del}
         <div class="session-set session-set--done ${look ? 'session-set--warmup' : ''}" data-action="edit-set" data-ei="${ei}" data-si="${si}">
-          <span class="sr-text" ${u ? '' : 'role="button" tabindex="0"'}>${setSpokenName(ex, si)} validé${look || holdGuide(ex) ? '' : 'e'}, ${side ? `${sideName(ex, 1).toLowerCase()}, ` : ''}${load}${esc(s.reps)} ${M.spoken}${pace ? `, ${spokenPace(pace, pk)}` : ''}${mach ? `, ${esc(mach)}` : ''}${rirSpoken}${noteSpoken}${techPillHtml(s) ? `, ${TECHS[setTech(s)].label}` : ''}${tag ? `, ${esc(ex.name)}` : ''}${record ? `, ${esc(record)}` : ''}. Modifier</span>
+          <span class="sr-text" ${u ? '' : 'role="button" tabindex="0"'}>${t(look || holdGuide(ex) ? 'session.validatedM' : 'session.validatedF', { name: setSpokenName(ex, si) })}, ${side ? `${sideName(ex, 1).toLowerCase()}, ` : ''}${load}${esc(s.reps)} ${M.spoken}${pace ? `, ${spokenPace(pace, pk)}` : ''}${mach ? `, ${esc(mach)}` : ''}${rirSpoken}${noteSpoken}${techPillHtml(s) ? `, ${TECHS[setTech(s)].label}` : ''}${tag ? `, ${esc(exName(ex.name))}` : ''}${record ? `, ${esc(record)}` : ''}${t('session.editSuffix')}</span>
           ${withSideTag(setNumHtml(ex, si, tag).replace(/^<span (?!aria-hidden)/, '<span aria-hidden="true" '), ex, s, 1)}
           ${setNoteBtnHtml(ex, ei, s, si, prev, prevSpoken(s, m), sideNoteWho(ex, si, s, 1))}
           <span class="set-val set-val--w num" aria-hidden="true"${hasSide2(s) ? ` data-lbl="${unitLbl()}"` : ''}>${first || '—'}</span>
@@ -780,12 +786,12 @@ function renderDoneSetRow(ex, ei, s, si, prev, del, tag) {
 // setRefName : la même chose avec son article (« la série 2 », « l'échauffement 1 »)
 function setSpokenName(ex, si) {
   const s = ex.sets[si];
-  if (warmLook(ex, s)) return `Échauffement ${ex.sets.slice(0, si + 1).filter(isWarmupSet).length}`;
-  return `${holdGuide(ex) ? 'Maintien' : 'Série'} ${blockSetNo(ex, si)}`;   // vacuum : « Maintien 2 »
+  if (warmLook(ex, s)) return t('session.warmupN', { n: String(ex.sets.slice(0, si + 1).filter(isWarmupSet).length) });
+  return t(holdGuide(ex) ? 'session.holdN' : 'session.setN', { n: String(blockSetNo(ex, si)) });   // vacuum : « Maintien 2 »
 }
 function setRefName(ex, si) {
   const n = setSpokenName(ex, si);
-  return warmLook(ex, ex.sets[si]) ? `l'${n.toLowerCase()}` : `${holdGuide(ex) ? 'le' : 'la'} ${n.toLowerCase()}`;
+  return t(warmLook(ex, ex.sets[si]) ? 'session.refWarmup' : holdGuide(ex) ? 'session.refHold' : 'session.refSet', { name: n.toLowerCase() });
 }
 
 // Sélecteur RIR d'une série validée : 0 à 4+, l'équivalent RPE à côté du choix ; un nouveau toucher sur le
@@ -817,16 +823,16 @@ function rirTooSoon(ei, si, now = Date.now()) {
 function rirPickerHtml(ei, si, s, ex, tag = null) {
   if (!rirShownAt.has(`${ei}:${si}`)) rirShownAt.set(`${ei}:${si}`, Date.now());
   const r = cleanRir(s.rir), folded = tag !== null;
-  return `<div class="rir" role="group" aria-label="Répétitions en réserve, ${setSpokenName(ex, si)}${folded ? `, ${esc(ex.name)}` : ''}">
-            <span class="rir__lbl" aria-hidden="true">Reps en réserve${folded ? ` · ${tag ? `${tag} · ` : ''}Série ${setDisplayNo(ex.sets, si)}` : ''}</span>${rirEverUsed() ? '' : `
-            <span class="rir__help">Facultatif : reps que tu aurais encore pu faire</span>`}
-            <span class="rir__btns">${RIR_CHOICES.map(c => `<button class="rir__btn num" data-action="set-rir" data-ei="${ei}" data-si="${si}" data-rir="${c}" aria-pressed="${r === c}" aria-label="${rirTxt(c)} en réserve, RPE ${rirToRpe(c)}">${rirTxt(c)}</button>`).join('')}</span>
+  return `<div class="rir" role="group" aria-label="${t('session.rirGroupAria', { name: `${setSpokenName(ex, si)}${folded ? `, ${esc(exName(ex.name))}` : ''}` })}">
+            <span class="rir__lbl" aria-hidden="true">${t('session.rirLabel')}${folded ? ` · ${tag ? `${tag} · ` : ''}${t('session.setN', { n: String(setDisplayNo(ex.sets, si)) })}` : ''}</span>${rirEverUsed() ? '' : `
+            <span class="rir__help">${t('session.rirHelp')}</span>`}
+            <span class="rir__btns">${RIR_CHOICES.map(c => `<button class="rir__btn num" data-action="set-rir" data-ei="${ei}" data-si="${si}" data-rir="${c}" aria-pressed="${r === c}" aria-label="${t('session.rirBtnAria', { rir: rirTxt(c), rpe: rirToRpe(c) })}">${rirTxt(c)}</button>`).join('')}</span>
             <span class="rir__rpe num" aria-live="polite">${r === null ? '' : `RPE ${rirToRpe(r)}`}</span>
           </div>`;
 }
 function rirBadgeHtml(s) {
   const r = cleanRir(s.rir);
-  return r === null ? '' : `<span class="set-badge"><span class="rir-badge num">${rirTxt(r)} en réserve</span></span>`;
+  return r === null ? '' : `<span class="set-badge"><span class="rir-badge num">${t('session.rirBadge', { rir: rirTxt(r) })}</span></span>`;
 }
 
 // En-tête de la colonne de charge : kg (barre), kg par haltère (sur deux lignes, isDumbbellExercise), +kg (lest ajouté
@@ -835,27 +841,27 @@ function rirBadgeHtml(s) {
 function loadHeader(ex, perDb = isDumbbellExercise(ex)) {
   const m = measureOf(ex);
   if (m !== 'reps') return MEASURES[m].load();
-  if (perDb) return `<span class="sets__unit">${unitLbl()}<small>par haltère</small></span>`;
-  return { charge: unitLbl(), lest: `+${unitLbl()}`, aide: 'Aide' }[loadKind(ex)];
+  if (perDb) return `<span class="sets__unit">${unitLbl()}<small>${t('session.perDumbbell')}</small></span>`;
+  return { charge: unitLbl(), lest: `+${unitLbl()}`, aide: t('session.assist') }[loadKind(ex)];
 }
 // En-tête de la colonne des reps ou de la durée : « Durée » avec son unité dessous (« en s », « en min »), comme « kg par
 // haltère » (16 juges du 26/11 : « Durée 15 » sans unité, à côté d'un repos en « 0:15 » et d'un chrono en « 15 s »)
 function countHeader(ex) {
   const M = MEASURES[measureOf(ex)];
-  return M.unit === 'reps' ? M.count : `<span class="sets__unit">${M.count}<small>en ${M.unit}</small></span>`;
+  return M.unit === 'reps' ? M.count : `<span class="sets__unit">${M.count}<small>${t('session.inUnit', { unit: M.unit })}</small></span>`;
 }
 // Même colonne, en toutes lettres pour VoiceOver (en-tête et champs) : « Charge ajoutée » plutôt que « Lest »
 function loadSpoken(ex) {
   const m = measureOf(ex);
-  if (m === 'cardio') return 'Distance';
-  if (m === 'reps' && isDumbbellExercise(ex)) return 'Charge par haltère';
-  return m === 'time' ? 'Charge ajoutée' : { charge: 'Charge', lest: 'Charge ajoutée', aide: 'Aide' }[loadKind(ex)];
+  if (m === 'cardio') return t('session.loadDistance');
+  if (m === 'reps' && isDumbbellExercise(ex)) return t('session.loadPerDumbbell');
+  return m === 'time' ? t('session.loadAdded') : { charge: t('session.load'), lest: t('session.loadAdded'), aide: t('session.assist') }[loadKind(ex)];
 }
 
 // Colonne des reps ou de la durée, pour VoiceOver : mêmes mots que les champs (« Durée en secondes »)
 function countSpoken(ex) {
   const m = measureOf(ex);
-  return m === 'reps' ? 'Répétitions' : `Durée en ${MEASURES[m].spoken}`;
+  return m === 'reps' ? t('session.countReps') : t('session.durationIn', { unit: MEASURES[m].spoken });
 }
 
 // Valeur de la première colonne : charge (ou lest) dans l'unité de l'app, distance en km pour le cardio
@@ -867,7 +873,7 @@ function setFirstValue(s, m) {
 // Première colonne : numéro de la série de travail (l'échauffement ne décale pas la numérotation), ou A1, A2… dans
 // un superset (affiché tour par tour). Échauffement : « Échauf. » (colonne élargie, .sets--warm), « É » sur un écran
 // étroit (css/session.css) ; VoiceOver lit toujours « Échauffement 1 » (setSpokenName, dans les libellés de la ligne)
-const WARM_NUM_HTML = '<span class="set-n__long">Échauf.</span><span class="set-n__short">É</span>';
+const WARM_NUM_HTML = `<span class="set-n__long">${t('session.warmLong')}</span><span class="set-n__short">${t('session.warmShort')}</span>`;
 function setNumHtml(ex, si, tag) {
   if (tag) return `<span class="set-n"><span class="ss-tag">${tag}</span></span>`;
   if (warmLook(ex, ex.sets[si])) return `<span class="set-n set-n--warm" aria-hidden="true">${WARM_NUM_HTML}</span>`;
@@ -881,7 +887,7 @@ function setNumHtml(ex, si, tag) {
 function setPlatesHtml(ex, ei, s, si) {
   const kg = s.weight !== '' ? s.weight : s.prev?.weight;
   const load = kg !== '' && kg != null ? `${fmtW(kg, { plain: true })} ${unitLbl()}` : '';
-  return `<button class="set-n set-plates" data-action="open-plates" data-ei="${ei}" data-si="${si}" aria-label="Disques à charger${load ? ` pour ${load}` : ''}, ${setSpokenName(ex, si)}"><span class="num">${warmLook(ex, s) ? 'É' : blockSetNo(ex, si)}</span><span class="set-plates__lbl" aria-hidden="true">Disques</span></button>`;   // échauffement : « É », comme sa ligne validée (jamais « 0 »)
+  return `<button class="set-n set-plates" data-action="open-plates" data-ei="${ei}" data-si="${si}" aria-label="${load ? t('session.platesToLoadFor', { load, name: setSpokenName(ex, si) }) : t('session.platesToLoad', { name: setSpokenName(ex, si) })}"><span class="num">${warmLook(ex, s) ? t('session.warmShort') : blockSetNo(ex, si)}</span><span class="set-plates__lbl" aria-hidden="true">${t('session.plates')}</span></button>`;   // échauffement : « É », comme sa ligne validée (jamais « 0 »)
 }
 
 // ▶ de la série à faire : chrono d'un maintien, série guidée au tempo, ou chrono d'une machine de cardio
@@ -889,10 +895,10 @@ function setPlatesHtml(ex, ei, s, si) {
 function setPlayHtml(ex, ei, s, si) {
   const m = measureOf(ex), e = activeSession.effort;
   const live = e?.kind === 'machine' && e.ei === ei && e.si === si;
-  const what = m === 'cardio' ? (live ? 'Rouvrir le chrono en cours' : 'Lancer le chrono et noter le réglage de la machine')
-    : m === 'time' ? 'Lancer le chrono' : `Lancer la série guidée au tempo ${esc(ex.tempo)}`;
-  const goal = s.reps && m !== 'cardio' ? `, ${esc(s.reps)} ${m === 'time' ? 'secondes' : 'répétitions'}` : '';
-  return `<button class="set-n set-play${live ? ' set-play--live' : ''}" data-action="start-effort" data-ei="${ei}" data-si="${si}" aria-label="${what}, ${setSpokenName(ex, si).toLowerCase()}, ${esc(ex.name)}${goal}"><span class="num" aria-hidden="true">${warmLook(ex, s) ? 'É' : blockSetNo(ex, si)}</span>${icon(live ? 'timer' : 'play', 14)}</button>`;
+  const what = m === 'cardio' ? (live ? t('session.playReopen') : t('session.playMachine'))
+    : m === 'time' ? t('session.playTimer') : t('session.playTempo', { tempo: esc(ex.tempo) });
+  const goal = s.reps && m !== 'cardio' ? t(m === 'time' ? 'session.goalSeconds' : 'session.goalReps', { n: esc(s.reps) }) : '';
+  return `<button class="set-n set-play${live ? ' set-play--live' : ''}" data-action="start-effort" data-ei="${ei}" data-si="${si}" aria-label="${t('session.playAria', { what, set: setSpokenName(ex, si).toLowerCase(), name: esc(exName(ex.name)), goal })}"><span class="num" aria-hidden="true">${warmLook(ex, s) ? t('session.warmShort') : blockSetNo(ex, si)}</span>${icon(live ? 'timer' : 'play', 14)}</button>`;
 }
 
 // « Avant » dit à VoiceOver (« 32 × 9 ») : la valeur affichée dans la case, sans espace insécable
@@ -908,12 +914,12 @@ function renderSetRow(ex, ei, s, si, cur, tag) {
   // « 14 × 10 » jamais coupé (insécable et sans retour à la ligne, set-prev__val : css/session.css)
   // Jamais fait (aucune série d'avant sur cet exercice) : « 1re fois » au lieu d'un « — » sans explication (2e tour du 27/11)
   const prev    = s.prev ? `<span class="set-prev__val">${prevF ? prevF + '&nbsp;×&nbsp;' : ''}${esc(s.prev.reps)}</span>`
-    : (ex.sets || []).some(x => x.prev) ? '—' : '1re&nbsp;fois';
+    : (ex.sets || []).some(x => x.prev) ? '—' : t('session.firstTimeCell');
   const editing = editingSet && editingSet.ei === ei && editingSet.si === si;
   // Caché à VoiceOver et inactif tant que le balayage ne l'a pas révélé (setDelShown, js/features/session-gestures.js) : lu
   // avant chaque série, un double toucher supprimait sans le vouloir (panel « yeux neufs » du 16/11). Sans balayage :
   // ⋯ › Plus d'options › « Retirer la dernière série ». Numéro affiché, échauffements à part
-  const del     = `<button class="set-del" data-action="delete-set" data-ei="${ei}" data-si="${si}" tabindex="-1" aria-hidden="true" aria-label="Supprimer ${setRefName(ex, si)}, ${esc(ex.name)}">Supprimer</button>`;
+  const del     = `<button class="set-del" data-action="delete-set" data-ei="${ei}" data-si="${si}" tabindex="-1" aria-hidden="true" aria-label="${t('session.deleteSetAria', { ref: setRefName(ex, si), name: esc(exName(ex.name)) })}">${t('common.delete')}</button>`;
 
   if (s.done && !editing) return renderDoneSetRow(ex, ei, s, si, prev, del, tag);
 
@@ -936,13 +942,13 @@ function renderSetRow(ex, ei, s, si, cur, tag) {
   // Série notée par bras : le côté dans le ✓ et les champs (« Valider la série 3, bras gauche », « Charge du bras
   // gauche, en kilos » : panel du 20/11) ; exOf garde le nom de l'exercice d'un superset
   const sideOf = hasSide2(s) ? `, ${sideWord(ex, 1)}` : '';
-  const exOf  = `${sideOf}${tag ? `, ${esc(ex.name)}` : ''}`;
+  const exOf  = `${sideOf}${tag ? `, ${esc(exName(ex.name))}` : ''}`;
   const check = editing
-    ? `<button class="set-check-zone" data-action="save-edit-set" aria-label="Enregistrer ${ref}${exOf}"><span class="set-check set-check--edit">${icon('checkmark', 18)}</span></button>`
+    ? `<button class="set-check-zone" data-action="save-edit-set" aria-label="${t('session.saveAria', { ref: ref + exOf })}"><span class="set-check set-check--edit">${icon('checkmark', 18)}</span></button>`
     : waitFor >= 0
       // Une série plus haut n'est pas faite : on valide dans l'ordre (le ✓ grisé le rappelle au toucher)
-      ? `<button class="set-check-zone set-check-zone--wait" data-action="validate-set" data-ei="${ei}" data-si="${si}" aria-disabled="true" aria-label="${name}${exOf} : valide d'abord ${setRefName(ex, waitFor)}"><span class="set-check"></span></button>`
-      : `<button class="set-check-zone" data-action="validate-set" data-ei="${ei}" data-si="${si}" aria-label="Valider ${ref}${exOf}"><span class="set-check"></span></button>`;
+      ? `<button class="set-check-zone set-check-zone--wait" data-action="validate-set" data-ei="${ei}" data-si="${si}" aria-disabled="true" aria-label="${t('session.waitAria', { name: name + exOf, ref: setRefName(ex, waitFor) })}"><span class="set-check"></span></button>`
+      : `<button class="set-check-zone" data-action="validate-set" data-ei="${ei}" data-si="${si}" aria-label="${t('session.validateAria', { ref: ref + exOf })}"><span class="set-check"></span></button>`;
   // Première colonne de la série à faire : ▶ (chrono, tempo, machine), sinon « Disques » sur une barre, sinon le numéro
   const isNext = !editing && si === first;
   const play   = isNext && (m === 'time' || (m === 'reps' && parseTempo(ex.tempo) && ex.tempoGuide === true) || hasMachineClock(ex));
@@ -959,9 +965,9 @@ function renderSetRow(ex, ei, s, si, cur, tag) {
       ${editing ? '' : del}
       <div class="session-set ${isCur ? 'session-set--current' : ''} ${editing ? 'session-set--editing' : ''} ${warm ? 'session-set--warmup' : ''}" ${isCur ? 'aria-current="step"' : ''} data-ei="${ei}" data-si="${si}">
         ${firstCol}
-        ${setNoteBtnHtml(ex, ei, s, si, `${s.prev ? '<span class="set-prev__lbl" aria-hidden="true">Avant </span>' : ''}${prev}`, prevSpoken(s, m), sideNoteWho(ex, si, s, 1))}
+        ${setNoteBtnHtml(ex, ei, s, si, `${s.prev ? `<span class="set-prev__lbl" aria-hidden="true">${t('session.prevLbl')}</span>` : ''}${prev}`, prevSpoken(s, m), sideNoteWho(ex, si, s, 1))}
         <input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" class="set-input num" ${wAttr}
-               value="${esc(wVal)}" placeholder="${prevW || '—'}" aria-label="${sideOf ? sideFieldName(ex, 1, 'w') : `${loadSpoken(ex)}, en ${m === 'cardio' ? 'kilomètres' : unitLbl()}`}">
+               value="${esc(wVal)}" placeholder="${prevW || '—'}" aria-label="${sideOf ? sideFieldName(ex, 1, 'w') : t('session.fieldIn', { what: loadSpoken(ex), unit: m === 'cardio' ? t('session.spKm') : unitLbl() })}">
         <input type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="${editing ? 'done' : 'next'}" autocomplete="off" class="set-input set-input--required num" ${rAttr}
                value="${esc(rVal)}" placeholder="${esc(setGoal(ex, s))}" aria-label="${sideOf ? sideFieldName(ex, 1, 'r') : countSpoken(ex)}">
         ${check}
@@ -992,7 +998,7 @@ function deleteSet(ei, si) {
   const ex = activeSession?.exercises[ei];
   const s = ex?.sets[si];
   if (!s) return;
-  if (ex.sets.length === 1) { closeSwipes(); showToast('Dernière série : retire l\'exercice avec ⋯'); return; }
+  if (ex.sets.length === 1) { closeSwipes(); showToast(t('session.lastSet')); return; }
   if (activeSession.effort?.ei === ei) cancelEffort();   // les positions des séries changent
   const name = setSpokenName(ex, si), lastDone = activeSession.lastDone ?? null;
   ex.sets.splice(si, 1);
@@ -1000,7 +1006,7 @@ function deleteSet(ei, si) {
   editingSet = null;
   haptic();
   persistSession();
-  sessionUndo(`${name} supprimé${warmLook(ex, s) || holdGuide(ex) ? '' : 'e'}`, { target: { ex, delSi: si }, onAction: () => {
+  sessionUndo(t(warmLook(ex, s) || holdGuide(ex) ? 'session.deletedM' : 'session.deletedF', { name }), { target: { ex, delSi: si }, onAction: () => {
     if (!activeSession?.exercises.includes(ex) || ex.sets.includes(s)) return;
     ex.sets.splice(Math.min(si, ex.sets.length), 0, s);
     activeSession.lastDone = lastDone;
@@ -1070,10 +1076,10 @@ function validateSet(ei, si, opts = {}) {
   scrollToCurrent(true, true);
   // Le toast nomme d'abord ce que « Annuler » défait (la validation de la série), puis ce qui suit :
   // « Série 1 validée · puis rest-pause » (panel du 07/11). Retirer la technique : le × de son bloc.
-  const doneTxt = `${setSpokenName(ex, si)} validé${warmLook(ex, s) || holdGuide(ex) ? '' : 'e'}`;
+  const doneTxt = t(warmLook(ex, s) || holdGuide(ex) ? 'session.validatedM' : 'session.validatedF', { name: setSpokenName(ex, si) });
   // Série notée par bras sans sous-série avant l'autre côté : « puis bras droit » (js/data/unilateral.js)
   const nx = setNextStep(s);
-  const next = chain ? `enchaîne ${xs[chain.ei].name}` : nx?.k < 0 ? `puis ${sideName(ex, 2).toLowerCase()}` : techPause !== null ? `puis ${TECHS[setTech(s)].label.toLowerCase()}` : '';
+  const next = chain ? t('session.chainNext', { name: exName(xs[chain.ei].name) }) : nx?.k < 0 ? t('session.then', { what: sideName(ex, 2).toLowerCase() }) : techPause !== null ? t('session.then', { what: TECHS[setTech(s)].label.toLowerCase() }) : '';
   // Série notée par bras : « Bras gauche validé · au tour du droit » (la série n'est pas finie : panel du 21/11), puis
   // « Annuler » dans le bandeau au-dessus de la carte, « Avant » reste dans la ligne
   const text = hasSide2(s) ? sideStepText(ex, s, si, -1, 1, nx) : next ? `${doneTxt} · ${next}` : doneTxt;
@@ -1332,7 +1338,7 @@ function saveEditedSet() {
   document.activeElement?.blur?.();
   haptic();
   const ex = activeSession.exercises[ei];
-  sessionUndo(`${setSpokenName(ex, si)} modifié${holdGuide(ex) ? '' : 'e'}`, { target: { ex, si }, state: 'Modifiée' });
+  sessionUndo(t(holdGuide(ex) ? 'session.editedM' : 'session.editedF', { name: setSpokenName(ex, si) }), { target: { ex, si }, state: t('session.stateEdited') });
   return true;
 }
 
@@ -1351,7 +1357,7 @@ registerActions({
     // Séries validées dans l'ordre : une série plus haut reste à faire, on y ramène
     const first = ex ? ex.sets.findIndex(x => !x.done) : -1;
     if (s && !s.done && first >= 0 && first < si) {
-      showToast(`Valide d'abord ${setRefName(ex, first)}`);
+      showToast(t('session.validateFirst', { ref: setRefName(ex, first) }));
       document.querySelector(`.session-set[data-ei="${ei}"][data-si="${first}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
@@ -1359,7 +1365,7 @@ registerActions({
     document.querySelectorAll(`.set-input[data-ei="${ei}"][data-si="${si}"]`).forEach(restoreClearedInput);
     const odd = s && !s.done ? unusualSetText(ex, { ...s, reps: String(s.reps ?? '').trim() ? s.reps : setGoal(ex, s) }) : '';
     if (odd) {
-      if (!(await confirmSheet('Valeur inhabituelle', `${odd} : c'est bien ça ?`, 'Valider quand même', false))) return;
+      if (!(await confirmSheet(t('session.unusualTitle'), t('session.unusualMsg', { odd }), t('session.unusualOk'), false))) return;
       ex.oddOk = true;
     }
     validateSet(ei, si);
@@ -1439,6 +1445,6 @@ registerActions({
     render();
     // Reps fixes : on garde le nombre (« toujours 12 reps ») ; fourchette : on repart du bas
     const fixed = lo && fixedReps(sessExData(ex) || {}), step = loadStepLabel(sessExData(ex) || ex);
-    showToast(!lo ? `Charge augmentée de ${step}` : fixed ? `Charge augmentée de ${step}, toujours ${lo} reps` : `Charge augmentée de ${step}, retour à ${lo} reps`);
+    showToast(!lo ? t('session.bumped', { step }) : fixed ? t('session.bumpedKeep', { step, n: String(lo) }) : t('session.bumpedBack', { step, n: String(lo) }));
   },
 });

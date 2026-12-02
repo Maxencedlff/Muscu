@@ -80,10 +80,10 @@ function progSquareHtml(id, pm) {
 // VoiceOver lit le texte affiché, « environ 55 minutes » à la place de « ≈ 55 min » ; l'image est décorative.
 function progSessionCardHtml(cat, progId) {
   const meta = sessionMeta(cat, progId), c = exSetsCount(cat, progId), mins = sessionMinutes(cat, progId);
-  const muscles = meta.desc || sessionMusclesSummary(progId, cat);
-  const facts = c.n ? [plural(c.n, 'exercice', 'exercices'), plural(c.sets, 'série', 'séries')] : ['Aucun exercice'];
+  const muscles = sessionDescShown(meta.desc) || sessionMusclesSummary(progId, cat);
+  const facts = c.n ? [t('common.exercises', { n: c.n }), t('common.sets', { n: c.sets })] : [t('program.noExercise')];
   // « ≈ 55 min » à l'écran, « environ 55 minutes » pour VoiceOver : l'intitulé reste le texte affiché (WCAG 2.5.3)
-  const duration = mins ? `\u00a0· <span aria-hidden="true">≈ ${mins} min</span><span class="sr-text">environ ${mins} minutes</span>` : '';
+  const duration = mins ? `\u00a0· <span aria-hidden="true">≈ ${mins} min</span><span class="sr-text">${t('program.aboutMinutes', { n: String(mins) })}</span>` : '';
   return `
       <button class="cell cell--nav mgc pcard" data-action="open-prog-session" data-cat="${esc(cat)}" data-id="${esc(cat)}">
         <span class="cell__body mgc__text">
@@ -99,11 +99,17 @@ function progSessionCardHtml(cat, progId) {
 // « Ordre des séances » : une ligne de la liste, comme « Ajouter une séance », et non un petit lien dans le titre
 // (Maxence ne trouvait pas « Modifier l'ordre », 19/11). Flèches haut et bas : ≡ reste à la poignée seule (panel t1).
 function orderSessionsCellHtml(action = 'toggle-prog-order', value = '') {
-  return `<button class="cell cell--action" data-action="${action}">${icon('arrow.up.arrow.down', 20)}<span class="cell__body">Ordre des séances</span>${value ? `<span class="cell__value">${value}</span>` : ''}</button>`;
+  return `<button class="cell cell--action" data-action="${action}">${icon('arrow.up.arrow.down', 20)}<span class="cell__body">${t('program.sessionOrder')}</span>${value ? `<span class="cell__value">${value}</span>` : ''}</button>`;
 }
 // Ordre des séances modifiable : programme créé, au moins deux séances
 function canReorderSessions(pid = progFocusId()) {
   return isUserProg(pid) && sessionKeys(pid).length > 1;
+}
+
+// Nom court d'une séance (mode ordre, poignée ≡), échappé : sessionMeta().label ; en anglais, le nom d'une séance
+// intégrée traduit (sessionLabelShown, js/data/programmes.js)
+function progSessionShortLabel(cat, progId) {
+  return isEn() ? esc(sessionLabelShown(cat, rawLabel(cat, progId))) : sessionMeta(cat, progId).label;
 }
 
 // Entrée secondaire de l'onglet en liste iOS : icône neutre dans un carré gris (l'orange reste aux actions)
@@ -122,13 +128,13 @@ function renderProgrammes() {
   // Ligne du mode ordre : la séance ne s'ouvre pas, la poignée ≡ la déplace (js/ui/reorder.js)
   // Tête de file (la séance que l'accueil propose) : « Prochaine » à côté de son nom (panel t1, 17 juges)
   const head = isUserProg(pid) ? nextSessionCat(sessionKeys(pid)) : null;
-  const nextTag = cat => cat === head ? ' <span class="ps-next">Prochaine</span>' : '';
+  const nextTag = cat => cat === head ? ` <span class="ps-next">${t('program.upNext')}</span>` : '';
   const editCell = (cat, progId) => {
-    const label = sessionMeta(cat, progId).label;
+    const label = progSessionShortLabel(cat, progId);
     return `
       <div class="cell ed-row--edit ps-row">
         <span class="cell__body"><span class="cell__title">${label}${nextTag(cat)}</span></span>
-        <button class="ed-handle ps-handle" data-action="reorder-menu" aria-label="Déplacer ${label}">${icon('line.3.horizontal', 22)}</button>
+        <button class="ed-handle ps-handle" data-action="reorder-menu" aria-label="${t('program.moveName', { name: label })}">${icon('line.3.horizontal', 22)}</button>
       </div>`;
   };
   const user = isUserProg(pid);
@@ -137,28 +143,28 @@ function renderProgrammes() {
   const editing = canReorder && progEditing;
   const sessions = `
       <div class="group-title group-title--row">
-        <span>${editing ? 'Ordre des séances' : 'Séances'}</span>
+        <span>${editing ? t('program.sessionOrder') : t('program.sessions')}</span>
       </div>
       <div class="group ps-list">
         ${keys.map(c => editing ? editCell(c, pid) : progSessionCardHtml(c, pid)).join('')}
         ${canReorder && !editing ? orderSessionsCellHtml() : ''}
-        ${user && !editing ? `<button class="cell cell--action" data-action="add-custom-session">${icon('plus', 20)}<span>Ajouter une séance</span></button>` : ''}
+        ${user && !editing ? `<button class="cell cell--action" data-action="add-custom-session">${icon('plus', 20)}<span>${t('program.addSession')}</span></button>` : ''}
       </div>
-      ${editing ? `<div class="group-foot">Fais glisser ≡, ou touche-le pour Monter ou Descendre. L'accueil reprend cet ordre depuis le haut ; une séance faite repart à la fin.</div>` : ''}
-      ${user ? '' : `<div class="group-foot">Les séances de ce programme sont fixes. Leurs exercices se modifient. Pour composer tes séances, crée un programme.</div>`}`;
+      ${editing ? `<div class="group-foot">${t('program.orderFoot')}</div>` : ''}
+      ${user ? '' : `<div class="group-foot">${t('program.fixedFoot')}</div>`}`;
   const manage = pid.startsWith('u_') ? `
       <div class="group group--gap">
-        ${active ? '' : `<button class="cell cell--action" data-action="prog-use-me" data-id="${esc(pid)}">${icon('checkmark', 20)}<span>Utiliser pour mes séances</span></button>`}
+        ${active ? '' : `<button class="cell cell--action" data-action="prog-use-me" data-id="${esc(pid)}">${icon('checkmark', 20)}<span>${t('program.useForMe')}</span></button>`}
         <button class="cell cell--nav" data-action="rename-programme">
-          <span class="cell__body"><span class="cell__title">Renommer le programme</span></span>
+          <span class="cell__body"><span class="cell__title">${t('program.rename')}</span></span>
           ${icon('chevron.right', 16)}
         </button>
-        <button class="cell cell--destructive" data-action="delete-programme">Supprimer le programme</button>
+        <button class="cell cell--destructive" data-action="delete-programme">${t('program.delete')}</button>
       </div>` : '';
 
   return `
     <div class="view programmes view--grouped">
-      ${navBar({ title: esc(pm.name), large: true, sub: `<p class="prog-info__note prog-page__state">${active ? 'Programme actif' : esc(progNotActiveText(pid))}</p>`,
+      ${navBar({ title: esc(builtinProgName(pid, pm.name)), large: true, sub: `<p class="prog-info__note prog-page__state">${active ? t('program.active') : esc(progNotActiveText(pid))}</p>`,
         // Mode ordre : OK en haut à droite, le retour masqué le temps du réglage (comme le mode Modifier d'iOS, panel t1)
         ...(editing ? { left: '<span aria-hidden="true"></span>', right: '<button class="navbar__text navbar__text--bold" data-action="toggle-prog-order">OK</button>' } : {}) })}
       <div class="scr">
@@ -181,19 +187,19 @@ function renderMyProgrammes() {
   const info = id => {
     const pm = progMeta(id), keys = sessionKeys(id);
     const names = isUserProg(id)
-      ? (keys.map(k => esc(rawLabel(k, id))).join(' · ') || 'Aucune séance')
+      ? (keys.map(k => esc(sessionLabelShown(k, rawLabel(k, id)))).join(' · ') || t('program.noSession'))
       : Object.values(pm.sessions).map(x => sessionPlainName(x.label) || x.label).join(' · ');
-    return { pm, names };
+    return { pm, names, name: builtinProgName(id, pm.name) };
   };
   const row = id => {
-    const { pm, names } = info(id);
+    const { pm, names, name } = info(id);
     const on = data.activeProgramme === id;
     return `
       <button class="cell cell--nav" data-action="open-my-prog" data-id="${esc(id)}">
         ${progSquareHtml(id, pm)}
         <span class="cell__body">
-          <span class="cell__title">${esc(pm.name)}</span>
-          ${on ? '<span class="cell__sub mp-active">Programme actif</span>' : ''}
+          <span class="cell__title">${esc(name)}</span>
+          ${on ? `<span class="cell__sub mp-active">${t('program.active')}</span>` : ''}
           <span class="cell__sub mp-names">${names}</span>
           ${coachFromLine(id) ? `<span class="cell__sub coach-from">${coachFromLine(id)}</span>` : ''}
         </span>
@@ -202,43 +208,43 @@ function renderMyProgrammes() {
   };
   // Mode Modifier : même ligne que les exercices d'une séance (⊖ puis bouton rouge, poignée ≡)
   const editRow = id => {
-    const { pm } = info(id);
+    const { pm, name } = info(id);
     const active = id === data.activeProgramme, created = !PROGRAMMES[id];
-    const verb = created ? 'Supprimer' : 'Retirer';
+    const verb = created ? t('common.delete') : t('program.remove');
     const minus = active
       ? '<span class="mp-keep" aria-hidden="true"></span>'
-      : `<button class="ed-minus" data-action="ed-reveal" aria-label="${verb} ${esc(pm.name)}">${icon('minus', 14)}</button>`;
+      : `<button class="ed-minus" data-action="ed-reveal" aria-label="${verb} ${esc(name)}">${icon('minus', 14)}</button>`;
     return `
       <div class="cell ed-row ed-row--edit mp-row" data-id="${esc(id)}">
         ${minus}
         ${progSquareHtml(id, pm)}
         <span class="cell__body">
-          <span class="cell__title ed-name">${esc(pm.name)}</span>
-          ${active ? '<span class="cell__sub">Programme actif</span>' : ''}
+          <span class="cell__title ed-name">${esc(name)}</span>
+          ${active ? `<span class="cell__sub">${t('program.active')}</span>` : ''}
         </span>
         ${active ? '' : `<button class="ed-del" data-action="${created ? 'delete-programme' : 'remove-my-prog'}" data-id="${esc(id)}">${verb}</button>`}
-        <button class="ed-handle mp-handle" data-action="reorder-menu" aria-label="Déplacer ${esc(pm.name)}">${icon('line.3.horizontal', 22)}</button>
+        <button class="ed-handle mp-handle" data-action="reorder-menu" aria-label="${t('program.moveName', { name: esc(name) })}">${icon('line.3.horizontal', 22)}</button>
       </div>`;
   };
   const editing = myProgEditing;
   // Grand titre : « Mes programmes » compact ne laissait au retour que « Retour » (iPhone 13) ou le chevron (SE)
   // « Ranger » et non « Modifier » (panel t1, 38 juges : trois « Modifier » qui ne faisaient pas la même chose)
-  const right = `<button class="navbar__text ${editing ? 'navbar__text--bold' : ''}" data-action="toggle-my-prog-edit">${editing ? 'OK' : 'Ranger'}</button>${editing ? '' : settingsButtonHtml()}`;
+  const right = `<button class="navbar__text ${editing ? 'navbar__text--bold' : ''}" data-action="toggle-my-prog-edit">${editing ? 'OK' : t('program.arrange')}</button>${editing ? '' : settingsButtonHtml()}`;
   return `
     <div class="view my-programmes view--grouped">
-      ${navBar({ title: 'Programmes', right, large: true })}
+      ${navBar({ title: t('program.programs'), right, large: true })}
       <div class="scr">
         <div class="group mp-list">${ids.map(editing ? editRow : row).join('')}
-          ${editing ? '' : `<button class="cell cell--action" data-action="go-prog-add">${icon('plus', 20)}<span>Ajouter un programme</span></button>`}
+          ${editing ? '' : `<button class="cell cell--action" data-action="go-prog-add">${icon('plus', 20)}<span>${t('program.addProgram')}</span></button>`}
         </div>
         ${editing
-          ? '<div class="group-foot">Fais glisser ≡ pour ranger tes programmes. Un programme retiré reste dans « Tous les programmes ».</div>'
-          : `<div class="group-foot">Touche un programme pour voir ses séances et ses réglages. Changer de programme garde l'historique.</div>
+          ? `<div class="group-foot">${t('program.arrangeFoot')}</div>`
+          : `<div class="group-foot">${t('program.listFoot')}</div>
              <div class="group group--gap plist">
                <button class="cell cell--nav" data-action="go-library">
                  ${progListIconHtml('books.vertical')}
-                 <span class="cell__body"><span class="cell__title">Bibliothèque d'exercices</span>
-                   <span class="cell__sub">${EXERCISE_CATALOGUE.length} exercices</span></span>
+                 <span class="cell__body"><span class="cell__title">${t('program.exerciseLibrary')}</span>
+                   <span class="cell__sub">${t('common.exercises', { n: EXERCISE_CATALOGUE.length })}</span></span>
                  ${icon('chevron.right', 16)}
                </button>
                ${dietProgrammeCellHtml(progListIconHtml('fork.knife'))}
@@ -253,34 +259,35 @@ function renderMyProgrammes() {
 function renderProgAdd() {
   const row = id => {
     const pm = PROGRAMMES[id], adv = PROGRAMME_ADVICE[id];
-    const state = data.activeProgramme === id ? 'Actif' : inMyProgrammes(id) ? 'Ajouté' : '';
+    const state = data.activeProgramme === id ? t('program.stateActive') : inMyProgrammes(id) ? t('program.stateAdded') : '';
+    const alias = progAliasShown(id);
     return `
       <button class="cell cell--nav" data-action="open-prog-info" data-id="${esc(id)}">
-        ${adv ? `<span class="psq psq--freq" aria-hidden="true"><b>${adv.perWeek}</b>/ sem</span>` : progSquareHtml(id, pm)}
+        ${adv ? `<span class="psq psq--freq" aria-hidden="true"><b>${adv.perWeek}</b>${t('program.perWeekShort')}</span>` : progSquareHtml(id, pm)}
         <span class="cell__body">
-          <span class="cell__title">${esc(pm.name)}${pm.alias ? ` <span class="prog-sess__plain">(${esc(pm.alias)})</span>` : ''}</span>
+          <span class="cell__title">${esc(builtinProgName(id, pm.name))}${alias ? ` <span class="prog-sess__plain">(${esc(alias)})</span>` : ''}</span>
           ${state ? `<span class="cell__sub prog-add__state">${state}</span>` : ''}
-          <span class="cell__sub">${adv ? `<span class="psq-freq-txt">${adv.perWeek} séances par semaine\u00a0· </span><span class="sr-text psq-freq-sr">${adv.perWeek} séances par semaine, </span>` : ''}${Object.values(pm.sessions).map(x => esc(sessionPlainName(x.label) || x.label)).join(' · ')}</span>
+          <span class="cell__sub">${adv ? `<span class="psq-freq-txt">${t('program.perWeek', { n: adv.perWeek })}\u00a0· </span><span class="sr-text psq-freq-sr">${t('program.perWeek', { n: adv.perWeek })}, </span>` : ''}${Object.values(pm.sessions).map(x => esc(sessionPlainName(x.label) || x.label)).join(' · ')}</span>
         </span>
         ${icon('chevron.right', 16)}
       </button>`;
   };
   return `
     <div class="view prog-add view--grouped">
-      ${navBar({ title: 'Ajouter un programme' })}
+      ${navBar({ title: t('program.addProgram') })}
       <div class="scr">
         <div class="group plist">
           <button class="cell cell--nav" data-action="go-prog-gen">
             ${progListIconHtml('slider.horizontal.3')}
-            <span class="cell__body"><span class="cell__title">Programme sur mesure</span>
-              <span class="cell__sub">${GEN_QUESTIONS} questions, puis un programme modifiable</span></span>
+            <span class="cell__body"><span class="cell__title">${t('program.tailored')}</span>
+              <span class="cell__sub">${t('program.tailoredSub', { n: GEN_QUESTIONS })}</span></span>
             ${icon('chevron.right', 16)}
           </button>
-          <button class="cell cell--action" data-action="new-programme">${icon('plus', 20)}<span>Créer un programme</span></button>
-          <button class="cell cell--action prog-add__import" data-action="plan-import">${icon('square.and.arrow.down', 20)}<span>Importer un programme</span>${pimpNewBadgeHtml()}</button>
+          <button class="cell cell--action" data-action="new-programme">${icon('plus', 20)}<span>${t('program.create')}</span></button>
+          <button class="cell cell--action prog-add__import" data-action="plan-import">${icon('square.and.arrow.down', 20)}<span>${t('program.import')}</span>${pimpNewBadgeHtml()}</button>
         </div>
-        <div class="group-foot">« Créer un programme » part de zéro ou d'un programme existant. « Importer » lit un programme que tu as déjà : un texte, un PDF, ou tes séances de Hevy ou Strong.</div>
-        <div class="group-title">Tous les programmes</div>
+        <div class="group-foot">${t('program.addFoot')}</div>
+        <div class="group-title">${t('program.allPrograms')}</div>
         <div class="group">${catalogueProgrammeIds().map(row).join('')}</div>
       </div>
     </div>`;
@@ -289,20 +296,21 @@ function renderProgAdd() {
 // Nom courant en salle d'un programme intégré (« PPL », « Full Body ») sous son nom en français : qui vient de Hevy ou de
 // Strong le reconnaît, la débutante lit le français d'abord (juges du 26/11)
 function progAliasHtml(id, cls = '') {
-  const a = PROGRAMMES[id]?.alias;
-  return a ? `<p class="prog-alias${cls ? ` ${cls}` : ''}">Appelé aussi ${esc(a)}</p>` : '';
+  const a = progAliasShown(id);
+  return a ? `<p class="prog-alias${cls ? ` ${cls}` : ''}">${t('program.aliasLine', { alias: esc(a) })}</p>` : '';
 }
 
 // Séances d'un programme intégré expliquées en français (« Pousser (Push) », muscles en dessous) :
 // écran de résultat du premier lancement et fiche du catalogue
 // Sans pastille de couleur devant : en gris (design sobre), elle passait pour un bouton radio pas coché, « il reste un choix
 // à faire » (Inès le 26/11)
+// En anglais : le nom anglais seul (« Chest », pas « Chest (Pecs) ») et les muscles de la séance (sessionDescShown)
 function programmeSessionsHtml(id) {
   return programmePreview(id).map(s => `
     <div class="cell prog-sess">
       <span class="cell__body">
-        <span class="cell__title">${s.plain ? `${esc(s.plain)} <span class="prog-sess__plain">(${esc(s.label)})</span>` : esc(s.label)}</span>
-        <span class="cell__sub">${esc(s.muscles)}</span>
+        <span class="cell__title">${isEn() ? esc(sessionLabelShown(s.cat, s.label)) : s.plain ? `${esc(s.plain)} <span class="prog-sess__plain">(${esc(s.label)})</span>` : esc(s.label)}</span>
+        <span class="cell__sub">${esc(isEn() ? sessionDescShown(PROGRAMMES[id].sessions[s.cat]?.desc || '') : s.muscles)}</span>
       </span>
     </div>`).join('');
 }
@@ -316,21 +324,21 @@ function renderProgInfo(id) {
   const active = data.activeProgramme === id, mine = inMyProgrammes(id);
   return `
     <div class="view prog-info view--grouped">
-      ${navBar({ title: pm.name, large: true })}
+      ${navBar({ title: esc(builtinProgName(id, pm.name)), large: true })}
       <div class="scr">
         ${progAliasHtml(id, 'prog-info__alias')}
-        ${mine && !active ? '<p class="prog-info__note">Déjà dans tes programmes</p>' : ''}
+        ${mine && !active ? `<p class="prog-info__note">${t('program.alreadyMine')}</p>` : ''}
         <div class="prog-info__actions prog-info__actions--top">
           ${active
-            ? '<p class="prog-info__state">Programme actif</p>'
-            : `<button class="btn btn--primary prog-info__btn" data-action="prog-info-use" data-id="${esc(id)}">Utiliser ce programme</button>`}
-          ${mine ? '' : `<button class="btn btn--secondary prog-info__btn" data-action="prog-info-add" data-id="${esc(id)}">Ajouter à mes programmes</button>`}
+            ? `<p class="prog-info__state">${t('program.active')}</p>`
+            : `<button class="btn btn--primary prog-info__btn" data-action="prog-info-use" data-id="${esc(id)}">${t('program.useThis')}</button>`}
+          ${mine ? '' : `<button class="btn btn--secondary prog-info__btn" data-action="prog-info-add" data-id="${esc(id)}">${t('program.addToMine')}</button>`}
         </div>
         <p class="prog-info__why">${recommendReason(id, { ...adv, orMore: false })}</p>
         <div class="group group--pad prog-info__map">
-          ${bodyMapHtml(programmeMuscleLevels(id), { captions: true, label: `Muscles travaillés par ${pm.name}` })}
+          ${bodyMapHtml(programmeMuscleLevels(id), { captions: true, label: t('program.musclesWorkedBy', { name: builtinProgName(id, pm.name) }) })}
         </div>
-        <div class="group-title">Séances</div>
+        <div class="group-title">${t('program.sessions')}</div>
         <div class="group">${programmeSessionsHtml(id)}</div>
       </div>
     </div>`;
@@ -348,23 +356,23 @@ function renderUserProgInfo(id) {
     <div class="cell prog-sess">
       ${catBadge(sessionMeta(k, id).color)}
       <span class="cell__body"><span class="cell__title">${esc(sessionTitle(k, id))}</span>
-        <span class="cell__sub">${plural((data.programmes[id]?.exercises?.[k] || []).length, 'exercice', 'exercices')}</span></span>
+        <span class="cell__sub">${t('common.exercises', { n: (data.programmes[id]?.exercises?.[k] || []).length })}</span></span>
     </div>`).join('');
   return `
     <div class="view prog-info view--grouped">
-      ${navBar({ title: esc(pm.name), large: true })}
+      ${navBar({ title: esc(builtinProgName(id, pm.name)), large: true })}
       <div class="scr">
-        <p class="prog-info__note">${coachFromLine(id) || 'Déjà dans tes programmes'}</p>
+        <p class="prog-info__note">${coachFromLine(id) || t('program.alreadyMine')}</p>
         <div class="prog-info__actions prog-info__actions--top">
-          <button class="btn btn--primary prog-info__btn" data-action="prog-info-use" data-id="${esc(id)}">Utiliser ce programme</button>
-          ${forOthers ? `<button class="btn btn--secondary prog-info__btn" data-action="prog-open-page" data-id="${esc(id)}">Modifier sans l'utiliser</button>` : ''}
+          <button class="btn btn--primary prog-info__btn" data-action="prog-info-use" data-id="${esc(id)}">${t('program.useThis')}</button>
+          ${forOthers ? `<button class="btn btn--secondary prog-info__btn" data-action="prog-open-page" data-id="${esc(id)}">${t('program.editWithoutUsing')}</button>` : ''}
         </div>
-        <div class="group-foot">${forOthers ? 'Pour le programme d\'un élève : « Modifier sans l\'utiliser » garde tes propres séances.' : 'Une fois actif, tu règles ici ses séances, leur ordre et ses exercices.'}</div>
+        <div class="group-foot">${forOthers ? t('program.editWithoutUsingFoot') : t('program.onceActiveFoot')}</div>
         ${Object.keys(levels).length ? `<div class="group group--pad prog-info__map">
-          ${bodyMapHtml(levels, { captions: true, label: `Muscles travaillés par ${esc(pm.name)}` })}
+          ${bodyMapHtml(levels, { captions: true, label: t('program.musclesWorkedBy', { name: esc(pm.name) }) })}
         </div>` : ''}
-        <div class="group-title">Séances</div>
-        <div class="group">${rows || '<div class="cell"><span class="cell__body">Aucune séance</span></div>'}</div>
+        <div class="group-title">${t('program.sessions')}</div>
+        <div class="group">${rows || `<div class="cell"><span class="cell__body">${t('program.noSession')}</span></div>`}</div>
       </div>
     </div>`;
 }
@@ -452,28 +460,28 @@ function openProgrammePage(id) {
 // fiche de cet élève (« Créer un programme pour camille »), jamais activé. → id, ou null si annulé
 async function newProgrammeFlow({ student = null } = {}) {
   const who = student ? personName(coachStudent(student)) : '';
-  const name = await askText({ title: 'Nouveau programme', message: student ? `Pour ${who}. Donne-lui un nom.` : 'Donne-lui un nom.',
-    value: student ? `Programme de ${who}`.slice(0, 40) : '', placeholder: 'Ex : Force 5×5', confirm: 'Suivant' });
+  const name = await askText({ title: t('program.newTitle'), message: student ? t('program.newForClient', { who }) : t('program.newName'),
+    value: student ? t('program.defaultNameFor', { who }).slice(0, 40) : '', placeholder: t('program.namePlaceholder'), confirm: t('common.next') });
   if (!name) return null;
-  const start = await dialog({ type: 'sheet', title: `Partir de quoi pour « ${name} » ?`,
-    message: 'Séances et exercices restent modifiables ensuite.',
+  const start = await dialog({ type: 'sheet', title: t('program.startFrom', { name }),
+    message: t('program.startFromMsg'),
     actions: [
-      { label: 'Programme vide', value: 'empty', style: 'preferred' },
-      ...Object.entries(PROGRAMMES).filter(([k]) => k !== 'custom').map(([k, pm]) => ({ label: `Copie ${elide('de', pm.name)}`, value: k })),
-      { label: 'Annuler', style: 'cancel' },
+      { label: t('program.emptyProgram'), value: 'empty', style: 'preferred' },
+      ...Object.entries(PROGRAMMES).filter(([k]) => k !== 'custom').map(([k, pm]) => ({ label: t('program.copyOf', { name: builtinProgName(k, pm.name) }), value: k })),
+      { label: t('common.cancel'), style: 'cancel' },
     ] });
   if (!start) return null;
   // Compte coach : la question est posée, jamais devinée
   let mine = !student;
   if (!student && typeof coachRole === 'function' && coachRole().isCoach) {
-    const r = await dialog({ title: `« ${name} » est pour qui ?`, message: 'Un programme pour un élève ne change pas tes propres séances.',
-      actions: [{ label: 'Pour moi', value: 'me', style: 'preferred' }, { label: 'Pour un élève', value: 'student' }, { label: 'Annuler', style: 'cancel' }] });
+    const r = await dialog({ title: t('program.forWhom', { name }), message: t('program.forWhomMsg'),
+      actions: [{ label: t('program.forMe'), value: 'me', style: 'preferred' }, { label: t('program.forClient'), value: 'student' }, { label: t('common.cancel'), style: 'cancel' }] });
     if (!r) return null;
     mine = r === 'me';
   }
   const id = createProgramme(name, start);
-  if (mine) { openProgramme(id); showToast(`Programme « ${name} » créé`); }
-  else { save(); openProgrammePage(id); showToast(`« ${name} » créé. Tes séances ne changent pas.`); }
+  if (mine) { openProgramme(id); showToast(t('program.createdToast', { name })); }
+  else { save(); openProgrammePage(id); showToast(t('program.createdForClientToast', { name })); }
   // Programme vide : on enchaîne sur sa première séance
   if (start === 'empty') openNewSession();
   return id;
@@ -482,7 +490,7 @@ async function newProgrammeFlow({ student = null } = {}) {
 // Sous-titre de la page d'un programme qui n'est pas l'actif
 function progNotActiveText(pid) {
   const to = typeof coachSentToNames === 'function' ? coachSentToNames(pid) : '';
-  return `${to ? `Envoyé à ${to}. ` : 'Pas ton programme actif. '}Tes séances restent sur ${progMeta(data.activeProgramme).name}.`;
+  return `${to ? t('program.sentToPrefix', { names: to }) : t('program.notActivePrefix')}${t('program.staysOn', { name: progNameShown(data.activeProgramme) })}`;
 }
 // Élève dont on vient (fiche de l'élève sous la page du programme), sinon null
 function progStudentFromNav() {
@@ -497,34 +505,34 @@ function progSendHtml(pid) {
   const coachOk = typeof coachRole === 'function' && coachRole().isCoach && coachSendableProgrammes().includes(pid);
   if (!coachOk) return `
         <div class="group group--gap">
-          <button class="cell cell--action" data-action="share-programme">${icon('square.and.arrow.up', 20)}<span>Partager ce programme</span></button>
+          <button class="cell cell--action" data-action="share-programme">${icon('square.and.arrow.up', 20)}<span>${t('program.share')}</span></button>
         </div>
-        <div class="group-foot">Une copie des séances et des exercices, à envoyer par message. Tes charges et ton historique ne partent pas.</div>`;
+        <div class="group-foot">${t('program.shareFoot')}</div>`;
   const uid = progStudentFromNav(), st = uid ? coachStudent(uid) : null;
   const send = st
-    ? `<button class="btn btn--primary btn--full prog-send-btn" data-action="prog-send-student" data-id="${esc(pid)}" data-uid="${esc(uid)}">Envoyer à ${esc(personName(st))}</button>`
+    ? `<button class="btn btn--primary btn--full prog-send-btn" data-action="prog-send-student" data-id="${esc(pid)}" data-uid="${esc(uid)}">${t('program.sendTo', { name: esc(personName(st)) })}</button>`
     : '';
   return `
         ${send}
         <div class="group group--gap">
-          ${st ? '' : `<button class="cell cell--action" data-action="prog-send-student" data-id="${esc(pid)}">${icon('paperplane', 20)}<span>Envoyer à un élève</span></button>`}
-          <button class="cell cell--action" data-action="share-programme">${icon('square.and.arrow.up', 20)}<span>Partager une copie</span></button>
+          ${st ? '' : `<button class="cell cell--action" data-action="prog-send-student" data-id="${esc(pid)}">${icon('paperplane', 20)}<span>${t('program.sendToClient')}</span></button>`}
+          <button class="cell cell--action" data-action="share-programme">${icon('square.and.arrow.up', 20)}<span>${t('program.shareCopy')}</span></button>
         </div>
-        <div class="group-foot">« Envoyer à ${st ? esc(personName(st)) : 'un élève'} » : le programme arrive dans son app, avec tes consignes et tes charges, et tu suis ses séances. « Partager une copie » : un texte à envoyer par message, sans suivi.</div>`;
+        <div class="group-foot">${t('program.sendFoot', { name: st ? esc(personName(st)) : t('program.aClient') })}</div>`;
 }
 
 // Ordre de Mes programmes
 makeReorderable({
   view: 'my-programmes', list: '.mp-list', row: '.mp-row', handle: '.mp-handle',
   onMove: (from, to) => { if (moveMyProgramme(from, to)) save(); },
-  nameOf: i => progMeta((data.myProgrammes || [])[i]).name,
+  nameOf: i => progNameShown((data.myProgrammes || [])[i]),
 });
 
 // Ordre des séances d'un programme perso
 makeReorderable({
   view: 'programmes', list: '.ps-list', row: '.ps-row', handle: '.ps-handle',
   onMove: (from, to) => { if (moveSession(progFocusId(), from, to)) save(); },
-  nameOf: i => sessionMeta(sessionKeys(progFocusId())[i], progFocusId()).label,
+  nameOf: i => { const pid = progFocusId(), k = sessionKeys(pid)[i]; return isEn() ? sessionLabelShown(k, rawLabel(k, pid)) : sessionMeta(k, pid).label; },
 });
 
 // ── Actions ─────────────────────────────────────────────────
@@ -569,7 +577,7 @@ registerActions({
   'prog-info-add': (e, el) => {
     if (!addMyProgramme(el.dataset.id)) return;
     save(); render(); haptic();
-    showToast(`${progMeta(el.dataset.id).name} ajouté`);
+    showToast(t('program.addedToast', { name: progNameShown(el.dataset.id) }));
   },
   // Utiliser = ajouter et activer, puis retour à la racine de l'onglet (Programme ou Entraînement)
   // Onglet Programme : la page du programme devenu actif ; ailleurs (catalogue depuis l'accueil) : la racine
@@ -583,7 +591,7 @@ registerActions({
     // Onglet Programme : sa page, dont le grand titre est le nom (pas de toast, il cacherait une séance) ; ailleurs, un toast
     if (nav.tab === 'program') { showActiveProgramme(); return; }
     routeTo(nav.stacks[nav.tab][0]);
-    showToast(`Programme : ${progMeta(id).name}`);
+    showToast(t('program.nowToast', { name: progNameShown(id) }));
   },
   'open-prog-session': (e, el) => {
     editorEditing = false;
@@ -600,20 +608,20 @@ registerActions({
   // Partage du programme affiché : feuille de partage d'iOS (app), du navigateur, sinon presse-papiers
   'share-programme': async () => {
     const id = progFocusId();
-    await shareTextFlow(programmeShareText(programmeSharePayload(id)), { title: progMeta(id).name, copied: 'Copié, à coller dans un message' });
+    await shareTextFlow(programmeShareText(programmeSharePayload(id)), { title: progNameShown(id), copied: t('program.copiedToMessage') });
   },
   // Envoyer à un élève : celui d'où l'on vient, sinon on le choisit
   'prog-send-student': async (e, el) => {
     const pid = el.dataset.id;
     let uid = el.dataset.uid || null;
     if (!uid) {
-      const list = (coach.state?.students || []).slice().sort((x, y) => personName(x).localeCompare(personName(y), 'fr'));
+      const list = (coach.state?.students || []).slice().sort((x, y) => personName(x).localeCompare(personName(y), LOCALE));
       if (!list.length) {
-        await dialog({ title: 'Aucun élève pour l\'instant', message: 'Invite d\'abord un élève : onglet Coach, « Inviter un élève ».', actions: [{ label: 'OK', style: 'preferred' }] });
+        await dialog({ title: t('program.noClientTitle'), message: t('program.noClientMsg'), actions: [{ label: t('common.ok'), style: 'preferred' }] });
         return;
       }
-      uid = await dialog({ type: 'sheet', title: `Envoyer « ${progMeta(pid).name} » à…`,
-        actions: [...list.map(st => ({ label: personName(st), value: st.user_id })), { label: 'Annuler', style: 'cancel' }] });
+      uid = await dialog({ type: 'sheet', title: t('program.sendWhich', { name: progNameShown(pid) }),
+        actions: [...list.map(st => ({ label: personName(st), value: st.user_id })), { label: t('common.cancel'), style: 'cancel' }] });
       if (!uid) return;
     }
     navigate(makeRoute('coach-send', uid, pid));
@@ -627,12 +635,12 @@ registerActions({
     haptic();
     navReplaceQuiet('programmes');   // même page, désormais celle du programme actif
     render();
-    showToast(`Programme : ${progMeta(id).name}`);
+    showToast(t('program.nowToast', { name: progNameShown(id) }));
   },
   'rename-programme': async () => {
     const id = progFocusId(), up = data.userProgrammes[id];
     if (!up) return;
-    const name = await askText({ title: 'Renommer le programme', value: up.name });
+    const name = await askText({ title: t('program.rename'), value: up.name });
     if (!name) return;
     up.name = name; save(); render();
   },
@@ -641,13 +649,13 @@ registerActions({
     const id = el?.dataset.id || progFocusId(), up = data.userProgrammes[id];
     if (!up) return;
     if (activeSession?.programme === id) {
-      await dialog({ title: 'Séance en cours', message: 'Termine ou abandonne la séance de ce programme avant de le supprimer.', actions: [{ label: 'OK', style: 'preferred' }] });
+      await dialog({ title: t('program.sessionInProgress'), message: t('program.finishFirst'), actions: [{ label: t('common.ok'), style: 'preferred' }] });
       return;
     }
     const n = (data.history || []).filter(h => h.programme === id).length;
-    if (!(await confirmSheet(`Supprimer « ${up.name} » ?`,
-      `${n ? `Ses ${n} séance${n > 1 ? 's' : ''} déjà faite${n > 1 ? 's' : ''} restent dans l'historique et les progrès. ` : ''}Tu pourras le restaurer dans Réglages › Supprimés récemment.`,
-      'Supprimer le programme'))) return;
+    if (!(await confirmSheet(t('program.deleteConfirm', { name: up.name }),
+      `${n ? t('program.deleteKeeps', { n: String(n) }) : ''}${t('program.deleteRestore')}`,
+      t('program.delete')))) return;
     // Archivé et non effacé : l'historique garde les noms et couleurs des séances
     up.archived = true;
     data.myProgrammes = (data.myProgrammes || []).filter(x => x !== id);
@@ -659,6 +667,6 @@ registerActions({
       else openProgramme(next);
     } else if (currentView() === 'programmes') { save(); goBack(); }   // page d'un programme qui n'était pas l'actif
     else { save(); render(); }
-    showToast('Programme supprimé');
+    showToast(t('program.deletedToast'));
   },
 });

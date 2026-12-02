@@ -8,22 +8,22 @@
 
 // Lieu : filtre de matériel de la feuille d'ajout d'exercice (data.exEquip, ids d'EQUIPMENT)
 const ONB_PLACES = {
-  salle:    { label: 'En salle',                    sub: 'Machines, barres et haltères',  equip: 'all' },
-  halteres: { label: 'Chez moi, avec des haltères', sub: 'Haltères, et un banc si possible', equip: 'halteres' },
-  rien:     { label: 'Chez moi, sans matériel',     sub: 'Poids du corps',                equip: 'aucun' },
+  salle:    { label: t('onboarding.placeGym'),       sub: t('onboarding.placeGymSub'),       equip: 'all' },
+  halteres: { label: t('onboarding.placeDumbbells'), sub: t('onboarding.placeDumbbellsSub'), equip: 'halteres' },
+  rien:     { label: t('onboarding.placeNone'),      sub: t('onboarding.placeNoneSub'),      equip: 'aucun' },
 };
 // Séances par semaine : la réponse devient aussi l'objectif de la carte « Cette semaine » de l'accueil (data.weeklyGoal)
 const ONB_FREQS = [
-  { n: 2, label: '2 fois' },
-  { n: 3, label: '3 fois' },
-  { n: 4, label: '4 fois' },
-  { n: 5, label: '5 fois ou plus' },
+  { n: 2, label: t('onboarding.freqTimes', { n: 2 }) },
+  { n: 3, label: t('onboarding.freqTimes', { n: 3 }) },
+  { n: 4, label: t('onboarding.freqTimes', { n: 4 }) },
+  { n: 5, label: t('onboarding.freqOrMore', { n: 5 }) },
 ];
 const ONB_LEVELS = {
-  debutant: { label: 'Je débute',            sub: 'Moins de six mois de musculation' },
-  confirme: { label: 'Je m\'entraîne déjà',  sub: 'Six mois ou plus, avec régularité' },
+  debutant: { label: t('onboarding.levelBeginner'), sub: t('onboarding.levelBeginnerSub') },
+  confirme: { label: t('onboarding.levelTrained'),  sub: t('onboarding.levelTrainedSub') },
   // Ouvre le Sur mesure (niveau « reprise », limites à cocher) ; le programme conseillé reste celui d'un débutant
-  reprise:  { label: 'Je reprends ou j\'ai une douleur', sub: 'Programme adapté à tes limites' },
+  reprise:  { label: t('onboarding.levelReturning'), sub: t('onboarding.levelReturningSub') },
 };
 // Réponses qui comptent comme un débutant pour le choix du programme et data.level
 const ONB_GENTLE = ['debutant', 'reprise'];
@@ -55,26 +55,24 @@ function recommendProgramme({ place, perWeek, level } = {}) {
 // orMore : 5 se lit « 5 séances ou plus » (réponse « 5 fois ou plus »), pas dans le catalogue
 function recommendReason(id, { perWeek, level, orMore = true } = {}) {
   const n = Math.max(2, Math.min(5, parseInt(perWeek, 10) || 3));
-  const times = n >= 5 && orMore ? '5 séances ou plus' : `${n} séances`;
+  const times = n >= 5 && orMore ? t('onboarding.reasonTimesMore', { n: 5 }) : t('onboarding.reasonTimes', { n });
   const beginner = ONB_GENTLE.includes(level);
   switch (id) {
     case 'fullbody':
-      return `${times} par semaine, tout le corps à chaque fois.${beginner ? ' Pour débuter : machines et haltères, environ 45 min.' : ' Chaque muscle travaille souvent, sans longues séances.'}`;
+      return t(beginner ? 'onboarding.reasonFullbodyBeginner' : 'onboarding.reasonFullbody', { times });
     case 'upper_lower':
-      return `${times} par semaine : le haut du corps, puis le bas, en alternance. Chaque muscle travaille deux fois par semaine.`;
+      return t('onboarding.reasonUpperLower', { times });
     case 'ppl':
-      return n >= 5
-        ? `${times} par semaine : pousser, tirer, puis jambes. Chaque muscle travaille presque deux fois par semaine.`
-        : `${times} par semaine : pousser, tirer, puis jambes. Chaque muscle travaille plus, avec le temps de récupérer.`;
+      return t(n >= 5 ? 'onboarding.reasonPpl5' : 'onboarding.reasonPpl', { times });
     case 'maison':
-      return `${times} par semaine, sans matériel : le haut du corps, puis le bas, en alternance.`;
+      return t('onboarding.reasonHome', { times });
     case 'maison_halteres':
-      return `${times} par semaine avec des haltères : pousser, tirer, puis jambes, en alternance.`;
+      return t('onboarding.reasonHomeDumbbells', { times });
     // Jamais conseillés par les questions, décrits dans le catalogue (js/data/my-programmes.js)
     case 'bro':
-      return `${times} par semaine : un groupe de muscles par séance. Chaque muscle travaille une fois par semaine, avec beaucoup de volume.`;
+      return t('onboarding.reasonBro', { times });
     case 'arnold':
-      return `${times} par semaine : pectoraux et dos, épaules et bras, puis jambes. Avec 5 séances ou plus, chaque muscle travaille presque deux fois par semaine.`;
+      return t('onboarding.reasonArnold', { times });
     default:
       return '';
   }

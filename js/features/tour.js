@@ -85,7 +85,7 @@ function tourContext() {
   const title = document.querySelector('.hero .targets__title')?.textContent || '';
   return {
     live: !!document.querySelector('.hero [data-action="resume-session"]'),
-    beat: title.startsWith('À battre'),
+    beat: title.startsWith(t('tour.beatTitle')),   // « À battre aujourd'hui » (même clé que la bulle)
     coach: role.isCoach ? 'coach' : role.hasCoach ? 'student' : null,
   };
 }
@@ -124,8 +124,8 @@ function tourOpen({ kind = 'home', screen = 'dashboard' } = {}) {
     <div class="tour__bubble"><span class="tour__arrow" aria-hidden="true"></span>
       <div class="tour__inner"><div class="tour__body"></div>
         <div class="tour__actions">
-          <button class="tour__skip" data-action="tour-skip">Passer</button>
-          <button class="tour__next" data-action="tour-next">Suivant</button>
+          <button class="tour__skip" data-action="tour-skip">${t('common.skip')}</button>
+          <button class="tour__next" data-action="tour-next">${t('common.next')}</button>
         </div>
       </div>
     </div>`;
@@ -164,7 +164,7 @@ function tourShow(i) {
   body.innerHTML = `
     <h2 class="tour__head" id="tourTitle" tabindex="-1">${n > 1 ? `<span class="tour__count">${tourCountLabel(i, n)}</span>` : ''}<span class="tour__title">${esc(title)}</span></h2>
     <p class="tour__text" id="tourText">${esc(s.text)}</p>`;
-  tour.root.querySelector('.tour__next').textContent = !last ? 'Suivant' : tour.kind === 'home' ? 'C\'est parti' : 'Compris';
+  tour.root.querySelector('.tour__next').textContent = !last ? t('common.next') : tour.kind === 'home' ? t('tour.done') : t('tour.gotIt');
   // Une seule étape : « Passer » n'a rien à passer
   tour.root.querySelector('.tour__skip').hidden = n === 1;
   tour.root.querySelector('.tour__inner').scrollTop = 0;

@@ -25,7 +25,7 @@ struct RestActivityAttributes: ActivityAttributes {
         var isEffort: Bool { phase == "effort" }
         /// Titre de l'activité : nom de l'exercice pendant l'effort, « Repos » sinon
         func title(stale: Bool) -> String {
-            isEffort ? (stale ? "Terminé" : (label ?? "Effort")) : (stale ? "Repos terminé" : "Repos")
+            isEffort ? (stale ? L("Terminé", "Done") : (label ?? L("Effort", "Work"))) : (stale ? L("Repos terminé", "Rest over") : L("Repos", "Rest"))
         }
 
         /// Début théorique du repos : fin moins la durée totale (borné pour rester un intervalle valide)
@@ -45,8 +45,8 @@ struct RestActivityAttributes: ActivityAttributes {
 
         /// « série 3/4 », ou « série 3 » sans total connu (ou un total plus petit : série en plus)
         var setText: String {
-            if let total = self.of, total >= self.set, total > 1 { return "série \(self.set)/\(total)" }
-            return "série \(self.set)"
+            if let total = self.of, total >= self.set, total > 1 { return L("série \(self.set)/\(total)", "set \(self.set)/\(total)") }
+            return L("série \(self.set)", "set \(self.set)")
         }
     }
 

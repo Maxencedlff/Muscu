@@ -27,8 +27,8 @@ function effortSheetHtml() {
   return `
     <div class="rs rs--effort">
       <div class="rs__top">
-        <button class="rs__collapse rs__collapse--left" data-action="cancel-effort">Annuler</button>
-        <h2 class="rs__title" tabindex="-1">${esc(ex.name)}</h2>
+        <button class="rs__collapse rs__collapse--left" data-action="cancel-effort">${t('common.cancel')}</button>
+        <h2 class="rs__title" tabindex="-1">${esc(exName(ex.name))}</h2>
       </div>
       <div class="rs__ring">
         <svg class="rest-ring rest-ring--big" viewBox="0 0 220 220" aria-hidden="true">
@@ -41,10 +41,10 @@ function effortSheetHtml() {
         </div>
       </div>
       <div class="rs__adj">
-        <button class="rs__skip rs__done" data-action="stop-effort" id="effortStop">Arrêter</button>
+        <button class="rs__skip rs__done" data-action="stop-effort" id="effortStop">${t('effort.stop')}</button>
       </div>
       ${e.kind === 'tempo' ? `<div class="rs__next">Tempo ${shortTempo(formatTempo(e.tempo))} · ${esc(tempoSentence(e.tempo, ex.name))}</div>`
-        : ex.sets[e.si].prev?.reps ? `<div class="rs__next">Dernière fois : ${fmtSeconds(ex.sets[e.si].prev.reps)}</div>` : ''}
+        : ex.sets[e.si].prev?.reps ? `<div class="rs__next">${t('effort.lastTime', { time: fmtSeconds(ex.sets[e.si].prev.reps) })}</div>` : ''}
     </div>`;
 }
 
@@ -52,7 +52,7 @@ function effortSheetHtml() {
 // « Maintien 1 sur 5 » et « 15 s » sur deux lignes : en une seule, la ligne débordait sur l'anneau (panel 17/11)
 function effortStepHtml(ex, e) {
   const n = setNoun(ex);
-  const step = `${n[0].toUpperCase()}${n.slice(1)} ${e.si + 1} sur ${ex.sets.length}`;
+  const step = t('effort.stepOf', { noun: `${n[0].toUpperCase()}${n.slice(1)}`, n: String(e.si + 1), total: String(ex.sets.length) });
   return `<span>${esc(step)}</span>${holdGuide(ex) && e.target ? `<span>${esc(fmtSeconds(e.target))}</span>` : ''}`;
 }
 
@@ -63,21 +63,21 @@ function updateEffortUI() {
   const e = activeSession.effort, c = effortClock(e), two = e.sides === 2;
   const guide = holdGuide(activeSession.exercises[e.ei]), cue = holdCue(guide, c);   // maintien guidé (vacuum)
   const time = $('#effortTime'), sub = $('#effortSub'), bar = $('.sess-sheet--effort .rest-ring__bar'), stop = $('#effortStop');
-  const sideTxt = two ? `Côté ${c.side} · ` : '';
+  const sideTxt = two ? `${t('effort.sideN', { n: String(c.side) })} · ` : '';
   if (c.phase === 'prep') {
     if (time) time.textContent = String(c.prepLeft);
-    if (sub) sub.textContent = cue || 'Mets-toi en position';
-    if (stop) stop.textContent = 'Commencer';
+    if (sub) sub.textContent = cue || t('effort.getInPosition');
+    if (stop) stop.textContent = t('effort.start');
     if (bar) bar.setAttribute('stroke-dashoffset', RING_BIG * (c.prepLeft / EFFORT_PREP_S));
   } else if (c.phase === 'switch') {
     if (time) time.textContent = String(c.switchLeft);
-    if (sub) sub.textContent = 'Change de côté';
-    if (stop) stop.textContent = 'Commencer';
+    if (sub) sub.textContent = t('effort.switchSide');
+    if (stop) stop.textContent = t('effort.start');
     if (bar) bar.setAttribute('stroke-dashoffset', RING_BIG * (c.switchLeft / EFFORT_SWITCH_S));
   } else {
     if (time) time.textContent = fmtRest(e.target ? c.left : c.elapsed);
-    if (sub) sub.textContent = cue || sideTxt + (e.target ? `Objectif ${fmtSeconds(e.target)}` : 'Chrono libre');
-    if (stop) stop.textContent = two && c.side === 1 ? 'Côté suivant' : 'Arrêter';
+    if (sub) sub.textContent = cue || sideTxt + (e.target ? t('effort.goal', { time: fmtSeconds(e.target) }) : t('effort.freeTimer'));
+    if (stop) stop.textContent = two && c.side === 1 ? t('effort.nextSide') : t('effort.stop');
     if (bar) bar.setAttribute('stroke-dashoffset', e.target ? RING_BIG * (1 - c.left / e.target) : 0);
   }
   // Bips : chaque seconde de préparation et de changement de côté, puis les 3 dernières de l'effort ;
@@ -86,15 +86,15 @@ function updateEffortUI() {
   if (key !== effortLastSecond) {
     const [lastPhase, lastSide] = String(effortLastSecond || '').split(':');
     if (c.phase === 'prep' || c.phase === 'switch' || (e.target && c.left >= 1 && c.left <= 3)) playMelody('tick');
-    if (c.phase === 'switch' && lastPhase !== 'switch') { announce('Change de côté'); haptic(); }
+    if (c.phase === 'switch' && lastPhase !== 'switch') { announce(t('effort.switchSide')); haptic(); }
     // Maintien guidé : chaque consigne de la préparation est dite une fois (« Expire tout ton air », « Rentre le nombril »)
     const lastCue = effortLastCue; effortLastCue = cue;
     if (guide && c.phase === 'prep' && cue !== lastCue) announce(cue);
     if (c.phase === 'effort' && lastPhase && (lastPhase !== 'effort' || lastSide !== String(c.side))) {
-      announce(guide ? guide.start : two ? `Côté ${c.side}, vas-y` : 'Vas-y'); haptic();
+      announce(guide ? guide.start : two ? t('effort.sideGo', { n: String(c.side) }) : t('effort.go')); haptic();
       afterPaint(syncEffortActivity);   // écran verrouillé : décompte du côté qui commence
     }
-    if (c.phase === 'effort' && e.target && c.left === 10 && e.target > 15) announce('10 secondes');
+    if (c.phase === 'effort' && e.target && c.left === 10 && e.target > 15) announce(t('common.spokenSeconds', { n: 10 }));
   }
   effortLastSecond = key;
   if (c.phase === 'done') finishEffort(c.endAt, e.side1Held != null ? Math.min(e.side1Held, e.target) : e.target);
@@ -122,7 +122,7 @@ function startEffort(ei, si) {
 function openEffortSheet() {
   if (activeSession.effort.kind === 'machine') { openMachineSheet(); return; }
   closeSessSheets();
-  const root = openSessSheet({ cls: 'sess-sheet--effort', label: 'Chrono', html: effortSheetHtml() });
+  const root = openSessSheet({ cls: 'sess-sheet--effort', label: t('effort.sheetLabel'), html: effortSheetHtml() });
   root.style.setProperty('--cat-color', sessionMeta(activeSession.category, activeSession.programme).color);
   updateEffortUI();
 }
@@ -135,7 +135,7 @@ function runEffortClock() {
   if (activeSession.effort.target) {
     const e = activeSession.effort, ex = activeSession.exercises[e.ei];
     const total = e.sides === 2 ? 2 * e.target + EFFORT_SWITCH_S : e.target;
-    afterPaint(() => Native.scheduleRestEnd(e.start + total * 1000, `Repos ${fmtRest(exRest(ex))}`, `${ex.name} terminé`));
+    afterPaint(() => Native.scheduleRestEnd(e.start + total * 1000, t('effort.notifRest', { time: fmtRest(exRest(ex)) }), t('effort.notifDone', { name: exName(ex.name) })));
   }
 }
 
@@ -160,9 +160,9 @@ function finishEffort(endAt, held, opts = {}) {
   Native.cancelRestEnd();
   validateSet(ei, si, { restFrom: endAt, prevReps, ...(opts.undoSides ? { undoSides: opts.undoSides } : {}) });
   const ex = activeSession.exercises[ei], two = kind === 'tempo' && hasSide2(s);
-  const side2 = two && s.side2.done ? `, ${sideWord(ex, 2)} ${s.side2.reps}` : two ? `, au tour ${sideFem(ex) ? 'de la' : 'du'} ${sideWord(ex, 2)}` : '';
-  announce(kind !== 'tempo' ? `${guide ? guide.end : 'Terminé'}, ${fmtSeconds(s.reps)} tenues`
-    : two ? `Terminé, ${sideWord(ex, 1)} ${s.reps}${side2}` : `Terminé, ${s.reps} reps`);
+  const side2 = two && s.side2.done ? `, ${sideWord(ex, 2)} ${s.side2.reps}` : two ? t(sideFem(ex) ? 'effort.turnFem' : 'effort.turnMasc', { side: sideWord(ex, 2) }) : '';
+  announce(kind !== 'tempo' ? t('effort.doneHeld', { what: guide ? guide.end : t('effort.done'), time: fmtSeconds(s.reps) })
+    : two ? t('effort.doneSides', { side: sideWord(ex, 1), reps: s.reps, more: side2 }) : t('effort.doneReps', { reps: s.reps }));
 }
 
 // Bouton du bas : « Commencer » (passe la préparation ou le changement de côté), « Côté suivant »

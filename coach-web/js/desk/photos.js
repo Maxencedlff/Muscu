@@ -35,31 +35,31 @@ function deskPhColumns(uid, reqs) {
 }
 
 function deskPhBodyHtml(uid, cols, nTotal) {
-  if (deskPhEmbeddedOff()) return `<div class="row ph-intro">${deskIcon('photo', 'sm')}<span class="grow">${esc(plural(nTotal, 'photo envoyée', 'photos envoyées'))}
-      <span class="t2 blk">Photos : ouvre coach.mdlf.app sur un ordinateur.</span></span></div>`;
+  if (deskPhEmbeddedOff()) return `<div class="row ph-intro">${deskIcon('photo', 'sm')}<span class="grow">${esc(t('site.photos.sent', { n: nTotal }))}
+      <span class="t2 blk">${t('site.photos.errEmbedded')}</span></span></div>`;
   const host = deskPhHost();
-  if (!host && ph.entry === undefined) return '<div class="row"><span class="grow muted">Chargement…</span></div>';
-  if (!host && !ph.entry) return `<div class="row ph-intro">${deskIcon('photo', 'sm')}<span class="grow">${esc(plural(nTotal, 'photo envoyée', 'photos envoyées'))}
-      <span class="t2 blk">Chiffrées de bout en bout : pour les voir ici, relie une fois cet ordinateur à ton iPhone (QR code, 30 secondes).</span></span>
-      <button type="button" class="btn tint" data-ph="link">Relier cet ordinateur</button></div>`;
-  if (!ph.session) return `<div class="row ph-intro">${deskIcon('photo', 'sm')}<span class="grow">${esc(plural(nTotal, 'photo envoyée', 'photos envoyées'))}
-      <span class="t2 blk">${ph.error ? esc(deskPhErrorText(ph.error)) : ph.lockReason === 'idle' ? 'Masquées après 5 minutes sans activité.' : ph.lockReason === 'max' ? 'Masquées après 15 minutes : affiche-les de nouveau.' : 'Elles ne s\'affichent pas d\'elles-mêmes : un écran d\'ordinateur se voit de loin.'}</span></span>
-      <button type="button" class="btn tint" data-ph="show" ${ph.opening ? 'disabled aria-busy="true"' : ''}>Afficher les photos</button></div>`;
+  if (!host && ph.entry === undefined) return `<div class="row"><span class="grow muted">${t('site.photos.loading')}</span></div>`;
+  if (!host && !ph.entry) return `<div class="row ph-intro">${deskIcon('photo', 'sm')}<span class="grow">${esc(t('site.photos.sent', { n: nTotal }))}
+      <span class="t2 blk">${t('site.photos.e2eIntro')}</span></span>
+      <button type="button" class="btn tint" data-ph="link">${t('site.photos.link')}</button></div>`;
+  if (!ph.session) return `<div class="row ph-intro">${deskIcon('photo', 'sm')}<span class="grow">${esc(t('site.photos.sent', { n: nTotal }))}
+      <span class="t2 blk">${ph.error ? esc(deskPhErrorText(ph.error)) : ph.lockReason === 'idle' ? t('site.photos.hiddenIdle') : ph.lockReason === 'max' ? t('site.photos.errMax') : t('site.photos.notAuto')}</span></span>
+      <button type="button" class="btn tint" data-ph="show" ${ph.opening ? 'disabled aria-busy="true"' : ''}>${t('site.photos.show')}</button></div>`;
   const st = ph.students[uid];
-  if (!st) return '<div class="row"><span class="grow muted">Ouverture des photos…</span></div>';
-  if (st.error) return `<div class="row"><span class="grow">${esc(deskPhErrorText(st.error))}</span><button type="button" class="btn" data-ph="retry">Réessayer</button></div>`;
+  if (!st) return `<div class="row"><span class="grow muted">${t('site.photos.opening')}</span></div>`;
+  if (st.error) return `<div class="row"><span class="grow">${esc(deskPhErrorText(st.error))}</span><button type="button" class="btn" data-ph="retry">${t('site.photos.retry')}</button></div>`;
   const poses = PHOTO_POSE_KEYS.filter(k => cols.some(c => c.byPose[k]));
-  if (!poses.length) return '<div class="row"><span class="grow muted">Ces photos ont été retirées par ton élève.</span></div>';
+  if (!poses.length) return `<div class="row"><span class="grow muted">${t('site.photos.removed')}</span></div>`;
   const cell = (c, k) => {
     const p = c.byPose[k];
-    if (!p) return `<div class="ph-cell none"><span class="faint">${c.n ? 'Pas de photo' : 'Aucune photo dans ce bilan'}</span></div>`;
+    if (!p) return `<div class="ph-cell none"><span class="faint">${c.n ? t('site.photos.none') : t('site.photos.noneInCheckin')}</span></div>`;
     const url = ph.urls.get(p.id);
     const label = `${photoPoseLabel(k)}, ${c.title}`;
-    return url ? `<button type="button" class="ph-cell" id="ph-z-${k}-${cols.indexOf(c)}" data-ph="zoom" data-pose="${k}" aria-label="${esc(label)} : agrandir"><img src="${esc(url)}" alt="${esc(label)}" draggable="false"></button>`
-      : `<div class="ph-cell none" role="status"><span class="faint">Déchiffrement…</span></div>`;
+    return url ? `<button type="button" class="ph-cell" id="ph-z-${k}-${cols.indexOf(c)}" data-ph="zoom" data-pose="${k}" aria-label="${esc(t('site.photos.enlarge', { label }))}"><img src="${esc(url)}" alt="${esc(label)}" draggable="false"></button>`
+      : `<div class="ph-cell none" role="status"><span class="faint">${t('site.photos.decrypting')}</span></div>`;
   };
-  return `<div class="ph-grid c${cols.length}" role="table" aria-label="Photos, ${esc(cols.map(c => c.title).join(' face à '))}">
-      <div class="ph-h" role="row"><span role="columnheader"><span class="sr">Pose</span></span>${cols.map(c => `<span role="columnheader">${esc(c.title)}</span>`).join('')}</div>
+  return `<div class="ph-grid c${cols.length}" role="table" aria-label="${esc(t('site.photos.gridLabel', { cols: cols.map(c => c.title).join(t('site.photos.versus')) }))}">
+      <div class="ph-h" role="row"><span role="columnheader"><span class="sr">${t('site.photos.pose')}</span></span>${cols.map(c => `<span role="columnheader">${esc(c.title)}</span>`).join('')}</div>
       ${poses.map(k => `<div class="ph-r" role="row"><span role="rowheader" class="ph-pose">${esc(photoPoseLabel(k))}</span>${cols.map(c => `<span role="cell">${cell(c, k)}</span>`).join('')}</div>`).join('')}
     </div>`;
 }
@@ -72,9 +72,9 @@ function deskPhSectionHtml(uid, cur, prev) {
   deskPhShown = { uid, cols };
   if (ph.session) { deskPhWant = { uid, photos: cols.flatMap(c => Object.values(c.byPose)) }; queueMicrotask(deskPhWork); }
   if (!deskPhHost() && !deskPhEmbeddedOff() && ph.entry === undefined) deskPhEntry().then(() => deskPhNotify());
-  const foot = ph.session ? `<div class="gfoot ph-foot"><span class="grow">Touche une photo pour l'agrandir. Déchiffrées sur cet ordinateur, jamais enregistrées ; une capture d'écran reste possible.</span>
-      <button type="button" class="btn link" data-ph="hide">Masquer les photos</button></div>` : '';
-  return `<section class="gblock ph-sec" aria-labelledby="h-ph"><h2 class="gh" id="h-ph">Photos</h2><div class="group pad-s">${deskPhBodyHtml(uid, cols, nTotal)}</div>${foot}</section>`;
+  const foot = ph.session ? `<div class="gfoot ph-foot"><span class="grow">${t('site.photos.foot')}</span>
+      <button type="button" class="btn link" data-ph="hide">${t('site.photos.hide')}</button></div>` : '';
+  return `<section class="gblock ph-sec" aria-labelledby="h-ph"><h2 class="gh" id="h-ph">${t('site.photos.title')}</h2><div class="group pad-s">${deskPhBodyHtml(uid, cols, nTotal)}</div>${foot}</section>`;
 }
 // Chargements demandés par le dernier rendu : liste de l'élève, puis chaque image (une à la fois)
 async function deskPhWork() {
@@ -104,25 +104,25 @@ async function deskPhShow() {
 
 function deskPhPairHtml() {
   const p = ph.pair;
-  if (!p) return `<h2 class="dlg-t" id="phl-t">Relier cet ordinateur</h2>
-    <p class="dlg-p">Tes photos de bilan sont chiffrées pour toi seul. Ton iPhone confie leur clé à cet ordinateur, chiffrée pour lui : le serveur ne peut pas la lire.</p>
-    <p class="dlg-p">Ne relie pas un ordinateur partagé. Tu pourras le retirer à tout moment, ici ou depuis l'iPhone.</p>
-    <div class="dlg-f"><button type="button" class="btn" data-phl="close">Annuler</button><button type="button" class="btn tint" data-phl="start">Afficher le QR code</button></div>`;
-  if (p.state === 'waiting') return `<h2 class="dlg-t" id="phl-t">Vise ce QR code avec ton iPhone</h2>
-    <div class="phl-qr">${deskQrSvg(p.qr, 'QR code à viser avec l\'app MDLF Training')}</div>
-    <ol class="phl-steps"><li>Dans l'app : Coach › Mes élèves › Ordinateurs reliés.</li><li>« Relier un ordinateur », puis vise le code.</li></ol>
-    <p class="dlg-p muted" id="phl-exp" aria-live="off">Valable 2 minutes.</p>
-    <div class="dlg-f"><button type="button" class="btn" data-phl="close">Annuler</button></div>`;
-  if (p.state === 'offered') return `<h2 class="dlg-t" id="phl-t">Code de vérification</h2>
-    <p class="phl-sas" aria-label="Code ${esc(p.sas.split('').join(' '))}">${esc(p.sas)}</p>
-    <p class="dlg-p">Ton iPhone affiche-t-il le même code ? Si oui, touche « Relier » sur l'iPhone. Sinon, touche Annuler sur les deux.</p>
-    <div class="dlg-f"><button type="button" class="btn" data-phl="close">Annuler</button></div>`;
-  if (p.state === 'done') return `<h2 class="dlg-t" id="phl-t">Cet ordinateur est relié</h2>
-    <p class="dlg-p">${p.persisted === false ? 'Ce navigateur ne garde pas la clé (navigation privée) : il faudra le relier de nouveau à la prochaine ouverture.' : 'Tu verras les photos de tes élèves dans l\'onglet Bilans de leur fiche.'}</p>
-    <div class="dlg-f"><button type="button" class="btn tint" data-phl="close">Voir les photos</button></div>`;
-  const why = p.state === 'expired' ? 'Le code a expiré ou a été annulé sur l\'iPhone.' : deskPhErrorText(p.kind);
-  return `<h2 class="dlg-t" id="phl-t">Pas relié</h2><p class="dlg-p" role="alert">${esc(why)}</p>
-    <div class="dlg-f"><button type="button" class="btn" data-phl="close">Fermer</button><button type="button" class="btn tint" data-phl="start">Nouveau code</button></div>`;
+  if (!p) return `<h2 class="dlg-t" id="phl-t">${t('site.photos.link')}</h2>
+    <p class="dlg-p">${t('site.photos.linkIntro1')}</p>
+    <p class="dlg-p">${t('site.photos.linkIntro2')}</p>
+    <div class="dlg-f"><button type="button" class="btn" data-phl="close">${t('common.cancel')}</button><button type="button" class="btn tint" data-phl="start">${t('site.photos.showQr')}</button></div>`;
+  if (p.state === 'waiting') return `<h2 class="dlg-t" id="phl-t">${t('site.photos.scanTitle')}</h2>
+    <div class="phl-qr">${deskQrSvg(p.qr, t('site.photos.qrLabel'))}</div>
+    <ol class="phl-steps"><li>${t('site.photos.scanStep1')}</li><li>${t('site.photos.scanStep2')}</li></ol>
+    <p class="dlg-p muted" id="phl-exp" aria-live="off">${t('site.photos.valid2min')}</p>
+    <div class="dlg-f"><button type="button" class="btn" data-phl="close">${t('common.cancel')}</button></div>`;
+  if (p.state === 'offered') return `<h2 class="dlg-t" id="phl-t">${t('site.photos.sasTitle')}</h2>
+    <p class="phl-sas" aria-label="${esc(t('site.photos.sasLabel', { code: p.sas.split('').join(' ') }))}">${esc(p.sas)}</p>
+    <p class="dlg-p">${t('site.photos.sasText')}</p>
+    <div class="dlg-f"><button type="button" class="btn" data-phl="close">${t('common.cancel')}</button></div>`;
+  if (p.state === 'done') return `<h2 class="dlg-t" id="phl-t">${t('site.photos.linkedTitle')}</h2>
+    <p class="dlg-p">${p.persisted === false ? t('site.photos.notPersisted') : t('site.photos.linkedText')}</p>
+    <div class="dlg-f"><button type="button" class="btn tint" data-phl="close">${t('site.photos.see')}</button></div>`;
+  const why = p.state === 'expired' ? t('site.photos.codeExpired') : deskPhErrorText(p.kind);
+  return `<h2 class="dlg-t" id="phl-t">${t('site.photos.notLinkedTitle')}</h2><p class="dlg-p" role="alert">${esc(why)}</p>
+    <div class="dlg-f"><button type="button" class="btn" data-phl="close">${t('site.photos.close')}</button><button type="button" class="btn tint" data-phl="start">${t('site.photos.newCode')}</button></div>`;
 }
 function deskPhPairPaint() {
   const dlg = deskPhPairDlg;
@@ -130,7 +130,7 @@ function deskPhPairPaint() {
   const key = ph.pair ? `${ph.pair.id}|${ph.pair.state}` : 'intro';
   if (dlg.dataset.key === key) {
     const exp = dlg.querySelector('#phl-exp');
-    if (exp && ph.pair) exp.textContent = `Valable encore ${Math.max(0, Math.ceil((ph.pair.expiresAt - Date.now()) / 1000))} s.`;
+    if (exp && ph.pair) exp.textContent = t('site.photos.validFor', { s: String(Math.max(0, Math.ceil((ph.pair.expiresAt - Date.now()) / 1000))) });
     return;
   }
   dlg.dataset.key = key;
@@ -176,14 +176,14 @@ function deskPhZoomApply() {
   if (s === 1) { pz.tx = 0; pz.ty = 0; }
   // Animation figée (Web Animations, durée 0, fill forwards) plutôt qu'un attribut style : aucun style en ligne dans la
   // page, rien à ouvrir dans la CSP (style-src 'self') ; data-zoom garde la valeur lisible pour les tests
-  const t = `translate(${pz.tx}px, ${pz.ty}px) scale(${s})`;
+  const tf = `translate(${pz.tx}px, ${pz.ty}px) scale(${s})`;
   d.querySelectorAll('.phz-view img').forEach(img => {
     img.getAnimations?.().forEach(a => a.cancel());
-    if (img.animate) img.animate([{ transform: t }], { duration: 0, fill: 'forwards' });
-    img.dataset.zoom = t;
+    if (img.animate) img.animate([{ transform: tf }], { duration: 0, fill: 'forwards' });
+    img.dataset.zoom = tf;
   });
   const out = d.querySelector('.phz-z');
-  if (out) out.textContent = `${Math.round(s * 100)} %`;
+  if (out) out.textContent = t('site.photos.zoomPct', { p: String(Math.round(s * 100)) });
   d.querySelector('[data-pz="out"]')?.toggleAttribute('disabled', pz.z === 0);
   d.querySelector('[data-pz="in"]')?.toggleAttribute('disabled', pz.z === DESK_PH_ZOOM.length - 1);
   d.classList.toggle('zoomed', s > 1);
@@ -195,13 +195,13 @@ function deskPhZoomPaint() {
   if (!poses.includes(pz.pose)) pz.pose = poses[0] || 'face';
   d.innerHTML = `<div class="phz-head">
       <h2 class="dlg-t" id="phz-t">${esc(photoPoseLabel(pz.pose))}</h2>
-      <div class="seg" role="radiogroup" aria-label="Pose">${poses.map(k => `<button type="button" role="radio" aria-checked="${k === pz.pose}" class="${k === pz.pose ? 'on' : ''}" data-pz="pose" data-pose="${k}">${esc(photoPoseLabel(k))}</button>`).join('')}</div>
-      <div class="phz-tools"><button type="button" class="btn ic" data-pz="out" aria-label="Dézoomer">−</button><output class="phz-z" aria-live="polite">100 %</output>
-        <button type="button" class="btn ic" data-pz="in" aria-label="Zoomer">+</button><button type="button" class="btn" data-pz="fit">Ajuster</button></div>
-      <button type="button" class="btn" data-pz="close">Fermer</button></div>
+      <div class="seg" role="radiogroup" aria-label="${t('site.photos.pose')}">${poses.map(k => `<button type="button" role="radio" aria-checked="${k === pz.pose}" class="${k === pz.pose ? 'on' : ''}" data-pz="pose" data-pose="${k}">${esc(photoPoseLabel(k))}</button>`).join('')}</div>
+      <div class="phz-tools"><button type="button" class="btn ic" data-pz="out" aria-label="${t('site.photos.zoomOut')}">−</button><output class="phz-z" aria-live="polite">${t('site.photos.zoomPct', { p: '100' })}</output>
+        <button type="button" class="btn ic" data-pz="in" aria-label="${t('site.photos.zoomIn')}">+</button><button type="button" class="btn" data-pz="fit">${t('site.photos.fit')}</button></div>
+      <button type="button" class="btn" data-pz="close">${t('site.photos.close')}</button></div>
     <div class="phz-panes c${pz.cols.length}">${pz.cols.map(c => {
       const p = c.byPose[pz.pose], url = p && ph.urls.get(p.id);
-      return `<figure class="phz-pane"><figcaption>${esc(c.title)}</figcaption><div class="phz-view">${url ? `<img src="${esc(url)}" alt="${esc(`${photoPoseLabel(pz.pose)}, ${c.title}`)}" draggable="false">` : '<span class="faint">Pas de photo</span>'}</div></figure>`;
+      return `<figure class="phz-pane"><figcaption>${esc(c.title)}</figcaption><div class="phz-view">${url ? `<img src="${esc(url)}" alt="${esc(`${photoPoseLabel(pz.pose)}, ${c.title}`)}" draggable="false">` : `<span class="faint">${t('site.photos.none')}</span>`}</div></figure>`;
     }).join('')}</div>`;
   frTypoNode(d);
   deskPhZoomApply();
@@ -257,11 +257,11 @@ function deskPhSettingsHtml() {
   if (deskPhHost() || deskPhEmbeddedOff()) return '';
   if (ph.entry === undefined) deskPhEntry().then(() => deskPhNotify());
   const e = ph.entry;
-  return `<section class="narrow gap-t" aria-labelledby="h-ph-set"><h2 class="gh" id="h-ph-set">Photos de bilan sur cet ordinateur</h2><div class="group">
-      ${e ? `<div class="row"><div class="grow">Relié${e.linkedAt ? ` le ${esc(fmtDate(e.linkedAt, 'short'))}` : ''}<span class="t2 blk">${esc(e.label || 'Cet ordinateur')}</span></div></div>
-        <button type="button" class="row act" data-ph="forget">${deskIcon('trash', 'sm')}<span class="grow">Oublier cet ordinateur</span></button>`
-    : `<div class="row"><div class="grow">Pas relié</div></div><button type="button" class="row act" data-ph="link">${deskIcon('phone', 'sm')}<span class="grow">Relier cet ordinateur</span></button>`}
-    </div><div class="gfoot">${e ? 'Oublier efface la clé de ce navigateur et retire l\'ordinateur de ton compte. Se déconnecter de cet ordinateur l\'oublie aussi.' : 'Avec l\'app iPhone, par un QR code. La clé des photos reste illisible pour le serveur.'}</div></section>`;
+  return `<section class="narrow gap-t" aria-labelledby="h-ph-set"><h2 class="gh" id="h-ph-set">${t('site.photos.settingsTitle')}</h2><div class="group">
+      ${e ? `<div class="row"><div class="grow">${e.linkedAt ? esc(t('site.photos.linkedOn', { date: fmtDate(e.linkedAt, 'short') })) : t('site.photos.linked')}<span class="t2 blk">${esc(e.label || t('site.photos.thisComputer'))}</span></div></div>
+        <button type="button" class="row act" data-ph="forget">${deskIcon('trash', 'sm')}<span class="grow">${t('site.photos.forget')}</span></button>`
+    : `<div class="row"><div class="grow">${t('site.photos.notLinkedTitle')}</div></div><button type="button" class="row act" data-ph="link">${deskIcon('phone', 'sm')}<span class="grow">${t('site.photos.link')}</span></button>`}
+    </div><div class="gfoot">${e ? t('site.photos.forgetFoot') : t('site.photos.linkFoot')}</div></section>`;
 }
 
 // ── Gestes ──────────────────────────────────────────────────
@@ -278,9 +278,9 @@ document.addEventListener('click', async e => {
     if (!deskPhShown || !ph.session) return;
     deskPhZoomOpen(deskPhShown.uid, deskPhShown.cols, el.dataset.pose);
   } else if (a === 'forget') {
-    if (!(await deskConfirm({ title: 'Oublier cet ordinateur ?', text: 'Il ne pourra plus ouvrir les photos de tes élèves. Tu pourras le relier de nouveau avec ton iPhone.', ok: 'Oublier', danger: true }))) return;
+    if (!(await deskConfirm({ title: t('site.photos.forgetTitle'), text: t('site.photos.forgetText'), ok: t('site.photos.forgetOk'), danger: true }))) return;
     await deskPhForget({ server: true });
-    deskToast('Cet ordinateur est oublié');
+    deskToast(t('site.photos.forgotten'));
     deskRender();
   }
 });

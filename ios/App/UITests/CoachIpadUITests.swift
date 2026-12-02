@@ -15,7 +15,9 @@ final class CoachIpadUITests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication(bundleIdentifier: "com.mdlf.training")
-        app.launchArguments = ["-mdlfE2E", "1"]
+        // App en français (textes cherchés ci-dessous) : depuis la langue anglaise (docs/ANGLAIS.md), le simulateur en
+        // anglais ouvrirait l'app en anglais
+        app.launchArguments = ["-mdlfE2E", "1", "-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR"]
     }
 
     private func shot(_ name: String) {
@@ -64,9 +66,13 @@ final class CoachIpadUITests: XCTestCase {
         tap("Coach")
         // Libellé lu par VoiceOver : le titre suivi de sa ligne d'explication (« Tes élèves sur tout l'écran… »)
         let open = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ouvrir le mode grand écran")).firstMatch
+        // Simulateur lent : un premier toucher pendant que l'app redessine peut se perdre ; un second, pas plus
+        if !open.waitForExistence(timeout: 10) { tap("Coach") }
         XCTAssertTrue(open.waitForExistence(timeout: 20), "carte du mode grand écran dans l'onglet Coach")
         shot("2 onglet Coach")
         open.tap()
+        let opened = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "mode=1")).firstMatch
+        if !opened.waitForExistence(timeout: 8), open.exists, open.isHittable { open.tap() }
 
         // Cadre isolé sous capacitor:// : coach-web chargé, session reçue par message, fenêtre de l'app inaccessible
         expect("mode=1", "mode grand écran ouvert")

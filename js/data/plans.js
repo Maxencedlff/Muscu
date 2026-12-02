@@ -19,15 +19,15 @@
 const PLAN_PREFIX = 'com.mdlf.training.';
 // Particulier (limit null : sans objet), puis les paliers coach du plus petit au plus grand.
 const PLAN_TIERS = Object.freeze([
-  Object.freeze({ key: 'pro',      coach: false, limit: null, label: 'Particulier' }),
-  Object.freeze({ key: 'coach10',  coach: true,  limit: 10,   label: '10 élèves' }),
-  Object.freeze({ key: 'coach20',  coach: true,  limit: 25,   label: '25 élèves' }),
-  Object.freeze({ key: 'coach30',  coach: true,  limit: 50,   label: '50 élèves' }),
-  Object.freeze({ key: 'coachmax', coach: true,  limit: 100,  label: '100 élèves' }),
+  Object.freeze({ key: 'pro',      coach: false, limit: null, label: t('pay.tierPro') }),
+  Object.freeze({ key: 'coach10',  coach: true,  limit: 10,   label: t('pay.tierClients', { n: 10 }) }),
+  Object.freeze({ key: 'coach20',  coach: true,  limit: 25,   label: t('pay.tierClients', { n: 25 }) }),
+  Object.freeze({ key: 'coach30',  coach: true,  limit: 50,   label: t('pay.tierClients', { n: 50 }) }),
+  Object.freeze({ key: 'coachmax', coach: true,  limit: 100,  label: t('pay.tierClients', { n: 100 }) }),
 ]);
 // Au-delà du plus haut palier : pas de formule, on écrit (même phrase dans l'app et le contrat)
 const PLAN_COACH_MAX = 100;
-const PLAN_COACH_CONTACT = 'Plus de 100 élèves : écris-nous à contact@mdlf.app';
+const PLAN_COACH_CONTACT = t('pay.coachContact');
 const PLAN_COACH_TIERS = PLAN_TIERS.filter(t => t.coach);
 const planId = (key, period) => `${PLAN_PREFIX}${key}.${period === 'year' ? 'yearly' : 'monthly'}`;
 // Tous les identifiants, dans l'ordre d'affichage (le même que ios/App/App/StorePlugin.swift)
@@ -61,7 +61,7 @@ function planNextTier(id) {
 function planPerMonthText(yearly) {
   const y = Number(yearly?.amount), cur = yearly?.currency;
   if (!Number.isFinite(y) || y <= 0 || typeof cur !== 'string' || !/^[A-Z]{3}$/.test(cur)) return null;
-  try { return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: cur }).format(y / 12); } catch { return null; }
+  try { return new Intl.NumberFormat(LOCALE, { style: 'currency', currency: cur }).format(y / 12); } catch { return null; }
 }
 // Économie de l'annuel sur 12 mois du mensuel, en pour cent entiers (arrondi vers le bas : jamais plus que la vérité) ;
 // null si les prix manquent ou si l'écart est sous 5 %

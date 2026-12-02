@@ -50,13 +50,13 @@ function exerciseGoal(cat, ex, progKey = data.activeProgramme) {
   const repMax = fixed || hold || (parseInt(ex.repMax) || 12);
   const capped = fixed || coachLed || (best.w > 0 && loadKind(ex) !== 'lest');
   const more = { w: best.w, r: capped ? Math.min(best.r + 1, repMax) : best.r + 1 };
-  if (loadKind(ex) === 'lest') return { text: setTxt({ ...best, r: more.r, reps: String(more.r) }, ex), gain: more.r > best.r ? '1 rep' : '', before, goal: more };
+  if (loadKind(ex) === 'lest') return { text: setTxt({ ...best, r: more.r, reps: String(more.r) }, ex), gain: more.r > best.r ? t('common.reps', { n: 1 }) : '', before, goal: more };
   const bump = goalBumpDue(ex, sets, coachLed);
   if (bump) {
     const w = best.w + loadStepKg(ex), r = goalRepsAfterBump(ex);
     return { text: setTxt({ w, weight: w, r }), gain: loadStepLabel(ex), before, goal: { w, r } };
   }
-  return { text: setTxt({ ...best, r: more.r }), gain: more.r > best.r ? '1 rep' : '', before, goal: more };
+  return { text: setTxt({ ...best, r: more.r }), gain: more.r > best.r ? t('common.reps', { n: 1 }) : '', before, goal: more };
 }
 
 // Hausse de charge due (objectif et puce ↑ de la séance, bumpReady) : séries de travail de la dernière fois
@@ -156,7 +156,7 @@ function setsCountTxt(ex) { return `${ex.sets} ${setNoun(ex, ex.sets)}`; }
 // Même chose pour VoiceOver : « 4 séries de 12 reps », pas « 4 multiplié par 12 »
 function setsRepsSpoken(ex) {
   const n = measureOf(ex) === 'reps' ? fixedReps(ex) : null;
-  return n ? `${plural(ex.sets, 'série', 'séries')} de ${plural(n, 'rep', 'reps')}` : setsCountTxt(ex);
+  return n ? t('home.setsOfReps', { sets: t('common.sets', { n: ex.sets }), reps: t('common.reps', { n }) }) : setsCountTxt(ex);
 }
 // HTML : le texte affiché, lu par VoiceOver dans sa forme parlée (classe visually-hidden, css/screens.css, que les contrôles de textes coupés ignorent)
 function setsRepsHtml(ex) {
@@ -174,7 +174,7 @@ function repSpanOf(ex) {
 function setsRangeHtml(ex) {
   const span = repSpanOf(ex);
   if (!span) return setsRepsHtml(ex);
-  return `<span aria-hidden="true">${ex.sets}\u00a0×\u00a0${span[0]}–${span[1]}</span><span class="visually-hidden">${esc(`${plural(ex.sets, 'série', 'séries')} de ${span[0]} à ${span[1]} reps`)}</span>`;
+  return `<span aria-hidden="true">${ex.sets}\u00a0×\u00a0${span[0]}–${span[1]}</span><span class="visually-hidden">${esc(t('home.setsOfRange', { sets: t('common.sets', { n: ex.sets }), lo: span[0], hi: span[1] }))}</span>`;
 }
 
 function exerciseTarget(cat, ex) {

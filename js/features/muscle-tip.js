@@ -10,7 +10,7 @@
 // Bulle de la fiche exercice : rôle lu dans la carte elle-même (calque coloré, teinte des secondaires)
 function muscleTipExerciseHtml(id, mapEl) {
   const layer = mapEl.querySelector(`.body-map__m[data-muscle="${id}"]`);
-  const role = !layer ? 'Non ciblé par cet exercice' : layer.classList.contains('body-map__m--sec') ? 'Muscle qui aide' : 'Muscle ciblé';
+  const role = atlasRole(!layer ? 0 : layer.classList.contains('body-map__m--sec') ? 1 : 2);   // mêmes mots que l'atlas
   return `<p class="btip__title" id="btipTitle">${esc(muscleLabel(id))}</p><p class="btip__sub">${role}</p>`;
 }
 
@@ -21,21 +21,21 @@ function muscleTipExerciseHtml(id, mapEl) {
 // laisse sur le personnage que ses muscles, en rouge plein ; toucher un nom, ce seul muscle ; toucher de nouveau, tout
 // revient. VoiceOver : une ligne = un élément, avec le nombre et l'action ; le changement est annoncé.
 // Sans aucun sous-muscle visible (cas qui ne doit pas arriver : tests/unit/atlas.mjs), la carte des 18 muscles.
-const ATLAS_TAP_HINT = 'Touche un muscle pour le voir seul.';
+const ATLAS_TAP_HINT = t('atlas.tapHint');
 // Pied du groupe Muscles de la fiche : les couleurs se lisent déjà dans les lignes, seule l'aide reste
-function atlasFoot(foot) { return foot === VERIFIED_MUSCLES_FOOT ? 'Muscles vérifiés de la bibliothèque.' : foot; }
+function atlasFoot(foot) { return foot === VERIFIED_MUSCLES_FOOT ? t('atlas.verifiedFoot') : foot; }
 
 function atlasLineHtml(items, level) {
   if (!items.length) return '';
-  const n = items.length, title = level >= 2 ? (n > 1 ? 'Muscles ciblés' : 'Muscle ciblé') : (n > 1 ? 'Muscles qui aident' : 'Muscle qui aide');
+  const n = items.length, title = t(level >= 2 ? 'atlas.lineMain' : 'atlas.lineHelp', { n });
   // Texte très grand : un nom, puis « + N autres » (panel affichage-e t5 : sur iPhone SE en AX33, les deux lignes doivent
   // tenir sous le personnage sans défiler) ; la liste entière reste au toucher de « + N autres » et pour VoiceOver
   const { shown, more } = atlasLineItems(items, document.documentElement.classList.contains('type-xl') ? 2 : ATLAS_LINE_MAX);
   const name = x => `<span class="mline2__name" data-ids="${esc(x.ids.join(' '))}" data-label="${esc(x.label)}">${esc(x.label)}</span>`;
-  const label = `${title}, ${n} : ${items.map(x => x.label).join(', ')}. Touche pour ne voir ${n > 1 ? 'qu\'eux' : 'que lui'}`;
+  const label = t('atlas.lineAria', { n, title, names: items.map(x => x.label).join(', ') });
   return `<button class="cell mline2" data-action="atlas-isolate" data-level="${level}" data-ids="${esc(items.flatMap(x => x.ids).join(' '))}" data-title="${esc(title)}" aria-pressed="false" aria-label="${esc(label)}">
       <span class="mline2__dot mline2__dot--${level >= 2 ? 'main' : 'help'}" aria-hidden="true"></span>
-      <span class="cell__body"><span class="cell__sub">${title}</span><span class="cell__title mline2__names">${shown.map(name).join(', ')}${more ? ` <span class="mline2__more" data-more="1">+ ${more} autre${more > 1 ? 's' : ''}</span>` : ''}</span></span>
+      <span class="cell__body"><span class="cell__sub">${title}</span><span class="cell__title mline2__names">${shown.map(name).join(', ')}${more ? ` <span class="mline2__more" data-more="1">${t('atlas.more', { n: more })}</span>` : ''}</span></span>
       <template class="mline2__all">${items.map(name).join(', ')}</template>
     </button>`;
 }
@@ -58,9 +58,9 @@ function exAtlasPanelHtml(m, name) {
   // mention des aidants (panel atlas-bas t3 : le soléaire était cité deux fois, ici et sous le dessin) : elle se touche
   // comme les autres lignes (la ligne entière ou un nom) et VoiceOver la lit avec le nombre et l'action
   const shortName = x => `<span class="mline2__name" data-ids="${esc(x.ids.join(' '))}" data-label="${esc(x.label)}">${esc(x.label)}</span>`;
-  const hTitle = helpers.length > 1 ? 'Muscles qui aident' : 'Muscle qui aide';
+  const hTitle = t('atlas.lineHelp', { n: helpers.length });
   const short = xl && helpers.length ? `<button class="cell mline2 mline2__short" data-action="atlas-isolate" data-level="1" data-ids="${esc(helpers.flatMap(x => x.ids).join(' '))}" data-title="${hTitle}" aria-pressed="false"
-      aria-label="${esc(`${hTitle}, ${helpers.length} : ${helpers.map(x => x.label).join(', ')}. Touche pour ne voir ${helpers.length > 1 ? 'qu\'eux' : 'que lui'}`)}"><span class="mline2__lead">Qui aident :</span> <span class="mline2__names">${shortName(helpers[0])}${helpers.length > 1 ? ` <span class="mline2__more" data-more="1">et ${helpers.length - 1} autre${helpers.length > 2 ? 's' : ''}</span>` : ''}</span><template class="mline2__all">${helpers.map(shortName).join(', ')}</template></button>` : '';
+      aria-label="${esc(t('atlas.lineAria', { n: helpers.length, title: hTitle, names: helpers.map(x => x.label).join(', ') }))}"><span class="mline2__lead">${t('atlas.helpLead')}</span> <span class="mline2__names">${shortName(helpers[0])}${helpers.length > 1 ? ` <span class="mline2__more" data-more="1">${t('atlas.andMore', { n: helpers.length - 1 })}</span>` : ''}</span><template class="mline2__all">${helpers.map(shortName).join(', ')}</template></button>` : '';
   return `${xl ? main + short : ''}
     <div class="cell mpanel mpanel--atlas">
       ${atlasBoxHtml(bodyAtlasHtml(levels, { className: 'mpanel__map', title: name, tap: true, crop: !xl, one: true, captions: 'crop' }), 'mpanel__box', !xl && bodyAtlasCrop(kind, levels)[0] > 0 ? 'bottom' : 'top')}
@@ -100,7 +100,7 @@ registerActions({
     closeBodyTip();
     if (was) {
       atlasIsolate(group, [], null);
-      atlasSay('Personnage : tous les muscles sont affichés');
+      atlasSay(t('atlas.sayAll'));
       return;
     }
     const ids = (nameEl || line).dataset.ids.split(' ').filter(Boolean);
@@ -108,7 +108,7 @@ registerActions({
     // iPhone SE : le personnage peut être sorti de l'écran quand on touche la liste ; on y revient doucement
     const map = group?.querySelector('.mpanel--atlas .body-map--atlas'), r = map?.getBoundingClientRect();
     if (r && (r.top < 60 || r.bottom > innerHeight - 90)) map.scrollIntoView({ block: 'center', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
-    atlasSay(nameEl ? `Personnage : seul ${nameEl.dataset.label} est affiché` : `Personnage : seuls les ${line.dataset.title.toLowerCase()} sont affichés`);
+    atlasSay(nameEl ? t('atlas.sayOne', { name: nameEl.dataset.label }) : t('atlas.sayLine', { title: line.dataset.title.toLowerCase() }));
     haptic();
   },
   // Bouton « Agrandir » de la fiche exercice : vue agrandie de l'atlas, sans zoom (VoiceOver, gestes inconnus)
@@ -125,7 +125,7 @@ registerActions({
     const card = btn.closest('.mcard');
     closeBodyTip();
     if (card) atlasToWorkReset(card); else atlasIsolate(btn.closest('.group'), [], null);
-    atlasSay('Personnage : tous les muscles sont affichés');
+    atlasSay(t('atlas.sayAll'));
   },
   'atlas-to-work-reset': (e, btn) => { const card = btn.closest('.mcard'); closeBodyTip(); atlasToWorkReset(card); card?.querySelector('.mlow__name')?.focus(); },
   // Progrès, « À travailler » : « + N autres » déplie la liste entière, « Moins » la replie, sur place
@@ -137,7 +137,7 @@ registerActions({
     cell.innerHTML = all.innerHTML;
     cell.querySelector('.mlow__more')?.focus();
     const named = iso && cell.querySelector(`.mlow__name[data-muscle="${iso}"]`);
-    if (named) { named.setAttribute('aria-pressed', 'true'); named.insertAdjacentHTML('afterend', '<button class="mlow__reset" data-action="atlas-to-work-reset">Tout afficher</button>'); }
-    atlasSay(`${cell.querySelectorAll('.mlow__name').length} muscles à travailler`);
+    if (named) { named.setAttribute('aria-pressed', 'true'); named.insertAdjacentHTML('afterend', `<button class="mlow__reset" data-action="atlas-to-work-reset">${t('atlas.showAll')}</button>`); }
+    atlasSay(t('atlas.sayToWork', { n: cell.querySelectorAll('.mlow__name').length }));
   },
 });

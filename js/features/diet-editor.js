@@ -23,26 +23,26 @@ function dietHasMealItems(plan) { return dietShownMeals(plan).some(m => m.items.
 async function dietPickMeal(plan, exceptId, title) {
   const others = dietShownMeals(plan).filter(m => m.id !== exceptId);
   if (!others.length) return null;
-  return dialog({ type: 'sheet', title, actions: [...others.map(m => ({ label: m.name, value: m.id })), { label: 'Annuler', style: 'cancel' }] });
+  return dialog({ type: 'sheet', title, actions: [...others.map(m => ({ label: dietMealNameShown(m), value: m.id })), { label: t('common.cancel'), style: 'cancel' }] });
 }
-function dietMealsNoun(plan) { return dietPersonal(plan) ? 'Tes repas types' : 'Les repas prévus'; }
+function dietMealsNoun(plan) { return t(dietPersonal(plan) ? 'diet.nounMine' : 'diet.nounPlan'); }
 // Plans dont la personne a demandé à composer des repas types (le temps de la session : tant qu'aucun aliment n'y est,
 // l'écran du plan ne montre que les objectifs)
 const dietComposing = new Set();
 
 // Titre de la liste : « Plans de nutrition » pour tout le monde, coach compris (juges du 26/11 : « Mes diètes » côté coach,
 // « Plans de nutrition » côté pratiquant, pour le même objet)
-function dietPlansTitle() { return 'Plans de nutrition'; }
+function dietPlansTitle() { return t('diet.plansTitle'); }
 // Organisation des jours en deux mots (liste des plans, cellule Jours)
-function dietDaysWord(plan) { return plan?.days?.mode === 'week' ? 'Semaine' : plan?.days?.mode === 'session' ? 'Entraînement et repos' : 'Tous les jours pareils'; }
+function dietDaysWord(plan) { return t(plan?.days?.mode === 'week' ? 'diet.modeWeek' : plan?.days?.mode === 'session' ? 'diet.modeSession' : 'diet.modeOne'); }
 function renderDietPlans() {
   const ids = dietPlanIds(data);
   const row = id => {
-    const p = data.dietPlans[id], t = dietPlanMacros(p), on = data.dietActive === id;
-    const sub = [p.days ? dietDaysWord(p) : plural(dietShownMeals(p).length, 'repas', 'repas'), `${dietN(t.kcal)} kcal${p.days ? ' le 1er jour' : ''}`, p.fromCoach ? elide('de', p.fromCoach.name || coachWord('ton', coachFormOf(p.fromCoach.coachId))) : ''].filter(Boolean).join(' · ');
-    return `<button class="cell cell--nav" data-action="diet-open-plan" data-id="${esc(id)}" aria-label="${esc(p.name)}, ${esc(sub)}${on ? ', en cours' : ''}">
-        <span class="cell__body"><span class="cell__title">${esc(p.name)}</span><span class="cell__sub num">${esc(sub)}</span></span>
-        ${on ? '<span class="cell__value diet-on">En cours</span>' : ''}
+    const p = data.dietPlans[id], mac = dietPlanMacros(p), on = data.dietActive === id, name = dietPlanNameShown(p);
+    const sub = [p.days ? dietDaysWord(p) : t('diet.meals', { n: dietShownMeals(p).length }), `${dietN(mac.kcal)} kcal${p.days ? t('diet.firstDayTag') : ''}`, p.fromCoach ? t('diet.fromCoach', { who: p.fromCoach.name || coachWord('ton', coachFormOf(p.fromCoach.coachId)) }) : ''].filter(Boolean).join(' · ');
+    return `<button class="cell cell--nav" data-action="diet-open-plan" data-id="${esc(id)}" aria-label="${esc(name)}, ${esc(sub)}${on ? t('diet.onSp') : ''}">
+        <span class="cell__body"><span class="cell__title">${esc(name)}</span><span class="cell__sub num">${esc(sub)}</span></span>
+        ${on ? `<span class="cell__value diet-on">${t('diet.on')}</span>` : ''}
         ${icon('chevron.right', 16)}
       </button>`;
   };
@@ -53,52 +53,52 @@ function renderDietPlans() {
       <div class="scr">
         <div class="group">
           ${ids.map(row).join('')}
-          <button class="cell cell--action" data-action="diet-new-plan">${icon('plus', 20)}<span>Créer un plan</span></button>
+          <button class="cell cell--action" data-action="diet-new-plan">${icon('plus', 20)}<span>${t('diet.createPlan')}</span></button>
         </div>
         ${dietSettingsCellHtml()}
-        <div class="group-foot">${isCoach ? 'Prépare ici les plans de tes élèves, puis envoie-les depuis leur fiche (Coach › Élèves). ' : ''}Le plan en cours s'affiche chaque jour sur l'accueil, carte Nutrition.</div>
+        <div class="group-foot">${isCoach ? t('diet.plansFootCoach') : ''}${t('diet.plansFoot')}</div>
       </div>
     </div>`;
 }
 
 function dietTargetsText(plan) {
-  const t = plan.targets;
-  if (!t) return 'Selon le plan';
-  return [t.kcal ? `${dietN(t.kcal)} kcal` : '', ...DIET_MACROS.map(m => (t[m.k] ? `${m.short}\u00a0${t[m.k]}` : '')),
-    t.water ? `Eau ${t.waterMin ? `${fmtNum(t.waterMin, 2)} à ` : ''}${fmtNum(t.water, 2)}\u00a0L` : '', dietSaltTargetText(t)].filter(Boolean).join(' · ');
+  const tg = plan.targets;
+  if (!tg) return t('diet.perPlan');
+  return [tg.kcal ? `${dietN(tg.kcal)} kcal` : '', ...DIET_MACROS.map(m => (tg[m.k] ? `${m.short}\u00a0${tg[m.k]}` : '')),
+    tg.water ? `${t('water.title')} ${waterGoalText({ l: tg.water, min: tg.waterMin || null })}` : '', dietSaltTargetText(tg)].filter(Boolean).join(' · ');
 }
 // Objectifs en toutes lettres, unités au choix : « 2 000 kilocalories, 150 grammes de protéines » (VoiceOver) ou
 // « 2 000 kcal, 150 g de protéines » (confirmation d'envoi au coach, où « P 150 » ne se comprenait pas à côté de
 // « 34 g de protéines de moins », panel t6)
 function dietTargetsWords(plan, kcal, g) {
-  const t = plan.targets;
-  if (!t) return 'Selon le plan';
-  return [t.kcal ? `${dietN(t.kcal)}${kcal}` : '', ...DIET_MACROS.map(m => (t[m.k] ? `${t[m.k]}${g} de ${m.label.toLowerCase()}` : '')),
-    t.water ? `${t.waterMin ? `${fmtNum(t.waterMin, 2)} à ` : ''}${fmtNum(t.water, 2)} ${kcal === ' kcal' ? 'L' : 'litres'} d'eau` : '',
-    dietSaltTargetText(t, kcal === ' kcal' ? 'g' : 'grammes')].filter(Boolean).join(', ');
+  const tg = plan.targets;
+  if (!tg) return t('diet.perPlan');
+  return [tg.kcal ? `${dietN(tg.kcal)}${kcal}` : '', ...DIET_MACROS.map(m => (tg[m.k] ? t('diet.macroOf', { v: `${tg[m.k]}${g}`, label: m.label.toLowerCase() }) : '')),
+    tg.water ? t('diet.waterOf', { v: tg.waterMin ? t('diet.fromTo', { min: fmtNum(tg.waterMin, 2), max: fmtNum(tg.water, 2) }) : fmtNum(tg.water, 2), unit: kcal === ' kcal' ? 'L' : t('shop.litres') }) : '',
+    dietSaltTargetText(tg, kcal === ' kcal' ? 'g' : t('shop.grams'))].filter(Boolean).join(', ');
 }
 // « Sel 3 à 5 g », « Sel 5 g au plus »
-function dietSaltTargetText(t, unit = 'g') {
-  const g = dietSaltGoal({ targets: t });
-  return g ? `Sel ${dietSaltGoalText(g).replace('\u00a0g', `\u00a0${unit}`)}` : '';
+function dietSaltTargetText(tg, unit = 'g') {
+  const g = dietSaltGoal({ targets: tg });
+  return g ? t('diet.salt', { v: dietSaltGoalText(g).replace('\u00a0g', `\u00a0${unit}`) }) : '';
 }
-function dietTargetsSpoken(plan) { return dietTargetsWords(plan, ' kilocalories', ' grammes'); }
+function dietTargetsSpoken(plan) { return dietTargetsWords(plan, ' kilocalories', ` ${t('shop.grams')}`); }
 function dietTargetsHtml(plan) { return dietSrPair(esc(dietTargetsText(plan)), esc(dietTargetsSpoken(plan))); }
 // Ligne « Objectifs du jour » de l'éditeur : dit aussi ce qui n'est pas fixé (« P 144 » seul laissait croire que les
 // calories ne se réglaient pas, retour du 16/11)
 function dietTargetsCellHtml(plan) {
-  const t = plan.targets;
+  const tg = plan.targets;
   // Sans objectif : le repère est le total des repas (types ou prévus) ; sans aucun aliment, il n'y a pas de repère
-  if (!t) return esc(!dietHasMealItems(plan) ? 'Aucun' : dietPersonal(plan) ? 'Aucun : le total des repas types sert de repère' : 'Aucun : le total prévu sert de repère');
-  if (t.kcal) return dietTargetsHtml(plan);
-  return dietSrPair(esc(`Calories : aucun objectif · ${dietTargetsText(plan)}`), esc(`Calories : aucun objectif, ${dietTargetsSpoken(plan)}`));
+  if (!tg) return esc(t(!dietHasMealItems(plan) ? 'diet.none' : dietPersonal(plan) ? 'diet.noneMine' : 'diet.nonePlan'));
+  if (tg.kcal) return dietTargetsHtml(plan);
+  return dietSrPair(esc(t('diet.noKcalGoal', { v: dietTargetsText(plan) })), esc(t('diet.noKcalGoalSp', { v: dietTargetsSpoken(plan) })));
 }
 
 function dietPlanItemCell(plan, meal, it, ro) {
   const m = dietItemMacros(it);
   const inner = `${dietFoodIconHtml(it)}<span class="cell__body"><span class="cell__title">${esc(foodName(it.name))}</span>
-      <span class="cell__sub num">${dietSrPair(`${esc(dietQtyText(it))} · ${dietN(m.kcal)} kcal${it.ecalc ? ' (calculées)' : ''} · ${dietMacroAbbr(m)}`,
-        `${esc(dietQtySpoken(it))}, ${dietN(m.kcal)} kilocalories${it.ecalc ? ' calculées' : ''}, ${dietMacroGramsSpoken(m)}`)}</span></span>`;
+      <span class="cell__sub num">${dietSrPair(`${esc(dietQtyText(it))} · ${dietN(m.kcal)} kcal${it.ecalc ? t('diet.calcTag') : ''} · ${dietMacroAbbr(m)}`,
+        `${esc(dietQtySpoken(it))}, ${dietN(m.kcal)} kilocalories${it.ecalc ? t('diet.calcSp') : ''}, ${dietMacroGramsSpoken(m)}`)}</span></span>`;
   return ro ? `<div class="cell">${inner}</div>`
     : `<button class="cell cell--nav" data-action="diet-item-menu" data-swipe-del="diet-plan-item-del" data-meal="${esc(meal.id)}" data-item="${esc(it.id)}">${inner}${icon('chevron.right', 16)}</button>`;
 }
@@ -106,7 +106,7 @@ function dietPlanItemCell(plan, meal, it, ro) {
 function renderDietPlan(id, dayParam) {
   const root = dietPlanOf(id);
   // Grand titre : le nom du plan entier, même long (iPhone SE) ; la barre compacte, qui le coupe, vient au défilement
-  if (!root) return `<div class="view view--grouped diet-plan-view">${navBar({ title: 'Plan de nutrition' })}<div class="scr"><div class="empty-note">Ce plan n'existe plus.</div></div></div>`;
+  if (!root) return `<div class="view view--grouped diet-plan-view">${navBar({ title: t('diet.planTitle') })}<div class="scr"><div class="empty-note">${t('diet.planGone')}</div></div></div>`;
   // Plan à plusieurs jours : la vue des jours (dietWeekHtml), puis un écran par jour (diet-plan:ID:I)
   const di = dietRouteDayIndex(root, dayParam);
   if (root.days && di === null) return renderDietWeek(id, root);
@@ -114,49 +114,49 @@ function renderDietPlan(id, dayParam) {
   const ro = !!plan.fromCoach, on = data.dietActive === id, total = dietPlanMacros(plan);
   const personal = dietPersonal(plan), filled = dietHasMealItems(plan);
   const showMeals = !personal || filled || dietComposing.has(id), gap = dietTargetGap(plan, dietMealsNoun(plan), ro && root.fromCoach ? 0.05 : 0.1);
-  const right = ro || dayScreen ? '' : `<button class="navbar__text" data-action="diet-rename" data-id="${esc(id)}">Renommer</button>`;
+  const right = ro || dayScreen ? '' : `<button class="navbar__text" data-action="diet-rename" data-id="${esc(id)}">${t('diet.rename')}</button>`;
   const meals = dietShownMeals(plan).map(meal => `
         <div class="group-title group-title--row diet-meal-title">
-          <span>${esc(meal.name)}</span>
-          ${ro ? '' : `<button class="group-title__btn diet-meal-edit" data-action="diet-meal-menu" data-meal="${esc(meal.id)}" aria-label="Modifier le repas ${esc(meal.name)}">Modifier</button>`}
+          <span>${esc(dietMealNameShown(meal))}</span>
+          ${ro ? '' : `<button class="group-title__btn diet-meal-edit" data-action="diet-meal-menu" data-meal="${esc(meal.id)}" aria-label="${t('diet.editMealAria', { name: esc(dietMealNameShown(meal)) })}">${t('common.edit')}</button>`}
         </div>
         <div class="group">
           ${meal.items.map(it => dietPlanItemCell(plan, meal, it, ro)).join('')}
-          ${ro ? (meal.items.length ? '' : '<div class="cell"><span class="cell__sub">Aucun aliment</span></div>')
-            : `<button class="cell cell--action" data-action="diet-add-food" data-meal="${esc(meal.id)}">${icon('plus', 20)}<span>Ajouter un aliment</span></button>`}
+          ${ro ? (meal.items.length ? '' : `<div class="cell"><span class="cell__sub">${t('diet.noFood')}</span></div>`)
+            : `<button class="cell cell--action" data-action="diet-add-food" data-meal="${esc(meal.id)}">${icon('plus', 20)}<span>${t('diet.addFood')}</span></button>`}
         </div>
         ${meal.items.length ? `<div class="group-foot num">${meal.note ? `${esc(meal.note)} · ` : ''}${dietSrPair(dietMacroLine(dietMealMacros(meal)), dietMacroSpoken(dietMealMacros(meal)))}</div>`
           : meal.note ? `<div class="group-foot">${esc(meal.note)}</div>` : ''}`).join('');   /* repas vide : pas de ligne de zéros (panel Apple vague 4) */
   return `
     <div class="view view--grouped diet-plan-view">
-      ${navBar({ title: esc(dayScreen ? dietDayName(root, di) : plan.name), right, large: true })}
+      ${navBar({ title: esc(dayScreen ? dietDayName(root, di) : dietPlanNameShown(plan)), right, large: true })}
       <div class="scr${dayScreen ? ' diet-dayswipe' : ''}"${dayScreen ? ` data-plan="${esc(id)}" data-dayi="${di}"` : ''}>
         ${dayScreen ? dietDayHeadHtml(id, root, di, ro) : `<div class="group">
-          ${on ? `<div class="cell"><span class="cell__body"><span class="cell__title">Plan en cours</span><span class="cell__sub">Il s'affiche chaque jour sur l'accueil, carte Nutrition</span></span><span class="diet-on-mark" aria-hidden="true">${icon('checkmark', 18)}</span></div>`
-            : `<button class="cell cell--action" data-action="diet-follow" data-id="${esc(id)}">${icon('checkmark', 20)}<span>Utiliser ce plan</span></button>`}
+          ${on ? `<div class="cell"><span class="cell__body"><span class="cell__title">${t('diet.current')}</span><span class="cell__sub">${t('diet.currentSub')}</span></span><span class="diet-on-mark" aria-hidden="true">${icon('checkmark', 18)}</span></div>`
+            : `<button class="cell cell--action" data-action="diet-follow" data-id="${esc(id)}">${icon('checkmark', 20)}<span>${t('diet.follow')}</span></button>`}
         </div>
-        <div class="group-foot diet-plan-lead">Le plan donne chaque jour ${personal ? 'tes objectifs et tes repas types' : 'les objectifs et les repas prévus'}. Ce que tu manges se note dans Nutrition, sans changer le plan.</div>
+        <div class="group-foot diet-plan-lead">${t(personal ? 'diet.leadMine' : 'diet.leadPlan')}</div>
         ${dietPlanInfoHtml(id, root, ro)}`}
-        <div class="group-title">${dayScreen ? 'Objectifs' : 'Par jour'}</div>
+        <div class="group-title">${t(dayScreen ? 'diet.goals' : 'diet.perDay')}</div>
         ${dietMacroLegendHtml()}
         <div class="group">
-          ${personal && !filled ? '' : `<div class="cell"><span class="cell__body"><span class="cell__title">${personal ? 'Total des repas types' : 'Total prévu'}</span><span class="cell__sub num">${dietSrPair(DIET_MACROS.map(x => `${x.label}\u00a0${dietN(total[x.k])}\u00a0g`).join(' · '), dietMacroGramsSpoken(total))}</span></span><span class="cell__value num">${dietN(total.kcal)} kcal</span></div>`}
-          ${ro ? `<div class="cell"><span class="cell__body"><span class="cell__title">Objectifs du jour</span><span class="cell__sub num">${dietTargetsHtml(plan)}</span></span></div>`
-            : `<button class="cell cell--nav" data-action="diet-targets" data-id="${esc(id)}"${dayScreen ? ` data-dayi="${di}"` : ''}><span class="cell__body"><span class="cell__title">Objectifs du jour</span><span class="cell__sub num">${dietTargetsCellHtml(plan)}</span></span>${icon('chevron.right', 16)}</button>`}
+          ${personal && !filled ? '' : `<div class="cell"><span class="cell__body"><span class="cell__title">${t(personal ? 'diet.totalMine' : 'diet.totalPlan')}</span><span class="cell__sub num">${dietSrPair(DIET_MACROS.map(x => `${x.label}\u00a0${dietN(total[x.k])}\u00a0g`).join(' · '), dietMacroGramsSpoken(total))}</span></span><span class="cell__value num">${dietN(total.kcal)} kcal</span></div>`}
+          ${ro ? `<div class="cell"><span class="cell__body"><span class="cell__title">${t('diet.dailyGoals')}</span><span class="cell__sub num">${dietTargetsHtml(plan)}</span></span></div>`
+            : `<button class="cell cell--nav" data-action="diet-targets" data-id="${esc(id)}"${dayScreen ? ` data-dayi="${di}"` : ''}><span class="cell__body"><span class="cell__title">${t('diet.dailyGoals')}</span><span class="cell__sub num">${dietTargetsCellHtml(plan)}</span></span>${icon('chevron.right', 16)}</button>`}
         </div>
-        ${gap ? `<p class="diet-gap" role="note">${icon('info.circle', 14)}<span>${esc(gap)}${ro && root.fromCoach ? ' Le suivi se fait sur l\'objectif du jour.' : ''}</span></p>` : ''}
-        <div class="group-foot">${ro ? `Plan et objectifs fixés par ${esc(plan.fromCoach.name || coachWord('ton', coachFormOf(plan.fromCoach.coachId)))}, qui seul${coachWord('e', coachFormOf(plan.fromCoach.coachId))} peut les modifier. Dans Nutrition, tu peux remplacer un aliment pour la journée.`
-          : personal ? `${plan.targets ? '' : 'Fixe tes objectifs toi-même, ou touche « Objectifs du jour » pour une estimation. '}Ce que tu manges se note chaque jour dans Entraînement › Nutrition.`
-            : 'Fixe les objectifs toi-même, ou touche « Objectifs du jour » pour une estimation. Sans objectif, le total prévu sert de repère.'}</div>
+        ${gap ? `<p class="diet-gap" role="note">${icon('info.circle', 14)}<span>${esc(gap)}${ro && root.fromCoach ? t('diet.gapCoach') : ''}</span></p>` : ''}
+        <div class="group-foot">${ro ? t('diet.footCoach', { who: esc(plan.fromCoach.name || coachWord('ton', coachFormOf(plan.fromCoach.coachId))), e: coachWord('e', coachFormOf(plan.fromCoach.coachId)) })
+          : personal ? `${plan.targets ? '' : t('diet.footMineSet')}${t('diet.footMineLog')}`
+            : t('diet.footPlan')}</div>
         ${dietLowKcal(plan) ? dietLowNoteHtml(!!plan.targets?.kcal) : ''}
-        ${personal ? (showMeals ? `<div class="group-title diet-types-title">Repas types (facultatif)</div>
-        <div class="group-foot diet-types-foot">Ce que tu manges d'habitude, à copier dans ta journée. Ce que tu notes dans Nutrition n'y est pas ajouté.</div>`
-          : `<div class="group group--gap"><button class="cell cell--action" data-action="diet-compose" data-id="${esc(id)}">${icon('plus', 20)}<span>Ajouter des repas types</span></button></div>
-        <div class="group-foot">Facultatif. Ce que tu manges d'habitude, à copier dans ta journée.</div>`) : ''}
+        ${personal ? (showMeals ? `<div class="group-title diet-types-title">${t('diet.typesTitle')}</div>
+        <div class="group-foot diet-types-foot">${t('diet.typesFoot')}</div>`
+          : `<div class="group group--gap"><button class="cell cell--action" data-action="diet-compose" data-id="${esc(id)}">${icon('plus', 20)}<span>${t('diet.typesAdd')}</span></button></div>
+        <div class="group-foot">${t('diet.typesAddFoot')}</div>`) : ''}
         ${showMeals ? meals : ''}
-        ${personal && filled ? `<div class="group group--gap"><button class="cell cell--action" data-action="diet-clear-meals" data-id="${esc(id)}">${icon('trash', 20)}<span>Vider les repas types</span></button></div>` : ''}
+        ${personal && filled ? `<div class="group group--gap"><button class="cell cell--action" data-action="diet-clear-meals" data-id="${esc(id)}">${icon('trash', 20)}<span>${t('diet.typesClear')}</span></button></div>` : ''}
         ${!ro && personal ? dietHiddenMealsHtml(plan) : ''}
-        ${ro || !showMeals || plan.meals.length >= DIET_MEAL_MAX ? '' : `<div class="group group--gap"><button class="cell cell--action" data-action="diet-add-meal" data-id="${esc(id)}">${icon('plus', 20)}<span>Ajouter un repas</span></button></div>`}
+        ${ro || !showMeals || plan.meals.length >= DIET_MEAL_MAX ? '' : `<div class="group group--gap"><button class="cell cell--action" data-action="diet-add-meal" data-id="${esc(id)}">${icon('plus', 20)}<span>${t('diet.addMeal')}</span></button></div>`}
         ${dayScreen ? dietDayFootHtml(id, root, di, ro) : dietPlanActsHtml(id, root, ro)}
         ${dietSourceFoot()}
       </div>
@@ -166,9 +166,9 @@ function renderDietPlan(id, dayParam) {
 function dietHiddenMealsHtml(plan) {
   const hidden = plan.meals.filter(m => m.hidden);
   if (!hidden.length) return '';
-  return `<div class="group-title">Repas masqués</div>
-        <div class="group">${hidden.map(m => `<button class="cell cell--action" data-action="diet-meal-show" data-meal="${esc(m.id)}">${icon('eye', 20)}<span>Réafficher ${esc(m.name)}</span></button>`).join('')}</div>
-        <div class="group-foot">Un repas masqué n'apparaît plus dans ta journée ; ses aliments sont gardés.</div>`;
+  return `<div class="group-title">${t('diet.hiddenTitle')}</div>
+        <div class="group">${hidden.map(m => `<button class="cell cell--action" data-action="diet-meal-show" data-meal="${esc(m.id)}">${icon('eye', 20)}<span>${t('diet.showMeal', { name: esc(dietMealNameShown(m)) })}</span></button>`).join('')}</div>
+        <div class="group-foot">${t('diet.hiddenFoot')}</div>`;
 }
 SCREENS.set('diet-plans', { render: () => renderDietPlans(), enter: () => { dietMaybeAskConsent(); } });
 SCREENS.set('diet-plan', { render: (id, day) => renderDietPlan(id, day), enter: () => { loadFoods(); } });
@@ -204,9 +204,9 @@ function dietDayView(plan, i) {
 // « Créer « whey » » en tête des résultats quand rien ne correspond pile à ce qui est tapé (vague 4) : le nom est
 // prérempli dans la feuille de création. Le bouton « Créer un aliment » du bas reste, vide
 function dietFoodCreateHtml(q) {
-  const t = dietCutName(q);
-  return t ? `<button class="diet-cand diet-cand--create" data-pick="create">${icon('plus', 18)}<span class="diet-cand__body"><span class="diet-cand__name">Créer «\u00a0${esc(t)}\u00a0»</span>
-      <span class="diet-cand__sub">Valeurs de l'étiquette pour 100 g</span></span></button>` : '';
+  const cut = dietCutName(q);
+  return cut ? `<button class="diet-cand diet-cand--create" data-pick="create">${icon('plus', 18)}<span class="diet-cand__body"><span class="diet-cand__name">${t('diet.createQ', { q: esc(cut) })}</span>
+      <span class="diet-cand__sub">${t('diet.labelValues')}</span></span></button>` : '';
 }
 // Ligne d'un résultat : étiquette « cru » ou « cuit » quand le nom Ciqual le dit, puis les valeurs pour 100 g
 function dietFoodRowHtml(x, i) {
@@ -215,16 +215,16 @@ function dietFoodRowHtml(x, i) {
         <button class="diet-cand" data-pick="${i}">
           ${dietFoodIconHtml(x.food)}
           <span class="diet-cand__body"><span class="diet-cand__name">${esc(foodName(foodNameBesideTag(x.food.name, tag)))}</span>
-            ${x.food.of ? `<span class="diet-cand__of">Valeurs Ciqual : ${esc(foodName(x.food.of))}</span>` : ''}
-            <span class="diet-cand__sub num">${tag ? `<span class="diet-tag" aria-hidden="true">${tag}</span>` : ''}${x.own ? 'Mon aliment · ' : ''}${dietSrPair(`100 g · ${x.food.per.k} kcal${x.food.ecalc ? ' (calculées)' : ''} · ${dietMacroAbbr(x.food.per, { fmt: fmtNum })}`,
-              `pour 100 grammes, ${x.food.per.k} kilocalories${x.food.ecalc ? ' calculées' : ''}, ${dietMacroWords(x.food.per, fmtNum).replace(/ g /g, ' grammes ')}`)}</span></span>
+            ${x.food.of ? `<span class="diet-cand__of">${t('diet.ciqualOf', { name: esc(foodName(x.food.of)) })}</span>` : ''}
+            <span class="diet-cand__sub num">${tag ? `<span class="diet-tag" aria-hidden="true">${foodCookTagText(tag)}</span>` : ''}${x.own ? t('diet.mineTag') : ''}${dietSrPair(`100 g · ${x.food.per.k} kcal${x.food.ecalc ? t('diet.calcTag') : ''} · ${dietMacroAbbr(x.food.per, { fmt: fmtNum })}`,
+              t('diet.per100Sp', { k: String(x.food.per.k), calc: x.food.ecalc ? t('diet.calcSp') : '', m: dietMacroWords(x.food.per, fmtNum).replace(/ g /g, ` ${t('shop.grams')} `) }))}</span></span>
         </button>`;
 }
 function dietFoodResultsHtml(q, res = searchFoods(q, { own: data.dietFoods || [] })) {
-  if (!foodDb && !(data.dietFoods || []).length) return `${dietFoodCreateHtml(q)}<p class="diet-pick__note">Base d'aliments indisponible. Tu peux créer ton aliment.</p>`;
-  if (!q.trim()) return `${dietRecentHtml()}<p class="diet-pick__note">Tape un aliment : « riz », « poulet », « crème de riz ». ${foodDb ? `${dietN(foodDb.byCode.size)} aliments de la table Ciqual, sans rien scanner.` : ''}</p>`;
+  if (!foodDb && !(data.dietFoods || []).length) return `${dietFoodCreateHtml(q)}<p class="diet-pick__note">${t('diet.dbDown')}</p>`;
+  if (!q.trim()) return `${dietRecentHtml()}<p class="diet-pick__note">${t('diet.searchHint')}${foodDb ? t('diet.searchCount', { n: dietN(foodDb.byCode.size) }) : ''}</p>`;
   const create = foodSearchExact(q, res) ? '' : dietFoodCreateHtml(q);
-  if (!res.length) return `${create}<p class="diet-pick__note">Rien pour « ${esc(q)} ». Crée ton aliment avec ses valeurs pour 100 g.</p>`;
+  if (!res.length) return `${create}<p class="diet-pick__note">${t('diet.noResult', { q: esc(q) })}</p>`;
   return `${create}${dietMacroLegendHtml('diet-legend--list')}${res.map(dietFoodRowHtml).join('')}`;
 }
 // Derniers aliments choisis (saisie rapide) : en tête de la feuille tant que rien n'est tapé, avec la dernière quantité
@@ -234,11 +234,11 @@ function dietRecentFoodOf(it) {
 function dietRecentHtml() {
   const list = cleanDietRecent(data.dietRecentFoods).slice(0, 5);
   if (!list.length) return '';
-  return `<p class="diet-pick__head">Récents</p>${list.map((it, i) => `
+  return `<p class="diet-pick__head">${t('diet.recent')}</p>${list.map((it, i) => `
         <button class="diet-cand" data-pick="r${i}">
           ${dietFoodIconHtml(it)}
           <span class="diet-cand__body"><span class="diet-cand__name">${esc(foodName(it.name))}</span>
-            <span class="diet-cand__sub num">${esc(dietQtyText(it))} la dernière fois</span></span>
+            <span class="diet-cand__sub num">${esc(t('diet.lastTime', { v: dietQtyText(it) }))}</span></span>
         </button>`).join('')}`;
 }
 // Renvoie l'aliment choisi ({ food } de searchFoods), 'new' (créer un aliment), { create: nom } (créer, nom tapé),
@@ -251,13 +251,13 @@ async function dietPickFood() {
   const body = `
     <div class="diet-pick">
       <div class="social-search diet-pick__search"><span class="social-search__icon" aria-hidden="true">${icon('magnifyingglass', 17)}</span>
-        <input type="search" id="dietFoodSearch" maxlength="${SEARCH_MAX}" class="search social-search__input" placeholder="Rechercher" autocomplete="off" enterkeyhint="search" aria-label="Rechercher un aliment"></div>
+        <input type="search" id="dietFoodSearch" maxlength="${SEARCH_MAX}" class="search social-search__input" placeholder="${t('diet.search')}" autocomplete="off" enterkeyhint="search" aria-label="${t('diet.searchAria')}"></div>
       ${foodScanButtonHtml()}
       <div class="diet-pick__list" id="dietFoodList">${dietFoodResultsHtml('')}</div>
       <p class="sr-text" id="dietFoodCount" aria-live="polite"></p>
-      <button class="diet-cand diet-cand--new" data-pick="new">${icon('plus', 18)}<span class="diet-cand__name">Créer un aliment</span></button>
+      <button class="diet-cand diet-cand--new" data-pick="new">${icon('plus', 18)}<span class="diet-cand__name">${t('diet.createFood')}</span></button>
     </div>`;
-  const p = sheet({ title: 'Ajouter un aliment', cancel: 'Annuler', confirm: '', body, focus: '#dietFoodSearch' });
+  const p = sheet({ title: t('diet.addFood'), cancel: t('common.cancel'), confirm: '', body, focus: '#dietFoodSearch' });
   const root = [...document.querySelectorAll('.sheet-root')].pop();
   root?.addEventListener('input', ev => {
     if (ev.target.id !== 'dietFoodSearch') return;
@@ -268,7 +268,7 @@ async function dietPickFood() {
     clearTimeout(root._countT);
     root._countT = setTimeout(() => {
       const c = $('#dietFoodCount', root);
-      if (c) c.textContent = !query.trim() ? '' : results.length ? plural(results.length, 'résultat', 'résultats') : 'Aucun résultat';
+      if (c) c.textContent = !query.trim() ? '' : results.length ? t('diet.results', { n: results.length }) : t('diet.noResults');
     }, 500);
   });
   root?.addEventListener('click', ev => {
@@ -311,30 +311,30 @@ async function dietChooseFood0() {
 async function dietNewFood(name = '', { code = null } = {}) {
   const field = (id, label, unit, max) => `
       <label class="diet-field"><span class="diet-field__label">${label}</span>
-        <input id="${id}" class="diet-field__input num" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="${label}, pour 100 grammes, ${max} au plus">
+        <input id="${id}" class="diet-field__input num" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="${t('diet.fieldAria', { label, max: String(max) })}">
         <span class="diet-field__unit">${unit}</span></label>`;
-  const codeHint = code ? '<p class="diet-form__hint num">Code-barres ' + dietSrPair(barcodeShown(code), barcodeSpoken(code)) + '. Reconnu au prochain scan.</p>' : '';
+  const codeHint = code ? '<p class="diet-form__hint num">' + t('diet.barcode') + dietSrPair(barcodeShown(code), barcodeSpoken(code)) + t('diet.barcodeNext') + '</p>' : '';
   const body = `
     <div class="diet-form">
-      <label class="diet-field diet-field--name"><span class="diet-field__label">Nom</span>
-        <input id="dietFoodName" class="diet-field__input" type="text" maxlength="${DIET_FOOD_NAME_MAX}" autocomplete="off" autocapitalize="sentences" value="${esc(name)}" placeholder="Skyr nature"></label>
+      <label class="diet-field diet-field--name"><span class="diet-field__label">${t('diet.name')}</span>
+        <input id="dietFoodName" class="diet-field__input" type="text" maxlength="${DIET_FOOD_NAME_MAX}" autocomplete="off" autocapitalize="sentences" value="${esc(name)}" placeholder="${esc(t('diet.foodNamePh'))}"></label>
       ${codeHint}
-      <p class="diet-form__hint">Recopie les valeurs de l'étiquette pour 100 g. Sans énergie, l'app la calcule : 4 kcal par gramme de protéines ou de glucides, 9 de lipides.</p>
-      <div class="diet-fields">${field('dietFoodK', 'Énergie', 'kcal', 900)}${field('dietFoodP', 'Protéines', 'g', 100)}${field('dietFoodC', 'Glucides', 'g', 100)}${field('dietFoodF', 'Lipides', 'g', 100)}</div>
-      <label class="diet-field"><span class="diet-field__label">Une portion</span>
-        <input id="dietFoodPortion" class="diet-field__input num" type="text" inputmode="decimal" autocomplete="off" placeholder="Facultatif" aria-label="Poids d'une portion, en grammes, facultatif">
+      <p class="diet-form__hint">${t('diet.newFoodHint')}</p>
+      <div class="diet-fields">${field('dietFoodK', t('diet.energy'), 'kcal', 900)}${field('dietFoodP', DIET_T_ROWS[1][1], 'g', 100)}${field('dietFoodC', DIET_T_ROWS[2][1], 'g', 100)}${field('dietFoodF', DIET_T_ROWS[3][1], 'g', 100)}</div>
+      <label class="diet-field"><span class="diet-field__label">${t('diet.portion')}</span>
+        <input id="dietFoodPortion" class="diet-field__input num" type="text" inputmode="decimal" autocomplete="off" placeholder="${t('diet.optional')}" aria-label="${esc(t('diet.portionAria'))}">
         <span class="diet-field__unit">g</span></label>
-      <p class="diet-form__hint">Poids d'un pot ou d'une part, pour compter en portions.</p>
-      <label class="diet-field"><span class="diet-field__label">Famille</span>
-        <select id="dietFoodFam" class="diet-field__input diet-field__select" aria-label="Famille, pour les équivalences">
-          <option value="">Selon ses macros</option>
+      <p class="diet-form__hint">${t('diet.portionHint')}</p>
+      <label class="diet-field"><span class="diet-field__label">${t('diet.family')}</span>
+        <select id="dietFoodFam" class="diet-field__input diet-field__select" aria-label="${t('diet.familyAria')}">
+          <option value="">${t('diet.familyAuto')}</option>
           ${DIET_FAMS.filter(f => f !== 'a').map(f => `<option value="${f}">${esc(FOOD_FAM_LABEL[f])}</option>`).join('')}
         </select></label>
-      <p class="diet-form__hint">La famille sert aux équivalences : un aliment n'est remplacé que par un autre de la même famille.</p>
-      <p class="diet-form__hint">L'énergie de l'étiquette compte aussi les fibres (2 kcal par gramme) et l'alcool (7 kcal par gramme) : elle peut dépasser ce calcul.</p>
+      <p class="diet-form__hint">${t('diet.familyHint')}</p>
+      <p class="diet-form__hint">${t('diet.energyHint')}</p>
       <p class="diet-form__err" id="dietFoodErr" role="alert"></p>
     </div>`;
-  return sheet({ title: 'Nouvel aliment', confirm: 'OK', body, focus: '#dietFoodName', onConfirm: panel => {
+  return sheet({ title: t('diet.newFood'), confirm: t('common.ok'), body, focus: '#dietFoodName', onConfirm: panel => {
     const v = id => $(id, panel).value;
     // Règles de l'aliment perso : js/data/nutrition.js (dietFoodFromForm), partagées avec l'appli web du coach
     const r = dietFoodFromForm({ name: v('#dietFoodName'), k: v('#dietFoodK'), p: v('#dietFoodP'), c: v('#dietFoodC'), f: v('#dietFoodF'),
@@ -350,8 +350,8 @@ async function dietNewFood(name = '', { code = null } = {}) {
 // personne choisit : l'ajouter quand même sans le garder, ou faire de la place dans Mes aliments
 async function dietKeepFood(food) {
   if (dietFoodsFull(data.dietFoods, food)) {
-    const v = await dialog({ title: 'Mes aliments est plein', message: `${DIET_FOODS_MAX} aliments au plus. Retire-en pour garder celui-ci, ou ajoute-le sans le garder.`,
-      actions: [{ label: 'Ajouter sans le garder', value: 'once', style: 'preferred' }, { label: 'Gérer Mes aliments', value: 'manage' }, { label: 'Annuler', style: 'cancel' }] });
+    const v = await dialog({ title: t('diet.foodsFullTitle'), message: t('diet.foodsFullMsg', { n: String(DIET_FOODS_MAX) }),
+      actions: [{ label: t('diet.addOnce'), value: 'once', style: 'preferred' }, { label: t('diet.manageFoods'), value: 'manage' }, { label: t('common.cancel'), style: 'cancel' }] });
     if (v === 'manage') dietOpenFoods();
     return v === 'once' ? { food: dietOwnPick(food) } : null;
   }
@@ -360,7 +360,7 @@ async function dietKeepFood(food) {
 }
 
 async function dietAskGrams(food, value = 100) {
-  const base = `Quantité en grammes. Pour 100 g : ${food.per.k} kcal.`;
+  const base = t('diet.gramsMsg', { k: String(food.per.k) });
   const p = askNumber({ title: elideName(foodName(food.name)), message: base,   // macros déjà dans la liste : l'alerte reste courte en texte agrandi
     value: String(value), unit: 'g', min: 1, max: DIET_G_MAX, decimal: true });   // « 12,5 » g : arrondi par dietAskQty
   // Calories de la quantité tapée, à chaque chiffre (panel nutri-final t1 : « je dois calculer de tête ») ; sans
@@ -369,7 +369,7 @@ async function dietAskGrams(food, value = 100) {
   if (inp && msg) {
     const paint = () => {
       const g = num(inp.value, 1, DIET_G_MAX);
-      msg.textContent = g && g !== 100 ? `${base} Pour ${fmtNum(g)}\u00a0g : ${fmtNum(Math.round(food.per.k * g / 100))} kcal.` : base;
+      msg.textContent = g && g !== 100 ? `${base} ${t('diet.gramsFor', { g: fmtNum(g), k: fmtNum(Math.round(food.per.k * g / 100)) })}` : base;
     };
     inp.addEventListener('input', paint);
     paint();
@@ -387,44 +387,44 @@ async function dietAskGrams(food, value = 100) {
 //  - proposition (result) : valeurs, explication en une ligne, « Utiliser ces objectifs » ou « Ajuster ».
 // Un coach prépare les plans de ses élèves : ni g/kg ni poids pré-rempli (ce serait son poids, pas le leur).
 // Rend { targets } (null = aucun objectif) ou null si annulée
-const DIET_T_ROWS = [['kcal', 'Calories', 'kcal'], ['p', 'Protéines', 'g'], ['c', 'Glucides', 'g'], ['f', 'Lipides', 'g']];
+const DIET_T_ROWS = [['kcal', t('diet.kcalLabel'), 'kcal'], ['p', t('diet.protLabel'), 'g'], ['c', t('diet.carbLabel'), 'g'], ['f', t('diet.fatLabel'), 'g']];
 
-function dietTargetsEditHtml(t, total, kg, plan, auto) {
+function dietTargetsEditHtml(tg, total, kg, plan, auto) {
   const row = (k, label, unit) => {
     const dot = k === 'kcal' ? '' : `<i class="diet-dot diet-dot--${k}" aria-hidden="true"></i>`;
     const unitHtml = k === 'p' && kg
       // Choix de l'unité : un vrai bouton (fond gris, flèches haut et bas comme un menu iOS). Avant le 26/11, un « g » orange
       // seul que personne ne prenait pour un bouton (retours de Gérard et des juges)
-      ? `<button type="button" class="diet-field__unitbtn" data-tunit aria-label="g : grammes. Toucher pour passer en g/kg"><span class="diet-field__unittxt">g</span>${icon('chevron.up.chevron.down', 12)}</button>`
+      ? `<button type="button" class="diet-field__unitbtn" data-tunit aria-label="${t('diet.unitG')}"><span class="diet-field__unittxt">g</span>${icon('chevron.up.chevron.down', 12)}</button>`
       : `<span class="diet-field__unit" aria-hidden="true">${unit}</span>`;
     // Champ et unité ensemble : au grand texte ils passent sous le nom d'un bloc, jamais l'unité seule à la ligne
     // Champ vide : un tiret (« Aucun g » ne voulait rien dire, « Pas d'objectif » était coupé au grand texte) ; VoiceOver dit
     // « vide pour aucun objectif », et la note sous les champs le dit à l'écran
     return `<label class="diet-field"><span class="diet-field__label">${dot}${label}</span>
         <span class="diet-field__val"><input id="dietT_${k}" class="diet-field__input num" type="text" inputmode="${k === 'p' ? 'decimal' : 'numeric'}" autocomplete="off"
-          value="${t[k] == null ? '' : k === 'kcal' ? fmtNum(t[k]) : t[k]}" placeholder="—" aria-label="${label} par jour${k === 'kcal' ? ', en kilocalories' : ', en grammes'}, vide pour aucun objectif">
+          value="${tg[k] == null ? '' : k === 'kcal' ? fmtNum(tg[k]) : tg[k]}" placeholder="—" aria-label="${t('diet.targetAria', { label, unit: t(k === 'kcal' ? 'diet.inKcal' : 'diet.inGrams') })}">
         ${unitHtml}</span></label>`;
   };
-  const word = dietPersonal(plan) ? 'Repas types' : 'Repas prévus';
+  const word = t(dietPersonal(plan) ? 'diet.wordMine' : 'diet.wordPlan');
   // Macros en toutes lettres (« P 116 g · G 164 g » : des lettres seules, une troisième notation relevée le 26/11)
-  const planned = `${word}\u00a0: ${dietN(total.kcal)}\u00a0kcal, ${dietMacroWords(total)}`;
-  const plannedSpoken = word + ' : ' + dietN(total.kcal) + ' kilocalories, ' + dietMacroGramsSpoken(total);
+  const planned = t('diet.plannedLine', { word, kcal: dietN(total.kcal), m: dietMacroWords(total) });
+  const plannedSpoken = t('diet.plannedSp', { word, kcal: dietN(total.kcal), m: dietMacroGramsSpoken(total) });
   // Sans repas types, pas de « Repas types : 0 kcal » : seulement ce que veut dire un champ vide
-  const hint = dietHasMealItems(plan) ? `${dietSrPair(esc(planned), esc(plannedSpoken))}. Un champ laissé vide prend ce total pour repère.` : 'Un champ laissé vide ne fixe aucun objectif.';
+  const hint = dietHasMealItems(plan) ? t('diet.hintTotal', { pair: dietSrPair(esc(planned), esc(plannedSpoken)) }) : t('diet.hintEmpty');
   // Carte « Proposition » en tête (auto : pas pour un coach) ; sinon le lien « Me proposer des objectifs » d'avant
-  const card = auto ? '<section class="diet-tg__card" id="dietTCard" aria-label="Proposition d\'objectifs"></section>' : '';
-  const propose = auto ? '' : '<button type="button" class="diet-tg__link" data-tpropose>Me proposer des objectifs</button>';
+  const card = auto ? `<section class="diet-tg__card" id="dietTCard" aria-label="${esc(t('diet.cardAria'))}"></section>` : '';
+  const propose = auto ? '' : `<button type="button" class="diet-tg__link" data-tpropose>${t('diet.propose')}</button>`;
   // Eau (docs/EAU.md) : seulement dans un plan préparé par un coach ; la personne règle la sienne sur la carte Eau
   // Fourchette (18/11, « entre 3 et 5 L ») : deux champs, « de » et « à » ; un seul rempli : un objectif simple
   const range = (k, label, unit, lo, hi, digits, what) => `<div class="diet-field diet-field--range"><span class="diet-field__label">${label}</span>
         <input id="dietT_${k}Min" class="diet-field__input diet-field__input--lo num" type="text" inputmode="decimal" autocomplete="off"
-          value="${lo == null ? '' : fmtNum(lo, digits)}" placeholder="min" aria-label="${what}, au moins, en ${unit === 'L' ? 'litres' : 'grammes'}. Facultatif">
-        <span class="diet-field__to" aria-hidden="true">à</span>
+          value="${lo == null ? '' : fmtNum(lo, digits)}" placeholder="min" aria-label="${t('diet.rangeMinAria', { what, unit: t(unit === 'L' ? 'shop.litres' : 'shop.grams') })}">
+        <span class="diet-field__to" aria-hidden="true">${t('diet.to')}</span>
         <input id="dietT_${k}Max" class="diet-field__input num" type="text" inputmode="decimal" autocomplete="off"
-          value="${hi == null ? '' : fmtNum(hi, digits)}" placeholder="max" aria-label="${what}, au plus, en ${unit === 'L' ? 'litres' : 'grammes'}. Vide : aucun objectif">
+          value="${hi == null ? '' : fmtNum(hi, digits)}" placeholder="max" aria-label="${t('diet.rangeMaxAria', { what, unit: t(unit === 'L' ? 'shop.litres' : 'shop.grams') })}">
         <span class="diet-field__unit" aria-hidden="true">${unit}</span></div>`;
-  const water = dietPersonal(plan) ? '' : range('water', 'Eau', 'L', t.waterMin, t.water, 2, 'Eau par jour');
-  const salt = range('salt', 'Sel', 'g', t.saltMin, t.saltMax, 1, 'Sel par jour');
+  const water = dietPersonal(plan) ? '' : range('water', t('water.title'), 'L', tg.waterMin, tg.water, 2, t('diet.waterPerDay'));
+  const salt = range('salt', t('diet.saltLabel'), 'g', tg.saltMin, tg.saltMax, 1, t('diet.saltPerDay'));
   return `<div data-tstep="edit">
       ${card}
       <div class="diet-fields">${DIET_T_ROWS.map(r => row(...r)).join('')}${water}${salt}</div>
@@ -434,17 +434,17 @@ function dietTargetsEditHtml(t, total, kg, plan, auto) {
       <p class="diet-form__err" id="dietTErr" role="alert"></p>
       <div class="diet-tg__links">
         ${propose}
-        <button type="button" class="diet-tg__link" data-tclear>Aucun objectif</button>
+        <button type="button" class="diet-tg__link" data-tclear>${t('diet.noGoal')}</button>
       </div>
     </div>`;
 }
 
 // Segment court (« Masse », « Maintien », « Sèche ») : « Prise de masse » passait sur deux lignes et serrait son segment
-const DIET_SOURCES_TEXT = 'Calories\u00a0: formule de Mifflin-St Jeor (1990). Protéines\u00a0: Morton et al. (2018). Prise de masse\u00a0: Iraki et al. (2019).';
-const dietGoalShort = g => (g.label === 'Prise de masse' ? 'Masse' : g.label);
+const DIET_SOURCES_TEXT = t('diet.sources');
+const dietGoalShort = g => (g === DIET_EST_GOALS.gain ? t('diet.goalGainShort') : g.label);
 // Sources de la proposition derrière un lien (des références savantes en plein milieu de la feuille, juges du 26/11)
 function dietSourcesHtml(text) {
-  return `<details class="diet-tg__src"><summary class="diet-tg__link">D'où viennent ces chiffres\u00a0?</summary><p class="diet-form__hint">${text}</p></details>`;
+  return `<details class="diet-tg__src"><summary class="diet-tg__link">${t('diet.sourcesLink')}</summary><p class="diet-form__hint">${text}</p></details>`;
 }
 function dietTargetsAskHtml(pre) {
   // Gabarits sans gabarit imbriqué (le contrôle des tirets de tests/unit/nutrition.mjs lit les chaînes à plat)
@@ -453,47 +453,48 @@ function dietTargetsAskHtml(pre) {
   const seg = (name, opts, cur, label) => `<div class="segmented seg-full diet-tg__seg" role="group" aria-label="${label}">
       ${opts.map(segBtn(name, cur)).join('')}</div>`;
   const options = Object.entries(DIET_EST_ACTIVITY).map(([k, a]) => '<option value="' + k + '"' + (k === pre.activity ? ' selected' : '') + '>' + a.label + '</option>').join('');
-  const field = (id, label, unit, value, mode) => `<label class="diet-field"><span class="diet-field__label">${label}</span>
-      <input id="${id}" class="diet-field__input num" type="text" inputmode="${mode}" autocomplete="off" value="${value ?? ''}" aria-label="${label}, en ${unit === 'ans' ? 'années' : unit === 'cm' ? 'centimètres' : 'kilos'}">
+  // spoken : l'unité en toutes lettres (« années », « centimètres », « kilos »)
+  const field = (id, label, unit, value, mode, spoken) => `<label class="diet-field"><span class="diet-field__label">${label}</span>
+      <input id="${id}" class="diet-field__input num" type="text" inputmode="${mode}" autocomplete="off" value="${value ?? ''}" aria-label="${t('diet.askFieldAria', { label, unit: spoken })}">
       <span class="diet-field__unit" aria-hidden="true">${unit}</span></label>`;
   return `<div data-tstep="ask" hidden>
-      <h3 class="diet-tg__title" tabindex="-1">${pre.auto ? 'Compléter mes infos' : 'Me proposer des objectifs'}</h3>
-      <p class="diet-tg__q">Ton objectif</p>
-      ${seg('goal', Object.entries(DIET_EST_GOALS).map(([k, g]) => [k, dietGoalShort(g)]), pre.goal, 'Ton objectif')}
-      <p class="diet-tg__q">Ton activité</p>
+      <h3 class="diet-tg__title" tabindex="-1">${t(pre.auto ? 'diet.completeInfo' : 'diet.propose')}</h3>
+      <p class="diet-tg__q">${t('diet.yourGoal')}</p>
+      ${seg('goal', Object.entries(DIET_EST_GOALS).map(([k, g]) => [k, dietGoalShort(g)]), pre.goal, t('diet.yourGoal'))}
+      <p class="diet-tg__q">${t('diet.yourActivity')}</p>
       <label class="diet-field">
-        <select id="dietEAct" class="diet-field__input diet-field__select diet-tg__select" aria-label="Ton activité">
+        <select id="dietEAct" class="diet-field__input diet-field__select diet-tg__select" aria-label="${t('diet.yourActivity')}">
           ${options}
         </select>${icon('chevron.up.chevron.down', 14)}</label>
-      <p class="diet-tg__q">Toi</p>
-      ${seg('sex', [['male', 'Homme'], ['female', 'Femme']], pre.sex, 'Sexe')}
-      <div class="diet-fields">${field('dietEAge', 'Âge', 'ans', pre.age ?? '', 'numeric')}${field('dietECm', 'Taille', 'cm', pre.cm ?? '', 'numeric')}${field('dietEKg', 'Poids', 'kg', pre.kg ? fmtNum(pre.kg, 1) : '', 'decimal')}</div>
-      ${pre.auto ? `<p class="diet-form__hint">Gardés dans Réglages, sur ${thisPhone()} seulement.</p>` : ''}
+      <p class="diet-tg__q">${t('diet.you')}</p>
+      ${seg('sex', [['male', t('diet.male')], ['female', t('diet.female')]], pre.sex, t('diet.sex'))}
+      <div class="diet-fields">${field('dietEAge', t('diet.age'), t('diet.yearsShort'), pre.age ?? '', 'numeric', t('diet.years'))}${field('dietECm', t('diet.height'), 'cm', pre.cm ?? '', 'numeric', t('diet.centimeters'))}${field('dietEKg', t('diet.weight'), 'kg', pre.kg ? fmtNum(pre.kg, 1) : '', 'decimal', t('shop.kilos'))}</div>
+      ${pre.auto ? `<p class="diet-form__hint">${t('diet.keptInSettings', { phone: thisPhone() })}</p>` : ''}
       <p class="diet-form__err" id="dietEErr" role="alert"></p>
       <div class="diet-tg__acts">
-        <button type="button" class="btn btn--primary btn--full diet-tg__go" data-tcalc>${pre.auto ? 'Enregistrer' : 'Calculer'}</button>
-        <button type="button" class="diet-tg__link diet-tg__back" data-tback>Retour</button>
+        <button type="button" class="btn btn--primary btn--full diet-tg__go" data-tcalc>${pre.auto ? t('common.save') : t('diet.calculate')}</button>
+        <button type="button" class="diet-tg__link diet-tg__back" data-tback>${t('common.back')}</button>
       </div>
     </div>`;
 }
 
 function dietTargetsResultHtml() {
   return `<div data-tstep="result" hidden>
-      <h3 class="diet-tg__title" tabindex="-1">Proposition</h3>
+      <h3 class="diet-tg__title" tabindex="-1">${t('diet.suggestion')}</h3>
       <div class="diet-fields" id="dietEOut"></div>
       <p class="diet-tg__why num" id="dietEWhy"></p>
       <p class="diet-tg__why diet-tg__why--macros num" id="dietEWhyM"></p>
-      <p class="diet-form__hint">Estimation, pas un avis médical. Pèse-toi chaque semaine, ajuste après 2 ou 3 semaines.</p>
+      <p class="diet-form__hint">${t('diet.estimateNote')}</p>
       ${dietSourcesHtml(DIET_SOURCES_TEXT)}
       <div class="diet-tg__acts">
-        <button type="button" class="btn btn--primary btn--full diet-tg__go" data-tuse>Utiliser ces objectifs</button>
-        <button type="button" class="diet-tg__link diet-tg__back" data-tadjust>Ajuster</button>
+        <button type="button" class="btn btn--primary btn--full diet-tg__go" data-tuse>${t('diet.useGoals')}</button>
+        <button type="button" class="diet-tg__link diet-tg__back" data-tadjust>${t('diet.adjust')}</button>
       </div>
     </div>`;
 }
 
 async function dietTargetsSheet(plan) {
-  const t = plan.targets || {}, total = dietPlanMacros(plan), isCoach = coachRole().isCoach;
+  const tg = plan.targets || {}, total = dietPlanMacros(plan), isCoach = coachRole().isCoach;
   const kg0 = isCoach ? null : currentBodyKg();
   const kg = kg0 && kg0 >= DIET_EST_BOUNDS.kg[0] && kg0 <= DIET_EST_BOUNDS.kg[1] ? kg0 : null;
   // Sexe : celui déclaré dans Réglages › Entraînement (niveau de force), jamais la silhouette (un choix d'affichage)
@@ -504,11 +505,11 @@ async function dietTargetsSheet(plan) {
     goal: data.dietEstGoal, activity: data.dietEstActivity });
   const a0 = autoState().inputs;
   const pre = auto ? { auto, goal: a0.goal, activity: a0.activity, sex: a0.sex, kg, age: a0.age, cm: a0.cm } : { goal: 'keep', activity: 'mid', sex: null, kg };
-  const body = `<div class="diet-form diet-tg">${dietTargetsEditHtml(t, total, kg, plan, auto)}${dietTargetsAskHtml(pre)}${dietTargetsResultHtml()}</div>`;
+  const body = `<div class="diet-form diet-tg">${dietTargetsEditHtml(tg, total, kg, plan, auto)}${dietTargetsAskHtml(pre)}${dietTargetsResultHtml()}</div>`;
   // pExact : grammes exacts derrière le champ tant qu'il n'est pas retouché (144 g affichés « 1,9 g/kg » restent
   // 144 g, pas 142 : l'arrondi du ratio ne change jamais un objectif en silence)
-  let perKg = !!kg && data.dietProteinPerKg === true, proposal = null, pExact = t.p ?? null;
-  const p = sheet({ title: 'Objectifs du jour', confirm: 'OK', body, onConfirm: panel => {
+  let perKg = !!kg && data.dietProteinPerKg === true, proposal = null, pExact = tg.p ?? null;
+  const p = sheet({ title: t('diet.dailyGoals'), confirm: t('common.ok'), body, onConfirm: panel => {
     // Règles de saisie : js/data/nutrition.js (dietTargetsFromForm), partagées avec l'appli web du coach
     const val = q => { const x = $(q, panel); return x ? x.value : undefined; };
     const r = dietTargetsFromForm({ kcal: val('#dietT_kcal'), p: val('#dietT_p'), c: val('#dietT_c'), f: val('#dietT_f'),
@@ -535,15 +536,15 @@ async function dietTargetsSheet(plan) {
     if (!unitBtn) return;
     $('.diet-field__unittxt', unitBtn).textContent = perKg ? 'g/kg' : 'g';
     // Intitulé qui commence par le texte affiché (« g », « g/kg ») : Contrôle vocal et axe (label-content-name-mismatch)
-    unitBtn.setAttribute('aria-label', perKg ? 'g/kg : grammes par kilo. Toucher pour passer en g' : 'g : grammes. Toucher pour passer en g/kg');
-    pIn.setAttribute('aria-label', `Protéines par jour, en ${perKg ? 'grammes par kilo de poids du corps' : 'grammes'}, vide pour aucun objectif`);
-    const raw = pIn.value.trim(), kgTxt = `${fmtNum(kg, 1)} kg (Réglages)`;
+    unitBtn.setAttribute('aria-label', t(perKg ? 'diet.unitGkg' : 'diet.unitG'));
+    pIn.setAttribute('aria-label', t('diet.protAria', { unit: perKg ? t('diet.gPerKgWords') : t('shop.grams') }));
+    const raw = pIn.value.trim(), kgTxt = `${fmtNum(kg, 1)} kg (${t('nav.rtSettings')})`;
     let line = '';
-    if (raw && perKg) { const g = pExact ?? dietProteinGrams(raw, kg); line = g ? `= ${fmtNum(g)} g pour ${kgTxt}` : ''; }
-    else if (raw) { const r = dietProteinPerKg(num(raw, 1, DIET_TARGET_MAX.p), kg); line = r ? `Soit ${fmtNum(r, 1)} g/kg pour ${kgTxt}` : ''; }
+    if (raw && perKg) { const g = pExact ?? dietProteinGrams(raw, kg); line = g ? t('diet.protEq', { g: fmtNum(g), kg: kgTxt }) : ''; }
+    else if (raw) { const r = dietProteinPerKg(num(raw, 1, DIET_TARGET_MAX.p), kg); line = r ? t('diet.protPerKg', { r: fmtNum(r, 1), kg: kgTxt }) : ''; }
     $('#dietTPkg', root).textContent = line;
   };
-  if (unitBtn && perKg && t.p) pIn.value = fmtNum(dietProteinPerKg(t.p, kg), 1);
+  if (unitBtn && perKg && tg.p) pIn.value = fmtNum(dietProteinPerKg(tg.p, kg), 1);
   paintP();
   // Carte « Proposition » : calculée à l'ouverture avec le poids du moment (un nouveau poids la met à jour), jamais
   // appliquée sans « Appliquer ». Il ne reste à choisir que l'objectif et l'activité, gardés pour la fois suivante
@@ -553,27 +554,27 @@ async function dietTargetsSheet(plan) {
     if (!box) return;
     const a = autoState();
     cardProp = a.missing.length || a.minor ? null : dietEstimate(a.inputs);
-    const head = '<h3 class="diet-tg__title">Proposition</h3>';
-    if (a.minor) { box.innerHTML = head + '<p class="diet-tg__cardtxt">Proposition réservée aux adultes (18 ans ou plus).</p>'; return; }
+    const head = '<h3 class="diet-tg__title">' + t('diet.suggestion') + '</h3>';
+    if (a.minor) { box.innerHTML = head + '<p class="diet-tg__cardtxt">' + t('diet.adultsOnly') + '</p>'; return; }
     if (a.missing.length) {
-      box.innerHTML = head + '<p class="diet-tg__cardtxt">Pour te proposer des objectifs, il manque ' + esc(dietMissingText(a.missing)) + '.</p>'
-        + '<button type="button" class="diet-tg__link" data-tcomplete>Compléter</button>';
+      box.innerHTML = head + '<p class="diet-tg__cardtxt">' + t('diet.missing', { list: esc(dietMissingText(a.missing)) }) + '</p>'
+        + '<button type="button" class="diet-tg__link" data-tcomplete>' + t('diet.complete') + '</button>';
       return;
     }
-    if (!cardProp) { box.innerHTML = head + '<p class="diet-tg__cardtxt">Pas de proposition pour ces valeurs. Vérifie âge, taille et poids dans Réglages.</p>'; return; }
+    if (!cardProp) { box.innerHTML = head + '<p class="diet-tg__cardtxt">' + t('diet.noSuggestion') + '</p>'; return; }
     const segBtn = ([v, l]) => '<button type="button" class="segmented__btn' + (v === a.inputs.goal ? ' segmented__btn--active' : '') + '" data-tcgoal="' + v + '" aria-pressed="' + (v === a.inputs.goal) + '">' + l + '</button>';
     const options = Object.entries(DIET_EST_ACTIVITY).map(([k, x]) => '<option value="' + k + '"' + (k === a.inputs.activity ? ' selected' : '') + '>' + x.label + '</option>').join('');
     const line = fmtNum(cardProp.kcal) + '\u00a0kcal · ' + dietMacroAbbr(cardProp, { fmt: String });
-    const spoken = fmtNum(cardProp.kcal) + ' kilocalories, ' + cardProp.p + ' grammes de protéines, ' + cardProp.c + ' de glucides, ' + cardProp.f + ' de lipides';
+    const spoken = t('diet.propSp', { k: fmtNum(cardProp.kcal), p: String(cardProp.p), c: String(cardProp.c), f: String(cardProp.f) });
     box.innerHTML = head
-      + '<div class="segmented seg-full diet-tg__seg" role="group" aria-label="Ton objectif">' + Object.entries(DIET_EST_GOALS).map(([k, g]) => [k, dietGoalShort(g)]).map(segBtn).join('') + '</div>'
-      + '<label class="diet-field diet-tg__actfield"><select id="dietCAct" class="diet-field__input diet-field__select diet-tg__select" aria-label="Ton activité">' + options + '</select>' + icon('chevron.up.chevron.down', 14) + '</label>'
+      + '<div class="segmented seg-full diet-tg__seg" role="group" aria-label="' + t('diet.yourGoal') + '">' + Object.entries(DIET_EST_GOALS).map(([k, g]) => [k, dietGoalShort(g)]).map(segBtn).join('') + '</div>'
+      + '<label class="diet-field diet-tg__actfield"><select id="dietCAct" class="diet-field__input diet-field__select diet-tg__select" aria-label="' + t('diet.yourActivity') + '">' + options + '</select>' + icon('chevron.up.chevron.down', 14) + '</label>'
       + '<p class="diet-tg__prop num" id="dietCProp">' + dietSrPair(esc(line), esc(spoken)) + '</p>'
       + '<p class="diet-tg__why num">' + esc(cardProp.why) + '</p>'
       + '<p class="diet-tg__why diet-tg__why--macros num">' + esc(cardProp.whyMacros) + '</p>'
-      + '<p class="diet-form__hint">Estimation, pas un avis médical.</p>' + dietSourcesHtml(DIET_SOURCES_TEXT)
-      + '<div class="diet-tg__cardacts"><button type="button" class="btn btn--primary diet-tg__apply" data-tapply>Appliquer</button>'
-      + '<button type="button" class="diet-tg__link" data-tcadjust>Ajuster</button></div>';
+      + '<p class="diet-form__hint">' + t('diet.estimateShort') + '</p>' + dietSourcesHtml(DIET_SOURCES_TEXT)
+      + '<div class="diet-tg__cardacts"><button type="button" class="btn btn--primary diet-tg__apply" data-tapply>' + t('diet.apply') + '</button>'
+      + '<button type="button" class="diet-tg__link" data-tcadjust>' + t('diet.adjust') + '</button></div>';
   };
   paintCard();
   root.addEventListener('change', ev => {
@@ -585,7 +586,7 @@ async function dietTargetsSheet(plan) {
   const paintSalt = () => {
     const v = ['#dietT_saltMax', '#dietT_saltMin'].map(q => num($(q, root)?.value || '', DIET_SALT_T[0], DIET_SALT_T[1])).find(x => x != null);
     const note = $('#dietTSaltNote', root);
-    if (note) note.textContent = v != null && v > DIET_SALT_WHO ? 'Repère de l\'OMS pour un adulte : moins de 5 g de sel par jour.' : '';
+    if (note) note.textContent = v != null && v > DIET_SALT_WHO ? t('diet.saltWho') : '';
   };
   root.addEventListener('input', ev => { if (/^dietT_salt/.test(ev.target.id || '')) paintSalt(); });
   paintSalt();
@@ -596,7 +597,7 @@ async function dietTargetsSheet(plan) {
     if (el.matches('[data-tcgoal]')) {
       data.dietEstGoal = el.dataset.tcgoal; save(); haptic('light'); paintCard();
     } else if (el.matches('[data-tapply]') && cardProp) {
-      root._close({ targets: cleanDietTargets({ kcal: cardProp.kcal, p: cardProp.p, c: cardProp.c, f: cardProp.f, water: t.water, waterMin: t.waterMin, saltMin: t.saltMin, saltMax: t.saltMax }) });
+      root._close({ targets: cleanDietTargets({ kcal: cardProp.kcal, p: cardProp.p, c: cardProp.c, f: cardProp.f, water: tg.water, waterMin: tg.waterMin, saltMin: tg.saltMin, saltMax: tg.saltMax }) });
     } else if (el.matches('[data-tcadjust]') && cardProp) {
       fill(cardProp); haptic('light');
       $('#dietT_kcal', root)?.focus({ preventScroll: true });
@@ -611,7 +612,7 @@ async function dietTargetsSheet(plan) {
     } else if (el.matches('[data-tclear]')) {
       fill(null); for (const q of ['#dietT_waterMin', '#dietT_waterMax', '#dietT_saltMin', '#dietT_saltMax']) { const x = $(q, root); if (x) x.value = ''; }
       $('#dietTErr', root).textContent = ''; paintSalt(); haptic('light');
-      showToast('Objectifs vidés : touche OK pour enregistrer');
+      showToast(t('diet.goalsCleared'));
     } else if (el.matches('[data-tpropose]')) show('ask');
     else if (el.matches('[data-tback], [data-tadjust]')) {
       if (el.matches('[data-tadjust]') && proposal) fill(proposal);
@@ -628,10 +629,11 @@ async function dietTargetsSheet(plan) {
       const age = num($('#dietEAge', root).value, DIET_EST_BOUNDS.age[0], DIET_EST_BOUNDS.age[1], true);
       const cm = num($('#dietECm', root).value, DIET_EST_BOUNDS.cm[0], DIET_EST_BOUNDS.cm[1]);
       const w = num($('#dietEKg', root).value, DIET_EST_BOUNDS.kg[0], DIET_EST_BOUNDS.kg[1]);
-      const err = !seg('sex') ? 'Choisis Homme ou Femme : la formule diffère.'
-        : age === null ? `Âge : de ${DIET_EST_BOUNDS.age[0]} à ${DIET_EST_BOUNDS.age[1]} ans (la formule vaut pour un adulte).`
-          : cm === null ? `Taille : de ${DIET_EST_BOUNDS.cm[0]} à ${DIET_EST_BOUNDS.cm[1]} cm.`
-            : w === null ? `Poids : de ${DIET_EST_BOUNDS.kg[0]} à ${DIET_EST_BOUNDS.kg[1]} kg.` : '';
+      const b = k => ({ min: String(DIET_EST_BOUNDS[k][0]), max: String(DIET_EST_BOUNDS[k][1]) });
+      const err = !seg('sex') ? t('diet.errSex')
+        : age === null ? t('diet.errAge', b('age'))
+          : cm === null ? t('diet.errHeight', b('cm'))
+            : w === null ? t('diet.errWeight', b('kg')) : '';
       $('#dietEErr', root).textContent = err;
       if (err) return;
       if (auto) {
@@ -654,13 +656,13 @@ async function dietTargetsSheet(plan) {
         const val = dietSrPair(fmtNum(v) + ' ' + unit, fmtNum(v) + ' ' + spoken);
         return `<div class="diet-field"><span class="diet-field__label">${dot}${label}</span><span class="diet-field__input num diet-tg__val">${val}</span></div>`;
       };
-      $('#dietEOut', root).innerHTML = cell('kcal', 'Calories', proposal.kcal, 'kcal', 'kilocalories')
-        + DIET_T_ROWS.slice(1).map(([k, l]) => cell(k, l, proposal[k], 'g', 'grammes')).join('');
+      $('#dietEOut', root).innerHTML = cell('kcal', DIET_T_ROWS[0][1], proposal.kcal, 'kcal', 'kilocalories')
+        + DIET_T_ROWS.slice(1).map(([k, l]) => cell(k, l, proposal[k], 'g', t('shop.grams'))).join('');
       $('#dietEWhy', root).textContent = proposal.why;
       $('#dietEWhyM', root).textContent = proposal.whyMacros;
       show('result');
     } else if (el.matches('[data-tuse]') && proposal) {
-      root._close({ targets: cleanDietTargets({ kcal: proposal.kcal, p: proposal.p, c: proposal.c, f: proposal.f, water: t.water, waterMin: t.waterMin, saltMin: t.saltMin, saltMax: t.saltMax }) });
+      root._close({ targets: cleanDietTargets({ kcal: proposal.kcal, p: proposal.p, c: proposal.c, f: proposal.f, water: tg.water, waterMin: tg.waterMin, saltMin: tg.saltMin, saltMax: tg.saltMax }) });
     }
   });
   return p;
@@ -669,16 +671,16 @@ async function dietTargetsSheet(plan) {
 // Déplacer un aliment d'un repas type à un autre (« j'ai mis dans petit-déj ce qui devrait être dans déjeuner », 16/11) ;
 // Annuler le remet à sa place
 async function dietMovePlanItem(ed, meal, it) {
-  const to = await dietPickMeal(ed.plan, meal.id, `Déplacer ${foodName(it.name)} vers…`);
+  const to = await dietPickMeal(ed.plan, meal.id, t('diet.moveTitle', { name: foodName(it.name) }));
   const target = to && dietMealOf(ed.plan, to);
   if (!target) return;
-  if (target.items.length >= DIET_ITEM_MAX) { showToast(`${DIET_ITEM_MAX} aliments au plus par repas`, { error: true }); return; }
+  if (target.items.length >= DIET_ITEM_MAX) { showToast(t('diet.itemMax', { n: DIET_ITEM_MAX }), { error: true }); return; }
   const i = meal.items.indexOf(it);
   meal.items.splice(i, 1);
   target.items.push(it);
   haptic();
   dietSaved();
-  showToast(`Déplacé vers ${target.name}`, { action: 'Annuler', duration: 6000, onAction: () => {
+  showToast(t('diet.movedTo', { name: dietMealNameShown(target) }), { action: t('diet.undo'), duration: 6000, onAction: () => {
     const p = dietEdDay(ed), from = dietMealOf(p, meal.id), back = dietMealOf(p, target.id);
     if (!from || !back) return;
     const j = back.items.findIndex(x => x.id === it.id);
@@ -697,11 +699,11 @@ registerActions({
   'diet-new-plan': async () => {
     // Limite : jamais un plan retiré en silence ; on le dit avant de créer
     if (!dietCanCreate(data, coachRole().isCoach)) {
-      showToast(`${coachRole().isCoach ? DIET_PLAN_MAX_COACH : DIET_PLAN_MAX} plans au plus : supprimes-en un d'abord`, { error: true });
+      showToast(t('diet.planMax', { n: coachRole().isCoach ? DIET_PLAN_MAX_COACH : DIET_PLAN_MAX }), { error: true });
       return;
     }
-    const name = await askText({ title: 'Nouveau plan', message: coachRole().isCoach ? 'Le plan commence avec 4 repas, que tu pourras renommer.'
-      : 'Tu y fixes tes objectifs du jour. Ce que tu manges se note dans Nutrition.', placeholder: 'Mon plan', confirm: 'Créer' });
+    const name = await askText({ title: t('diet.newPlan'), message: t(coachRole().isCoach ? 'diet.newPlanCoach' : 'diet.newPlanMsg'),
+      placeholder: t('nutri.planMine'), confirm: t('diet.create') });
     if (!name) return;
     // Premier plan : suivi d'office, sauf pour un coach (js/data/nutrition.js, dietNewPlan)
     const id = dietNewPlan(data, name, { isCoach: coachRole().isCoach });
@@ -716,12 +718,12 @@ registerActions({
     if (!plan) return;
     data.dietActive = el.dataset.id;
     save(); haptic(); render();
-    showToast(`Plan en cours : ${plan.name}`);
+    showToast(t('diet.nowFollowing', { name: dietPlanNameShown(plan) }));
   },
   'diet-rename': async (e, el) => {
     const plan = dietPlanOf(el.dataset.id);
     if (!plan || plan.fromCoach) return;
-    const name = await askText({ title: 'Nom du plan', value: plan.name, confirm: 'OK' });
+    const name = await askText({ title: t('diet.planName'), value: plan.name, confirm: t('common.ok') });
     if (!name) return;
     plan.name = dietText(name, DIET_NAME_MAX);
     dietSaved();
@@ -746,7 +748,7 @@ registerActions({
     for (const m of plan.meals) m.items = [];
     dietComposing.delete(el.dataset.id);
     dietSaved();
-    showToast('Repas types vidés', { action: 'Annuler', duration: 6000, onAction: () => {
+    showToast(t('diet.typesCleared'), { action: t('diet.undo'), duration: 6000, onAction: () => {
       const p = dietPlanOf(el.dataset.id);
       if (!p) return;
       p.meals.forEach((m, i) => { if (before[i] && !m.items.length) m.items = before[i]; });
@@ -756,9 +758,9 @@ registerActions({
   'diet-add-meal': async () => {
     const ed = dietEditedPlan();
     if (!ed || ed.plan.meals.length >= DIET_MEAL_MAX) return;
-    const name = await askText({ title: 'Nouveau repas', placeholder: 'Collation', confirm: 'Ajouter' });
+    const name = await askText({ title: t('diet.newMeal'), placeholder: t('nutri.mealSnack'), confirm: t('diet.add') });
     if (!name) return;
-    if (dietMealNameTaken(ed.plan, name)) { showToast('Un repas porte déjà ce nom', { error: true }); return; }
+    if (dietMealNameTaken(ed.plan, name)) { showToast(t('diet.mealTaken'), { error: true }); return; }
     ed.plan.meals.push({ id: uid(), name: dietText(name, DIET_NAME_MAX), items: [] });
     dietSaved();
   },
@@ -766,29 +768,30 @@ registerActions({
     const ed = dietEditedPlan(), meal = dietMealOf(ed?.plan, el.dataset.meal);
     if (!meal) return;
     const i = ed.plan.meals.indexOf(meal);
-    const choice = await dialog({ type: 'sheet', title: meal.name, actions: [
-      { label: 'Renommer', value: 'rename' },
-      ...(ed.plan.meals.length < DIET_MEAL_MAX ? [{ label: 'Dupliquer ce repas', value: 'copy' }] : []),
-      ...(ed.root.days ? [{ label: 'Copier vers d\'autres jours…', value: 'days' }] : []),
-      { label: meal.note ? 'Modifier la consigne' : 'Ajouter une consigne', value: 'note' },
-      ...(i > 0 ? [{ label: 'Monter', value: 'up' }] : []),
-      ...(i < ed.plan.meals.length - 1 ? [{ label: 'Descendre', value: 'down' }] : []),
+    const shown = dietMealNameShown(meal);
+    const choice = await dialog({ type: 'sheet', title: shown, actions: [
+      { label: t('diet.rename'), value: 'rename' },
+      ...(ed.plan.meals.length < DIET_MEAL_MAX ? [{ label: t('diet.mealDuplicate'), value: 'copy' }] : []),
+      ...(ed.root.days ? [{ label: t('diet.mealToDays'), value: 'days' }] : []),
+      { label: t(meal.note ? 'diet.noteEdit' : 'diet.noteAdd'), value: 'note' },
+      ...(i > 0 ? [{ label: t('diet.moveUp'), value: 'up' }] : []),
+      ...(i < ed.plan.meals.length - 1 ? [{ label: t('diet.moveDown'), value: 'down' }] : []),
       // Repas de base : masqué, jamais supprimé (« supprimer le dîner n'a aucun sens », 16/11) ; repas ajouté : supprimé
-      meal.base ? { label: 'Masquer ce repas', value: 'hide' } : { label: 'Supprimer le repas', value: 'delete', style: 'destructive' },
-      { label: 'Annuler', style: 'cancel' },
+      meal.base ? { label: t('diet.mealHide'), value: 'hide' } : { label: t('diet.mealDelete'), value: 'delete', style: 'destructive' },
+      { label: t('common.cancel'), style: 'cancel' },
     ] });
     if (choice === 'days') { await dietCopyMealFlow(ed, meal); return; }
     if (choice === 'copy') {
       dietCopyMeal(ed.plan, meal.id);
-      showToast(`${meal.name} copié`);
+      showToast(t('diet.mealCopied', { name: shown }));
     } else if (choice === 'rename') {
-      const name = await askText({ title: 'Nom du repas', value: meal.name });
+      const name = await askText({ title: t('diet.mealName'), value: meal.name });
       if (!name) return;
-      if (dietMealNameTaken(ed.plan, name, meal.id)) { showToast('Un repas porte déjà ce nom', { error: true }); return; }
+      if (dietMealNameTaken(ed.plan, name, meal.id)) { showToast(t('diet.mealTaken'), { error: true }); return; }
       meal.name = dietText(name, DIET_NAME_MAX);
     } else if (choice === 'note') {
-      const r = await coachTextSheet({ title: 'Consigne du repas', value: meal.note || '', placeholder: 'Par exemple : 1 h avant la séance',
-        max: DIET_NOTE_MAX, existing: false, confirm: 'OK' });
+      const r = await coachTextSheet({ title: t('diet.mealNoteTitle'), value: meal.note || '', placeholder: t('diet.mealNotePh'),
+        max: DIET_NOTE_MAX, existing: false, confirm: t('common.ok') });
       if (r == null) return;
       const note = dietText(r, DIET_NOTE_MAX);
       if (note) meal.note = note; else delete meal.note;
@@ -797,16 +800,16 @@ registerActions({
     } else if (choice === 'hide') {
       meal.hidden = true;
       dietSaved();
-      showToast(`${meal.name} masqué`, { action: 'Annuler', duration: 6000, onAction: () => {
+      showToast(t('diet.mealHidden', { name: shown }), { action: t('diet.undo'), duration: 6000, onAction: () => {
         const m = dietMealOf(dietEdDay(ed), meal.id);
         if (m) { delete m.hidden; dietTouch(dietPlanOf(ed.id)); save(); render(); }
       } });
       return;
     } else if (choice === 'delete') {
-      if (!(await confirmSheet('Supprimer ce repas ?', meal.items.length ? `${meal.name} et ses ${plural(meal.items.length, 'aliment', 'aliments')} sont retirés du plan.` : `${meal.name} est retiré du plan.`, 'Supprimer'))) return;
+      if (!(await confirmSheet(t('diet.mealDelTitle'), meal.items.length ? t('diet.mealDelMsg', { name: shown, n: meal.items.length }) : t('diet.mealDelEmpty', { name: shown }), t('common.delete')))) return;
       ed.plan.meals.splice(i, 1);
       dietSaved();
-      showToast(`${meal.name} supprimé`, { action: 'Annuler', duration: 6000, onAction: () => {
+      showToast(t('diet.mealDeleted', { name: shown }), { action: t('diet.undo'), duration: 6000, onAction: () => {
         const p = dietEdDay(ed);
         if (!p || p.meals.some(m => m.id === meal.id) || p.meals.length >= DIET_MEAL_MAX) return;
         p.meals.splice(Math.min(i, p.meals.length), 0, meal);
@@ -821,12 +824,12 @@ registerActions({
     if (!meal) return;
     delete meal.hidden;
     dietSaved();
-    showToast(`${meal.name} réaffiché`);
+    showToast(t('diet.mealShown', { name: dietMealNameShown(meal) }));
   },
   'diet-add-food': async (e, el) => {
     const ed = dietEditedPlan(), meal = dietMealOf(ed?.plan, el.dataset.meal);
     if (!meal) return;
-    if (meal.items.length >= DIET_ITEM_MAX) { showToast(`${DIET_ITEM_MAX} aliments au plus par repas`, { error: true }); return; }
+    if (meal.items.length >= DIET_ITEM_MAX) { showToast(t('diet.itemMax', { n: DIET_ITEM_MAX }), { error: true }); return; }
     const pick = await dietChooseFood();
     if (!pick) return;
     const it = foodToItem(pick.food, pick.g, pick.por);
@@ -835,22 +838,23 @@ registerActions({
     haptic();
     dietSaved();
     // Saisie rapide : Annuler retire l'aliment ajouté
-    showToast(`Ajouté : ${foodName(it.name)}`, { action: 'Annuler', duration: 5000, onAction: () => {
+    showToast(t('diet.toastAdded', { what: foodName(it.name) }), { action: t('diet.undo'), duration: 5000, onAction: () => {
       const m = dietMealOf(dietEdDay(ed), meal.id), j = m ? m.items.findIndex(x => x.id === it.id) : -1;
       if (j < 0) return;
-      m.items.splice(j, 1); dietTouch(dietPlanOf(ed.id)); save(); render(); announce(`Retiré : ${foodName(it.name)}`);
+      m.items.splice(j, 1); dietTouch(dietPlanOf(ed.id)); save(); render(); announce(t('diet.toastRemoved', { what: foodName(it.name) }));
     } });
   },
   'diet-item-menu': async (e, el) => {
     const ed = dietEditedPlan(), meal = dietMealOf(ed?.plan, el.dataset.meal);
     const it = meal?.items.find(x => x.id === el.dataset.item);
     if (!it) return;
-    const choice = await dialog({ type: 'sheet', title: foodName(it.name), message: `${dietQtyText(it)} : ${dietN(dietItemMacros(it).kcal)} kcal, ${dietMacroWords(dietItemMacros(it))}${it.of ? `. Valeurs Ciqual : ${foodName(it.of)}` : ''}`, actions: [
-      { label: 'Remplacer par un équivalent', value: 'swap' },
-      { label: 'Changer la quantité', value: 'qty' },
-      ...(dietShownMeals(ed.plan).length > 1 ? [{ label: 'Déplacer vers…', value: 'move' }] : []),
-      { label: 'Retirer du repas', value: 'remove', style: 'destructive' },
-      { label: 'Annuler', style: 'cancel' },
+    const choice = await dialog({ type: 'sheet', title: foodName(it.name), message: t('diet.itemMsg', { qty: dietQtyText(it), k: dietN(dietItemMacros(it).kcal), m: dietMacroWords(dietItemMacros(it)),
+      of: it.of ? t('diet.itemOf', { name: foodName(it.of) }) : '' }), actions: [
+      { label: t('diet.itemSwap'), value: 'swap' },
+      { label: t('diet.itemQty'), value: 'qty' },
+      ...(dietShownMeals(ed.plan).length > 1 ? [{ label: t('diet.itemMove'), value: 'move' }] : []),
+      { label: t('diet.itemRemove'), value: 'remove', style: 'destructive' },
+      { label: t('common.cancel'), style: 'cancel' },
     ] });
     if (choice === 'swap') {
       // Équivalent dans le plan lui-même (le coach change l'aliment pour tous les jours où il est) ; Annuler le remet
@@ -862,7 +866,7 @@ registerActions({
       meal.items[j] = nu;
       haptic();
       dietSaved();
-      showToast(`Remplacé par ${foodName(nu.name)}`, { action: 'Annuler', duration: 6000, onAction: () => {
+      showToast(t('diet.replacedBy', { name: foodName(nu.name) }), { action: t('diet.undo'), duration: 6000, onAction: () => {
         const m = dietMealOf(dietEdDay(ed), meal.id), k = m ? m.items.findIndex(x => x.id === nu.id) : -1;
         if (k < 0) return;
         m.items[k] = it; dietTouch(dietPlanOf(ed.id)); save(); render();
@@ -889,7 +893,7 @@ registerActions({
     const [it] = meal.items.splice(i, 1);
     haptic('light');
     dietSaved();
-    showToast(`Retiré du repas : ${foodName(it.name)}`, { action: 'Annuler', duration: 5000, onAction: () => {
+    showToast(t('diet.removedFromMeal', { name: foodName(it.name) }), { action: t('diet.undo'), duration: 5000, onAction: () => {
       const m = dietMealOf(dietEdDay(ed), meal.id);
       if (!m || m.items.some(x => x.id === it.id)) return;
       m.items.splice(Math.min(i, m.items.length), 0, it);
@@ -898,7 +902,7 @@ registerActions({
   },
   'diet-duplicate': (e, el) => {
     if (!dietCanCreate(data, coachRole().isCoach)) {
-      showToast(`${coachRole().isCoach ? DIET_PLAN_MAX_COACH : DIET_PLAN_MAX} plans au plus : supprimes-en un d'abord`, { error: true });
+      showToast(t('diet.planMax', { n: coachRole().isCoach ? DIET_PLAN_MAX_COACH : DIET_PLAN_MAX }), { error: true });
       return;
     }
     const nid = dietDuplicatePlan(data, el.dataset.id);
@@ -906,15 +910,15 @@ registerActions({
     save();
     haptic();
     navigate(makeRoute('diet-plan', nid), { replace: true });
-    showToast('Plan dupliqué');
+    showToast(t('diet.duplicated'));
   },
   'diet-delete': async (e, el) => {
     const id = el.dataset.id, plan = dietPlanOf(id);
     if (!plan) return;
-    if (!(await confirmSheet('Supprimer ce plan ?', `${plan.name} disparaît de tes plans et de Nutrition.${plan.fromCoach ? ` ${coachWord('Ton', coachFormOf(plan.fromCoach.coachId))} pourra te le renvoyer.` : ''}`, 'Supprimer'))) return;
+    if (!(await confirmSheet(t('diet.planDelTitle'), t('diet.planDelMsg', { name: dietPlanNameShown(plan), more: plan.fromCoach ? t('diet.planDelCoach', { coach: coachWord('Ton', coachFormOf(plan.fromCoach.coachId)) }) : '' }), t('common.delete')))) return;
     dietArchivePlan(data, id);
     save();
     goBack();
-    showToast('Plan supprimé');
+    showToast(t('diet.planDeleted'));
   },
 });

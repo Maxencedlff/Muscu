@@ -25,11 +25,22 @@ function exDraftFor(route) {
   const i  = editExIdxOf(route);
   const ex = i === null ? null : (prog().exercises[editorCatOf(route)] || [])[i];
   exDraft = ex
-    ? { route, name: ex.name, sets: ex.sets, rest: ex.rest ?? null, target: ex.target ?? null, repMax: ex.repMax ?? 12, repMin: ex.repMin ?? null, repFixed: fixedReps(ex) !== null, ...intensDraftOf(ex), measure: ex.measure ?? null, tempo: ex.tempo ?? null, tempoGuide: ex.tempoGuide === true, tempoPrep: tempoPrepOf(ex), muscles: draftMuscles(ex), musclesSecondary: draftSecondary(ex), musclesReset: false, ssLeave: false, grip: cleanGrip(ex.grip), equip: customEquipOf(ex.name), role: blockRole(ex) }
-    : { route, name: '', sets: 3, rest: null, target: null, repMax: 12, repMin: null, repFixed: false, ...intensDraftOf(null), measure: null, tempo: null, tempoGuide: false, tempoPrep: TEMPO_PREP_DEFAULT, muscles: null, musclesSecondary: null, musclesReset: false, grip: null, equip: null, role: null };
+    ? { route, name: ex.name, nameBase: ex.name, sets: ex.sets, rest: ex.rest ?? null, target: ex.target ?? null, repMax: ex.repMax ?? 12, repMin: ex.repMin ?? null, repFixed: fixedReps(ex) !== null, ...intensDraftOf(ex), measure: ex.measure ?? null, tempo: ex.tempo ?? null, tempoGuide: ex.tempoGuide === true, tempoPrep: tempoPrepOf(ex), muscles: draftMuscles(ex), musclesSecondary: draftSecondary(ex), musclesReset: false, ssLeave: false, grip: cleanGrip(ex.grip), equip: customEquipOf(ex.name), role: blockRole(ex) }
+    : { route, name: '', nameBase: '', sets: 3, rest: null, target: null, repMax: 12, repMin: null, repFixed: false, ...intensDraftOf(null), measure: null, tempo: null, tempoGuide: false, tempoPrep: TEMPO_PREP_DEFAULT, muscles: null, musclesSecondary: null, musclesReset: false, grip: null, equip: null, role: null };
   exDraft._init = exDraftSnapshot(exDraft);
   return exDraft;
 }
+// Nom d'exercice tapé dans Programme › Exercice → nom enregistré. En anglais, le champ montre le nom anglais d'une fiche
+// (exName) : laissé tel quel, c'est le nom français de la fiche qui est gardé (base : le nom d'origine du brouillon),
+// jamais le nom anglais (historique, records et clés en dépendent, docs/ANGLAIS.md). En français : le texte tapé.
+function exNameStored(typed, base) {
+  if (!isEn()) return typed;
+  const v = String(typed ?? '').trim();
+  if (base && v === exName(base)) return base;
+  const e = v ? catalogueEntry(v) : null;
+  return e && v !== e.name && exName(e.name) === v ? e.name : typed;
+}
+
 // Réglages du brouillon comparables (sans la route ni l'état initial) : sert à savoir s'il a changé
 function exDraftSnapshot(d) { const { route, _init, ...rest } = d; return JSON.stringify(rest); }
 
@@ -66,6 +77,7 @@ function openExEditNew(cat, name = '') {
   const d = exDraftFor(route);
   name = String(name || '').trim();
   d.name = name.charAt(0).toUpperCase() + name.slice(1);   // tapé en minuscules : « Hip thrust »
+  d.nameBase = d.name;
   d.muscles = null;
   d._init = exDraftSnapshot(d);   // rien de changé : « Annuler » ferme sans demander
   navigate(route, { replace: true });
@@ -93,11 +105,11 @@ function exEquipHtml(d) {
   const name = String(d.name || '').trim();
   if (!name || catalogueEntry(name)) return '';
   return `
-        <div class="group-title">Matériel</div>
+        <div class="group-title">${t('program.equipment')}</div>
         <div class="group">
           <div class="cell cell--ctl cell--wrap">
-            <div class="ax__equip ex-equip" role="group" aria-label="Matériel">
-              ${[{ id: '', label: 'Non précisé' }, ...EQUIPMENT].map(({ id, label }) => `<button class="ax__chip" aria-pressed="${(d.equip || '') === id}" data-action="ex-equip" data-equip="${id}">${esc(label)}</button>`).join('')}
+            <div class="ax__equip ex-equip" role="group" aria-label="${t('program.equipment')}">
+              ${[{ id: '', label: t('program.equipUnset') }, ...EQUIPMENT].map(({ id, label }) => `<button class="ax__chip" aria-pressed="${(d.equip || '') === id}" data-action="ex-equip" data-equip="${id}">${esc(label)}</button>`).join('')}
             </div>
           </div>
         </div>`;
@@ -112,8 +124,8 @@ function renderEditor() {
   if (!cat || !sessionKeys().includes(cat)) {
     return `
       <div class="view editor view--grouped">
-        ${navBar({ title: 'Séance' })}
-        <div class="scr"><div class="empty-note">Programme vide. Crée des séances dans Programme.</div></div>
+        ${navBar({ title: t('program.session') })}
+        <div class="scr"><div class="empty-note">${t('program.editorEmpty')}</div></div>
       </div>`;
   }
   const rows = list.map((ex, i) => {
@@ -125,11 +137,11 @@ function renderEditor() {
     const parts = [blockRole(ex) ? blockRoleLabel(ex) : '', setsRangeHtml(ex), plan, best ? `<span class="ed-last">dernier ${setTxt(best, ex)}</span>` : ''].filter(Boolean);
     // Le « · » est un séparateur visuel : caché à VoiceOver, qui lit « 4 séries de 8 à 12 reps, dernier … »
     const sub  = parts.map((x, k) => k < parts.length - 1 ? `<span class="ed-seg">${x}<span aria-hidden="true">\u00a0·</span></span>` : x).join(' ');
-    const tag  = ssTagHtml(list, i), name = blockName(ex, list);   // « Extension quadriceps (2e) » (js/data/blocks.js)
+    const tag  = ssTagHtml(list, i), name = blockNameShown(ex, list);   // « Extension quadriceps (2e) » (js/data/blocks.js), nom affiché (js/data/active-session.js)
     if (editorEditing) {
       return `
         <div class="cell ed-row ed-row--edit" data-i="${i}">
-          <button class="ed-minus" data-action="ed-reveal" data-i="${i}" aria-label="Supprimer ${esc(name)}">${icon('minus', 14)}</button>
+          <button class="ed-minus" data-action="ed-reveal" data-i="${i}" aria-label="${t('program.deleteName', { name: esc(name) })}">${icon('minus', 14)}</button>
           <span class="cell__body">
             <span class="cell__title ed-name">${tag}${esc(name)}</span>
             ${exMusclesSubHtml(ex)}
@@ -137,8 +149,8 @@ function renderEditor() {
             <span class="cell__sub">${sub}</span>
             ${coachExConsigneSub(progFocusId(), ex)}
           </span>
-          <button class="ed-del" data-action="del-ex" data-i="${i}">Supprimer</button>
-          <button class="ed-handle" data-action="reorder-menu" aria-label="Déplacer ${esc(name)}">${icon('line.3.horizontal', 22)}</button>
+          <button class="ed-del" data-action="del-ex" data-i="${i}">${t('common.delete')}</button>
+          <button class="ed-handle" data-action="reorder-menu" aria-label="${t('program.moveName', { name: esc(name) })}">${icon('line.3.horizontal', 22)}</button>
         </div>`;
     }
     // Vignette du muscle principal, comme la liste de Progrès ; pas en mode Modifier, où ⊖ et ≡ prennent sa place
@@ -159,39 +171,39 @@ function renderEditor() {
   const cd = getCooldown(cat);
   return `
     <div class="view editor view--grouped">
-      ${navBar({ title: esc(sessionTitle(cat)), right: list.length ? `<button class="navbar__text ${editorEditing ? 'navbar__text--bold' : ''}" data-action="toggle-edit-mode">${editorEditing ? 'OK' : 'Modifier'}</button>` : '' })}
+      ${navBar({ title: esc(sessionTitle(cat)), right: list.length ? `<button class="navbar__text ${editorEditing ? 'navbar__text--bold' : ''}" data-action="toggle-edit-mode">${editorEditing ? 'OK' : t('common.edit')}</button>` : '' })}
       <div class="scr">
         ${coachEditorConsigneHtml(progFocusId())}
-        <div class="group-title">Exercices</div>
+        <div class="group-title">${t('program.exercisesTitle')}</div>
         <div class="group ed-list">
-          ${rows || '<div class="cell"><span class="cell__sub">Aucun exercice pour l\'instant</span></div>'}
-          <button class="cell cell--action" data-action="add-ex">${icon('plus', 20)}<span>Ajouter un exercice</span></button>
-          ${list.length >= 2 ? `<button class="cell cell--action" data-action="ed-superset">${icon('link', 20)}<span>Créer un superset</span></button>` : ''}
+          ${rows || `<div class="cell"><span class="cell__sub">${t('program.noExerciseYet')}</span></div>`}
+          <button class="cell cell--action" data-action="add-ex">${icon('plus', 20)}<span>${t('program.addExercise')}</span></button>
+          ${list.length >= 2 ? `<button class="cell cell--action" data-action="ed-superset">${icon('link', 20)}<span>${t('program.createSuperset')}</span></button>` : ''}
         </div>
-        ${list.length >= 2 ? `<div class="group-foot">Superset : de 2 à ${SS_MAX} exercices enchaînés sans repos.</div>` : ''}
-        <div class="group-title">Réglages de la séance</div>
+        ${list.length >= 2 ? `<div class="group-foot">${t('program.supersetFoot', { max: SS_MAX })}</div>` : ''}
+        <div class="group-title">${t('program.sessionSettings')}</div>
         <div class="group">
           <div class="cell cell--ctl cell--flow">
-            <span class="cell__body"><span class="cell__title">Récupération</span></span>
-            <div class="segmented seg-sm" role="group" aria-label="Récupération">
+            <span class="cell__body"><span class="cell__title">${t('program.recovery')}</span></span>
+            <div class="segmented seg-sm" role="group" aria-label="${t('program.recovery')}">
               ${[24, 48, 72, 96].map(h => `<button class="segmented__btn ${cd === h ? 'segmented__btn--active' : ''}" aria-pressed="${cd === h}" data-action="set-cooldown" data-h="${h}">${h} h</button>`).join('')}
             </div>
           </div>
           <button class="cell cell--nav" data-action="setting-rest">
-            <span class="cell__body"><span class="cell__title">Repos par défaut</span></span>
+            <span class="cell__body"><span class="cell__title">${t('program.defaultRest')}</span></span>
             <span class="cell__value num">${fmtRest(data.defaultRest)}</span>
             ${icon('chevron.right', 16)}
           </button>
           ${isUserProg(progFocusId()) ? `
           <button class="cell cell--nav" data-action="edit-custom-session" data-id="${esc(cat)}">
-            <span class="cell__body"><span class="cell__title">Nom et description</span></span>
+            <span class="cell__body"><span class="cell__title">${t('program.nameAndDesc')}</span></span>
             ${icon('chevron.right', 16)}
           </button>` : ''}
         </div>
-        <div class="group-foot">Récupération : délai avant que la séance soit de nouveau prête.</div>
+        <div class="group-foot">${t('program.recoveryFoot')}</div>
         ${isUserProg(progFocusId()) ? `
         <div class="group group--gap">
-          <button class="cell cell--destructive" data-action="delete-custom-session" data-id="${esc(cat)}">Supprimer la séance</button>
+          <button class="cell cell--destructive" data-action="delete-custom-session" data-id="${esc(cat)}">${t('program.deleteSession')}</button>
         </div>` : ''}
       </div>
     </div>`;
@@ -207,33 +219,33 @@ function exMeasureBtns(d) {
 // Tempo (js/data/tempo.js) : préréglages, saisie libre et phrase en clair ; répétitions seulement
 function exTempoHtml(d) {
   if (measureOf({ name: d.name, measure: d.measure }) !== 'reps') return '';
-  const t = parseTempo(d.tempo), cur = formatTempo(t);
+  const tp = parseTempo(d.tempo), cur = formatTempo(tp);
   return `
         <div class="group-title">Tempo</div>
         <div class="group">
           <div class="cell cell--ctl cell--wrap">
             <div class="ax__equip tempo__presets" role="group" aria-label="Tempo">
-              ${[{ tempo: '', label: 'Aucun' }, ...TEMPO_PRESETS].map(p => `<button class="ax__chip" aria-pressed="${cur === p.tempo}" data-action="ex-tempo" data-tempo="${p.tempo}">${p.label}${p.tempo ? ` <span class="num">${shortTempo(p.tempo)}</span>` : ''}</button>`).join('')}
+              ${[{ tempo: '', label: t('program.tempoNone') }, ...TEMPO_PRESETS].map(p => `<button class="ax__chip" aria-pressed="${cur === p.tempo}" data-action="ex-tempo" data-tempo="${p.tempo}">${p.label}${p.tempo ? ` <span class="num">${shortTempo(p.tempo)}</span>` : ''}</button>`).join('')}
             </div>
           </div>
           <label class="cell cell--ctl">
-            <span class="cell__body"><span class="cell__title">Personnalisé</span></span>
+            <span class="cell__body"><span class="cell__title">${t('program.tempoCustom')}</span></span>
             <input type="text" id="exTempoIn" class="field field--num" autocomplete="off" inputmode="text" enterkeyhint="done" maxlength="${TEMPO_INPUT_MAX}"
-                   value="${esc(shortTempo(cur))}" placeholder="Ex. 3-1-1" aria-label="Tempo personnalisé, par exemple 3-1-1">
+                   value="${esc(shortTempo(cur))}" placeholder="${t('program.tempoPlaceholder')}" aria-label="${t('program.tempoCustomLabel')}">
           </label>
-          ${t ? `<div class="cell cell--ctl cell--wrap">
-            <div class="segmented seg-full" role="group" aria-label="Pendant la série">
-              ${[[false, 'Rappel seulement'], [true, 'Guidé au son']].map(([g, label]) => `<button class="segmented__btn ${d.tempoGuide === g ? 'segmented__btn--active' : ''}" aria-pressed="${d.tempoGuide === g}" data-action="ex-tempo-guide" data-guide="${g}">${label}</button>`).join('')}
+          ${tp ? `<div class="cell cell--ctl cell--wrap">
+            <div class="segmented seg-full" role="group" aria-label="${t('program.tempoDuringSet')}">
+              ${[[false, t('program.tempoReminder')], [true, t('program.tempoGuided')]].map(([g, label]) => `<button class="segmented__btn ${d.tempoGuide === g ? 'segmented__btn--active' : ''}" aria-pressed="${d.tempoGuide === g}" data-action="ex-tempo-guide" data-guide="${g}">${label}</button>`).join('')}
             </div>
           </div>` : ''}
-          ${t && d.tempoGuide ? `<div class="cell cell--ctl cell--wrap">
-            <span class="cell__body"><span class="cell__title">Préparation</span></span>
-            <div class="segmented seg-full" role="group" aria-label="Temps de préparation avant la première rep">
+          ${tp && d.tempoGuide ? `<div class="cell cell--ctl cell--wrap">
+            <span class="cell__body"><span class="cell__title">${t('program.tempoPrep')}</span></span>
+            <div class="segmented seg-full" role="group" aria-label="${t('program.tempoPrepLabel')}">
               ${TEMPO_PREP_CHOICES.map(s => `<button class="segmented__btn ${d.tempoPrep === s ? 'segmented__btn--active' : ''}" aria-pressed="${d.tempoPrep === s}" data-action="ex-tempo-prep" data-prep="${s}">${s} s</button>`).join('')}
             </div>
           </div>` : ''}
         </div>
-        <div class="group-foot">${t ? `${esc(tempoSentence(t, d.name))}. Plus lent, c'est plus dur : baisse la charge.` : 'En secondes : descente, arrêt en bas, montée. X = explosif.'}</div>`;
+        <div class="group-foot">${tp ? `${esc(tempoSentence(tp, d.name))}${t('program.tempoSlower')}` : t('program.tempoHelp')}</div>`;
 }
 function refreshExTempo() { const box = $('#exTempo'); if (box && exDraft) box.innerHTML = exTempoHtml(exDraft); }
 
@@ -257,75 +269,75 @@ function applyDraftMeasure(ex, draft) {
 function exProgressionHtml(d) {
   const m = measureOf({ name: d.name, measure: d.measure });
   if (m === 'time') return `
-        <div class="group-title">Progression</div>
+        <div class="group-title">${t('program.progression')}</div>
         <div class="group">
           <div class="cell">
             <span class="cell__body">
-              <span class="cell__title">Objectif</span>
-              <span class="cell__sub">Durée de la dernière fois, série par série</span>
+              <span class="cell__title">${t('program.goal')}</span>
+              <span class="cell__sub">${t('program.timeGoalSub')}</span>
             </span>
           </div>
         </div>
-        <div class="group-foot">En séance, ▶ décompte jusqu'à cette durée. Ajoute quelques secondes pour progresser.</div>`;
+        <div class="group-foot">${t('program.timeGoalFoot')}</div>`;
   if (m !== 'reps') return '';
   const target = d.targetText ?? (d.target ? fmtW(d.target) : '');
   const repMax = d.repMaxText ?? String(d.repMax ?? 12);
   const repMin = d.repMinText ?? (d.repMin ? String(d.repMin) : '');
   const fixed = d.repFixed === true;
   const minHint = Math.max(1, (num(repMax, 1, 100, true) ?? 12) - 4);   // bas laissé vide : 4 sous le haut
-  const modes = [[false, 'Fourchette'], [true, 'Fixe']].map(([f, label]) =>
+  const modes = [[false, t('program.repRange')], [true, t('program.repFixed')]].map(([f, label]) =>
     `<button class="segmented__btn ${fixed === f ? 'segmented__btn--active' : ''}" aria-pressed="${fixed === f}" data-action="ex-rep-mode" data-fixed="${f}">${label}</button>`).join('');
   const fields = fixed ? `
           <label class="cell cell--ctl">
-            <span class="cell__body"><span class="cell__title">Reps par série</span></span>
+            <span class="cell__body"><span class="cell__title">${t('program.repsPerSet')}</span></span>
             <span class="field-suffix">
               <input type="text" inputmode="numeric" id="exRepMax" class="field field--num" autocomplete="off"
-                     value="${esc(repMax)}" aria-label="Reps par série, toujours le même nombre">
+                     value="${esc(repMax)}" aria-label="${t('program.repsPerSetLabel')}">
               <span>reps</span>
             </span>
           </label>` : `
           <label class="cell cell--ctl">
-            <span class="cell__body"><span class="cell__title">Bas de fourchette</span></span>
+            <span class="cell__body"><span class="cell__title">${t('program.rangeLow')}</span></span>
             <span class="field-suffix">
               <input type="text" inputmode="numeric" id="exRepMin" class="field field--num" autocomplete="off"
-                     value="${esc(repMin)}" placeholder="${minHint}" aria-label="Bas de fourchette de reps">
+                     value="${esc(repMin)}" placeholder="${minHint}" aria-label="${t('program.rangeLowLabel')}">
               <span>reps</span>
             </span>
           </label>
           <label class="cell cell--ctl">
-            <span class="cell__body"><span class="cell__title">Haut de fourchette</span></span>
+            <span class="cell__body"><span class="cell__title">${t('program.rangeHigh')}</span></span>
             <span class="field-suffix">
               <input type="text" inputmode="numeric" id="exRepMax" class="field field--num" autocomplete="off"
-                     value="${esc(repMax)}" aria-label="Haut de fourchette de reps">
+                     value="${esc(repMax)}" aria-label="${t('program.rangeHighLabel')}">
               <span>reps</span>
             </span>
           </label>`;
   const sets = d.sets ?? 3, n = num(repMax, 1, 100, true) ?? 12;
   return `
-        <div class="group-title">Progression</div>
+        <div class="group-title">${t('program.progression')}</div>
         <div class="group">
           <label class="cell cell--ctl">
-            <span class="cell__body"><span class="cell__title">Objectif</span></span>
+            <span class="cell__body"><span class="cell__title">${t('program.goal')}</span></span>
             <span class="field-suffix">
               <input type="text" inputmode="decimal" id="exTarget" class="field field--num" autocomplete="off"
-                     value="${esc(target)}" placeholder="—" aria-label="Objectif en ${unitLbl()}">
+                     value="${esc(target)}" placeholder="—" aria-label="${t('program.goalIn', { unit: unitLbl() })}">
               <span>${unitLbl()}</span>
             </span>
           </label>
           <div class="cell cell--ctl cell--wrap">
-            <div class="segmented seg-full" role="group" aria-label="Répétitions">${modes}</div>
+            <div class="segmented seg-full" role="group" aria-label="${t('program.repetitions')}">${modes}</div>
           </div>${fields}
         </div>
         <div class="group-foot">${fixed
-    ? `Le même nombre à chaque série : <span class="num">${setsRepsHtml({ sets, repMax: n, repFixed: true, measure: 'reps' })}</span>. Quand toutes les séries l'atteignent, l'app propose plus de charge.`
-    : 'Quand toutes les séries atteignent le haut, l\'app propose plus de charge. Tu repars alors du bas. Laisse le bas vide pour 4 reps sous le haut.'}</div>`;
+    ? t('program.fixedFoot2', { sets: `<span class="num">${setsRepsHtml({ sets, repMax: n, repFixed: true, measure: 'reps' })}</span>` })
+    : t('program.rangeFoot')}</div>`;
 }
 function refreshExProgression() {
   const box = $('#exProg');
   if (!box || !exDraft) return;
   // Saisie en cours gardée si la rubrique disparaît puis revient (Répétitions → Durée → Répétitions)
-  const t = $('#exTarget'), r = $('#exRepMax'), rn = $('#exRepMin');
-  if (t) exDraft.targetText = t.value;
+  const tg = $('#exTarget'), r = $('#exRepMax'), rn = $('#exRepMin');
+  if (tg) exDraft.targetText = tg.value;
   if (r) exDraft.repMaxText = r.value;
   if (rn) exDraft.repMinText = rn.value;
   box.innerHTML = exProgressionHtml(exDraft);
@@ -336,18 +348,18 @@ function exSupersetHtml(i, d) {
   const list = prog().exercises[editorCatOf()] || [];
   const g = ssGroupOf(list, i);
   if (!g) return '';
-  const others = g.filter(k => k !== i).map(k => list[k].name).join(', ');
+  const others = g.filter(k => k !== i).map(k => exName(list[k].name)).join(', ');
   return `
         <div class="group-title">${ssKind(g.length)} ${ssTags(list)[i][0]}</div>
         <div class="group">
           <div class="cell cell--ctl">
             <span class="cell__body">
-              <span class="cell__title">${d.ssLeave ? 'Retiré à l\'enregistrement' : `Avec ${esc(others)}`}</span>
+              <span class="cell__title">${d.ssLeave ? t('program.ssLeftOnSave') : t('program.ssWith', { names: esc(others) })}</span>
             </span>
-            <button class="ed-ss-btn" data-action="ex-ss-leave" aria-pressed="${d.ssLeave}">${d.ssLeave ? 'Garder' : 'Retirer'}</button>
+            <button class="ed-ss-btn" data-action="ex-ss-leave" aria-pressed="${d.ssLeave}">${d.ssLeave ? t('program.keep') : t('program.remove')}</button>
           </div>
         </div>
-        <div class="group-foot">Enchaînés sans repos. Le repos vient après le dernier exercice du tour.</div>`;
+        <div class="group-foot">${t('program.ssFoot')}</div>`;
 }
 
 function renderExEdit() {
@@ -359,55 +371,55 @@ function renderExEdit() {
   const more = q && q.pos < q.n - 1;
   return `
     <div class="view ex-edit view--grouped">
-      ${navBar({ title: q ? `${q.pos + 1} sur ${q.n}` : isEdit ? 'Exercice' : 'Nouvel exercice',
-          left: `<button class="navbar__text" data-action="cancel-ex">Annuler</button>`,
-          right: `<button class="navbar__text navbar__text--bold" data-action="save-ex"${more ? ' aria-label="Suivant : enregistrer et régler l\'exercice suivant"' : ''}>${more ? 'Suivant' : 'OK'}</button>` })}
+      ${navBar({ title: q ? t('program.queuePos', { pos: q.pos + 1, n: q.n }) : isEdit ? t('program.exercise') : t('program.newExercise'),
+          left: `<button class="navbar__text" data-action="cancel-ex">${t('common.cancel')}</button>`,
+          right: `<button class="navbar__text navbar__text--bold" data-action="save-ex"${more ? ` aria-label="${t('program.nextLabel')}"` : ''}>${more ? t('common.next') : 'OK'}</button>` })}
       <div class="scr">
-        <div class="group-title">Nom</div>
+        <div class="group-title">${t('program.name')}</div>
         <div class="group">
           <div class="cell cell--field">
-            <input type="text" id="exName" class="field" value="${esc(d.name)}" maxlength="${EX_NAME_MAX}" placeholder="Ex : Curl biceps haltères"
-                   autocomplete="off" enterkeyhint="done" aria-label="Nom de l'exercice">
+            <input type="text" id="exName" class="field" value="${esc(exName(d.name))}" maxlength="${EX_NAME_MAX}" placeholder="${t('program.exNamePlaceholder')}"
+                   autocomplete="off" enterkeyhint="done" aria-label="${t('program.exNameLabel')}">
           </div>
         </div>
         <div id="exAlias">${aliasNoteHtml(d.name, 'group-foot ex-alias')}</div>
         ${renderExEditMuscles(d)}
         <div id="exEquip">${exEquipHtml(d)}</div>
-        <div class="group-title">Séance</div>
+        <div class="group-title">${t('program.session')}</div>
         <div class="group">
           <div class="cell cell--ctl">
-            <span class="cell__body"><span class="cell__title">Séries</span></span>
+            <span class="cell__body"><span class="cell__title">${t('program.setsTitle')}</span></span>
             <span class="cell__value num" id="exSetsVal">${d.sets}</span>
-            <div class="stepper" role="group" aria-label="Séries">
-              <button data-action="ex-sets" data-d="-1" aria-label="Une série de moins">${icon('minus', 18)}</button>
-              <button data-action="ex-sets" data-d="1" aria-label="Une série de plus">${icon('plus', 18)}</button>
+            <div class="stepper" role="group" aria-label="${t('program.setsTitle')}">
+              <button data-action="ex-sets" data-d="-1" aria-label="${t('program.oneSetLess')}">${icon('minus', 18)}</button>
+              <button data-action="ex-sets" data-d="1" aria-label="${t('program.oneSetMore')}">${icon('plus', 18)}</button>
             </div>
           </div>
           <div class="cell cell--ctl cell--wrap">
             <span class="cell__body">
-              <span class="cell__title">Repos</span>
-              <span class="cell__sub" id="exRestSub">${d.rest == null ? `Par défaut (${fmtRest(data.defaultRest)})` : 'Propre à cet exercice'}</span>
+              <span class="cell__title">${t('program.rest')}</span>
+              <span class="cell__sub" id="exRestSub">${d.rest == null ? t('program.restDefault', { time: fmtRest(data.defaultRest) }) : t('program.restOwn')}</span>
             </span>
             <span class="cell__value num" id="exRestVal">${fmtRest(restVal)}</span>
-            <div class="stepper" role="group" aria-label="Ajuster le repos">
-              <button data-action="ex-rest-step" data-d="-15" aria-label="Moins 15 secondes">${icon('minus', 18)}</button>
-              <button data-action="ex-rest-step" data-d="15" aria-label="Plus 15 secondes">${icon('plus', 18)}</button>
+            <div class="stepper" role="group" aria-label="${t('program.restAdjust')}">
+              <button data-action="ex-rest-step" data-d="-15" aria-label="${t('program.restMinus15')}">${icon('minus', 18)}</button>
+              <button data-action="ex-rest-step" data-d="15" aria-label="${t('program.restPlus15')}">${icon('plus', 18)}</button>
             </div>
-            <div class="segmented seg-full" role="group" aria-label="Préréglages de repos">
+            <div class="segmented seg-full" role="group" aria-label="${t('program.restPresets')}">
               ${[60, 90, 120, 180].map(s => `<button class="segmented__btn ${restVal === s ? 'segmented__btn--active' : ''}" aria-pressed="${restVal === s}" data-action="ex-rest" data-s="${s}">${fmtRest(s)}</button>`).join('')}
             </div>
           </div>
         </div>
         ${exRoleHtml(d)}
-        <div class="group-title">Mesure</div>
+        <div class="group-title">${t('program.measure')}</div>
         <div class="group">
           <div class="cell cell--ctl cell--wrap">
-            <div class="segmented seg-full seg-fit" role="group" aria-label="Mesure des séries" id="exMeasure">
+            <div class="segmented seg-full seg-fit" role="group" aria-label="${t('program.measureLabel')}" id="exMeasure">
               ${exMeasureBtns(d)}
             </div>
           </div>
         </div>
-        <div class="group-foot">Durée pour le gainage ou la chaise, cardio pour la distance. Par défaut, choisie d'après le nom.</div>
+        <div class="group-foot">${t('program.measureFoot')}</div>
         <div id="exGrip">${exGripHtml(d)}</div>
         <div id="exTempo">${exTempoHtml(d)}</div>
         <div id="exProg">${exProgressionHtml(d)}</div>
@@ -415,9 +427,9 @@ function renderExEdit() {
         ${isEdit ? exSupersetHtml(editExIdx, d) : ''}
         ${isEdit ? `
         <div class="group group--gap">
-          <button class="cell cell--destructive" data-action="del-ex" data-i="${editExIdx}">Supprimer l'exercice</button>
+          <button class="cell cell--destructive" data-action="del-ex" data-i="${editExIdx}">${t('program.deleteExercise')}</button>
         </div>
-        <div class="group-foot">L'historique de cet exercice est conservé.</div>` : ''}
+        <div class="group-foot">${t('program.historyKept')}</div>` : ''}
       </div>
     </div>`;
 }
@@ -437,10 +449,10 @@ makeReorderable({
     if (left) delete moved.ss;
     ssNormalize(ssGather(arr));
     save();
-    if (left) { render(); showToast('Retiré du superset'); }
+    if (left) { render(); showToast(t('program.ssRemovedToast')); }
     else if (arr.indexOf(moved) !== to) render();
   },
-  nameOf: i => prog().exercises[editorCatOf()]?.[i]?.name || '',
+  nameOf: i => exName(prog().exercises[editorCatOf()]?.[i]?.name || ''),
   // Monter / Descendre (VoiceOver) : comme le menu de la séance, un superset n'est jamais coupé (js/data/supersets.js)
   step: (i, dir, dry) => {
     const cat = editorCatOf(), arr = prog().exercises[cat];
@@ -455,7 +467,7 @@ makeReorderable({
 // suivent la frappe (muscles.js), dans cet ordre explicite
 document.addEventListener('input', e => {
   if (e.target.id !== 'exName' || !exDraft) return;
-  exDraft.name = e.target.value;
+  exDraft.name = exNameStored(e.target.value, exDraft.nameBase);
   const alias = $('#exAlias');
   if (alias) alias.innerHTML = aliasNoteHtml(exDraft.name, 'group-foot ex-alias');
   refreshExEditMuscles();
@@ -471,7 +483,7 @@ function setDraftRest(e, el, action) {
     : Math.max(10, Math.min(600, (exDraft.rest ?? data.defaultRest) + parseInt(el.dataset.d)));
   exDraft.rest = v;
   $('#exRestVal').textContent = fmtRest(v);
-  $('#exRestSub').textContent = 'Propre à cet exercice';
+  $('#exRestSub').textContent = t('program.restOwn');
   document.querySelectorAll('[data-action="ex-rest"]').forEach(b => {
     const on = parseInt(b.dataset.s) === v;
     b.classList.toggle('segmented__btn--active', on); b.setAttribute('aria-pressed', on);
@@ -481,7 +493,7 @@ function setDraftRest(e, el, action) {
 // Objectif de charge refusé : 0 n'est pas un objectif (le champ vide l'est : « aucun objectif »), d'où un message
 // différent de weightMsg (« entre 0 et 1000 kg » laissait croire que 0 passait)
 function targetMsg() {
-  return `Au-dessus de 0 ${unitLbl()} (${data.unit === 'lbs' ? '2205' : '1000'} ${unitLbl()} au plus), ou laisse vide`;
+  return t('program.targetMsg', { unit: unitLbl(), max: data.unit === 'lbs' ? '2205' : '1000' });
 }
 
 registerActions({
@@ -523,9 +535,9 @@ registerActions({
 // Saisie libre du tempo : lue à la sortie du champ (la phrase et les préréglages suivent)
 document.addEventListener('change', e => {
   if (e.target.id !== 'exTempoIn' || !exDraft) return;
-  const t = parseTempo(e.target.value);
-  if (e.target.value.trim() && !t) { flagInvalid(e.target, 'Tempo : 3 ou 4 chiffres, ex. 3-1-1'); return; }
-  exDraft.tempo = t ? formatTempo(t) : null;
+  const tp = parseTempo(e.target.value);
+  if (e.target.value.trim() && !tp) { flagInvalid(e.target, t('program.tempoInvalid')); return; }
+  exDraft.tempo = tp ? formatTempo(tp) : null;
   refreshExTempo();
 });
 
@@ -595,14 +607,14 @@ registerActions({
   'del-ex': async (e, el) => {
     const i    = parseInt(el.dataset.i);
     const list = prog().exercises[editorCatOf()];
-    const name = list[i].name;
-    if (!(await confirmSheet(`Supprimer « ${name} » ?`, 'L\'historique de cet exercice est conservé.', 'Supprimer l\'exercice'))) return;
+    const name = exName(list[i].name);
+    if (!(await confirmSheet(t('program.deleteExConfirm', { name }), t('program.historyKept'), t('program.deleteExercise')))) return;
     const ssBefore = new Map(list.map(x => [x, x.ss]));   // « Annuler » rend aussi le superset dont il faisait partie
     const [removed] = list.splice(i, 1);
     ssNormalize(list);
     save();
     if (currentView() === 'ex-edit') { exDraft = null; exQueue = null; goBack(); } else render();
-    showToast(`« ${name} » supprimé`, { action: 'Annuler', duration: 5000, onAction: () => {
+    showToast(t('program.exDeletedToast', { name }), { action: t('common.cancel'), duration: 5000, onAction: () => {
       if (list.includes(removed)) return;
       list.splice(Math.min(i, list.length), 0, removed);
       list.forEach(x => { if (ssBefore.get(x) !== undefined) x.ss = ssBefore.get(x); });
@@ -614,7 +626,7 @@ registerActions({
   'cancel-ex': async () => {
     const fieldsChanged = ['#exName', '#exTarget', '#exRepMax', '#exTempoIn'].some(sel => { const f = $(sel); return f && f.value !== f.defaultValue; });
     const draftChanged = exDraft && exDraft._init !== exDraftSnapshot(exDraft);
-    if ((fieldsChanged || draftChanged) && !(await confirmSheet('Abandonner les modifications ?', 'Les réglages de cet exercice ne seront pas enregistrés.', 'Abandonner'))) return;
+    if ((fieldsChanged || draftChanged) && !(await confirmSheet(t('program.discardTitle'), t('program.discardMsg'), t('program.discard')))) return;
     // Ajout multiple : les exercices restants gardent leurs valeurs par défaut
     exDraft = null; exQueue = null;
     goBack();
@@ -624,8 +636,8 @@ registerActions({
     exDraftFor(route);
     const nameIn = $('#exName'), targetIn = $('#exTarget'), repIn = $('#exRepMax'), repMinIn = $('#exRepMin');
     // Nom déjà plus long que le champ (fiche d'avant le maxlength) : gardé tel quel, sa clé de records en dépend
-    const name = nameIn?.value.trim();
-    if (!name || !hasVisible(name)) { flagInvalid(nameIn, 'Entre un nom'); return; }
+    const name = nameIn ? String(exNameStored(nameIn.value.trim(), exDraft?.nameBase)).trim() : undefined;
+    if (!name || !hasVisible(name)) { flagInvalid(nameIn, t('program.enterName')); return; }
     const sets = exDraft?.sets ?? 3;
     const rest = exDraft?.rest ?? null;
     // Hors répétitions, la rubrique n'est pas affichée : objectif et fourchette gardent leur valeur
@@ -639,25 +651,25 @@ registerActions({
     if (repIn) {
       const repRaw = repIn.value.trim();
       repMax = repRaw ? num(repRaw, 1, 100, true) : 12;
-      if (repMax === null) { flagInvalid(repIn, 'Reps entre 1 et 100'); return; }
+      if (repMax === null) { flagInvalid(repIn, t('program.repsBetween')); return; }
     }
     if (repFixed) repMin = null;
     else if (repMinIn) {
       const raw = repMinIn.value.trim();
       repMin = raw ? num(raw, 1, 99, true) : null;
-      if (raw && (repMin === null || repMin >= repMax)) { flagInvalid(repMinIn, `Bas de fourchette sous ${repMax}`); return; }
+      if (raw && (repMin === null || repMin >= repMax)) { flagInvalid(repMinIn, t('program.rangeLowBelow', { max: repMax })); return; }
       // Bas vide : 4 sous le haut (le 12 par défaut garde son sens d'avant, de 8 à 12 sans rien écrire).
       // Sans quoi un haut seul hors 12 se relirait en reps fixes (fixedReps, ancien format)
       if (!raw && repMax !== 12) {
-        if (repMax < 2) { flagInvalid(repIn, 'Fourchette : 2 reps au moins'); return; }
+        if (repMax < 2) { flagInvalid(repIn, t('program.rangeMin2')); return; }
         repMin = Math.max(1, repMax - 4);
       }
     }
     const tempoIn = $('#exTempoIn');
     if (tempoIn && exDraft) {
-      const raw = tempoIn.value.trim(), t = parseTempo(raw);
-      if (raw && !t) { flagInvalid(tempoIn, 'Tempo : 3 ou 4 chiffres, ex. 3-1-1'); return; }
-      exDraft.tempo = t ? formatTempo(t) : null;
+      const raw = tempoIn.value.trim(), tp = parseTempo(raw);
+      if (raw && !tp) { flagInvalid(tempoIn, t('program.tempoInvalid')); return; }
+      exDraft.tempo = tp ? formatTempo(tp) : null;
     }
     const list = prog().exercises[editorCat] || (prog().exercises[editorCat] = []);
     if (editExIdx !== null && list[editExIdx]) {
@@ -669,8 +681,8 @@ registerActions({
           && (h.exercises || []).some(e => sameEx(e, ex)));
         if (touched.length) {
           const n = touched.length;
-          const all = await confirmSheet('Renommer aussi dans l\'historique ?',
-            `${n} séance${n > 1 ? 's contiennent' : ' contient'} cet exercice.`, 'Renommer partout', false);
+          const all = await confirmSheet(t('program.renameHistoryTitle'),
+            t('program.renameHistoryMsg', { n: String(n) }), t('program.renameEverywhere'), false);
           if (all) touched.forEach(h => h.exercises.forEach(e => { if (sameEx(e, ex)) e.name = name; }));
         }
         // Tous les blocs de l'exercice (js/data/blocks.js) : un seul nom, au programme comme dans la séance en cours

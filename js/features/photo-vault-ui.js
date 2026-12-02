@@ -30,8 +30,8 @@ let photoAddPose = 'face';     // pose proposée par la case touchée (coffre vi
 const pvIos = () => Native.platform === 'ios';
 // Nom de ce qui ouvre le coffre : « Face ID », « Touch ID », « Optic ID », ou le code de l'iPhone seul
 const bioLabel = () => (pvIos() ? ({ faceID: 'Face ID', touchID: 'Touch ID', opticID: 'Optic ID' })[pv.bioType] || '' : '');
-const pvOpenLabel = () => (bioLabel() ? `Ouvrir avec ${bioLabel()}` : pvIos() ? `Ouvrir avec le code ${ofThePhone()}` : 'Ouvrir le coffre');
-const pvHowText = () => (bioLabel() ? `${bioLabel()} ou le code de ton ${phoneName()}` : pvIos() ? `le code de ton ${phoneName()}` : 'le verrouillage de ton appareil');
+const pvOpenLabel = () => (bioLabel() ? t('vault.openWith', { bio: bioLabel() }) : pvIos() ? t('vault.openWithCode', { ofPhone: ofThePhone() }) : t('vault.openVault'));
+const pvHowText = () => (bioLabel() ? t('vault.howBio', { bio: bioLabel(), phone: phoneName() }) : pvIos() ? t('vault.howCode', { phone: phoneName() }) : t('vault.howDevice'));
 
 function photoUrl(p) {
   if (!photoUrls.has(p.id)) photoUrls.set(p.id, URL.createObjectURL(p.blob));
@@ -42,12 +42,12 @@ function revokePhotoUrls() { photoUrls.forEach(u => URL.revokeObjectURL(u)); pho
 // ── Mesures : ligne d'entrée du coffre (aucune vignette hors du coffre) ──
 function photoVaultCellHtml() {
   return `
-        <div class="group-title">Photos</div>
+        <div class="group-title">${t('vault.photosGroup')}</div>
         <div class="group">
           <button class="cell cell--nav pv-entry" data-action="go-photo-vault">
             <span class="pv-entry__glyph" aria-hidden="true">${icon('lock', 18)}</span>
-            <span class="cell__body"><span class="cell__title">Coffre à photos</span>
-              <span class="cell__sub">${pvIos() ? 'Photos de progression, protégées par Face ID' : PT.vaultCellSub}</span></span>
+            <span class="cell__body"><span class="cell__title">${t('vault.title')}</span>
+              <span class="cell__sub">${pvIos() ? t('vault.cellSub') : PT.vaultCellSub}</span></span>
             ${icon('chevron.right', 16)}
           </button>
         </div>`;
@@ -59,7 +59,7 @@ function photoVaultCellHtml() {
 function renderPhotoVault() {
   const open = pv.phase === 'open';
   // Action en toutes lettres : le cadenas ne dit que l'état « chiffré » (une icône = un sens, docs/ERGONOMIE.md)
-  const right = open ? `<button class="navbar__text" data-action="pv-lock" aria-label="Verrouiller le coffre">Verrouiller</button>` : '';
+  const right = open ? `<button class="navbar__text" data-action="pv-lock" aria-label="${t('vault.lockAria')}">${t('photos.lock')}</button>` : '';
   const body = open ? pvOpenHtml() : pv.phase === 'intro' ? pvIntroHtml() : pv.phase === 'locked' ? pvLockedHtml() : pvCenterHtml();
   return `
     <div class="view photo-vault ${open ? 'view--grouped' : 'pv-locked'}">
@@ -71,57 +71,57 @@ function renderPhotoVault() {
 // Écrans d'un message : chargement, indisponible, erreur, iPhone sans code, coffre illisible
 function pvCenterHtml() {
   const ph = pv.phase;
-  if (ph === 'loading') return `<div class="pv-center"><p class="pv-sub">Ouverture…</p></div>`;
+  if (ph === 'loading') return `<div class="pv-center"><p class="pv-sub">${t('photos.opening')}</p></div>`;
   const view = {
-    unavailable: { title: 'Coffre indisponible', text: pvIos()
-      ? 'Le coffre arrive avec la prochaine version de l\'app. Tes photos déjà prises restent sur ton iPhone et y seront rangées.'
+    unavailable: { title: t('vault.unavailableTitle'), text: pvIos()
+      ? t('vault.unavailableIos')
       : Native.isNative ? PT.vaultUnavailable
-      : 'Le coffre n\'existe que dans l\'app iPhone.' },
-    error: { title: 'Coffre à photos', text: 'Le coffre ne s\'ouvre pas.', retry: 'Réessayer' },
-    nopasscode: { title: `Code ${ofThePhone()} requis`, text: `Le coffre s'ouvre avec Face ID ou le code de ton ${phoneName()}. Active un code dans Réglages › Face ID et code, puis reviens ici.`, retry: 'Réessayer' },
-    missing: { title: 'Coffre illisible pour l\'instant', text: `La clé du coffre n'est pas encore sur ${thisPhone()}${pv.count ? ` (${plural(pv.count, 'photo', 'photos')})` : ''}. Elle arrive par le trousseau iCloud, parfois avec du retard. Si le trousseau était coupé sur l'ancien iPhone, la clé y est restée.`, retry: 'Réessayer', reset: true },
-  }[ph] || { title: 'Coffre à photos', text: '' };
+      : t('vault.unavailableWeb') },
+    error: { title: t('vault.title'), text: t('vault.errorTxt'), retry: t('common.retry') },
+    nopasscode: { title: t('vault.nopasscodeTitle', { ofPhone: ofThePhone() }), text: t('vault.nopasscodeTxt', { phone: phoneName() }), retry: t('common.retry') },
+    missing: { title: t('vault.missingTitle'), text: t('vault.missingTxt', { thisPhone: thisPhone(), count: pv.count ? ` (${t('photos.count', { n: pv.count })})` : '' }), retry: t('common.retry'), reset: true },
+  }[ph] || { title: t('vault.title'), text: '' };
   return `
         <div class="pv-center">
           <div class="pv-glyph pv-glyph--sm" aria-hidden="true">${icon('lock', 26)}</div>
           <h1 class="pv-title" id="pvTitle" tabindex="-1">${view.title}</h1>
           <p class="pv-sub">${esc(view.text)}</p>
           ${view.retry ? `<button class="btn ${view.reset ? 'btn--primary' : 'btn--secondary'} pv-cta" data-action="pv-retry">${view.retry}</button>` : ''}
-          ${view.reset ? `<button class="pv-link pv-link--danger" data-action="pv-reset">Vider le coffre…</button>` : ''}
+          ${view.reset ? `<button class="pv-link pv-link--danger" data-action="pv-reset">${t('vault.resetLink')}</button>` : ''}
         </div>`;
 }
 
 function pvIntroHtml() {
-  const feat = (ic, t, s) => `<li class="pv-feat"><span class="pv-feat__icon" aria-hidden="true">${icon(ic, 22)}</span>
-            <span class="pv-feat__body"><span class="pv-feat__title">${t}</span><span class="pv-feat__sub">${s}</span></span></li>`;
+  const feat = (ic, title, s) => `<li class="pv-feat"><span class="pv-feat__icon" aria-hidden="true">${icon(ic, 22)}</span>
+            <span class="pv-feat__body"><span class="pv-feat__title">${title}</span><span class="pv-feat__sub">${s}</span></span></li>`;
   return `
         <div class="pv-intro">
           <div class="pv-glyph" aria-hidden="true">${icon('lock', 34)}</div>
-          <h1 class="pv-title" id="pvTitle" tabindex="-1">Coffre à photos</h1>
-          <p class="pv-lead">Photos de progression visibles seulement par toi.</p>
+          <h1 class="pv-title" id="pvTitle" tabindex="-1">${t('vault.title')}</h1>
+          <p class="pv-lead">${t('vault.introLead')}</p>
           <ul class="pv-feats">
-            ${feat('lock', `Ouvert avec ${esc(pvHowText())}`, pvIos() ? `Aucun code en plus. Chiffrées sur ton ${phoneName()} et dans ses sauvegardes.`
-              : 'Aucun code en plus. Chiffrées sur cet appareil.')}
-            ${feat('timer', 'Verrouillage automatique', 'Quand tu quittes l\'app, ou après une minute sans toucher l\'écran.')}
-            ${feat('eye.slash', 'Privées', cphStudentShown() && cph.state?.ready
-              ? `Ni dans la ${pvIos() ? 'pellicule' : 'galerie'} ni dans l'export. ${myCoachWord('Ton')} ne reçoit que les photos que tu choisis d'envoyer.`
-              : `Ni dans la ${pvIos() ? 'pellicule' : 'galerie'} ni dans l'export.`)}
-            ${pvIos() ? feat('info.circle', `Sur un ${newPhone()}`, 'La clé du coffre est dans ton trousseau iCloud, chiffré de bout en bout. Active-le pour rouvrir le coffre sur un autre iPhone.') : ''}
+            ${feat('lock', t('vault.featOpenTitle', { how: esc(pvHowText()) }), pvIos() ? t('vault.featOpenIos', { phone: phoneName() })
+              : t('vault.featOpenOther'))}
+            ${feat('timer', t('vault.featLockTitle'), t('vault.featLockSub'))}
+            ${feat('eye.slash', t('vault.featPrivateTitle'), cphStudentShown() && cph.state?.ready
+              ? t(pvIos() ? 'vault.featPrivateCoachIos' : 'vault.featPrivateCoach', { Coach: myCoachWord('Ton') })
+              : t(pvIos() ? 'vault.featPrivateIos' : 'vault.featPrivate'))}
+            ${pvIos() ? feat('info.circle', t('vault.featNewTitle', { newPhone: newPhone() }), t('vault.featNewSub')) : ''}
           </ul>
-          ${pv.legacy ? `<p class="pv-note">${plural(pv.legacy, 'photo déjà prise y sera rangée', 'photos déjà prises y seront rangées')}.</p>` : ''}
+          ${pv.legacy ? `<p class="pv-note">${t('vault.legacy', { n: pv.legacy })}</p>` : ''}
           ${pv.err ? `<p class="pv-sub pv-sub--err" id="pvMsg" role="alert">${esc(pv.msg)}</p>` : ''}
-          <button class="btn btn--primary btn--full pv-cta" data-action="pv-start" ${pvBusy ? 'disabled' : ''}>Créer le coffre</button>
+          <button class="btn btn--primary btn--full pv-cta" data-action="pv-start" ${pvBusy ? 'disabled' : ''}>${t('vault.create')}</button>
         </div>`;
 }
 
 // Fermé : comme l'album « Masqués » de Photos, un bouton qui demande Face ID (ou le code de l'iPhone)
 function pvLockedHtml() {
-  const msg = pv.msg || (pvPendingFile ? 'Ouvre le coffre pour ranger ta photo' : '');
+  const msg = pv.msg || (pvPendingFile ? t('vault.openToStore') : '');
   return `
         <div class="pv-lock">
           <div class="pv-glyph" aria-hidden="true">${icon('lock', 34)}</div>
-          <h1 class="pv-title" id="pvTitle" tabindex="-1">Coffre verrouillé</h1>
-          <p class="pv-sub ${pv.err ? 'pv-sub--err' : ''}" id="pvMsg" role="status" aria-live="polite">${esc(msg || `Ouvre-le avec ${pvHowText()}.`)}</p>
+          <h1 class="pv-title" id="pvTitle" tabindex="-1">${t('vault.lockedTitle')}</h1>
+          <p class="pv-sub ${pv.err ? 'pv-sub--err' : ''}" id="pvMsg" role="status" aria-live="polite">${esc(msg || t('vault.lockedTxt', { how: pvHowText() }))}</p>
           <button class="btn btn--primary pv-cta pv-open" data-action="pv-open" ${pvBusy ? 'disabled aria-busy="true"' : ''}>${pv.bioType === 'faceID' ? icon('faceid', 20) : ''}<span>${esc(pvOpenLabel())}</span></button>
         </div>`;
 }
@@ -129,31 +129,30 @@ function pvLockedHtml() {
 function pvOpenHtml() {
   const list = photoCache || [];
   // Coffre vide : les trois cases Face, Profil, Dos suffisent (la ligne « Ajouter une photo » faisait doublon)
-  const add = `<button class="cell cell--action" data-action="photo-add">${icon('camera', 22)}<span class="cell__title">Ajouter une photo</span></button>`;
+  const add = `<button class="cell cell--action" data-action="photo-add">${icon('camera', 22)}<span class="cell__title">${t('vault.addPhoto')}</span></button>`;
   const oldest = list[list.length - 1];
   const summary = list.length
-    ? `${plural(list.length, 'photo', 'photos')} · depuis ${esc(fmtDate(oldest.date, 'short'))}`
-    : 'Aucune photo pour l\'instant';
+    ? t('vault.summary', { count: t('photos.count', { n: list.length }), date: esc(fmtDate(oldest.date, 'short')) })
+    : t('photos.noneYet');
   const days = photoDayGroups(list).map(g => `
             <div class="pgal__day"><div class="pgal__head"><span class="pgal__date">${esc(fmtDate(g.date))}</span>${cphDaySendHtml(g)}</div>
               <div class="pgal__row">${g.photos.map(p => { const sent = cphStudentListed() && !!cphSentOf(p.id); return `
-                <button class="pgal__item" data-action="photo-open" data-id="${p.id}" aria-label="${photoPoseLabel(p.pose)}, ${esc(fmtDate(p.date))}${sent ? `, envoyée à ${myCoachWord('ton')}` : ''}">
+                <button class="pgal__item" data-action="photo-open" data-id="${p.id}" aria-label="${photoPoseLabel(p.pose)}, ${esc(fmtDate(p.date))}${sent ? t('vault.sentAria', { coach: myCoachWord('ton') }) : ''}">
                   <img src="${photoUrl(p)}" alt="" loading="lazy"><span class="pgal__pose">${photoPoseLabel(p.pose)}</span>${sent ? `
-                  <span class="pgal__sent" aria-hidden="true">${icon('checkmark', 10)}<span class="pgal__sent-txt">Envoyée</span></span>` : ''}
+                  <span class="pgal__sent" aria-hidden="true">${icon('checkmark', 10)}<span class="pgal__sent-txt">${t('photos.sent')}</span></span>` : ''}
                 </button>`; }).join('')}</div>
             </div>`).join('');
   return `
-        <h1 class="scr-title" id="pvTitle" tabindex="-1">Coffre</h1>
+        <h1 class="scr-title" id="pvTitle" tabindex="-1">${t('vault.shortTitle')}</h1>
         <p class="pv-summary">${icon('lock', 14)}<span>${summary}</span></p>
         ${photoCompareHtml(list)}
         <div class="group">${list.length ? add : ''}
           ${list.length ? `<div class="cell"><div class="pgal">${days}</div></div>` : `<div class="cell pv-empty">
-            <div class="pgal__row">${PHOTO_POSES.map(([k, l]) => `<button class="pv-slot" data-action="photo-add" data-pose="${k}" aria-label="Ajouter une photo : ${l}">${icon('plus', 22)}<span>${l}</span></button>`).join('')}</div>
-            <p class="cell__sub">Prends une photo de face, de profil ou de dos pour comparer plus tard.</p></div>`}
+            <div class="pgal__row">${PHOTO_POSES.map(([k, l]) => `<button class="pv-slot" data-action="photo-add" data-pose="${k}" aria-label="${t('vault.addPoseAria', { pose: l })}">${icon('plus', 22)}<span>${l}</span></button>`).join('')}</div>
+            <p class="cell__sub">${t('vault.emptyHint')}</p></div>`}
         </div>
-        <div class="group-foot">Les photos restent sur ${pvIos() ? `ton ${phoneName()}` : 'cet appareil'}, chiffrées. ${cphVaultFoot()}</div>
-        <div class="group-foot">${pvIos() ? 'Elles ne sont ni dans l\'export ni dans la sauvegarde iCloud de l\'app. Seule la clé passe par le trousseau iCloud, pour les rouvrir sur un nouvel iPhone.'
-          : 'Elles ne sont pas dans l\'export.'}</div>`;
+        <div class="group-foot">${pvIos() ? t('vault.footStayIos', { phone: phoneName() }) : t('vault.footStay')} ${cphVaultFoot()}</div>
+        <div class="group-foot">${pvIos() ? t('vault.footExportIos') : t('vault.footExport')}</div>`;
 }
 
 // Avant / après : les deux photos superposées, un curseur découvre l'une sur l'autre.
@@ -165,7 +164,7 @@ function photoCompareHtml(list) {
   if (!byId(photoCmp.a) || !byId(photoCmp.b)) {
     const pair = photoComparePair(list);
     if (!pair) return `
-        <div class="group-title">Avant / après</div>
+        <div class="group-title">${t('vault.beforeAfter')}</div>
         <div class="group"><div class="cell"><span class="cell__sub pcmp__hint">${esc(photoCompareHint(list))}</span></div></div>`;
     photoCmp = { ...photoCmp, ...pair };
   }
@@ -178,21 +177,21 @@ function photoCompareHtml(list) {
   const days = photoGapDays(a.date, b.date);
   const pos = photoCmp.pos;
   return `
-        <div class="group-title">Avant / après${pose ? ` · ${photoPoseLabel(pose)}` : ''}</div>
+        <div class="group-title">${t('vault.beforeAfter')}${pose ? ` · ${photoPoseLabel(pose)}` : ''}</div>
         <div class="group group--pad pcmp">
           <div class="pcmp__frame" style="--pos:${pos}%">
-            <img class="pcmp__img" src="${photoUrl(b)}" alt="Après : ${photoPoseLabel(b.pose)}, ${esc(fmtDate(b.date))}">
-            <div class="pcmp__before"><img class="pcmp__img" src="${photoUrl(a)}" alt="Avant : ${photoPoseLabel(a.pose)}, ${esc(fmtDate(a.date))}"></div>
+            <img class="pcmp__img" src="${photoUrl(b)}" alt="${t('vault.altAfter', { pose: photoPoseLabel(b.pose), date: esc(fmtDate(b.date)) })}">
+            <div class="pcmp__before"><img class="pcmp__img" src="${photoUrl(a)}" alt="${t('vault.altBefore', { pose: photoPoseLabel(a.pose), date: esc(fmtDate(a.date)) })}"></div>
             <span class="pcmp__handle" aria-hidden="true"><span class="pcmp__knob">${icon('chevron.left', 12)}${icon('chevron.right', 12)}</span></span>
-            <span class="pcmp__tag pcmp__tag--a" aria-hidden="true">Avant</span><span class="pcmp__tag pcmp__tag--b" aria-hidden="true">Après</span>
-            <input type="range" class="pcmp__range" min="0" max="100" step="1" value="${pos}" aria-label="Curseur avant / après" aria-valuetext="${pos} % de la photo d'avant">
+            <span class="pcmp__tag pcmp__tag--a" aria-hidden="true">${t('photos.before')}</span><span class="pcmp__tag pcmp__tag--b" aria-hidden="true">${t('photos.after')}</span>
+            <input type="range" class="pcmp__range" min="0" max="100" step="1" value="${pos}" aria-label="${t('vault.sliderAria')}" aria-valuetext="${t('vault.sliderValue', { pos: String(pos) })}">
           </div>
-          <div class="pcmp__cols">${[['a', a, 'Avant'], ['b', b, 'Après']].map(([side, p, lbl]) => `
+          <div class="pcmp__cols">${[['a', a, t('photos.before')], ['b', b, t('photos.after')]].map(([side, p, lbl]) => `
             <label class="pcmp__col"><span class="pcmp__lbl">${lbl}</span>
               <span class="pcmp__pick"><select id="pcmp-${side}" class="pcmp__sel" data-side="${side}">${options(p.id)}</select>${icon('chevron.up.chevron.down', 14)}</span>
             </label>`).join('')}
           </div>
-          <div class="pcmp__gap">${days ? `${plural(days, 'jour', 'jours')} d'écart` : 'Même jour'}</div>
+          <div class="pcmp__gap">${days ? t('photos.daysApart', { n: days }) : t('photos.sameDay')}</div>
         </div>`;
 }
 
@@ -267,8 +266,8 @@ async function pvLoadPhotos() {
   photoCache = res ? res.photos : [];
   // Envois au coach : relus pour les boutons « Envoyer à mon coach » (serveur sans la fonction : rien)
   cphRefresh({ minAge: 60_000 }).then(ok => { if (ok && vaultIsOpen()) pvPaint(); });
-  if (!res) showToast('Coffre illisible, réessaie', { error: true });
-  else if (res.broken) showToast(plural(res.broken, 'photo illisible ignorée', 'photos illisibles ignorées'), { error: true });
+  if (!res) showToast(t('vault.unreadable'), { error: true });
+  else if (res.broken) showToast(t('vault.brokenN', { n: res.broken }), { error: true });
   pvPaint();
   if (pvPendingFile) { const f = pvPendingFile; pvPendingFile = null; newPhotoSheet(f); }
   else if (pvPendingPhoto) { const id = pvPendingPhoto; pvPendingPhoto = null; if (photoCache.some(x => x.id === id)) openPhotoSheet(id); }
@@ -286,7 +285,7 @@ onVaultLock(reason => {
   photoCache = null;
   photoCmp = { a: null, b: null, pos: 50 };
   if (reason === 'leave' || reason === 'reset') return;
-  pv = { ...pv, phase: 'locked', err: false, msg: reason === 'idle' ? 'Refermé après une minute sans activité.' : '' };
+  pv = { ...pv, phase: 'locked', err: false, msg: reason === 'idle' ? t('vault.lockedIdle') : '' };
   pvPaint();
 });
 // Arrière-plan : refermé tout de suite (la capture du sélecteur d'apps est faite juste avant)
@@ -295,7 +294,7 @@ window.addEventListener('pagehide', () => vaultLock('background'));
 // Sélecteur d'apps, Centre de contrôle : contenu masqué tant que l'app n'est plus au premier plan
 Native.onActiveChange(active => { document.body.classList.toggle('pv-shield', !active && vaultIsOpen()); });
 // Toute activité garde le coffre ouvert une minute de plus (rien d'autre au toucher : un seul tap sur iOS)
-['pointerdown', 'keydown', 'input'].forEach(t => document.addEventListener(t, () => vaultTouch(), { passive: true, capture: true }));
+['pointerdown', 'keydown', 'input'].forEach(type => document.addEventListener(type, () => vaultTouch(), { passive: true, capture: true }));
 window.addEventListener('scroll', () => vaultTouch(), { passive: true });
 
 // ── Face ID (ou code de l'iPhone) ───────────────────────────
@@ -303,7 +302,7 @@ window.addEventListener('scroll', () => vaultTouch(), { passive: true });
 function pvRefusal(r, epoch) {
   if (r.nopasscode) { pv = { ...pv, phase: 'nopasscode', msg: '', err: false }; pvPaint(); return true; }
   if (r.missing) { pvMissing(epoch); return true; }
-  pv.msg = r.canceled ? '' : 'Ouverture impossible. Réessaie.';
+  pv.msg = r.canceled ? '' : t('photos.openFailed');
   pv.err = !r.canceled;
   pvPaint();
   return false;
@@ -314,7 +313,7 @@ async function pvCreate() {
   const epoch = vaultEpoch;
   pvBusy = true; pv.msg = ''; pv.err = false; pvPaint();
   let r;
-  try { r = await vaultSetup('Créer le coffre à photos'); } catch { r = { ok: false, failed: true }; }
+  try { r = await vaultSetup(t('vault.reasonCreate')); } catch { r = { ok: false, failed: true }; }
   pvBusy = false;
   if (!pvCurrent(epoch) || r.stale) {   // écran quitté ou app partie pendant la feuille d'iOS
     if (r.stale && currentView() === 'photo-vault') { pv = { ...pv, phase: 'locked', msg: '', err: false }; pvPaint(); }
@@ -325,14 +324,14 @@ async function pvCreate() {
   haptic('success');
   Native.vault.shield(true);
   await pvLoadPhotos();
-  showToast(r.migrated ? `Coffre créé · ${plural(r.migrated, 'photo rangée', 'photos rangées')}` : 'Coffre créé');
+  showToast(r.migrated ? t('vault.createdN', { n: r.migrated }) : t('vault.created'));
 }
 async function pvOpenVault() {
   if (pvBusy || pv.phase !== 'locked') return;
   const epoch = vaultEpoch;
   pvBusy = true; pvPaint();
   let r;
-  try { r = await vaultUnlock('Ouvrir le coffre à photos', epoch); } catch { r = { ok: false, failed: true }; }
+  try { r = await vaultUnlock(t('vault.reasonOpen'), epoch); } catch { r = { ok: false, failed: true }; }
   pvBusy = false;
   if (!pvCurrent(epoch) || r.stale) { if (currentView() === 'photo-vault') pvPaint(); return; }
   if (!r.ok) { pvRefusal(r, epoch); return; }
@@ -345,32 +344,32 @@ async function pvOpenVault() {
 // ── Coffre illisible : le vider en dernier recours (la clé peut encore arriver par le trousseau iCloud) ──
 async function pvReset() {
   const n = pv.count || await photoRowsCount().catch(() => 0);
-  const ok1 = await dialog({ title: n ? `Supprimer ${plural(n, 'photo', 'photos')} ?` : 'Vider le coffre ?',
-    message: `Ces photos seront supprimées de ${thisPhone()}. Si la clé arrive ensuite, elles ne pourront plus s'ouvrir. Tu pourras créer un nouveau coffre.`,
-    actions: [{ label: 'Annuler', style: 'cancel' }, { label: 'Supprimer', value: true, style: 'destructive' }] });
+  const ok1 = await dialog({ title: n ? t('vault.resetTitleN', { n }) : t('vault.resetTitle'),
+    message: t('vault.resetMsg', { thisPhone: thisPhone() }),
+    actions: [{ label: t('common.cancel'), style: 'cancel' }, { label: t('common.delete'), value: true, style: 'destructive' }] });
   if (!ok1) return;
   const ok = await vaultReset({ keep: true });
   const legacy = await vaultLegacyCount();
   pv = { ...pv, phase: 'intro', legacy, count: 0, msg: '', err: false };
   pvPaint();
-  showToast(ok ? 'Coffre vidé' : 'Suppression incomplète', { error: !ok });
+  showToast(ok ? t('vault.resetDone') : t('vault.resetPartial'), { error: !ok });
 }
 
 // ── Photos : ajout, ouverture, suppression ─────────────────
 async function newPhotoSheet(file) {
   const url = URL.createObjectURL(file), today = localISO();
   photoNewPose = photoAddPose;
-  const res = await sheet({ title: 'Nouvelle photo', confirm: 'OK', body: `
-    <img class="pnew__img" src="${url}" alt="Aperçu de la photo choisie">
-    <div class="segmented seg-full pnew__pose" role="radiogroup" aria-label="Pose">
+  const res = await sheet({ title: t('vault.newPhoto'), confirm: t('common.ok'), body: `
+    <img class="pnew__img" src="${url}" alt="${t('vault.previewAlt')}">
+    <div class="segmented seg-full pnew__pose" role="radiogroup" aria-label="${t('vault.pose')}">
       ${PHOTO_POSES.map(([k, l]) => `<button type="button" class="segmented__btn ${k === photoNewPose ? 'segmented__btn--active' : ''}" role="radio" aria-checked="${k === photoNewPose}" data-action="photo-pose" data-pose="${k}">${l}</button>`).join('')}
     </div>
-    <div class="date-row bm-date"><label class="date-label" for="phDate">Date</label><input type="date" id="phDate" class="date-input" value="${today}" max="${today}"></div>
-    <p class="mpick__foot">Réduite à ${PHOTO_MAX_PX} px, chiffrée et rangée dans le coffre, pas dans ta pellicule.</p>`,
+    <div class="date-row bm-date"><label class="date-label" for="phDate">${t('vault.date')}</label><input type="date" id="phDate" class="date-input" value="${today}" max="${today}"></div>
+    <p class="mpick__foot">${t('vault.newFoot', { px: String(PHOTO_MAX_PX) })}</p>`,
     onConfirm: panel => {
       const dateIn = $('#phDate', panel);
       const date = dateInputToTs(dateIn.value);
-      if (date === null) { flagInvalid(dateIn, 'Date invalide'); return false; }
+      if (date === null) { flagInvalid(dateIn, t('vault.dateInvalid')); return false; }
       return { pose: photoNewPose, date };
     } });
   URL.revokeObjectURL(url);
@@ -383,28 +382,28 @@ async function newPhotoSheet(file) {
     const rec = await photoFromFile(file, res);
     await vaultAddPhoto(rec);
     await pvLoadPhotos();
-    announce('Photo rangée dans le coffre');   // la photo apparaît dans la liste ; un toast couvrait les menus Avant / Après (panel t5)
+    announce(t('vault.stored'));   // la photo apparaît dans la liste ; un toast couvrait les menus Avant / Après (panel t5)
   } catch {
     if (!vaultIsOpen()) { if (currentView() === 'photo-vault') { pvPendingFile = file; pvPaint(); } return; }   // refermé pendant la préparation
-    showToast('Photo illisible ou stockage indisponible', { error: true });
+    showToast(t('vault.addFailed'), { error: true });
   }
 }
 
 async function openPhotoSheet(id) {
   const p = photoCache?.find(x => x.id === id);
   if (!p) return;
-  await sheet({ title: `${photoPoseLabel(p.pose)} · ${fmtDate(p.date)}`, cancel: 'Fermer', confirm: '', body: `
+  await sheet({ title: `${photoPoseLabel(p.pose)} · ${fmtDate(p.date)}`, cancel: t('common.close'), confirm: '', body: `
     <img class="pview__img" src="${photoUrl(p)}" alt="${photoPoseLabel(p.pose)}, ${esc(fmtDate(p.date))}">
     <p class="pview__meta">${p.w} × ${p.h} px</p>
     ${cphVaultPhotoHtml(p)}
-    <button class="btn btn--danger btn--full" data-action="photo-delete" data-id="${p.id}">Supprimer cette photo</button>` });
+    <button class="btn btn--danger btn--full" data-action="photo-delete" data-id="${p.id}">${t('vault.deletePhoto')}</button>` });
 }
 
 function pvSetComparePos(v) {
   photoCmp.pos = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
   const frame = $('.pcmp__frame');
   frame?.style.setProperty('--pos', `${photoCmp.pos}%`);
-  frame?.querySelector('.pcmp__range')?.setAttribute('aria-valuetext', `${photoCmp.pos} % de la photo d'avant`);
+  frame?.querySelector('.pcmp__range')?.setAttribute('aria-valuetext', t('vault.sliderValue', { pos: String(photoCmp.pos) }));
 }
 
 // Champ fichier des photos : dans <body>, hors de #app (comme sur main, b62fca7). Dans l'écran, un redessin
@@ -491,15 +490,15 @@ registerActions({
     const sent = cphStudentListed() ? cphSentOf(id) : null;
     // État des envois inconnu ici (hors ligne, autre iPhone) alors qu'on a un coach : on ne promet pas « nulle part ailleurs »
     const unsure = !sent && account.user && coachRole().hasCoach;
-    const msg = sent ? `Elle sera aussi retirée de chez ${myCoachWord('ton')}. Il n'y a pas de corbeille.`
-      : unsure ? `Il n'y a pas de corbeille. Si tu l'as envoyée à ${myCoachWord('ton')}, retire-la dans ${myCoachWord('Mon')} › Photos de bilan.` : 'Elle n\'existe nulle part ailleurs et il n\'y a pas de corbeille.';
-    if (!(await confirmSheet('Supprimer cette photo ?', msg, 'Supprimer'))) return;
+    const msg = sent ? t('vault.deleteMsgSent', { coach: myCoachWord('ton') })
+      : unsure ? t('vault.deleteMsgUnsure', { coach: myCoachWord('ton'), Mon: myCoachWord('Mon') }) : t('vault.deleteMsg');
+    if (!(await confirmSheet(t('vault.deleteTitle'), msg, t('common.delete')))) return;
     if (!vaultIsOpen()) return;   // refermé pendant la confirmation : rien sans rouvrir le coffre
     if (sent) { const r = await cphRemove(sent.id); if (!r.ok) { showToast(coachErrorText(r.kind), { error: true }); return; } }
-    try { await photoDelete(id); } catch { showToast('Suppression impossible', { error: true }); return; }
+    try { await photoDelete(id); } catch { showToast(t('vault.deleteFailed'), { error: true }); return; }
     if (photoUrls.has(id)) { URL.revokeObjectURL(photoUrls.get(id)); photoUrls.delete(id); }
     el.closest('.sheet-root')?._close?.(null);
     if (vaultIsOpen()) await pvLoadPhotos();
-    showToast('Photo supprimée');
+    showToast(t('photos.deleted'));
   },
 });

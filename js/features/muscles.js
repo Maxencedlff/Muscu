@@ -14,7 +14,7 @@ let muscleFocus = [];      // muscles mis en avant dans « Séries par muscle »
 // « Pectoraux » (principal, teinté) puis « Triceps » (secondaire, gris)
 function musclePillsHtml(m) {
   const pill = (id, main) => `<li class="mpill ${main ? 'mpill--main' : 'mpill--sec'}">${muscleLabel(id)}</li>`;
-  return `<ul class="mpills" aria-label="Muscles ciblés">${m.primary.map(id => pill(id, true)).join('')}${m.secondary.map(id => pill(id, false)).join('')}</ul>`;
+  return `<ul class="mpills" aria-label="${t('muscle.targetMuscles')}">${m.primary.map(id => pill(id, true)).join('')}${m.secondary.map(id => pill(id, false)).join('')}</ul>`;
 }
 
 // Ligne discrète sous le nom d'un exercice dans une liste : « Pectoraux · Triceps »
@@ -25,20 +25,20 @@ function exMusclesSubHtml(ex, cls = 'cell__sub') {
 
 // Silhouette et pastilles d'un exercice (Programme › Exercice, Progrès › Exercice)
 // Muscle profond seul (vacuum) : le personnage sans aucun rouge, le muscle nommé en gris, et pourquoi rien n'est coloré
-const DEEP_MUSCLE_NOTE = 'Muscle profond, invisible en surface. Rien n\'est coloré sur le personnage.';
+const DEEP_MUSCLE_NOTE = t('muscle.deepNote');
 function deepMusclesNames(m) { return (m.deep || []).map(id => deepMuscleLabel(id, true)).filter(Boolean).join(', '); }
 function exMusclesPanelHtml(m, { atlas = '' } = {}) {   // atlas : nom de l'exercice, fiche (exAtlasPanelHtml)
   if (!m.primary.length && m.deep?.length) {
     return `
     <div class="cell mpanel mpanel--deep">
       ${bodyMapHtml({}, { className: 'mpanel__map' })}
-      <div class="cell__body"><ul class="mpills" aria-label="Muscles ciblés">${m.deep.map(id => `<li class="mpill mpill--sec">${esc(deepMuscleLabel(id, true))}</li>`).join('')}</ul>
+      <div class="cell__body"><ul class="mpills" aria-label="${t('muscle.targetMuscles')}">${m.deep.map(id => `<li class="mpill mpill--sec">${esc(deepMuscleLabel(id, true))}</li>`).join('')}</ul>
         <span class="cell__sub">${DEEP_MUSCLE_NOTE}</span></div>
     </div>`;
   }
   if (!m.primary.length) {
-    return `<div class="cell"><span class="cell__body"><span class="cell__title cell__title--reg">Muscles non reconnus</span>
-      <span class="cell__sub">Choisis les muscles travaillés pour les voir dans Progrès.</span></span></div>`;
+    return `<div class="cell"><span class="cell__body"><span class="cell__title cell__title--reg">${t('muscle.unknownTitle')}</span>
+      <span class="cell__sub">${t('muscle.unknownSub')}</span></span></div>`;
   }
   return atlas ? exAtlasPanelHtml(m, atlas) : `
     <div class="cell mpanel">
@@ -50,26 +50,26 @@ function exMusclesPanelHtml(m, { atlas = '' } = {}) {   // atlas : nom de l'exer
 // ── Muscles vérifiés de la bibliothèque : modifier, rétablir ─
 
 // Exercice de la bibliothèque : muscles vérifiés par défaut, modifiables après confirmation, rétablis d'un toucher
-const VERIFIED_MUSCLES_FOOT = 'Muscles vérifiés de la bibliothèque. Principaux en rouge plein, secondaires en rouge atténué.';
-const MODIFIED_MUSCLES_FOOT = 'Muscles modifiés par toi. Ils remplacent ceux de la bibliothèque dans Progrès et la récupération.';
-const RESET_MUSCLES_LABEL = 'Rétablir les muscles par défaut';
+const VERIFIED_MUSCLES_FOOT = t('muscle.verifiedFoot');
+const MODIFIED_MUSCLES_FOOT = t('muscle.modifiedFoot');
+const RESET_MUSCLES_LABEL = t('muscle.reset');
 
 // Demandée une fois, quand le choix s'écarte des muscles vérifiés (déjà modifiés : pas de nouvelle question)
 function confirmModifyVerified() {
-  return dialog({ title: 'Modifier les muscles vérifiés ?',
-    message: 'Les muscles de la bibliothèque ont été vérifiés pour cet exercice. Tu pourras rétablir ceux par défaut à tout moment.',
-    actions: [{ label: 'Annuler', style: 'cancel' }, { label: 'Modifier', value: true, style: 'preferred' }] }).then(v => v === true);
+  return dialog({ title: t('muscle.modifyVerifiedTitle'),
+    message: t('muscle.modifyVerifiedMsg'),
+    actions: [{ label: t('common.cancel'), style: 'cancel' }, { label: t('common.edit'), value: true, style: 'preferred' }] }).then(v => v === true);
 }
 
 // Rangées « Modifier / Choisir les muscles » et « Rétablir » sous la silhouette, pied d'état.
 // pick, reset : attributs des deux boutons (action et données)
 function musclesControlsHtml(m, name, { pick, reset }) {
   const verified = musclesVerified(name), modified = verified && m.source === 'user';
-  const value = verified ? (modified ? 'Modifiés' : 'Vérifiés') : m.source === 'user' ? 'Personnalisés' : 'Automatique';
+  const value = t(verified ? (modified ? 'muscle.stateModified' : 'muscle.stateVerified') : m.source === 'user' ? 'muscle.stateCustom' : 'muscle.stateAuto');
   return {
     rows: `
       <button class="cell cell--nav" ${pick}>
-        <span class="cell__body"><span class="cell__title">${verified ? 'Modifier les muscles' : 'Choisir les muscles'}</span></span>
+        <span class="cell__body"><span class="cell__title">${t(verified ? 'muscle.edit' : 'muscle.choose')}</span></span>
         <span class="cell__trail"><span class="cell__value">${value}</span>${icon('chevron.right', 16)}</span>
       </button>
       ${modified ? `<button class="cell cell--action" ${reset}><span class="cell__title">${RESET_MUSCLES_LABEL}</span></button>` : ''}`,
@@ -78,7 +78,7 @@ function musclesControlsHtml(m, name, { pick, reset }) {
 }
 
 // Muscles d'un exercice hors programme (Progrès, fiche) : { name, exId? } ; textOnly : « Muscles : Fessiers » sans secondaire ; atlas : fiche
-function exMusclesGroupHtml(ex, title = 'Muscles ciblés', { textOnly = false, atlas = false } = {}) {
+function exMusclesGroupHtml(ex, title = t('muscle.targetMuscles'), { textOnly = false, atlas = false } = {}) {
   const m = exerciseMuscles(ex);
   const c = musclesControlsHtml(m, ex.name, { pick: `data-action="declare-muscles" data-name="${esc(ex.name)}"`,
     reset: `data-action="reset-muscles" data-name="${esc(ex.name)}" data-ex="${esc(ex.exId || '')}"` });
@@ -109,11 +109,11 @@ function applyDraftMuscles(ex, draft) {
 function exEditMusclesHtml(d) {
   const m = draftExMuscles(d);
   const c = musclesControlsHtml(m, d.name, { pick: 'data-action="pick-ex-muscles"', reset: 'data-action="reset-ex-muscles"' });
-  const foot = c.foot || (m.source === 'user' ? 'Muscles choisis par toi.'
-    : m.source === 'none' && d.name.trim() ? 'Nom non reconnu. Choisis les muscles travaillés.'
-    : 'Reconnus d\'après le nom de l\'exercice.');
+  const foot = c.foot || t(m.source === 'user' ? 'muscle.footChosen'
+    : m.source === 'none' && d.name.trim() ? 'muscle.footUnknown'
+    : 'muscle.footRecognized');
   return `
-    <div class="group-title">Muscles ciblés</div>
+    <div class="group-title">${t('muscle.targetMuscles')}</div>
     <div class="group">
       ${exMusclesPanelHtml(m)}${c.rows}
     </div>
@@ -136,23 +136,23 @@ function mpickRowsHtml(primary, secondary) {
     const st = primary.includes(id) ? 'primary' : secondary.includes(id) ? 'secondary' : 'none';
     return `
     <button class="mpick__row" role="checkbox" aria-checked="${MPICK_STATE[st]}" data-action="toggle-muscle" data-muscle="${id}">
-      <span>${label}</span><span class="mpick__state">Secondaire</span>${icon('checkmark', 18)}
+      <span>${label}</span><span class="mpick__state">${t('muscle.secondary')}</span>${icon('checkmark', 18)}
     </button>`;
   }).join('');
 }
 // autoLabel : libellé du bouton de retour (Automatique pour un exercice de la personne, Rétablir pour la bibliothèque)
-async function pickMusclesSheet({ title = 'Muscles ciblés', current = [], currentSecondary = [], intro = '', cancel, auto = true, autoLabel = 'Revenir à la reconnaissance automatique', like = [] } = {}) {
+async function pickMusclesSheet({ title = t('muscle.targetMuscles'), current = [], currentSecondary = [], intro = '', cancel, auto = true, autoLabel = t('muscle.backToAuto'), like = [] } = {}) {
   const likeHtml = like.length ? `
-    <div class="mpick__like" role="group" aria-label="Ressemble à">
-      <span class="mpick__like-title">Ressemble à</span>
-      ${like.map(e => `<button class="ax__chip" data-action="muscles-like" data-name="${esc(e.name)}">${esc(e.name)}</button>`).join('')}
+    <div class="mpick__like" role="group" aria-label="${t('muscle.looksLike')}">
+      <span class="mpick__like-title">${t('muscle.looksLike')}</span>
+      ${like.map(e => `<button class="ax__chip" data-action="muscles-like" data-name="${esc(e.name)}">${esc(exName(e.name))}</button>`).join('')}
     </div>` : '';
   return sheet({ title, ...(cancel ? { cancel } : {}), body: `
     ${intro ? `<p class="mpick__intro">${intro}</p>` : ''}
     ${likeHtml}
     <div class="mpick" role="group" aria-label="${esc(title)}">${mpickRowsHtml(current, currentSecondary)}</div>
     ${auto ? `<button class="mpick__auto" data-action="muscles-auto">${autoLabel}</button>` : ''}
-    <p class="mpick__foot">Un toucher : muscle principal. Deux : secondaire, compté pour une demi-série. Trois : retiré.</p>`,
+    <p class="mpick__foot">${t('muscle.pickFoot')}</p>`,
     onConfirm: panel => {
       if (panel.dataset.auto === '1') return { auto: true };
       const pick = v => [...panel.querySelectorAll(`.mpick__row[aria-checked="${v}"]`)].map(b => b.dataset.muscle);
@@ -186,12 +186,12 @@ async function declareMusclesFor(name, { ask = false, check = false } = {}) {
   const m = exerciseMuscles({ name }), verified = musclesVerified(name);
   const like = musclesKnown(m) && !check ? [] : similarExercises(name);
   // Guillemets à espaces insécables : « » jamais seuls en début de ligne
-  const quoted = `«\u00a0${esc(name)}\u00a0»`;
-  const intro = check ? `Devinés d'après le nom ${quoted}. Corrige-les si besoin, ils comptent dans Progrès et la récupération.`
-    : ask ? `L'app ne reconnaît pas ${quoted}. Choisis ses muscles pour Progrès et la récupération.` : esc(name);
+  const shown = esc(exName(name));
+  const intro = check ? t('muscle.introGuessed', { name: shown })
+    : ask ? t('muscle.introUnknown', { name: shown }) : shown;
   const res = await pickMusclesSheet({
-    title: check ? 'Vérifier les muscles' : ask ? 'Quels muscles ?' : 'Muscles ciblés', intro,
-    current: m.primary, currentSecondary: m.secondary, like, cancel: ask || check ? 'Plus tard' : undefined, auto: !ask && !check && m.source === 'user',
+    title: t(check ? 'muscle.checkTitle' : ask ? 'muscle.whichTitle' : 'muscle.targetMuscles'), intro,
+    current: m.primary, currentSecondary: m.secondary, like, cancel: ask || check ? t('common.later') : undefined, auto: !ask && !check && m.source === 'user',
     ...(verified ? { autoLabel: RESET_MUSCLES_LABEL } : {}) });
   if (!res) return false;
   const changesVerified = verified && m.source !== 'user' && !res.auto && res.list.length && !isVerifiedChoice(name, res.list, res.secondary);
@@ -215,7 +215,7 @@ function askMusclesToCheck(name, after = () => render()) {
 
 
 function spanSegmentedHtml() {
-  return `<div class="segmented seg-full" role="group" aria-label="Période">
+  return `<div class="segmented seg-full" role="group" aria-label="${t('muscle.period')}">
     ${Object.entries(MUSCLE_SPANS).map(([k, s]) => `<button class="segmented__btn ${muscleSpan === k ? 'segmented__btn--active' : ''}" aria-pressed="${muscleSpan === k}" data-action="muscle-span" data-span="${k}">${s.label}</button>`).join('')}
   </div>`;
 }
@@ -232,7 +232,7 @@ function levelWord(lvl) { return MUSCLE_LEVEL_WORDS[lvl].toLowerCase(); }
 function muscleLegendHtml(span = muscleSpan, load = null, { unit = true } = {}) {
   const you = load ? muscleLegendYou(load) : '';
   return `<div class="mlegend" aria-hidden="true">
-    ${unit ? `<span class="mlegend__unit">${span === 'month' ? 'Séries en moyenne par semaine' : 'Séries par semaine'}</span>` : ''}
+    ${unit ? `<span class="mlegend__unit">${t(span === 'month' ? 'muscle.legendUnitAvg' : 'muscle.legendUnit')}</span>` : ''}
     ${muscleLegendItemsHtml()}
     ${you ? `<span class="mlegend__you num">${esc(you)}</span>` : ''}
   </div>`;
@@ -243,34 +243,34 @@ function muscleLegendYou(load) {
   if (!load.sessions) return '';
   const n = lvl => MUSCLES.filter(m => load.levels[m.id] === lvl).length;
   const top = n(MUSCLE_LEVEL_MAX);
-  return top ? `Toi : ${plural(top, 'muscle', 'muscles')} à l'objectif` : '';
+  return top ? t('muscle.legendYou', { n: top }) : '';
 }
 
-function setsTxt(n) { return plural(roundSets(n), 'série', 'séries'); }
+function setsTxt(n) { return t('common.sets', { n: roundSets(n) }); }
 // « 12 séries par semaine » : l'unité de toute la partie Muscles de Progrès (carte des groupes, Séries par muscle,
 // détail d'un groupe, liste VoiceOver), en moyenne sur 4 semaines ou cette semaine
-function weeklyTxt(n, span = muscleSpan) { return `${plural(n, 'série', 'séries')} par semaine${span === 'month' ? ' en moyenne' : ''}`; }
+function weeklyTxt(n, span = muscleSpan) { return t(span === 'month' ? 'muscle.weeklySetsAvg' : 'muscle.weeklySets', { n }); }
 
 // Liste lue par VoiceOver à la place du dessin (Apple HIG, « Accessibility » : l'information portée
 // par la couleur existe aussi en texte)
 function muscleSrListHtml(load) {
   const you = muscleLegendYou(load);   // la légende visible est aria-hidden : VoiceOver lit la synthèse ici
   return `${you ? `<p class="visually-hidden">${esc(you)}</p>` : ''}<ul class="visually-hidden">${MUSCLES.map(({ id, label }) =>
-    `<li>${label} : ${weeklyTxt(load.weekly[id], load.span)}, ${levelWord(load.levels[id])}</li>`).join('')}</ul>`;
+    `<li>${t('muscle.srLine', { label, sets: weeklyTxt(load.weekly[id], load.span), level: levelWord(load.levels[id]) })}</li>`).join('')}</ul>`;
 }
 
-function periodTxt(span = muscleSpan) { return span === 'month' ? 'ces 4 dernières semaines' : 'cette semaine'; }
+function periodTxt(span = muscleSpan) { return t(span === 'month' ? 'muscle.periodMonth' : 'muscle.periodWeek'); }
 
 function renderMuscleCard() {
   const load = muscleLoad(muscleSpan);
   const toWork = load.sessions ? atlasToWork(partLoad(muscleSpan)) : [];
   const lowCell = !load.sessions
-    ? `<div class="cell"><span class="cell__body"><span class="cell__sub">Aucune séance ${periodTxt()}.</span></span></div>`
+    ? `<div class="cell"><span class="cell__body"><span class="cell__sub">${t('muscle.noSession', { period: periodTxt() })}</span></span></div>`
     : `<div class="cell"><span class="cell__body">
         ${atlasToWorkHtml(toWork)}
       </span></div>`;
   return `
-    <div class="group-title">Muscles</div>
+    <div class="group-title">${t('muscle.title')}</div>
     <div class="group mcard">
       <div class="mcard__top">
         ${spanSegmentedHtml()}
@@ -281,7 +281,7 @@ function renderMuscleCard() {
       ${lowCell}
       ${unknownMusclesCell()}
       <button class="cell cell--nav" data-action="go-stats-muscles">
-        <span class="cell__body"><span class="cell__title">Séries par muscle</span></span>
+        <span class="cell__body"><span class="cell__title">${t('muscle.setsPerMuscle')}</span></span>
         ${icon('chevron.right', 16)}
       </button>
     </div>`;
@@ -296,13 +296,13 @@ function renderStatsMuscles() {
   const ids = MUSCLES.map(m => m.id).sort((a, b) => load.weekly[b] - load.weekly[a] || load.sets[b] - load.sets[a]);
   return `
     <div class="view stats-muscles view--grouped">
-      ${navBar({ title: 'Séries par muscle' })}
+      ${navBar({ title: t('muscle.setsPerMuscle') })}
       <div class="scr">
         <div class="mdetail__seg">${spanSegmentedHtml()}</div>
         <div class="mdetail__legend">${muscleLegendHtml(load.span, null, { unit: false })}</div>
         <div class="group-title">${weeklyTitle(load.span)}</div>
         <div class="group">${muscleWeekRowsHtml(load, ids, muscleFocus)}</div>
-        <div class="group-foot">${MUSCLE_ZONES_NOTE} La couleur suit les paliers de la légende. Une série compte 1 pour les muscles principaux et ½ pour les secondaires. Repère : 10 séries par semaine et par muscle. Jusqu'à 20, les gains continuent, plus lentement.</div>
+        <div class="group-foot">${MUSCLE_ZONES_NOTE} ${t('muscle.statsFoot')}</div>
       </div>
     </div>`;
 }
@@ -314,8 +314,8 @@ function unknownMusclesCell() {
   const n = unknownMuscleExercises().length;
   if (!n) return '';
   return `<button class="cell cell--nav" data-action="go-muscles-unknown">
-      <span class="cell__body"><span class="cell__title">${plural(n, 'exercice sans muscles', 'exercices sans muscles')}</span>
-        <span class="cell__sub">Absents de la carte et de la récupération</span></span>
+      <span class="cell__body"><span class="cell__title">${t('muscle.unknownCount', { n })}</span>
+        <span class="cell__sub">${t('muscle.unknownCountSub')}</span></span>
       ${icon('chevron.right', 16)}
     </button>`;
 }
@@ -324,17 +324,17 @@ function renderMusclesUnknown() {
   const list = unknownMuscleExercises();
   const rows = list.map(x => `
       <button class="cell cell--nav" data-action="declare-muscles" data-name="${esc(x.name)}">
-        <span class="cell__body"><span class="cell__title">${esc(x.name)}</span>
-          <span class="cell__sub">${plural(x.count, 'séance', 'séances')}</span></span>
-        <span class="cell__value">Choisir</span>${icon('chevron.right', 16)}
+        <span class="cell__body"><span class="cell__title">${esc(exName(x.name))}</span>
+          <span class="cell__sub">${t('common.sessions', { n: x.count })}</span></span>
+        <span class="cell__value">${t('muscle.chooseShort')}</span>${icon('chevron.right', 16)}
       </button>`).join('');
   return `
     <div class="view muscles-unknown view--grouped">
-      ${navBar({ title: 'Sans muscles' })}
+      ${navBar({ title: t('muscle.unknownScreen') })}
       <div class="scr">${list.length ? `
         <div class="group">${rows}</div>
-        <div class="group-foot">L'app ne reconnaît pas ces exercices d'après leur nom. Choisis leurs muscles pour les compter dans la carte et la récupération.</div>`
-        : '<div class="empty-note">Tous tes exercices ont leurs muscles.</div>'}
+        <div class="group-foot">${t('muscle.unknownFoot')}</div>`
+        : `<div class="empty-note">${t('muscle.unknownNone')}</div>`}
       </div>
     </div>`;
 }
@@ -371,7 +371,7 @@ registerActions({
   'reset-muscles': (e, el) => {
     const undo = resetChosenMuscles({ name: el.dataset.name, exId: el.dataset.ex || null });
     save(); render();
-    showToast('Muscles par défaut rétablis', { action: 'Annuler', duration: 5000, onAction: () => { undo(); save(); render(); } });
+    showToast(t('muscle.resetDone'), { action: t('common.cancel'), duration: 5000, onAction: () => { undo(); save(); render(); } });
   },
   // Progrès : exercice sans muscles, ou muscles d'un exercice hors programme
   'declare-muscles': async (e, el) => { if (await declareMusclesFor(el.dataset.name)) render(); },

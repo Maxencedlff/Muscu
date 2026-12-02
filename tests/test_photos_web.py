@@ -368,7 +368,14 @@ def google_journey(browser, url, engine):
         g, a, e = (page.locator(x).bounding_box() for x in ('#google-signin', '#apple-signin', '#login-email'))
         check(a['y'] < g['y'] < e['y'] and g['height'] >= 44, f'{engine} Google : sous Apple, au-dessus de l\'e-mail, 44 px')
         page.locator('#google-signin').click()
-        page.wait_for_selector('.lst a.row', timeout=30000)
+        try:
+            page.wait_for_selector('.lst a.row', timeout=30000)
+        except Exception:
+            # Diagnostic (CI) : erreurs de la page, adresse et état du chargement
+            print('google_journey : erreurs', getattr(page, 'errors', None), 'adresse', page.url, flush=True)
+            with __import__('contextlib').suppress(Exception):
+                print('google_journey : état', page.evaluate('document.readyState + " " + document.body.innerText.slice(0, 300)'), flush=True)
+            raise
         check(page.evaluate('location.search') == '', f'{engine} Google : code retiré de l\'adresse ({page.evaluate("location.search")!r})')
         check(page.evaluate("JSON.parse(sessionStorage.getItem('__fakeGoogle') || 'null')") is None, f'{engine} Google : code consommé')
         check(page.locator('.lst a.row').count() == 10, f'{engine} Google : tableau de bord du coach')

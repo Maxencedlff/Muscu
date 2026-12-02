@@ -25,53 +25,56 @@
 //    changent le volume (Roberts et al. 2020, JSCR : gains relatifs semblables chez les femmes et les hommes).
 //  - Durée : échauffement, puis pour chaque série environ 40 s d'effort et le repos, une minute pour changer
 //    d'exercice. Une séance prévue ne dépasse jamais le temps donné.
+//  Langue (docs/ANGLAIS.md) : les noms d'exercices restent ceux de la bibliothèque, en français (affichés par exName) ;
+//  les noms de séance et de programme fabriqués ici sont des noms libres, enregistrés dans la langue de l'app
+//  (comme la ligne des muscles de chaque séance, genSessionDesc), puis traités comme un nom tapé.
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
 // ── Réponses possibles ───────────────────────────────────────
 const GEN_GOALS = {
-  muscle: { label: 'Prendre du muscle', sub: 'Prise de masse, volume' },
-  force:  { label: 'Gagner en force', sub: 'Charges lourdes, peu de reps' },
-  forme:  { label: 'Remise en forme, santé', sub: 'Tout le corps, sans excès' },
-  seche:  { label: 'Perdre du gras', sub: 'En gardant tes muscles' },
+  muscle: { label: t('builder.goalMuscle'), sub: t('builder.goalMuscleSub') },
+  force:  { label: t('builder.goalStrength'), sub: t('builder.goalStrengthSub') },
+  forme:  { label: t('builder.goalFitness'), sub: t('builder.goalFitnessSub') },
+  seche:  { label: t('builder.goalFatLoss'), sub: t('builder.goalFatLossSub') },
 };
 const GEN_LEVELS = {
-  debutant:      { label: 'Je débute', sub: 'Moins de six mois de musculation' },
-  reprise:       { label: 'Je reprends en douceur', sub: 'Après plusieurs mois d\'arrêt' },
-  intermediaire: { label: 'Intermédiaire', sub: 'Six mois à trois ans, avec régularité' },
-  avance:        { label: 'Avancé', sub: 'Plus de trois ans, avec régularité' },
+  debutant:      { label: t('builder.levelBeginner'), sub: t('builder.levelBeginnerSub') },
+  reprise:       { label: t('builder.levelComeback'), sub: t('builder.levelComebackSub') },
+  intermediaire: { label: t('builder.levelIntermediate'), sub: t('builder.levelIntermediateSub') },
+  avance:        { label: t('builder.levelAdvanced'), sub: t('builder.levelAdvancedSub') },
 };
 const GEN_DAYS = [2, 3, 4, 5, 6];
 const GEN_MINUTES = [30, 40, 45, 60, 75, 90];
 // Matériel : 'salle' = salle complète (tout, barres à dips comprises). Le poids du corps est toujours compté.
 const GEN_EQUIP = [
-  { id: 'barre',          label: 'Barre et rack' },
-  { id: 'halteres',       label: 'Haltères réglables' },
-  { id: 'halteres_fixes', label: 'Haltères fixes' },
-  { id: 'banc',           label: 'Banc' },
-  { id: 'machines',       label: 'Machines guidées' },
-  { id: 'poulie',         label: 'Poulie' },
-  { id: 'elastiques',     label: 'Élastiques' },
-  { id: 'traction',       label: 'Barre de traction' },
-  { id: 'kettlebell',     label: 'Kettlebell' },
+  { id: 'barre',          label: t('builder.equipBarbell') },
+  { id: 'halteres',       label: t('builder.equipDumbbells') },
+  { id: 'halteres_fixes', label: t('builder.equipFixedDumbbells') },
+  { id: 'banc',           label: t('builder.equipBench') },
+  { id: 'machines',       label: t('builder.equipMachines') },
+  { id: 'poulie',         label: t('builder.equipCable') },
+  { id: 'elastiques',     label: t('builder.equipBands') },
+  { id: 'traction',       label: t('builder.equipPullUpBar') },
+  { id: 'kettlebell',     label: t('builder.equipKettlebell') },
 ];
 const GEN_EQUIP_IDS = GEN_EQUIP.map(e => e.id);
 // Zones prioritaires : muscles dont le volume visé monte, et exercices ajoutés
 const GEN_ZONES = {
-  pectoraux: { label: 'Pectoraux', muscles: ['chest'], slots: ['fly'] },
-  dos:       { label: 'Dos', muscles: ['lats'], slots: ['h_pull'] },
-  epaules:   { label: 'Épaules', muscles: ['side_delts', 'rear_delts'], slots: ['lateral', 'rear'] },
-  bras:      { label: 'Bras', muscles: ['biceps', 'triceps'], slots: ['biceps', 'triceps'] },
-  fessiers:  { label: 'Fessiers', muscles: ['glutes'], slots: ['glute'] },
-  jambes:    { label: 'Cuisses', muscles: ['quads', 'hamstrings'], slots: ['knee_ext', 'hams'] },
-  mollets:   { label: 'Mollets', muscles: ['calves'], slots: ['calf'] },
-  abdos:     { label: 'Abdominaux', muscles: ['abs'], slots: ['abs'] },
+  pectoraux: { label: t('builder.zoneChest'), muscles: ['chest'], slots: ['fly'] },
+  dos:       { label: t('builder.zoneBack'), muscles: ['lats'], slots: ['h_pull'] },
+  epaules:   { label: t('builder.zoneShoulders'), muscles: ['side_delts', 'rear_delts'], slots: ['lateral', 'rear'] },
+  bras:      { label: t('builder.zoneArms'), muscles: ['biceps', 'triceps'], slots: ['biceps', 'triceps'] },
+  fessiers:  { label: t('builder.zoneGlutes'), muscles: ['glutes'], slots: ['glute'] },
+  jambes:    { label: t('builder.zoneThighs'), muscles: ['quads', 'hamstrings'], slots: ['knee_ext', 'hams'] },
+  mollets:   { label: t('builder.zoneCalves'), muscles: ['calves'], slots: ['calf'] },
+  abdos:     { label: t('builder.zoneAbs'), muscles: ['abs'], slots: ['abs'] },
 };
 // Douleurs ou limites : exercices exclus (avoid des mouvements), jamais un avis médical
 const GEN_LIMITS = {
-  epaule: { label: 'Épaule', sub: 'Pas de développé au-dessus de la tête ni de dips', why: 'pas de développé au-dessus de la tête ni de dips' },
-  genou:  { label: 'Genou', sub: 'Pas de fentes, de sauts ni d\'extension des jambes', why: 'pas de fentes, de sauts ni d\'extension des jambes' },
-  dos:    { label: 'Bas du dos', sub: 'Pas de soulevé de terre ni de charge sur le dos', why: 'pas de soulevé de terre ni de barre sur le dos' },
+  epaule: { label: t('builder.limitShoulder'), sub: t('builder.limitShoulderSub'), why: t('builder.limitShoulderWhy') },
+  genou:  { label: t('builder.limitKnee'), sub: t('builder.limitKneeSub'), why: t('builder.limitKneeWhy') },
+  dos:    { label: t('builder.limitLowerBack'), sub: t('builder.limitLowerBackSub'), why: t('builder.limitLowerBackWhy') },
 };
 
 // ── Mouvements : catalogue existant, matériel détaillé ───────
@@ -208,19 +211,19 @@ const GEN_FALLBACK = {
 // ── Splits et séances ────────────────────────────────────────
 // Motifs de chaque séance, polyarticulaires d'abord. Les derniers tombent si le temps manque.
 const GEN_SESSION_TYPES = {
-  fb_a:  { label: 'Corps entier A', region: 'full',  slots: ['squat', 'h_push', 'v_pull', 'hinge', 'lateral', 'biceps', 'triceps', 'calf', 'abs'] },
-  fb_b:  { label: 'Corps entier B', region: 'full',  slots: ['hinge', 'v_push', 'h_pull', 'lunge', 'fly', 'rear', 'triceps', 'biceps', 'abs'] },
-  fb_c:  { label: 'Corps entier C', region: 'full',  slots: ['squat', 'incline', 'h_pull', 'hams', 'lateral', 'biceps', 'triceps', 'calf'] },
-  haut_a: { label: 'Haut du corps A', region: 'upper', slots: ['h_push', 'v_pull', 'incline', 'h_pull', 'lateral', 'triceps', 'biceps', 'abs'] },
-  haut_b: { label: 'Haut du corps B', region: 'upper', slots: ['v_push', 'h_pull', 'h_push', 'v_pull', 'lateral', 'rear', 'biceps', 'triceps'] },
-  bas_a:  { label: 'Bas du corps A', region: 'lower', slots: ['squat', 'hinge', 'lunge', 'knee_ext', 'hams', 'calf', 'abs'] },
-  bas_b:  { label: 'Bas du corps B', region: 'lower', slots: ['hinge', 'squat', 'glute', 'hams', 'knee_ext', 'calf', 'abs'] },
-  push_a: { label: 'Pousser A', region: 'push', slots: ['h_push', 'v_push', 'incline', 'lateral', 'fly', 'triceps', 'triceps'] },
-  push_b: { label: 'Pousser B', region: 'push', slots: ['incline', 'h_push', 'v_push', 'fly', 'lateral', 'triceps', 'triceps'] },
-  pull_a: { label: 'Tirer A', region: 'pull', slots: ['v_pull', 'h_pull', 'h_pull', 'rear', 'biceps', 'biceps', 'abs'] },
-  pull_b: { label: 'Tirer B', region: 'pull', slots: ['h_pull', 'v_pull', 'rear', 'h_pull', 'biceps', 'biceps', 'abs'] },
-  legs_a: { label: 'Jambes A', region: 'lower', slots: ['squat', 'hinge', 'lunge', 'knee_ext', 'hams', 'calf', 'abs'] },
-  legs_b: { label: 'Jambes B', region: 'lower', slots: ['hinge', 'squat', 'glute', 'hams', 'knee_ext', 'calf', 'abs'] },
+  fb_a:  { label: t('builder.sessFullA'), region: 'full',  slots: ['squat', 'h_push', 'v_pull', 'hinge', 'lateral', 'biceps', 'triceps', 'calf', 'abs'] },
+  fb_b:  { label: t('builder.sessFullB'), region: 'full',  slots: ['hinge', 'v_push', 'h_pull', 'lunge', 'fly', 'rear', 'triceps', 'biceps', 'abs'] },
+  fb_c:  { label: t('builder.sessFullC'), region: 'full',  slots: ['squat', 'incline', 'h_pull', 'hams', 'lateral', 'biceps', 'triceps', 'calf'] },
+  haut_a: { label: t('builder.sessUpperA'), region: 'upper', slots: ['h_push', 'v_pull', 'incline', 'h_pull', 'lateral', 'triceps', 'biceps', 'abs'] },
+  haut_b: { label: t('builder.sessUpperB'), region: 'upper', slots: ['v_push', 'h_pull', 'h_push', 'v_pull', 'lateral', 'rear', 'biceps', 'triceps'] },
+  bas_a:  { label: t('builder.sessLowerA'), region: 'lower', slots: ['squat', 'hinge', 'lunge', 'knee_ext', 'hams', 'calf', 'abs'] },
+  bas_b:  { label: t('builder.sessLowerB'), region: 'lower', slots: ['hinge', 'squat', 'glute', 'hams', 'knee_ext', 'calf', 'abs'] },
+  push_a: { label: t('builder.sessPushA'), region: 'push', slots: ['h_push', 'v_push', 'incline', 'lateral', 'fly', 'triceps', 'triceps'] },
+  push_b: { label: t('builder.sessPushB'), region: 'push', slots: ['incline', 'h_push', 'v_push', 'fly', 'lateral', 'triceps', 'triceps'] },
+  pull_a: { label: t('builder.sessPullA'), region: 'pull', slots: ['v_pull', 'h_pull', 'h_pull', 'rear', 'biceps', 'biceps', 'abs'] },
+  pull_b: { label: t('builder.sessPullB'), region: 'pull', slots: ['h_pull', 'v_pull', 'rear', 'h_pull', 'biceps', 'biceps', 'abs'] },
+  legs_a: { label: t('builder.sessLegsA'), region: 'lower', slots: ['squat', 'hinge', 'lunge', 'knee_ext', 'hams', 'calf', 'abs'] },
+  legs_b: { label: t('builder.sessLegsB'), region: 'lower', slots: ['hinge', 'squat', 'glute', 'hams', 'knee_ext', 'calf', 'abs'] },
 };
 // Régions qui reçoivent les exercices d'une zone prioritaire (motif → régions)
 const GEN_SLOT_REGIONS = {
@@ -559,13 +562,13 @@ function genSessionDesc(exercises) {
 }
 
 const GEN_SPLIT_WHY = {
-  full: n => `${n} séances parce que tu as ${n} jours : tout le corps à chaque fois, chaque muscle ${n === 2 ? 'deux' : 'trois'} fois par semaine.`,
-  upper_lower: () => '4 séances parce que tu as 4 jours : le haut du corps puis le bas, chaque muscle deux fois par semaine.',
-  ul_ppl: () => '5 séances parce que tu as 5 jours : haut, bas, puis pousser, tirer et jambes ; chaque muscle deux fois par semaine.',
-  ppl: () => '6 séances parce que tu as 6 jours : pousser, tirer, jambes, deux fois ; chaque muscle deux fois par semaine.',
+  full: n => t(n === 2 ? 'builder.whyFull2' : 'builder.whyFull3'),   // 2 ou 3 jours seulement (GEN_SPLITS)
+  upper_lower: () => t('builder.whyUpperLower'),
+  ul_ppl: () => t('builder.whyUlPpl'),
+  ppl: () => t('builder.whyPpl'),
 };
-const GEN_LEVEL_WHY = { debutant: 'tu débutes', reprise: 'tu reprends en douceur', intermediaire: 'niveau intermédiaire', avance: 'niveau avancé' };
-const GEN_GOAL_WHY = { muscle: 'prise de muscle', force: 'force', forme: 'remise en forme', seche: 'perte de gras' };
+const GEN_LEVEL_WHY = { debutant: t('builder.whyLevelBeginner'), reprise: t('builder.whyLevelComeback'), intermediaire: t('builder.whyLevelIntermediate'), avance: t('builder.whyLevelAdvanced') };
+const GEN_GOAL_WHY = { muscle: t('builder.whyGoalMuscle'), force: t('builder.whyGoalStrength'), forme: t('builder.whyGoalFitness'), seche: t('builder.whyGoalFatLoss') };
 
 // Deux ou trois lignes : pourquoi ces séances, ce volume, ces limites
 function genWhy(a, sessions, weekly, targets) {
@@ -573,28 +576,32 @@ function genWhy(a, sessions, weekly, targets) {
   const big = ['chest', 'lats', 'quads', 'glutes'];
   const typical = Math.round(big.reduce((t, k) => t + targets[k], 0) / big.length);
   const prioMuscles = [...new Set(a.zones.flatMap(z => GEN_ZONES[z].muscles))];
-  let vol = `Environ ${typical} séries par muscle et par semaine (${GEN_LEVEL_WHY[a.level]}, ${GEN_GOAL_WHY[a.goal]}${a.age !== null && a.age >= 60 ? `, ${a.age} ans` : ''})`;
+  let vol = t('builder.whyVolume', { n: String(typical), level: GEN_LEVEL_WHY[a.level], goal: GEN_GOAL_WHY[a.goal],
+    age: a.age !== null && a.age >= 60 ? t('builder.whyAge', { n: String(a.age) }) : '' });
   if (prioMuscles.length) {
-    vol += ` ; ${prioMuscles.map(k => `${Math.round(weekly[k])} pour ${genMuscleWord(k)}`).join(', ')}, ${prioMuscles.length > 1 ? 'tes priorités' : 'ta priorité'}`;
+    vol += t('builder.whyPrio', { list: prioMuscles.map(k => t('builder.whyPrioItem', { n: String(Math.round(weekly[k])), muscle: genMuscleWord(k) })).join(', '),
+      which: t(prioMuscles.length > 1 ? 'builder.yourPriorities' : 'builder.yourPriority') });
   }
   lines.push(vol + '.');
   const longest = Math.max(...sessions.map(s => s.minutes));
   const short = GEN_TRACKED.filter(k => !GEN_SMALL.has(k) && weekly[k] < targets[k] - 2 && weekly[k] > 0);
-  let third = `Séances de ${longest} min au plus pour ${a.minutes} min disponibles.`;
+  let third = t('builder.whyTime', { longest: String(longest), min: String(a.minutes) });
   // Muscle que le temps prive de séries : chiffré (panel du 26/11 : « le temps limite les triceps » ne disait ni combien ni pourquoi)
   if (short.length) {
     const cut = short.slice(0, 2).map(k => { const w = genMuscleWord(k);
-      return `${w} ${w.startsWith('les ') ? 'ont' : 'a'} ${Math.round(weekly[k])} séries par semaine au lieu de ${Math.round(targets[k])}`; });
-    third += ` Avec ${a.minutes} min, ${cut.join(', et ')}.`;
+      // Accord du verbe : « les triceps ont », « le dos a » ; en anglais « back gets », « triceps get »
+      const many = isEn() ? k !== 'chest' && k !== 'lats' : w.startsWith('les ');
+      return t(many ? 'builder.whyShortMany' : 'builder.whyShortOne', { muscle: w, n: String(Math.round(weekly[k])), target: String(Math.round(targets[k])) }); });
+    third += ` ${t('builder.whyShort', { min: String(a.minutes), list: cut.join(t('builder.whyShortJoin')) })}`;
   }
-  if (a.limits.length) third += ` ${a.limits.map(l => `${GEN_LIMITS[l].label} : ${GEN_LIMITS[l].why}`).join('. ')}.`;
+  if (a.limits.length) third += ` ${a.limits.map(l => t('builder.whyLimit', { label: GEN_LIMITS[l].label, why: GEN_LIMITS[l].why })).join('. ')}.`;
   lines.push(third);
   return lines;
 }
 function genMuscleWord(k) {
-  const words = { chest: 'les pectoraux', lats: 'le dos', side_delts: 'les épaules', rear_delts: 'l\'arrière des épaules', biceps: 'les biceps',
-    triceps: 'les triceps', quads: 'les quadriceps', hamstrings: 'les ischios', glutes: 'les fessiers', calves: 'les mollets', abs: 'les abdos' };
-  return words[k] || muscleLabel(k).toLowerCase();
+  const words = { chest: 'mChest', lats: 'mLats', side_delts: 'mSideDelts', rear_delts: 'mRearDelts', biceps: 'mBiceps',
+    triceps: 'mTriceps', quads: 'mQuads', hamstrings: 'mHamstrings', glutes: 'mGlutes', calves: 'mCalves', abs: 'mAbs' };
+  return Object.hasOwn(words, k) ? t(`builder.${words[k]}`) : muscleLabel(k).toLowerCase();
 }
 // Remarques sur des choix de profil (affichées sous l'aperçu)
 function genNotes(a) {
@@ -603,11 +610,11 @@ function genNotes(a) {
   const equip = genEquipSet(a);
   if (genBodyweightHeavy(a) && (equip.has('traction') || equip.has('parallele'))) {
     notes.push(bmi !== null && bmi >= GEN_BMI_HEAVY && a.level !== 'debutant' && a.level !== 'reprise'
-      ? 'Tractions et dips : variantes assistées d\'abord, ils soulèvent tout ton poids.'
-      : 'Tractions et dips : variantes assistées d\'abord, le temps de gagner en force.');
+      ? t('builder.noteAssistedHeavy')
+      : t('builder.noteAssistedStrength'));
   }
-  if (genLightDumbbells(a)) notes.push(`Haltères de ${fmtNum(Math.max(...a.dbLoads))} kg au plus : séries longues, jusqu'à 20 reps, menées près de l'échec.`);
-  if (a.limits.length) notes.push('Ce n\'est pas un avis médical. Si une douleur persiste, parles-en à un professionnel de santé.');
+  if (genLightDumbbells(a)) notes.push(t('builder.noteLightDumbbells', { kg: fmtNum(Math.max(...a.dbLoads)) }));
+  if (a.limits.length) notes.push(t('builder.notMedical'));
   return notes;
 }
 
@@ -638,14 +645,14 @@ function genProgrammeData(result, name) {
 // Nom tiré des réponses, libre parmi les programmes de la personne : « Haut / Bas 4 jours », « Corps entier 3 jours,
 // fessiers », puis « … 2 » s'il existe déjà (panel du 26/11 : deux « Sur mesure » ne se distinguaient pas dans la liste).
 // Sans réponse lisible : « Sur mesure ». 40 caractères au plus (nom d'un programme)
-const GEN_SPLIT_NAME = { full: 'Corps entier', upper_lower: 'Haut / Bas', ul_ppl: 'Haut / Bas + Pousser, Tirer, Jambes', ppl: 'Pousser, Tirer, Jambes' };
+const GEN_SPLIT_NAME = { full: t('builder.splitFull'), upper_lower: t('builder.splitUpperLower'), ul_ppl: t('builder.splitUlPpl'), ppl: t('builder.splitPpl') };
 function genProgrammeName(d = data, answers = null) {
   const a = answers ? genCleanAnswers(answers) : null;
   const split = a && GEN_SPLITS[a.days] ? GEN_SPLIT_NAME[GEN_SPLITS[a.days].id] : '';
-  let base = split ? `${split} ${a.days} jours` : 'Sur mesure';
+  let base = split ? t('builder.nameDays', { split, n: String(a.days) }) : t('builder.nameCustom');
   const zones = (a?.zones || []).map(z => GEN_ZONES[z]?.label.toLowerCase()).filter(Boolean);
   if (split && zones.length && `${base}, ${zones.join(', ')}`.length <= 36) base = `${base}, ${zones.join(', ')}`;
-  if (base.length > 36) base = split.length <= 36 ? split : 'Sur mesure';
+  if (base.length > 36) base = split.length <= 36 ? split : t('builder.nameCustom');
   const taken = new Set(Object.values(d?.userProgrammes || {}).filter(p => !p.archived).map(p => p.name));
   if (!taken.has(base)) return base;
   for (let i = 2; ; i++) if (!taken.has(`${base} ${i}`)) return `${base} ${i}`;

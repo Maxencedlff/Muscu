@@ -22,7 +22,7 @@ const deskPgReadOnly = () => pg.via === 'doc' && !pg.fresh;
 function deskPgReset() { Object.assign(pg, { id: null, draft: null, saved: '', list: [], progId: null, fresh: false, blank: false, open: null, at: 0 }); }
 async function deskPgLeaveOk() {
   if (!deskPgDirty()) return true;
-  return deskConfirm({ title: 'Quitter sans envoyer le programme ?', text: 'Tes changements seront perdus. Touche « Envoyer » pour que ton élève les reçoive.', ok: 'Quitter sans envoyer', danger: true });
+  return deskConfirm({ title: t('sited.pgLeaveTitle'), text: t('sited.pgLeaveText'), ok: t('sited.leaveSendOk'), danger: true });
 }
 
 // Mon compte (programmes, plans diète), relu au plus toutes les 60 s
@@ -78,39 +78,39 @@ const deskPgKg = v => (v === null || v === undefined ? '' : fmtNum(v, 3));
 const deskPgIn = (id, f, k, value, label, { mode = 'numeric', cls = '' } = {}) =>
   `<input class="in ${cls}" id="${id}" data-pg-f="${f}" data-k="${k}" inputmode="${mode}" autocomplete="off" value="${esc(value)}" aria-label="${esc(label)}">`;
 function deskPgRestSel(e, id) {
-  const opts = [['', 'Par défaut'], ...DESK_PG_RESTS.map(s => [String(s), fmtRest(s)])];
+  const opts = [['', t('sited.restDefault')], ...DESK_PG_RESTS.map(s => [String(s), fmtRest(s)])];
   if (e.rest && !DESK_PG_RESTS.includes(e.rest)) opts.push([String(e.rest), fmtRest(e.rest)]);
-  return deskCkSelectHtml(id, `Repos, ${e.name}`, opts, e.rest ? String(e.rest) : '', `data-pg-f="rest" data-k="${e._k}"`);
+  return deskCkSelectHtml(id, t('sited.restAria', { name: exName(e.name) }), opts, e.rest ? String(e.rest) : '', `data-pg-f="rest" data-k="${e._k}"`);
 }
 
 function deskPgRowHtml(e, i, n, rows, name, xs = [e]) {
-  const k = e._k, reps = measureOf(e) === 'reps', rp = deskPgReps(e), ld = deskPgLoads(e);
+  const k = e._k, reps = measureOf(e) === 'reps', rp = deskPgReps(e), ld = deskPgLoads(e), en = exName(e.name);
   const tag = intensText(e, { short: true });
   const role = blockRole(e) ? ` <span class="tag">${esc(blockRoleLabel(e))}</span>` : '';   // js/data/blocks.js
   const muscles = (catalogueEntry(e.name)?.primary || []).slice(0, 3).map(muscleLabel).filter(Boolean).join(', ');
-  const exCell = `<div class="pg-ex"><b>${esc(blockName(e, xs))}</b>${role}${tag ? ` <span class="tag">${esc(tag.charAt(0).toUpperCase() + tag.slice(1))}</span>` : ''}${e.ss ? ' <span class="tag">Superset</span>' : ''}
-    ${muscles ? `<small>${esc(muscles)}</small>` : ''}${e.consigne ? `<span class="cons">${esc(`« ${e.consigne} »`)}</span>` : ''}</div>`;
-  const repsCell = !reps ? `<span class="muted">${esc(measureOf(e) === 'time' ? 'Maintien' : 'Cardio')}</span>`
-    : rp.fixed ? `${deskPgIn(`pg-hi-${k}`, 'repMax', k, rp.hi, `Reps fixes, ${e.name}`)}<span class="muted">reps</span>`
-      : `${deskPgIn(`pg-lo-${k}`, 'repMin', k, rp.lo ?? '', `Reps, bas de la fourchette, ${e.name}`)}<span class="muted">à</span>${deskPgIn(`pg-hi-${k}`, 'repMax', k, rp.hi, `Reps, haut de la fourchette, ${e.name}`)}`;
+  const exCell = `<div class="pg-ex"><b>${esc(blockName(e, xs).replace(e.name, () => en))}</b>${role}${tag ? ` <span class="tag">${esc(tag.charAt(0).toUpperCase() + tag.slice(1))}</span>` : ''}${e.ss ? ' <span class="tag">Superset</span>' : ''}
+    ${muscles ? `<small>${esc(muscles)}</small>` : ''}${e.consigne ? `<span class="cons">${esc(t('sited.quoted', { text: e.consigne }))}</span>` : ''}</div>`;
+  const repsCell = !reps ? `<span class="muted">${esc(t(measureOf(e) === 'time' ? 'sited.hold' : 'sited.cardio'))}</span>`
+    : rp.fixed ? `${deskPgIn(`pg-hi-${k}`, 'repMax', k, rp.hi, t('sited.repsFixedAria', { name: en }))}<span class="muted">reps</span>`
+      : `${deskPgIn(`pg-lo-${k}`, 'repMin', k, rp.lo ?? '', t('sited.repsLoAria', { name: en }))}<span class="muted">${esc(t('sited.to'))}</span>${deskPgIn(`pg-hi-${k}`, 'repMax', k, rp.hi, t('sited.repsHiAria', { name: en }))}`;
   const loadCell = !reps ? '<span class="faint">—</span>' : ld.mode === 'sets'
-    ? `<div class="loads">${ld.loads.map((kg, j) => `<span class="ld">${deskPgIn(`pg-ld${j}-${k}`, `loads.${j}`, k, deskPgKg(kg), `Charge de la série ${j + 1}, ${e.name}`, { mode: 'decimal', cls: kg !== null && j === 0 && prescSetTag(e, 0) ? 'on' : '' })}<small>${esc(prescSetTag(e, j) || `série ${j + 1}`)}</small></span>`).join('')}</div>`
-    : deskPgIn(`pg-ld-${k}`, 'load', k, deskPgKg(ld.load), `Charge prescrite en kilos, ${e.name}`, { mode: 'decimal', cls: 'w' });
+    ? `<div class="loads">${ld.loads.map((kg, j) => `<span class="ld">${deskPgIn(`pg-ld${j}-${k}`, `loads.${j}`, k, deskPgKg(kg), t('sited.setLoadAria', { n: j + 1, name: en }), { mode: 'decimal', cls: kg !== null && j === 0 && prescSetTag(e, 0) ? 'on' : '' })}<small>${esc(prescSetTag(e, j) || t('sited.setLow', { n: j + 1 }))}</small></span>`).join('')}</div>`
+    : deskPgIn(`pg-ld-${k}`, 'load', k, deskPgKg(ld.load), t('sited.loadAria', { name: en }), { mode: 'decimal', cls: 'w' });
   const last = deskPgLast(rows, e);
   const gap = deskPgLoadGap(e, last);
-  const gapHtml = gap ? `<span class="warn blk pg-gap">${esc(`Prescrit ${fmtNum(gap.presc, 2)} kg, fait ${fmtNum(gap.done, 2)} kg`)}</span>${gap.next !== gap.presc
-    ? `<button type="button" class="btn link pg-next" data-pg="use-next" data-k="${k}" data-v="${gap.next}">${esc(`Prescrire ${fmtNum(gap.next, 2)} kg`)}<span class="sr">${esc(`, ${e.name}`)}</span></button>` : ''}` : '';
+  const gapHtml = gap ? `<span class="warn blk pg-gap">${esc(t('sited.gapLine', { a: fmtNum(gap.presc, 2), b: fmtNum(gap.done, 2) }))}</span>${gap.next !== gap.presc
+    ? `<button type="button" class="btn link pg-next" data-pg="use-next" data-k="${k}" data-v="${gap.next}">${esc(t('sited.prescribe', { v: fmtNum(gap.next, 2) }))}<span class="sr">${esc(`, ${en}`)}</span></button>` : ''}` : '';
   const lastCell = last ? `<span class="tnum">${esc(last.text)}</span>${last.word ? `<span class="${last.status === 'under' ? 'warn' : 'green'} blk">${esc(last.word)}</span>` : ''}<small class="blk faint">${esc(fmtDate(last.doneAt, 'short'))}</small>${gapHtml}`
-    : `<span class="${reps ? 'muted' : 'faint'}">${reps ? 'Pas encore fait' : '—'}</span>`;
+    : `<span class="${reps ? 'muted' : 'faint'}">${reps ? esc(t('sited.notDoneYet')) : '—'}</span>`;
   const open = pg.open === k;
   return `<li class="pg-row${open ? ' open' : ''}" data-k="${k}">
     ${exCell}
-    <div class="pg-c pg-sets"><span class="pg-l" aria-hidden="true">Séries</span><span class="pg-v">${deskPgIn(`pg-sets-${k}`, 'sets', k, e.sets, `Séries, ${e.name}`)}</span></div>
+    <div class="pg-c pg-sets"><span class="pg-l" aria-hidden="true">${esc(t('sited.colSets'))}</span><span class="pg-v">${deskPgIn(`pg-sets-${k}`, 'sets', k, e.sets, t('sited.setsAria', { name: en }))}</span></div>
     <div class="pg-c pg-reps"><span class="pg-l" aria-hidden="true">Reps</span><span class="pg-v">${repsCell}</span></div>
-    <div class="pg-c pg-load"><span class="pg-l" aria-hidden="true">Charge (kg)</span><span class="pg-v">${loadCell}</span></div>
-    <div class="pg-c pg-rest"><span class="pg-l" aria-hidden="true">Repos</span><span class="pg-v">${deskPgRestSel(e, `pg-rest-${k}`)}</span></div>
-    <div class="pg-c pg-last"><span class="pg-l" aria-hidden="true">La dernière fois</span><span class="pg-v blk">${lastCell}</span></div>
-    <div class="pg-act"><button type="button" class="btn link" data-pg="open" data-k="${k}" aria-expanded="${open}" aria-controls="pg-set-${k}" id="pg-open-${k}">Réglages<span class="sr">${esc(`, ${e.name}`)}</span></button></div>
+    <div class="pg-c pg-load"><span class="pg-l" aria-hidden="true">${esc(t('sited.colLoad'))}</span><span class="pg-v">${loadCell}</span></div>
+    <div class="pg-c pg-rest"><span class="pg-l" aria-hidden="true">${esc(t('sited.colRest'))}</span><span class="pg-v">${deskPgRestSel(e, `pg-rest-${k}`)}</span></div>
+    <div class="pg-c pg-last"><span class="pg-l" aria-hidden="true">${esc(t('sited.colLast'))}</span><span class="pg-v blk">${lastCell}</span></div>
+    <div class="pg-act"><button type="button" class="btn link" data-pg="open" data-k="${k}" aria-expanded="${open}" aria-controls="pg-set-${k}" id="pg-open-${k}">${esc(t('sited.settings'))}<span class="sr">${esc(`, ${en}`)}</span></button></div>
     ${open ? deskPgSettingsHtml(e, i, n, name) : ''}
   </li>`;
 }
@@ -121,63 +121,66 @@ function deskPgSettingsHtml(e, i, n, name) {
   const sub = !!TECHS[tc.tech]?.sub;
   const where = tc.where;
   const chip = (act, v, on, label, role = 'radio') => `<button type="button" class="chip" role="${role}" aria-checked="${on}" data-pg="${act}" data-k="${k}" data-v="${v}">${esc(label)}</button>`;
-  const chips = sub ? `<div class="fld sm"><span id="pg-wh-${k}">Sur quelle série</span><div class="chips" role="group" aria-labelledby="pg-wh-${k}">
-      ${chip('where', 'last', where === 'last', 'Dernière')}${chip('where', 'all', where === 'all', 'Toutes')}
-      ${Array.from({ length: e.sets }, (_, j) => chip('set-n', j + 1, Array.isArray(where) ? where.includes(j + 1) : where === 'all' || j === e.sets - 1, `Série ${j + 1}`, 'checkbox')).join('')}
+  const chips = sub ? `<div class="fld sm"><span id="pg-wh-${k}">${esc(t('sited.whichSet'))}</span><div class="chips" role="group" aria-labelledby="pg-wh-${k}">
+      ${chip('where', 'last', where === 'last', t('sited.lastSet'))}${chip('where', 'all', where === 'all', t('sited.allSets'))}
+      ${Array.from({ length: e.sets }, (_, j) => chip('set-n', j + 1, Array.isArray(where) ? where.includes(j + 1) : where === 'all' || j === e.sets - 1, t('sited.setN', { n: j + 1 }), 'checkbox')).join('')}
     </div><span class="t2">${esc(intensText(e) || '')}</span></div>` : '';
-  return `<div class="pg-set" id="pg-set-${k}" role="group" aria-label="${esc(`Réglages de ${e.name}`)}">
-    <div class="fld sm"><span id="pg-ro-${k}">Rôle</span><div class="seg" role="radiogroup" aria-labelledby="pg-ro-${k}">${radio('role', 'normal', !blockRole(e), 'Normal')}${radio('role', 'prefat', blockRole(e) === 'prefat', BLOCK_ROLES.prefat)}${radio('role', 'warmup', blockRole(e) === 'warmup', BLOCK_ROLES.warmup)}</div>
+  return `<div class="pg-set" id="pg-set-${k}" role="group" aria-label="${esc(t('sited.settingsOf', { name: exName(e.name) }))}">
+    <div class="fld sm"><span id="pg-ro-${k}">${esc(t('sited.role'))}</span><div class="seg" role="radiogroup" aria-labelledby="pg-ro-${k}">${radio('role', 'normal', !blockRole(e), t('block.normal'))}${radio('role', 'prefat', blockRole(e) === 'prefat', BLOCK_ROLES.prefat)}${radio('role', 'warmup', blockRole(e) === 'warmup', BLOCK_ROLES.warmup)}</div>
       <span class="t2">${esc(BLOCK_ROLE_HELP)}</span></div>
-    ${reps ? `<div class="fld sm"><span id="pg-rm-${k}">Reps</span><div class="seg" role="radiogroup" aria-labelledby="pg-rm-${k}">${radio('reps-mode', 'range', !rp.fixed, 'Fourchette')}${radio('reps-mode', 'fixed', rp.fixed, 'Fixes')}</div></div>
-    <div class="fld sm"><span id="pg-lm-${k}">Charge prescrite</span><div class="seg" role="radiogroup" aria-labelledby="pg-lm-${k}">${radio('load-mode', 'one', ld.mode === 'one', 'Même charge')}${radio('load-mode', 'sets', ld.mode === 'sets', 'Série par série')}</div>
-      <span class="t2">${esc(`${name} la voit dans sa séance, avec la fourchette. Vide : pas de charge prescrite.`)}</span></div>
-    <div class="fld sm"><span aria-hidden="true">Technique d'intensification</span>${deskCkSelectHtml(`pg-tech-${k}`, `Technique d'intensification, ${e.name}`, DESK_PG_TECHS, tc.tech, `data-pg-f="tech" data-k="${k}"`)}</div>
+    ${reps ? `<div class="fld sm"><span id="pg-rm-${k}">Reps</span><div class="seg" role="radiogroup" aria-labelledby="pg-rm-${k}">${radio('reps-mode', 'range', !rp.fixed, t('sited.repsRange'))}${radio('reps-mode', 'fixed', rp.fixed, t('sited.repsFixed'))}</div></div>
+    <div class="fld sm"><span id="pg-lm-${k}">${esc(t('sited.prescLoad'))}</span><div class="seg" role="radiogroup" aria-labelledby="pg-lm-${k}">${radio('load-mode', 'one', ld.mode === 'one', t('sited.sameLoad'))}${radio('load-mode', 'sets', ld.mode === 'sets', t('sited.perSet'))}</div>
+      <span class="t2">${esc(t('sited.prescHelp', { name }))}</span></div>
+    <div class="fld sm"><span aria-hidden="true">${t('sited.tech')}</span>${deskCkSelectHtml(`pg-tech-${k}`, t('sited.techAria', { name: exName(e.name) }), DESK_PG_TECHS, tc.tech, `data-pg-f="tech" data-k="${k}"`)}</div>
     ${chips}` : ''}
-    <div class="fld sm pg-cons"><label for="pg-cons-${k}">Consigne pour ${esc(name)}</label><textarea id="pg-cons-${k}" data-pg-f="consigne" data-k="${k}" rows="2" maxlength="${CONSIGNE_MAX}" placeholder="Ex : 2 reps en réserve sur la série lourde">${esc(e.consigne || '')}</textarea></div>
-    <div class="ck-acts"><button type="button" class="btn" data-pg="up" data-k="${k}" ${i === 0 ? 'aria-disabled="true"' : ''}>${deskIcon('up', 'sm')}Monter</button>
-      <button type="button" class="btn" data-pg="down" data-k="${k}" ${i === n - 1 ? 'aria-disabled="true"' : ''}>${deskIcon('down', 'sm')}Descendre</button>
-      <button type="button" class="btn danger" data-pg="remove" data-k="${k}">${deskIcon('trash', 'sm')}Retirer l'exercice</button></div>
+    <div class="fld sm pg-cons"><label for="pg-cons-${k}">${esc(t('sited.consFor', { name }))}</label><textarea id="pg-cons-${k}" data-pg-f="consigne" data-k="${k}" rows="2" maxlength="${CONSIGNE_MAX}" placeholder="${esc(t('sited.consPh'))}">${esc(e.consigne || '')}</textarea></div>
+    <div class="ck-acts"><button type="button" class="btn" data-pg="up" data-k="${k}" ${i === 0 ? 'aria-disabled="true"' : ''}>${deskIcon('up', 'sm')}${esc(t('sited.moveUp'))}</button>
+      <button type="button" class="btn" data-pg="down" data-k="${k}" ${i === n - 1 ? 'aria-disabled="true"' : ''}>${deskIcon('down', 'sm')}${esc(t('sited.moveDown'))}</button>
+      <button type="button" class="btn danger" data-pg="remove" data-k="${k}">${deskIcon('trash', 'sm')}${t('sited.removeEx')}</button></div>
   </div>`;
 }
 
 function deskPgHtml(r) {
   const name = r.name;
-  if (pg.id !== r.id || pg.loading) return '<div class="empty" role="status">Chargement du programme…</div>';
-  if (pg.kind) return `<div class="empty" role="alert">${esc(deskErrorText(pg.kind))}<br><button type="button" class="btn tint" data-pg="retry">Réessayer</button></div>`;
+  if (pg.id !== r.id || pg.loading) return `<div class="empty" role="status">${esc(t('sited.pgLoading'))}</div>`;
+  if (pg.kind) return `<div class="empty" role="alert">${esc(deskErrorText(pg.kind))}<br><button type="button" class="btn tint" data-pg="retry">${esc(t('common.retry'))}</button></div>`;
   const mine = deskSendableProgs(deskDocCache.data);
   if (!pg.draft) {
-    return `<div class="empty"><b>${esc(`Aucun programme envoyé à ${name} pour l'instant.`)}</b><br>${mine.length ? 'Crée-lui un programme, ou choisis un des tiens : tu règles ses séances ici avant de l\'envoyer.' : 'Crée-lui un programme : tu ajoutes ses séances et ses exercices ici, puis tu l\'envoies.'}
-      <br><button type="button" class="btn tint" data-pg="new">${deskIcon('plus', 'sm')}${esc(`Nouveau programme pour ${name}`)}</button>
-      ${mine.length ? '<button type="button" class="btn" data-pg="send-mine">Choisir un de mes programmes</button>' : ''}</div>`;
+    return `<div class="empty"><b>${esc(t('sited.pgNoneSent', { name }))}</b><br>${t(mine.length ? 'sited.pgNoneMine' : 'sited.pgNoneNew')}
+      <br><button type="button" class="btn tint" data-pg="new">${deskIcon('plus', 'sm')}${esc(t('sited.pgNewFor', { name }))}</button>
+      ${mine.length ? `<button type="button" class="btn" data-pg="send-mine">${esc(t('sited.pgPickMine'))}</button>` : ''}</div>`;
   }
   const d = pg.draft, s = d.sessions[pg.sel] || d.sessions[0];
   const cur = pg.list.find(p => p.id === pg.progId);
   const rows = view.student?.id === r.id ? view.student.sessions || [] : [];
-  const sessTabs = d.sessions.map((x, i) => `<button type="button" role="radio" aria-checked="${i === pg.sel}" class="${i === pg.sel ? 'on' : ''}" data-pg="session" data-v="${i}">${esc(x.label)}</button>`).join('');
+  const sessTabs = d.sessions.map((x, i) => `<button type="button" role="radio" aria-checked="${i === pg.sel}" class="${i === pg.sel ? 'on' : ''}" data-pg="session" data-v="${i}">${esc(deskPgSessShown(x))}</button>`).join('');
+  const progShown = x => deskPgNameShown(builtinProgName(x.id, x.data.name), name);
+  const dName = deskPgNameShown(builtinProgName(pg.progId, d.name), name);
   const progSel = pg.list.length + (pg.fresh ? 1 : 0) > 1
-    ? deskCkSelectHtml('pg-prog', 'Programme', [...(pg.fresh ? [[pg.progId, `${d.name} (pas encore envoyé)`]] : []), ...pg.list.map(p => [p.id, p.data.name])], pg.progId, 'data-pg-f="prog"') : '';
-  const info = pg.fresh ? `« ${d.name} » · pas encore envoyé à ${name}` : `« ${d.name} » · ${deskPgSentText(cur, name)}`;
-  const note = deskPgReadOnly() ? `<p class="gfoot pg-note">${esc(`Version de ce programme gardée sur ton compte, en lecture seule : le serveur ne rend pas encore la version reçue par ${name} (mise à jour à venir). Les charges prescrites depuis l'iPhone n'y sont pas ; pour modifier ce programme, passe par l'app en attendant.`)}</p>` : '';
-  const list = s && s.exercises.length ? `<ul class="group pg-list" aria-label="${esc(`Exercices de la séance ${s.label}`)}">
-      <li class="pg-row pg-hdr" aria-hidden="true"><span>Exercice</span><span>Séries</span><span>Reps</span><span>Charge (kg)</span><span class="pg-rest">Repos</span><span>La dernière fois</span><span></span></li>
+    ? deskCkSelectHtml('pg-prog', t('sited.program'), [...(pg.fresh ? [[pg.progId, t('sited.pgNotSentTag', { name: dName })]] : []), ...pg.list.map(p => [p.id, progShown(p)])], pg.progId, 'data-pg-f="prog"') : '';
+  const info = pg.fresh ? t('sited.pgInfoFresh', { prog: dName, name }) : t('sited.pgInfo', { prog: dName, sent: deskPgSentText(cur, name) });
+  const note = deskPgReadOnly() ? `<p class="gfoot pg-note">${esc(t('sited.pgReadOnly', { name }))}</p>` : '';
+  const sLabel = s ? deskPgSessShown(s) : '';
+  const list = s && s.exercises.length ? `<ul class="group pg-list" aria-label="${esc(t('sited.pgExOf', { name: sLabel }))}">
+      <li class="pg-row pg-hdr" aria-hidden="true"><span>${esc(t('sited.colExercise'))}</span><span>${esc(t('sited.colSets'))}</span><span>Reps</span><span>${esc(t('sited.colLoad'))}</span><span class="pg-rest">${esc(t('sited.colRest'))}</span><span>${esc(t('sited.colLast'))}</span><span></span></li>
       ${s.exercises.map((e, i) => deskPgRowHtml(e, i, s.exercises.length, rows, name, s.exercises)).join('')}</ul>`
-    : `<div class="empty">Aucun exercice dans cette séance.</div>`;
+    : `<div class="empty">${esc(t('sited.pgNoEx'))}</div>`;
   const dirty = deskPgDirty();
   // Programme créé ici : séances ajoutées une à une, nom modifiable
-  const addSess = pg.blank && d.sessions.length < DESK_PG_SESS_MAX ? `<button type="button" class="btn link" data-pg="add-session">${deskIcon('plus', 'sm')}Séance</button>` : '';
-  const nameFld = pg.blank ? `<div class="fld sm pg-name"><label for="pg-name">Nom du programme</label><input id="pg-name" class="in wide" data-pg-f="name" maxlength="40" autocomplete="off" value="${esc(d.name)}"></div>` : '';
-  return `<div class="head pg-head"><div class="seg" role="radiogroup" aria-label="Séance">${sessTabs}</div>${addSess}${progSel}
+  const addSess = pg.blank && d.sessions.length < DESK_PG_SESS_MAX ? `<button type="button" class="btn link" data-pg="add-session">${deskIcon('plus', 'sm')}${esc(t('sited.session'))}</button>` : '';
+  const nameFld = pg.blank ? `<div class="fld sm pg-name"><label for="pg-name">${esc(t('sited.pgName'))}</label><input id="pg-name" class="in wide" data-pg-f="name" maxlength="40" autocomplete="off" value="${esc(dName)}"></div>` : '';
+  return `<div class="head pg-head"><div class="seg" role="radiogroup" aria-label="${esc(t('sited.session'))}">${sessTabs}</div>${addSess}${progSel}
       <div class="grow sub pg-info">${esc(info)}</div></div>${note}${nameFld}
     ${list}
-    <form class="pg-add" data-pg-form="add"><label class="sr" for="pg-add">Ajouter un exercice à ${esc(s?.label || 'la séance')}</label>
-      <input id="pg-add" class="in wide" list="pg-names" placeholder="Ajouter un exercice" autocomplete="off" maxlength="80" ${s && s.exercises.length >= DESK_PG_EX_MAX ? 'disabled' : ''}>
-      <datalist id="pg-names">${catalogueNames().map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist>
-      <button class="btn link">${deskIcon('plus', 'sm')}Ajouter</button></form>
-    <div class="savebar${dirty ? ' stick' : ''}" role="region" aria-label="Envoi du programme">
-      <span class="grow muted">${dirty ? `${deskIcon('pen', 'sm')}${esc(pg.fresh ? `Pas encore envoyé à ${name}.` : `Changements pas encore envoyés à ${name}.`)}` : esc(`Charges prescrites par toi ; ${name} les voit dans sa séance avec la fourchette.`)}</span>
-      ${dirty && !pg.fresh ? '<button type="button" class="btn" data-pg="reset">Annuler les changements</button>' : ''}
-      <button type="button" class="btn" data-pg="send-many" ${pg.busy || pg.via === 'doc' ? 'disabled' : ''}>Envoyer à plusieurs élèves</button>
-      <button type="button" class="btn tint" data-pg="send" ${pg.busy ? 'disabled aria-busy="true"' : deskPgReadOnly() ? 'disabled' : ''}>${deskIcon('send', 'sm')}${esc(pg.fresh ? `Envoyer à ${name}` : 'Envoyer la mise à jour')}</button>
+    <form class="pg-add" data-pg-form="add"><label class="sr" for="pg-add">${esc(t('sited.addExTo', { name: sLabel || t('sited.theSession') }))}</label>
+      <input id="pg-add" class="in wide" list="pg-names" placeholder="${esc(t('sited.addEx'))}" autocomplete="off" maxlength="80" ${s && s.exercises.length >= DESK_PG_EX_MAX ? 'disabled' : ''}>
+      <datalist id="pg-names">${catalogueNames().map(x => `<option value="${esc(exName(x))}"></option>`).join('')}</datalist>
+      <button class="btn link">${deskIcon('plus', 'sm')}${esc(t('diet.add'))}</button></form>
+    <div class="savebar${dirty ? ' stick' : ''}" role="region" aria-label="${esc(t('sited.pgBarAria'))}">
+      <span class="grow muted">${dirty ? `${deskIcon('pen', 'sm')}${esc(t(pg.fresh ? 'sited.pgNotSentTo' : 'sited.pgChangesNotSent', { name }))}` : esc(t('sited.pgPrescBy', { name }))}</span>
+      ${dirty && !pg.fresh ? `<button type="button" class="btn" data-pg="reset">${esc(t('sited.discardChanges'))}</button>` : ''}
+      <button type="button" class="btn" data-pg="send-many" ${pg.busy || pg.via === 'doc' ? 'disabled' : ''}>${esc(t('sited.sendSeveral'))}</button>
+      <button type="button" class="btn tint" data-pg="send" ${pg.busy ? 'disabled aria-busy="true"' : deskPgReadOnly() ? 'disabled' : ''}>${deskIcon('send', 'sm')}${esc(pg.fresh ? t('sited.sendTo', { name }) : t('sited.sendUpdate'))}</button>
     </div>`;
 }
 
@@ -187,22 +190,27 @@ function deskPgHtml(r) {
 // en compte avant l'envoi, comme si le coach l'avait quitté
 function deskPgCommitFocused() {
   const t = document.activeElement, f = t?.dataset?.pgF;
-  if (f === 'name' && pg.blank && pg.draft) { pg.draft.name = t.value.trim().slice(0, 40) || pg.draft.name; return; }
+  if (f === 'name' && pg.blank && pg.draft) { pg.draft.name = deskPgNameIn(t.value); return; }
   if (!f || f === 'prog' || !t.dataset.k) return;
   const x = deskPgEx(t.dataset.k);
   if (x) deskPgPatch(x.e, f, t.value);
+}
+// Nom tapé dans le champ du programme créé ici ; le nom par défaut affiché (anglais) reste celui enregistré
+function deskPgNameIn(v) {
+  if (v === deskPgNameShown(pg.draft.name, deskChatRow(pg.id)?.name)) return pg.draft.name;
+  return v.trim().slice(0, 40) || pg.draft.name;
 }
 // Programme créé ici : une séance sans exercice n'est pas envoyée (elle arriverait vide chez l'élève)
 function deskPgBlankOk() {
   const empty = pg.blank && deskPgEmptySession(pg.draft);
   if (!empty) return true;
   pg.sel = pg.draft.sessions.indexOf(empty); deskRender();
-  deskToast(`Ajoute au moins un exercice à « ${empty.label} » avant d'envoyer.`);
+  deskToast(t('sited.pgAddOne', { name: deskPgSessShown(empty) }));
   document.getElementById('pg-add')?.focus();
   return false;
 }
 async function deskPgSend() {
-  const id = pg.id, name = deskChatRow(id)?.name || 'ton élève';
+  const id = pg.id, name = deskChatRow(id)?.name || t('sited.yourClient');
   if (!pg.draft || pg.busy) return;
   deskPgCommitFocused();
   if (!deskPgBlankOk()) return;
@@ -214,7 +222,7 @@ async function deskPgSend() {
   if (!r.ok) { if (r.kind === 'signed_out') return deskEndSession(); deskToast(coachErrorText(r.kind)); deskRender(); return; }
   deskPgSent(v.data);
   deskRender();
-  deskToast(`Programme envoyé à ${name}`);
+  deskToast(t('sited.pgSent', { name }));
   deskRefresh({ force: true });
 }
 // Envoi réussi : l'éditeur repart de ce qui est parti
@@ -238,13 +246,13 @@ function deskPickStudents({ title, text, preset }) {
         <span class="circ" aria-hidden="true">${deskIcon('check', 'xs')}</span>${deskAvatar(r.name, 'sm-av')}<span class="grow">${esc(r.name)}<span class="t2 blk">${esc(r.phase?.text || '')}</span></span></button>`).join('');
       const go = dlg.querySelector('[data-cf="yes"]');
       go.disabled = !on.size;
-      go.textContent = on.size ? `Envoyer à ${plural(on.size, 'élève', 'élèves')}` : 'Envoyer';
-      dlg.querySelector('[data-cf="all"]').textContent = rows.every(r => on.has(r.id)) ? 'Tout décocher' : 'Tout cocher';
+      go.textContent = on.size ? t('sited.sendToClients', { n: on.size }) : t('sited.send');
+      dlg.querySelector('[data-cf="all"]').textContent = t(rows.every(r => on.has(r.id)) ? 'sited.uncheckAll' : 'sited.checkAll');
       frTypoNode(dlg);
     };
     dlg.innerHTML = `<h2 id="pk-title" class="dlg-t">${esc(title)}</h2><p class="dlg-p">${esc(text)}</p>
       <div class="group ch-list" role="group" aria-labelledby="pk-title"></div>
-      <div class="dlg-f"><button type="button" class="btn link" data-cf="all">Tout cocher</button><span class="grow"></span><button type="button" class="btn" data-cf="no">Annuler</button><button type="button" class="btn tint" data-cf="yes">Envoyer</button></div>`;
+      <div class="dlg-f"><button type="button" class="btn link" data-cf="all">${esc(t('sited.checkAll'))}</button><span class="grow"></span><button type="button" class="btn" data-cf="no">${esc(t('common.cancel'))}</button><button type="button" class="btn tint" data-cf="yes">${esc(t('sited.send'))}</button></div>`;
     document.body.appendChild(dlg);
     paint();
     let answer = null;
@@ -270,30 +278,31 @@ async function deskPgSendMany() {
   if (!deskPgBlankOk()) return;
   const v = deskPgPayload(pg.draft, progId);
   if (!v.ok) { deskToast(coachErrorText(v.kind)); return; }
-  const ids = await deskPickStudents({ title: `Envoyer « ${pg.draft.name} »`,
-    text: 'Les élèves cochés reçoivent ces séances. Chacun garde les charges que tu lui as prescrites (rien pour un exercice qu\'il n\'avait pas).', preset: [id] });
+  const progName = deskPgNameShown(builtinProgName(progId, pg.draft.name), deskChatRow(id)?.name);
+  const ids = await deskPickStudents({ title: t('sited.pickClientsTitle', { name: progName }),
+    text: t('sited.pgManyText'), preset: [id] });
   if (!ids?.length) return;
   const limit = coachSendLimit(view.dash?.rows.length || 0);
-  if (ids.length > limit) { deskToast(`La limite est de ${limit} envois sur 24 heures (30, plus 2 par élève) : décoche ${plural(ids.length - limit, 'élève', 'élèves')}.`); return; }
+  if (ids.length > limit) { deskToast(t('sited.sendLimit', { limit: String(limit), who: t('sited.clients', { n: ids.length - limit }) })); return; }
   pg.busy = true; deskRender();
   const res = await coachSendQueue(ids, async uid => {
     if (uid === id) return deskSendProg(uid, progId, v.data);
     // Ses charges : lues de ce qu'il a reçu ; lecture impossible → rien ne part pour lui (jamais ses charges effacées)
     const theirs = await deskLoadSentProgs(uid);
     if (!theirs.ok) return theirs;
-    const t = theirs.data.programmes.find(p => p.id === progId)?.data || null;
-    const o = deskPgPayload(deskPgForOther(pg.draft, t), progId);
+    const prev = theirs.data.programmes.find(p => p.id === progId)?.data || null;
+    const o = deskPgPayload(deskPgForOther(pg.draft, prev), progId);
     return o.ok ? deskSendProg(uid, progId, o.data) : o;
   });
   pg.busy = false;
   if (res.sent.includes(id)) deskPgSent(v.data);
   deskRender();
-  const nameOf = u => deskChatRow(u)?.name || 'élève';
-  if (!res.failed.length && !res.left) deskToast(`« ${pg.draft.name} » envoyé à ${plural(res.sent.length, 'élève', 'élèves')}`);
+  const nameOf = u => deskChatRow(u)?.name || t('sited.client');
+  if (!res.failed.length && !res.left) deskToast(t('sited.namedSentTo', { name: progName, who: t('sited.clients', { n: res.sent.length }) }));
   else {
     const why = res.rate ? coachErrorText('send_rate') : coachErrorText(res.failed[0]?.kind);
-    await deskConfirm({ title: res.sent.length ? `Envoyé à ${res.sent.length} sur ${ids.length}` : 'Rien n\'a été envoyé',
-      text: `${why} Pas reçu : ${[...res.failed.map(f => f.uid), ...ids.filter(u => !res.sent.includes(u) && !res.failed.some(f => f.uid === u))].map(nameOf).join(', ')}.`, ok: 'OK', cancel: false });
+    await deskConfirm({ title: res.sent.length ? t('sited.sentNOfM', { sent: String(res.sent.length), n: String(ids.length) }) : t('sited.nothingSent'),
+      text: t('sited.notReceived', { why, names: [...res.failed.map(f => f.uid), ...ids.filter(u => !res.sent.includes(u) && !res.failed.some(f => f.uid === u))].map(nameOf).join(', ') }), ok: t('common.ok'), cancel: false });
   }
   deskRefresh({ force: true });
 }
@@ -310,7 +319,7 @@ async function deskPgNew(id) {
   const b = deskPgBlank(deskChatRow(id)?.name);
   deskPgUse({ id: b.id, data: b.data }, { fresh: true, blank: true });
   deskRender();
-  deskAnnounce(`« ${b.data.name} » créé, pas encore envoyé : ajoute ses exercices`);
+  deskAnnounce(t('sited.pgCreated', { name: deskPgNameShown(b.data.name, deskChatRow(id)?.name) }));
   document.getElementById('pg-add')?.focus();
 }
 // « Envoyer un programme » (en-tête de la fiche) : un nouveau pour l'élève, ou un de mes programmes, mis dans l'éditeur
@@ -318,11 +327,11 @@ async function deskPgNew(id) {
 async function deskPgPickMine(id) {
   if (deskPgDirty() && pg.id === id && !(await deskPgLeaveOk())) return;
   const doc = await deskDoc();
-  const mine = deskSendableProgs(doc.data), who = deskChatRow(id)?.name || 'ton élève';
+  const mine = deskSendableProgs(doc.data), who = deskChatRow(id)?.name || t('sited.yourClient');
   if (!mine.length) { deskPgNew(id); return; }
   const NEW = '+new';   // jamais un identifiant de programme (COACH_PROG_ID_RE)
-  const choice = await deskChoose({ title: 'Envoyer un programme', text: `Un nouveau programme pour ${who}, ou un des tiens : tu règles ses séances, puis tu l'envoies.`,
-    options: [[NEW, `Nouveau programme pour ${who}`, 'Vide : tu ajoutes ses séances et ses exercices'], ...mine.map(p => [p.id, p.name, plural(p.sessions, 'séance', 'séances')])], ok: 'Ouvrir dans l\'éditeur' });
+  const choice = await deskChoose({ title: t('sited.pgSendTitle'), text: t('sited.pgSendText', { who }),
+    options: [[NEW, t('sited.pgNewFor', { name: who }), t('sited.pgEmptyNew')], ...mine.map(p => [p.id, builtinProgName(p.id, p.name), t('common.sessions', { n: p.sessions })])], ok: t('sited.openEditor') });
   if (!choice) return;
   if (choice === NEW) { deskPgNew(id); return; }
   await deskPgReady(id);
@@ -341,13 +350,13 @@ document.addEventListener('click', async e => {
   if (a === 'new') { if (route.name === 'student') deskPgNew(route.id); return; }
   if (route.tab !== 'programme' || el.getAttribute('aria-disabled') === 'true') return;
   const x = el.dataset.k ? deskPgEx(el.dataset.k) : null;
-  const say = t => deskAnnounce(t);
+  const say = msg => deskAnnounce(msg);
   if (a === 'retry') { deskPgOpen(route.id, { force: true }); return; }
   if (a === 'add-session' && pg.blank) {
     const s = deskPgAddSession(pg.draft);
     if (!s) return;
     pg.sel = pg.draft.sessions.length - 1; pg.open = null; deskRender();
-    say(`${s.label} ajoutée : ajoute ses exercices`); document.getElementById('pg-add')?.focus(); return;
+    say(t('sited.sessAdded', { name: deskPgSessShown(s) })); document.getElementById('pg-add')?.focus(); return;
   }
   if (a === 'session') { pg.sel = Number(el.dataset.v) || 0; pg.open = null; history.replaceState(null, '', `#/eleve/${encodeURIComponent(route.id)}/programme/${encodeURIComponent(pg.draft.sessions[pg.sel].key)}`); deskRender(); document.querySelector(`[data-pg="session"][data-v="${pg.sel}"]`)?.focus(); return; }
   if (a === 'open' && x) { pg.open = pg.open === x.e._k ? null : x.e._k; deskRender(); document.getElementById(`pg-open-${x.e._k}`)?.focus(); return; }
@@ -362,19 +371,19 @@ document.addEventListener('click', async e => {
   }
   if ((a === 'up' || a === 'down') && x) {
     const pos = deskPgMove(x.s, x.e._k, a === 'up' ? -1 : 1);
-    if (pos) { say(`${x.e.name} déplacé en position ${pos}`); deskRender(); document.querySelector(`[data-pg="${a}"][data-k="${x.e._k}"]`)?.focus(); }
+    if (pos) { say(t('sited.movedTo', { name: exName(x.e.name), pos })); deskRender(); document.querySelector(`[data-pg="${a}"][data-k="${x.e._k}"]`)?.focus(); }
     return;
   }
   if (a === 'remove' && x) {
-    if (!(await deskConfirm({ title: `Retirer ${x.e.name} ?`, text: `Il partira de la séance « ${x.s.label} » au prochain envoi.`, ok: 'Retirer', danger: true }))) return;
-    x.s.exercises = x.s.exercises.filter(y => y !== x.e); pg.open = null; say(`${x.e.name} retiré`); deskRender(); document.getElementById('pg-add')?.focus(); return;
+    if (!(await deskConfirm({ title: t('sited.exRemoveTitle', { name: exName(x.e.name) }), text: t('sited.exRemoveText', { name: deskPgSessShown(x.s) }), ok: t('sited.remove'), danger: true }))) return;
+    x.s.exercises = x.s.exercises.filter(y => y !== x.e); pg.open = null; say(t('sited.exRemoved', { name: exName(x.e.name) })); deskRender(); document.getElementById('pg-add')?.focus(); return;
   }
   if (a === 'use-next' && x) {
     // Charge proposée d'après la dernière fois : la lourde passe à cette charge, les allégées suivent du même écart
-    if (deskPgApplyNext(x.e, Number(el.dataset.v))) say(`${x.e.name} : ${fmtNum(Number(el.dataset.v), 2)} kg prescrits, à envoyer à ton élève.`);
+    if (deskPgApplyNext(x.e, Number(el.dataset.v))) say(t('sited.nextSay', { name: exName(x.e.name), v: fmtNum(Number(el.dataset.v), 2) }));
     deskRender(); (document.querySelector(`[data-pg="use-next"][data-k="${x.e._k}"]`) || document.getElementById(`pg-ld0-${x.e._k}`) || document.getElementById(`pg-ld-${x.e._k}`))?.focus(); return;
   }
-  if (a === 'reset') { const cur = pg.list.find(p => p.id === pg.progId); if (cur) deskPgUse(cur); deskRender(); say('Changements annulés'); return; }
+  if (a === 'reset') { const cur = pg.list.find(p => p.id === pg.progId); if (cur) deskPgUse(cur); deskRender(); say(t('sited.changesDiscarded')); return; }
   if (a === 'send') deskPgSend();
   if (a === 'send-many') deskPgSendMany();
 });
@@ -382,7 +391,7 @@ document.addEventListener('change', e => {
   const t = e.target, f = t.dataset?.pgF;
   if (!f || deskRoute().tab !== 'programme') return;
   if (f === 'name') {
-    if (pg.blank && pg.draft) pg.draft.name = t.value.trim().slice(0, 40) || pg.draft.name;
+    if (pg.blank && pg.draft) pg.draft.name = deskPgNameIn(t.value);
     deskPgRenderSafe();
     return;
   }
@@ -416,11 +425,11 @@ document.addEventListener('submit', e => {
   const input = document.getElementById('pg-add'), s = pg.draft?.sessions[pg.sel];
   const ex = deskPgNewExercise(input?.value);
   if (!s || !ex) { input?.focus(); return; }
-  if (s.exercises.length >= DESK_PG_EX_MAX) { deskToast(`${DESK_PG_EX_MAX} exercices au plus par séance.`); return; }
+  if (s.exercises.length >= DESK_PG_EX_MAX) { deskToast(t('sited.exMax', { n: String(DESK_PG_EX_MAX) })); return; }
   s.exercises.push(ex);
   pg.open = ex._k;
   deskRender();
-  deskAnnounce(`${ex.name} ajouté à ${s.label} : 3 séries de 8 à 12 reps`);
+  deskAnnounce(t('sited.exAdded', { name: exName(ex.name), session: deskPgSessShown(s) }));
   document.getElementById(`pg-sets-${ex._k}`)?.focus();
 });
 window.addEventListener('beforeunload', e => { if (deskPgDirty()) { e.preventDefault(); e.returnValue = ''; } });

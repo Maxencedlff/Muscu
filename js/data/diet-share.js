@@ -115,7 +115,8 @@ function dietShareStatus(x, { today = false } = {}) {
   else s = meals.length && done === meals.length ? 'ok' : done ? 'part' : 'off';
   return today && s !== 'ok' ? 'today' : s;
 }
-const DIET_SHARE_WORDS = { ok: 'suivi', part: 'partiel', off: 'pas suivi', none: 'rien de noté', today: 'en cours' };
+// Mots des pastilles, dans la langue de l'app (fixée au chargement)
+const DIET_SHARE_WORDS = { ok: t('diet.shareOk'), part: t('diet.sharePart'), off: t('diet.shareOff'), none: t('diet.shareNone'), today: t('diet.shareToday') };
 
 // ── Coach : nettoyage de ce que rend le serveur ─────────────
 
@@ -176,7 +177,7 @@ function dietShareWarn(ov, now = Date.now()) {
   if (!Number.isFinite(ov.since) || ov.since > first) return false;
   return days.every(day => ['off', 'none'].includes(dietShareStatus(ov.days[day] || null)));
 }
-const DIET_SHARE_WARN_TEXT = 'Diète pas suivie 3 jours';   // le mot des pastilles (« Pas suivi »), décision du 19/11
+const DIET_SHARE_WARN_TEXT = t('diet.shareWarn');   // le mot des pastilles (« Pas suivi »), décision du 19/11
 // Jours suivis sur les 7 derniers (aujourd'hui compté seulement s'il est déjà suivi), pour la ligne de Mes élèves ;
 // null sans partage
 function dietShareWeekCount(ov, now = Date.now()) {

@@ -154,8 +154,8 @@ function ckmClock(ms) {
 // Durée dite par VoiceOver : « 42 secondes », « 1 minute 5 »
 function ckmSpoken(ms) {
   const s = Math.max(0, Math.round((Number(ms) || 0) / 1000)), m = Math.floor(s / 60), r = s % 60;
-  if (!m) return `${s} seconde${s > 1 ? 's' : ''}`;
-  return `${m} minute${m > 1 ? 's' : ''}${r ? ` ${r}` : ''}`;
+  if (!m) return t('common.spokenSeconds', { n: s });
+  return r ? t('common.spokenMinSec', { n: m, s: r }) : t('common.spokenMinutes', { n: m });
 }
 const ckmKindOk = k => Object.hasOwn(CKM_KINDS, k);
 const ckmDurOk = (kind, ms) => ckmKindOk(kind) && Number.isInteger(ms) && ms >= CKM_MIN_MS && ms <= CKM_KINDS[kind].maxMs;

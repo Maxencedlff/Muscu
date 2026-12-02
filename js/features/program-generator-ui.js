@@ -91,7 +91,7 @@ function genScreen(step, title, body, { lead = '' } = {}) {
     <div class="view prog-gen view--grouped">
       ${navBar({ title, large: true })}
       <div class="scr">
-        ${q <= GEN_QUESTIONS ? `<p class="gen-step">Question ${q} sur ${GEN_QUESTIONS}</p>` : ''}
+        ${q <= GEN_QUESTIONS ? `<p class="gen-step">${t('builder.step', { q: String(q), total: String(GEN_QUESTIONS) })}</p>` : ''}
         ${lead ? `<p class="prog-info__why gen-lead">${lead}</p>` : ''}
         ${body}
       </div>
@@ -99,7 +99,7 @@ function genScreen(step, title, body, { lead = '' } = {}) {
 }
 // Bouton pour continuer collé au bas de l'écran (pas de barre d'onglets pendant les questions, updateChrome) : à la question 7,
 // sous deux longues listes, il était hors de l'écran (panel du 26/11)
-function genNextBtn(step, label = 'Suivant') {
+function genNextBtn(step, label = t('common.next')) {
   return `<div class="prog-info__actions gen-next-bar"><button class="btn btn--primary prog-info__btn" data-action="gen-next" data-step="${step}">${label}</button></div>`;
 }
 
@@ -110,51 +110,51 @@ const GEN_SCREENS = {
       <button class="cell cell--nav" data-action="${action}">
         ${cellIco(ico, 'gray')}
         <span class="cell__body"><span class="cell__title">${title}</span></span>
-        <span class="cell__value num"${value ? '' : ' aria-label="Non renseigné"'}>${value ? esc(value) : '—'}</span>
+        <span class="cell__value num"${value ? '' : ` aria-label="${t('builder.notSet')}"`}>${value ? esc(value) : '—'}</span>
         ${icon('chevron.right', 16)}
       </button>`;
-    const sex = p.sex === 'male' ? 'Homme' : p.sex === 'female' ? 'Femme' : '';
-    return genScreen('toi', 'Sur mesure', `
+    const sex = p.sex === 'male' ? t('builder.male') : p.sex === 'female' ? t('builder.female') : '';
+    return genScreen('toi', t('builder.title'), `
       <div class="group">
-        ${cell('set-profile-age', 'birthday', 'Âge', p.age ? `${p.age} ans` : '')}
-        ${cell('set-profile-height', 'ruler', 'Taille', p.heightCm ? `${fmtNum(p.heightCm)} cm` : '')}
-        ${cell('set-body-weight', 'bathroom.scale', 'Poids', p.kg ? `${fmtW(p.kg)} ${unitLbl()}` : '')}
-        ${cell('set-strength-sex', 'sex', 'Sexe', sex)}
+        ${cell('set-profile-age', 'birthday', t('builder.age'), p.age ? t('builder.ageValue', { n: String(p.age) }) : '')}
+        ${cell('set-profile-height', 'ruler', t('builder.height'), p.heightCm ? `${fmtNum(p.heightCm)} cm` : '')}
+        ${cell('set-body-weight', 'bathroom.scale', t('builder.weight'), p.kg ? `${fmtW(p.kg)} ${unitLbl()}` : '')}
+        ${cell('set-strength-sex', 'sex', t('builder.sex'), sex)}
       </div>
       <div class="group-foot">${PT.generatorFoot}
-        Taille et poids choisissent les tractions, assistées ou non. Le sexe ne change rien.</div>
-      ${genNextBtn('toi', 'Commencer')}`,
-    { lead: `${GEN_QUESTIONS} questions, puis un programme que tu peux modifier.` });
+        ${t('builder.profileFoot')}</div>
+      ${genNextBtn('toi', t('builder.start'))}`,
+    { lead: t('builder.lead', { n: String(GEN_QUESTIONS) }) });
   },
-  objectif: () => genScreen('objectif', 'Objectif', `<div class="group">${Object.entries(GEN_GOALS)
+  objectif: () => genScreen('objectif', t('builder.goal'), `<div class="group">${Object.entries(GEN_GOALS)
     .map(([k, g]) => genOption('gen-set', k, g.label, g.sub, genAns.goal === k)).join('')}</div>`),
-  niveau: () => genScreen('niveau', 'Niveau', `<div class="group">${Object.entries(GEN_LEVELS)
-    .map(([k, l]) => genOption('gen-set', k, l.label, genAns.levelGuess && genAns.level === k ? `${l.sub} · d'après ton historique` : l.sub, genAns.level === k)).join('')}</div>`),
-  jours: () => genScreen('jours', 'Jours par semaine', `<div class="group">${GEN_DAYS
-    .map(n => genOption('gen-set', n, `${n} jours`, '', genAns.days === n)).join('')}</div>`, { lead: 'Ceux où tu peux venir sur une semaine normale.' }),
-  duree: () => genScreen('duree', 'Temps par séance', `<div class="group">${GEN_MINUTES
-    .map(n => genOption('gen-set', n, `${n} min`, '', genAns.minutes === n)).join('')}</div>`, { lead: 'Échauffement compris. Aucune séance ne dépasse ce temps.' }),
+  niveau: () => genScreen('niveau', t('builder.level'), `<div class="group">${Object.entries(GEN_LEVELS)
+    .map(([k, l]) => genOption('gen-set', k, l.label, genAns.levelGuess && genAns.level === k ? t('builder.fromHistory', { sub: l.sub }) : l.sub, genAns.level === k)).join('')}</div>`),
+  jours: () => genScreen('jours', t('builder.days'), `<div class="group">${GEN_DAYS
+    .map(n => genOption('gen-set', n, t('builder.daysOption', { n: String(n) }), '', genAns.days === n)).join('')}</div>`, { lead: t('builder.daysLead') }),
+  duree: () => genScreen('duree', t('builder.time'), `<div class="group">${GEN_MINUTES
+    .map(n => genOption('gen-set', n, t('builder.minOption', { n: String(n) }), '', genAns.minutes === n)).join('')}</div>`, { lead: t('builder.timeLead') }),
   materiel: () => {
     const a = genAnswers(), gym = a.gym === true;
     const fixed = a.equip.includes('halteres_fixes');
-    const loads = a.dbLoads.length ? `Charges : ${a.dbLoads.map(v => fmtNum(v)).join(', ')} kg` : 'Touche pour donner leurs charges';
-    return genScreen('materiel', 'Matériel', `
-      <div class="group">${genCheck('gen-gym', 'salle', 'Salle complète', 'Barres, haltères, machines, poulies', gym)}</div>
-      <div class="group-title">Ou ce que tu as</div>
+    const loads = a.dbLoads.length ? t('builder.loadsList', { loads: a.dbLoads.map(v => fmtNum(v)).join(', ') }) : t('builder.loadsTap');
+    return genScreen('materiel', t('builder.equipment'), `
+      <div class="group">${genCheck('gen-gym', 'salle', t('builder.fullGym'), t('builder.fullGymSub'), gym)}</div>
+      <div class="group-title">${t('builder.orWhatYouHave')}</div>
       <div class="group">${GEN_EQUIP.map(e => genCheck('gen-equip', e.id, e.label, e.id === 'halteres_fixes' && fixed && !gym ? loads : '', !gym && a.equip.includes(e.id))).join('')}</div>
-      ${fixed && !gym ? '<div class="group"><button class="cell cell--action" data-action="gen-db-loads"><span>Charges des haltères fixes</span></button></div>' : ''}
-      <div class="group-foot">Sans rien cocher, le programme se fait au poids du corps.</div>
+      ${fixed && !gym ? `<div class="group"><button class="cell cell--action" data-action="gen-db-loads"><span>${t('builder.fixedLoads')}</span></button></div>` : ''}
+      <div class="group-foot">${t('builder.equipFoot')}</div>
       ${genNextBtn('materiel')}`);
   },
   options: () => {
     const a = genAnswers();
-    return genScreen('options', 'Priorités et limites', `
-      <div class="group-title">Zones à travailler plus, facultatif</div>
+    return genScreen('options', t('builder.options'), `
+      <div class="group-title">${t('builder.zonesTitle')}</div>
       <div class="group">${Object.entries(GEN_ZONES).map(([k, z]) => genCheck('gen-zone', k, z.label, '', a.zones.includes(k))).join('')}</div>
-      <div class="group-title">Douleurs ou limites, facultatif</div>
+      <div class="group-title">${t('builder.limitsTitle')}</div>
       <div class="group">${Object.entries(GEN_LIMITS).map(([k, l]) => genCheck('gen-limit', k, l.label, l.sub, a.limits.includes(k))).join('')}</div>
-      <div class="group-foot">Les exercices qui chargent la zone sont retirés ou remplacés. Ce n'est pas un avis médical. Si une douleur persiste, parles-en à un professionnel de santé.</div>
-      ${genNextBtn('options', 'Voir le programme')}`);
+      <div class="group-foot">${t('builder.limitsRemoved')} ${t('builder.notMedical')}</div>
+      ${genNextBtn('options', t('builder.seeProgram'))}`);
   },
   apercu: () => renderGenPreview(),
 };
@@ -171,20 +171,22 @@ function renderGenPreview() {
   if (prio.length) prio.forEach(k => { levels[k] = 1; });
   else MUSCLES.forEach(m => { if (r.weekly[m.id] > 0) levels[m.id] = Math.max(0.25, Math.min(1, r.weekly[m.id] / max)); });
   const prioWords = prio.map(genMuscleWord);
-  const mapLabel = prio.length ? `En rouge : ${prioWords.length > 1 ? 'tes priorités' : 'ta priorité'}, ${prioWords.join(' et ')}` : `Muscles travaillés par ${name}`;
+  const mapLabel = prio.length
+    ? t('builder.mapPrio', { which: t(prioWords.length > 1 ? 'builder.yourPriorities' : 'builder.yourPriority'), list: prioWords.join(t('builder.mapJoin')) })
+    : t('builder.mapWorked', { name });
   const vol = GEN_TRACKED.filter(k => r.weekly[k] > 0).map(k => {
     const n = Math.round(r.weekly[k]);
     return `<div class="cell"><span class="cell__body"><span class="cell__title">${esc(muscleLabel(k))}</span></span>
-      <span class="cell__value num">${plural(n, 'série', 'séries')}</span></div>`;
+      <span class="cell__value num">${t('common.sets', { n })}</span></div>`;
   }).join('');
-  const reps = ex => `${ex.sets} × ${ex.repMin} à ${ex.repMax} reps`;
+  const reps = ex => t('builder.scheme', { sets: String(ex.sets), min: String(ex.repMin), max: String(ex.repMax) });
   const sessions = r.sessions.map(s => `
-      <div class="group-title gen-sess-title"><span>${esc(s.label)}</span><span class="num" aria-label="environ ${s.minutes} minutes">≈ ${s.minutes} min</span></div>
+      <div class="group-title gen-sess-title"><span>${esc(s.label)}</span><span class="num" aria-label="${t('builder.aboutMin', { n: String(s.minutes) })}">≈ ${s.minutes} min</span></div>
       <div class="group">${s.exercises.map(ex => `
         <div class="cell gen-ex">
           <span class="cell__body">
-            <span class="cell__title">${esc(ex.name)}</span>
-            <span class="cell__sub num" aria-label="${ex.sets} séries de ${ex.repMin} à ${ex.repMax} répétitions, repos ${fmtRestSpoken(ex.rest)}">${reps(ex)} · repos ${fmtRest(ex.rest)}</span>
+            <span class="cell__title">${esc(exName(ex.name))}</span>
+            <span class="cell__sub num" aria-label="${t('builder.schemeSpoken', { sets: String(ex.sets), min: String(ex.repMin), max: String(ex.repMax), rest: fmtRestSpoken(ex.rest) })}">${t('builder.schemeRest', { scheme: reps(ex), rest: fmtRest(ex.rest) })}</span>
           </span>
         </div>`).join('')}</div>`).join('');
   return `
@@ -196,14 +198,14 @@ function renderGenPreview() {
           ${bodyMapHtml(levels, { captions: true, label: mapLabel })}
           ${prio.length ? `<p class="gen-map-cap" aria-hidden="true">${esc(mapLabel)}</p>` : ''}
         </div>
-        <div class="group-title">Séries par muscle et par semaine</div>
+        <div class="group-title">${t('builder.volumeTitle')}</div>
         <div class="group">${vol}</div>
-        <div class="group-foot">1 série par muscle principal, ½ par muscle secondaire, comme dans Progrès.</div>
+        <div class="group-foot">${t('builder.volumeFoot')}</div>
         ${sessions}
         ${r.notes.length ? `<div class="group-foot gen-notes">${r.notes.map(n => `<p>${esc(n)}</p>`).join('')}</div>` : ''}
         <div class="prog-info__actions">
-          <button class="btn btn--primary prog-info__btn" data-action="gen-use">Utiliser ce programme</button>
-          <button class="btn btn--secondary prog-info__btn" data-action="gen-edit">Modifier les réponses</button>
+          <button class="btn btn--primary prog-info__btn" data-action="gen-use">${t('builder.use')}</button>
+          <button class="btn btn--secondary prog-info__btn" data-action="gen-edit">${t('builder.editAnswers')}</button>
         </div>
       </div>
     </div>`;
@@ -225,10 +227,10 @@ const GEN_SET = {
 // Charges des haltères fixes, en kilos (« 4 8 12 », virgule décimale acceptée)
 async function genAskLoads() {
   // 100 caractères : 20 charges « 12,5 » séparées d'un espace tiennent (40, la longueur d'avant, en coupait la moitié en silence)
-  const raw = await askText({ title: 'Haltères fixes', message: 'Charges en kg, séparées par un espace. Exemple : 4 8 12',
+  const raw = await askText({ title: t('builder.loadsTitle'), message: t('builder.loadsMsg'),
     value: genAns.dbLoads.map(v => fmtNum(v)).join(' '), placeholder: '4 8 12', max: 100,
     // Un morceau illisible (« -4 », « 1e3 », « 2,5,5kg ») : refus dit sous le champ, fenêtre ouverte (avant : écarté en silence)
-    validate: v => { const b = genParseLoads(v).bad; return b === undefined ? null : `« ${clipText(b, 12)} » : charge de ${fmtNum(GEN_DB_MIN)} à ${GEN_DB_MAX} kg`; } });
+    validate: v => { const b = genParseLoads(v).bad; return b === undefined ? null : t('builder.loadsBad', { bad: clipText(b, 12), min: fmtNum(GEN_DB_MIN), max: fmtNum(GEN_DB_MAX) }); } });
   if (raw === null) return;
   const r = genParseLoads(raw);
   if (r.bad !== undefined) return;
@@ -261,9 +263,9 @@ registerActions({
   'gen-use': async () => {
     const r = generateProgramme(genInputs());
     const name = genProgrammeName(data, genInputs());
-    const cur = progMeta(data.activeProgramme).name;
-    if (!(await confirmSheet(`Utiliser « ${name} » ?`,
-      `Il devient le programme actif. ${cur} reste dans tes programmes, avec son historique.`, 'Utiliser ce programme', false))) return;
+    const cur = progNameShown(data.activeProgramme);
+    if (!(await confirmSheet(t('builder.useConfirm', { name }),
+      t('builder.useConfirmMsg', { current: cur }), t('builder.use'), false))) return;
     const id = 'u_' + uid();
     const { up, pd } = genProgrammeData(r, name);
     data.userProgrammes[id] = up;
@@ -276,6 +278,6 @@ registerActions({
     showActiveProgramme();   // sa page, sous la liste Programmes (js/features/programme.js)
     // Pas de toast : la page du programme dit déjà son nom et « Programme actif », et le toast cachait « Envoyer ce
     // programme » (panel du 26/11) ; VoiceOver l'entend quand même
-    announce(`Programme actif : ${name}`);
+    announce(t('builder.activeAnnounce', { name }));
   },
 });

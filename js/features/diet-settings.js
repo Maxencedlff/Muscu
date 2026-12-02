@@ -28,7 +28,7 @@ async function dietAskShort(title, message, yes, no) {
       const v = await dialog({ title, message, actions: [
         { label: yes, value: 'yes', style: 'preferred' },
         { label: no, value: 'no' },   // un vrai choix (enregistré), pas « Annuler »
-        { label: 'En savoir plus', value: 'more' },
+        { label: t('diet.learnMore'), value: 'more' },
       ] });
       if (v !== 'more') return v === 'yes' ? true : v === 'no' ? false : null;   // null : fermée sans choisir
       dietOpenPrivacy();
@@ -39,11 +39,10 @@ async function dietAskShort(title, message, yes, no) {
 // Accord « copier sur mon compte » ; renvoie true s'il est donné
 async function dietAskConsent() {
   if (dietConsentOn(data)) return true;
-  const coachText = coachRole().isCoach ? 'Tes plans de nutrition, y compris ceux de tes élèves, peuvent renseigner sur la santé.'
-    : 'Tes plans de nutrition et tes objectifs peuvent renseigner sur ta santé.';
-  const v = await dietAskShort('Copier tes plans sur ton compte ?',
-    `${coachText} Sans accord, ils restent sur ${thisPhone()}.`,
-    'Copier sur mon compte', `Garder sur ${thisPhone()}`);
+  const coachText = t(coachRole().isCoach ? 'diet.consentCoachText' : 'diet.consentText');
+  const v = await dietAskShort(t('diet.consentTitle'),
+    t('diet.consentMsg', { text: coachText, phone: thisPhone() }),
+    t('diet.consentYes'), t('diet.consentKeep', { phone: thisPhone() }));
   if (v === null) return false;
   dietSetConsent(data, v);
   save();
@@ -64,9 +63,7 @@ function dietSyncSoon() {
 async function dietAskCoachAccept({ quiet = false } = {}) {
   if (dietCoachAccepted()) return true;
   const who = coachName();
-  const v = await dietAskShort(`Recevoir les plans de nutrition ${elide('de', who)} ?`,
-    `Ils sont gardés sur le serveur jusqu'au retrait de ton accord. Ils peuvent renseigner sur ta santé.`,
-    'Accepter', 'Pas maintenant');
+  const v = await dietAskShort(t('diet.coachAskTitle', { who }), t('diet.coachAskMsg'), t('diet.coachAskYes'), t('diet.coachAskNo'));
   if (!v) return false;
   return dietCoachApply(true, { quiet });
 }
@@ -76,7 +73,7 @@ async function dietCoachApply(on, { quiet = false } = {}) {
   save();
   haptic();
   // Plan en attente : message court, entier même en texte agrandi maximal (4 lignes au plus, panel t6)
-  if (!quiet) showToast(on ? (dietPending() ? 'Plan reçu. Touche Utiliser' : `Plans ${myCoachWord('du')} acceptés`) : `Plans ${myCoachWord('du')} supprimés du serveur`);
+  if (!quiet) showToast(on ? (dietPending() ? t('diet.coachPending') : t('diet.coachAccepted', { coach: myCoachWord('du') })) : t('diet.coachDeleted', { coach: myCoachWord('du') }));
   coachRefresh();
   return on;
 }
@@ -88,21 +85,21 @@ function renderDietSettings() {
             ${switchHtml(on)}
           </button>`;
   const c = data.dietConsent;
-  const since = c?.on ? `Accord donné le ${esc(fmtDate(Date.parse(c.at), 'short'))}.` : c ? `Tes plans restent sur ${thisPhone()}.` : '';
+  const since = c?.on ? t('diet.consentSince', { date: esc(fmtDate(Date.parse(c.at), 'short')) }) : c ? t('diet.consentLocal', { phone: thisPhone() }) : '';
   const hasCoach = account.user && !!myCoach();
   return `
     <div class="view view--grouped diet-settings-view">
-      ${navBar({ title: 'Réglages', large: true, largeTitle: 'Réglages de la nutrition' })}
+      ${navBar({ title: t('nav.rtSettings'), large: true, largeTitle: t('diet.settingsTitle') })}
       <div class="scr">
-        <div class="group-title">Aliments</div>
+        <div class="group-title">${t('diet.foodsGroup')}</div>
         <div class="group">
           <button class="cell cell--nav" data-action="go-diet-foods">
-            <span class="cell__body"><span class="cell__title">Mes aliments</span><span class="cell__sub">Créés ou scannés</span></span>
+            <span class="cell__body"><span class="cell__title">${t('diet.myFoods')}</span><span class="cell__sub">${t('diet.myFoodsSub')}</span></span>
             <span class="cell__value num">${(data.dietFoods || []).length}</span>${icon('chevron.right', 16)}</button>
         </div>
-        <div class="group-title">Repas du jour</div>
-        <div class="group" role="radiogroup" aria-label="Repas du jour">
-          ${[[false, 'Pré-remplis par le plan', 'Tu coches chaque repas une fois mangé.'], [true, 'Vides', 'Tu notes ce que tu manges. Le plan fixe les objectifs et se copie repas par repas.']].map(([blank, title, sub]) => {
+        <div class="group-title">${t('diet.dayMeals')}</div>
+        <div class="group" role="radiogroup" aria-label="${t('diet.dayMeals')}">
+          ${[[false, t('diet.dayFilled'), t('diet.dayFilledSub')], [true, t('diet.dayEmpty'), t('diet.dayEmptySub')]].map(([blank, title, sub]) => {
             const on = dietEmptyDaysFor(data, data.dietActive) === blank;
             return `
           <button class="cell cell--pick" data-action="diet-day-mode" data-blank="${blank}" role="radio" aria-checked="${on}">
@@ -111,29 +108,29 @@ function renderDietSettings() {
           </button>`;
           }).join('')}
         </div>
-        <div class="group-foot">S'applique dès aujourd'hui. Les repas cochés et les jours passés ne changent pas.</div>
-        <div class="group-title">Affichage</div>
+        <div class="group-foot">${t('diet.dayModeFoot')}</div>
+        <div class="group-title">${t('diet.display')}</div>
         <div class="group">
-          ${sw('diet-hide-numbers', data.dietHideNumbers === true, 'Masquer les calories et les grammes', 'Les cases des repas et les quantités restent.')}
-          ${sw('diet-streak', data.dietStreakOff !== true, 'Afficher la série', 'Jours complets d\'affilée')}
+          ${sw('diet-hide-numbers', data.dietHideNumbers === true, t('diet.hideNumbers'), t('diet.hideNumbersSub'))}
+          ${sw('diet-streak', data.dietStreakOff !== true, t('diet.streak'), t('diet.streakSub'))}
         </div>
         ${waterSettingsGroupHtml()}
         ${account.user ? `
-        <div class="group-title">Compte</div>
+        <div class="group-title">${t('diet.account')}</div>
         <div class="group">
-          ${sw('diet-consent', dietConsentOn(data), 'Copier mes plans sur mon compte', since)}
+          ${sw('diet-consent', dietConsentOn(data), t('diet.consentSwitch'), since)}
         </div>
-        ${account.dietTooBig ? '<p class="diet-low" role="note">Plans trop lourds pour ton compte. Supprime ceux que tu n\'utilises plus. Le reste du compte se synchronise.</p>' : ''}
-        <div class="group-foot">Plans, objectifs et aliments perso sont copiés sur le serveur de l'app, pour tes autres appareils. Retirer l'accord les supprime du serveur.</div>` : ''}
+        ${account.dietTooBig ? `<p class="diet-low" role="note">${t('diet.tooBig')}</p>` : ''}
+        <div class="group-foot">${t('diet.consentFoot')}</div>` : ''}
         ${hasCoach ? `
-        <div class="group-title">Coach</div>
+        <div class="group-title">${t('diet.coachGroup')}</div>
         <div class="group">
-          ${sw('diet-coach-toggle', dietCoachAccepted(), `Recevoir les plans de nutrition ${elide('de', nameBreakHtml(coachName()))}`)}
+          ${sw('diet-coach-toggle', dietCoachAccepted(), t('diet.coachSwitch', { who: nameBreakHtml(coachName()) }))}
         </div>
-        <div class="group-foot">Ses plans restent sur le serveur jusqu'au retrait de l'accord ou la fin du coaching. ${myCoachWord('Ton')} voit seulement si tu les as ouverts.</div>` : ''}
+        <div class="group-foot">${t('diet.coachFoot', { coach: myCoachWord('Ton') })}</div>` : ''}
         <div class="group-foot diet-foot">${PT.dietFoot()}</div>
         <div class="group group--gap"><button class="cell cell--nav" data-action="diet-privacy">
-          <span class="cell__body"><span class="cell__title">Confidentialité de la nutrition</span></span>${icon('chevron.right', 16)}</button></div>
+          <span class="cell__body"><span class="cell__title">${t('diet.privacy')}</span></span>${icon('chevron.right', 16)}</button></div>
       </div>
     </div>`;
 }
@@ -146,9 +143,9 @@ SCREENS.set('diet-settings', { render: () => renderDietSettings() });
 function dietOpenFoods() { navigate('diet-foods'); }
 function dietFoodCellHtml(x) {
   const hide = data.dietHideNumbers === true, per = x.per;
-  const kind = x.code ? 'Scanné' : 'Créé';
+  const kind = t(x.code ? 'diet.foodScanned' : 'diet.foodCreated');
   const shown = hide ? kind : `${kind} · 100 g · ${per.k} kcal · ${dietMacroAbbr(per, { fmt: fmtNum })}`;
-  const spoken = hide ? kind : `${kind}, pour 100 grammes, ${per.k} kilocalories, ${dietMacroWords(per, fmtNum).replace(/ g /g, ' grammes ')}`;
+  const spoken = hide ? kind : t('diet.foodSpoken', { kind, k: String(per.k), m: dietMacroWords(per, fmtNum).replace(/ g /g, ` ${t('shop.grams')} `) });
   return `<button class="cell cell--nav" data-action="diet-food-menu" data-id="${esc(x.id)}">
       ${dietFoodIconHtml(x)}<span class="cell__body"><span class="cell__title">${esc(foodName(x.name))}</span><span class="cell__sub num">${dietSrPair(esc(shown), esc(spoken))}</span></span>${icon('ellipsis', 18)}</button>`;
 }
@@ -156,15 +153,15 @@ function renderDietFoods() {
   const list = data.dietFoods || [], full = list.length >= DIET_FOODS_MAX;
   return `
     <div class="view view--grouped diet-foods-view">
-      ${navBar({ title: 'Mes aliments', large: true })}
+      ${navBar({ title: t('diet.myFoods'), large: true })}
       <div class="scr">
         ${list.length ? `
-        ${full ? `<p class="diet-low" role="note">${icon('info.circle', 14)}<span>Mes aliments est plein (${DIET_FOODS_MAX}). Retire-en pour en garder d'autres.</span></p>` : ''}
-        <p class="diet-foods__count num">${plural(list.length, 'aliment perso', 'aliments perso')}, ${DIET_FOODS_MAX} au plus</p>
+        ${full ? `<p class="diet-low" role="note">${icon('info.circle', 14)}<span>${t('diet.foodsFull', { n: String(DIET_FOODS_MAX) })}</span></p>` : ''}
+        <p class="diet-foods__count num">${t('diet.foodsCount', { n: list.length, max: String(DIET_FOODS_MAX) })}</p>
         ${dietMacroLegendHtml()}
         <div class="group">${list.map(dietFoodCellHtml).join('')}</div>
-        <div class="group-foot">Retirer un aliment ne change pas les plans. Tu pourras le recréer ou le scanner.</div>`
-          : '<div class="empty-note">Aucun aliment perso. Ceux que tu crées ou scannes s\'affichent ici.</div>'}
+        <div class="group-foot">${t('diet.foodsFoot')}</div>`
+          : `<div class="empty-note">${t('diet.foodsEmpty')}</div>`}
       </div>
     </div>`;
 }
@@ -176,14 +173,14 @@ registerActions({
   'diet-food-menu': async (e, el) => {
     const x = (data.dietFoods || []).find(f => f.id === el.dataset.id);
     if (!x) return;
-    const v = await dialog({ type: 'sheet', title: foodName(x.name), message: 'Les plans ne changent pas.',
-      actions: [{ label: 'Retirer de Mes aliments', value: 'del', style: 'destructive' }, { label: 'Annuler', style: 'cancel' }] });
+    const v = await dialog({ type: 'sheet', title: foodName(x.name), message: t('diet.foodMenuMsg'),
+      actions: [{ label: t('diet.foodRemove'), value: 'del', style: 'destructive' }, { label: t('common.cancel'), style: 'cancel' }] });
     if (v !== 'del') return;
     const gone = dietRemoveFood(data, x.id);
     if (!gone) return;
     save(); haptic('light'); render(); dietSyncSoon();
-    showToast(`Retiré : ${foodName(x.name)}`, { action: 'Annuler', duration: 5000, onAction: () => {
-      if (dietRestoreFood(data, gone)) { save(); render(); dietSyncSoon(); announce(`Remis : ${foodName(x.name)}`); }
+    showToast(t('diet.toastRemoved', { what: foodName(x.name) }), { action: t('diet.undo'), duration: 5000, onAction: () => {
+      if (dietRestoreFood(data, gone)) { save(); render(); dietSyncSoon(); announce(t('diet.toastRestored', { what: foodName(x.name) })); }
     } });
   },
   'diet-privacy': () => dietOpenPrivacy(),
@@ -193,7 +190,7 @@ registerActions({
     if (dietEmptyDaysFor(data, data.dietActive) === blank) return;
     dietSetEmptyDays(data, blank);
     save(); haptic(); render();
-    announce(blank ? 'Repas du jour vides' : 'Repas du jour pré-remplis par le plan');
+    announce(t(blank ? 'diet.dayEmptyAnnounce' : 'diet.dayFilledAnnounce'));
   },
   'diet-hide-numbers': () => {
     if (data.dietHideNumbers) delete data.dietHideNumbers; else data.dietHideNumbers = true;
@@ -205,18 +202,18 @@ registerActions({
   },
   'diet-consent': async () => {
     if (dietConsentOn(data)) {
-      if (!(await confirmSheet('Retirer ton accord ?', `Tes plans sont supprimés du serveur et restent sur ${thisPhone()}.`, 'Retirer'))) return;
+      if (!(await confirmSheet(t('diet.consentOffTitle'), t('diet.consentOffMsg', { phone: thisPhone() }), t('diet.consentOff')))) return;
       dietSetConsent(data, false);
       save();
       dietSyncSoon();
-      showToast(`Plans gardés sur ${thisPhone()} seulement`);
-    } else if (await dietAskConsent()) showToast('Plans copiés sur ton compte');
+      showToast(t('diet.consentOffDone', { phone: thisPhone() }));
+    } else if (await dietAskConsent()) showToast(t('diet.consentOnDone'));
     render();
   },
   'diet-coach-accept': async () => { await dietAskCoachAccept(); render(); },
   'diet-coach-toggle': async () => {
     if (dietCoachAccepted()) {
-      if (!(await confirmSheet('Ne plus recevoir ses plans ?', PT.dietCoachRemove(myCoachWord('ton')), 'Retirer'))) return;
+      if (!(await confirmSheet(t('diet.coachStopTitle'), PT.dietCoachRemove(myCoachWord('ton')), t('diet.coachStop')))) return;
       await dietCoachApply(false);
     } else await dietAskCoachAccept();
     render();

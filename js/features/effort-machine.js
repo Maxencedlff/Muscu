@@ -33,19 +33,19 @@ function machineElapsed(e, now = Date.now()) {
 function machineSlotHtml(e, slot) {
   const { u, v } = e.cur[slot.id], U = MACHINE_UNITS[u];
   const unitSeg = slot.units.length > 1
-    ? `<div class="mach-units" role="group" aria-label="Unité, ${esc(slot.label)}">
+    ? `<div class="mach-units" role="group" aria-label="${esc(t('effort.machUnitGroup', { label: slot.label }))}">
         ${slot.units.map(x => `<button class="mach-units__btn" aria-pressed="${x === u}" data-action="mach-unit" data-slot="${slot.id}" data-u="${x}">${MACHINE_UNITS[x].label}</button>`).join('')}
       </div>`
-    : `<span class="mach-slot__unit">${u === 'level' ? 'Niveau' : esc(U.label)}</span>`;
+    : `<span class="mach-slot__unit">${u === 'level' ? t('effort.machLevel') : esc(U.label)}</span>`;
   const valTxt = v == null ? '—' : fmtMachineValue(v, u);
-  const spoken = v == null ? `${slot.label} pas encore noté` : `${slot.label} : ${fmtMachineValue(v, u)} ${U.spoken}`;
+  const spoken = v == null ? t('effort.machNotYet', { label: slot.label }) : t('effort.machSpoken', { label: slot.label, value: fmtMachineValue(v, u), unit: U.spoken });
   return `
     <div class="mach-slot" data-slot="${slot.id}">
       <div class="mach-slot__head"><span class="mach-slot__label">${esc(slot.label)}</span>${unitSeg}</div>
       <div class="mach-slot__ctl">
-        <button class="mach-btn" data-action="mach-step" data-slot="${slot.id}" data-d="-1" aria-label="Moins, ${esc(slot.label)}">${icon('minus', 26)}</button>
-        <button class="mach-val num" data-action="mach-edit" data-slot="${slot.id}" aria-label="${esc(spoken)}. Toucher pour saisir">${valTxt}</button>
-        <button class="mach-btn" data-action="mach-step" data-slot="${slot.id}" data-d="1" aria-label="Plus, ${esc(slot.label)}">${icon('plus', 26)}</button>
+        <button class="mach-btn" data-action="mach-step" data-slot="${slot.id}" data-d="-1" aria-label="${esc(t('effort.machMinus', { label: slot.label }))}">${icon('minus', 26)}</button>
+        <button class="mach-val num" data-action="mach-edit" data-slot="${slot.id}" aria-label="${esc(t('effort.machTapToEdit', { spoken }))}">${valTxt}</button>
+        <button class="mach-btn" data-action="mach-step" data-slot="${slot.id}" data-d="1" aria-label="${esc(t('effort.machPlus', { label: slot.label }))}">${icon('plus', 26)}</button>
       </div>
       <div class="mach-slot__since num" data-since="${slot.id}"></div>
     </div>`;
@@ -56,18 +56,18 @@ function machineSheetHtml(e) {
   return `
     <div class="rs rs--effort rs--machine">
       <div class="rs__top">
-        <button class="rs__collapse rs__collapse--left" data-action="cancel-effort">Annuler</button>
-        <h2 class="rs__title" tabindex="-1">${esc(ex.name)}</h2>
+        <button class="rs__collapse rs__collapse--left" data-action="cancel-effort">${t('common.cancel')}</button>
+        <h2 class="rs__title" tabindex="-1">${esc(exName(ex.name))}</h2>
       </div>
       <div class="mach-clock">
         <div class="rs__time num" role="timer" aria-live="off" id="effortTime">${fmtClock(machineElapsed(e) * 1000)}</div>
-        <div class="rs__resume">Série ${e.si + 1} sur ${ex.sets.length}</div>
+        <div class="rs__resume">${t('effort.setOf', { n: String(e.si + 1), total: String(ex.sets.length) })}</div>
       </div>
       ${machine.slots.map(slot => machineSlotHtml(e, slot)).join('')}
       <div class="rs__adj">
-        <button class="rs__skip rs__done" data-action="stop-effort" id="effortStop">Arrêter</button>
+        <button class="rs__skip rs__done" data-action="stop-effort" id="effortStop">${t('effort.stop')}</button>
       </div>
-      ${machine.slots.length ? '' : `<div class="rs__next">La durée exacte sert au calcul du temps aux 500 m</div>`}
+      ${machine.slots.length ? '' : `<div class="rs__next">${t('effort.machPaceNote')}</div>`}
     </div>`;
 }
 
@@ -78,7 +78,7 @@ function updateMachineUI(e) {
   if (time) time.textContent = fmtClock(sec * 1000);
   document.querySelectorAll('.rs--machine [data-since]').forEach(el => {
     const cur = machineCurrent(e.log[el.dataset.since]);
-    el.textContent = cur && cur.v != null ? `depuis ${fmtClock(Math.max(0, sec - cur.t) * 1000)}` : '';
+    el.textContent = cur && cur.v != null ? t('effort.machSince', { time: fmtClock(Math.max(0, sec - cur.t) * 1000) }) : '';
   });
 }
 
@@ -126,7 +126,7 @@ function editMachineValue(id) {
   Object.assign(input, { type: 'text', className: 'mach-val mach-val--input num', value: v == null ? '' : fmtMachineValue(v, u),
     inputMode: MACHINE_UNITS[u].digits ? 'decimal' : 'numeric', enterKeyHint: 'done', autocomplete: 'off', maxLength: 8 });
   input.dataset.slot = id;
-  input.setAttribute('aria-label', `${slot.label}, de ${fmtNum(lo)} à ${fmtNum(hi)}`);
+  input.setAttribute('aria-label', t('effort.machRange', { label: slot.label, lo: fmtNum(lo), hi: fmtNum(hi) }));
   btn.replaceWith(input);
   input.focus();
 }
@@ -143,7 +143,7 @@ function commitMachineInput(input) {
     const [lo, hi] = machineRange(e.cur[id].u, slot);
     delete input.dataset.done;
     input.classList.add('set-input--error'); input.setAttribute('aria-invalid', 'true');
-    showToast(`${slot.label} : de ${fmtNum(lo)} à ${fmtNum(hi)}`, { error: true });
+    showToast(t('effort.machRangeToast', { label: slot.label, lo: fmtNum(lo), hi: fmtNum(hi) }), { error: true });
     return;
   }
   if (v != null && v !== e.cur[id].v) setMachineValue(id, v); else refreshMachineSlot(e, id);
@@ -166,13 +166,13 @@ function stepMachine(id, dir) {
 // Répartition d'une grandeur : moyenne pondérée par le temps et temps passé à chaque valeur
 function machineSummaryHtml(slot, log, end) {
   const { units } = machineSummary(log, end);
-  if (!units.length) return `<div class="group-title">${esc(slot.label)}</div><div class="group"><div class="cell"><span class="cell__body"><span class="cell__sub">Aucun réglage noté</span></span></div></div>`;
+  if (!units.length) return `<div class="group-title">${esc(slot.label)}</div><div class="group"><div class="cell"><span class="cell__body"><span class="cell__sub">${t('effort.machNoSetting')}</span></span></div></div>`;
   const tracked = units.reduce((a, g) => a + g.sec, 0);
   return units.map(g => {
     const U = MACHINE_UNITS[g.u], single = g.values.length === 1;
-    const head = single ? machineValueTxt(g.values[0].v, g.u) : `${g.u === 'level' ? 'Niveau moyen' : 'Moyenne'} ${fmtMachineValue(g.avg, g.u, { avg: true })}${g.u === 'level' ? '' : ` ${U.short}`}`;
+    const head = single ? machineValueTxt(g.values[0].v, g.u) : `${g.u === 'level' ? t('effort.machAvgLevel') : t('effort.machAvg')} ${fmtMachineValue(g.avg, g.u, { avg: true })}${g.u === 'level' ? '' : ` ${U.short}`}`;
     const rows = g.values.map(({ v, sec }) => `
-        <div class="mach-bar" role="listitem" aria-label="${esc(`${fmtMachineValue(v, g.u)} ${U.spoken} pendant ${fmtSeconds(sec)}`)}">
+        <div class="mach-bar" role="listitem" aria-label="${esc(t('effort.machDuring', { value: fmtMachineValue(v, g.u), unit: U.spoken, time: fmtSeconds(sec) }))}">
           <span class="mach-bar__v num">${fmtMachineValue(v, g.u)}</span>
           <span class="mach-bar__track"><span class="mach-bar__fill" style="width:${Math.max(2, Math.round(sec / g.sec * 100))}%"></span></span>
           <span class="mach-bar__t num">${fmtClock(sec * 1000)}</span>
@@ -182,7 +182,7 @@ function machineSummaryHtml(slot, log, end) {
       <div class="group group--pad mach-sum">
         <div class="mach-sum__head num">${esc(head.charAt(0).toUpperCase() + head.slice(1))}</div>
         <div role="list">${rows}</div>
-        ${end - tracked > 0 && g === units[units.length - 1] ? `<div class="mach-sum__foot num">Sans réglage noté : ${fmtClock((end - tracked) * 1000)}</div>` : ''}
+        ${end - tracked > 0 && g === units[units.length - 1] ? `<div class="mach-sum__foot num">${t('effort.machUntracked', { time: fmtClock((end - tracked) * 1000) })}</div>` : ''}
       </div>`;
   }).join('');
 }
@@ -195,7 +195,7 @@ function machineReviewHtml(e) {
       <label class="cell cell--field mach-field">
         <span class="cell__body"><span class="cell__title">${label}</span>${hint ? `<span class="cell__sub">${esc(hint)}</span>` : ''}</span>
         <input type="text" id="${id}" class="set-input num mach-field__in" inputmode="${mode}" enterkeyhint="done" autocomplete="off"
-               value="${esc(value)}" placeholder="—" aria-label="${esc(label)}${unit ? ` en ${unit}` : ''}">
+               value="${esc(value)}" placeholder="—" aria-label="${esc(label)}${unit ? t('effort.machIn', { unit }) : ''}">
         ${unit ? `<span class="mach-field__unit">${esc(unit)}</span>` : ''}
       </label>`;
   const extras = (machine.extras || []).map(k => {
@@ -205,26 +205,26 @@ function machineReviewHtml(e) {
   return `
     <div class="rs rs--effort rs--machine rs--review">
       <div class="rs__top">
-        <button class="rs__collapse rs__collapse--left" data-action="mach-resume">Reprendre</button>
-        <h2 class="rs__title" tabindex="-1">Bilan</h2>
-        <button class="rs__collapse rs__collapse--bold" data-action="mach-save">Enregistrer</button>
+        <button class="rs__collapse rs__collapse--left" data-action="mach-resume">${t('effort.resume')}</button>
+        <h2 class="rs__title" tabindex="-1">${t('effort.summary')}</h2>
+        <button class="rs__collapse rs__collapse--bold" data-action="mach-save">${t('common.save')}</button>
       </div>
       <div class="mach-clock">
         <div class="rs__time num" id="effortTime">${fmtClock(end * 1000)}</div>
-        <div class="rs__resume">${esc(ex.name)} · série ${e.si + 1}</div>
+        <div class="rs__resume">${esc(t('effort.machSetLine', { name: exName(ex.name), n: String(e.si + 1) }))}</div>
       </div>
       <div class="mach-review">
         ${machine.slots.map(slot => machineSummaryHtml(slot, e.log[slot.id], end)).join('')}
-        ${withDist || extras ? `<div class="group-title">Affiché par la machine</div>
+        ${withDist || extras ? `<div class="group-title">${t('effort.machShown')}</div>
         <div class="group">
-          ${withDist ? field('machDist', 'Distance', s.dist ? fmtNum(s.dist) : '', '', 'km', 'decimal') : ''}
+          ${withDist ? field('machDist', t('effort.machDistance'), s.dist ? fmtNum(s.dist) : '', '', 'km', 'decimal') : ''}
           ${extras}
         </div>` : ''}
         ${pk === 'split' ? `<div class="group-foot num" id="machSplit"></div>` : ''}
-        ${machine.slots.some(x => x.units.includes('level')) ? `<div class="group-foot">Les niveaux changent d'une marque à l'autre. Compare sur la même machine.</div>` : ''}
+        ${machine.slots.some(x => x.units.includes('level')) ? `<div class="group-foot">${t('effort.machLevelsNote')}</div>` : ''}
       </div>
       <div class="rs__adj">
-        <button class="rs__skip rs__done" data-action="mach-save">Enregistrer</button>
+        <button class="rs__skip rs__done" data-action="mach-save">${t('common.save')}</button>
       </div>
     </div>`;
 }
@@ -235,14 +235,14 @@ function refreshMachineSplit() {
   if (!out || e?.kind !== 'machine') return;
   const raw = $('#machDist')?.value ?? '';
   const pace = distOk(raw) ? cardioPace(num(raw, 0, MAX_DIST_KM), machineElapsed(e) / 60, 'split') : null;
-  out.textContent = pace ? `Temps moyen aux 500 m : ${fmtPace(pace, 'split').replace(' /500 m', '')}` : 'Temps moyen aux 500 m : calculé avec la distance';
+  out.textContent = pace ? t('effort.machSplit', { pace: fmtPace(pace, 'split').replace(' /500 m', '') }) : t('effort.machSplitWait');
 }
 document.addEventListener('input', ev => { if (ev.target.id === 'machDist') refreshMachineSplit(); });
 
 function openMachineSheet() {
   const e = activeSession.effort;
   closeSessSheets();
-  const root = openSessSheet({ cls: 'sess-sheet--effort', label: e.review ? 'Bilan' : 'Chrono', html: e.review ? machineReviewHtml(e) : machineSheetHtml(e) });
+  const root = openSessSheet({ cls: 'sess-sheet--effort', label: e.review ? t('effort.summary') : t('effort.sheetLabel'), html: e.review ? machineReviewHtml(e) : machineSheetHtml(e) });
   root.style.setProperty('--cat-color', sessionMeta(activeSession.category, activeSession.programme).color);
   if (e.review) refreshMachineSplit(); else updateMachineUI(e);
 }
@@ -253,7 +253,7 @@ function stopMachine(e) {
   persistSession();
   haptic();
   openMachineSheet();
-  announce(`Terminé, ${fmtSeconds(machineElapsed(e))}`);
+  announce(t('effort.doneTime', { time: fmtSeconds(machineElapsed(e)) }));
 }
 // « Reprendre » : le temps du bilan compte (la machine a continué de tourner)
 function resumeMachine() {
@@ -277,7 +277,7 @@ function saveMachine() {
     const input = $(`#machX-${k}`), X = MACHINE_EXTRAS[k], raw = input?.value.trim() ?? '';
     if (raw === '') continue;
     const v = num(raw, X.min, X.max, true);
-    if (v === null) { flagInvalid(input, `${X.label} : nombre entier de ${X.min} à ${X.max}`); return; }
+    if (v === null) { flagInvalid(input, t('effort.machIntRange', { label: X.label, min: String(X.min), max: String(X.max) })); return; }
     extras[k] = v;
   }
   const end = Math.max(1, machineElapsed(e)), endAt = e.review, prevReps = s.reps, prevDist = s.dist, prevMachine = s.machine;
@@ -296,7 +296,7 @@ function saveMachine() {
 
 // « Annuler » : après une minute de chrono, confirmé (le temps et les réglages seraient perdus)
 async function cancelMachine(e) {
-  if (machineElapsed(e) >= 60 && !(await confirmSheet('Abandonner le chrono ?', 'Le temps et les réglages notés ne seront pas enregistrés.', 'Abandonner'))) return;
+  if (machineElapsed(e) >= 60 && !(await confirmSheet(t('effort.machCancelTitle'), t('effort.machCancelMsg'), t('effort.discard')))) return;
   cancelEffort();
 }
 

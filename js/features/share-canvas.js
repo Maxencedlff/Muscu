@@ -169,7 +169,7 @@ function drawBackground(ctx, p, w = STORY.W, h = STORY.H) {
 // « Samedi 17 octobre · 18:30 » : casse de phrase, initiale en capitale
 function storyKicker(st) {
   const k = [st.day, st.time].filter(Boolean).join(' · ');
-  return k.charAt(0).toLocaleUpperCase('fr-FR') + k.slice(1);
+  return k.charAt(0).toLocaleUpperCase(LOCALE) + k.slice(1);
 }
 
 // Surtitre « Samedi 17 octobre · 18:30 » en gris, puis le nom de la séance en très grand
@@ -200,7 +200,7 @@ function drawRecordsChip(ctx, p, st, y, h = STORY.CHIP, x = STORY.SIDE) {
 }
 
 function storyTiles(st) {
-  return [['Durée', st.duration || '—'], ['Soulevé', st.volume || '—'], ['Séries', String(st.sets)]];
+  return [[t('summary.duration'), st.duration || '—'], [t('summary.volume'), st.volume || '—'], [t('summary.sets'), String(st.sets)]];
 }
 
 // Valeur en grand (SF Rounded, taille ajustée à la largeur), libellé gris en casse de phrase dessous
@@ -370,7 +370,7 @@ function drawHighlights(ctx, p, st, y, rows, more, rowH = STORY.ROW, air = 1) {
   const nameFloor = list.some(r => r.group != null || r.sets) ? STORY.NAME_MIN : 24;
   drawCard(ctx, p, SIDE, y, w, highlightsHeight(list, more, rowH, air));
   ctx.fillStyle = rgbaCss(p.label2); ctx.font = storyFont(600, 32, false, p); setTracking(ctx, 0);
-  ctx.fillText('Exercices', SIDE + padX, y + CARD_HEAD - 20);
+  ctx.fillText(t('summary.exercises'), SIDE + padX, y + CARD_HEAD - 20);
 
   const compact = rowH < ROW;
   const size = Math.round(Math.min(40, rowH * 0.6)), base = Math.round(rowH * 0.66);
@@ -422,7 +422,7 @@ function drawHighlights(ctx, p, st, y, rows, more, rowH = STORY.ROW, air = 1) {
         ctx.fillText(fitText(ctx, r.record, nameW - 40), SIDE + padX + 38, ry + 93);
       } else {
         ctx.fillStyle = rgbaCss(p.label2);
-        ctx.fillText(r.detail ? 'Séries' : 'Meilleure série', SIDE + padX, ry + 93);
+        ctx.fillText(r.detail ? t('summary.sets') : t('summary.bestSet'), SIDE + padX, ry + 93);
       }
     }
     ry += unitHeight(u, rowH, air);
@@ -430,7 +430,7 @@ function drawHighlights(ctx, p, st, y, rows, more, rowH = STORY.ROW, air = 1) {
   if (more) {
     const hidden = st.highlights.length + st.others - list.length;
     ctx.fillStyle = rgbaCss(p.label2); ctx.font = storyFont(500, 30, false, p);
-    ctx.fillText(`+ ${plural(hidden, 'autre exercice', 'autres exercices')}`, SIDE + padX, ry + 42);
+    ctx.fillText(t('share.moreExercises', { n: hidden }), SIDE + padX, ry + 42);
   }
 }
 
@@ -439,7 +439,7 @@ function drawSignature(ctx, p, icon, y) {
   const size = STORY.SIGNATURE, gap = 24, cy = y + size / 2;
   ctx.font = storyFont(800, 46, false, p);
   const nameW = ctx.measureText('MDLF Training').width;
-  const sub = STORY_INSTAGRAM ? `@${STORY_INSTAGRAM.replace(/^@/, '')}` : 'Suivi de musculation';
+  const sub = STORY_INSTAGRAM ? `@${STORY_INSTAGRAM.replace(/^@/, '')}` : t('share.tagline');
   ctx.font = storyFont(500, 28, false, p);
   const subW = ctx.measureText(sub).width;
   const x = (STORY.W - (size + gap + Math.max(nameW, subW))) / 2;
@@ -633,7 +633,7 @@ function drawSquareList(ctx, p, st, y, rows, more, h) {
   const { W, SIDE, ROW, HEAD } = SQUARE, w = W - 2 * SIDE, padX = 40;
   drawCard(ctx, p, SIDE, y, w, h);
   ctx.fillStyle = rgbaCss(p.label2); ctx.font = storyFont(600, 30, false, p); setTracking(ctx, 0);
-  ctx.fillText('Exercices', SIDE + padX, y + HEAD - 22);
+  ctx.fillText(t('summary.exercises'), SIDE + padX, y + HEAD - 22);
   st.highlights.slice(0, rows).forEach((r, i) => {
     const ry = y + HEAD + i * ROW, base = ry + 44;
     if (i) drawRule(ctx, p, SIDE + padX, ry, w - 2 * padX, 2);
@@ -652,7 +652,7 @@ function drawSquareList(ctx, p, st, y, rows, more, h) {
   if (more) {
     const hidden = st.highlights.length + st.others - rows;
     ctx.fillStyle = rgbaCss(p.label2); ctx.font = storyFont(500, 30, false, p);
-    ctx.fillText(`+ ${plural(hidden, 'autre exercice', 'autres exercices')}`, SIDE + padX, y + HEAD + rows * ROW + 38);
+    ctx.fillText(t('share.moreExercises', { n: hidden }), SIDE + padX, y + HEAD + rows * ROW + 38);
   }
 }
 

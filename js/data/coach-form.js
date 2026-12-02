@@ -39,12 +39,27 @@ const COACH_WORDS = Object.freeze({
   pron: ['le', 'la'],
   e: ['', 'e'],
 });
+// Anglais : pas d'accord pour les groupes (« your coach », « a coach »… quelle que soit la forme) ; « de / à » sont dans la
+// phrase anglaise (« from {coach} »). Pronoms : he / she, they quand la forme est inconnue ou 'neutre' (une phrase
+// anglaise qui en prend un emploie un verbe que « they » ne change pas : can, will…). Les clés restent les clés
+// françaises : le code appelant ne change pas.
+const COACH_WORDS_EN = Object.freeze({
+  ton: 'your coach', mon: 'my coach', un: 'a coach', le: 'the coach', du: 'the coach', au: 'the coach',
+  ce: 'this coach', nouveau: 'new coach', ancien: 'former coach',
+  il: ['he', 'she', 'they'], pron: ['him', 'her', 'them'], e: '',
+});
+function coachWordEn(low, form) {
+  const v = COACH_WORDS_EN[low];
+  if (typeof v === 'string') return v;
+  const f = cleanCoachForm(form);
+  return v[f === 'il' ? 0 : f === 'elle' ? 1 : 2];
+}
 function coachWord(key, form) {
   const k = String(key || '');
   const low = k.charAt(0).toLowerCase() + k.slice(1);
   const pair = Object.hasOwn(COACH_WORDS, low) ? COACH_WORDS[low] : null;
   if (!pair) throw new Error(`coachWord : clé inconnue « ${k} »`);
-  const s = pair[cleanCoachForm(form) === 'elle' ? 1 : 0];
+  const s = isEn() ? coachWordEn(low, form) : pair[cleanCoachForm(form) === 'elle' ? 1 : 0];
   return k !== low && s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 }
 

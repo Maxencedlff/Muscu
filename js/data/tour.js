@@ -41,31 +41,31 @@ function tourIsDue(d) { return d.tour === 'due'; }
 function tourSteps(ctx = {}) {
   const steps = [
     ctx.live
-      ? { id: 'start', sel: '.hero [data-action="resume-session"]', title: 'Reprendre',
-        text: 'Rouvre ta séance en cours. Touche le rond à droite d\'une série pour la valider.' }
-      : { id: 'start', sel: '.hero [data-action="start-session"]', title: 'Démarrer',
-        text: 'Lance la séance du jour. L\'app te montre ensuite comment noter tes séries.' },
+      ? { id: 'start', sel: '.hero [data-action="resume-session"]', title: t('tour.resumeTitle'),
+        text: t('tour.resumeText') }
+      : { id: 'start', sel: '.hero [data-action="start-session"]', title: t('tour.startTitle'),
+        text: t('tour.startText') },
     ctx.beat
-      ? { id: 'targets', sel: '.hero .targets', title: 'À battre aujourd\'hui',
-        text: 'Ta dernière performance sur chaque exercice. Fais un peu mieux : une rep ou un peu plus de charge.' }
-      : { id: 'targets', sel: '.hero .targets', title: 'Au programme',
-        text: 'Les exercices du jour. Après ta première séance, tu verras ici ce qu\'il faut battre.' },
+      ? { id: 'targets', sel: '.hero .targets', title: t('tour.beatTitle'),
+        text: t('tour.beatText') }
+      : { id: 'targets', sel: '.hero .targets', title: t('tour.planTitle'),
+        text: t('tour.planText') },
     // Carte Nutrition de l'accueil (plan suivi) ou ligne « Noter ce que je mange » (sans plan) : titre « Nutrition » dans les deux
-    { id: 'nutrition', sel: '.diet-home .diet-home__open, .diet-start', title: 'Nutrition',
-      text: 'Tes repas, tes calories du jour et ta liste de courses.' },
-    { id: 'defis', sel: '.defis-home', title: 'Défis',
-      text: 'Un petit objectif chaque jour, par exemple 100 pompes.' },
-    { id: 'progress', fixed: true, sel: '.tabbar [data-tab="progress"]', title: 'Progrès',
-      text: 'Tes records, les muscles travaillés, ton poids et tes récaps à partager.' },
-    { id: 'program', fixed: true, sel: '.tabbar [data-tab="program"]', title: 'Programme',
-      text: 'Tes séances. Change de programme, ou importe le tien en photo, en fichier ou à la voix.' },
+    { id: 'nutrition', sel: '.diet-home .diet-home__open, .diet-start', title: t('tour.nutritionTitle'),
+      text: t('tour.nutritionText') },
+    { id: 'defis', sel: '.defis-home', title: t('tour.defisTitle'),
+      text: t('tour.defisText') },
+    { id: 'progress', fixed: true, sel: '.tabbar [data-tab="progress"]', title: t('tour.progressTitle'),
+      text: t('tour.progressText') },
+    { id: 'program', fixed: true, sel: '.tabbar [data-tab="program"]', title: t('tour.programTitle'),
+      text: t('tour.programText') },
   ];
   if (ctx.coach === 'student') {
-    steps.push({ id: 'coach', fixed: true, sel: '.tabbar [data-tab="friends"]', title: 'Social',
-      text: `Touche « ${myCoachWord('Mon')} » en haut : messages, appel vidéo et bilans.` });
+    steps.push({ id: 'coach', fixed: true, sel: '.tabbar [data-tab="friends"]', title: t('tour.socialTitle'),
+      text: t('tour.socialStudentText', { my: myCoachWord('Mon'), your: myCoachWord('ton') }) });
   } else if (ctx.coach === 'coach') {
-    steps.push({ id: 'coach', fixed: true, sel: '.tabbar [data-tab="friends"]', title: 'Coach',
-      text: 'Tes élèves : leurs séances, leurs bilans, tes messages et l\'appel vidéo.' });
+    steps.push({ id: 'coach', fixed: true, sel: '.tabbar [data-tab="friends"]', title: t('tour.coachTitle'),
+      text: t('tour.coachText') });
   }
   return steps;
 }
@@ -184,7 +184,7 @@ function tipsReplay(d) {
 }
 
 // « Étape 2 sur 5 » : affiché et lu par VoiceOver avec le titre de la bulle
-function tourCountLabel(i, n) { return `Étape ${i + 1} sur ${n}`; }
+function tourCountLabel(i, n) { return t('tour.count', { n: i + 1, total: n }); }
 
 // Place de la bulle face à l'élément découpé (rectangles en px de la fenêtre, comme getBoundingClientRect).
 //   target : { top, left, width, height } de l'élément ; view : { width, height, top, bottom } (marges sûres en haut

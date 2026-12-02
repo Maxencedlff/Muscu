@@ -72,9 +72,9 @@ function distOk(raw) { return String(raw ?? '').trim() === '' || num(raw, 0, MAX
 // « = Pec deck » sous un nom qui est un alias d'une fiche de la bibliothèque (catalogueAliasOf) ; '' sinon
 function aliasNoteHtml(name, cls = 'ex-alias') {
   const own = catalogueAliasOf(name);
-  return own ? `<div class="${cls}"><span class="visually-hidden">Même exercice que </span><span aria-hidden="true">= </span>${esc(own)}</div>` : '';
+  return own ? `<div class="${cls}"><span class="visually-hidden">${t('form.sameExerciseAs')} </span><span aria-hidden="true">= </span>${esc(exName(own))}</div>` : '';
 }
-function distMsg() { return `Distance entre 0 et ${MAX_DIST_KM} km`; }
+function distMsg() { return t('form.distBetween', { max: String(MAX_DIST_KM) }); }
 function setDist(s, raw) {
   const km = String(raw ?? '').trim() === '' ? null : num(raw, 0, MAX_DIST_KM);
   if (km) s.dist = String(km); else delete s.dist;
@@ -88,7 +88,7 @@ function repsInput(el) {
 }
 
 function weightMsg() {
-  return `Poids entre 0 et ${data.unit === 'lbs' ? '2205' : '1000'} ${unitLbl()}`;
+  return t('form.weightBetween', { max: data.unit === 'lbs' ? '2205' : '1000', unit: unitLbl() });
 }
 
 // Charge saisie (unité affichée) valide ? '' (poids du corps) est accepté. Au plus 4 chiffres et
@@ -139,7 +139,7 @@ function fieldLimitNotice(e) {
   if (!(max > 0)) return;
   // Zone de texte longue (notes de séance) : compteur à l'approche de la limite, comme les commentaires
   if (len < max) {
-    if (el.matches('textarea') && max >= 200 && len >= max * 0.9) fieldNote(el, `${fmtNum(len)} / ${fmtNum(max)} caractères`, 'field-hint');
+    if (el.matches('textarea') && max >= 200 && len >= max * 0.9) fieldNote(el, t('form.charCount', { len: fmtNum(len), max: fmtNum(max) }), 'field-hint');
     return;
   }
   if (before > max) return;   // valeur d'avant plus longue que la limite : rien n'est coupé ni dit (correction auto comprise)
@@ -152,18 +152,18 @@ function fieldLimitNotice(e) {
     if (r.value !== el.value) { el.value = r.value; try { el.setSelectionRange(r.caret, r.caret); } catch { /* type sans sélection */ } }
     // Texte très grand : un champ d'une ligne n'en montre qu'un bout, le texte gardé est redit dessous
     const xl = el.matches('input') && document.documentElement.classList.contains('type-xl');
-    if (fieldNote(el, cutNoticeText(max), 'field-warn', xl ? `Gardé : « ${el.value} »` : '')) {
+    if (fieldNote(el, cutNoticeText(max), 'field-warn', xl ? t('form.kept', { value: el.value }) : '')) {
       // Zone de texte : le message, sous elle, est ramené au-dessus des boutons fixes du bas (« Terminé » du bilan)
       if (el.matches('textarea')) document.getElementById(el.dataset.fieldNote)?.scrollIntoView({ block: 'center' });
     }
     else showToast(cutNoticeText(max));
     // Début du nom gardé à l'écran pour le relire ; le curseur reste où il est (la frappe suivante le ramène)
     if (el.matches('input')) requestAnimationFrame(() => { el.scrollLeft = 0; });
-  } else if (!fieldNote(el, `${fmtNum(max)} caractères au plus`, 'field-hint')) showToast(`${max} caractères au plus`);
+  } else if (!fieldNote(el, t('form.maxChars', { max: fmtNum(max) }), 'field-hint')) showToast(t('form.maxChars', { max: String(max) }));
 }
 // Collage coupé (panel controle-champs t5 : « Coupé à 40 caractères » laissait croire le texte entier gardé) : la
 // fin perdue est dite, en taille normale comme en texte très grand
-function cutNoticeText(max) { return `Coupé à ${fmtNum(max)} caractères, la fin n'est pas gardée`; }
+function cutNoticeText(max) { return t('form.cutNotice', { max: fmtNum(max) }); }
 // Juste avant chaque saisie : longueur, sélection remplacée, longueur du texte inséré (presse-papier ou glisser) ;
 // fieldLimitNotice sait alors si le texte arrivé d'un coup a vraiment été coupé
 function fieldMark(el) { el._lenBefore = el.value.length; el._selStart = el.selectionStart ?? el.value.length; el._selEnd = el.selectionEnd ?? el._selStart; }

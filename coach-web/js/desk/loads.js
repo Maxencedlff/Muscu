@@ -16,14 +16,14 @@ const deskLd = { sel: new Map(), all: false, shown: null, tip: -1 };
 
 function deskLdChange(ch) {
   if (!ch) return '';
-  if (Math.abs(ch.kg) < 0.01) return `stable sur ${ch.weeks} sem.`;
-  return `${deskSigned(ch.kg, ' kg')} en ${ch.weeks} sem.`;
+  if (Math.abs(ch.kg) < 0.01) return t('site.loads.flat', { n: String(ch.weeks) });
+  return t('site.loads.change', { delta: deskSigned(ch.kg, ' kg'), n: String(ch.weeks) });
 }
 const deskLdBubble = p => `${fmtDate(p.date, 'short')} · ${fmtNum(p.kg, 1)} kg × ${p.reps}`;
 
 function deskLdChartHtml(c) {
   const pts = c.points.map(p => `${p.x},${p.y}`).join(' ');
-  return `<figure class="group chart ldc"><svg viewBox="0 0 ${c.w} ${c.h}" role="img" tabindex="0" aria-label="${esc(c.desc)}. Flèches gauche et droite : séance par séance.">
+  return `<figure class="group chart ldc"><svg viewBox="0 0 ${c.w} ${c.h}" role="img" tabindex="0" aria-label="${t('site.loads.chartAria', { desc: esc(c.desc) })}">
     ${c.ticks.map(t => `<line class="gl" x1="4" x2="${c.right}" y1="${t.y}" y2="${t.y}"/><text class="ax" x="${c.right + 4}" y="${t.y + 3.5}">${esc(fmtNum(t.kg, 1))}</text>`).join('')}
     ${c.labels.map(l => `<text class="ax" x="${l.x}" y="${c.h - 5}" text-anchor="${l.anchor}">${esc(l.text)}</text>`).join('')}
     <line class="ld-guide" x1="0" x2="0" y1="8" y2="${c.h - 22}" visibility="hidden"/>
@@ -34,10 +34,10 @@ function deskLdChartHtml(c) {
 
 // Bloc de la fiche : r = ligne de l'élève, loads = exerciseLoadSeries(séances lues)
 function deskLoadsHtml(r, loads) {
-  const head = `<h2 class="gh" id="h-loads">Charges par exercice <span class="r muted">12 semaines</span></h2>`;
+  const head = `<h2 class="gh" id="h-loads">${t('site.loads.title')} <span class="r muted">${t('site.loads.weeks12')}</span></h2>`;
   if (!loads?.length) {
     deskLd.shown = null;
-    return `<section class="gblock ldb" aria-labelledby="h-loads">${head}<div class="group"><div class="row"><div class="grow muted">${esc(r.name)} n'a pas encore noté de charge sur 12 semaines.</div></div></div></section>`;
+    return `<section class="gblock ldb" aria-labelledby="h-loads">${head}<div class="group"><div class="row"><div class="grow muted">${t('site.loads.none', { name: esc(r.name) })}</div></div></div></section>`;
   }
   const sel = loads.find(x => x.key === deskLd.sel.get(r.id)) || loads[0];
   const c = deskLoadChart(sel);
@@ -47,19 +47,19 @@ function deskLoadsHtml(r, loads) {
   const rows = list.map((x, i) => {
     const on = x === sel, last = x.points[x.points.length - 1], ch = exerciseLoadChange(x);
     return `<button type="button" class="row ld-row${on ? ' on' : ''}" id="ld-${i}" data-ld="pick" data-key="${esc(x.key)}" aria-pressed="${on}">
-      <span class="grow"><span class="blk">${esc(x.name)}</span><span class="t2 num blk">${esc(`${fmtNum(last.kg, 1)} kg × ${last.reps}`)} · ${esc(ch ? deskLdChange(ch) : plural(x.points.length, 'séance', 'séances'))}</span></span>
+      <span class="grow"><span class="blk">${esc(exName(x.name))}</span><span class="t2 num blk">${esc(`${fmtNum(last.kg, 1)} kg × ${last.reps}`)} · ${esc(ch ? deskLdChange(ch) : t('common.sessions', { n: x.points.length }))}</span></span>
       ${on ? deskIcon('check', 'sm') : ''}</button>`;
   }).join('');
-  const more = loads.length > DESK_LD_SHOWN ? `<button type="button" class="btn link more" id="ld-more" data-ld="more" aria-expanded="${deskLd.all}">${deskLd.all ? 'Voir moins d\'exercices' : `Voir les ${loads.length} exercices`}</button>` : '';
-  const table = `<div class="sr"><table><caption>${esc(sel.name)} : série la plus lourde de chaque séance</caption>
-    <thead><tr><th scope="col">Séance</th><th scope="col">Charge (kg)</th><th scope="col">Répétitions</th></tr></thead>
+  const more = loads.length > DESK_LD_SHOWN ? `<button type="button" class="btn link more" id="ld-more" data-ld="more" aria-expanded="${deskLd.all}">${deskLd.all ? t('site.loads.less') : t('site.loads.all', { n: loads.length })}</button>` : '';
+  const table = `<div class="sr"><table><caption>${t('site.loads.caption', { ex: esc(exName(sel.name)) })}</caption>
+    <thead><tr><th scope="col">${t('site.loads.colSession')}</th><th scope="col">${t('site.loads.colLoad')}</th><th scope="col">${t('site.loads.colReps')}</th></tr></thead>
     <tbody>${sel.points.map(p => `<tr><th scope="row">${esc(fmtDate(p.date, 'short'))}</th><td>${esc(fmtNum(p.kg, 1))}</td><td>${p.reps}</td></tr>`).join('')}</tbody></table></div>`;
-  const sub = c ? `${esc(sel.name)} · ${esc(`${fmtNum(c.first.kg, 1)} → ${fmtNum(c.last.kg, 1)} kg`)}${c.change ? `, ${esc(deskLdChange(c.change))}` : ''}` : `${esc(sel.name)} : une seule séance pour l'instant, la courbe apparaît à la deuxième.`;
+  const sub = c ? `${esc(exName(sel.name))} · ${esc(`${fmtNum(c.first.kg, 1)} → ${fmtNum(c.last.kg, 1)} kg`)}${c.change ? `, ${esc(deskLdChange(c.change))}` : ''}` : t('site.loads.oneSession', { ex: esc(exName(sel.name)) });
   return `<section class="gblock ldb" aria-labelledby="h-loads">${head}
     ${c ? deskLdChartHtml(c) : ''}${table}
     <div class="gfoot ld-sub num">${sub}</div>
-    <div class="group ld-list" role="group" aria-label="Exercices de ${esc(r.name)}">${rows}</div>${more}
-    <div class="gfoot">La série la plus lourde de chaque séance, sans l'échauffement, comme dans l'app iPhone.</div></section>`;
+    <div class="group ld-list" role="group" aria-label="${t('site.loads.listLabel', { name: esc(r.name) })}">${rows}</div>${more}
+    <div class="gfoot">${t('site.loads.foot')}</div></section>`;
 }
 
 // Bulle sur le point i de la courbe affichée (-1 : cachée)
@@ -108,7 +108,7 @@ document.addEventListener('click', e => {
   if (!uid || deskLd.sel.get(uid) === el.dataset.key) return;
   deskLd.sel.set(uid, el.dataset.key);
   deskRender();
-  deskAnnounce(`Courbe : ${el.querySelector('.blk')?.textContent || ''}`);
+  deskAnnounce(t('site.loads.announce', { name: el.querySelector('.blk')?.textContent || '' }));
 });
 document.addEventListener('keydown', e => {
   if (!e.target.closest?.('.ldc svg') || !deskLd.shown) return;

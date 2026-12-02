@@ -515,7 +515,7 @@ async function cphCoachSetup({ replace = false } = {}) {
   const seq = cphSeq;
   try {
     const keyId = vaultNewId();
-    const s = await cphSecret(true, 'Recevoir les photos de tes élèves', keyId);
+    const s = await cphSecret(true, t('photos.reasonSetup'), keyId);
     if (s.refused) return { ok: false, ...s.refused };
     const { rec, priv } = await coachKeyMake(s.secret, me, keyId);
     const r = await coachRpc('coach_photo_key_set', { ...rec, replace });
@@ -551,7 +551,7 @@ async function cphCoachUnlock() {
   if (cphSameKey(key, { key_id: cphCoach.session?.keyId, public_key: cphCoach.session?.pub })) { cphTouch(); return { ok: true }; }
   const epoch = cphEpoch;
   const mine = readCphMyKey();
-  const s = await cphSecret(false, 'Voir les photos de tes élèves', key.key_id);
+  const s = await cphSecret(false, t('photos.reasonView'), key.key_id);
   if (s.refused) {
     if (s.refused.missing && mine && !cphSameKey(key, mine)) return cphMismatch(mine);
     return { ok: false, ...s.refused };
@@ -588,7 +588,7 @@ async function cphCoachRepublish() {
   cphCoach.busy = true;
   const seq = cphSeq;
   try {
-    const s = await cphSecret(false, 'Republier ta clé', own.key_id);
+    const s = await cphSecret(false, t('photos.reasonRepublish'), own.key_id);
     if (s.refused) return { ok: false, ...s.refused };
     const priv = await coachKeyOpen(s.secret, me, own);
     if (!priv) return { ok: false, missing: true };

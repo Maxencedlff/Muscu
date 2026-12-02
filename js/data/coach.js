@@ -214,9 +214,9 @@ function coachInviteText(code) {
   // Élève offert (décision du 16/11/2026) : promis seulement verrou allumé ET abonnement coach en cours
   // (tout est ouvert sinon, et sans abonnement coach rien n'est offert)
   const offered = paywallOn() && typeof coachPro !== 'undefined' && !!coachPro.tier?.product_id;
-  const end = c.length !== 12 ? 'Il est valable 7 jours.'
-    : offered ? 'Avec ce code, tu n\'as rien à payer : ton accès est compris dans mon abonnement coach.' : 'Ce code n\'expire pas.';
-  return `Je te propose de te suivre sur MDLF Training. Dans l'app : Social › Rejoindre ${coachWord('un')}, puis saisis le code ${shown}. ${end}`;
+  const end = c.length !== 12 ? t('coach.inviteEnd7Days')
+    : offered ? t('coach.inviteEndOffered') : t('coach.inviteEndPermanent');
+  return t('coach.inviteText', { coach: coachWord('un'), code: shown, end });
 }
 // Code permanent : K7M2QX9PR4TD → K7M2-QX9P-R4TD (les tirets sont ignorés à la saisie)
 function formatCoachCode(code) {
@@ -249,48 +249,48 @@ function coachErrorKind(error) {
   return 'server';
 }
 const COACH_ERROR_TEXT = {
-  offline: 'Pas d\'Internet : réessaie avec du réseau.',
-  not_coach: 'Ton compte n\'est pas un compte coach.',
-  get already_coached() { return `Tu as déjà ${myCoachWord('un')}. Quitte-${myCoachWord('pron')} d'abord dans Réglages › Coach.`; },
-  get invalid_code() { return `Ce code n'existe pas ou a expiré. Demande un nouveau code à ${myCoachWord('ton')}.`; },
-  get team_full() { return `${coachWord('Ce')} suit déjà 50 élèves.`; },
-  get tier_full() { return `${myCoachWord('Ton')} a atteint la limite de son abonnement : ${myCoachWord('il')} doit passer au palier supérieur.`; },
-  not_found: 'Introuvable : ce code est peut-être le tien, ou l\'élève ne te suit plus.',
-  rate_limited: 'Trop de tentatives. Réessaie dans une heure.',
+  get offline() { return t('coach.errOffline'); },
+  get not_coach() { return t('coach.errNotCoach'); },
+  get already_coached() { return t('coach.errAlreadyCoached', { coach: myCoachWord('un'), pron: myCoachWord('pron') }); },
+  get invalid_code() { return t('coach.errInvalidCode', { coach: myCoachWord('ton') }); },
+  get team_full() { return t('coach.errTeamFull', { coach: coachWord('Ce') }); },
+  get tier_full() { return t('coach.errTierFull', { coach: myCoachWord('Ton'), il: myCoachWord('il') }); },
+  get not_found() { return t('coach.errNotFound'); },
+  get rate_limited() { return t('coach.errRateLimited'); },
   // Envoi d'un programme ou d'un plan diète : limite glissante sur 24 h (20261117020000_charge_coach.sql, point 3)
-  send_rate: 'Limite d\'envoi atteinte : 30 envois plus 2 par élève, sur 24 heures. Réessaie dans 24 h.',
-  too_long: 'Texte trop long.',
-  invalid_programme: 'Ce programme ne peut pas être envoyé.',
-  get username_required() { return `Choisis d'abord un pseudo : ${myCoachWord('ton')} te reconnaîtra avec.`; },
-  too_big: 'Programme trop gros pour être envoyé.',
+  get send_rate() { return t('coach.errSendRate'); },
+  get too_long() { return t('coach.errTooLong'); },
+  get invalid_programme() { return t('coach.errInvalidProgramme'); },
+  get username_required() { return t('coach.errUsernameRequired', { coach: myCoachWord('ton') }); },
+  get too_big() { return t('coach.errTooBig'); },
   // Plan diète (js/data/coach-diet.js)
-  empty_diet: 'Ajoute au moins un aliment à ce plan avant de l\'envoyer.',
-  diet_not_accepted: 'Ton élève doit d\'abord accepter les plans de nutrition dans son app.',
+  get empty_diet() { return t('coach.errEmptyDiet'); },
+  get diet_not_accepted() { return t('coach.errDietNotAccepted'); },
   // Partage avec le coach (js/data/coach-share.js)
-  not_shared: 'Ce partage est coupé : coche-le à nouveau pour l\'envoyer.',
-  invalid_kind: 'Ce partage n\'est pas encore disponible.',
-  invalid_data: 'Pesées illisibles : rien n\'a été envoyé.',
-  invalid_measures: 'Mensurations illisibles : rien n\'a été envoyé.',
+  get not_shared() { return t('coach.errNotShared'); },
+  get invalid_kind() { return t('coach.errInvalidKind'); },
+  get invalid_data() { return t('coach.errInvalidData'); },
+  get invalid_measures() { return t('coach.errInvalidMeasures'); },
   // Planification (js/data/coach-plan.js)
-  invalid_phase: 'Vérifie l\'objectif, la date de début et la durée (1 à 52 semaines).',
-  overlap: 'Cette phase chevauche une autre phase de cet élève : change sa date ou sa durée.',
-  too_many: 'Cet élève a déjà 30 phases : supprime d\'anciennes phases d\'abord.',
+  get invalid_phase() { return t('coach.errInvalidPhase'); },
+  get overlap() { return t('coach.errOverlap'); },
+  get too_many() { return t('coach.errTooMany'); },
   // Photos de bilan (js/data/coach-photos.js)
-  get not_ready() { return `${myCoachWord('Ton')} n'a pas encore activé la réception des photos.`; },
-  get key_changed() { return `${myCoachWord('Ton')} a changé de clé : réessaie.`; },
+  get not_ready() { return t('coach.errNotReady', { coach: myCoachWord('Ton') }); },
+  get key_changed() { return t('coach.errKeyChanged', { coach: myCoachWord('Ton') }); },
   key_exists: PT.coachKeyExists,
-  invalid_photo: 'Cette photo ne peut pas être envoyée.',
-  not_uploaded: 'Envoi interrompu, rien n\'est resté sur le serveur. Réessaie.',
-  invalid_key: 'Clé illisible : réessaie.',
-  not_adult: 'Les photos de bilan sont réservées aux 18 ans et plus.',
-  disabled: 'Les photos de bilan sont indisponibles en ce moment.',
+  get invalid_photo() { return t('coach.errInvalidPhoto'); },
+  get not_uploaded() { return t('coach.errNotUploaded'); },
+  get invalid_key() { return t('coach.errInvalidKey'); },
+  get not_adult() { return t('coach.errNotAdult'); },
+  get disabled() { return t('coach.errDisabled'); },
   // Messages (js/data/coach-chat.js)
-  empty_message: 'Écris quelque chose avant d\'envoyer.',
-  busy: 'Envoi déjà en cours.',
-  missing: 'Pas encore disponible : réessaie après la prochaine mise à jour.',
+  get empty_message() { return t('coach.errEmptyMessage'); },
+  get busy() { return t('coach.errBusy'); },
+  get missing() { return t('coach.errMissing'); },
   age_limited: PT.coachAgeLimited,
-  signed_out: 'Connecte-toi d\'abord à ton compte.',
-  server: 'Action impossible. Réessaie dans un moment.',
+  get signed_out() { return t('coach.errSignedOut'); },
+  get server() { return t('coach.errServer'); },
 };
 function coachErrorText(kind) { return COACH_ERROR_TEXT[kind] || COACH_ERROR_TEXT.server; }
 
@@ -479,7 +479,7 @@ function coachOwnProgrammeName(progField, d = data, myId = account.user?.id) {
   const mine = coachSentIdOf(progField, myId);
   if (!mine) return null;
   if (d.userProgrammes?.[mine]) return d.userProgrammes[mine].name;
-  return PROGRAMMES[mine] && mine !== 'custom' ? PROGRAMMES[mine].name : null;
+  return PROGRAMMES[mine] && mine !== 'custom' ? builtinProgName(mine, PROGRAMMES[mine].name) : null;
 }
 
 // ── État lu et caché ────────────────────────────────────────
@@ -834,8 +834,8 @@ function coachUnusedSent(student, sessions) {
 // Nom d'un programme que j'ai envoyé : le mien s'il existe encore, sinon celui gardé à l'envoi
 function coachSentName(student, progId) {
   if (data.userProgrammes?.[progId] && !data.userProgrammes[progId].archived) return data.userProgrammes[progId].name;
-  if (PROGRAMMES[progId] && progId !== 'custom') return PROGRAMMES[progId].name;
-  return sentEntry(coachSentMap()[student]?.[progId]).name || data.userProgrammes?.[progId]?.name || 'Programme supprimé';
+  if (PROGRAMMES[progId] && progId !== 'custom') return builtinProgName(progId, PROGRAMMES[progId].name);
+  return sentEntry(coachSentMap()[student]?.[progId]).name || data.userProgrammes?.[progId]?.name || t('coach.progDeleted');
 }
 
 // Programmes envoyés à cet élève et ce qu'il en a fait : [{ progId, sentAt, state }], state = 'unseen'

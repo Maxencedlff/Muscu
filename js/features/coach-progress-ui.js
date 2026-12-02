@@ -11,7 +11,7 @@
 'use strict';
 
 const PROGRESS_SUMMARY_RECORDS = 3;   // fiche : records listés, les suivants comptés (« Et 2 autres records »)
-const PROGRESS_SORT_FOOT = 'Ordre : nouveautés à lire, élèves à relancer, records des 7 derniers jours, puis les autres. Tes élèves ne se voient pas entre eux.';
+const PROGRESS_SORT_FOOT = t('coach.sortFoot');
 
 // Signal d'une ligne : « 2 records en 7 jours » (médaille), « 9 jours sans séance » (à relancer)…
 // À relancer : un triangle d'alerte devant le texte, au texte courant (l'orange reste à l'action, le rouge aux muscles)
@@ -59,7 +59,7 @@ function studentDays(st, now = Date.now()) {
 function studentDaysHtml(days) {
   if (!days) return '';
   const n = days.filter(Boolean).length;
-  return `<span class="cstu__days" aria-hidden="true">${days.map((x, i) => `<span class="cstu__day${x ? ' cstu__day--on' : ''}${i === 6 ? ' cstu__day--today' : ''}"></span>`).join('')}</span><span class="visually-hidden">, ${n ? `${plural(n, 'jour', 'jours')} de séance sur les 7 derniers` : 'aucune séance ces 7 derniers jours'}</span>`;
+  return `<span class="cstu__days" aria-hidden="true">${days.map((x, i) => `<span class="cstu__day${x ? ' cstu__day--on' : ''}${i === 6 ? ' cstu__day--today' : ''}"></span>`).join('')}</span><span class="visually-hidden">, ${n ? t('coach.daysTrained', { n }) : t('coach.daysNone')}</span>`;
 }
 // Vignette (ou avatar seul) de la carte
 function studentPicHtml(st) {
@@ -74,7 +74,7 @@ function coachSortedStudents(students, now = Date.now()) {
 }
 // Cloche barrée : cet élève ne reçoit pas mes messages en notification (coach_push_off, js/data/coach-chat.js)
 function pushOffMarkHtml(uid) {
-  return chatPushOffOf(uid) ? `<span class="push-off-mark" aria-hidden="true">${icon('bell.slash', 14)}</span><span class="visually-hidden">, notifications coupées</span>` : '';
+  return chatPushOffOf(uid) ? `<span class="push-off-mark" aria-hidden="true">${icon('bell.slash', 14)}</span><span class="visually-hidden">, ${t('coach.pushOff')}</span>` : '';
 }
 // Carte d'un élève : texte en 3 lignes au plus (nom et régularité à sa droite, signal, dernière séance ou phase), les
 // pastilles sur une ligne à part dessous
@@ -85,11 +85,11 @@ function coachStudentRowHtml(s, pr, now = Date.now()) {
   const third = coachStudentPlanLine(s.user_id) || (pr.kind === 'never' ? '' : `<span class="cell__sub">${esc(studentLastLine(s))}</span>`);
   const diet = coachStudentDietLine(s.user_id, now);
   const days = studentDaysHtml(studentDays(s, now));
-  const badges = s.new_sessions || unread ? `<span class="cs-badges">${sessionsBadgeHtml(s.new_sessions)}${chatBadgeHtml(unread)}</span>${unread ? `<span class="visually-hidden">, ${plural(unread, 'message non lu', 'messages non lus')}</span>` : ''}` : '';
+  const badges = s.new_sessions || unread ? `<span class="cs-badges">${sessionsBadgeHtml(s.new_sessions)}${chatBadgeHtml(unread)}</span>${unread ? `<span class="visually-hidden">, ${t('coach.unread', { n: unread })}</span>` : ''}` : '';
   return `
           <button class="cell cell--nav social-row coach-student-row cstu${pr.tone === 'warn' ? ' cstu--warn' : ''}" data-action="coach-open-student" data-uid="${esc(s.user_id)}" data-signal="${esc(pr.kind)}" data-name="${esc(personName(s))}">
             <span class="social-row__main">${studentPicHtml(s)}<span class="cstu__col"><span class="social-row__text">
-              <span class="cstu__top"><span class="social-row__name">${esc(personName(s))}</span>${pushOffMarkHtml(s.user_id)}${diet ? `<span class="cstu__sess"><span class="cstu__days-lbl" aria-hidden="true">Séances</span>${days}</span>` : days}</span>
+              <span class="cstu__top"><span class="social-row__name">${esc(personName(s))}</span>${pushOffMarkHtml(s.user_id)}${diet ? `<span class="cstu__sess"><span class="cstu__days-lbl" aria-hidden="true">${t('coach.sessionsTitle')}</span>${days}</span>` : days}</span>
               ${pr.kind === 'new' && !coachStudentPlanLine(s.user_id) ? '' : progressSignalHtml(pr)}
               ${third}${diet}
             </span>${badges ? `<span class="cstu__foot">${badges}</span>` : ''}</span></span>
@@ -103,11 +103,11 @@ function coachStudentRowHtml(s, pr, now = Date.now()) {
 function coachStudentDietLine(uid, now = Date.now()) {
   if (typeof dietOverview === 'undefined' || dietOverview.available !== true || !Object.keys(dietOverview.students).length) return '';
   const ov = dietOverview.students[uid];
-  if (!ov) return '<span class="cell__sub cstu__diet cstu__diet--off">Diète non partagée</span>';
+  if (!ov) return `<span class="cell__sub cstu__diet cstu__diet--off">${t('coach.dietNotShared')}</span>`;
   const today = dietDayKey(now), days = dietShareWeekDays(0, now);
   const dots = days.map(d => `<span class="cstu__ddot cdiet__dot cdiet__dot--${dietShareStatus(ov.days[d] || null, { today: d === today })}"></span>`).join('');
   const n = dietShareWeekCount(ov, now);
-  return `<span class="cell__sub cstu__diet"><span>Diète</span><span class="cstu__ddots" aria-hidden="true">${dots}</span><span>${n} sur 7 suivi${n > 1 ? 's' : ''}</span></span>`;
+  return `<span class="cell__sub cstu__diet"><span>${t('coach.diet')}</span><span class="cstu__ddots" aria-hidden="true">${dots}</span><span>${t('coach.dietFollowed', { n })}</span></span>`;
 }
 
 // Séances prévues par semaine : celles du programme de sa phase en cours, si c'est un de mes programmes
@@ -125,14 +125,14 @@ function progressPlannedOf(uid) {
 // jours », « Les 7 jours d'avant : 6 », « 3 d'habitude »). Plus de mini-barres « 0 0 6 6 par 7 jours » : Sophie (coach,
 // 26/11) et deux juges ne les comprenaient pas ; la semaine d'avant est dite en mots.
 function progressSessionsCell(pr, planned, before = null) {
-  const value = planned ? `${pr.n7} sur ${planned.n}` : String(pr.n7);
-  const sub = planned ? `Prévues : ${planned.name}`
-    : before !== null ? `Les 7 jours d'avant : ${before}`
-    : pr.habit !== null && pr.habit >= 1 ? `${fmtNum(pr.habit)} d'habitude` : '';
-  const spoken = `${plural(pr.n7, 'séance', 'séances')}${planned ? ` sur ${planned.n} prévues, programme ${planned.name}` : ''}${!planned && sub ? `, ${sub}` : ''}`;
+  const value = planned ? t('coach.nOfM', { n: pr.n7, m: planned.n }) : String(pr.n7);
+  const sub = planned ? t('coach.planned', { name: planned.name })
+    : before !== null ? t('coach.weekBefore', { n: before })
+    : pr.habit !== null && pr.habit >= 1 ? t('coach.habitual', { habit: fmtNum(pr.habit) }) : '';
+  const spoken = `${t('coach.sessionsN', { n: pr.n7 })}${planned ? t('coach.spokenPlanned', { m: planned.n, name: planned.name }) : ''}${!planned && sub ? `, ${sub}` : ''}`;
   return `
-          <div class="cell progress-week__row" aria-label="${esc(`7 derniers jours : ${spoken}`)}" role="group">
-            <span class="cell__body"><span class="cell__title">Séances</span>${sub ? `<span class="cell__sub">${esc(sub)}</span>` : ''}</span>
+          <div class="cell progress-week__row" aria-label="${esc(t('coach.last7Spoken', { spoken }))}" role="group">
+            <span class="cell__body"><span class="cell__title">${t('coach.sessionsTitle')}</span>${sub ? `<span class="cell__sub">${esc(sub)}</span>` : ''}</span>
             <span class="cell__value num">${esc(value)}</span>
           </div>`;
 }
@@ -158,13 +158,13 @@ function coachWeekSummaryHtml(uid) {
   const sig = pr.tone === 'warn' || pr.kind === 'stable' ? `<div class="cell progress-week__sig" role="status">${progressSignalHtml(pr)}</div>` : '';
   const recs = pr.records.slice(0, PROGRESS_SUMMARY_RECORDS).map(x => notedRecordCell(x.r)).join('');
   const none = !pr.records.length && coachProgressFacts(uid)
-    ? '<div class="cell"><span class="cell__body"><span class="cell__title">Records</span></span><span class="cell__value">Aucun</span></div>' : '';
+    ? `<div class="cell"><span class="cell__body"><span class="cell__title">${t('coach.recordsTitle')}</span></span><span class="cell__value">${t('coach.recordsNone')}</span></div>` : '';
   const more = pr.records.length > PROGRESS_SUMMARY_RECORDS
-    ? `<div class="cell"><span class="cell__sub">Et ${plural(pr.records.length - PROGRESS_SUMMARY_RECORDS, 'autre record', 'autres records')}, dans ses séances</span></div>` : '';
+    ? `<div class="cell"><span class="cell__sub">${t('coach.moreRecords', { n: pr.records.length - PROGRESS_SUMMARY_RECORDS })}</span></div>` : '';
   const sessions = progressSessionsCell(pr, planned, progressWeekBefore(uid));
   // Sans pied « Aujourd'hui et les 6 jours d'avant » : la rangée de jours le montre déjà (2e tour des juges du 27/11)
   return `
-        <div class="group-title">7 derniers jours</div>
+        <div class="group-title">${t('coach.last7')}</div>
         <div class="group progress-week">${sig}${sessions}${recs}${none}${more}</div>`;
 }
 
@@ -189,12 +189,12 @@ function coachTeamWeekHtml(students) {
   const now = Date.now();
   const w = teamWeekSummary(students, st => coachStudentProgress(st, now));
   const tile = (val, lbl, tone) => `<span class="team-week__tile${val ? ` team-week__tile--${tone}` : ''}"><span class="team-week__val num">${val && tone === 'up' ? `${medalSvg(14)} ` : ''}${val}</span> <span class="team-week__lbl">${lbl}</span></span>`;
-  const spoken = `7 derniers jours : ${plural(w.records, 'record', 'records')}, ${plural(w.warn, 'élève', 'élèves')} à relancer, ${plural(w.fresh, 'séance', 'séances')} à voir.`;
+  const spoken = t('coach.teamSpoken', { records: t('coach.recordsN', { n: w.records }), warn: t('coach.warnN', { n: w.warn }), fresh: t('coach.freshN', { n: w.fresh }) });
   return `
-        <div class="group-title">7 derniers jours</div>
+        <div class="group-title">${t('coach.last7')}</div>
         <div class="team-week" role="img" aria-label="${esc(spoken)}">
-          ${tile(w.records, w.records > 1 ? 'records' : 'record', 'up')}
-          ${tile(w.warn, 'à relancer', 'warn')}
-          ${tile(w.fresh, w.fresh > 1 ? 'séances à voir' : 'séance à voir', 'new')}
+          ${tile(w.records, t('coach.tileRecords', { n: w.records }), 'up')}
+          ${tile(w.warn, t('coach.tileWarn'), 'warn')}
+          ${tile(w.fresh, t('coach.tileFresh', { n: w.fresh }), 'new')}
         </div>`;
 }

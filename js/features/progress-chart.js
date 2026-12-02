@@ -37,30 +37,30 @@ function fmtCardioVal(v, mode, kind) {
 }
 // Courbes proposées : la durée toujours, la distance et l'allure dès qu'une séance en a
 function cardioModes(pts, kind) {
-  return [['time', 'Durée'], ...(pts.some(p => p.dist > 0) ? [['dist', 'Distance']] : []),
-    ...(pts.some(p => p.pace) ? [['pace', kind === 'speed' ? 'Vitesse' : 'Allure']] : [])];
+  return [['time', t('progress.modeTime')], ...(pts.some(p => p.dist > 0) ? [['dist', t('progress.modeDist')]] : []),
+    ...(pts.some(p => p.pace) ? [['pace', kind === 'speed' ? t('progress.modeSpeed') : t('progress.modePace')]] : [])];
 }
 
 // Progrès › Exercice : l'exercice vient de la route (« stats-ex:EXID »)
 function renderStatsExercise(exId) {
   const it = exerciseIndex().get(exId);
   if (!it) {
-    return `<div class="view stats-ex view--grouped">${navBar({ title: 'Exercice' })}
-      <div class="scr"><div class="empty-note">Aucune donnée pour cet exercice.</div></div></div>`;
+    return `<div class="view stats-ex view--grouped">${navBar({ title: t('progress.exercise') })}
+      <div class="scr"><div class="empty-note">${t('progress.noData')}</div></div></div>`;
   }
   const s = exStatsParts(it);
   return `
     <div class="view stats-ex view--grouped">
       ${navBar({ title: '' })}
       <div class="scr">
-        <h1 class="scr-title">${esc(it.name)}</h1>
+        <h1 class="scr-title">${esc(exName(it.name))}</h1>
         ${aliasNoteHtml(it.name, 'scr-sub ex-alias')}
         ${s.chart}
         ${s.records}
         ${s.target}
         ${s.cardio ? '' : strengthGroupHtml(it.name)}
         ${exMusclesGroupHtml({ exId: it.exId, name: it.name })}
-        <div class="group-title">Séances</div>
+        <div class="group-title">${t('progress.sessionsTitle')}</div>
         <div class="group">${s.sessions}</div>
       </div>
     </div>`;
@@ -104,9 +104,9 @@ function exStatsParts(it, { fiche = false } = {}) {
   const targetBar = (statsMode === 'charge' && target && !bw) ? (() => {
     const pct = Math.min(100, Math.round(last.maxLoad / target * 100));
     return `
-      <div class="group-title">Objectif</div>
+      <div class="group-title">${t('progress.goal')}</div>
       <div class="group group--pad">
-        <div class="target-row"><span>${fmtW(target)} ${unitLbl()}</span><span class="${pct >= 100 ? 'txt-up' : ''}">${pct >= 100 ? 'Atteint' : pct + '\u00a0%'}</span></div>
+        <div class="target-row"><span>${fmtW(target)} ${unitLbl()}</span><span class="${pct >= 100 ? 'txt-up' : ''}">${pct >= 100 ? t('progress.reached') : t('progress.pctPlain', { n: String(pct) })}</span></div>
         <div class="tbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div class="tbar__fill" style="width:${pct}%"></div></div>
       </div>`;
   })() : '';
@@ -119,7 +119,7 @@ function exStatsParts(it, { fiche = false } = {}) {
     const txt = `${sessionTxt(p)}${p.rpe != null ? ` · RPE ${fmtNum(p.rpe, 1)}` : ''}`;
     return `
       <button class="cell cell--nav" data-action="open-history" data-id="${esc(p.hid)}">
-        <span class="cell__body"><span class="cell__title cell__title--reg">${fmtDate(p.date)}${recHids.has(p.hid) ? ` <span class="stats-rec">${medalSvg(16)}<span class="visually-hidden">, record</span></span>` : ''}</span>
+        <span class="cell__body"><span class="cell__title cell__title--reg">${fmtDate(p.date)}${recHids.has(p.hid) ? ` <span class="stats-rec">${medalSvg(16)}<span class="visually-hidden">${t('progress.recordSr')}</span></span>` : ''}</span>
           ${fiche ? `<span class="cell__sub num">${txt}</span>` : ''}</span>
         ${fiche ? '' : `<span class="cell__value num">${txt}</span>`}
         ${icon('chevron.right', 16)}
@@ -129,7 +129,7 @@ function exStatsParts(it, { fiche = false } = {}) {
   // « 1RM estimé » en toutes lettres quand il tient (trois mesures) ; à quatre, la forme courte, et une ligne d'aide
   // sous la valeur quand elle est choisie (panel Progrès t2 : « 1RM est. » est du jargon)
   // Maintiens : la durée la plus longue et le temps total de la séance ; ni charge ni 1RM (ils n'y ont pas de sens)
-  const modes = cardio ? cModes : it.measure === 'time' ? [['charge', 'Plus long'], ['volume', 'Temps total'], ...(hasRpe ? [['effort', 'Effort']] : [])] : [['charge', 'Charge max'], ['volume', 'Volume'], ['1rm', hasRpe ? '1RM est.' : '1RM estimé'], ...(hasRpe ? [['effort', 'Effort']] : [])];
+  const modes = cardio ? cModes : it.measure === 'time' ? [['charge', t('progress.modeLongest')], ['volume', t('progress.modeTotalTime')], ...(hasRpe ? [['effort', t('progress.modeEffort')]] : [])] : [['charge', t('progress.modeMax')], ['volume', t('progress.modeVolume')], ['1rm', hasRpe ? t('progress.e1rmShort') : t('progress.e1rm')], ...(hasRpe ? [['effort', t('progress.modeEffort')]] : [])];
   const modeOn = cardio ? cardioMode : statsMode;
   // Cardio : meilleure allure (ou vitesse) et plus longue distance à la place du record de charge
   const paces = it.points.map(p => p.pace).filter(Boolean);
@@ -142,26 +142,26 @@ function exStatsParts(it, { fiche = false } = {}) {
   // Temps total sous tension : toutes les secondes tenues (maintiens), la grandeur qui remplace le volume en kg
   const holdTotal = holdBest ? pts.reduce((a, p) => a + p.totalReps, 0) : 0;
   const recordCells = cardio ? `
-          ${bestPace ? cell(pk === 'speed' ? 'Meilleure vitesse' : 'Meilleure allure', fmtPace(bestPace, pk)) : ''}
-          ${fixedDistancePaces(it.points, pk).map(([d, v]) => cell(`Meilleure allure ${recordDistTxt(d)}`, fmtPace(v / 60, pk))).join('')}
-          ${maxDist ? cell('Plus longue distance', `${fmtNum(maxDist)} km`) : ''}
-          ${cell('Plus longue durée', `${Math.max(0, ...it.points.flatMap(p => p.sets.map(s => parseInt(s.reps) || 0)))} min`)}`
-    : holdBest ? cell('Plus long maintien', setTxt(holdBest, chartEx)) + cell('Temps total sous tension', fmtSeconds(holdTotal))
-    : cell('Record', prBest ? setTxt(prBest, chartEx) : '—');
+          ${bestPace ? cell(pk === 'speed' ? t('progress.bestSpeed') : t('progress.bestPace'), fmtPace(bestPace, pk)) : ''}
+          ${fixedDistancePaces(it.points, pk).map(([d, v]) => cell(t('progress.bestPaceAt', { dist: recordDistTxt(d) }), fmtPace(v / 60, pk))).join('')}
+          ${maxDist ? cell(t('progress.longestDist'), `${fmtNum(maxDist)} km`) : ''}
+          ${cell(t('progress.longestTime'), `${Math.max(0, ...it.points.flatMap(p => p.sets.map(s => parseInt(s.reps) || 0)))} min`)}`
+    : holdBest ? cell(t('progress.longestHold'), setTxt(holdBest, chartEx)) + cell(t('progress.totalTut'), fmtSeconds(holdTotal))
+    : cell(t('progress.record'), prBest ? setTxt(prBest, chartEx) : '—');
   // Fiche : records de répétitions et de volume en plus (une seule séance, toutes séries de travail comprises)
   const moreCells = fiche && !cardio && !holdBest ? `
-          ${cell('Meilleures reps', `${Math.max(0, ...pts.map(p => p.maxReps))} ${bw ? chartUnit : 'reps'}`)}
-          ${bw ? '' : cell('Meilleur volume', fmtVolume(Math.max(0, ...pts.map(p => p.volume))))}` : '';
+          ${cell(t('progress.bestReps'), `${Math.max(0, ...pts.map(p => p.maxReps))} ${bw ? chartUnit : 'reps'}`)}
+          ${bw ? '' : cell(t('progress.bestVolume'), fmtVolume(Math.max(0, ...pts.map(p => p.volume))))}` : '';
   const chart = `
-        <div class="segmented seg-full" role="group" aria-label="Mesure affichée">
-          ${modes.map(([m, l]) => `<button class="segmented__btn ${modeOn === m ? 'segmented__btn--active' : ''}" aria-pressed="${modeOn === m}" data-action="${cardio ? 'stats-cardio-mode' : 'stats-mode'}" data-mode="${m}"${m === '1rm' ? ' aria-label="1RM estimé"' : ''}>${l}</button>`).join('')}
+        <div class="segmented seg-full" role="group" aria-label="${t('progress.metricShown')}">
+          ${modes.map(([m, l]) => `<button class="segmented__btn ${modeOn === m ? 'segmented__btn--active' : ''}" aria-pressed="${modeOn === m}" data-action="${cardio ? 'stats-cardio-mode' : 'stats-mode'}" data-mode="${m}"${m === '1rm' ? ` aria-label="${t('progress.e1rm')}"` : ''}>${l}</button>`).join('')}
         </div>
         <div class="chart-head">
           <span class="chart-head__val num">${fmtMetricVal(vals[vals.length - 1], bw)}</span>
           ${tp === null ? '' : `<span class="chart-head__trend num ${better > 0 ? 'txt-up' : better < 0 ? 'txt-down' : 'txt-flat'}">${pctTxt(tp)}</span><span class="chart-head__since">${esc(sinceTxt(pts[0].date))}</span>`}
-          ${statsMode === '1rm' && !cardio ? `<button class="info-btn" data-action="info-1rm" aria-label="Comment est calculé le 1RM estimé ?">i</button>` : ''}
+          ${statsMode === '1rm' && !cardio ? `<button class="info-btn" data-action="info-1rm" aria-label="${t('progress.e1rmHow')}">i</button>` : ''}
         </div>
-        ${statsMode === '1rm' && !cardio ? '<p class="chart-help">1RM estimé : charge que tu soulèverais une seule fois.</p>' : ''}
+        ${statsMode === '1rm' && !cardio ? `<p class="chart-help">${t('progress.e1rmHelp')}</p>` : ''}
         <div class="chart" id="exChart">
           <canvas class="stats-canvas" role="img" aria-label=""></canvas>
           <div class="chart-bubble num" hidden></div>
@@ -169,11 +169,11 @@ function exStatsParts(it, { fiche = false } = {}) {
   const records = `
         <div class="group">${recordCells}
           ${!bw && rec1RM ? `
-          <div class="cell"><span class="cell__body"><span class="cell__title cell__title--reg">Record 1RM est.</span><span class="cell__sub">Charge que tu soulèverais une seule fois, calculée d'après tes séries</span></span>
+          <div class="cell"><span class="cell__body"><span class="cell__title cell__title--reg">${t('progress.e1rmRecord')}</span><span class="cell__sub">${t('progress.e1rmRecordSub')}</span></span>
             <span class="cell__value num">~${fmtW(rec1RM)} ${unitLbl()}</span></div>
-          <div class="cell"><span class="cell__body"><span class="cell__title cell__title--reg">1RM est. dernière séance</span></span>
+          <div class="cell"><span class="cell__body"><span class="cell__title cell__title--reg">${t('progress.e1rmLast')}</span></span>
             <span class="cell__value num">${last.best1RM ? `~${fmtW(last.best1RM)} ${unitLbl()}` : '—'}</span></div>` : ''}${moreCells}
-          <div class="cell"><span class="cell__body"><span class="cell__title cell__title--reg">Séances</span></span>
+          <div class="cell"><span class="cell__body"><span class="cell__title cell__title--reg">${t('progress.sessionsTitle')}</span></span>
             <span class="cell__value num">${pts.length}</span></div>
         </div>`;
   return { cardio, chart, records, target: targetBar, sessions };
@@ -272,10 +272,10 @@ function drawCharts() {
   const ticks = st.effort ? [6, 8, 10] : st.cardio === 'pace' ? [lo, (lo + hi) / 2, hi] : chartNiceTicks(lo, hi);
   if (!st.effort && st.cardio !== 'pace') { lo = ticks[0]; hi = ticks[ticks.length - 1]; }
   const unitTop = st.effort || st.cardio || st.fmtVal || st.mode === 'volume' ? '' : ` ${st.bw ? chartUnit : unitLbl()}`;
-  const tickTxt = (t, i) => axisFmt(t) + (i === ticks.length - 1 ? unitTop : '');
+  const tickTxt = (tk, i) => axisFmt(tk) + (i === ticks.length - 1 ? unitTop : '');
   st.axisK = hi >= 1000;
   ctx.font = `11px ${font}`;
-  const tickW = Math.max(...ticks.map((t, i) => ctx.measureText(tickTxt(t, i)).width));
+  const tickW = Math.max(...ticks.map((tk, i) => ctx.measureText(tickTxt(tk, i)).width));
   const pL = 4, pR = tickW + 10, pT = 44, pB = 22; // bande du haut réservée à la bulle
   const cW = W - pL - pR, cH = H - pT - pB;
   const fx = chartXFracs(dates);   // points placés selon leur date (js/features/progress.js)
@@ -286,10 +286,10 @@ function drawCharts() {
   // Grille et graduations à droite
   ctx.lineWidth = 0.5; ctx.strokeStyle = sepC; ctx.fillStyle = lblC;
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ticks.forEach((t, i) => {
-    const y = Math.round(yp(t)) + 0.25;
+  ticks.forEach((tk, i) => {
+    const y = Math.round(yp(tk)) + 0.25;
     ctx.beginPath(); ctx.moveTo(pL, y); ctx.lineTo(pL + cW, y); ctx.stroke();
-    ctx.fillText(tickTxt(t, i), pL + cW + 6, y);
+    ctx.fillText(tickTxt(tk, i), pL + cW + 6, y);
   });
 
   // Courbe : segments droits
@@ -334,12 +334,12 @@ function drawCharts() {
 
   // Description pour VoiceOver
   const mName = st.name || (st.cardio ? cardioModes(st.points, st.paceKind).find(([m]) => m === st.cardio)?.[1]
-    : st.effort ? 'Effort' : st.mode === 'volume' ? 'Volume' : st.mode === 'charge' ? 'Charge max' : '1RM estimé');
+    : st.effort ? t('progress.modeEffort') : st.mode === 'volume' ? t('progress.modeVolume') : st.mode === 'charge' ? t('progress.modeMax') : t('progress.e1rm'));
   const tp = trendPct(vals);
   const d = i => fmtDate(dates[i], 'short');
   canvas.setAttribute('aria-label', n > 1
-    ? `${mName} : de ${fmtMetricVal(vals[0], st.bw)} le ${d(0)} à ${fmtMetricVal(vals[n - 1], st.bw)} le ${d(n - 1)}${tp === null ? '' : ', ' + pctTxt(tp)}`
-    : `${mName} : ${fmtMetricVal(vals[0], st.bw)} le ${d(0)}`);
+    ? t('progress.chartSr', { name: mName, from: fmtMetricVal(vals[0], st.bw), fromDate: d(0), to: fmtMetricVal(vals[n - 1], st.bw), toDate: d(n - 1), trend: tp === null ? '' : ', ' + pctTxt(tp) })
+    : t('progress.chartSrOne', { name: mName, val: fmtMetricVal(vals[0], st.bw), date: d(0) }));
 }
 
 function chartSelect(clientX) {
@@ -357,7 +357,7 @@ function chartSelect(clientX) {
   const set  = st.bubble ? '' : st.bw ? `${p.maxReps} ${chartUnit}` : setTxt(p.best, chartEx);
   b.textContent = st.bubble ? st.bubble(p) : st.cardio ? `${date} · ${cardioPointTxt(p, st.paceKind)}`
     : st.effort ? `${date} · RPE ${fmtNum(p.rpe, 1)} · ${set}`
-    : `${date} · ${set} · ${st.bw ? `${p.totalReps} ${chartUnit} en tout` : `volume ${fmtVolume(p.volume)}`}`;   // le total nommé (« 806 kg » seul, panel t5)
+    : `${date} · ${set} · ${st.bw ? t('progress.bubbleTotal', { n: String(p.totalReps), unit: chartUnit }) : t('progress.bubbleVolume', { vol: fmtVolume(p.volume) })}`;   // le total nommé (« 806 kg » seul, panel t5)
   b.dataset.i = best;
   b.hidden = false;
   const bx = st.geom.xp(best);

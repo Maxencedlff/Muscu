@@ -39,6 +39,12 @@ const WATER_CUPS_BASE = [
   { id: 'litre', name: '1 L', ml: 1000 },
 ];
 
+// Nom affiché d'un contenant : ceux d'office dans la langue de l'app (le nom gardé reste le français), les perso tels quels
+const WATER_CUP_KEYS = { verre: 'water.cupGlass', bouteille: 'water.cupBottle', litre: 'water.cupLiter' };
+function waterCupName(c) { return WATER_CUP_KEYS[c?.id] && WATER_CUPS_BASE.some(b => b.id === c.id) ? t(WATER_CUP_KEYS[c.id]) : String(c?.name ?? ''); }
+// Petites quantités : en centilitres en français, en millilitres en anglais (« 25 cl », « 250 ml »)
+function waterUsesMl() { return isEn(); }
+
 const waterIsObj = o => !!o && typeof o === 'object' && !Array.isArray(o);
 
 // ── Nettoyage ───────────────────────────────────────────────
@@ -131,8 +137,8 @@ function waterGoalFor(d, { plan = null, sex = null, training = false } = {}) {
 // Litres qui suffisent à l'objectif : le bas de la fourchette, sinon l'objectif
 function waterGoalLow(g) { return g.min ?? g.l; }
 // « 3 à 5 L » ou « 2,5 L »
-function waterGoalText(g) { return g.min != null ? `${fmtNum(g.min, 2)} à ${fmtNum(g.l, 2)}\u00a0L` : `${fmtNum(g.l, 2)}\u00a0L`; }
-function waterGoalSpoken(g) { return g.min != null ? `entre ${fmtNum(g.min, 2)} et ${fmtNum(g.l, 2)} litres` : `${fmtNum(g.l, 2)} litres`; }
+function waterGoalText(g) { return g.min != null ? t('water.goalRange', { min: fmtNum(g.min, 2), max: fmtNum(g.l, 2) }) : `${fmtNum(g.l, 2)}\u00a0L`; }
+function waterGoalSpoken(g) { return g.min != null ? t('water.goalRangeSp', { min: fmtNum(g.min, 2), max: fmtNum(g.l, 2) }) : t('water.litres', { v: fmtNum(g.l, 2) }); }
 // Verres à cocher : contenant de 1 L si la fourchette est large (1 L ou plus entre le bas et le haut), sinon le verre de
 // 25 cl ; jamais plus de 16 verres (au-delà, 50 cl puis 1 L). { ml, n } : n verres pour atteindre le haut
 const WATER_GLASSES_MAX = 16;
@@ -181,7 +187,7 @@ function waterAddCup(d, name, ml) {
   // Invisibles seuls (U+200B, U+FEFF) : pas un nom, comme des espaces seuls
   if (!n || !hasVisible(n) || n.length > WATER_CUP_NAME_MAX) return { ok: false, error: 'name' };
   if (num(ml, 50, WATER_ML_MAX) === null) return { ok: false, error: 'ml' };
-  if (waterCups(d).some(c => waterNameKey(c.name) === waterNameKey(n))) return { ok: false, error: 'taken' };
+  if (waterCups(d).some(c => waterNameKey(c.name) === waterNameKey(n) || waterNameKey(waterCupName(c)) === waterNameKey(n))) return { ok: false, error: 'taken' };
   const mine = cleanWaterCups(d.waterCups);
   if (mine.length >= WATER_CUPS_MAX) return { ok: false, error: 'full' };
   d.waterCups = cleanWaterCups([...mine, { id: uid(), name: n, ml: Math.round(Number(ml)) }]);
@@ -200,28 +206,28 @@ function waterRemoveCup(d, id) {
 // Litres à la française : 1200 ml → « 1,2 », 2250 → « 2,25 », 2000 → « 2 »
 function waterLitres(ml) { return fmtNum(Math.round(ml / 10) / 100, 2); }
 // Quantité d'un contenant : « 25 cl », « 1 L », « 1,5 L », « 75 cl »
-function waterQtyText(ml) { return ml >= 1000 ? `${waterLitres(ml)}\u00a0L` : `${fmtNum(ml / 10, 1)}\u00a0cl`; }
-function waterQtySpoken(ml) { return ml >= 1000 ? `${waterLitres(ml)} litre${ml >= 2000 ? 's' : ''}` : `${fmtNum(ml / 10, 1)} centilitres`; }
+function waterQtyText(ml) { return ml >= 1000 ? `${waterLitres(ml)}\u00a0L` : waterUsesMl() ? `${fmtNum(ml)}\u00a0ml` : `${fmtNum(ml / 10, 1)}\u00a0cl`; }
+// n : les litres (pluriel français : 2 L et plus ; anglais : tout sauf 1 L)
+function waterQtySpoken(ml) { return ml >= 1000 ? t('water.litre', { n: ml / 1000, l: waterLitres(ml) }) : waterUsesMl() ? t('water.millilitres', { v: fmtNum(ml) }) : t('water.centilitres', { v: fmtNum(ml / 10, 1) }); }
 // Quantité tapée : « 33 » ou « 33 cl » (cl), « 330 ml », « 0,5 l » ou « 1,5 L » (litres), « 0,5 » seul (5 ou moins
-// avec une virgule : des litres). Renvoie des ml, null si illisible ou hors bornes
+// avec une virgule : des litres ; en anglais, un nombre seul au-delà de 5 : des ml). Renvoie des ml, null si illisible ou hors bornes
 function waterParseQty(raw) {
   const s = String(raw ?? '').toLowerCase().replace(/[\s\u00a0\u202f]/g, '').replace(',', '.');
   const m = s.match(/^(\d+(?:\.\d+)?|\.\d+)(ml|cl|l)?$/);
   if (!m) return null;
   const v = Number(m[1]);
-  const unit = m[2] || (v <= 5 ? 'l' : 'cl');
+  const unit = m[2] || (v <= 5 ? 'l' : waterUsesMl() ? 'ml' : 'cl');
   const ml = Math.round(unit === 'ml' ? v : unit === 'cl' ? v * 10 : v * 1000);
   return ml >= WATER_ML_MIN && ml <= WATER_ML_MAX ? ml : null;
 }
 // Explication de l'objectif en une phrase (feuille de l'objectif)
 // bonus : réglage « +0,5 L les jours de séance » allumé (la règle est dite, séance ou non ce jour-là)
 function waterGoalWhy(g, { sex = null, bonus = true } = {}) {
-  if (g.src === 'plan') return g.coach != null ? `Fixé par ${g.coach || myCoachWord('ton')} dans ton plan de nutrition.` : 'Fixé dans ton plan de nutrition.';
-  const plus = bonus ? ', plus 0,5 L les jours de séance' : '';
-  if (g.src === 'me') return `Choisi par toi${plus}.`;
-  const who = sex === 'male' ? '2 L de boissons par jour pour un homme' : sex === 'female' ? '1,6 L de boissons par jour pour une femme'
-    : '1,8 L de boissons par jour, entre les repères homme (2 L) et femme (1,6 L)';
-  return `Repère de l'EFSA : ${who}${plus}.`;
+  if (g.src === 'plan') return g.coach != null ? t('water.whyCoach', { coach: g.coach || myCoachWord('ton') }) : t('water.whyPlan');
+  const plus = bonus ? t('water.whyPlus') : '';
+  if (g.src === 'me') return t('water.whyMe', { plus });
+  const who = t(sex === 'male' ? 'water.whyMale' : sex === 'female' ? 'water.whyFemale' : 'water.whyAny');
+  return t('water.whyEfsa', { who, plus });
 }
 
 // ── Santé (HealthKit) : préparé, pas branché ────────────────

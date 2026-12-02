@@ -23,9 +23,9 @@ const qtyN = v => (v < 10 ? fmtNum(Math.round(v * 10) / 10, 1) : dietN(v));
 // HTML du contrôle. units : dietQtyUnits ; st : dietQtyInit
 function dietQtyHtml(units, st) {
   const seg = units.length ? `
-      <div class="segmented seg-full qty__mode" role="group" aria-label="Quantité en">
-        <button type="button" class="segmented__btn" data-qmode="-1">Grammes</button>
-        ${units.map((u, i) => `<button type="button" class="segmented__btn" data-qmode="${i}" aria-label="À l'unité : ${esc(u.u)}">${esc(dietQtyLabel(u))}</button>`).join('')}
+      <div class="segmented seg-full qty__mode" role="group" aria-label="${t('diet.qtyModeAria')}">
+        <button type="button" class="segmented__btn" data-qmode="-1">${t('diet.qtyGrams')}</button>
+        ${units.map((u, i) => `<button type="button" class="segmented__btn" data-qmode="${i}" aria-label="${t('diet.qtyUnitAria', { u: esc(portionUnitShown(u.u)) })}">${esc(dietQtyLabel(u))}</button>`).join('')}
       </div>` : '';
   return `<div class="qty" data-qty>
       ${seg}
@@ -59,21 +59,21 @@ function dietQtyBind(root, units, st, per, onChange = null) {
     const r = dietQtyValue(units, mode, input.value);
     const nShown = mode >= 0 && !r.err ? r.por.n : null;
     $('#qtyUnit', box).textContent = mode < 0 ? 'g' : portionUnitWord(nShown ?? 1, u);
-    input.setAttribute('aria-label', mode < 0 ? `Quantité en grammes, ${DIET_G_MAX} au plus` : `Nombre de ${u.pl}`);
-    const stepLabel = mode < 0 ? `${QTY_G_STEP} grammes` : u.half ? `une demie ${u.u}` : `1 ${u.u}`;
-    $('[data-qstep="-1"]', box).setAttribute('aria-label', `${stepLabel} de moins`);
-    $('[data-qstep="1"]', box).setAttribute('aria-label', `${stepLabel} de plus`);
+    input.setAttribute('aria-label', mode < 0 ? t('diet.qtyGramsAria', { max: String(DIET_G_MAX) }) : t('diet.qtyCountAria', { pl: portionUnitShown(u.pl, 2) }));
+    const stepLabel = mode < 0 ? t('diet.gramsSp', { g: QTY_G_STEP }) : u.half ? t('diet.qtyHalf', { u: portionUnitShown(u.u) }) : `1 ${portionUnitShown(u.u)}`;
+    $('[data-qstep="-1"]', box).setAttribute('aria-label', t('diet.qtyLess', { s: stepLabel }));
+    $('[data-qstep="1"]', box).setAttribute('aria-label', t('diet.qtyMore', { s: stepLabel }));
     // Note de portion seulement pour un poids estimé (table) ; celui d'un paquet est déjà dans le résumé
-    $('#qtyHint', box).textContent = mode >= 0 && u.about ? `1 ${u.u} : environ ${fmtNum(u.g)} g, poids moyen.` : '';
+    $('#qtyHint', box).textContent = mode >= 0 && u.about ? t('diet.qtyAbout', { u: portionUnitShown(u.u), g: fmtNum(u.g) }) : '';
     $('#qtyErr', box).textContent = '';
     if (r.err) { $('#qtyEq', box).textContent = ''; $('#qtyMacros', box).textContent = ''; onChange?.(null); return; }
     const m = dietItemMacros({ g: r.g, per }), kcal = data.dietHideNumbers ? null : dietN(m.kcal);
     const shown = `${r.por ? `${portionText(r.por.n, r.por)} · ` : ''}${r.g} g${kcal !== null ? ` · ${kcal} kcal` : ''}`;
-    const spoken = `${r.por ? `${portionSpoken(r.por.n, r.por)}, ` : ''}${r.g} grammes${kcal !== null ? `, ${kcal} kilocalories` : ''}`;
+    const spoken = `${r.por ? `${portionSpoken(r.por.n, r.por)}, ` : ''}${t('diet.gramsSp', { g: String(r.g) })}${kcal !== null ? t('diet.kcalSp', { k: kcal }) : ''}`;
     $('#qtyEq', box).innerHTML = dietSrPair(esc(shown), esc(spoken));
     // Macros en toutes lettres (« P/G/L » n'est pas compris d'une débutante), masquées avec les calories
     $('#qtyMacros', box).innerHTML = kcal === null ? '' : dietSrPair(
-      `Protéines\u00a0${qtyN(m.p)}\u00a0g · Glucides\u00a0${qtyN(m.c)}\u00a0g · Lipides\u00a0${qtyN(m.f)}\u00a0g`, dietMacroGramsSpoken(m));
+      t('diet.qtyMacros', { p: qtyN(m.p), c: qtyN(m.c), f: qtyN(m.f) }), dietMacroGramsSpoken(m));
     onChange?.(r);
   };
   box.addEventListener('click', ev => {
@@ -109,10 +109,10 @@ function dietQtyBind(root, units, st, per, onChange = null) {
 // on pèse souvent cuit ce que le plan dit cru, et l'écart des calories va du simple au triple. Un toucher prend l'autre
 function dietQtyTwinHtml(twin) {
   const cooked = foodCookTag(twin) === 'cuit';
-  const ask = cooked ? 'Pesé cuit\u00a0? Choisis la version cuite.' : 'Pesé cru\u00a0? Choisis la version crue.';
+  const ask = t(cooked ? 'diet.twinCooked' : 'diet.twinRaw');
   // Lien secondaire sous la quantité (panel vague 4 : en tête de feuille, en orange gras, il passait pour l'action principale)
-  return `<p class="qty__twin" role="note">${ask} Les valeurs ne sont pas les mêmes.
-      <button type="button" class="qty__twin-btn" data-qtwin aria-label="Prendre ${esc(foodName(twin.name))}, la version ${cooked ? 'cuite' : 'crue'}">Prendre la version ${cooked ? 'cuite' : 'crue'}</button></p>`;
+  return `<p class="qty__twin" role="note">${ask} ${t('diet.twinDiff')}
+      <button type="button" class="qty__twin-btn" data-qtwin aria-label="${t(cooked ? 'diet.twinTakeCookedAria' : 'diet.twinTakeRawAria', { name: esc(foodName(twin.name)) })}">${t(cooked ? 'diet.twinTakeCooked' : 'diet.twinTakeRaw')}</button></p>`;
 }
 
 // Feuille de quantité : { g, por } (por null en grammes) ou null. init : aliment du plan ({ g, por }) pour une
@@ -130,7 +130,7 @@ async function dietAskQty(food, init = null, { twin = false } = {}) {
   let read = null;
   const title = elideName(foodName(food.name));
   // Sans unité : en grammes, clavier ouvert d'office comme l'alerte à champ
-  const p = sheet({ title, confirm: 'OK', body: `${dietQtyHtml(units, st)}${other ? dietQtyTwinHtml(other) : ''}`,
+  const p = sheet({ title, confirm: t('common.ok'), body: `${dietQtyHtml(units, st)}${other ? dietQtyTwinHtml(other) : ''}`,
     focus: units.length ? null : '#qtyVal', onConfirm: () => read?.() || false });
   const root = [...document.querySelectorAll('.sheet-root')].pop();
   read = dietQtyBind(root, units, st, food.per);

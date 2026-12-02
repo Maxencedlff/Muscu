@@ -32,12 +32,13 @@ async function deskMdLoad(uid, reqId) {
   else { st.error = null; st.list = cleanCoachMedia(r.data, uid); }
   if (desk.user) deskRender();
 }
-const deskMdLabel = m => `${m.kind === 'video' ? 'Vidéo' : 'Message vocal'}, ${ckmSpoken(m.durationMs)}`;
+const deskMdKind = m => (m.kind === 'video' ? t('site.media.video') : t('site.media.voice'));
+const deskMdLabel = m => `${deskMdKind(m)}, ${ckmSpoken(m.durationMs)}`;
 
 function deskMdRowHtml(m) {
   const url = md.urls.get(m.id);
-  const head = `<div class="row md-row">${deskIcon(m.kind === 'video' ? 'video' : 'mic', 'sm')}<span class="grow">${m.kind === 'video' ? 'Vidéo' : 'Message vocal'} · <span class="num">${esc(ckmClock(m.durationMs))}</span></span>
-      ${url ? '' : `<button type="button" class="btn tint" data-md="play" data-id="${esc(m.id)}" ${md.opening === m.id ? 'disabled aria-busy="true"' : md.opening ? 'disabled' : ''} aria-label="${esc(`${m.kind === 'video' ? 'Regarder' : 'Écouter'} : ${deskMdLabel(m)}`)}">${md.opening === m.id ? 'Déchiffrement…' : m.kind === 'video' ? 'Regarder' : 'Écouter'}</button>`}</div>`;
+  const head = `<div class="row md-row">${deskIcon(m.kind === 'video' ? 'video' : 'mic', 'sm')}<span class="grow">${deskMdKind(m)} · <span class="num">${esc(ckmClock(m.durationMs))}</span></span>
+      ${url ? '' : `<button type="button" class="btn tint" data-md="play" data-id="${esc(m.id)}" ${md.opening === m.id ? 'disabled aria-busy="true"' : md.opening ? 'disabled' : ''} aria-label="${esc(t('site.media.playLabel', { action: m.kind === 'video' ? t('site.media.watch') : t('site.media.listen'), label: deskMdLabel(m) }))}">${md.opening === m.id ? t('site.photos.decrypting') : m.kind === 'video' ? t('site.media.watch') : t('site.media.listen')}</button>`}</div>`;
   if (!url) return head;
   const player = m.kind === 'video'
     ? `<video class="md-video" id="md-p-${esc(m.id)}" data-keep-node="${esc(url)}" src="${esc(url)}" controls playsinline preload="metadata" controlslist="nodownload noplaybackrate" disablepictureinpicture disableremoteplayback aria-label="${esc(deskMdLabel(m))}"></video>`
@@ -53,31 +54,31 @@ function deskMdSectionHtml(uid, cur) {
   if (!st) return '';
   // Serveur sans la fonction ou médias éteints : la section n'existe pas ; autre erreur (réseau) : dite, réessayable
   if (st.error === 'missing' || st.error === 'disabled' || st.error === 'not_found') return '';
-  if (st.error) return `<section class="gblock md-sec" aria-labelledby="h-md"><h2 class="gh" id="h-md">Vidéo et vocal</h2><ul class="group pad-s" aria-labelledby="h-md"><li><div class="row" role="alert"><span class="grow">${esc(deskErrorText(st.error))}</span>
-      <button type="button" class="btn" data-md="retry">Réessayer</button></div></li></ul></section>`;
+  if (st.error) return `<section class="gblock md-sec" aria-labelledby="h-md"><h2 class="gh" id="h-md">${t('site.media.title')}</h2><ul class="group pad-s" aria-labelledby="h-md"><li><div class="row" role="alert"><span class="grow">${esc(deskErrorText(st.error))}</span>
+      <button type="button" class="btn" data-md="retry">${t('site.photos.retry')}</button></div></li></ul></section>`;
   const keyId = ph.session?.keyId || ph.entry?.keyId || null;
   const list = ckmOfRequest(st.list.filter(m => !keyId || m.keyId === keyId), cur.id);
   if (!list.length) return '';
-  const n = list.length, what = plural(n, 'fichier joint', 'fichiers joints');
+  const n = list.length, what = t('site.media.files', { n });
   let body;
   if (deskPhEmbeddedOff() || deskPhHost()) {
     body = `<div class="row ph-intro">${deskIcon('video', 'sm')}<span class="grow">${esc(what)}
-      <span class="t2 blk">Vidéo et vocal : ouvre-les dans l'app (Revenir à l'appli › fiche de l'élève), ou sur coach.mdlf.app depuis un ordinateur.</span></span></div>`;
+      <span class="t2 blk">${t('site.media.embedded')}</span></span></div>`;
   } else if (ph.entry === undefined) {
-    body = '<div class="row"><span class="grow muted">Chargement…</span></div>';
+    body = `<div class="row"><span class="grow muted">${t('site.photos.loading')}</span></div>`;
   } else if (!ph.entry) {
     body = `<div class="row ph-intro">${deskIcon('video', 'sm')}<span class="grow">${esc(what)}
-      <span class="t2 blk">Chiffrés de bout en bout, comme les photos : relie une fois cet ordinateur à ton iPhone (QR code, 30 secondes).</span></span>
-      <button type="button" class="btn tint" data-ph="link">Relier cet ordinateur</button></div>`;
+      <span class="t2 blk">${t('site.media.e2eIntro')}</span></span>
+      <button type="button" class="btn tint" data-ph="link">${t('site.photos.link')}</button></div>`;
   } else if (!ph.session) {
     body = `<div class="row ph-intro">${deskIcon('video', 'sm')}<span class="grow">${esc(what)}
-      <span class="t2 blk">${ph.lockReason === 'idle' ? 'Masqués après 5 minutes sans activité.' : 'Ils ne s\'ouvrent pas d\'eux-mêmes, comme les photos.'}</span></span>
-      <button type="button" class="btn tint" data-ph="show" ${ph.opening ? 'disabled aria-busy="true"' : ''}>Afficher</button></div>`;
+      <span class="t2 blk">${ph.lockReason === 'idle' ? t('site.media.hiddenIdle') : t('site.media.notAuto')}</span></span>
+      <button type="button" class="btn tint" data-ph="show" ${ph.opening ? 'disabled aria-busy="true"' : ''}>${t('site.media.show')}</button></div>`;
   } else {
     body = list.map(deskMdRowHtml).join('');
   }
-  const foot = ph.session ? '<div class="gfoot">Déchiffrés sur cet ordinateur au moment de les lire, jamais enregistrés. Sans l\'accord écrit de ton élève, ne les enregistre pas et ne les partage pas.</div>' : '';
-  return `<section class="gblock md-sec" aria-labelledby="h-md"><h2 class="gh" id="h-md">Vidéo et vocal</h2><ul class="group pad-s" aria-labelledby="h-md">${body.startsWith('<div') ? `<li>${body}</li>` : body}</ul>${foot}</section>`;
+  const foot = ph.session ? `<div class="gfoot">${t('site.media.foot')}</div>` : '';
+  return `<section class="gblock md-sec" aria-labelledby="h-md"><h2 class="gh" id="h-md">${t('site.media.title')}</h2><ul class="group pad-s" aria-labelledby="h-md">${body.startsWith('<div') ? `<li>${body}</li>` : body}</ul>${foot}</section>`;
 }
 
 async function deskMdPlay(id) {
@@ -89,12 +90,12 @@ async function deskMdPlay(id) {
   deskRender();
   const blob = await ckmFetchWith({ client: deskClient(), session, me: desk.user?.id, uid, m, alive: () => ph.session === session });
   md.opening = null;
-  if (!blob || ph.session !== session) { deskRender(); if (!blob) deskToast('Ce fichier ne s\'ouvre pas sur cet ordinateur.'); return; }
+  if (!blob || ph.session !== session) { deskRender(); if (!blob) deskToast(t('site.media.cantOpen')); return; }
   md.urls.set(id, URL.createObjectURL(blob));
   deskRender();
   const p = document.getElementById(`md-p-${id}`);
   p?.focus();
-  deskAnnounce(`${deskMdLabel(m)} : prêt à lire`);
+  deskAnnounce(t('site.media.ready', { label: deskMdLabel(m) }));
 }
 
 document.addEventListener('click', e => {

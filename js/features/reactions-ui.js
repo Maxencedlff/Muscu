@@ -44,7 +44,7 @@ function reactionBarHtml(row) {
         <span class="react__emoji" aria-hidden="true">${reactionOf(REACTION_DEFAULT).emoji}</span>
       </button>
       <button class="react react--more ${other ? 'react--on' : ''}" data-action="social-react-more" ${ids} aria-haspopup="menu"
-        aria-label="${esc(other ? `Autres réactions, la tienne : ${other.label}` : 'Autres réactions')}">
+        aria-label="${esc(other ? t('reaction.moreMine', { label: other.label }) : t('reaction.more'))}">
         ${other ? `<span class="react__emoji" aria-hidden="true">${other.emoji}</span>` : icon('plus', 18)}
       </button>
     </span>
@@ -52,7 +52,7 @@ function reactionBarHtml(row) {
 }
 // Consigne lue par VoiceOver après le nom du cœur (une seule par écran)
 function reactHintHtml() {
-  return '<span id="reactHint" hidden>Touche pour aimer ou ne plus aimer. Maintiens, ou touche Autres réactions, pour en choisir une autre.</span>';
+  return `<span id="reactHint" hidden>${t('reaction.hint')}</span>`;
 }
 
 // Résumé de la séance sur une carte du fil (muscles et chiffres, js/features/social-ui.js) : zone du double
@@ -65,12 +65,12 @@ function likeZoneAttrs(row, mine) {
 function reactionRowHtml(row) {
   const my = reactionOf(row.my);
   return `
-        <div class="react-row" role="group" aria-label="Réagir à cette séance">
+        <div class="react-row" role="group" aria-label="${t('reaction.rowAria')}">
           ${REACTIONS.map(r => `<button class="react-row__btn ${row.my === r.kind ? 'react-row__btn--on' : ''}" data-action="social-react-pick"
             data-owner="${esc(row.owner)}" data-id="${esc(row.id)}" data-kind="${r.kind}" aria-pressed="${row.my === r.kind}" aria-label="${esc(r.label)}">${r.emoji}</button>`).join('')}
         </div>
         <div class="react-row__foot">
-          <span class="react-row__mine">${my ? `Ta réaction : ${esc(my.label)}` : 'Choisis une réaction'}</span>
+          <span class="react-row__mine">${my ? t('reaction.yours', { label: esc(my.label) }) : t('reaction.choose')}</span>
           ${reactionsSummaryHtml(row.reactions, 'react-row__count')}
         </div>`;
 }
@@ -82,8 +82,8 @@ function whoListHtml(sessionId, total = 0) {
   const rows = w?.rows || [];
   if (!rows.length) {
     if (!total) return '';
-    if (w?.error) return `<div class="cell"><span class="cell__sub">${esc(w.error === 'offline' ? 'Pas d\'Internet : réactions pas à jour.' : socialErrorText(w.error))}</span></div>`;
-    return '<div class="cell"><span class="cell__sub">Chargement…</span></div>';
+    if (w?.error) return `<div class="cell"><span class="cell__sub">${esc(w.error === 'offline' ? t('reaction.stale') : socialErrorText(w.error))}</span></div>`;
+    return `<div class="cell"><span class="cell__sub">${t('social.loading')}</span></div>`;
   }
   return rows.map(p => personRowHtml(p,
     `<span class="who__emoji" role="img" aria-label="${esc(reactionOf(p.kind).label)}">${reactionOf(p.kind).emoji}</span>`,
@@ -105,7 +105,7 @@ function historyWhoHtml(h) {
   const list = whoListHtml(h.id, r?.total || 0);
   if (!list) return '';
   const n = sessionWho(h.id)?.rows.length || r?.total || 0;
-  return `<div class="group-title">Réactions${n ? ` (${n})` : ''}${h.hidden === true ? ' · reçues avant de la masquer' : ''}</div>
+  return `<div class="group-title">${t('reaction.title')}${n ? ` (${n})` : ''}${h.hidden === true ? t('reaction.beforeHidden') : ''}</div>
         <div class="group who-list">${list}</div>`;
 }
 // Ouverture du détail : réactions relues (30 s au plus), puis qui a réagi s'il y en a
@@ -140,8 +140,8 @@ function openReactionPicker(btn) {
   const root = document.createElement('div');
   root.className = 'react-layer';
   root.innerHTML = `
-    <button class="react-layer__dim" type="button" aria-label="Fermer" tabindex="-1"></button>
-    <div class="react-picker" role="menu" aria-label="Autres réactions">
+    <button class="react-layer__dim" type="button" aria-label="${t('common.close')}" tabindex="-1"></button>
+    <div class="react-picker" role="menu" aria-label="${t('reaction.more')}">
       ${REACTIONS_MORE.map(r => `<button class="react-picker__btn ${row.my === r.kind ? 'react-picker__btn--on' : ''}" type="button" role="menuitemradio"
         aria-checked="${row.my === r.kind}" aria-label="${esc(r.label)}" data-kind="${r.kind}"><span aria-hidden="true">${r.emoji}</span></button>`).join('')}
     </div>`;
@@ -174,7 +174,7 @@ function openReactionPicker(btn) {
     await reactTo(owner, id, cur?.my === k ? null : k);
   });
   (root.querySelector('.react-picker__btn--on') || root.querySelector('.react-picker__btn')).focus({ preventScroll: true });
-  announce('Autres réactions');
+  announce(t('reaction.more'));
 }
 
 async function reactTo(owner, id, kind) {
@@ -182,7 +182,7 @@ async function reactTo(owner, id, kind) {
   const r = await socialSetReaction(owner, id, kind);
   if (!r.ok) { showToast(socialErrorText(r.kind), { error: true }); return; }
   const k = reactionOf(kind);
-  announce(k ? `Réaction : ${k.label}` : 'Réaction retirée');
+  announce(k ? t('reaction.announce', { label: k.label }) : t('reaction.removed'));
 }
 
 // ── Appui long ──────────────────────────────────────────────

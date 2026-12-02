@@ -69,7 +69,7 @@ function exercisesBodyHtml(list, index, className = '') {
 }
 // Légende des deux teintes (détail d'une séance passée), décorative comme les personnages qu'elle explique
 function bodyLegendHtml(cls = '') {
-  return `<div class="body-legend ${cls}" aria-hidden="true"><span class="body-legend__it"><i class="body-legend__dot"></i>Ciblés</span><span class="body-legend__it"><i class="body-legend__dot body-legend__dot--sec"></i>En soutien</span></div>`;
+  return `<div class="body-legend ${cls}" aria-hidden="true"><span class="body-legend__it"><i class="body-legend__dot"></i>${t('progress.targeted')}</span><span class="body-legend__it"><i class="body-legend__dot body-legend__dot--sec"></i>${t('progress.supporting')}</span></div>`;
 }
 
 // Progrès d'un exercice en % sur la fenêtre : première et dernière séance des 12 semaines (la grandeur de sa liste :
@@ -102,15 +102,15 @@ function groupProgress(idx, load) {
     return { g, ex, n: ex.length, pct: enough ? Math.round(ex.reduce((a, x) => a + x.pct, 0) / ex.length) : null, perWeek };
   });
 }
-function groupTrendTxt(pct) { return pct === null ? 'Pas assez de séances' : pct === 0 ? 'Stable' : `${pctTxt(pct)} de force`; }
-const GROUP_FORCE_HOW = 'Moyenne des exercices du groupe. Pour chacun, la charge max de ta première à ta dernière séance sur 12 semaines.';
+function groupTrendTxt(pct) { return pct === null ? t('progress.notEnough') : pct === 0 ? t('progress.stable') : t('progress.strengthPct', { pct: pctTxt(pct) }); }
+const GROUP_FORCE_HOW = t('progress.groupForceHow');
 // load : la période de la carte Muscles (muscleSpan, js/features/muscles.js), la même pour les deux
 function progGroupCardsHtml(idx, load = muscleLoad(muscleSpan)) {
   const rows = groupProgress(idx, load).map(({ g, n, pct, perWeek }) => {
     const cls = pct > 0 ? 'txt-up' : 'txt-flat';   // une baisse en gris : le rouge, ici, c'est le muscle
     const trend = groupTrendTxt(pct);
-    const sets = `${plural(perWeek, 'série', 'séries')} par semaine`;
-    const label = `${g.label} : ${trend}${pct !== null ? ` sur ${plural(n, 'exercice', 'exercices')}` : ''} en 3 mois, ${sets}`;
+    const sets = t('progress.setsPerWeek', { n: perWeek });
+    const label = t('progress.groupSr', { group: g.label, trend, over: pct !== null ? t('progress.overExercises', { n }) : '', sets });
     return `
       <button class="cell cell--nav mgc pgrp" data-action="open-stats-group" data-group="${g.id}" aria-label="${esc(label)}">
         <span class="mgc__text" aria-hidden="true">
@@ -122,8 +122,8 @@ function progGroupCardsHtml(idx, load = muscleLoad(muscleSpan)) {
         ${icon('chevron.right', 16)}
       </button>`;
   }).join('');
-  return `<div class="group-title">Muscles en 3 mois</div><div class="group mgcs pgrps">${rows}</div>
-    <div class="group-foot">Force : charge max sur 12 semaines. ${load.span === 'month' ? 'Séries : moyenne par semaine sur 4 semaines.' : 'Séries : cette semaine.'}</div>`;
+  return `<div class="group-title">${t('progress.muscles3m')}</div><div class="group mgcs pgrps">${rows}</div>
+    <div class="group-foot">${t('progress.footForce')} ${load.span === 'month' ? t('progress.footSetsMonth') : t('progress.footSetsWeek')}</div>`;
 }
 
 // ── Progrès › un groupe de muscles : grande vignette, force et les exercices qui la font, séries de ses muscles ──
@@ -142,19 +142,19 @@ function renderStatsGroup(id) {
         <h1 class="scr-title exhead__title">${esc(g.label)}</h1>
         <div class="sgrp__force">
           <span class="sgrp__pct num ${gp.pct === null ? 'txt-flat' : cls}">${groupTrendTxt(gp.pct)}</span>
-          <span class="sgrp__since">en 3 mois${gp.pct !== null ? `, sur ${plural(gp.n, 'exercice', 'exercices')}` : ''}</span>
+          <span class="sgrp__since">${t('progress.in3m')}${gp.pct !== null ? t('progress.onExercises', { n: gp.n }) : ''}</span>
         </div>
         <p class="sgrp__how">${GROUP_FORCE_HOW}</p>
-        ${rows ? `<div class="group-title">Exercices</div><div class="group">${rows}</div>`
-          : '<div class="group-foot">La force s\'affiche après deux séances d\'un exercice de ce groupe en 3 mois.</div>'}
+        ${rows ? `<div class="group-title">${t('progress.exercises')}</div><div class="group">${rows}</div>`
+          : `<div class="group-foot">${t('progress.groupEmpty')}</div>`}
         <div class="group-title">${weeklyTitle(load.span)}</div>
         <div class="group">
-          ${g.muscles.length > 1 ? `<div class="cell sgrp__total"><span class="cell__body"><span class="cell__title" aria-hidden="true">Tout le groupe</span><span class="visually-hidden">Tout le groupe : ${weeklyTxt(gp.perWeek, load.span)}</span></span><span class="cell__value num" aria-hidden="true">${gp.perWeek}</span></div>` : ''}
+          ${g.muscles.length > 1 ? `<div class="cell sgrp__total"><span class="cell__body"><span class="cell__title" aria-hidden="true">${t('progress.wholeGroup')}</span><span class="visually-hidden">${t('progress.wholeGroupSr', { sets: weeklyTxt(gp.perWeek, load.span) })}</span></span><span class="cell__value num" aria-hidden="true">${gp.perWeek}</span></div>` : ''}
           ${muscleWeekRowsHtml(load, g.muscles)}
         </div>
         ${g.muscles.some(id => atlasMuscleZones(partLoad(load.span), id).length) ? `<div class="group-foot">${MUSCLE_ZONES_NOTE}</div>` : ''}
         <div class="group">
-          <button class="cell cell--nav" data-action="go-stats-muscles" data-group="${g.id}"><span class="cell__body"><span class="cell__title">Tous les muscles</span></span>${icon('chevron.right', 16)}</button>
+          <button class="cell cell--nav" data-action="go-stats-muscles" data-group="${g.id}"><span class="cell__body"><span class="cell__title">${t('progress.allMuscles')}</span></span>${icon('chevron.right', 16)}</button>
         </div>
       </div>
     </div>`;
@@ -174,7 +174,7 @@ function statsGroupAtlasHtml(g) {
 
 // Sous les zones (panel t13 : Pectoraux 14, mais Haut 7, Milieu 10, Bas 9) : pourquoi le muscle n'est pas leur somme ;
 // et pourquoi un muscle a deux couleurs sur le personnage (panel atlas-bas t2 : quadriceps à l'objectif, droit fémoral pâle)
-const MUSCLE_ZONES_NOTE = 'Par zone : chaque zone a sa couleur sur le personnage. Une zone qui aide compte ½ série, une zone ciblée 1 série : un même muscle peut avoir deux couleurs. Une série compte une fois pour le muscle, même si elle touche plusieurs zones.';
+const MUSCLE_ZONES_NOTE = t('progress.zonesNote');
 
 // Lignes « muscle, séries par semaine, barre » : Séries par muscle et détail d'un groupe (même unité que la carte) ;
 // focus : muscles mis en avant (Séries par muscle seulement)
@@ -191,12 +191,12 @@ function muscleWeekRowsHtml(load, ids, focus = []) {
           <span class="mrow__top" aria-hidden="true"><span class="cell__title">${muscleLabel(id)}</span><span class="cell__value num">${n}</span></span>
           <span class="mrow__bar" aria-hidden="true"><i${tier ? ` class="is-${tier.tone}"` : ''} style="width:${Math.round(n / max * 100)}%"></i></span>
           <span class="visually-hidden">${muscleLabel(id)} : ${weeklyTxt(n, load.span)}, ${levelWord(load.levels[id])}</span>
-          ${zones ? `<span class="mrow__zones"><button class="mrow__zsum" data-action="mrow-zones" aria-expanded="true">Par zone${icon('chevron.down', 12)}</button><span class="mrow__zline">${zones}</span></span>` : ''}
+          ${zones ? `<span class="mrow__zones"><button class="mrow__zsum" data-action="mrow-zones" aria-expanded="true">${t('progress.byZone')}${icon('chevron.down', 12)}</button><span class="mrow__zline">${zones}</span></span>` : ''}
         </span>
       </div>`;
   }).join('');
 }
-function weeklyTitle(span = muscleSpan) { return span === 'month' ? 'Séries par semaine, moyenne sur 4 semaines' : 'Séries cette semaine'; }
+function weeklyTitle(span = muscleSpan) { return span === 'month' ? t('progress.weeklyMonth') : t('progress.weeklyWeek'); }
 
 registerActions({
   // « Par zone » replié ou déplié (ligne des zones du dessin sous un muscle)

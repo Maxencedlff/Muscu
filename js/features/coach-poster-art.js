@@ -62,7 +62,7 @@ function cpaFit(ctx, text, maxW, max, min, fontAt) {
 // Nom en capitales sur une ligne, ou deux (prénom, puis le reste) si une ligne tomberait sous les trois quarts de max.
 // Dernier recours (mot très long) : une taille sous le minimum plutôt qu'un débordement.
 function cpaNameLines(ctx, name, maxW, max, min) {
-  const up = String(name || '').toLocaleUpperCase('fr-FR');
+  const up = String(name || '').toLocaleUpperCase(LOCALE);
   const s1 = cpaFit(ctx, up, maxW, max, min, cpaTitle);
   const words = up.split(' ');
   let r = { lines: [up], size: s1 };
@@ -181,7 +181,7 @@ function cpaBadge(ctx, m, cx, y, size) {
 function cpaIdentityDown(ctx, m, { x, top, maxW, nameW = maxW, name: [nMax, nMin], subSize, gap, badgeSize = subSize * 0.8, inline = false, draw = true }) {
   let y = top;
   if (m.name) {
-    for (const [line, ns] of cpaNameLayout(ctx, m.name.toLocaleUpperCase('fr-FR'), nameW, nMax, nMin)) {
+    for (const [line, ns] of cpaNameLayout(ctx, m.name.toLocaleUpperCase(LOCALE), nameW, nMax, nMin)) {
       y += ns * 0.98;   // place des accents (É) au-dessus des capitales
       if (draw) cpaTitleText(ctx, line, x, y, ns, CPA.white);
       y += ns * 0.08;
@@ -248,7 +248,7 @@ function cpaPhotoHint(ctx, cx, cy, d) {
   cpaRound(ctx, cx - 0.6 * u, cy - 2.3 * u, 1.2 * u, 0.6 * u, 0.2 * u); ctx.fill();
   ctx.beginPath(); ctx.arc(cx, cy - 0.75 * u, 0.75 * u, 0, Math.PI * 2); ctx.fillStyle = CPA.ink; ctx.fill();
   ctx.beginPath(); ctx.arc(cx, cy - 0.75 * u, 0.45 * u, 0, Math.PI * 2); ctx.fillStyle = CPA.grey; ctx.fill();
-  cpaText1(ctx, 'Ta photo ici', cx, cy + 1.6 * u, { font: cpaText(Math.round(0.62 * u), 600), color: CPA.grey });
+  cpaText1(ctx, t('poster.photoHere'), cx, cy + 1.6 * u, { font: cpaText(Math.round(0.62 * u), 600), color: CPA.grey });
 }
 // Titre sur une ou deux lignes (NOUVEAU / COACH), centré en x, à partir de top ; renvoie son bas
 function cpaTitleBlock(ctx, m, x, top, maxW, tS) {
@@ -357,7 +357,7 @@ const CPL = {
 };
 const cplFont = (s, w = 800) => `${w} ${Math.round(s)}px ${CPL.font}`;
 // Titre en casse normale, comme les grands titres de l'app : « Nouveau » / « Nouvelle », puis « coach »
-const cplTitleWords = m => (m.title === 'COACH' ? ['Coach'] : [m.title.startsWith('NOUVELLE') ? 'Nouvelle' : 'Nouveau', 'coach']);
+const cplTitleWords = m => (m.title === 'COACH' ? ['Coach'] : [t(m.title.startsWith('NOUVELLE') ? 'poster.titleNewF' : 'poster.titleNew'), 'coach']);
 
 function cplFit(ctx, text, maxW, max, min, w = 800) { return cpaFit(ctx, text, maxW, max, min, s => cplFont(s, w)); }
 

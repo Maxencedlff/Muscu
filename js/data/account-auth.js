@@ -87,23 +87,23 @@ function usernameProblem(name) {
 
 // Messages du pseudo : règles locales et réponses du serveur (profileErrorKind, disponibilité)
 const USERNAME_TEXT = {
-  empty: 'Choisis un pseudo.',
-  short: `Au moins ${USERNAME_MIN} caractères.`,
-  long: `${USERNAME_MAX} caractères au plus.`,
-  chars: 'Lettres sans accent, chiffres, point et tiret bas seulement.',
-  edge: 'Ni point ni tiret bas au début ou à la fin.',
-  dots: 'Pas deux points de suite.',
-  taken: 'Ce pseudo n\'est pas disponible.',
+  empty: t('auth.usernameEmpty'),
+  short: t('auth.usernameShort', { n: USERNAME_MIN }),
+  long: t('auth.usernameLong', { n: USERNAME_MAX }),
+  chars: t('auth.usernameChars'),
+  edge: t('auth.usernameEdge'),
+  dots: t('auth.usernameDots'),
+  taken: t('auth.usernameTaken'),
   // Premier pseudo d'un compte tout neuf : souvent le même utilisateur avec un autre moyen de connexion
-  taken_first: 'Ce pseudo est déjà pris. Si c\'est le tien, reconnecte-toi avec le même moyen qu\'avant.',
-  forbidden: 'Ce pseudo n\'est pas autorisé.',
-  too_soon: 'Tu as déjà changé de pseudo il y a moins de 30 jours.',
-  required: 'Le pseudo ne peut pas rester vide. Tu peux le changer.',
-  avatar: 'Cet avatar n\'est pas encore disponible. Choisis-en un autre.',
-  offline: 'Pas d\'Internet : réessaie avec du réseau.',
-  server: 'Enregistrement impossible. Réessaie dans un moment.',
+  taken_first: t('auth.usernameTakenFirst'),
+  forbidden: t('auth.usernameForbidden'),
+  too_soon: t('auth.usernameTooSoon'),
+  required: t('auth.usernameRequired'),
+  avatar: t('auth.usernameAvatar'),
+  offline: t('auth.usernameOffline'),
+  server: t('auth.usernameServer'),
 };
-const USERNAME_HELP = '3 à 20 caractères : lettres sans accent, chiffres, point, tiret bas. Modifiable une fois par mois.';
+const USERNAME_HELP = t('auth.usernameHelp');
 
 // Date à partir de laquelle le pseudo peut de nouveau changer (ms), ou 0 si c'est possible dès maintenant
 function usernameNextChange(profile, now = Date.now()) {
@@ -159,21 +159,21 @@ function sameLastAccount(last, { method, username, justCreated }) {
 // la comparaison avec le serveur reste exacte, octet pour octet.
 // Avatar facultatif : null (par défaut) = initiale du pseudo sur un disque gris, comme Contacts.
 const AVATAR_EMOJIS = [
-  { emoji: '🏆', name: 'Trophée' }, { emoji: '🥇', name: 'Médaille d\'or' },
-  { emoji: '🏅', name: 'Médaille' }, { emoji: '🥊', name: 'Gant de boxe' },
-  { emoji: '🥋', name: 'Kimono' }, { emoji: '👟', name: 'Chaussure de sport' },
-  { emoji: '🎽', name: 'Maillot de course' }, { emoji: '⏱\uFE0F', name: 'Chronomètre' },
-  { emoji: '🎧', name: 'Casque audio' }, { emoji: '⭐', name: 'Étoile' },
-  { emoji: '🦍', name: 'Gorille' }, { emoji: '🦬', name: 'Bison' },
-  { emoji: '🦁', name: 'Lion' }, { emoji: '🐯', name: 'Tigre' },
-  { emoji: '🐻', name: 'Ours' }, { emoji: '🐺', name: 'Loup' },
-  { emoji: '🦊', name: 'Renard' }, { emoji: '🐼', name: 'Panda' },
-  { emoji: '🦅', name: 'Aigle' }, { emoji: '🦈', name: 'Requin' },
-  { emoji: '🐙', name: 'Pieuvre' }, { emoji: '🦉', name: 'Hibou' },
-  { emoji: '🏔\uFE0F', name: 'Montagne' }, { emoji: '🌊', name: 'Vague' },
+  { emoji: '🏆', name: t('auth.avatarTrophy') }, { emoji: '🥇', name: t('auth.avatarGoldMedal') },
+  { emoji: '🏅', name: t('auth.avatarMedal') }, { emoji: '🥊', name: t('auth.avatarBoxingGlove') },
+  { emoji: '🥋', name: t('auth.avatarGi') }, { emoji: '👟', name: t('auth.avatarSneaker') },
+  { emoji: '🎽', name: t('auth.avatarRunningShirt') }, { emoji: '⏱\uFE0F', name: t('auth.avatarStopwatch') },
+  { emoji: '🎧', name: t('auth.avatarHeadphones') }, { emoji: '⭐', name: t('auth.avatarStar') },
+  { emoji: '🦍', name: t('auth.avatarGorilla') }, { emoji: '🦬', name: t('auth.avatarBison') },
+  { emoji: '🦁', name: t('auth.avatarLion') }, { emoji: '🐯', name: t('auth.avatarTiger') },
+  { emoji: '🐻', name: t('auth.avatarBear') }, { emoji: '🐺', name: t('auth.avatarWolf') },
+  { emoji: '🦊', name: t('auth.avatarFox') }, { emoji: '🐼', name: t('auth.avatarPanda') },
+  { emoji: '🦅', name: t('auth.avatarEagle') }, { emoji: '🦈', name: t('auth.avatarShark') },
+  { emoji: '🐙', name: t('auth.avatarOctopus') }, { emoji: '🦉', name: t('auth.avatarOwl') },
+  { emoji: '🏔\uFE0F', name: t('auth.avatarMountain') }, { emoji: '🌊', name: t('auth.avatarWave') },
 ];
 const DEFAULT_AVATAR = null;
-const NO_AVATAR_NAME = 'Initiale du pseudo';
+const NO_AVATAR_NAME = t('auth.avatarInitial');
 // Emoji de la liste, sinon null (aucun avatar, ou emoji retiré de la liste : l'initiale le remplace)
 function validAvatar(e) { return AVATAR_EMOJIS.some(a => a.emoji === e) ? e : DEFAULT_AVATAR; }
 function avatarName(e) { return AVATAR_EMOJIS.find(a => a.emoji === e)?.name || NO_AVATAR_NAME; }
@@ -193,7 +193,7 @@ function codeDigits(raw) { return String(raw ?? '').replace(/\D/g, '').slice(0, 
 const LOGIN_PROVIDERS = [
   { provider: 'apple', label: 'Apple' },
   { provider: 'google', label: 'Google' },
-  { provider: 'email', label: 'E-mail' },
+  { provider: 'email', label: t('auth.providerEmail') },
 ];
 function identityOf(user, provider) { return (user?.identities || []).find(i => i?.provider === provider) || null; }
 function hasApple(user) { return !!identityOf(user, 'apple'); }
@@ -288,39 +288,39 @@ function otpErrorKind(error, sentAt, now = Date.now()) {
 }
 
 const AUTH_ERROR_TEXT = {
-  offline: 'Pas d\'Internet : vérifie ta connexion et réessaie.',
-  invalid: 'Code incorrect. Vérifie les 6 chiffres reçus par e-mail.',
-  expired: 'Ce code a expiré. Demande un nouveau code.',
-  code: 'Code incorrect ou expiré.',
-  rate: 'Trop de demandes : attends une minute avant de redemander un code.',
-  email: 'Cette adresse e-mail n\'est pas valable.',
-  not_authorized: `L'envoi des codes par e-mail n'est pas encore ouvert. ${PT.emailClosedHint}`,
-  identity_exists: `Ce moyen de connexion a son propre compte MDLF, peut-être avec des séances. Pour le retrouver, déconnecte-toi puis connecte-toi avec ce moyen. ${PT.sessionsStayHere}`,
-  last_identity: 'Garde au moins un moyen de connexion.',
-  linking_disabled: 'Ajout d\'un moyen de connexion indisponible pour l\'instant.',
-  disabled: 'Ce moyen de connexion n\'est pas encore ouvert.',
-  no_account: 'Aucun compte avec cette adresse.',
-  same_email: 'Cette adresse sert déjà à te connecter.',
-  has_email: 'Ton compte a déjà une adresse e-mail : tu peux y recevoir un code de connexion.',
-  email_unconfirmed: 'L\'adresse n\'a pas pu être confirmée. Réessaie dans un moment.',
-  other_account: 'Ce n\'est pas le compte relié à MDLF. Choisis le même compte qu\'à la connexion.',
-  provider: 'Connexion impossible. Réessaie dans un moment.',
+  offline: t('auth.errOffline'),
+  invalid: t('auth.errInvalid'),
+  expired: t('auth.errExpired'),
+  code: t('auth.errCode'),
+  rate: t('auth.errRate'),
+  email: t('auth.errEmail'),
+  not_authorized: t('auth.errNotAuthorized', { hint: PT.emailClosedHint }),
+  identity_exists: t('auth.errIdentityExists', { stay: PT.sessionsStayHere }),
+  last_identity: t('auth.errLastIdentity'),
+  linking_disabled: t('auth.errLinkingDisabled'),
+  disabled: t('auth.errDisabled'),
+  no_account: t('auth.errNoAccount'),
+  same_email: t('auth.errSameEmail'),
+  has_email: t('auth.errHasEmail'),
+  email_unconfirmed: t('auth.errEmailUnconfirmed'),
+  other_account: t('auth.errOtherAccount'),
+  provider: t('auth.errServer'),
   // Android (AccountPlugin.kt, NO_ACCOUNT) : aucun compte Google sur le téléphone
-  no_google_account: 'Ajoute un compte Google au téléphone, ou continue avec un e-mail.',
-  server: 'Connexion impossible. Réessaie dans un moment.',
+  no_google_account: t('auth.errNoGoogleAccount'),
+  server: t('auth.errServer'),
 };
 // Après un « Renvoyer le code » : l'ancien code ne marche plus (Supabase n'en garde qu'un)
-const LAST_CODE_ONLY = 'Seul le code du dernier e-mail est valable. Regarde l\'heure d\'envoi.';
+const LAST_CODE_ONLY = t('auth.lastCodeOnly');
 function authErrorText(kind) { return AUTH_ERROR_TEXT[kind] || AUTH_ERROR_TEXT.server; }
 
 // Moyen déjà relié à un autre compte MDLF (ajout refusé) : titre et marche à suivre, nommés. Pas de
 // suppression proposée : cet autre compte contient peut-être des séances, on le retrouve en s'y connectant.
-const IDENTITY_TITLE = { apple: 'Identifiant Apple déjà utilisé', google: 'Compte Google déjà utilisé', email: 'Adresse e-mail déjà utilisée' };
-const IDENTITY_OWNER = { apple: 'Cet identifiant Apple', google: 'Ce compte Google', email: 'Cette adresse e-mail' };
-const IDENTITY_SIGNIN = { apple: 'avec Apple', google: 'avec Google', email: 'avec un code envoyé à cette adresse' };
-function identityExistsTitle(provider) { return IDENTITY_TITLE[provider] || 'Déjà relié à un autre compte'; }
+const IDENTITY_TITLE = { apple: t('auth.identityTitleApple'), google: t('auth.identityTitleGoogle'), email: t('auth.identityTitleEmail') };
+const IDENTITY_OWNER = { apple: t('auth.identityOwnerApple'), google: t('auth.identityOwnerGoogle'), email: t('auth.identityOwnerEmail') };
+const IDENTITY_SIGNIN = { apple: t('auth.identitySigninApple'), google: t('auth.identitySigninGoogle'), email: t('auth.identitySigninEmail') };
+function identityExistsTitle(provider) { return IDENTITY_TITLE[provider] || t('auth.identityTitleOther'); }
 function identityExistsText(provider) {
   if (!IDENTITY_OWNER[provider]) return AUTH_ERROR_TEXT.identity_exists;
-  return `${IDENTITY_OWNER[provider]} a son propre compte MDLF, peut-être avec des séances. Pour le retrouver, déconnecte-toi puis connecte-toi ${IDENTITY_SIGNIN[provider]}. ${PT.sessionsStayHere}`;
+  return t('auth.identityExistsText', { owner: IDENTITY_OWNER[provider], signin: IDENTITY_SIGNIN[provider], stay: PT.sessionsStayHere });
 }
 

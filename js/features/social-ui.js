@@ -36,11 +36,13 @@ function nameBreakHtml(text) { return esc(text).replace(/([._-])/g, '$1<wbr>'); 
 function personAvatar(p, size = 'm') { return avatarHtml(size, p?.avatar, p?.username || '?', p?.user_id || p?.owner || null); }
 // Couleur d'une séance d'un programme intégré ; séance perso d'un autre : gris neutre
 function publicSessionColor(s) { return PROGRAMMES[s.programme]?.sessions?.[s.category]?.color || 'var(--label3)'; }
+// Nom affiché d'une séance reçue : séance d'un programme intégré dans la langue de l'app, sinon son nom tel quel
+function publicLabel(s) { return sessionLabelShown(s.category, s.label); }
 function seriesCount(s) { return s.exercises.reduce((a, e) => a + workSets(e.sets).length, 0); }   // sans l'échauffement
 function publicMetaLine(s) {
   const parts = [];
   if (s.duration) parts.push(fmtDuration(s.duration));
-  parts.push(plural(s.exercises.length, 'exercice', 'exercices'));
+  parts.push(t('common.exercises', { n: s.exercises.length }));
   return parts.join(' · ');
 }
 // État de l'onglet : 'unavailable' (navigateur), 'age' (masqué par la tranche d'âge partagée par Apple,
@@ -55,7 +57,7 @@ function friendsState() {
   return social.error ? 'error' : 'loading';
 }
 function offlineNote(what) {
-  return `<div class="social-note" role="status"><p>${what}</p><button class="social-note__btn" data-action="social-retry">Réessayer</button></div>`;
+  return `<div class="social-note" role="status"><p>${what}</p><button class="social-note__btn" data-action="social-retry">${t('common.retry')}</button></div>`;
 }
 // Record mis en avant sur la carte : le plus marquant de ceux que son app a notés (jamais recalculé ici :
 // le fil ne contient qu'une partie de ses séances), en or, et combien d'autres (« +1 », lu « plus 1 »).
@@ -64,7 +66,7 @@ function feedRecordHtml(s) {
   const r = topNotedRecord(s.records);
   if (!r) return '';
   const more = (s.records?.length || 0) - 1;
-  return `<span class="feed-card__rec">${medalSvg(18)}<span>Record · <span class="num">${esc(notedFeedTxt(r))}</span>${more > 0 ? `<span class="feed-card__rec-more num"> +${more}</span>` : ''}</span></span>`;
+  return `<span class="feed-card__rec">${medalSvg(18)}<span>${t('social.recordPrefix')}<span class="num">${esc(notedFeedTxt(r))}</span>${more > 0 ? `<span class="feed-card__rec-more num"> +${more}</span>` : ''}</span></span>`;
 }
 // « 1 560 kg » : l'unité en plus petit, comme au bilan (le volume en kg entiers dépassait d'une case sur Android, 26/11)
 function statUnitHtml(v) { return esc(v).replace(/(\d)[\s\u00a0]((?:kg|lbs))$/, '$1<span class="stat-unit">\u00a0$2</span>'); }
@@ -72,14 +74,14 @@ function statUnitHtml(v) { return esc(v).replace(/(\d)[\s\u00a0]((?:kg|lbs))$/, 
 // même style (valeur, puis libellé dessous, avec une capitale) dans la séance d'un ami, Mon profil et le bilan (vague 3)
 function feedStatsHtml(s) {
   const vol = reviewVolume(s.exercises), n = seriesCount(s);
-  const stats = [s.duration ? [fmtDuration(s.duration), 'Durée'] : null, vol > 0 ? [fmtVolume(vol), 'Volume'] : null,
-    [String(n), n > 1 ? 'Séries' : 'Série']].filter(Boolean);
+  const stats = [s.duration ? [fmtDuration(s.duration), t('social.statDuration')] : null, vol > 0 ? [fmtVolume(vol), t('social.statVolume')] : null,
+    [String(n), t('social.statSets', { n })]].filter(Boolean);
   return `<span class="feed-card__stats">${stats.map(([v, l]) => `<span class="feed-card__stat"><span class="feed-card__stat-val num">${statUnitHtml(v)}</span><span class="feed-card__stat-lbl">${l}</span></span>`).join('')}</span>`;
 }
 // Muscles : puces pour l'œil, une phrase pour VoiceOver (hors d'un bouton, aria-label sur un span ne serait pas lu)
 function feedMusclesHtml(s) {
   const m = feedMuscles(s);
-  return m.length ? `<span class="feed-card__muscles"><span class="sr-text">${esc(`Muscles : ${m.join(', ')}`)}</span>${m.map(x => `<span class="feed-card__chip" aria-hidden="true">${esc(x)}</span>`).join('')}</span>` : '';
+  return m.length ? `<span class="feed-card__muscles"><span class="sr-text">${esc(t('social.musclesSpoken', { list: m.join(', ') }))}</span>${m.map(x => `<span class="feed-card__chip" aria-hidden="true">${esc(x)}</span>`).join('')}</span>` : '';
 }
 
 // Vignette 3D du groupe le plus travaillé d'une séance reçue (ami, élève) : mainGroupOf (js/features/progress-muscles.js)
@@ -108,7 +110,7 @@ function feedCardHtml(row, { owner = true } = {}) {
       <button class="feed-card__main" data-action="social-open-session" data-owner="${esc(row.owner)}" data-id="${esc(row.id)}">
         <span class="feed-card__head${art ? '' : ' feed-card__head--noart'}">
           <span class="feed-card__text">
-            <span class="feed-card__title"><span class="feed-card__label">${esc(s.label)}</span>${owner ? '' : `<span class="feed-card__date">${fmtDate(row.doneAt)}</span>`}</span>
+            <span class="feed-card__title"><span class="feed-card__label">${esc(publicLabel(s))}</span>${owner ? '' : `<span class="feed-card__date">${fmtDate(row.doneAt)}</span>`}</span>
           </span>
           ${art}
         </span>
@@ -119,9 +121,9 @@ function feedCardHtml(row, { owner = true } = {}) {
         ${feedRecordHtml(s)}
       </div>
       <div class="feed-card__foot">${mine
-        ? `<span class="react-own">${reactionsSummary(row.reactions) ? reactionsSummaryHtml(row.reactions) : '<span class="react-own__none">Aucune réaction</span>'}</span>`
+        ? `<span class="react-own">${reactionsSummary(row.reactions) ? reactionsSummaryHtml(row.reactions) : `<span class="react-own__none">${t('reaction.none')}</span>`}</span>`
         : reactionBarHtml(row)}
-        <button class="feed-card__comment" data-action="social-open-comments" data-owner="${esc(row.owner)}" data-id="${esc(row.id)}" aria-label="${esc(`Commenter la séance ${s.label} de ${personName(p)}`)}">${icon('bubble.left', 20)}<span aria-hidden="true">Commenter</span></button>
+        <button class="feed-card__comment" data-action="social-open-comments" data-owner="${esc(row.owner)}" data-id="${esc(row.id)}" aria-label="${esc(t('comment.ariaCommentOn', { label: publicLabel(s), name: personName(p) }))}">${icon('bubble.left', 20)}<span aria-hidden="true">${t('comment.comment')}</span></button>
       </div>
     </article>`;
 }
@@ -132,11 +134,11 @@ function feedListHtml(key, { owner = true, empty, quiet = false }) {
   const f = socialFeed(key);
   const cards = f.rows.map(r => feedCardHtml(r, { owner })).join('');
   if (!f.rows.length) {
-    if (f.loading || (!f.loadedAt && !f.error)) return '<div class="empty-note">Chargement…</div>';
-    if (f.error) return offlineNote(f.error === 'offline' ? 'Pas d\'Internet. Les séances s\'afficheront quand le réseau reviendra.' : socialErrorText(f.error));
+    if (f.loading || (!f.loadedAt && !f.error)) return `<div class="empty-note">${t('social.loading')}</div>`;
+    if (f.error) return offlineNote(f.error === 'offline' ? t('social.feedOffline') : socialErrorText(f.error));
     return typeof empty === 'function' ? empty() : `<div class="empty-note">${empty}</div>`;
   }
-  const more = !f.end ? `<button class="btn-more" data-action="social-more" data-key="${esc(key)}" ${f.loading ? 'disabled' : ''}>${f.loading ? 'Chargement…' : 'Afficher plus'}</button>` : '';
+  const more = !f.end ? `<button class="btn-more" data-action="social-more" data-key="${esc(key)}" ${f.loading ? 'disabled' : ''}>${f.loading ? t('social.loading') : t('social.showMore')}</button>` : '';
   return `${quiet ? '' : feedErrorNote(f.error)}<div class="feed">${cards}</div>${more}`;
 }
 
@@ -144,7 +146,7 @@ function feedListHtml(key, { owner = true, empty, quiet = false }) {
 // l'aperçu des séances de Mon profil (meSessionsHtml, js/features/social-me-ui.js) ; '' sans erreur
 function feedErrorNote(error) {
   if (!error) return '';
-  return `<p class="social-inline-error" role="status">${esc(error === 'offline' ? 'Pas d\'Internet : fil pas à jour.' : socialErrorText(error))}</p>`;
+  return `<p class="social-inline-error" role="status">${esc(error === 'offline' ? t('social.feedStale') : socialErrorText(error))}</p>`;
 }
 
 // Ligne d'une personne : avatar et pseudo (vers son profil), puis une action à droite
@@ -171,9 +173,9 @@ function coachTabOn() { return accountAvailable() && !!account.user && coachRole
 // (juges iPad du 26/11 : pastille 3, Messages 1, sans dire où étaient les 2 autres)
 function friendsSegCountHtml() {
   const n = socialBadge() + (typeof coachBadgeStudent === 'function' ? coachBadgeStudent() : 0);
-  return n ? ` <span class="seg-count num" aria-hidden="true">${n}</span><span class="visually-hidden">, ${plural(n, 'nouveauté', 'nouveautés')}</span>` : '';
+  return n ? ` <span class="seg-count num" aria-hidden="true">${n}</span><span class="visually-hidden">, ${t('social.newItems', { n })}</span>` : '';
 }
-function friendsTabMeta() { return coachTabOn() ? { label: 'Coach', icon: 'coach' } : { label: 'Social', icon: 'person.2' }; }
+function friendsTabMeta() { return coachTabOn() ? { label: t('social.tabCoach'), icon: 'coach' } : { label: t('nav.tabSocial'), icon: 'person.2' }; }
 function friendsSeg() { return coachTabOn() ? socialSeg : 'friends'; }
 // Forme de l'onglet : un changement (rôle, segment, état du social) demande un redessin complet
 function friendsLayoutKey() { return `${coachTabOn()}:${friendsSeg()}:${friendsState()}`; }
@@ -187,8 +189,8 @@ function renderFriends() {
   // « Mes amis » plutôt que « Social » : la vie de pratiquant du coach, à part de ses élèves (panel v4 t1). Messages
   // (17/11, validé par Maxence) : toutes les conversations avec ses élèves, sans 6e onglet (iOS le rangerait dans « Plus »)
   const segs = coachTab ? `
-        <div class="segmented seg-full social-seg" role="group" aria-label="Afficher">
-          ${[['students', 'Élèves'], ['messages', 'Messages'], ['friends', 'Mes amis']].map(([k, l]) => `<button class="segmented__btn ${seg === k ? 'segmented__btn--active' : ''}" data-action="social-seg" data-seg="${k}" aria-pressed="${seg === k}">${l}${k === 'messages' ? chatSegCountHtml() : k === 'friends' ? friendsSegCountHtml() : ''}</button>`).join('')}
+        <div class="segmented seg-full social-seg" role="group" aria-label="${t('social.segAria')}">
+          ${[['students', t('social.segStudents')], ['messages', t('social.segMessages')], ['friends', t('social.segFriends')]].map(([k, l]) => `<button class="segmented__btn ${seg === k ? 'segmented__btn--active' : ''}" data-action="social-seg" data-seg="${k}" aria-pressed="${seg === k}">${l}${k === 'messages' ? chatSegCountHtml() : k === 'friends' ? friendsSegCountHtml() : ''}</button>`).join('')}
         </div>` : '';
   const body = seg === 'students'
     ? `<div id="studentsBody" class="coach-team">${coachTeamHtml()}</div>`
@@ -208,8 +210,8 @@ function searchHtml() {
   return `
         <div class="social-search">
           <span class="social-search__icon" aria-hidden="true">${icon('magnifyingglass', 17)}</span>
-          <input type="search" id="socialSearch" maxlength="${SEARCH_MAX}" class="search social-search__input" placeholder="Pseudo" value="${esc(socialQuery)}"
-                 autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Rechercher un pseudo">
+          <input type="search" id="socialSearch" maxlength="${SEARCH_MAX}" class="search social-search__input" placeholder="${t('social.usernamePh')}" value="${esc(socialQuery)}"
+                 autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="${t('social.searchAria')}">
         </div>`;
 }
 
@@ -217,26 +219,26 @@ function friendsBodyHtml(st = friendsState()) {
   if (st === 'unavailable') return `
         <div class="social-hero">
           <span class="social-hero__icon" aria-hidden="true">${icon('person.2', 40)}</span>
-          <h2 class="social-hero__title">Entraîne-toi avec tes amis</h2>
+          <h2 class="social-hero__title">${t('social.heroTitle')}</h2>
           <p class="social-hero__sub">${PT.socialUnavailable}</p>
         </div>`;
   if (st === 'out') return `
         <div class="social-hero">
           <span class="social-hero__icon" aria-hidden="true">${icon('person.2', 40)}</span>
-          <h2 class="social-hero__title">Entraîne-toi avec tes amis</h2>
-          <p class="social-hero__sub">Suis les séances de tes amis et <span class="nowrap">réagis-y</span>. Il faut un compte gratuit.</p>
+          <h2 class="social-hero__title">${t('social.heroTitle')}</h2>
+          <p class="social-hero__sub">${t('social.heroOutSub')}</p>
         </div>
-        <button class="btn btn--primary btn--full" data-action="social-sign-in">Se connecter</button>`;
+        <button class="btn btn--primary btn--full" data-action="social-sign-in">${t('social.signIn')}</button>`;
   if (st === 'age') return ageHiddenHtml();
-  if (st === 'loading') return '<div class="empty-note">Chargement…</div>';
+  if (st === 'loading') return `<div class="empty-note">${t('social.loading')}</div>`;
   // Hors ligne : le gabarit des autres états vides (titre, texte, action), pas une ligne grise (panel v4 t1)
   if (st === 'error') return social.error === 'offline' ? `
         <div class="social-hero" role="status">
           <span class="social-hero__icon" aria-hidden="true">${icon('person.2', 40)}</span>
-          <h2 class="social-hero__title">Pas de connexion</h2>
-          <p class="social-hero__sub">Reconnecte-toi au réseau pour voir les séances des personnes que tu suis.</p>
+          <h2 class="social-hero__title">${t('social.offlineTitle')}</h2>
+          <p class="social-hero__sub">${t('social.offlineSub')}</p>
         </div>
-        <button class="btn btn--secondary btn--full" data-action="social-retry">Réessayer</button>` : offlineNote(socialErrorText(social.error));
+        <button class="btn btn--secondary btn--full" data-action="social-retry">${t('common.retry')}</button>` : offlineNote(socialErrorText(social.error));
   if (st === 'off') return activationHtml();
   return enabledBodyHtml();
 }
@@ -244,15 +246,15 @@ function friendsBodyHtml(st = friendsState()) {
 // Social masqué par la tranche d'âge : explication sobre, sans bouton (le coach reste au-dessus)
 function ageHiddenHtml() {
   const why = currentAgeBand() === 'limited'
-    ? `Le contrôle parental de ${thisPhone()} limite les échanges : le social n'est pas disponible.`
-    : 'Le social est réservé aux 15 ans et plus, d\'après la tranche d\'âge partagée avec Apple.';
+    ? t('social.ageLimited', { phone: thisPhone() })
+    : t('social.ageReserved');
   return `
         <div class="social-hero">
           <span class="social-hero__icon" aria-hidden="true">${icon('person.2', 40)}</span>
-          <h2 class="social-hero__title">Social indisponible</h2>
-          <p class="social-hero__sub">${why} Le reste de l'app fonctionne normalement.</p>
+          <h2 class="social-hero__title">${t('social.ageTitle')}</h2>
+          <p class="social-hero__sub">${why} ${t('social.ageRest')}</p>
         </div>
-        <div class="group-foot">Si ta tranche d'âge a changé, mets-la à jour dans les Réglages ${ofThePhone()}, à ton nom.</div>`;
+        <div class="group-foot">${t('social.ageUpdate', { phone: ofThePhone() })}</div>`;
 }
 
 // Carte d'activation : pseudo obligatoire, âge déclaré, règles, puis « Activer ». Élève d'un coach : les amis
@@ -262,28 +264,28 @@ function activationHtml() {
   const name = account.profile?.username;
   const ready = !!name && socialAgeOk;
   const coached = coachRole().hasCoach;
-  const sub = 'Suis les séances de tes amis et <span class="nowrap">réagis-y</span>. Seules les personnes que tu acceptes voient les tiennes.';
+  const sub = t('social.activationSub');
   return `
-        ${coached ? `<div class="group-title">Social (facultatif)</div>
+        ${coached ? `<div class="group-title">${t('social.optionalTitle')}</div>
         <p class="social-optional">${sub}</p>` : `
         <div class="social-hero">
           <span class="social-hero__icon" aria-hidden="true">${icon('person.2', 40)}</span>
-          <h2 class="social-hero__title">Entraîne-toi avec tes amis</h2>
+          <h2 class="social-hero__title">${t('social.heroTitle')}</h2>
           <p class="social-hero__sub">${sub}</p>
         </div>`}
         <div class="group">
           <button class="cell cell--nav" data-action="social-choose-username">
-            <span class="cell__body"><span class="cell__title">Pseudo</span></span>
-            <span class="cell__value ${name ? '' : 'social-choose'}">${name ? esc(name) : 'Choisir'}</span>
+            <span class="cell__body"><span class="cell__title">${t('social.username')}</span></span>
+            <span class="cell__value ${name ? '' : 'social-choose'}">${name ? esc(name) : t('social.choose')}</span>
             ${icon('chevron.right', 16)}
           </button>
           <button class="cell" data-action="social-age" role="switch" aria-checked="${socialAgeOk}">
-            <span class="cell__body"><span class="cell__title">J'ai 15 ans ou plus</span></span>
+            <span class="cell__body"><span class="cell__title">${t('social.age15')}</span></span>
             ${switchHtml(socialAgeOk)}
           </button>
         </div>
-        <button class="btn ${coached ? 'btn--secondary' : 'btn--primary'} btn--full social-enable" data-action="social-enable" ${ready ? '' : 'disabled'}>${coached ? 'Ajouter aussi des amis' : 'Activer'}</button>
-        <div class="group-foot">${name ? 'On te trouve avec ce pseudo.' : 'Il faut un pseudo pour qu\'on te trouve.'}${socialTeenByAge() ? ' Tes séances sont masquées par défaut. Tu choisis celles à montrer.' : ''} Tes notes, ton poids et tes données Santé ne sont jamais montrés à ceux qui te suivent.${coachRole().hasCoach ? ` ${myCoachWord('Ton')} voit en plus tes séances et leur note de séance, et ton poids si tu choisis de le partager.` : ''} <button class="link-inline" data-action="social-rules">Règles de la communauté</button></div>`;
+        <button class="btn ${coached ? 'btn--secondary' : 'btn--primary'} btn--full social-enable" data-action="social-enable" ${ready ? '' : 'disabled'}>${coached ? t('social.addFriendsToo') : t('social.enable')}</button>
+        <div class="group-foot">${name ? t('social.foundBy') : t('social.needUsername')}${socialTeenByAge() ? t('social.teenHidden') : ''}${t('social.neverShown')}${coachRole().hasCoach ? t('social.coachSees', { coach: myCoachWord('Ton') }) : ''} <button class="link-inline" data-action="social-rules">${t('social.rules')}</button></div>`;
 }
 
 function enabledBodyHtml() {
@@ -292,22 +294,22 @@ function enabledBodyHtml() {
   const st = social.state;
   const pending = st?.pending_in || [];
   const requests = pending.length ? `
-        <div class="group-title">Demandes d'ami</div>
+        <div class="group-title">${t('social.friendRequests')}</div>
         <div class="group">${pending.map(p => personRowHtml(p,
-          pill('social-accept', p.user_id, 'Accepter', { fill: true, aria: `Accepter ${personName(p)} comme ami` })
-          + `<button class="social-x" data-action="social-refuse" data-uid="${esc(p.user_id)}" aria-label="${esc(`Refuser ${personName(p)}`)}">${icon('xmark', 14)}</button>`,
+          pill('social-accept', p.user_id, t('social.accept'), { fill: true, aria: t('social.acceptAsFriend', { name: personName(p) }) })
+          + `<button class="social-x" data-action="social-refuse" data-uid="${esc(p.user_id)}" aria-label="${esc(t('social.refuseName', { name: personName(p) }))}">${icon('xmark', 14)}</button>`,
           // Déjà mon élève : l'amitié est un lien à part, rien à accepter pour le suivi (juges du 26/11 : on croyait devoir
           // accepter son élève une deuxième fois)
-          typeof coachStudent === 'function' && coachStudent(p.user_id) ? 'Déjà ton élève · demande d\'ami en plus' : '')).join('')}</div>` : '';
+          typeof coachStudent === 'function' && coachStudent(p.user_id) ? t('social.alreadyStudent') : '')).join('')}</div>` : '';
   // Hors ligne : un seul message (panel Apple du 08/11 : « demandes pas à jour » s'ajoutait au bloc « Pas d'Internet »
   // du fil vide, alors qu'aucune demande n'était affichée). Demandes affichées : la note les cite, et le fil aussi
   // s'il a des séances (sa propre note est alors tue) ; sans demande, le fil dit seul ce qu'il en est.
   const feed = socialFeed('');
   const stale = social.error && st && pending.length;
   const both = stale && feed.error && feed.rows.length;
-  const note = stale ? `<p class="social-inline-error" role="status">${esc(social.error === 'offline' ? `Pas d'Internet : ${both ? 'demandes et fil pas à jour' : 'demandes pas à jour'}.` : socialErrorText(social.error))}</p>` : '';
+  const note = stale ? `<p class="social-inline-error" role="status">${esc(social.error === 'offline' ? t(both ? 'social.staleBoth' : 'social.staleRequests') : socialErrorText(social.error))}</p>` : '';
   return `${note}${requests}
-        ${feed.rows.length ? '<div class="group-title">Séances des personnes que tu suis</div>' : ''}
+        ${feed.rows.length ? `<div class="group-title">${t('social.feedTitle')}</div>` : ''}
         ${feedListHtml('', { empty: feedEmptyHtml, quiet: !!both })}`;
 }
 
@@ -318,25 +320,25 @@ function feedEmptyHtml() {
   return `
         <div class="social-hero social-hero--empty">
           <span class="social-hero__icon" aria-hidden="true">${icon('person.2', 40)}</span>
-          <h2 class="social-hero__title">${following ? 'Pas encore de séance' : 'Aucune personne suivie'}</h2>
+          <h2 class="social-hero__title">${following ? t('social.emptyNoSession') : t('social.emptyNoOne')}</h2>
           <p class="social-hero__sub">${following
-            ? 'Les séances des personnes que tu suis s\'afficheront ici, avec leurs records.'
-            : `Invite un ami. Il te trouve avec ton pseudo${name ? ` <b>${esc(name)}</b>` : ''}.`}</p>
+            ? t('social.emptyNoSessionSub')
+            : name ? t('social.inviteHintName', { name: `<b>${esc(name)}</b>` }) : t('social.inviteHint')}</p>
         </div>
-        <button class="btn btn--primary btn--full" data-action="social-invite">${icon('square.and.arrow.up', 20)}<span>Inviter un ami</span></button>`;
+        <button class="btn btn--primary btn--full" data-action="social-invite">${icon('square.and.arrow.up', 20)}<span>${t('social.inviteFriend')}</span></button>`;
 }
 
 function searchResultsHtml(q) {
   const r = socialResults;
-  if (!r || r.q !== q) return '<div class="empty-note">Recherche…</div>';
-  if (r.error) return offlineNote(r.error === 'offline' ? 'Pas d\'Internet : la recherche demande du réseau.' : socialErrorText(r.error));
-  if (!r.rows.length) return `<div class="empty-note">Aucun pseudo ne commence par « ${esc(q)} ».</div>`;
+  if (!r || r.q !== q) return `<div class="empty-note">${t('social.searching')}</div>`;
+  if (r.error) return offlineNote(r.error === 'offline' ? t('social.searchOffline') : socialErrorText(r.error));
+  if (!r.rows.length) return `<div class="empty-note">${t('social.noMatch', { q: esc(q) })}</div>`;
   return `<div class="group social-results">${r.rows.map(p => {
     const rel = socialRelation(p.user_id, social.state).status;
-    const status = rel === 'following' ? 'Suivi' : rel === 'requested' ? 'Demandé' : '';
+    const status = rel === 'following' ? t('social.statusFollowing') : rel === 'requested' ? t('social.statusRequested') : '';
     const trailing = status ? `<span class="social-status">${status}</span>`
-      : pill('social-follow', p.user_id, 'Suivre', { fill: true, aria: `Suivre ${personName(p)}` });
-    return personRowHtml(p, trailing, p.relation === 'follows_you' ? 'Te suit' : '');
+      : pill('social-follow', p.user_id, t('social.follow'), { fill: true, aria: t('social.followName', { name: personName(p) }) });
+    return personRowHtml(p, trailing, p.relation === 'follows_you' ? t('social.followsYou') : '');
   }).join('')}</div>`;
 }
 
@@ -391,8 +393,8 @@ function friendRecord(row) {
 function renderSocialSession(owner, id) {
   const row = socialSessionOf(owner, id);
   if (!row) {
-    return `<div class="view view--grouped social-session-view">${navBar({ title: 'Séance' })}
-      <div class="scr"><div class="empty-note">Cette séance n'est plus disponible.</div></div></div>`;
+    return `<div class="view view--grouped social-session-view">${navBar({ title: t('social.sessionTitle') })}
+      <div class="scr"><div class="empty-note">${t('social.sessionGone')}</div></div></div>`;
   }
   const s = row.s, p = { user_id: row.owner, username: row.username, avatar: row.avatar };
   const mine = row.owner === social.userId;
@@ -403,39 +405,39 @@ function renderSocialSession(owner, id) {
     <div class="view view--grouped social-session-view">
       ${navBar({ title: '' })}
       <div class="scr">
-        ${mine ? `<p class="social-who social-who--me">${personAvatar(p)}<span class="social-who__name">Vue par ceux qui te suivent</span></p>`
+        ${mine ? `<p class="social-who social-who--me">${personAvatar(p)}<span class="social-who__name">${t('social.seenByFollowers')}</span></p>`
           : `<button class="social-who" data-action="social-open-profile" data-uid="${esc(row.owner)}">${personAvatar(p)}<span class="social-who__name">${esc(personName(p))}</span></button>`}
-        <h1 class="scr-title"><span class="hcell__dot hcell__dot--lg" style="background:${publicSessionColor(s)}" aria-hidden="true"></span>${esc(s.label)}</h1>
+        <h1 class="scr-title"><span class="hcell__dot hcell__dot--lg" style="background:${publicSessionColor(s)}" aria-hidden="true"></span>${esc(publicLabel(s))}</h1>
         <p class="scr-sub">${when}</p>
         <div class="tiles tiles--4 session-stats">
-          <div class="tile"><span class="tile__val num">${s.duration ? fmtDuration(s.duration) : '—'}</span><span class="tile__lbl">Durée</span></div>
-          <div class="tile"><span class="tile__val num">${vol > 0 ? fmtVolume(vol) : '—'}</span><span class="tile__lbl">Volume</span></div>
-          <div class="tile"><span class="tile__val num">${n}</span><span class="tile__lbl">${n > 1 ? 'Séries' : 'Série'}</span></div>
-          <div class="tile"><span class="tile__val num">${s.exercises.length}</span><span class="tile__lbl">${s.exercises.length > 1 ? 'Exercices' : 'Exercice'}</span></div>
+          <div class="tile"><span class="tile__val num">${s.duration ? fmtDuration(s.duration) : '—'}</span><span class="tile__lbl">${t('social.statDuration')}</span></div>
+          <div class="tile"><span class="tile__val num">${vol > 0 ? fmtVolume(vol) : '—'}</span><span class="tile__lbl">${t('social.statVolume')}</span></div>
+          <div class="tile"><span class="tile__val num">${n}</span><span class="tile__lbl">${t('social.statSets', { n })}</span></div>
+          <div class="tile"><span class="tile__val num">${s.exercises.length}</span><span class="tile__lbl">${t('social.statExercises', { n: s.exercises.length })}</span></div>
         </div>
         ${rec ? `<div class="group social-session__rec">${notedRecordCell(rec, { before: false })}</div>` : ''}
-        <div class="group-title">Exercices</div>
+        <div class="group-title">${t('social.exercisesTitle')}</div>
         <div class="group">
           ${s.exercises.map((e, i, xs) => `
             <div class="cell hex">
               <span class="cell__body">
-                <span class="hex__name">${ssTagHtml(xs, i)}${esc(e.name)}</span>
+                <span class="hex__name">${ssTagHtml(xs, i)}${esc(exName(e.name))}</span>
                 <span class="hex__sets num">${esc(sidePrefix(e, e.sets))}${setsLine(e.sets, e.measure || measureOf(e), reviewSetKind(e))}</span>
                 ${warmupText(e.sets) ? `<span class="hex__sets hex__sets--note num">${esc(warmupText(e.sets))}</span>` : ''}
                 ${techLinesHtml(e)}
                 ${reviewGripHtml(e)}
               </span>
-            </div>`).join('') || '<div class="cell"><span class="cell__sub">Aucun exercice</span></div>'}
+            </div>`).join('') || `<div class="cell"><span class="cell__sub">${t('social.noExercise')}</span></div>`}
         </div>
         ${mine ? mySessionWhoHtml(row) : `
-        <div class="group-title">Réagir</div>
+        <div class="group-title">${t('reaction.react')}</div>
         <div class="group group--pad social-session__react">${reactionRowHtml(row)}</div>`}
         ${commentsGroupHtml(row.owner, row.id, { quick: !mine, record: !!rec })}
         ${mine ? '' : `
         <div class="group group--gap">
-          <button class="cell cell--destructive" data-action="social-report" data-uid="${esc(row.owner)}" data-ref="${esc(row.id)}">Signaler cette séance</button>
+          <button class="cell cell--destructive" data-action="social-report" data-uid="${esc(row.owner)}" data-ref="${esc(row.id)}">${t('social.reportSession')}</button>
         </div>`}
-        ${vol > 0 ? '<div class="group-foot">Volume : charge × reps, hors échauffement. Le poids du corps ne compte pas, le lest oui.</div>' : ''}
+        ${vol > 0 ? `<div class="group-foot">${t('social.volumeFoot')}</div>` : ''}
       </div>
     </div>`;
 }
@@ -443,8 +445,8 @@ function renderSocialSession(owner, id) {
 function mySessionWhoHtml(row) {
   const list = whoListHtml(row.id, row.bravos);
   return `
-        <div class="group-title">Réactions${row.bravos ? ` (${row.bravos})` : ''}</div>
-        <div class="group who-list">${list || '<div class="cell"><span class="cell__sub social-empty">Aucune réaction pour l\'instant.</span></div>'}</div>`;
+        <div class="group-title">${t('reaction.title')}${row.bravos ? ` (${row.bravos})` : ''}</div>
+        <div class="group who-list">${list || `<div class="cell"><span class="cell__sub social-empty">${t('reaction.noneYet')}</span></div>`}</div>`;
 }
 const COMMENTS_ANCHOR_MS = 2000;
 let commentsAnchorUntil = 0;
@@ -482,25 +484,25 @@ function renderSocialProfile(uid) {
   const p = socialPerson(uid) || {};
   const rel = socialRelation(uid, social.state);
   const name = personName(p);
-  const sub = { following: rel.followsYou ? 'Vous vous suivez' : 'Suivi', requested: 'Demande envoyée', blocked: 'Bloqué' }[rel.status]
-    || (rel.followsYou ? 'Te suit' : '');
+  const sub = { following: rel.followsYou ? t('social.mutual') : t('social.statusFollowing'), requested: t('social.requestSent'), blocked: t('social.blocked') }[rel.status]
+    || (rel.followsYou ? t('social.followsYou') : '');
   const main = {
-    none: `<button class="btn btn--primary btn--full" data-action="social-follow" data-uid="${esc(uid)}">Suivre</button>`,
-    requested: `<button class="btn btn--secondary btn--full" data-action="social-cancel" data-uid="${esc(uid)}">Annuler la demande</button>`,
-    following: `<button class="btn btn--secondary btn--full" data-action="social-unfollow" data-uid="${esc(uid)}">Ne plus suivre</button>`,
-    blocked: `<button class="btn btn--secondary btn--full" data-action="social-unblock" data-uid="${esc(uid)}">Débloquer</button>`,
+    none: `<button class="btn btn--primary btn--full" data-action="social-follow" data-uid="${esc(uid)}">${t('social.follow')}</button>`,
+    requested: `<button class="btn btn--secondary btn--full" data-action="social-cancel" data-uid="${esc(uid)}">${t('social.cancelRequest')}</button>`,
+    following: `<button class="btn btn--secondary btn--full" data-action="social-unfollow" data-uid="${esc(uid)}">${t('social.unfollow')}</button>`,
+    blocked: `<button class="btn btn--secondary btn--full" data-action="social-unblock" data-uid="${esc(uid)}">${t('social.unblock')}</button>`,
   }[rel.status] || '';
   const incoming = rel.pendingIn && rel.status !== 'blocked' ? `
         <div class="group social-incoming">
-          <div class="cell"><span class="cell__body"><span class="cell__title">Veut voir tes séances</span></span>
-            ${pill('social-accept', uid, 'Accepter', { fill: true })}
-            <button class="social-x" data-action="social-refuse" data-uid="${esc(uid)}" aria-label="Refuser la demande">${icon('xmark', 14)}</button>
+          <div class="cell"><span class="cell__body"><span class="cell__title">${t('social.wantsToSee')}</span></span>
+            ${pill('social-accept', uid, t('social.accept'), { fill: true })}
+            <button class="social-x" data-action="social-refuse" data-uid="${esc(uid)}" aria-label="${t('social.refuseRequest')}">${icon('xmark', 14)}</button>
           </div>
         </div>` : '';
   const sessions = rel.status === 'following'
-    ? `<div class="group-title">Séances</div>${feedListHtml(uid, { owner: false, empty: 'Aucune séance visible pour l\'instant.' })}`
+    ? `<div class="group-title">${t('social.sessionsTitle')}</div>${feedListHtml(uid, { owner: false, empty: t('social.noVisibleYet') })}`
     : rel.status === 'blocked' ? ''
-    : `<div class="empty-note social-profile__locked">${rel.status === 'requested' ? 'Ses séances s\'afficheront ici quand ta demande sera acceptée.' : 'Suis cette personne pour voir ses séances, une fois ta demande acceptée.'}</div>`;
+    : `<div class="empty-note social-profile__locked">${rel.status === 'requested' ? t('social.lockedRequested') : t('social.lockedNone')}</div>`;
   return `
     <div class="view view--grouped social-profile-view">
       ${navBar({ title: esc(name), large: false })}
@@ -517,12 +519,12 @@ function renderSocialProfile(uid) {
         ${sessions}
         ${rel.status === 'blocked' ? '' : `
         <div class="group group--gap">
-          <button class="cell cell--destructive" data-action="social-block" data-uid="${esc(uid)}">Bloquer</button>
-          <button class="cell cell--destructive" data-action="social-report" data-uid="${esc(uid)}">Signaler</button>
+          <button class="cell cell--destructive" data-action="social-block" data-uid="${esc(uid)}">${t('social.block')}</button>
+          <button class="cell cell--destructive" data-action="social-report" data-uid="${esc(uid)}">${t('social.report')}</button>
           ${profilePhotoReportCellHtml(uid)}
           ${cardBadgeReportCell(uid)}
         </div>
-        <div class="group-foot">Bloquer coupe tout contact dans les deux sens. Personne n'en est averti.</div>`}
+        <div class="group-foot">${t('social.blockFoot')}</div>`}
       </div>
     </div>`;
 }
@@ -551,18 +553,18 @@ function renderSocialManage() {
   // Abonnés et Abonnements : dans Mon profil (js/features/social-me-ui.js)
   return `
     <div class="view view--grouped social-manage-view">
-      ${navBar({ title: 'Gérer', large: false })}
+      ${navBar({ title: t('social.manage'), large: false })}
       <div class="scr">
-        ${section('Demandes envoyées', st.requested, p => pill('social-cancel', p.user_id, 'Annuler', { aria: `Annuler la demande à ${personName(p)}` }), 'Aucune')}
-        ${section('Bloqués', st.blocked, p => pill('social-unblock', p.user_id, 'Débloquer', { aria: `Débloquer ${personName(p)}` }), 'Personne')}
+        ${section(t('social.sentRequests'), st.requested, p => pill('social-cancel', p.user_id, t('common.cancel'), { aria: t('social.cancelRequestTo', { name: personName(p) }) }), t('social.noneF'))}
+        ${section(t('social.blockedTitle'), st.blocked, p => pill('social-unblock', p.user_id, t('social.unblock'), { aria: t('social.unblockName', { name: personName(p) }) }), t('social.nobody'))}
         ${st.blocked.length ? `<div class="group-foot">${unblockCoachText()}</div>` : ''}
         <div class="group group--gap">
-          <button class="cell cell--action" data-action="social-rules"><span class="cell__title">Règles de la communauté</span></button>
+          <button class="cell cell--action" data-action="social-rules"><span class="cell__title">${t('social.rules')}</span></button>
         </div>
         <div class="group">
-          <button class="cell cell--destructive" data-action="social-disable">Désactiver le social</button>
+          <button class="cell cell--destructive" data-action="social-disable">${t('social.disable')}</button>
         </div>
-        <div class="group-foot">Tu disparais de la recherche et tes séances sont masquées. Tes listes Suivis et Te suivent reviennent si tu réactives.</div>
+        <div class="group-foot">${t('social.disableFoot')}</div>
       </div>
     </div>`;
 }
@@ -571,22 +573,16 @@ SCREENS.set('social-manage', { render: () => renderSocialManage(), enter: () => 
 // ── Règles de la communauté (mêmes règles que privacy.html#communaute) ──
 
 function renderSocialRules() {
-  const rules = [
-    ['Respecte les autres', 'Pas d\'insulte, de moquerie ni de harcèlement.'],
-    ['Rien de choquant', 'Pas de contenu sexuel, violent ou haineux, pseudos et noms de séances compris.'],
-    ['Pas de spam', 'Ni publicité, ni demandes en masse.'],
-    ['Sois toi-même', 'Un compte par personne, sans te faire passer pour quelqu\'un d\'autre.'],
-    ['15 ans ou plus', 'Le social est réservé aux 15 ans et plus.'],
-  ];
+  const rules = [1, 2, 3, 4, 5].map(i => [t(`social.rule${i}`), t(`social.rule${i}Sub`)]);
   return `
     <div class="view view--grouped social-rules-view">
-      ${navBar({ title: 'Règles', large: false })}
+      ${navBar({ title: t('social.rulesNav'), large: false })}
       <div class="scr">
-        <h1 class="scr-title">Règles de la communauté</h1>
-        <div class="group">${rules.map(([t, d]) => `
-          <div class="cell"><span class="cell__body"><span class="cell__title">${t}</span><span class="cell__sub">${d}</span></span></div>`).join('')}
+        <h1 class="scr-title">${t('social.rules')}</h1>
+        <div class="group">${rules.map(([title, d]) => `
+          <div class="cell"><span class="cell__body"><span class="cell__title">${title}</span><span class="cell__sub">${d}</span></span></div>`).join('')}
         </div>
-        <div class="group-foot">Chaque signalement est lu sous 24 heures. Un contenu contraire aux règles est retiré. Son auteur peut perdre son compte. Écris à contact@mdlf.app. <button class="link-inline" data-action="social-rules-web">Confidentialité</button></div>
+        <div class="group-foot">${t('social.rulesFoot')} <button class="link-inline" data-action="social-rules-web">${t('social.privacy')}</button></div>
       </div>
     </div>`;
 }
@@ -605,8 +601,8 @@ function socialDefaultVisibleCell() {
   return `
           <button class="cell" data-action="setting-visible-default" role="switch" aria-checked="${on}">
             ${cellIco('eye', 'blue')}
-            <span class="cell__body"><span class="cell__title">Séances visibles par défaut</span>
-              <span class="cell__sub">Active « Visible sur mon profil » à chaque bilan</span></span>
+            <span class="cell__body"><span class="cell__title">${t('social.visibleDefault')}</span>
+              <span class="cell__sub">${t('social.visibleDefaultSub')}</span></span>
             ${switchHtml(on)}
           </button>`;
 }
@@ -626,10 +622,10 @@ function summarySocialGroup(h) {
   if (!h || !socialEnabled()) return '';
   const on = h.hidden !== true;
   return `
-        <div class="sum-section-title">Social</div>
+        <div class="sum-section-title">${t('social.sectionSocial')}</div>
         <div class="sum-list">
           <button class="sum-row sum-row--action" data-action="summary-visible" data-id="${esc(h.id)}" role="switch" aria-checked="${on}">
-            <div class="sum-row__main"><div class="sum-row__name">Visible sur mon profil</div><div class="sum-row__sub">Ceux qui te suivent verront cette séance, sans tes notes ni ton poids.</div></div>
+            <div class="sum-row__main"><div class="sum-row__name">${t('social.visibleOnProfile')}</div><div class="sum-row__sub">${t('social.visibleSummarySub')}</div></div>
             ${switchHtml(on)}
           </button>
         </div>`;
@@ -638,7 +634,7 @@ function summarySocialGroup(h) {
 // Liste de l'Historique : œil barré discret sur une séance masquée (social activé : sinon rien à masquer)
 function historyHiddenMark(h) {
   if (h.hidden !== true || !socialEnabled()) return '';
-  return `<span class="hidden-mark" role="img" aria-label="Masquée à ceux qui te suivent">${icon('eye.slash', 14)}</span>`;
+  return `<span class="hidden-mark" role="img" aria-label="${t('social.hiddenMark')}">${icon('eye.slash', 14)}</span>`;
 }
 
 // Groupe ajouté au détail d'une séance (js/features/history.js) quand le social est activé
@@ -647,15 +643,15 @@ function historySocialGroup(h) {
   // Masquée : les réactions déjà reçues restent, mais plus personne ne la voit (le serveur refuse les nouvelles)
   const hidden = h.hidden === true;
   return `
-        <div class="group-title">Social</div>
+        <div class="group-title">${t('social.sectionSocial')}</div>
         <div class="group">
           <button class="cell" data-action="history-hide" data-id="${esc(h.id)}" role="switch" aria-checked="${!hidden}">
-            <span class="cell__body"><span class="cell__title">Visible sur mon profil</span></span>
+            <span class="cell__body"><span class="cell__title">${t('social.visibleOnProfile')}</span></span>
             ${switchHtml(!hidden)}
           </button>
         </div>
-        <div class="group-foot">${hidden ? 'Ceux qui te suivent ne voient pas cette séance.'
-          : 'Ceux qui te suivent voient le nom, la date, la durée et les séries.'}</div>
+        <div class="group-foot">${hidden ? t('social.historyHidden')
+          : t('social.historyVisible')}</div>
         ${historyWhoHtml(h)}
         ${historyCommentsHtml(h)}`;
 }
@@ -671,23 +667,23 @@ function socialToast(r, okText) {
 // Signalement : motif, détails facultatifs (« Autre chose »), puis proposition de bloquer (profil)
 async function reportFlow(uid, ref) {
   const name = personName(socialPerson(uid));
-  const reason = await dialog({ type: 'sheet', title: ref ? 'Signaler cette séance' : `Signaler ${name}`,
-    message: `Pourquoi ? ${name} ne saura pas que c'est toi.`,
-    actions: [...REPORT_REASONS.map(r => ({ label: r.label, value: r.reason })), { label: 'Annuler', style: 'cancel' }] });
+  const reason = await dialog({ type: 'sheet', title: ref ? t('social.reportSession') : t('social.reportName', { name }),
+    message: t('social.reportWhy', { name }),
+    actions: [...REPORT_REASONS.map(r => ({ label: r.label, value: r.reason })), { label: t('common.cancel'), style: 'cancel' }] });
   if (!reason) return;
   let details = '';
   if (reason === 'autre') {
-    const t = await dialog({ title: 'Que se passe-t-il ?', message: 'Quelques mots pour nous aider (facultatif).',
-      input: { value: '', placeholder: 'Détails', text: true, max: REPORT_DETAILS_MAX },   // ce que le serveur garde
-      actions: [{ label: 'Annuler', style: 'cancel' }, { label: 'Envoyer', style: 'preferred' }] });
-    if (t === null) return;
-    details = t;
+    const typed = await dialog({ title: t('social.reportDetailsTitle'), message: t('social.reportDetailsMsg'),
+      input: { value: '', placeholder: t('social.reportDetailsPh'), text: true, max: REPORT_DETAILS_MAX },   // ce que le serveur garde
+      actions: [{ label: t('common.cancel'), style: 'cancel' }, { label: t('social.send'), style: 'preferred' }] });
+    if (typed === null) return;
+    details = typed;
   }
   const r = await socialReport({ target: uid, kind: ref ? 'session' : 'profile', ref, reason, details });
   if (!socialToast(r)) return;
   haptic();
-  const block = await dialog({ title: 'Signalement envoyé', message: `Merci. Il sera traité sous 24 heures. Tu peux aussi bloquer ${name}.`,
-    actions: [{ label: 'Bloquer', value: true, style: 'destructive' }, { label: 'OK', style: 'preferred' }] });
+  const block = await dialog({ title: t('social.reportSent'), message: t('social.reportSentMsg', { name }),
+    actions: [{ label: t('social.block'), value: true, style: 'destructive' }, { label: t('common.ok'), style: 'preferred' }] });
   if (block === true) await blockFlow(uid, { confirm: false });
 }
 
@@ -706,13 +702,13 @@ function blockCoachName(uid, key) {
 }
 async function blockCoachFlow(uid, key) {
   const name = blockCoachName(uid, key);
-  const choice = await dialog({ type: 'sheet', title: `Bloquer ${name} ?`,
-    message: `Bloquer efface votre conversation et coupe le suivi. Programmes, bilans et partages avec ${name} sont retirés. Pour garder une trace d'un problème, signale d'abord : les derniers messages sont joints au signalement. Personne n'est averti.`,
-    actions: [{ label: 'Signaler d\'abord', value: 'report' }, { label: 'Bloquer', value: 'block', style: 'destructive' }, { label: 'Annuler', style: 'cancel' }] });
+  const choice = await dialog({ type: 'sheet', title: t('social.blockConfirmTitle', { name }),
+    message: t('social.blockCoachMsg', { name }),
+    actions: [{ label: t('social.reportFirst'), value: 'report' }, { label: t('social.block'), value: 'block', style: 'destructive' }, { label: t('common.cancel'), style: 'cancel' }] });
   if (choice === 'report') {
-    const reason = await dialog({ type: 'sheet', title: `Signaler ${name}`,
-      message: `Pourquoi ? ${name} ne saura pas que c'est toi. Les 50 derniers messages sont joints pour l'équipe de modération, puis ${name} est bloqué.`,
-      actions: [...REPORT_REASONS.map(x => ({ label: x.label, value: x.reason })), { label: 'Annuler', style: 'cancel' }] });
+    const reason = await dialog({ type: 'sheet', title: t('social.reportName', { name }),
+      message: t('social.reportChatMsg', { name }),
+      actions: [...REPORT_REASONS.map(x => ({ label: x.label, value: x.reason })), { label: t('common.cancel'), style: 'cancel' }] });
     if (!reason) return false;
     const r = await chatReport(key, reason);
     if (!r.ok) { showToast(r.kind === 'report_rate' ? socialErrorText(r.kind) : coachErrorText(r.kind), { error: true }); return false; }
@@ -725,15 +721,15 @@ async function blockCoachFlow(uid, key) {
 // Débloquer ne rétablit pas un suivi coupé par le blocage (dit sous la liste des bloqués et après le déblocage) ;
 // form : forme de ce coach si on la connaît (accord du texte)
 function unblockCoachText(form = null) {
-  return `Débloquer ne reprend pas un suivi. Pour reprendre avec ${coachWord('ce', form)}, rejoins-${coachWord('pron', form)} avec son code d'invitation. Ce qui a été effacé au blocage ne revient pas.`;
+  return t('social.unblockCoach', { coach: coachWord('ce', form), pron: coachWord('pron', form) });
 }
 async function blockFlow(uid, { confirm = true } = {}) {
   const key = blockCoachKey(uid);
   const name = key ? blockCoachName(uid, key) : personName(socialPerson(uid));
   if (key) { if (!(await blockCoachFlow(uid, key))) return; }
-  else if (confirm && !(await confirmSheet(`Bloquer ${name} ?`, `${name} ne pourra plus te trouver ni voir tes séances, et tu ne verras plus les siennes. Vous ne vous suivez plus. Personne n'en est averti.`, 'Bloquer'))) return;
+  else if (confirm && !(await confirmSheet(t('social.blockConfirmTitle', { name }), t('social.blockMsg', { name }), t('social.block')))) return;
   const r = await socialBlock(uid);
-  if (!socialToast(r, key ? `${name} bloqué, suivi arrêté` : `${name} bloqué`)) return;
+  if (!socialToast(r, t(key ? 'social.blockedCoach' : 'social.blockedName', { name }))) return;
   // Lien coupé côté serveur : Mon coach (ou la liste des élèves) relu tout de suite
   if (key && typeof coachRefresh === 'function') coachRefresh();
   if (currentView() === 'social-session') goBack();
@@ -763,9 +759,9 @@ registerActions({
     render();
   },
   'social-disable': async () => {
-    if (!(await confirmSheet('Désactiver le social ?', 'Tu disparais de la recherche et tes séances sont masquées. Tes listes Suivis et Te suivent reviennent si tu réactives.', 'Désactiver'))) return;
+    if (!(await confirmSheet(t('social.disableTitle'), t('social.disableFoot'), t('social.disableBtn')))) return;
     const r = await socialDisable();
-    if (!socialToast(r, 'Social désactivé')) return;
+    if (!socialToast(r, t('social.disabled'))) return;
     socialAgeOk = false;
     routeTo('friends');
   },
@@ -790,10 +786,10 @@ registerActions({
   // Inviter un ami : feuille de partage d'iOS avec où me trouver ; hors app, partage du navigateur ou copie
   'social-invite': async () => {
     const text = friendInviteText(account.profile?.username || '');
-    if (Native.isNative) { if ((await Native.shareText(text, 'Invitation')) === 'failed') showToast('Partage impossible', { error: true }); return; }
+    if (Native.isNative) { if ((await Native.shareText(text, t('social.inviteSubject'))) === 'failed') showToast(t('social.shareFailed'), { error: true }); return; }
     if (navigator.share) { try { await navigator.share({ text }); } catch {} return; }
-    try { await navigator.clipboard.writeText(text); showToast('Invitation copiée, colle-la dans un message'); }
-    catch { showToast('Partage impossible', { error: true }); }
+    try { await navigator.clipboard.writeText(text); showToast(t('social.inviteCopied')); }
+    catch { showToast(t('social.shareFailed'), { error: true }); }
   },
   // Fil vide : le champ de recherche, juste au-dessus (focus dans le geste : le clavier s'ouvre)
   'social-more': (e, el) => { socialLoadFeed(el.dataset.key || '', { more: true }); },
@@ -805,12 +801,12 @@ registerActions({
   },
   'social-cancel': async (e, el) => {
     const r = await socialCancelFollow(el.dataset.uid);
-    socialToast(r, 'Demande annulée');
+    socialToast(r, t('social.requestCanceled'));
     render();
   },
   'social-unfollow': async (e, el) => {
     const name = personName(socialPerson(el.dataset.uid));
-    if (!(await confirmSheet(`Ne plus suivre ${name} ?`, 'Ses séances ne seront plus dans ton fil. Pour le suivre à nouveau, il faudra une nouvelle demande.', 'Ne plus suivre'))) return;
+    if (!(await confirmSheet(t('social.unfollowTitle', { name }), t('social.unfollowMsg'), t('social.unfollow')))) return;
     const r = await socialCancelFollow(el.dataset.uid);
     socialToast(r);
     render();
@@ -818,17 +814,17 @@ registerActions({
   'social-accept': async (e, el) => {
     el.disabled = true;
     const r = await socialRespond(el.dataset.uid, true);
-    if (socialToast(r, `${personName(socialPerson(el.dataset.uid))} peut voir tes séances`)) haptic();
+    if (socialToast(r, t('social.canSee', { name: personName(socialPerson(el.dataset.uid)) }))) haptic();
     render();
   },
   'social-refuse': async (e, el) => {
     const r = await socialRespond(el.dataset.uid, false);
-    socialToast(r, 'Demande refusée');
+    socialToast(r, t('social.requestRefused'));
     render();
   },
   'social-remove-follower': async (e, el) => {
     const name = personName(socialPerson(el.dataset.uid));
-    if (!(await confirmSheet(`Retirer ${name} ?`, `${name} ne verra plus tes séances. Personne n'en est averti.`, 'Retirer'))) return;
+    if (!(await confirmSheet(t('social.removeTitle', { name }), t('social.removeMsg', { name }), t('social.remove')))) return;
     const r = await socialRemoveFollower(el.dataset.uid);
     socialToast(r);
     render();
@@ -838,7 +834,7 @@ registerActions({
     const r = await socialUnblock(el.dataset.uid);
     if (socialToast(r)) {
       // Débloquer ne rétablit aucun suivi : on le dit
-      await dialog({ title: `${personName(socialPerson(el.dataset.uid))} débloqué`, message: unblockCoachText(typeof coachFormOf === 'function' ? coachFormOf(el.dataset.uid) : null), actions: [{ label: 'OK', style: 'preferred' }] });
+      await dialog({ title: t('social.unblockedName', { name: personName(socialPerson(el.dataset.uid)) }), message: unblockCoachText(typeof coachFormOf === 'function' ? coachFormOf(el.dataset.uid) : null), actions: [{ label: t('common.ok'), style: 'preferred' }] });
     }
     render();
   },

@@ -95,4 +95,29 @@ export default function ({ test, run, reset, assert }) {
     const ul = run("programmeMuscleLevels('upper_lower')");
     assert.ok(ul.chest === 1 && ul.quads === 1 && ul.lats === 1, 'haut et bas du corps');
   });
+
+  // Anglais (docs/ANGLAIS.md) : les programmes intégrés gardent leurs textes français (donnée enregistrée) et ne sont
+  // traduits qu'à l'affichage ; le dictionnaire français les reprend mot pour mot, et l'affichage français est inchangé
+  test('mes programmes : textes des programmes intégrés, dictionnaire français identique à la donnée', () => {
+    reset();
+    const pb = run(`(() => {
+      const pb = [], fr = I18N.fr;
+      for (const [id, p] of Object.entries(PROGRAMMES)) {
+        if (fr['program.name.' + id] !== p.name) pb.push('nom ' + id);
+        if (fr['program.desc.' + id] !== p.desc) pb.push('description ' + id);
+        if (builtinProgName(id, p.name) !== p.name || progDescShown(id) !== p.desc || progAliasShown(id) !== (p.alias || '')) pb.push('affichage ' + id);
+        for (const [k, x] of Object.entries(p.sessions)) {
+          if (fr['program.sessionDesc.' + id + '.' + k] !== x.desc) pb.push('muscles ' + id + '.' + k);
+          if (!('program.session.' + k in fr) || !('program.session.' + k in I18N.en)) pb.push('séance ' + k);
+          if (sessionLabelShown(k, x.label) !== x.label || sessionDescShown(x.desc) !== x.desc) pb.push('affichage ' + id + '.' + k);
+        }
+      }
+      return pb;
+    })()`);
+    assert.deepEqual([...pb], []);
+    // Nom tapé par la personne : jamais traduit ; nom de séance libre : tel quel
+    assert.equal(run("builtinProgName('u_x', 'Pousser, tirer, jambes')"), 'Pousser, tirer, jambes');
+    assert.equal(run("t('program.copyOf', { name: 'Haut et bas du corps' })"), 'Copie de Haut et bas du corps');
+    assert.equal(run("t('program.copyOf', { name: 'Un muscle par jour' })"), 'Copie d\'Un muscle par jour');
+  });
 }

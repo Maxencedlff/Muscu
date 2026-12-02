@@ -106,9 +106,53 @@ const PROGRAMMES = {
 // Noms anglais des séances, en clair. Affichage seulement : les données gardent leurs clés et leurs libellés
 // (« Push »), l'historique et la synchro en dépendent. Premier lancement (programmePreview, js/data/onboarding.js)
 // et partout où la place le permet (sessionTitle, js/data/accessors.js : « Pousser (Push) »)
-const SESSION_PLAIN = {
-  push: 'Pousser', pull: 'Tirer', legs: 'Jambes', upper: 'Haut du corps', lower: 'Bas du corps', fullbody: 'Corps entier',
-};
+// En anglais, le nom en clair est le nom anglais de chaque séance intégrée (« Pecs » → « Chest », « Jambes » → « Legs ») :
+// sessionTitle et sessionPlainName (js/data/accessors.js) rendent alors l'anglais sans autre changement.
+const SESSION_PLAIN = isEn()
+  ? Object.fromEntries(['push', 'pull', 'legs', 'upper', 'lower', 'fullbody', 'chest', 'back', 'shoulders', 'arms', 'chest_back', 'shoulders_arms', 'haut', 'bas']
+    .map(k => [k, t(`program.session.${k}`)]))
+  : { push: 'Pousser', pull: 'Tirer', legs: 'Jambes', upper: 'Haut du corps', lower: 'Bas du corps', fullbody: 'Corps entier' };
+
+// ── Programmes intégrés dans la langue de l'app (docs/ANGLAIS.md) ──
+// PROGRAMMES garde ses textes français : le nom d'une séance part dans l'historique (label), il est copié dans les
+// programmes créés à partir d'un intégré et sert à les reconnaître (sessionPlainName). On ne traduit qu'à l'affichage,
+// et seulement un texte intégré resté tel quel : un nom tapé par la personne s'affiche comme elle l'a écrit.
+// Textes : js/core/lang/*/programmes.js (program.name.<id>, program.desc.<id>, program.session.<clé>,
+// program.sessionDesc.<id>.<clé>) ; le dictionnaire français reprend mot pour mot ceux d'ici (tests/unit/my-programmes.mjs).
+
+// Nom affiché d'un programme : l'intégré id dans la langue de l'app, sinon name tel quel (texte brut)
+function builtinProgName(id, name) {
+  const p = Object.prototype.hasOwnProperty.call(PROGRAMMES, id) ? PROGRAMMES[id] : null;
+  return isEn() && p && name === p.name ? t(`program.name.${id}`) : name;
+}
+// Nom affiché du programme id (intégré, créé ou séance libre), texte brut
+function progNameShown(id) { id = id || progFocusId(); return builtinProgName(id, progMeta(id).name); }
+// Description d'un programme intégré dans la langue de l'app (catalogue)
+function progDescShown(id) {
+  const p = PROGRAMMES[id];
+  return p ? (isEn() ? t(`program.desc.${id}`) : p.desc) : '';
+}
+// Nom courant en salle (« PPL ») : en français sous le nom ; en anglais seulement s'il dit autre chose que le nom
+function progAliasShown(id) {
+  const a = PROGRAMMES[id]?.alias || '';
+  return a && isEn() && a === builtinProgName(id, PROGRAMMES[id].name) ? '' : a;
+}
+// Nom affiché d'une séance : celui d'une séance intégrée resté tel quel (même clé, même nom, copies comprises) dans la
+// langue de l'app, sinon label tel quel (texte brut)
+let builtinSessionLabels = null;   // « clé\0nom » des séances intégrées
+function sessionLabelShown(key, label) {
+  if (!isEn()) return label;
+  builtinSessionLabels ||= new Set(Object.values(PROGRAMMES).flatMap(p => Object.entries(p.sessions).map(([k, s]) => `${k}\0${s.label}`)));
+  return builtinSessionLabels.has(`${key}\0${label}`) ? t(`program.session.${key}`) : label;
+}
+// Muscles d'une séance intégrée (« Pectoraux · Épaules · Triceps ») dans la langue de l'app, desc tel quel sinon
+let builtinSessionDescs = null;    // texte français → clé du dictionnaire
+function sessionDescShown(desc) {
+  if (!isEn() || !desc) return desc;
+  builtinSessionDescs ||= new Map(Object.entries(PROGRAMMES).flatMap(([id, p]) => Object.entries(p.sessions).map(([k, s]) => [s.desc, `program.sessionDesc.${id}.${k}`])));
+  const key = builtinSessionDescs.get(desc);
+  return key ? t(key) : desc;
+}
 
 // Bibliothèque : exercices déjà faits (les plus récents d'abord), puis ceux des programmes et du
 // catalogue des muscles (js/data/muscles.js)

@@ -1,0 +1,21 @@
+{{ if eq (printf "%v" .Data.lang) "en" }}
+<!doctype html>
+<html lang="en">
+<body style="margin:0;padding:24px 16px;background:#ffffff;color:#111111;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;">
+  <h1 style="font-size:20px;font-weight:600;margin:0 0 12px;">Your sign-in code</h1>
+  <p style="font-size:16px;line-height:1.5;margin:0 0 16px;">Enter this code in MDLF Training to create your account:</p>
+  <p style="font-size:32px;font-weight:600;letter-spacing:4px;margin:0 0 16px;">{{ .Token }}</p>
+  <p style="font-size:14px;line-height:1.5;color:#555555;margin:0;">If you didn’t ask for this code, you can ignore this email. No account is created without it.</p>
+</body>
+</html>
+{{ else }}
+<!doctype html>
+<html lang="fr">
+<body style="margin:0;padding:24px 16px;background:#ffffff;color:#111111;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;">
+  <h1 style="font-size:20px;font-weight:600;margin:0 0 12px;">Ton code de connexion</h1>
+  <p style="font-size:16px;line-height:1.5;margin:0 0 16px;">Saisis ce code dans MDLF Training pour créer ton compte :</p>
+  <p style="font-size:32px;font-weight:600;letter-spacing:4px;margin:0 0 16px;">{{ .Token }}</p>
+  <p style="font-size:14px;line-height:1.5;color:#555555;margin:0;">Si tu n’as pas demandé ce code, ignore cet e-mail. Aucun compte n’est créé sans lui.</p>
+</body>
+</html>
+{{ end }}

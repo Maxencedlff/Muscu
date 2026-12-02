@@ -337,19 +337,19 @@ function deskPhResumeTake() {
 }
 
 const DESK_PH_ERRORS = {
-  revoked: 'Cet ordinateur n\'est plus relié (retiré depuis ton iPhone, ou 30 jours sans usage). Relie-le de nouveau pour voir les photos.',
-  key_changed: 'Ta clé des photos a changé sur ton iPhone : relie de nouveau cet ordinateur.',
-  broken: 'La clé de cet ordinateur ne s\'ouvre plus : relie-le de nouveau.',
-  tampered: 'La réponse ne correspond pas au code ni à ta clé : rien n\'a été gardé. Recommence avec un nouveau code.',
-  max: 'Masquées après 15 minutes : affiche-les de nouveau.',
-  rate_limited: 'Trop d\'essais en peu de temps : attends quelques minutes, puis réessaie.',
-  no_key: 'Active d\'abord la réception des photos de bilan dans l\'app iPhone (Coach › Mes élèves).',
-  too_many: 'Tu as déjà 5 ordinateurs reliés. Retires-en un dans l\'app : Coach › Mes élèves › Ordinateurs reliés.',
-  disabled: 'Les photos de bilan sont suspendues pour l\'instant.',
-  missing: 'Le serveur de MDLF n\'a pas encore reçu l\'ouverture des photos sur ordinateur. Elles restent dans l\'app iPhone.',
-  crypto: 'Ce navigateur ne sait pas ouvrir les photos chiffrées. Prends une version récente de Chrome, Edge, Firefox ou Safari.',
-  host: 'Les photos n\'ont pas pu s\'ouvrir dans l\'app.',
-  canceled: 'Ouverture annulée.',
-  embedded: 'Photos : ouvre coach.mdlf.app sur un ordinateur.',
+  revoked: t('site.photos.errRevoked'),
+  key_changed: t('site.photos.errKeyChanged'),
+  broken: t('site.photos.errBroken'),
+  tampered: t('site.photos.errTampered'),
+  max: t('site.photos.errMax'),
+  rate_limited: t('site.photos.errRateLimited'),
+  no_key: t('site.photos.errNoKey'),
+  too_many: t('site.photos.errTooMany'),
+  disabled: t('site.photos.errDisabled'),
+  missing: t('site.photos.errMissing'),
+  crypto: t('site.photos.errCrypto'),
+  host: t('site.photos.errHost'),
+  canceled: t('site.photos.errCanceled'),
+  embedded: t('site.photos.errEmbedded'),
 };
 function deskPhErrorText(kind) { return DESK_PH_ERRORS[kind] || deskErrorText(kind); }

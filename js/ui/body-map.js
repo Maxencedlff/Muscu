@@ -141,7 +141,7 @@ function bodyMapHtml(levels = {}, { view = 'both', body = bodySilhouette(), labe
   const fig = `${Math.round(10000 / rowW) / 100}%`;
   const sec = Array.isArray(secondary) ? secondary : [];
   const figs = views.map(v => bodyViewHtml(kind, v, safe, c.heat, sec, peak, tiers)).join('');
-  const caps = captions ? `<span class="body-map__caps" aria-hidden="true" style="--fig:${fig};color:${esc(c.text)}">${views.map(v => `<span>${v === 'front' ? 'Face' : 'Dos'}</span>`).join('')}</span>` : '';
+  const caps = captions ? `<span class="body-map__caps" aria-hidden="true" style="--fig:${fig};color:${esc(c.text)}">${views.map(v => `<span>${t(v === 'front' ? 'muscle.viewFront' : 'muscle.viewBack')}</span>`).join('')}</span>` : '';
   const a11y = label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"';
   const act = tap ? ' data-action="body-tap"' : '';
   return `<div class="body-map ${esc(className)}" data-body="${kind}"${act}${a11y}><span class="body-map__row" style="aspect-ratio:${ratio};--body-ar:${(rowW * BODY_IMG.w / BODY_IMG.h).toFixed(4)};--fig:${fig}">${figs}</span>${caps}</div>`;
@@ -290,7 +290,7 @@ function bodyAtlasHtml(levels = {}, { body = bodySilhouette(), className = '', t
   const crop = ch < BODY_PARTS.h ? ' body-map--crop' : '';
   const extra = `${tiers ? ' data-tiers="1"' : ''}${tip ? ` data-tip="${esc(tip)}"` : ''}${views.length === 1 ? ` data-view="${views[0]}"` : ''}${outline.length ? ` data-ol="${esc(outline.join(' '))}"` : ''}`;
   const capsOn = captions === 'crop' ? y0 > 0 && views.length > 1 : captions;   // tête hors du cadre (jambes) : sinon elle suffit
-  const caps = capsOn ? `<span class="body-map__caps" aria-hidden="true" style="--fig:${fig}">${views.map(v => `<span>${v === 'front' ? 'Face' : 'Dos'}</span>`).join('')}</span>` : '';
+  const caps = capsOn ? `<span class="body-map__caps" aria-hidden="true" style="--fig:${fig}">${views.map(v => `<span>${t(v === 'front' ? 'muscle.viewFront' : 'muscle.viewBack')}</span>`).join('')}</span>` : '';
   return `<div class="body-map body-map--atlas${crop}${views.length === 1 ? ' body-map--one' : ''} ${esc(className)}" data-body="${kind}" data-atlas="${esc(JSON.stringify(safe))}" data-crop="${y0},${y1}" data-title="${esc(title)}"${extra}${act} aria-hidden="true"><span class="body-map__row" style="aspect-ratio:${Math.round(rowW * BODY_PARTS.w)} / ${ch};--body-ar:${(rowW * BODY_PARTS.w / ch).toFixed(4)};--fig:${fig}">${figs}</span>${caps}</div>`;
 }
 
@@ -388,7 +388,7 @@ async function bodyMapImage(levels = {}, { view = 'both', body = bodySilhouette(
 // (premier lancement : les personnages eux-mêmes, js/features/onboarding.js)
 function silhouetteSegmentedHtml() {
   const cur = bodySilhouette();
-  return `<div class="segmented seg-sm" role="group" aria-label="Silhouette de la carte des muscles">
+  return `<div class="segmented seg-sm" role="group" aria-label="${t('muscle.silhouetteAria')}">
     ${SILHOUETTES.map(([v, l]) => `<button class="segmented__btn ${cur === v ? 'segmented__btn--active' : ''}" aria-pressed="${cur === v}" data-action="set-silhouette" data-val="${v}">${l}</button>`).join('')}
   </div>`;
 }

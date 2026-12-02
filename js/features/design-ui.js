@@ -10,10 +10,10 @@
 // Vignettes : captures de l'accueil sur iPhone 13 (img/design/, une par design et par thème).
 
 const DESIGN_OPTIONS = Object.freeze([
-  { id: 'orange', label: 'Orange', sub: 'Par défaut' },
-  { id: 'bleu',   label: 'Bleu',   sub: 'Accent bleu d\'iOS' },
+  { id: 'orange', label: t('design.orange'), sub: t('design.orangeSub') },
+  { id: 'bleu',   label: t('design.blue'),   sub: t('design.blueSub') },
 ]);
-const designLabel = id => DESIGN_OPTIONS.find(o => o.id === id)?.label || 'Orange';
+const designLabel = id => DESIGN_OPTIONS.find(o => o.id === id)?.label || t('design.orange');
 
 function renderDesign() {
   const cur = designAccent(data), links = designLinksColor(data);
@@ -21,7 +21,7 @@ function renderDesign() {
   const opts = DESIGN_OPTIONS.map(o => {
     const on = o.id === cur;
     return `<button class="design-opt" data-action="set-design" data-val="${o.id}" aria-pressed="${on}"
-              aria-label="${esc(o.label)}, ${esc(o.sub)}">
+              aria-label="${esc(t('design.optAria', { label: o.label, sub: o.sub }))}">
               <span class="design-opt__img"><img src="img/design/${o.id}-${theme}.webp" alt="" width="150" height="260">
                 ${on ? `<span class="design-opt__check">${icon('checkmark', 15)}</span>` : ''}</span>
               <span class="design-opt__name">${esc(o.label)}</span>
@@ -30,17 +30,17 @@ function renderDesign() {
   }).join('');
   return `
     <div class="view settings-design view--grouped">
-      ${navBar({ title: 'Design' })}
+      ${navBar({ title: t('design.title') })}
       <div class="scr">
-        <div class="group-title" id="designColorTitle">Couleur de l'app</div>
+        <div class="group-title" id="designColorTitle">${t('design.colorTitle')}</div>
         <div class="group group--pad">
           <div class="design-opts" role="group" aria-labelledby="designColorTitle">${opts}</div>
         </div>
-        <div class="group-foot">Les boutons et les récaps prennent cette couleur, sur tous tes appareils.</div>
+        <div class="group-foot">${t('design.colorFoot')}</div>
         <div class="group">
           <button class="cell" data-action="design-links" role="switch" aria-checked="${links}">
-            <span class="cell__body"><span class="cell__title">Liens en couleur</span>
-              <span class="cell__sub">${links ? 'Les liens et les actions prennent aussi cette couleur.' : 'Les liens restent de la couleur du texte, en gras.'}</span></span>
+            <span class="cell__body"><span class="cell__title">${t('design.links')}</span>
+              <span class="cell__sub">${links ? t('design.linksOn') : t('design.linksOff')}</span></span>
             ${switchHtml(links)}
           </button>
         </div>

@@ -6,7 +6,8 @@
 //  opaque, aucun accès à la fenêtre de l'app (ni à Capacitor, ni au coffre des photos, ni à son stockage). Tout passe
 //  par postMessage :
 //    cadre → app  { type: 'mdlf-coach-ready' }                       page prête à recevoir la session
-//    app → cadre  { type: 'mdlf-coach-session', session }            jetons de la session ouverte dans l'app
+//    app → cadre  { type: 'mdlf-coach-session', session, lang }      jetons de la session ouverte dans l'app, langue de l'app
+//                                                                     ('fr' | 'en' : la page la prend, docs/ANGLAIS.md)
 //    cadre → app  { type: 'mdlf-coach-tokens', tokens }               jetons renouvelés ici (js/embed/bridge-end.js)
 //    app → cadre  { type: 'mdlf-coach-tokens', tokens }               jetons renouvelés par l'app
 //    cadre → app  { type: 'mdlf-coach-exit', reason }                 « Revenir à l'appli » ; reason 'session' si la
@@ -59,6 +60,10 @@
     });
     Object.defineProperty(window, 'MDLF_COACH_HOST', { value: host, writable: false, configurable: false, enumerable: false });
     document.documentElement.classList.add('in-app');
+    // Langue de l'app (LANG de js/core/i18n.js, envoyée avec la session) : posée en langue fixe de la page avant que
+    // i18n.js ne soit chargé. Le cadre isolé ne lit ni le choix de l'app (son stockage) ni window.MDLF_LOCALE de la
+    // coquille iOS ; sans langue reçue (app d'avant), la page suit la langue de l'appareil, comme le site
+    if (d.lang === 'fr' || d.lang === 'en') document.documentElement.dataset.langLock = d.lang;
     // Scripts de la page, dans leur ordre (async = false : exécutés dans l'ordre d'insertion)
     const tpl = document.getElementById('mdlf-embed-scripts');
     for (const s of tpl ? [...tpl.content.querySelectorAll('script[src]')] : []) {

@@ -76,7 +76,7 @@ public final class LiveActivityPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func start(_ call: CAPPluginCall) {
         guard let state = Self.contentState(call) else { call.reject("Repos invalide"); return }
         let attributes = RestActivityAttributes(
-            sessionTitle: String((call.getString("title") ?? "Séance").prefix(40)),
+            sessionTitle: String((call.getString("title") ?? L("Séance", "Workout")).prefix(40)),
             tint: call.getString("color") ?? "#FF7A1A")   // orange MDLF (RestTint.brandHex)
         enqueue {
             let current = Self.liveActivities

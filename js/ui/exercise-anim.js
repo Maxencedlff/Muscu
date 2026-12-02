@@ -87,14 +87,14 @@ function howToHtml(name) {
   const working = move ? workingSegments(name) : null;
   const more = how ? how.cues.length - HOWTO_SHOWN : 0;
   return `
-    <div class="group-title">Comment faire</div>
+    <div class="group-title">${t('howto.title')}</div>
     <div class="group howto">
-      ${move ? `<svg class="howto__anim" viewBox="${moveViewBox(move)}" role="img" aria-label="Animation de l'exercice : ${esc(name)}" data-move="${esc(name)}">
+      ${move ? `<svg class="howto__anim" viewBox="${moveViewBox(move)}" role="img" aria-label="${esc(t('howto.animAria', { name: exName(name) }))}" data-move="${esc(name)}">
         <g class="mv-ghost">${moveSvgInner(move, movePose(move, 1), working)}</g>
         <g class="mv-live">${moveSvgInner(move, movePose(move, 0), working)}</g>
       </svg>` : ''}
       ${how ? `<ol class="howto__cues">${how.cues.map((c, i) => `<li${i >= HOWTO_SHOWN ? ' hidden tabindex="-1"' : ''}>${esc(c)}</li>`).join('')}</ol>
-      ${more > 0 ? `<button class="howto__more" data-action="howto-more" aria-label="Plus : ${more} autre${more > 1 ? 's' : ''} étape${more > 1 ? 's' : ''}">Plus</button>` : ''}` : ''}
+      ${more > 0 ? `<button class="howto__more" data-action="howto-more" aria-label="${esc(t('howto.moreAria', { n: String(more) }))}">${t('howto.more')}</button>` : ''}` : ''}
     </div>`;
 }
 // Erreur fréquente : une cellule avec le triangle d'avertissement (gris, jamais le rouge des muscles), sous « Comment faire » ; '' sans consignes
@@ -103,7 +103,7 @@ function howToTipHtml(name) {
   if (!how?.mistake) return '';
   return `<div class="group extip"><div class="cell">
       <span class="extip__icon">${icon('exclamationmark.triangle', 22)}</span>
-      <span class="cell__body"><span class="cell__sub">Erreur fréquente</span><span class="cell__title cell__title--reg">${esc(how.mistake)}</span></span>
+      <span class="cell__body"><span class="cell__sub">${t('howto.mistake')}</span><span class="cell__title cell__title--reg">${esc(how.mistake)}</span></span>
     </div></div>`;
 }
 

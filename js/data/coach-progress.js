@@ -138,19 +138,19 @@ function studentProgress(st, { facts = null, phases = null, now = Date.now() } =
   const n7 = facts ? progressWeekCount(known, 0, now) : (st?.sessions_7d || 0);
   const records = facts ? progressWeekRecords(known, now) : [];
   const out = (kind, tone, text, extra = {}) => ({ kind, tone, text, n7, habit: null, records, daysSince: null, ...extra });
-  const weekTxt = n => `${plural(n, 'séance', 'séances')} en 7 jours`;
+  const weekTxt = n => t('coach.progWeek', { n });
 
   // 1. Inactif (ou jamais venu depuis son arrivée)
   if (!Number.isFinite(lastAt)) {
     const since = Date.parse(st?.since);
     return Number.isFinite(since) && daysAgo(since, now) >= PROGRESS_INACTIVE_DAYS
-      ? out('never', 'warn', 'Pas encore de séance', { daysSince: daysAgo(since, now) })
-      : out('new', 'muted', 'Pas encore de séance');
+      ? out('never', 'warn', t('coach.progNone'), { daysSince: daysAgo(since, now) })
+      : out('new', 'muted', t('coach.progNone'));
   }
   const daysSince = Math.max(0, daysAgo(lastAt, now));
   if (daysSince >= PROGRESS_INACTIVE_DAYS) {
-    const txt = daysSince < 28 ? `${daysSince} jours` : `${Math.floor(daysSince / 7)} sem.`;
-    return out('inactive', 'warn', `${txt} sans séance`, { daysSince });
+    const txt = daysSince < 28 ? t('coach.progInactiveDays', { n: daysSince }) : t('coach.progInactiveWeeks', { n: Math.floor(daysSince / 7) });
+    return out('inactive', 'warn', txt, { daysSince });
   }
 
   // 2. En baisse : seulement si les 3 semaines d'avant sont connues, hors décharge et reprise
@@ -160,11 +160,11 @@ function studentProgress(st, { facts = null, phases = null, now = Date.now() } =
   }
   const light = progressPhaseThisWeek(phases, PROGRESS_LIGHT_GOALS, now);
   if (habit !== null && !light && habit >= PROGRESS_HABIT_MIN && n7 <= habit - PROGRESS_FEWER_GAP) {
-    return out('fewer', 'warn', `${plural(n7, 'séance', 'séances')} au lieu de ${fmtNum(habit)}`, { habit, daysSince });
+    return out('fewer', 'warn', t('coach.progFewer', { n: n7, habit: fmtNum(habit) }), { habit, daysSince });
   }
 
   // 3. Records de la semaine
-  if (records.length) return out('records', 'up', `${plural(records.length, 'record', 'records')} en 7 jours`, { habit, daysSince });
+  if (records.length) return out('records', 'up', t('coach.progRecords', { n: records.length }), { habit, daysSince });
 
   // 4. Stable : depuis le dernier record (ou la première séance connue), mais jamais sur une période où une
   //    séance n'a pas de records notés (app d'avant : on ne sait pas)
@@ -174,8 +174,8 @@ function studentProgress(st, { facts = null, phases = null, now = Date.now() } =
     const days = Number.isFinite(base) ? daysAgo(base, now) : -1;
     if (days >= PROGRESS_STABLE_DAYS) {
       const weeks = Math.floor(days / 7);
-      const txt = weeks >= PROGRESS_STABLE_MAX_WEEKS ? '6 mois' : `${weeks} sem.`;
-      return out('stable', 'muted', `Stable depuis ${txt}`, { habit, daysSince });
+      const txt = weeks >= PROGRESS_STABLE_MAX_WEEKS ? t('coach.progStableMonths') : t('coach.progStableWeeks', { n: weeks });
+      return out('stable', 'muted', txt, { habit, daysSince });
     }
   }
 
@@ -202,7 +202,7 @@ function sortStudentsByProgress(students, prOf, unreadOf = () => 0) {
     || (a.rank === 1 ? (b.pr.daysSince ?? 0) - (a.pr.daysSince ?? 0) : 0)
     || (a.rank === 2 ? b.pr.records.length - a.pr.records.length : 0)
     || (last(b.st) - last(a.st))
-    || String(personName(a.st)).localeCompare(String(personName(b.st)), 'fr'));
+    || String(personName(a.st)).localeCompare(String(personName(b.st)), LOCALE));
   return rows;
 }
 
@@ -225,7 +225,7 @@ function teamWeekSummary(students, prOf) {
 // warn : à relancer (même règle que le signal orange) ; fresh : séances pas vues ou messages non lus ;
 // noprog : aucun programme envoyé par moi (un plan diète ne compte pas ; serveur sans « sent » : inconnu, jamais compté)
 const COACH_FILTER_MIN = 21;
-const COACH_FILTERS = Object.freeze([['all', 'Tous'], ['warn', 'À relancer'], ['fresh', 'Nouveautés'], ['noprog', 'Sans programme']]);
+const COACH_FILTERS = Object.freeze([['all', t('coach.filterAll')], ['warn', t('coach.filterWarn')], ['fresh', t('coach.filterFresh')], ['noprog', t('coach.filterNoProg')]]);
 function coachStudentIn(kind, st, pr, unread = 0) {
   if (kind === 'warn') return pr?.tone === 'warn';
   if (kind === 'fresh') return (st.new_sessions || 0) + (unread || 0) > 0;

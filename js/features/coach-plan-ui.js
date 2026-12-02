@@ -24,7 +24,7 @@ function planGoalPill(goal) {
 
 // Semaines de la phase : une case par semaine (pleine = passée, marquée = en cours) ; au-delà de 16, une barre
 function planWeeksHtml(p, g) {
-  const label = g.status === 'current' ? `Semaine ${g.week} sur ${p.weeks}` : g.status === 'done' ? `${plural(p.weeks, 'semaine', 'semaines')}, terminée` : plural(p.weeks, 'semaine', 'semaines');
+  const label = g.status === 'current' ? t('plan.weekOf', { week: g.week, weeks: p.weeks }) : g.status === 'done' ? t('plan.weeksDone', { n: p.weeks }) : t('common.weeks', { n: p.weeks });
   const color = planGoal(p.goal).color;
   if (p.weeks > 16) {
     const pct = g.status === 'done' ? 100 : g.status === 'current' ? Math.round((g.day / (p.weeks * 7)) * 100) : 0;
@@ -42,8 +42,8 @@ function planWeeksHtml(p, g) {
 function planPhaseCardHtml(p, { uid = null, today = planToday() } = {}) {
   const g = phaseProgress(p, today);
   const status = phaseStatusText(p, today);
-  const left = g.status === 'current' ? (g.daysLeft === 1 ? 'Dernier jour' : `Encore ${plural(g.daysLeft, 'jour', 'jours')}`) : '';
-  const meta = [phaseRangeText(p), p.progName ? `Programme : ${p.progName}` : ''].filter(Boolean);
+  const left = g.status === 'current' ? (g.daysLeft === 1 ? t('plan.lastDay') : t('plan.daysLeft', { n: g.daysLeft })) : '';
+  const meta = [phaseRangeText(p), p.progName ? t('plan.progLine', { prog: p.progName }) : ''].filter(Boolean);
   // Titre égal au type de phase (sans nom, ou nommée « Reprise ») : le point de couleur seul, pas une pastille qui le répète
   const named = p.name && normName(p.name) !== normName(planGoal(p.goal).label);
   const inner = `
@@ -55,7 +55,7 @@ function planPhaseCardHtml(p, { uid = null, today = planToday() } = {}) {
   const cls = `plan-card plan-card--${g.status}`;
   return uid
     ? `<button class="${cls}" data-action="plan-edit" data-uid="${esc(uid)}" data-id="${p.id}" aria-label="${esc([`${phaseTitle(p)}, ${planGoal(p.goal).label}, ${status}`,
-        phaseRangeText(p), p.progName ? `Programme : ${p.progName}` : '', left, p.note ? `Ta note : ${p.note}` : '', 'Modifier'].filter(Boolean).join('. '))}">${inner}</button>`
+        phaseRangeText(p), p.progName ? t('plan.progLine', { prog: p.progName }) : '', left, p.note ? t('plan.yourNote', { note: p.note }) : '', t('common.edit')].filter(Boolean).join('. '))}">${inner}</button>`
     : `<div class="${cls}">${inner}</div>`;
 }
 
@@ -63,19 +63,19 @@ function planPhaseCardHtml(p, { uid = null, today = planToday() } = {}) {
 function planTimelineHtml(phases, today = planToday()) {
   const list = planSorted(phases);
   if (!list.length) return '';
-  const s0 = planDayNum(list[0].start), t = planDayNum(today);
+  const s0 = planDayNum(list[0].start), tday = planDayNum(today);
   const end = Math.max(...list.map(p => planDayNum(p.start) + p.weeks * 7));
-  const from = Math.min(s0, t), to = Math.max(end, t + 1), span = to - from;
+  const from = Math.min(s0, tday), to = Math.max(end, tday + 1), span = to - from;
   const pct = n => `${((n - from) / span) * 100}%`;
   const segs = list.map(p => {
     const s = planDayNum(p.start), w = (p.weeks * 7) / span * 100;
     return `<span class="plan-line__seg" style="left:${pct(s)};width:${w}%;--plan-color:${planGoal(p.goal).color}"></span>`;
   }).join('');
-  const spoken = list.map(p => `${phaseTitle(p)}, ${plural(p.weeks, 'semaine', 'semaines')}, ${phaseRangeText(p).toLowerCase()}`).join(' ; ');
+  const spoken = list.map(p => `${phaseTitle(p)}, ${t('common.weeks', { n: p.weeks })}, ${phaseRangeMid(p)}`).join(t('plan.listSep'));
   return `
-        <div class="plan-line" role="img" aria-label="${esc(`Frise : ${spoken}`)}">
-          <div class="plan-line__today"><span style="left:${Math.min(88, Math.max(12, ((t + 0.5 - from) / span) * 100))}%">Aujourd'hui</span></div>
-          <div class="plan-line__track">${segs}<span class="plan-line__now" style="left:${pct(t + 0.5)}"></span></div>
+        <div class="plan-line" role="img" aria-label="${esc(t('plan.timelineAria', { list: spoken }))}">
+          <div class="plan-line__today"><span style="left:${Math.min(88, Math.max(12, ((tday + 0.5 - from) / span) * 100))}%">${t('common.today')}</span></div>
+          <div class="plan-line__track">${segs}<span class="plan-line__now" style="left:${pct(tday + 0.5)}"></span></div>
           <div class="plan-line__ends num"><span>${esc(fmtDate(planTs(planIsoOf(from)), 'short'))}</span><span>${esc(fmtDate(planTs(planIsoOf(to - 1)), 'short'))}</span></div>
         </div>`;
 }
@@ -91,7 +91,7 @@ function coachStudentPlanLine(uid) {
   const p = cur || next;
   if (!p) return '';
   const g = phaseProgress(p);
-  const txt = cur ? `${phaseTitle(p)} · sem. ${g.week}/${p.weeks}` : `Prochaine : ${phaseTitle(p)}, ${phaseStatusText(p).toLowerCase()}`;
+  const txt = cur ? t('plan.rowWeek', { title: phaseTitle(p), week: g.week, weeks: p.weeks }) : t('plan.nextLine', { title: phaseTitle(p), status: phaseStatusText(p).toLowerCase() });
   return `<span class="cell__sub plan-row-line" style="--plan-color:${planGoal(p.goal).color}"><span class="plan-pill__dot" aria-hidden="true"></span>${esc(txt)}</span>`;
 }
 
@@ -101,15 +101,15 @@ function coachPlanGroupHtml(uid) {
   const cur = planCurrent(phases) || planNext(phases);
   const more = phases.length ? `
           <button class="cell cell--nav" data-action="plan-open" data-uid="${esc(uid)}">
-            ${icon('calendar', 22)}<span class="cell__body"><span class="cell__title">Planning complet</span><span class="cell__sub">${plural(phases.length, 'phase', 'phases')}</span></span>
+            ${icon('calendar', 22)}<span class="cell__body"><span class="cell__title">${t('plan.fullSchedule')}</span><span class="cell__sub">${t('plan.phases', { n: phases.length })}</span></span>
             ${icon('chevron.right', 16)}
           </button>` : '';
   return `
-        <div class="group-title">Planification</div>
+        <div class="group-title">${t('plan.groupTitle')}</div>
         ${cur ? planPhaseCardHtml(cur, { uid }) : ''}
         <div class="group${cur ? ' plan-after-card' : ''}">
           ${more}
-          <button class="cell cell--action" data-action="plan-add" data-uid="${esc(uid)}">${icon('plus', 20)}<span>Ajouter une phase</span></button>
+          <button class="cell cell--action" data-action="plan-add" data-uid="${esc(uid)}">${icon('plus', 20)}<span>${t('plan.addPhase')}</span></button>
         </div>`;
 }
 
@@ -119,22 +119,22 @@ function renderCoachPlan(uid) {
   const p = coachStudent(uid);
   const head = navBar({ title: '' });   // la barre reprend le titre du contenu au défilement (observeLargeTitle)
   const view = body => `<div class="view view--grouped coach-plan-view">${head}<div class="scr">${body}</div></div>`;
-  if (!p) return view(`<div class="empty-note">${coach.state ? 'Cette personne ne fait plus partie de tes élèves.' : 'Chargement…'}</div>`);
-  if (!planAvailable()) return view(plan.coachError ? coachOfflineNote(plan.coachError, 'Pas d\'Internet. Le planning s\'affichera quand le réseau reviendra.') : '<div class="empty-note">Chargement…</div>');
+  if (!p) return view(`<div class="empty-note">${coach.state ? t('plan.notClient') : t('plan.loading')}</div>`);
+  if (!planAvailable()) return view(plan.coachError ? coachOfflineNote(plan.coachError, t('plan.offline')) : `<div class="empty-note">${t('plan.loading')}</div>`);
   const phases = planOfStudent(uid) || [], today = planToday();
   const by = st => phases.filter(x => phaseProgress(x, today).status === st);
   const section = (title, list) => list.length ? `<div class="group-title">${title}</div><div class="plan-cards">${list.map(x => planPhaseCardHtml(x, { uid, today })).join('')}</div>` : '';
   return view(`
         <h1 class="scr-title">${esc(personName(p))}</h1>
-        <p class="scr-sub">${phases.length ? plural(phases.length, 'phase', 'phases') : 'Aucune phase pour l\'instant'}</p>
+        <p class="scr-sub">${phases.length ? t('plan.phases', { n: phases.length }) : t('plan.noPhase')}</p>
         ${planTimelineHtml(phases, today)}
-        ${section('En cours', by('current'))}
-        ${section('À venir', by('upcoming'))}
-        ${section('Terminées', by('done').reverse())}
+        ${section(t('plan.secCurrent'), by('current'))}
+        ${section(t('plan.secUpcoming'), by('upcoming'))}
+        ${section(t('plan.secDone'), by('done').reverse())}
         <div class="group group--gap">
-          <button class="cell cell--action" data-action="plan-add" data-uid="${esc(uid)}" ${plan.busy ? 'disabled' : ''}>${icon('plus', 20)}<span>Ajouter une phase</span></button>
+          <button class="cell cell--action" data-action="plan-add" data-uid="${esc(uid)}" ${plan.busy ? 'disabled' : ''}>${icon('plus', 20)}<span>${t('plan.addPhase')}</span></button>
         </div>
-        <div class="group-foot">${esc(personName(p))} voit ses phases dans ${coachWord('Mon', myOwnCoachForm())}, sans tes notes. Touche une phase pour la modifier.</div>`);
+        <div class="group-foot">${t('plan.planFoot', { name: esc(personName(p)), coach: coachWord('Mon', myOwnCoachForm()) })}</div>`);
 }
 SCREENS.set('coach-plan', { render: uid => renderCoachPlan(uid), enter: () => coachPlanRefresh() });
 
@@ -144,11 +144,11 @@ function renderCoachPlanning() {
   const head = navBar({ title: '' });   // la barre reprend le titre du contenu au défilement (observeLargeTitle)
   const view = body => `<div class="view view--grouped coach-planning-view">${head}<div class="scr">${body}</div></div>`;
   const st = coach.state;
-  if (!st || !planAvailable()) return view(plan.coachError || coach.error ? coachOfflineNote(plan.coachError || coach.error, 'Pas d\'Internet. Le planning s\'affichera quand le réseau reviendra.') : '<div class="empty-note">Chargement…</div>');
-  if (!st.students.length) return view('<div class="empty-note">Aucun élève. Invite-en un depuis Mes élèves.</div>');
-  const today = planToday(), t = planDayNum(today);
+  if (!st || !planAvailable()) return view(plan.coachError || coach.error ? coachOfflineNote(plan.coachError || coach.error, t('plan.offline')) : `<div class="empty-note">${t('plan.loading')}</div>`);
+  if (!st.students.length) return view(`<div class="empty-note">${t('plan.noClients')}</div>`);
+  const today = planToday(), tday = planDayNum(today);
   // Fenêtre : du lundi de la semaine d'il y a 3 semaines, sur 16 semaines
-  const monday = t - ((new Date(t * 86_400_000).getUTCDay() + 6) % 7);
+  const monday = tday - ((new Date(tday * 86_400_000).getUTCDay() + 6) % 7);
   const from = monday - PLAN_GANTT_BEFORE * 7, span = PLAN_GANTT_WEEKS * 7, to = from + span;
   const pos = n => ((Math.min(Math.max(n, from), to) - from) / span) * 100;
   // Repères de mois : le 1er de chaque mois dans la fenêtre
@@ -156,7 +156,7 @@ function renderCoachPlanning() {
   for (let n = from; n < to; n++) {
     const iso = planIsoOf(n);
     // Début de la fenêtre : son mois seulement s'il en reste plus de 3 semaines (sinon les deux noms se touchent sur SE)
-    if (iso.endsWith('-01') || (n === from && +iso.slice(8) <= 7)) months.push(`<span style="left:${pos(n)}%">${esc(fmtDate(planTs(iso), 'short').replace(/^\d+\s/, ''))}</span>`);
+    if (iso.endsWith('-01') || (n === from && +iso.slice(8) <= 7)) months.push(`<span style="left:${pos(n)}%">${esc(isEn() ? dateFmt('moisCourt', { month: 'short' }).format(planTs(iso)) : fmtDate(planTs(iso), 'short').replace(/^\d+\s/, ''))}</span>`);
   }
   const counts = { current: 0 };
   const rows = st.students.map(s => {
@@ -167,26 +167,26 @@ function renderCoachPlanning() {
       const a = pos(planDayNum(p.start)), b = pos(planDayNum(p.start) + p.weeks * 7);
       return `<span class="plan-gantt__bar" style="left:${a}%;width:${b - a}%;--plan-color:${planGoal(p.goal).color}"></span>`;
     }).join('');
-    const line = cur ? `${phaseTitle(cur)}\u00a0· sem.\u00a0${phaseProgress(cur, today).week}/${cur.weeks}` : next ? `${phaseTitle(next)}, ${phaseStatusText(next, today).toLowerCase()}` : 'Rien de planifié';
-    const spoken = `${personName(s)} : ${cur ? `${phaseTitle(cur)}, ${phaseStatusText(cur, today).toLowerCase()}` : next ? `prochaine phase ${phaseTitle(next)}, ${phaseStatusText(next, today).toLowerCase()}` : 'rien de planifié'}`;
+    const line = cur ? t('plan.rowWeekNb', { title: phaseTitle(cur), week: phaseProgress(cur, today).week, weeks: cur.weeks }) : next ? `${phaseTitle(next)}, ${phaseStatusText(next, today).toLowerCase()}` : t('plan.nothing');
+    const spoken = t('plan.rowAria', { name: personName(s), what: cur ? `${phaseTitle(cur)}, ${phaseStatusText(cur, today).toLowerCase()}` : next ? t('plan.nextPhaseAria', { title: phaseTitle(next), status: phaseStatusText(next, today).toLowerCase() }) : t('plan.nothingLower') });
     return `
           <button class="plan-gantt__row" data-action="plan-open" data-uid="${esc(s.user_id)}" aria-label="${esc(spoken)}">
             <span class="plan-gantt__who"><span class="plan-gantt__name">${esc(personName(s))}</span><span class="plan-gantt__sub${cur || next ? '' : ' is-empty'}">${esc(line)}</span></span>
-            <span class="plan-gantt__track" aria-hidden="true">${bars}<span class="plan-gantt__now" style="left:${pos(t + 0.5)}%"></span></span>
+            <span class="plan-gantt__track" aria-hidden="true">${bars}<span class="plan-gantt__now" style="left:${pos(tday + 0.5)}%"></span></span>
             ${icon('chevron.right', 16)}
           </button>`;
   }).join('');
   const legend = PLAN_GOALS.filter(g => st.students.some(s => (planOfStudent(s.user_id) || []).some(p => p.goal === g.goal)))
     .map(g => `<span class="plan-legend__item" style="--plan-color:${g.color}"><span class="plan-pill__dot" aria-hidden="true"></span>${esc(g.label)}</span>`).join('');
   return view(`
-        <h1 class="scr-title">Planning</h1>
-        <p class="scr-sub">${counts.current ? `${plural(counts.current, 'élève', 'élèves')} en phase cette semaine` : 'Aucun élève en phase cette semaine'}</p>
+        <h1 class="scr-title">${t('plan.title')}</h1>
+        <p class="scr-sub">${counts.current ? t('plan.inPhase', { n: counts.current }) : t('plan.noneInPhase')}</p>
         <div class="plan-gantt">
           <div class="plan-gantt__head" aria-hidden="true"><span class="plan-gantt__who"></span><span class="plan-gantt__months">${months.join('')}</span><span class="plan-gantt__chev"></span></div>
           ${rows}
         </div>
         ${legend ? `<div class="plan-legend">${legend}</div>` : ''}
-        <div class="group-foot">Du ${esc(fmtDate(planTs(planIsoOf(from)), 'short'))} au ${esc(fmtDate(planTs(planIsoOf(to - 1)), 'short'))}, le trait vertical marque aujourd'hui.</div>`);
+        <div class="group-foot">${t('plan.ganttFoot', { from: esc(fmtDate(planTs(planIsoOf(from)), 'short')), to: esc(fmtDate(planTs(planIsoOf(to - 1)), 'short')) })}</div>`);
 }
 SCREENS.set('coach-planning', { render: () => renderCoachPlanning(), enter: () => coachPlanRefresh() });
 
@@ -197,7 +197,7 @@ function coachPlanningCellHtml() {
   return `
         <div class="group">
           <button class="cell cell--nav" data-action="plan-overview">
-            ${icon('calendar', 22)}<span class="cell__body"><span class="cell__title">Planning</span><span class="cell__sub">${n ? `${plural(n, 'élève', 'élèves')} en phase cette semaine` : 'Planifie les phases de tes élèves'}</span></span>
+            ${icon('calendar', 22)}<span class="cell__body"><span class="cell__title">${t('plan.title')}</span><span class="cell__sub">${n ? t('plan.inPhase', { n }) : t('plan.cellSub')}</span></span>
             ${icon('chevron.right', 16)}
           </button>
         </div>`;
@@ -220,24 +220,24 @@ async function planPhaseSheet(uid, phase = null) {
   const progs = planProgrammeNames(f.progName).map(n => `<option value="${esc(n)}"${n === f.progName ? ' selected' : ''}>${esc(n)}</option>`).join('');
   const body = `
     <div class="plan-form">
-      <fieldset class="plan-goals"><legend class="plan-form__label">Objectif</legend><div class="plan-chips">${chips}</div></fieldset>
-      <label class="plan-form__row"><span class="plan-form__label">Nom</span>
-        <input type="text" id="planName" class="field plan-form__input" maxlength="${PLAN_NAME_MAX}" autocomplete="off" enterkeyhint="done" value="${esc(f.name)}" placeholder="${esc(f.goal ? planGoal(f.goal).label : 'Facultatif')}"></label>
-      <div class="plan-form__row"><label class="plan-form__label" for="planStart">Début</label>
+      <fieldset class="plan-goals"><legend class="plan-form__label">${t('plan.fGoal')}</legend><div class="plan-chips">${chips}</div></fieldset>
+      <label class="plan-form__row"><span class="plan-form__label">${t('plan.fName')}</span>
+        <input type="text" id="planName" class="field plan-form__input" maxlength="${PLAN_NAME_MAX}" autocomplete="off" enterkeyhint="done" value="${esc(f.name)}" placeholder="${esc(f.goal ? planGoal(f.goal).label : t('plan.optional'))}"></label>
+      <div class="plan-form__row"><label class="plan-form__label" for="planStart">${t('plan.fStart')}</label>
         <input type="date" id="planStart" class="date-input" value="${esc(f.start)}" min="2020-01-01"></div>
-      <div class="plan-form__row"><span class="plan-form__label" id="planWeeksLbl">Durée</span>
+      <div class="plan-form__row"><span class="plan-form__label" id="planWeeksLbl">${t('plan.fDuration')}</span>
         <span class="plan-stepper">
-          <button type="button" class="plan-stepper__btn" id="planWeeksDec" aria-label="Une semaine de moins">${icon('minus', 18)}</button>
-          <output id="planWeeks" class="num" aria-labelledby="planWeeksLbl" aria-live="polite" data-weeks="${f.weeks}">${plural(f.weeks, 'semaine', 'semaines')}</output>
-          <button type="button" class="plan-stepper__btn" id="planWeeksInc" aria-label="Une semaine de plus">${icon('plus', 18)}</button>
+          <button type="button" class="plan-stepper__btn" id="planWeeksDec" aria-label="${t('plan.weekLess')}">${icon('minus', 18)}</button>
+          <output id="planWeeks" class="num" aria-labelledby="planWeeksLbl" aria-live="polite" data-weeks="${f.weeks}">${t('common.weeks', { n: f.weeks })}</output>
+          <button type="button" class="plan-stepper__btn" id="planWeeksInc" aria-label="${t('plan.weekMore')}">${icon('plus', 18)}</button>
         </span></div>
       <p class="plan-form__end num" id="planEnd"></p>
-      <label class="plan-form__row"><span class="plan-form__label">Programme</span>
-        <select id="planProg" class="plan-form__select"><option value="">Aucun</option>${progs}</select></label>
-      <label class="plan-form__col"><span class="plan-form__label">Note</span>
-        <textarea id="planNote" class="coach-textarea" rows="3" maxlength="${PLAN_NOTE_MAX}" placeholder="Facultatif" aria-describedby="planNoteHint">${esc(f.note || '')}</textarea>
-        <span class="plan-form__hint" id="planNoteHint">Visible par toi uniquement. N'y note pas de données de santé.</span></label>
-      ${phase ? '<button type="button" class="plan-form__delete" id="planDelete">Supprimer la phase</button>' : ''}
+      <label class="plan-form__row"><span class="plan-form__label">${t('plan.fProg')}</span>
+        <select id="planProg" class="plan-form__select"><option value="">${t('plan.none')}</option>${progs}</select></label>
+      <label class="plan-form__col"><span class="plan-form__label">${t('plan.fNote')}</span>
+        <textarea id="planNote" class="coach-textarea" rows="3" maxlength="${PLAN_NOTE_MAX}" placeholder="${t('plan.optional')}" aria-describedby="planNoteHint">${esc(f.note || '')}</textarea>
+        <span class="plan-form__hint" id="planNoteHint">${t('plan.noteHint')}</span></label>
+      ${phase ? `<button type="button" class="plan-form__delete" id="planDelete">${t('plan.deletePhase')}</button>` : ''}
     </div>`;
   const read = panel => ({
     id: f.id, goal: panel.querySelector('input[name="planGoal"]:checked')?.value || '',
@@ -246,13 +246,13 @@ async function planPhaseSheet(uid, phase = null) {
   });
   // Titre court sur un écran étroit (iPhone SE) : il tient entre « Annuler » et « Enregistrer »
   const narrow = window.innerWidth < 380;
-  const res = sheet({ title: phase ? (narrow ? 'Modifier' : 'Modifier la phase') : (narrow ? 'Phase' : 'Nouvelle phase'), confirm: 'Enregistrer', body,
+  const res = sheet({ title: phase ? (narrow ? t('common.edit') : t('plan.editPhase')) : (narrow ? t('plan.phaseShort') : t('plan.newPhase')), confirm: t('common.save'), body,
     onConfirm: async panel => {
       const v = read(panel);
-      if (!v.goal) { showToast('Choisis un objectif', { error: true }); return false; }
-      if (planDayNum(v.start) === null) { flagInvalid($('#planStart', panel), 'Date invalide'); return false; }
+      if (!v.goal) { showToast(t('plan.chooseGoal'), { error: true }); return false; }
+      if (planDayNum(v.start) === null) { flagInvalid($('#planStart', panel), t('plan.badDate')); return false; }
       const other = planOverlap(phases, v);
-      if (other) { showToast(`Chevauche « ${phaseTitle(other)} » (${phaseRangeText(other).toLowerCase()})`, { error: true }); return false; }
+      if (other) { showToast(t('plan.overlaps', { title: phaseTitle(other), range: phaseRangeMid(other) }), { error: true }); return false; }
       const r = await coachPlanSave(uid, v);
       if (!r.ok) { if (r.kind !== 'busy') showToast(coachErrorText(r.kind), { error: true }); return false; }
       return { saved: v };
@@ -263,10 +263,10 @@ async function planPhaseSheet(uid, phase = null) {
     const out = $('#planWeeks', panel), end = $('#planEnd', panel), name = $('#planName', panel);
     const refresh = () => {
       const w = Number(out.dataset.weeks), start = $('#planStart', panel).value;
-      out.textContent = plural(w, 'semaine', 'semaines');
+      out.textContent = t('common.weeks', { n: w });
       $('#planWeeksDec', panel).disabled = w <= 1;
       $('#planWeeksInc', panel).disabled = w >= PLAN_MAX_WEEKS;
-      end.textContent = planDayNum(start) === null ? '' : `Fin le ${fmtDate(planTs(planAddDays(start, w * 7 - 1)), 'day')}`;
+      end.textContent = planDayNum(start) === null ? '' : t('plan.endsOn', { date: fmtDate(planTs(planAddDays(start, w * 7 - 1)), 'day') });
     };
     const step = d => { out.dataset.weeks = String(Math.min(PLAN_MAX_WEEKS, Math.max(1, Number(out.dataset.weeks) + d))); haptic(); refresh(); };
     $('#planWeeksDec', panel).addEventListener('click', () => step(-1));
@@ -277,11 +277,11 @@ async function planPhaseSheet(uid, phase = null) {
     refresh();
   }
   const r = await res;
-  if (r?.saved) showToast(phase ? 'Phase modifiée' : 'Phase ajoutée');
+  if (r?.saved) showToast(phase ? t('plan.updated') : t('plan.added'));
   if (r?.remove && phase) {
-    if (!(await confirmSheet('Supprimer cette phase ?', `${phaseTitle(phase)}, ${phaseRangeText(phase).toLowerCase()}.`, 'Supprimer'))) return;
+    if (!(await confirmSheet(t('plan.deleteAsk'), `${phaseTitle(phase)}, ${phaseRangeMid(phase)}.`, t('common.delete')))) return;
     const d = await coachPlanDelete(uid, phase.id);
-    if (d.ok) showToast('Phase supprimée');
+    if (d.ok) showToast(t('plan.deleted'));
     else if (d.kind !== 'busy') showToast(coachErrorText(d.kind), { error: true });
   }
 }
@@ -295,9 +295,9 @@ function studentPlanHtml() {
   const today = planToday(), cur = planCurrent(phases, today), next = planNext(phases, today);
   const shown = cur || next;
   if (!shown) return '';
-  const after = cur && next ? `<p class="plan-next">Ensuite : ${esc(phaseTitle(next))}, à partir du ${esc(fmtDate(planTs(next.start), 'short'))} (${plural(next.weeks, 'semaine', 'semaines')})</p>` : '';
+  const after = cur && next ? `<p class="plan-next">${t('plan.thenNext', { title: esc(phaseTitle(next)), date: esc(fmtDate(planTs(next.start), 'short')), weeks: t('common.weeks', { n: next.weeks }) })}</p>` : '';
   return `
-        <div class="group-title">${cur ? 'Ta phase' : 'Ta prochaine phase'}</div>
+        <div class="group-title">${cur ? t('plan.yourPhase') : t('plan.yourNextPhase')}</div>
         ${planPhaseCardHtml(shown, { today })}
         ${after}`;
 }

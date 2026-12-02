@@ -73,7 +73,7 @@ function prescReps(ex) {
   return { lo: hi, hi };
 }
 const prescRepsTxt = r => (!r ? '' : r.lo === r.hi ? String(r.lo) : `${r.lo}–${r.hi}`);
-const prescRepsSpoken = r => (!r ? '' : r.lo === r.hi ? plural(r.lo, 'rep', 'reps') : `${r.lo} à ${r.hi} reps`);
+const prescRepsSpoken = r => (!r ? '' : r.lo === r.hi ? t('common.reps', { n: r.lo }) : t('presc.repsSpan', { lo: String(r.lo), hi: String(r.hi) }));
 
 // Charges distinctes dans l'ordre des séries (« 100 puis 90 ») : [kg]
 function prescKgList(ex, n = ex?.sets) {
@@ -86,15 +86,15 @@ function prescText(ex) {
   const kgs = prescKgList(ex);
   if (!kgs.length) return '';
   const r = prescReps(ex);
-  return `${kgs.map(kg => `${fmtW(kg)} ${unitLbl()}`).join(' puis ')}${r ? ` × ${prescRepsTxt(r)}` : ''}`;
+  return `${kgs.map(kg => `${fmtW(kg)} ${unitLbl()}`).join(t('presc.then'))}${r ? ` × ${prescRepsTxt(r)}` : ''}`;
 }
 // Même chose pour VoiceOver : « 60 kilos, 8 reps »
 function prescSpoken(ex) {
   const kgs = prescKgList(ex);
   if (!kgs.length) return '';
-  const u = unitLbl() === 'kg' ? 'kilos' : 'livres';
+  const u = t(unitLbl() === 'kg' ? 'presc.kilos' : 'presc.pounds');
   const r = prescReps(ex);
-  return `${kgs.map(kg => `${fmtW(kg)} ${u}`).join(' puis ')}${r ? `, ${prescRepsSpoken(r)}` : ''}`;
+  return `${kgs.map(kg => `${fmtW(kg)} ${u}`).join(t('presc.then'))}${r ? `, ${prescRepsSpoken(r)}` : ''}`;
 }
 
 // ── Séance de l'élève ────────────────────────────────────────
@@ -165,18 +165,18 @@ function prescGapText(e) {
   if (!shown.length) return '';
   const kgs = []; shown.forEach(w => { if (kgs.at(-1) !== w.kg) kgs.push(w.kg); });
   const r = p.lo ? { lo: p.lo, hi: p.hi } : null;
-  const head = `Prescrit ${kgs.map(kg => `${fmtW(kg)} ${unitLbl()}`).join(' puis ')}${r ? ` × ${prescRepsTxt(r)}` : ''}`;
+  const head = t('presc.gapHead', { what: `${kgs.map(kg => `${fmtW(kg)} ${unitLbl()}`).join(t('presc.then'))}${r ? ` × ${prescRepsTxt(r)}` : ''}` });
   const gaps = [];
   work.forEach((w, i) => {
     if (w.kg === null) return;
     const bits = [];
     const done = parseFloat(w.s.weight) || 0;
-    if (Math.round(done * 100) !== Math.round(w.kg * 100)) bits.push(`à ${fmtW(done)} ${unitLbl()}`);
+    if (Math.round(done * 100) !== Math.round(w.kg * 100)) bits.push(t('presc.gapAt', { w: `${fmtW(done)} ${unitLbl()}` }));
     const n = parseInt(w.s.reps) || 0;
-    if (r && (n < r.lo || n > r.hi)) bits.push(plural(n, 'rep', 'reps'));
-    if (bits.length) gaps.push(`série ${i + 1} ${bits.join(', ')}`);
+    if (r && (n < r.lo || n > r.hi)) bits.push(t('common.reps', { n }));
+    if (bits.length) gaps.push(t('presc.gapSet', { i: i + 1, what: bits.join(', ') }));
   });
-  return `${head} · ${gaps.length ? gaps.join(' ; ') : 'fait comme prévu'}`;
+  return `${head} · ${gaps.length ? gaps.join(t('plan.listSep')) : t('presc.asPlanned')}`;
 }
 
 // Prescription saisie par le coach pour un élève et un exercice : { load, loads, reps? } où reps =

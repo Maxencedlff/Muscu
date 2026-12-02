@@ -41,12 +41,12 @@ const ACTIVITY_PAGE = 50;                  // lignes par page de l'activité (co
 // (bouton cœur, double toucher sur le résumé d'une carte) ; les autres sont derrière « + » ou l'appui long.
 // Une sorte inconnue (version plus récente du serveur) est écartée partout, sans erreur.
 const REACTIONS = [
-  { kind: 'like', emoji: '❤️', label: 'J\'aime' },
-  { kind: 'clap', emoji: '👏', label: 'Applaudissements' },
-  { kind: 'fire', emoji: '🔥', label: 'Chaud' },
-  { kind: 'strong', emoji: '💪', label: 'Costaud' },
-  { kind: 'trophy', emoji: '🏆', label: 'Record' },
-  { kind: 'wow', emoji: '😮', label: 'Impressionnant' },
+  { kind: 'like', emoji: '❤️', get label() { return t('reaction.like'); } },
+  { kind: 'clap', emoji: '👏', get label() { return t('reaction.clap'); } },
+  { kind: 'fire', emoji: '🔥', get label() { return t('reaction.fire'); } },
+  { kind: 'strong', emoji: '💪', get label() { return t('reaction.strong'); } },
+  { kind: 'trophy', emoji: '🏆', get label() { return t('reaction.trophy'); } },
+  { kind: 'wow', emoji: '😮', get label() { return t('reaction.wow'); } },
 ];
 const REACTION_DEFAULT = REACTIONS[0].kind;
 // Les autres, derrière « + » et l'appui long
@@ -55,12 +55,12 @@ const REACTIONS_MORE = REACTIONS.slice(1);
 const REACTION_LEGACY = 'clap';
 // Motifs de la fonction report, dans l'ordre de la feuille « Signaler »
 const REPORT_REASONS = [
-  { reason: 'spam', label: 'Spam ou publicité' },
-  { reason: 'harcelement', label: 'Harcèlement' },
-  { reason: 'sexuel', label: 'Contenu sexuel' },
-  { reason: 'violence', label: 'Violence' },
-  { reason: 'haine', label: 'Propos haineux' },
-  { reason: 'autre', label: 'Autre chose' },
+  { reason: 'spam', get label() { return t('social.reportSpam'); } },
+  { reason: 'harcelement', get label() { return t('social.reportHarassment'); } },
+  { reason: 'sexuel', get label() { return t('social.reportSexual'); } },
+  { reason: 'violence', get label() { return t('social.reportViolence'); } },
+  { reason: 'haine', get label() { return t('social.reportHate'); } },
+  { reason: 'autre', get label() { return t('social.reportOther'); } },
 ];
 
 // state : dernier social_state nettoyé (null : pas encore lu) ; feeds : fil ('') et séances d'un profil
@@ -86,7 +86,7 @@ function cleanPerson(p) {
 }
 function cleanPeople(list) { return Array.isArray(list) ? list.map(cleanPerson).filter(Boolean) : []; }
 // Nom affiché d'une personne reçue (pseudo, sinon « Compte masqué ») : logique pure, aussi pour l'appli web du coach
-function personName(p) { return p?.username || 'Compte masqué'; }
+function personName(p) { return p?.username || t('social.hiddenAccount'); }
 
 // social_state() nettoyé : { enabled, username, avatar, pending_in, following, followers, requested, blocked,
 // badge, activity_new, shown_sessions } (shown_sessions : null si le serveur ne le donne pas encore)
@@ -125,8 +125,8 @@ function reactionsSummary(counts, max = 3) {
 // Pour VoiceOver : « 3 réactions : 2 Chaud, 1 Applaudissements »
 function reactionsSpoken(counts) {
   const n = reactionTotal(counts);
-  if (!n) return 'Aucune réaction';
-  return `${plural(n, 'réaction', 'réactions')} : ${reactionsTop(counts).map(k => `${counts[k]} ${reactionOf(k).label}`).join(', ')}`;
+  if (!n) return t('reaction.none');
+  return t('reaction.spoken', { count: t('reaction.count', { n }), list: reactionsTop(counts).map(k => `${counts[k]} ${reactionOf(k).label}`).join(', ') });
 }
 // Ma réaction remplacée par kind (null : retirée) : nouveaux comptes, sans toucher à ceux d'entrée
 function withMyReaction(counts, mine, kind) {
@@ -174,7 +174,7 @@ function cleanPublicSession(s) {
     date: Number.isFinite(o.date) ? o.date : null,
     duration: Number.isFinite(o.duration) && o.duration > 0 ? o.duration : null,
     programme: str(o.programme, 40), category: str(o.category, 40),
-    label: str(o.label, 60).trim() || 'Séance', exercises,
+    label: str(o.label, 60).trim() || t('social.sessionFallback'), exercises,
     ...(records ? { records } : {}),
   };
 }
@@ -238,13 +238,13 @@ function cleanActivityRow(r) {
 function activityText(row, sessionLabel = '') {
   if (row.kind === 'reaction') {
     const name = sessionLabel || row.label;
-    return `a réagi ${reactionOf(row.reaction).emoji} à ta séance${name ? ` ${name}` : ''}`;
+    return t(name ? 'social.actReactedOn' : 'social.actReacted', { emoji: reactionOf(row.reaction).emoji, name });
   }
   if (row.kind === 'comment') {
     const name = sessionLabel || row.label;
-    return `a commenté ta séance${name ? ` ${name}` : ''}${row.text ? ` : « ${row.text.replace(/\s+/g, ' ')} »` : ''}`;
+    return `${t(name ? 'social.actCommentedOn' : 'social.actCommented', { name })}${row.text ? t('social.actCommentText', { text: row.text.replace(/\s+/g, ' ') }) : ''}`;
   }
-  return { follower: 'a commencé à te suivre', accepted: 'a accepté ta demande', request: 'veut voir tes séances' }[row.kind];
+  return t({ follower: 'social.actFollower', accepted: 'social.actAccepted', request: 'social.actRequest' }[row.kind]);
 }
 
 // Activité de Mon profil, groupée : les réactions à une même séance tiennent en une ligne dès qu'il y en a
@@ -267,16 +267,16 @@ function groupActivity(rows) {
 function sessionDayTxt(ts, now = Date.now()) {
   if (!Number.isFinite(ts)) return '';
   const d = daysAgo(ts, now);
-  if (d <= 0) return 'd\'aujourd\'hui';
-  if (d === 1) return 'd\'hier';
-  if (d < 7) return `de ${new Date(ts).toLocaleDateString('fr-FR', { weekday: 'long' })}`;
-  return `du ${fmtDate(ts, 'short')}`;
+  if (d <= 0) return t('social.dayToday');
+  if (d === 1) return t('social.dayYesterday');
+  if (d < 7) return t('social.dayWeekday', { day: new Date(ts).toLocaleDateString(LOCALE, { weekday: 'long' }) });
+  return t('social.dayDate', { date: fmtDate(ts, 'short') });
 }
 // Phrase d'un groupe de réactions : « 3 réactions sur Push de vendredi » (texte brut). label : nom de la
 // séance (cet appareil, sinon le serveur) ; at : sa date, si elle est connue
 function reactionsGroupText(count, label, at, now = Date.now()) {
   const day = sessionDayTxt(at, now);
-  return `${plural(count, 'réaction', 'réactions')} sur ${label || 'ta séance'}${day ? ` ${day}` : ''}`;
+  return t('reaction.onSession', { count: t('reaction.count', { n: count }), label: `${label || t('social.yourSession')}${day ? ` ${day}` : ''}` });
 }
 // Qui a réagi, en une ligne courte : « lea, paul +1 » (deux pseudos au plus, puis le reste en nombre)
 function reactorsLine(names, shown = 2) {
@@ -287,12 +287,12 @@ function reactorsLine(names, shown = 2) {
 // « à l'instant », « il y a 5 min », « il y a 2 h », « hier », « il y a 3 j », puis la date
 function fmtAgo(at, now = Date.now()) {
   const s = Math.max(0, Math.round((now - at) / 1000));
-  if (s < 60) return 'à l\'instant';
-  if (s < 3600) return `il y a ${Math.floor(s / 60)} min`;
-  if (s < 86400) return `il y a ${Math.floor(s / 3600)} h`;
+  if (s < 60) return t('social.agoNow');
+  if (s < 3600) return t('social.agoMin', { n: Math.floor(s / 60) });
+  if (s < 86400) return t('social.agoHour', { n: Math.floor(s / 3600) });
   const d = Math.floor(s / 86400);
-  if (d === 1) return 'hier';
-  if (d < 7) return `il y a ${d} j`;
+  if (d === 1) return t('social.agoYesterday');
+  if (d < 7) return t('social.agoDays', { n: d });
   return fmtDate(at);
 }
 
@@ -317,9 +317,9 @@ function socialRelation(userId, state) {
 
 // Résumé des exercices d'une carte : « Squat, Presse à cuisses, Leg curl et 2 autres » (texte brut)
 function feedExercisesLine(s, max = 3) {
-  const names = (s?.exercises || []).map(e => e.name);
-  if (names.length <= max + 1) return names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}` : (names[0] || '');
-  return `${names.slice(0, max).join(', ')} et ${names.length - max} autres`;
+  const names = (s?.exercises || []).map(e => exName(e.name));
+  if (names.length <= max + 1) return names.length > 1 ? t('social.exListAnd', { list: names.slice(0, -1).join(', '), last: names[names.length - 1] }) : (names[0] || '');
+  return t('social.exListMore', { list: names.slice(0, max).join(', '), n: names.length - max });
 }
 
 // Muscles d'une séance d'un autre, pour sa carte du fil : les `max` plus travaillés (séries de travail par
@@ -344,9 +344,7 @@ function feedMuscles(s, max = 3) {
 
 // Message d'invitation d'un ami (feuille de partage) : où me trouver dans l'app, sans lien (app en TestFlight)
 function friendInviteText(username) {
-  return username
-    ? `Je m'entraîne avec MDLF Training. Ajoute-moi dans l'onglet Social : mon pseudo est ${username}.`
-    : 'Je m\'entraîne avec MDLF Training. Rejoins-moi dans l\'onglet Social pour suivre nos séances.';
+  return username ? t('social.inviteText', { name: username }) : t('social.inviteTextAnon');
 }
 
 // Erreur du serveur → clé de SOCIAL_ERROR_TEXT. Exceptions des RPC : message en snake_case (code P0001) ;
@@ -361,27 +359,28 @@ function socialErrorKind(error) {
   if (error.status === 429) return 'rate_limited';
   return 'server';
 }
+// Clé du dictionnaire (js/core/lang/*/social.js) de chaque erreur : texte dans la langue de l'app
 const SOCIAL_ERROR_TEXT = {
-  offline: 'Pas d\'Internet : réessaie avec du réseau.',
-  social_not_enabled: 'Active d\'abord le social dans l\'onglet Social.',
-  username_required: 'Choisis d\'abord un pseudo.',
-  age_required: 'Confirme que tu as 15 ans ou plus.',
-  rate_limited: 'Trop d\'actions aujourd\'hui. Réessaie demain.',
-  not_found: 'Cette séance n\'est plus visible.',
-  signed_out: 'Connecte-toi d\'abord à ton compte.',
-  report_rate: 'Tu as envoyé beaucoup de signalements aujourd\'hui. Réessaie demain ou écris à contact@mdlf.app.',
-  report_gone: 'Ce compte n\'existe plus.',
-  report_auth: 'Ta connexion a expiré. Reconnecte-toi, puis réessaie.',
-  report_invalid: 'Signalement refusé. Réessaie, ou écris à contact@mdlf.app.',
+  offline: 'social.errOffline',
+  social_not_enabled: 'social.errNotEnabled',
+  username_required: 'social.errUsername',
+  age_required: 'social.errAge',
+  rate_limited: 'social.errRate',
+  not_found: 'social.errNotFound',
+  signed_out: 'social.errSignedOut',
+  report_rate: 'social.errReportRate',
+  report_gone: 'social.errReportGone',
+  report_auth: 'social.errReportAuth',
+  report_invalid: 'social.errReportInvalid',
   // Commentaires (js/data/comments.js)
-  empty_comment: 'Écris quelque chose avant d\'envoyer.',
-  too_long: 'Commentaire trop long : 500 caractères au plus.',
-  comment_forbidden: 'Ce commentaire contient un mot interdit par les règles de la communauté.',
-  invalid_reason: 'Choisis un motif pour signaler.',
-  busy: 'Envoi déjà en cours.',
-  server: 'Action impossible. Réessaie plus tard.',
+  empty_comment: 'social.errEmptyComment',
+  too_long: 'social.errTooLong',
+  comment_forbidden: 'social.errForbidden',
+  invalid_reason: 'social.errReason',
+  busy: 'social.errBusy',
+  server: 'social.errServer',
 };
-function socialErrorText(kind) { return SOCIAL_ERROR_TEXT[kind] || SOCIAL_ERROR_TEXT.server; }
+function socialErrorText(kind) { return t(Object.hasOwn(SOCIAL_ERROR_TEXT, kind) ? SOCIAL_ERROR_TEXT[kind] : SOCIAL_ERROR_TEXT.server); }
 
 // ── État lu et caché ────────────────────────────────────────
 

@@ -102,20 +102,22 @@ function checkinIsoWeek(ts) {
 // numéro ne ment jamais sur les jours comptés (séances, diète)
 function checkinPeriodText(req, list = ck.requests) {
   const p = checkinPeriod(req, list);
-  if (p.days === 7 && new Date(p.from).getDay() === 1) return `Semaine ${checkinIsoWeek(p.from + 12 * 3600e3)}`;
+  if (p.days === 7 && new Date(p.from).getDay() === 1) return t('checkin.periodWeek', { week: String(checkinIsoWeek(p.from + 12 * 3600e3)) });
   const last = p.to - 12 * 3600e3, a = new Date(p.from), b = new Date(last);
-  const first = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear() ? (a.getDate() === 1 ? '1er' : String(a.getDate())) : fmtDate(p.from, 'short');
-  return `Du ${first} au ${fmtDate(last, 'short')}`;
+  const sameMonth = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+  const first = sameMonth ? (a.getDate() === 1 ? '1er' : String(a.getDate())) : fmtDate(p.from, 'short');
+  // Anglais : « Nov 18 – 24 », « Nov 28 – Dec 4 » (le mois d'abord : jamais le jour seul devant)
+  return t('checkin.periodRange', { first, from: fmtDate(p.from, 'short'), day: String(b.getDate()), to: fmtDate(last, 'short'), sameMonth });
 }
 // « à rendre mardi », « à rendre aujourd'hui », « à rendre le 3 déc. », « en retard depuis hier »
 function checkinDueText(req, now = Date.now()) {
   if (!req?.dueAt) return '';
   const n = daysAgo(now, req.dueAt);   // jours restants (calendrier)
-  if (n < 0) return n === -1 ? 'en retard depuis hier' : `en retard depuis le ${fmtDate(req.dueAt, 'short')}`;
-  if (n === 0) return req.dueAt < now ? 'en retard depuis aujourd\'hui' : 'à rendre aujourd\'hui';
-  if (n === 1) return 'à rendre demain';
-  if (n < 7) return `à rendre ${CHECKIN_WEEKDAYS[new Date(req.dueAt).getDay()]}`;
-  return `à rendre le ${fmtDate(req.dueAt, 'short')}`;
+  if (n < 0) return n === -1 ? t('checkin.lateYesterday') : t('checkin.lateSince', { date: fmtDate(req.dueAt, 'short') });
+  if (n === 0) return req.dueAt < now ? t('checkin.lateToday') : t('checkin.dueToday');
+  if (n === 1) return t('checkin.dueTomorrow');
+  if (n < 7) return t('checkin.dueDay', { day: CHECKIN_WEEKDAYS[new Date(req.dueAt).getDay()] });
+  return t('checkin.dueDate', { date: fmtDate(req.dueAt, 'short') });
 }
 
 // Séances prévues sur la période : objectif de la semaine (réglé, sinon séances du programme) au prorata des jours

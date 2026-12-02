@@ -38,23 +38,23 @@ function exIntensHtml(d) {
     const on = Array.isArray(where) ? where.includes(i + 1) : where === 'all' || i === d.sets - 1;
     return `
           <button class="cell cell--pick" data-action="ex-intens-set" data-n="${i + 1}" role="checkbox" aria-checked="${on}">
-            <span class="cell__body"><span class="cell__title">Série ${i + 1}</span></span>
+            <span class="cell__body"><span class="cell__title">${t('program.setN', { n: i + 1 })}</span></span>
             <span class="cell__check">${on ? icon('checkmark', 20) : ''}</span>
           </button>`;
   }).join('') : '';
   return `
-        <div class="group-title">Intensification</div>
+        <div class="group-title">${t('program.intensification')}</div>
         <div class="group">
           <button class="cell cell--nav" data-action="ex-intens">
-            <span class="cell__body"><span class="cell__title">Technique</span><span class="cell__sub">${esc(intensTechName(d.intensTech) || 'Aucune')}</span></span>
+            <span class="cell__body"><span class="cell__title">${t('program.technique')}</span><span class="cell__sub">${esc(intensTechName(d.intensTech) || t('program.techNone'))}</span></span>
             ${icon('chevron.right', 16)}
           </button>${sub ? `
           <button class="cell cell--nav" data-action="ex-intens-where">
-            <span class="cell__body"><span class="cell__title">Sur quelle série</span><span class="cell__sub">${esc(intensWhereText(where))}</span></span>
+            <span class="cell__body"><span class="cell__title">${t('program.whichSet')}</span><span class="cell__sub">${esc(intensWhereText(where))}</span></span>
             ${icon('chevron.right', 16)}
           </button>${checks}` : ''}
         </div>
-        <div class="group-foot">Ajoutée aux séries à chaque séance. Un élève la reçoit avec le programme.</div>`;
+        <div class="group-foot">${t('program.intensFoot')}</div>`;
 }
 function refreshExIntens() {
   const box = $('#exIntens');
@@ -65,10 +65,10 @@ registerActions({
   'ex-intens': async () => {
     if (!exDraft) return;
     const cur = exDraft.intensTech;
-    const v = await dialog({ type: 'sheet', title: 'Technique d\'intensification', message: 'Ajoutée aux séries de l\'exercice à chaque séance. La série se choisit ensuite.', actions: [
+    const v = await dialog({ type: 'sheet', title: t('program.intensTitle'), message: t('program.intensMsg'), actions: [
       ...INTENS_TECH_PICK.map(k => ({ label: `${cur === k ? '✓ ' : ''}${intensTechName(k)}`, value: k })),
-      ...(cur ? [{ label: 'Aucune', value: 'none', style: 'destructive' }] : []),
-      { label: 'Annuler', style: 'cancel' },
+      ...(cur ? [{ label: t('program.techNone'), value: 'none', style: 'destructive' }] : []),
+      { label: t('common.cancel'), style: 'cancel' },
     ] });
     if (!v || !exDraft) return;
     exDraft.intensTech = v === 'none' ? null : v;   // les séries choisies restent (une autre technique, mêmes séries)
@@ -81,12 +81,12 @@ registerActions({
     const is = k => !multi && (k === 'last' ? w === 'last' || (Array.isArray(w) && w.length === 1 && w[0] === n)
       : k === 'all' ? w === 'all' : Array.isArray(w) && w.length === 1 && w[0] === k && (k !== n));
     const opt = (label, value, on) => ({ label: `${on ? '✓ ' : ''}${label}`, value });
-    const v = await dialog({ type: 'sheet', title: 'Sur quelle série ?', actions: [
-      opt('Dernière (par défaut)', 'last', is('last')),
-      ...(n > 1 ? [opt('Première', 1, is(1)), opt('Toutes', 'all', is('all'))] : []),
-      ...Array.from({ length: Math.max(0, n - 2) }, (_, i) => opt(`Série ${i + 2}`, i + 2, is(i + 2))),
-      ...(n > 2 ? [opt('Plusieurs séries…', 'multi', multi)] : []),
-      { label: 'Annuler', style: 'cancel' },
+    const v = await dialog({ type: 'sheet', title: t('program.whichSetQ'), actions: [
+      opt(t('program.whereLast'), 'last', is('last')),
+      ...(n > 1 ? [opt(t('program.whereFirst'), 1, is(1)), opt(t('program.whereAll'), 'all', is('all'))] : []),
+      ...Array.from({ length: Math.max(0, n - 2) }, (_, i) => opt(t('program.setN', { n: i + 2 }), i + 2, is(i + 2))),
+      ...(n > 2 ? [opt(t('program.whereMulti'), 'multi', multi)] : []),
+      { label: t('common.cancel'), style: 'cancel' },
     ] });
     if (v == null || !exDraft) return;
     if (v === 'multi') {
@@ -106,7 +106,7 @@ registerActions({
     const k = parseInt(el.dataset.n), w = draftWhere(exDraft);
     const cur = Array.isArray(w) ? w : w === 'all' ? Array.from({ length: exDraft.sets }, (_, i) => i + 1) : [exDraft.sets];
     const next = cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k].sort((a, b) => a - b);
-    if (!next.length) { showToast('Garde au moins une série'); return; }
+    if (!next.length) { showToast(t('program.keepOneSet')); return; }
     exDraft.intensWhere = next;
     refreshExIntens();
     $(`[data-action="ex-intens-set"][data-n="${k}"]`)?.focus();   // VoiceOver reste sur la case touchée

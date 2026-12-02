@@ -36,10 +36,10 @@ function restActivityNext(session, cur) {
   // Numéro affiché, échauffements à part : un échauffement se nomme et annonce la série de travail qui le suit
   // Bloc du même exercice : « Extension quadriceps (2e) » ; bloc de pré-fatigue : « · Pré-fatigue », ses séries comptées
   // comme des séries (js/data/blocks.js). Texte seulement : la Live Activity et la montre l'affichent tel quel
-  const label = blockName(ex, session.exercises), prefat = blockRole(ex) === 'prefat';
+  const label = blockNameShown(ex, session.exercises), prefat = blockRole(ex) === 'prefat';
   const warm = !cur.label && warmLook(ex, s), no = blockSetNo(ex, cur.si);
   const name = cur.label ? `${label} · ${cur.label}`
-    : warm ? `${label} · Échauffement ${ex.sets.slice(0, cur.si + 1).filter(isWarmupSet).length}` : prefat ? `${label} · ${BLOCK_ROLES.prefat}` : label;
+    : warm ? `${label} · ${t('rest.liveWarmup', { n: String(ex.sets.slice(0, cur.si + 1).filter(isWarmupSet).length) })}` : prefat ? `${label} · ${BLOCK_ROLES.prefat}` : label;
   // of : nombre de séries de travail (« série 3/4 » sur l'écran verrouillé, build 68 et suivantes ;
   // une build plus ancienne l'ignore et écrit « série 3 »)
   return { exercise: name.slice(0, REST_ACTIVITY_MAX.exercise), set: warm ? no + 1 : Math.max(1, no), of: prefat ? ex.sets.length : workSets(ex.sets).length, load };
@@ -80,7 +80,7 @@ function syncEffortActivity() {
     title: rawLabel(activeSession.category, activeSession.programme).slice(0, REST_ACTIVITY_MAX.title),
     color: restActivityTint(sessionMeta(activeSession.category, activeSession.programme).color),
     next: null, phase: 'effort',
-    label: `${ex.name}${e.sides === 2 ? ` · côté ${c.side}` : ''}`.slice(0, 60),
+    label: `${exName(ex.name)}${e.sides === 2 ? ` · ${t('rest.liveSide', { n: String(c.side) })}` : ''}`.slice(0, 60),
   };
   if (restActivityLive) Native.liveActivity.update(payload); else Native.liveActivity.start(payload);
   restActivityLive = true;

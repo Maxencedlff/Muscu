@@ -19,7 +19,7 @@ const DESK_DT_SYNC_V = 1;                     // version de la fusion des plans 
 // Profil au-delà duquel le site n'écrit plus : 800 Ko, une marge sous les 900 Ko où l'iPhone n'enverrait plus aucun de
 // ses plans (SYNC_PROFILE_MAX_BYTES, js/data/sync.js) : il lui reste la place d'y ajouter les siens
 const DESK_DT_DOC_MAX = 800 * 1024;
-const DESK_DT_MODES = [['one', 'Tous les jours pareils'], ['session', 'Entraînement et repos'], ['week', 'Semaine']];
+const DESK_DT_MODES = [['one', t('sited.modeOne')], ['session', t('sited.modeSession')], ['week', t('sited.modeWeek')]];
 
 // Partie diète de mon compte : { consent, dietPlans, dietFoods, dietFoodsGone } (nettoyée comme l'app la lit)
 function deskDtAcc(doc) {
@@ -32,7 +32,7 @@ function deskDtAcc(doc) {
 function deskDtPlanIds(acc) {
   const ps = acc?.dietPlans || {};
   return Object.keys(ps).filter(id => !ps[id].archived && !ps[id].fromCoach)
-    .sort((a, b) => (ps[b].updatedAt || 0) - (ps[a].updatedAt || 0) || ps[a].name.localeCompare(ps[b].name, 'fr'));
+    .sort((a, b) => (ps[b].updatedAt || 0) - (ps[a].updatedAt || 0) || ps[a].name.localeCompare(ps[b].name, LOCALE));
 }
 // Organisation des jours en deux mots (liste des plans)
 function deskDtDaysWord(plan) { return (DESK_DT_MODES.find(([m]) => m === (plan?.days?.mode || 'one')) || DESK_DT_MODES[0])[1]; }
@@ -223,7 +223,7 @@ function deskDtSetTargets(day, raw) {
 function deskDtDaySummary(plan, i) {
   const o = dietDayObj(plan, i), view = { ...plan, meals: o.meals, targets: o.targets };
   if (!o.targets) delete view.targets;
-  return { total: dietPlanMacros(o), targets: o.targets || null, gap: dietTargetGap(view, 'Les repas prévus'), low: dietLowKcal(view),
+  return { total: dietPlanMacros(o), targets: o.targets || null, gap: dietTargetGap(view, t('nutri.gapNounPlan')), low: dietLowKcal(view),
     meals: dietShownMeals(o).filter(m => m.items.length).length };
 }
 function deskDtSetConsigne(plan, text) {
@@ -246,8 +246,8 @@ function deskDtFarDays(plan) {
   return dietPlanDays(plan).map((o, i) => {
     const v = { ...plan, meals: o.meals, targets: o.targets };
     if (!o.targets) delete v.targets;
-    const g = dietTargetGap(v, 'Les repas prévus', 0.05);
-    return g ? (plan.days ? `${dietDayName(plan, i)} : ${g}` : g) : '';
+    const g = dietTargetGap(v, t('nutri.gapNounPlan'), 0.05);
+    return g ? (plan.days ? t('sited.pair', { a: dietDayName(plan, i), b: g }) : g) : '';
   }).filter(Boolean);
 }
 
@@ -308,16 +308,17 @@ function deskDtApply(rawDoc, op) {
 }
 
 // Textes des erreurs propres à l'éditeur (les autres : coachErrorText, deskErrorText)
+// (lus à chaque affichage : js/core/lang/*/sitediete.js)
 const DESK_DT_ERRORS = {
-  no_consent: 'Tes plans ne sont pas copiés sur ton compte : active « Copier mes plans sur mon compte » dans l\'app (Nutrition › Réglages de la nutrition) pour les enregistrer ici. Tu peux quand même envoyer ce plan.',
-  no_doc: 'Ton compte n\'a pas encore été synchronisé depuis l\'app iPhone : ouvre l\'app une fois, puis réessaie.',
-  conflict: 'Ton compte vient d\'être modifié depuis un autre appareil : réessaie dans un instant.',
-  plans_full: `${DIET_PLAN_MAX_COACH} plans au plus : supprimes-en un d'abord.`,
-  foods_full: `Mes aliments est plein (${DIET_FOODS_MAX}) : l'aliment va au repas sans y être gardé.`,
-  doc_too_big: 'Ton compte approche de sa taille limite : supprime des plans dont tu ne te sers plus avant d\'en garder un nouveau (sinon l\'iPhone ne pourrait plus y copier les siens).',
-  old_phone: 'Mets l\'app à jour sur ton iPhone (et ouvre-la une fois) avant de modifier tes plans ici : une version plus ancienne pourrait remettre ses anciens plans. Tu peux déjà composer et envoyer un plan.',
-  stale: 'Ce plan a été modifié depuis un autre appareil.',
-  empty: 'Entre un nom.',
-  taken: 'Un repas porte déjà ce nom.',
-  full: `${DIET_ITEM_MAX} aliments au plus par repas.`,
+  get no_consent() { return t('sited.errNoConsent'); },
+  get no_doc() { return t('sited.errNoDoc'); },
+  get conflict() { return t('sited.errConflict'); },
+  get plans_full() { return t('sited.errPlansFull', { n: String(DIET_PLAN_MAX_COACH) }); },
+  get foods_full() { return t('sited.errFoodsFull', { n: String(DIET_FOODS_MAX) }); },
+  get doc_too_big() { return t('sited.errDocTooBig'); },
+  get old_phone() { return t('sited.errOldPhone'); },
+  get stale() { return t('sited.errStale'); },
+  get empty() { return t('sited.errEmpty'); },
+  get taken() { return t('sited.errTaken'); },
+  get full() { return t('sited.errFull', { n: String(DIET_ITEM_MAX) }); },
 };

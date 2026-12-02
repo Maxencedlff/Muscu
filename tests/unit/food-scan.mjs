@@ -161,8 +161,12 @@ export default function ({ test, run, reset, assert, sameJSON, ROOT }) {
     assert.match(read('ios/App/App/Info.plist'), /<key>NSCameraUsageDescription<\/key>\s*<string>[^<]*scanner le code-barres[^<]*<\/string>/);
     const privacy = read('ios/App/App/PrivacyInfo.xcprivacy');
     assert.match(privacy, /NSPrivacyCollectedDataTypePhotosorVideos/, 'photos de bilan déclarées');
-    assert.match(read('js/features/nutrition-ui.js'), /Open Food Facts \(openfoodfacts\.org\), © les contributeurs d'Open Food Facts, base libre sous licence ODbL/);
-    assert.match(read('js/features/food-scan-ui.js'), /licence ODbL/, 'attribution sur la fiche du produit');
+    // Textes dans le dictionnaire français (js/core/lang/fr/nutrition.js, écrits avec \'), lus par l'écran et la fiche
+    const dict = read('js/core/lang/fr/nutrition.js').replace(/\\'/g, '\'');
+    assert.match(dict, /'nutri\.srcOff': 'Produits scannés : Open Food Facts \(openfoodfacts\.org\), © les contributeurs d'Open Food Facts, base libre sous licence ODbL/);
+    assert.match(read('js/features/nutrition-ui.js'), /t\('nutri\.srcOff'\)/);
+    assert.match(dict, /'nutri\.scanSource': '[^\n]*licence ODbL/);
+    assert.match(read('js/features/food-scan-ui.js'), /t\('nutri\.scanSource'\)/, 'attribution sur la fiche du produit');
     const page = read('privacy.html');
     assert.match(page, /code-barres[^<]*Open Food Facts/, 'privacy.html FR');
     assert.match(page, /barcode[^<]*Open Food Facts/, 'privacy.html EN');

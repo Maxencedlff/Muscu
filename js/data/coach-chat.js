@@ -91,8 +91,8 @@ function chatDayLabel(at, now = Date.now()) {
   const d = new Date(at), today = new Date(now);
   const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((day(today) - day(d)) / 86400000);
-  if (diff === 0) return 'Aujourd\'hui';
-  if (diff === 1) return 'Hier';
+  if (diff === 0) return t('common.today');
+  if (diff === 1) return t('common.yesterday');
   const long = fmtDate(at, 'long');
   return long.charAt(0).toUpperCase() + long.slice(1);
 }
@@ -108,10 +108,10 @@ function chatListTime(at, now = Date.now()) {
   if (!Number.isFinite(d.getTime())) return '';
   const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((day(today) - day(d)) / 86400000);
-  if (diff <= 0) return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  if (diff === 1) return 'Hier';
-  if (diff < 7) { const w = d.toLocaleDateString('fr-FR', { weekday: 'long' }); return w.charAt(0).toUpperCase() + w.slice(1); }
-  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', ...(d.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) });
+  if (diff <= 0) return fmtTime(d.getTime());
+  if (diff === 1) return t('common.yesterday');
+  if (diff < 7) { const w = d.toLocaleDateString(LOCALE, { weekday: 'long' }); return w.charAt(0).toUpperCase() + w.slice(1); }
+  return d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', ...(d.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) });
 }
 
 // Lignes de la boîte : une par élève qui a une conversation (au moins un message), les non-lues en tête, puis

@@ -10,6 +10,16 @@ import Security
 // noms des champs ci-dessous sont ceux de watchState() et de widgetSnapshot(). Les versions doivent
 // rester égales à WATCH_VERSION et WIDGET_VERSION (vérifié par tests/unit/companions.mjs).
 
+// MARK: - Langue
+
+/// Texte natif en français ou en anglais, selon la première langue de l'appareil (même règle que
+/// window.MDLF_LOCALE de MainViewController et que LANG de js/core/i18n.js : anglais si elle commence par
+/// « en », français sinon). Partagé par les trois cibles (App, MDLFWatch, RestActivity) via ce fichier.
+/// Rend une String : Text(L(…)) prend donc le texte tel quel, sans table de chaînes.
+func L(_ fr: String, _ en: String) -> String {
+    (Locale.preferredLanguages.first ?? "fr").lowercased().hasPrefix("en") ? en : fr
+}
+
 enum Companion {
     /// Groupe de trousseau partagé par l'app et l'extension RestActivity (droit keychain-access-groups
     /// des deux cibles, préfixe d'équipe compris). Pas d'App Group : un App Group doit être enregistré à

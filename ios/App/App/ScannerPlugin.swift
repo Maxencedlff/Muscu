@@ -116,7 +116,7 @@ final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObje
         view.addSubview(frameView)
 
         let hint = UILabel()
-        hint.text = mode == .qr ? "Vise le QR code affiché sur l'ordinateur" : "Vise le code-barres, à une vingtaine de centimètres"
+        hint.text = mode == .qr ? L("Vise le QR code affiché sur l'ordinateur", "Point at the QR code shown on the computer") : L("Vise le code-barres, à une vingtaine de centimètres", "Point at the barcode, about 20 cm (8 in) away")
         hint.textColor = .white
         hint.font = UIFont.preferredFont(forTextStyle: .headline)
         hint.adjustsFontForContentSizeCategory = true
@@ -126,7 +126,7 @@ final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObje
         view.addSubview(hint)
 
         var cfg = UIButton.Configuration.filled()
-        cfg.title = "Annuler"
+        cfg.title = L("Annuler", "Cancel")
         cfg.baseBackgroundColor = UIColor(white: 0.17, alpha: 1)
         cfg.baseForegroundColor = .white
         cfg.cornerStyle = .capsule
@@ -163,7 +163,7 @@ final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObje
         super.viewDidAppear(animated)
         guard configured else { close(.failed); return }
         sessionQueue.async { if !self.session.isRunning { self.session.startRunning() } }
-        UIAccessibility.post(notification: .screenChanged, argument: mode == .qr ? "Lecteur de QR code. Vise le QR code affiché sur l'ordinateur." : "Lecteur de code-barres. Vise le code-barres, à une vingtaine de centimètres.")
+        UIAccessibility.post(notification: .screenChanged, argument: mode == .qr ? L("Lecteur de QR code. Vise le QR code affiché sur l'ordinateur.", "QR code reader. Point at the QR code shown on the computer.") : L("Lecteur de code-barres. Vise le code-barres, à une vingtaine de centimètres.", "Barcode reader. Point at the barcode, about 20 cm (8 in) away."))
     }
 
     override func viewWillDisappear(_ animated: Bool) {

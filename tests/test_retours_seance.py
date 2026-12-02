@@ -179,8 +179,12 @@ def o_superset_texte(bench):
         seed(page, 'dark', ppl_v2_today_json())
         n = page.evaluate("SS_MAX")
         R.check(n == 5, f'superset : 5 exercices au plus ({n})')
-        src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'js/features/programme-editor.js'), encoding='utf-8').read()
-        R.check('Superset : de 2 à ${SS_MAX} exercices' in src and '2 ou 3 exercices' not in src, 'aide du superset alignée sur la feuille (2 à 5)')
+        # Texte dans le dictionnaire français (docs/ANGLAIS.md), le maximum passé par l'écran
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        src = open(os.path.join(root, 'js/features/programme-editor.js'), encoding='utf-8').read()
+        txt = page.evaluate("t('program.supersetFoot', { max: SS_MAX })")
+        R.check("t('program.supersetFoot', { max: SS_MAX })" in src and txt == 'Superset : de 2 à 5 exercices enchaînés sans repos.'
+                and '2 ou 3 exercices' not in src, f'aide du superset alignée sur la feuille (2 à 5) : {txt}')
 
 
 def o_captures(bench):

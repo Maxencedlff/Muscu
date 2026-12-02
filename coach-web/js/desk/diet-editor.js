@@ -28,8 +28,8 @@ const deskDtErr = kind => DESK_DT_ERRORS[kind] || (COACH_ERROR_TEXT[kind] ? coac
 function deskDtReset() { Object.assign(dt, { key: null, ctx: null, id: null, draft: null, saved: '', fresh: false, src: null, sentAt: 0, baseAt: null, copyId: null, day: 0, hist: deskDtHistory(), open: null, err: null, tgErr: '', newMeal: '' }); }
 async function deskDtLeaveOk() {
   if (!deskDtDirty()) return true;
-  if (dt.src === 'sent') return deskConfirm({ title: 'Quitter sans envoyer ?', text: 'Tes changements pour cet élève seront perdus. Touche « Envoyer » pour qu\'il les reçoive.', ok: 'Quitter sans envoyer', danger: true });
-  return deskConfirm({ title: 'Quitter sans enregistrer le plan ?', text: 'Tes changements seront perdus. Touche « Enregistrer » pour les garder dans tes plans.', ok: 'Quitter sans enregistrer', danger: true });
+  if (dt.src === 'sent') return deskConfirm({ title: t('sited.leaveSendTitle'), text: t('sited.leaveSendText'), ok: t('sited.leaveSendOk'), danger: true });
+  return deskConfirm({ title: t('sited.leaveSaveTitle'), text: t('sited.leaveSaveText'), ok: t('sited.leaveSaveOk'), danger: true });
 }
 // L'éditeur est-il à l'écran ? (raccourcis clavier seulement là)
 const deskDtOnScreen = () => !!dt.draft && deskDtRouteKey(location.hash) === dt.key;
@@ -126,116 +126,119 @@ async function deskDtOpenStudent(sid, part) {
 // ── Gabarits ────────────────────────────────────────────────
 
 const dtN = v => fmtNum(Math.round(v || 0));
-const dtMacros = m => `P ${dtN(m.p)} · G ${dtN(m.c)} · L ${dtN(m.f)}`;
-const dtMacrosSpoken = m => `${dtN(m.p)} grammes de protéines, ${dtN(m.c)} de glucides, ${dtN(m.f)} de lipides`;
+const dtMacros = m => t('sited.macros', { p: dtN(m.p), c: dtN(m.c), f: dtN(m.f) });
+const dtMacrosSpoken = m => t('nutri.macroGramsSpoken', { p: dtN(m.p), c: dtN(m.c), f: dtN(m.f) });
 const dtPair = (shown, spoken) => `<span aria-hidden="true">${shown}</span><span class="sr">${spoken}</span>`;
 const dtIdPart = s => String(s).replace(/[^A-Za-z0-9_-]/g, '');
-const DESK_DT_SOURCES = 'Valeurs : table Ciqual 2025 de l\'Anses (version du 03/11/2025), doi.org/10.57745/RDMHWY, Licence Ouverte Etalab 2.0 ; valeurs arrondies, énergie de quelques aliments calculée. L\'Anses ne valide pas ces plans. Produits trouvés par leur code-barres : Open Food Facts (openfoodfacts.org), © les contributeurs d\'Open Food Facts, base libre sous licence ODbL ; valeurs à vérifier sur l\'étiquette.';
-const DESK_DT_OFF = 'Source : Open Food Facts (openfoodfacts.org), © les contributeurs d\'Open Food Facts, base libre sous licence ODbL. Vérifie avec l\'étiquette.';
+const DESK_DT_SOURCES = t('sited.sources');
+const DESK_DT_OFF = t('nutri.scanSource');
 
 // Éditeur (r : la ligne de l'élève dans l'onglet Nutrition, null dans « Plans diète »)
 function deskDtFrameHtml(r) {
-  const back = r ? `<p class="crumb"><a href="#/eleve/${encodeURIComponent(r.id)}/nutrition">${deskIcon('back', 'sm')}Nutrition de ${esc(r.name)}</a></p>`
-    : '<p class="crumb"><a href="#/plans-diete">' + deskIcon('back', 'sm') + 'Plans de nutrition</a></p>';
-  if (dt.err) return `${back}<div class="empty" role="alert">${esc(dt.err === 'gone' ? 'Ce plan n\'existe plus.' : deskDtErr(dt.err))}</div>`;
-  if (!dt.draft) return `${back}<div class="empty" role="status">Chargement du plan…</div>`;
+  const back = r ? `<p class="crumb"><a href="#/eleve/${encodeURIComponent(r.id)}/nutrition">${deskIcon('back', 'sm')}${esc(t('sited.crumbNutrition', { name: r.name }))}</a></p>`
+    : `<p class="crumb"><a href="#/plans-diete">${deskIcon('back', 'sm')}${esc(t('sited.libTitle'))}</a></p>`;
+  if (dt.err) return `${back}<div class="empty" role="alert">${esc(dt.err === 'gone' ? t('diet.planGone') : deskDtErr(dt.err))}</div>`;
+  if (!dt.draft) return `${back}<div class="empty" role="status">${esc(t('sited.loadingPlan'))}</div>`;
   return back + deskDtEditorHtml(r);
 }
 
 function deskDtStatusText(r) {
   const dirty = deskDtDirty(), consent = dt.acc?.consent;
-  if (dt.src === 'new' && dt.fresh) return 'Nouveau plan, pas encore enregistré.';
-  if (dt.src === 'sent') return `${dirty ? `Version de ${r?.name || 'ton élève'}, modifiée : pas encore envoyée.` : `Version reçue par ${r?.name || 'ton élève'} le ${fmtDate(dt.sentAt, 'short')}.`} L'envoi ne change que son plan, pas ton plan « ${dt.acc?.dietPlans?.[dt.id]?.name || dt.draft.name} ».`;
-  if (dirty) return consent ? 'Changements pas encore enregistrés.' : 'Changements gardés dans cet onglet seulement.';
+  if (dt.src === 'new' && dt.fresh) return t('sited.stNew');
+  if (dt.src === 'sent') {
+    const name = r?.name || t('sited.yourClient');
+    return `${dirty ? t('sited.stSentDirty', { name }) : t('sited.stSentClean', { name, date: fmtDate(dt.sentAt, 'short') })} ${t('sited.stSentTail', { plan: dietNameShown(dt.acc?.dietPlans?.[dt.id]?.name || dt.draft.name) })}`;
+  }
+  if (dirty) return t(consent ? 'sited.stDirty' : 'sited.stTabOnly');
   const p = dt.acc?.dietPlans?.[dt.id];
-  return p?.updatedAt ? `Enregistré dans tes plans, modifié le ${fmtDate(p.updatedAt, 'short')}` : 'Enregistré dans tes plans.';
+  return p?.updatedAt ? t('sited.stSavedOn', { date: fmtDate(p.updatedAt, 'short') }) : t('sited.stSaved');
 }
 
 function deskDtEditorHtml(r) {
   const plan = dt.draft, days = dietPlanDays(plan), di = Math.min(dt.day, days.length - 1), day = days[di];
   const mode = plan.days?.mode || 'one';
   const modes = DESK_DT_MODES.map(([m, l]) => `<button type="button" role="radio" aria-checked="${m === mode}" class="${m === mode ? 'on' : ''}" data-dt="mode" data-v="${m}">${esc(l)}</button>`).join('');
-  const dayTabs = plan.days ? `<div class="seg dt-days" role="radiogroup" aria-label="Jour du plan">${days.map((o, i) => {
+  const dayTabs = plan.days ? `<div class="seg dt-days" role="radiogroup" aria-label="${esc(t('sited.planDayAria'))}">${days.map((o, i) => {
     const k = dietDayKindAt(plan, i), kcal = dietPlanMacros(o).kcal;
-    const name = mode === 'week' ? DIET_WEEKDAYS[i].slice(0, 3) + '.' : k === 't' ? 'Entraînement' : 'Repos';
-    return `<button type="button" role="radio" aria-checked="${i === di}" class="${i === di ? 'on' : ''}" data-dt="day" data-v="${i}" aria-label="${esc(`${dietDayName(plan, i)}${mode === 'week' ? `, ${k === 'r' ? 'repos' : 'entraînement'}` : ''}, ${dtN(kcal)} kilocalories`)}">
-      <span>${esc(name)}</span><em class="num">${esc(`${dtN(kcal)} kcal`)}</em>${mode === 'week' && k === 'r' ? '<span class="tag">Repos</span>' : ''}</button>`;
+    const name = mode === 'week' ? t('sited.dayAbbr', { d: DIET_WEEKDAYS[i].slice(0, 3) }) : t(k === 't' ? 'diet.training' : 'diet.rest');
+    return `<button type="button" role="radio" aria-checked="${i === di}" class="${i === di ? 'on' : ''}" data-dt="day" data-v="${i}" aria-label="${esc(t('sited.dayTabAria', { day: dietDayName(plan, i), kind: mode === 'week' ? `, ${t(k === 'r' ? 'sited.restLow' : 'sited.trainLow')}` : '', kcal: dtN(kcal) }))}">
+      <span>${esc(name)}</span><em class="num">${esc(`${dtN(kcal)} kcal`)}</em>${mode === 'week' && k === 'r' ? `<span class="tag">${esc(t('diet.rest'))}</span>` : ''}</button>`;
   }).join('')}</div>` : '';
   const kind = dietDayKindAt(plan, di);
   const dayTools = plan.days ? `<div class="ck-acts dt-daytools">
-      ${mode === 'week' ? `<div class="seg" role="radiogroup" aria-label="${esc(`Type du ${DIET_WEEKDAYS[di].toLowerCase()}`)}"><button type="button" role="radio" aria-checked="${kind === 't'}" class="${kind === 't' ? 'on' : ''}" data-dt="kind" data-v="t">Entraînement</button><button type="button" role="radio" aria-checked="${kind === 'r'}" class="${kind === 'r' ? 'on' : ''}" data-dt="kind" data-v="r">Repos</button></div>` : ''}
-      <button type="button" class="btn" data-dt="copy-day">${deskIcon('copy', 'sm')}Copier ce jour vers…</button>
-      ${mode === 'week' ? '<button type="button" class="btn" data-dt="same-week">Mettre pareil sur les 7 jours</button>' : ''}
+      ${mode === 'week' ? `<div class="seg" role="radiogroup" aria-label="${esc(t('sited.dayTypeAria', { day: isEn() ? DIET_WEEKDAYS[di] : DIET_WEEKDAYS[di].toLowerCase() }))}"><button type="button" role="radio" aria-checked="${kind === 't'}" class="${kind === 't' ? 'on' : ''}" data-dt="kind" data-v="t">${esc(t('diet.training'))}</button><button type="button" role="radio" aria-checked="${kind === 'r'}" class="${kind === 'r' ? 'on' : ''}" data-dt="kind" data-v="r">${esc(t('diet.rest'))}</button></div>` : ''}
+      <button type="button" class="btn" data-dt="copy-day">${deskIcon('copy', 'sm')}${esc(t('diet.copyDay'))}</button>
+      ${mode === 'week' ? `<button type="button" class="btn" data-dt="same-week">${esc(t('diet.sameAll'))}</button>` : ''}
     </div>` : '';
   const shown = dietShownMeals(day);
   const meals = shown.map((m, i) => deskDtMealHtml(day, m, i, shown.length, plan)).join('');
   const hidden = day.meals.filter(m => m.hidden);
   const s = deskDtDaySummary(plan, di);
-  const dayName = plan.days ? dietDayName(plan, di) : 'Chaque jour';
+  const dayName = plan.days ? dietDayName(plan, di) : t('diet.everyDayName');
   const dirty = deskDtDirty(), student = r?.name;
   const canSave = deskDtCanSave(), sent = dt.src === 'sent';
   return `<div class="head dt-head"><div class="grow">
-      <label class="sr" for="dt-name">Nom du plan</label>
-      <input id="dt-name" class="in wide dt-name" data-dt-f="name" maxlength="${DIET_NAME_MAX}" autocomplete="off" value="${esc(plan.name)}">
+      <label class="sr" for="dt-name">${esc(t('diet.planName'))}</label>
+      <input id="dt-name" class="in wide dt-name" data-dt-f="name" maxlength="${DIET_NAME_MAX}" autocomplete="off" value="${esc(dietPlanNameShown(plan))}">
       <div class="sub" id="dt-status">${esc(deskDtStatusText(r))}</div></div>
-      <button type="button" class="btn" data-dt="shop">${deskIcon('cart', 'sm')}Liste de courses</button></div>
+      <button type="button" class="btn" data-dt="shop">${deskIcon('cart', 'sm')}${esc(t('shop.title'))}</button></div>
     ${deskDtOldPhone() ? `<p class="dt-note" role="note">${deskIcon('phone', 'sm')}<span>${esc(DESK_DT_ERRORS.old_phone)}</span></p>` : ''}
-    <div class="dt-modes"><span class="dt-lab" id="dt-mode-l">Jours</span><div class="seg" role="radiogroup" aria-labelledby="dt-mode-l">${modes}</div></div>
+    <div class="dt-modes"><span class="dt-lab" id="dt-mode-l">${esc(t('diet.days'))}</span><div class="seg" role="radiogroup" aria-labelledby="dt-mode-l">${modes}</div></div>
     ${dayTabs}${dayTools}
     <div class="cols dt">
       <div class="dt-main">
-        <h2 class="gh">${esc(`Repas · ${dayName}`)}</h2>
-        ${shown.length ? `<ul class="dt-meals" aria-label="${esc(`Repas, ${dayName}`)}">${meals}</ul>` : '<div class="empty">Aucun repas affiché. Ajoute un repas ci-dessous.</div>'}
-        <p id="dt-grip-help" class="sr">Glisse la poignée pour changer l'ordre des repas, ou utilise les flèches haut et bas.</p>
-        ${day.meals.length < DIET_MEAL_MAX ? `<form class="pg-add dt-addmeal" data-dt-form="meal"><label class="sr" for="dt-newmeal">Nom du nouveau repas</label>
-          <input id="dt-newmeal" class="in wide" placeholder="Nouveau repas, par exemple « Avant la séance »" maxlength="${DIET_NAME_MAX}" autocomplete="off" value="${esc(dt.newMeal || '')}">
-          <button class="btn link">${deskIcon('plus', 'sm')}Ajouter un repas</button></form>` : `<p class="gfoot">${esc(`${DIET_MEAL_MAX} repas au plus par jour.`)}</p>`}
-        ${hidden.length ? `<h3 class="gh gap">Repas masqués</h3><div class="group">${hidden.map(m => `<button type="button" class="row act" data-dt="show-meal" data-meal="${esc(m.id)}">${esc(`Réafficher ${m.name}`)}</button>`).join('')}</div>
-          <div class="gfoot">Un repas masqué n'est pas envoyé à l'élève ; ses aliments sont gardés.</div>` : ''}
+        <h2 class="gh">${esc(t('sited.mealsOf', { day: dayName }))}</h2>
+        ${shown.length ? `<ul class="dt-meals" aria-label="${esc(t('sited.mealsAria', { day: dayName }))}">${meals}</ul>` : `<div class="empty">${esc(t('sited.noMealShown'))}</div>`}
+        <p id="dt-grip-help" class="sr">${t('sited.mealGripHelp')}</p>
+        ${day.meals.length < DIET_MEAL_MAX ? `<form class="pg-add dt-addmeal" data-dt-form="meal"><label class="sr" for="dt-newmeal">${esc(t('sited.newMealLabel'))}</label>
+          <input id="dt-newmeal" class="in wide" placeholder="${esc(t('sited.newMealPh'))}" maxlength="${DIET_NAME_MAX}" autocomplete="off" value="${esc(dt.newMeal || '')}">
+          <button class="btn link">${deskIcon('plus', 'sm')}${esc(t('diet.addMeal'))}</button></form>` : `<p class="gfoot">${esc(t('sited.mealMaxDay', { n: String(DIET_MEAL_MAX) }))}</p>`}
+        ${hidden.length ? `<h3 class="gh gap">${esc(t('diet.hiddenTitle'))}</h3><div class="group">${hidden.map(m => `<button type="button" class="row act" data-dt="show-meal" data-meal="${esc(m.id)}">${esc(t('sited.showMeal', { name: dietMealNameShown(m) }))}</button>`).join('')}</div>
+          <div class="gfoot">${t('sited.hiddenFoot')}</div>` : ''}
       </div>
-      <aside class="dt-side" aria-label="Bilan et objectifs">${deskDtSummaryHtml(s, dayName)}${deskDtTargetsHtml(day, dayName)}
-        <section class="gblock"><h3 class="gh"><label for="dt-consigne">Consigne du plan</label></h3>
-          <textarea id="dt-consigne" class="dt-ta" data-dt-f="consigne" rows="3" maxlength="${CONSIGNE_MAX}" placeholder="Par exemple : bois un grand verre d'eau à chaque repas">${esc(plan.consigne || '')}</textarea>
-          <div class="gfoot">${esc(`Lue par l'élève sous le nom du plan. ${CONSIGNE_MAX} caractères au plus.`)}</div></section>
-        ${dt.src === 'account' ? '<div class="gblock"><button type="button" class="btn danger wide" data-dt="delete">' + deskIcon('trash', 'sm') + 'Supprimer ce plan</button></div>' : ''}
+      <aside class="dt-side" aria-label="${esc(t('sited.sideAria'))}">${deskDtSummaryHtml(s, dayName)}${deskDtTargetsHtml(day, dayName)}
+        <section class="gblock"><h3 class="gh"><label for="dt-consigne">${esc(t('diet.consigneTitle'))}</label></h3>
+          <textarea id="dt-consigne" class="dt-ta" data-dt-f="consigne" rows="3" maxlength="${CONSIGNE_MAX}" placeholder="${t('sited.consignePh')}">${esc(plan.consigne || '')}</textarea>
+          <div class="gfoot">${esc(t('sited.consigneFoot', { n: String(CONSIGNE_MAX) }))}</div></section>
+        ${dt.src === 'account' ? '<div class="gblock"><button type="button" class="btn danger wide" data-dt="delete">' + deskIcon('trash', 'sm') + esc(t('sited.deleteThisPlan')) + '</button></div>' : ''}
       </aside>
     </div>
     <p class="gfoot dt-src">${esc(DESK_DT_SOURCES)}</p>
-    <div class="savebar stick" role="region" aria-label="Enregistrement et envoi du plan">
-      <span class="grow muted">${dirty ? deskIcon('pen', 'sm') : ''}${esc(sent ? (dirty ? 'Pas encore envoyé.' : 'Envoyé.') : !dt.acc?.consent ? 'Copie des plans sur ton compte désactivée : rien n\'est gardé après l\'envoi.' : deskDtOldPhone() ? 'Mets l\'app à jour sur ton iPhone pour enregistrer ici.' : dirty ? 'Pas encore enregistré.' : 'Tout est enregistré.')}</span>
-      <button type="button" class="btn" data-dt="undo" ${dt.hist.past.length ? '' : 'disabled'} aria-keyshortcuts="Control+Z Meta+Z" aria-label="Annuler le dernier changement">Annuler</button>
-      <button type="button" class="btn" data-dt="redo" ${dt.hist.future.length ? '' : 'disabled'} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z">Rétablir</button>
-      <button type="button" class="btn" data-dt="send-many" ${dt.busy ? 'disabled' : ''}>${esc(student ? 'Envoyer à plusieurs élèves' : 'Envoyer à des élèves')}</button>
-      ${sent && canSave ? `<button type="button" class="btn" data-dt="save-copy" ${dt.busy ? 'disabled' : ''}>${esc(dt.copyId ? 'Mettre à jour la copie' : 'Garder comme nouveau plan')}</button>` : ''}
-      ${student ? `<button type="button" class="btn ${canSave && !sent ? 'tint' : 'fill'}" data-dt="send" ${dt.busy ? 'disabled aria-busy="true"' : ''}>${deskIcon('send', 'sm')}${esc(`Envoyer à ${student}`)}</button>` : ''}
-      ${canSave && !sent ? `<button type="button" class="btn fill" data-dt="save" ${dt.busy || !dirty ? 'disabled' : ''} aria-keyshortcuts="Control+S Meta+S">Enregistrer</button>` : ''}
+    <div class="savebar stick" role="region" aria-label="${esc(t('sited.saveBarAria'))}">
+      <span class="grow muted">${dirty ? deskIcon('pen', 'sm') : ''}${esc(t(sent ? (dirty ? 'sited.barNotSent' : 'sited.barSent') : !dt.acc?.consent ? 'sited.barNoConsent' : deskDtOldPhone() ? 'sited.barOldPhone' : dirty ? 'sited.barNotSaved' : 'sited.barAllSaved'))}</span>
+      <button type="button" class="btn" data-dt="undo" ${dt.hist.past.length ? '' : 'disabled'} aria-keyshortcuts="Control+Z Meta+Z" aria-label="${esc(t('sited.undoAria'))}">${esc(t('diet.undo'))}</button>
+      <button type="button" class="btn" data-dt="redo" ${dt.hist.future.length ? '' : 'disabled'} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z">${esc(t('sited.redo'))}</button>
+      <button type="button" class="btn" data-dt="send-many" ${dt.busy ? 'disabled' : ''}>${esc(t(student ? 'sited.sendSeveral' : 'sited.sendToClientsBtn'))}</button>
+      ${sent && canSave ? `<button type="button" class="btn" data-dt="save-copy" ${dt.busy ? 'disabled' : ''}>${esc(t(dt.copyId ? 'sited.updateCopy' : 'sited.keepAsNew'))}</button>` : ''}
+      ${student ? `<button type="button" class="btn ${canSave && !sent ? 'tint' : 'fill'}" data-dt="send" ${dt.busy ? 'disabled aria-busy="true"' : ''}>${deskIcon('send', 'sm')}${esc(t('sited.sendTo', { name: student }))}</button>` : ''}
+      ${canSave && !sent ? `<button type="button" class="btn fill" data-dt="save" ${dt.busy || !dirty ? 'disabled' : ''} aria-keyshortcuts="Control+S Meta+S">${esc(t('common.save'))}</button>` : ''}
     </div>`;
 }
 
 function deskDtMealHtml(day, m, i, n, plan) {
-  const t = dietMealMacros(m), open = dt.open === m.id, id = dtIdPart(m.id);
+  const tot = dietMealMacros(m), open = dt.open === m.id, id = dtIdPart(m.id), mName = dietMealNameShown(m);
   const others = dietShownMeals(day).filter(x => x.id !== m.id);
   const items = m.items.map(it => deskDtItemHtml(m, it, others)).join('');
-  const opts = open ? `<div class="dt-opts" id="dt-opts-${id}" role="group" aria-label="${esc(`Options de ${m.name}`)}">
-      <div class="fld sm"><label for="dt-mn-${id}">Nom du repas</label><input id="dt-mn-${id}" data-dt-f="mealname" data-meal="${esc(m.id)}" maxlength="${DIET_NAME_MAX}" autocomplete="off" value="${esc(m.name)}"></div>
-      <div class="fld sm"><label for="dt-note-${id}">Consigne du repas</label><textarea id="dt-note-${id}" class="dt-ta" data-dt-f="mealnote" data-meal="${esc(m.id)}" rows="2" maxlength="${DIET_NOTE_MAX}" placeholder="Par exemple : 1 h avant la séance">${esc(m.note || '')}</textarea></div>
+  const opts = open ? `<div class="dt-opts" id="dt-opts-${id}" role="group" aria-label="${esc(t('sited.mealOptsAria', { name: mName }))}">
+      <div class="fld sm"><label for="dt-mn-${id}">${esc(t('diet.mealName'))}</label><input id="dt-mn-${id}" data-dt-f="mealname" data-meal="${esc(m.id)}" maxlength="${DIET_NAME_MAX}" autocomplete="off" value="${esc(mName)}"></div>
+      <div class="fld sm"><label for="dt-note-${id}">${esc(t('diet.mealNoteTitle'))}</label><textarea id="dt-note-${id}" class="dt-ta" data-dt-f="mealnote" data-meal="${esc(m.id)}" rows="2" maxlength="${DIET_NOTE_MAX}" placeholder="${esc(t('diet.mealNotePh'))}">${esc(m.note || '')}</textarea></div>
       <div class="ck-acts">
-        <button type="button" class="btn" data-dt="meal-up" data-meal="${esc(m.id)}" ${i === 0 ? 'aria-disabled="true"' : ''}>${deskIcon('up', 'sm')}Monter</button>
-        <button type="button" class="btn" data-dt="meal-down" data-meal="${esc(m.id)}" ${i === n - 1 ? 'aria-disabled="true"' : ''}>${deskIcon('down', 'sm')}Descendre</button>
-        ${day.meals.length < DIET_MEAL_MAX ? `<button type="button" class="btn" data-dt="meal-copy" data-meal="${esc(m.id)}">${deskIcon('copy', 'sm')}Dupliquer ce repas</button>` : ''}
-        ${plan.days ? `<button type="button" class="btn" data-dt="meal-days" data-meal="${esc(m.id)}">Copier vers d'autres jours…</button>` : ''}
-        <button type="button" class="btn danger" data-dt="meal-rm" data-meal="${esc(m.id)}">${deskIcon('trash', 'sm')}${m.base ? 'Masquer ce repas' : 'Supprimer le repas'}</button>
+        <button type="button" class="btn" data-dt="meal-up" data-meal="${esc(m.id)}" ${i === 0 ? 'aria-disabled="true"' : ''}>${deskIcon('up', 'sm')}${esc(t('diet.moveUp'))}</button>
+        <button type="button" class="btn" data-dt="meal-down" data-meal="${esc(m.id)}" ${i === n - 1 ? 'aria-disabled="true"' : ''}>${deskIcon('down', 'sm')}${esc(t('diet.moveDown'))}</button>
+        ${day.meals.length < DIET_MEAL_MAX ? `<button type="button" class="btn" data-dt="meal-copy" data-meal="${esc(m.id)}">${deskIcon('copy', 'sm')}${esc(t('diet.mealDuplicate'))}</button>` : ''}
+        ${plan.days ? `<button type="button" class="btn" data-dt="meal-days" data-meal="${esc(m.id)}">${t('diet.mealToDays')}</button>` : ''}
+        <button type="button" class="btn danger" data-dt="meal-rm" data-meal="${esc(m.id)}">${deskIcon('trash', 'sm')}${esc(t(m.base ? 'diet.mealHide' : 'diet.mealDelete'))}</button>
       </div></div>` : '';
   return `<li class="dt-meal" data-meal="${esc(m.id)}">
     <div class="dt-mh">
-      <button type="button" class="ck-grip dt-grip" id="dt-grip-${id}" data-dt-grip="${esc(m.id)}" aria-label="${esc(`Déplacer ${m.name}, position ${i + 1} sur ${n}`)}" aria-describedby="dt-grip-help">${deskIcon('grip', 'sm')}</button>
-      <div class="grow"><h3 class="dt-mt">${esc(m.name)}</h3><span class="t2 num">${m.items.length ? dtPair(esc(`${dtN(t.kcal)} kcal · ${dtMacros(t)}`), esc(`${dtN(t.kcal)} kilocalories, ${dtMacrosSpoken(t)}`)) : 'Aucun aliment'}</span>
-        ${m.note && !open ? `<span class="cons">${esc(`« ${m.note} »`)}</span>` : ''}</div>
-      <button type="button" class="btn link" data-dt="opts" data-meal="${esc(m.id)}" id="dt-ob-${id}" aria-expanded="${open}" aria-controls="dt-opts-${id}">Options<span class="sr">${esc(`, ${m.name}`)}</span></button>
+      <button type="button" class="ck-grip dt-grip" id="dt-grip-${id}" data-dt-grip="${esc(m.id)}" aria-label="${esc(t('sited.dragPos', { name: mName, pos: i + 1, n }))}" aria-describedby="dt-grip-help">${deskIcon('grip', 'sm')}</button>
+      <div class="grow"><h3 class="dt-mt">${esc(mName)}</h3><span class="t2 num">${m.items.length ? dtPair(esc(`${dtN(tot.kcal)} kcal · ${dtMacros(tot)}`), esc(t('sited.kcalSpoken', { kcal: dtN(tot.kcal), m: dtMacrosSpoken(tot) }))) : esc(t('diet.noFood'))}</span>
+        ${m.note && !open ? `<span class="cons">${esc(t('sited.quoted', { text: m.note }))}</span>` : ''}</div>
+      <button type="button" class="btn link" data-dt="opts" data-meal="${esc(m.id)}" id="dt-ob-${id}" aria-expanded="${open}" aria-controls="dt-opts-${id}">Options<span class="sr">${esc(`, ${mName}`)}</span></button>
     </div>
     ${opts}
-    <ul class="group dt-items" aria-label="${esc(`Aliments de ${m.name}`)}">${items}
-      <li><button type="button" class="row act dt-add" data-dt="add" data-meal="${esc(m.id)}" id="dt-add-${id}" ${m.items.length >= DIET_ITEM_MAX ? 'aria-disabled="true"' : ''}>${deskIcon('plus', 'sm')}<span class="grow">${esc(m.items.length >= DIET_ITEM_MAX ? `${DIET_ITEM_MAX} aliments au plus` : 'Ajouter un aliment')}</span></button></li>
+    <ul class="group dt-items" aria-label="${esc(t('sited.mealFoodsAria', { name: mName }))}">${items}
+      <li><button type="button" class="row act dt-add" data-dt="add" data-meal="${esc(m.id)}" id="dt-add-${id}" ${m.items.length >= DIET_ITEM_MAX ? 'aria-disabled="true"' : ''}>${deskIcon('plus', 'sm')}<span class="grow">${esc(m.items.length >= DIET_ITEM_MAX ? t('sited.itemMax', { n: String(DIET_ITEM_MAX) }) : t('diet.addFood'))}</span></button></li>
     </ul></li>`;
 }
 
@@ -244,46 +247,47 @@ const dtQtyField = it => (it.por ? fmtNum(it.por.n, 1) : String(it.g));
 function deskDtItemHtml(m, it, others) {
   const mac = dietItemMacros(it), id = `${dtIdPart(m.id)}-${dtIdPart(it.id)}`, units = dietQtyUnits(it, it.por);
   const mode = it.por ? units.findIndex(u => u.u === it.por.u) : -1;
-  const src = it.src === 'off' ? 'Open Food Facts' : it.src === 'perso' ? 'Mon aliment' : it.of ? `Valeurs Ciqual : ${foodName(it.of)}` : 'Ciqual';
+  const src = it.src === 'off' ? 'Open Food Facts' : it.src === 'perso' ? t('sited.myFood') : it.of ? t('diet.ciqualOf', { name: foodName(it.of) }) : 'Ciqual';
   const name = foodName(it.name);
-  const unitSel = units.length ? deskCkSelectHtml(`dt-u-${id}`, `Unité de ${name}`, [['-1', 'g'], ...units.map((u, i) => [String(i), u.pl])], String(mode), `data-dt-f="unit" data-meal="${esc(m.id)}" data-item="${esc(it.id)}"`)
+  const unitSel = units.length ? deskCkSelectHtml(`dt-u-${id}`, t('sited.unitAria', { name }), [['-1', 'g'], ...units.map((u, i) => [String(i), portionUnitShown(u.u, 2)])], String(mode), `data-dt-f="unit" data-meal="${esc(m.id)}" data-item="${esc(it.id)}"`)
     : '<span class="muted">g</span>';
-  const move = others.length ? deskCkSelectHtml(`dt-mv-${id}`, `Déplacer ${name} vers un autre repas`, [['', 'Déplacer…'], ...others.map(o => [o.id, o.name])], '', `data-dt-f="move" data-meal="${esc(m.id)}" data-item="${esc(it.id)}"`) : '';
+  const move = others.length ? deskCkSelectHtml(`dt-mv-${id}`, t('sited.moveToMealAria', { name }), [['', t('sited.moveEllipsis')], ...others.map(o => [o.id, dietMealNameShown(o)])], '', `data-dt-f="move" data-meal="${esc(m.id)}" data-item="${esc(it.id)}"`) : '';
   return `<li class="dt-it">
-    <div class="dt-in"><b>${esc(name)}</b><small>${esc(`${src}${it.ecalc ? ' · kcal calculées' : ''}${it.por ? ` · ${dietQtyText(it)}` : ''}`)}</small></div>
-    <div class="dt-q"><input class="in w" id="dt-q-${id}" data-dt-f="qty" data-meal="${esc(m.id)}" data-item="${esc(it.id)}" inputmode="decimal" autocomplete="off" value="${esc(dtQtyField(it))}" aria-label="${esc(`Quantité de ${name}, en ${it.por ? it.por.pl : 'grammes'}`)}">${unitSel}</div>
-    <div class="dt-k num"><b>${dtPair(esc(`${dtN(mac.kcal)} kcal`), esc(`${dtN(mac.kcal)} kilocalories`))}</b><small>${dtPair(esc(dtMacros(mac)), esc(dtMacrosSpoken(mac)))}</small></div>
-    <div class="dt-a"><button type="button" class="btn link" data-dt="swap" data-meal="${esc(m.id)}" data-item="${esc(it.id)}">Équivalents<span class="sr">${esc(` de ${name}`)}</span></button>${move}
-      <button type="button" class="btn link danger ic" data-dt="rm" data-meal="${esc(m.id)}" data-item="${esc(it.id)}" aria-label="${esc(`Retirer ${name}`)}">${deskIcon('trash', 'sm')}</button></div>
+    <div class="dt-in"><b>${esc(name)}</b><small>${esc(`${src}${it.ecalc ? t('sited.kcalCalcTag') : ''}${it.por ? ` · ${dietQtyText(it)}` : ''}`)}</small></div>
+    <div class="dt-q"><input class="in w" id="dt-q-${id}" data-dt-f="qty" data-meal="${esc(m.id)}" data-item="${esc(it.id)}" inputmode="decimal" autocomplete="off" value="${esc(dtQtyField(it))}" aria-label="${esc(t('sited.qtyAria', { name, unit: it.por ? portionUnitShown(it.por.u, 2) : t('sited.grams') }))}">${unitSel}</div>
+    <div class="dt-k num"><b>${dtPair(esc(`${dtN(mac.kcal)} kcal`), esc(t('sited.kcalSp', { kcal: dtN(mac.kcal) })))}</b><small>${dtPair(esc(dtMacros(mac)), esc(dtMacrosSpoken(mac)))}</small></div>
+    <div class="dt-a"><button type="button" class="btn link" data-dt="swap" data-meal="${esc(m.id)}" data-item="${esc(it.id)}">${esc(t('sited.swaps'))}<span class="sr">${esc(t('sited.ofName', { name }))}</span></button>${move}
+      <button type="button" class="btn link danger ic" data-dt="rm" data-meal="${esc(m.id)}" data-item="${esc(it.id)}" aria-label="${esc(t('sited.removeName', { name }))}">${deskIcon('trash', 'sm')}</button></div>
   </li>`;
 }
 
 // Bilan du jour : total prévu face aux objectifs (barres neutres, la CSP refusant les styles en ligne)
 function deskDtSummaryHtml(s, dayName) {
-  const t = s.targets || {};
-  const row = (label, v, goal, unit) => `<li><div class="row blk-row"><div class="mac-l"><span class="grow">${esc(label)}${goal ? ` <span class="muted sm-t">${Math.round(v / goal * 100)} %</span>` : ''}</span>
-      <span class="num"><span class="strong">${esc(`${dtN(v)}${unit}`)}</span>${goal ? ` <span class="muted">${esc(`sur ${fmtNum(goal)}${unit}`)}</span>` : ''}</span></div>${goal ? deskNtBar(v / goal * 100) : ''}</div></li>`;
-  return `<section class="gblock" aria-labelledby="h-dt-sum"><h3 class="gh" id="h-dt-sum">${esc(`Total prévu · ${dayName}`)}</h3>
-    <ul class="group mac" aria-labelledby="h-dt-sum">${row('Calories', s.total.kcal, t.kcal, ' kcal')}${row('Protéines', s.total.p, t.p, ' g')}${row('Glucides', s.total.c, t.c, ' g')}${row('Lipides', s.total.f, t.f, ' g')}</ul>
+  const tg = s.targets || {};
+  const row = (label, v, goal, unit) => `<li><div class="row blk-row"><div class="mac-l"><span class="grow">${esc(label)}${goal ? ` <span class="muted sm-t">${esc(t('sited.pct', { v: String(Math.round(v / goal * 100)) }))}</span>` : ''}</span>
+      <span class="num"><span class="strong">${esc(`${dtN(v)}${unit}`)}</span>${goal ? ` <span class="muted">${esc(t('sited.ofV', { v: `${fmtNum(goal)}${unit}` }))}</span>` : ''}</span></div>${goal ? deskNtBar(v / goal * 100) : ''}</div></li>`;
+  return `<section class="gblock" aria-labelledby="h-dt-sum"><h3 class="gh" id="h-dt-sum">${esc(t('sited.plannedTotal', { day: dayName }))}</h3>
+    <ul class="group mac" aria-labelledby="h-dt-sum">${row(t('nutri.kcalLabel'), s.total.kcal, tg.kcal, ' kcal')}${row(t('nutri.protein'), s.total.p, tg.p, ' g')}${row(t('nutri.carbs'), s.total.c, tg.c, ' g')}${row(t('nutri.fat'), s.total.f, tg.f, ' g')}</ul>
     ${s.gap ? `<p class="dt-note" role="note">${esc(s.gap)}</p>` : ''}
-    ${s.low ? `<p class="dt-note" role="note">${esc(`${t.kcal ? 'Cet objectif' : 'Ce plan'} est très bas pour un adulte qui s'entraîne. Les recommandations de santé réservent les régimes sous 1 200 kcal par jour à un suivi médical.`)}</p>` : ''}
-    <div class="gfoot" aria-live="polite" id="dt-live-total">${esc(`${dtN(s.total.kcal)} kcal prévues`)}</div></section>`;
+    ${s.low ? `<p class="dt-note" role="note">${esc(t('sited.lowNote', { what: t(tg.kcal ? 'sited.lowGoal' : 'sited.lowPlan') }))}</p>` : ''}
+    <div class="gfoot" aria-live="polite" id="dt-live-total">${esc(t('sited.kcalPlanned', { kcal: dtN(s.total.kcal) }))}</div></section>`;
 }
 // Objectifs du jour : mêmes champs et mêmes règles que la feuille de l'app pour un coach (eau et sel en fourchette)
 function deskDtTargetsHtml(day, dayName) {
-  const t = day.targets || {};
-  const f = (k, label, unit, v, mode = 'numeric') => `<label class="dt-tf"><span>${esc(label)}</span><input class="in w" id="dt-t-${k}" data-dt-f="tg" data-k="${k}" inputmode="${mode}" autocomplete="off" value="${v == null ? '' : esc(k === 'kcal' ? String(v) : fmtNum(v, 2))}" placeholder="Aucun" aria-label="${esc(`${label}${unit ? `, en ${unit === 'L' ? 'litres' : unit === 'kcal' ? 'kilocalories' : 'grammes'}` : ''}. Vide : aucun objectif`)}"><span class="muted">${unit}</span></label>`;
+  const tg = day.targets || {};
+  const uWord = unit => t(unit === 'L' ? 'sited.liters' : unit === 'kcal' ? 'sited.kilocalories' : 'sited.grams');
+  const f = (k, label, unit, v, mode = 'numeric') => `<label class="dt-tf"><span>${esc(label)}</span><input class="in w" id="dt-t-${k}" data-dt-f="tg" data-k="${k}" inputmode="${mode}" autocomplete="off" value="${v == null ? '' : esc(k === 'kcal' ? String(v) : fmtNum(v, 2))}" placeholder="${esc(t('sited.none'))}" aria-label="${esc(`${label}${unit ? t('sited.inUnit', { u: uWord(unit) }) : ''}${t('sited.emptyNoGoal')}`)}"><span class="muted">${unit}</span></label>`;
   const pair = (k, label, unit, lo, hi) => `<div class="dt-tf dt-range"><span>${esc(label)}</span>
-      <input class="in w" id="dt-t-${k}Min" data-dt-f="tg" data-k="${k}Min" inputmode="decimal" autocomplete="off" value="${lo == null ? '' : esc(fmtNum(lo, 2))}" placeholder="de" aria-label="${esc(`${label}, au moins, en ${unit === 'L' ? 'litres' : 'grammes'}. Facultatif`)}">
-      <span class="muted" aria-hidden="true">à</span>
-      <input class="in w" id="dt-t-${k}Max" data-dt-f="tg" data-k="${k}Max" inputmode="decimal" autocomplete="off" value="${hi == null ? '' : esc(fmtNum(hi, 2))}" placeholder="Aucun" aria-label="${esc(`${label}, au plus, en ${unit === 'L' ? 'litres' : 'grammes'}. Vide : aucun objectif`)}"><span class="muted">${unit}</span></div>`;
-  const salt = t.saltMax ?? t.saltMin;
-  return `<section class="gblock" aria-labelledby="h-dt-tg"><h3 class="gh" id="h-dt-tg">${esc(`Objectifs · ${dayName}`)}</h3>
-    <div class="group dt-tg">${f('kcal', 'Calories', 'kcal', t.kcal)}${f('p', 'Protéines', 'g', t.p, 'decimal')}${f('c', 'Glucides', 'g', t.c, 'decimal')}${f('f', 'Lipides', 'g', t.f, 'decimal')}
-      ${pair('water', 'Eau', 'L', t.waterMin, t.water)}${pair('salt', 'Sel', 'g', t.saltMin, t.saltMax)}</div>
+      <input class="in w" id="dt-t-${k}Min" data-dt-f="tg" data-k="${k}Min" inputmode="decimal" autocomplete="off" value="${lo == null ? '' : esc(fmtNum(lo, 2))}" placeholder="${esc(t('sited.fromPh'))}" aria-label="${esc(t('sited.rangeMinAria', { label, u: uWord(unit) }))}">
+      <span class="muted" aria-hidden="true">${esc(t('sited.to'))}</span>
+      <input class="in w" id="dt-t-${k}Max" data-dt-f="tg" data-k="${k}Max" inputmode="decimal" autocomplete="off" value="${hi == null ? '' : esc(fmtNum(hi, 2))}" placeholder="${esc(t('sited.none'))}" aria-label="${esc(t('sited.rangeMaxAria', { label, u: uWord(unit) }))}"><span class="muted">${unit}</span></div>`;
+  const salt = tg.saltMax ?? tg.saltMin;
+  return `<section class="gblock" aria-labelledby="h-dt-tg"><h3 class="gh" id="h-dt-tg">${esc(t('sited.goalsOf', { day: dayName }))}</h3>
+    <div class="group dt-tg">${f('kcal', t('nutri.kcalLabel'), 'kcal', tg.kcal)}${f('p', t('nutri.protein'), 'g', tg.p, 'decimal')}${f('c', t('nutri.carbs'), 'g', tg.c, 'decimal')}${f('f', t('nutri.fat'), 'g', tg.f, 'decimal')}
+      ${pair('water', t('nutri.water'), 'L', tg.waterMin, tg.water)}${pair('salt', t('nutri.salt'), 'g', tg.saltMin, tg.saltMax)}</div>
     <p class="err" id="dt-tg-err" role="alert">${esc(dt.tgErr || '')}</p>
-    <div class="gfoot">Un champ vide ne fixe aucun objectif ; le total prévu sert alors de repère.${salt > DIET_SALT_WHO ? ' Repère de l\'OMS pour un adulte : moins de 5 g de sel par jour.' : ''}</div>
-    <button type="button" class="btn link" data-dt="tg-clear">Aucun objectif</button></section>`;
+    <div class="gfoot">${esc(`${t('sited.tgFoot')}${salt > DIET_SALT_WHO ? t('sited.tgWho') : ''}`)}</div>
+    <button type="button" class="btn link" data-dt="tg-clear">${esc(t('diet.noGoal'))}</button></section>`;
 }
 
 // ── Gestes ──────────────────────────────────────────────────
@@ -305,7 +309,7 @@ function deskDtUndoRedo(redo) {
   dt.draft = p;
   dt.day = Math.min(dt.day, dietPlanDays(p).length - 1);
   deskRender();
-  deskAnnounce(redo ? 'Changement rétabli' : 'Changement annulé');
+  deskAnnounce(t(redo ? 'sited.redone' : 'sited.undone'));
 }
 // Champ encore en cours de saisie (au doigt, il ne perd le focus qu'après le toucher sur « Enregistrer ») : pris en compte
 function deskDtCommitFocused() {
@@ -325,13 +329,13 @@ async function deskDtSave({ quiet = false, force = false } = {}) {
     if (r.kind === 'signed_out') { deskEndSession(); return r; }
     if (r.kind === 'stale') {
       deskRender();
-      const c = await deskDtAsk3({ title: 'Ce plan a changé ailleurs', text: `« ${r.current?.name || dt.draft.name} » a été modifié depuis un autre appareil (l'app iPhone) après son ouverture ici. Recharger prend sa version et perd tes changements d'ici ; Garder ma version remplace la sienne.`,
-        a: ['reload', 'Recharger'], b: ['keep', 'Garder ma version'] });
+      const c = await deskDtAsk3({ title: t('sited.staleTitle'), text: t('sited.staleText', { name: dietNameShown(r.current?.name || dt.draft.name) }),
+        a: ['reload', t('sited.reload')], b: ['keep', t('sited.keepMine')] });
       if (c === 'keep') return deskDtSave({ quiet, force: true });
       if (c === 'reload') {
         await deskDtLoadAcc({ force: true });
         const plan = dt.acc?.dietPlans?.[dt.id];
-        if (plan) { deskDtUse({ key: dt.key, ctx: dt.ctx, id: dt.id, plan, src: 'account' }); deskRender(); deskToast('Version du compte rechargée'); }
+        if (plan) { deskDtUse({ key: dt.key, ctx: dt.ctx, id: dt.id, plan, src: 'account' }); deskRender(); deskToast(t('sited.reloaded')); }
       }
       return r;
     }
@@ -348,14 +352,14 @@ async function deskDtSave({ quiet = false, force = false } = {}) {
     history.replaceState(null, '', h); dt.key = deskDtRouteKey(h); deskHash = h;
   }
   deskRender();
-  if (!quiet) deskToast(`Plan « ${dt.draft.name} » enregistré`);
+  if (!quiet) deskToast(t('sited.planSaved', { name: dietPlanNameShown(dt.draft) }));
   return r;
 }
 // Version d'un élève gardée comme un NOUVEAU plan (« Sèche (lea) ») : mon plan modèle n'est jamais remplacé par elle
 async function deskDtSaveCopy() {
   if (!dt.draft || dt.busy || dt.src !== 'sent' || !deskDtCanSave()) return;
   deskDtCommitFocused();
-  const who = deskChatRow(dt.ctx?.sid)?.name || 'élève';
+  const who = deskChatRow(dt.ctx?.sid)?.name || t('sited.client');
   if (!dt.copyId) {
     const n = deskDtNew(dt.acc, 'x');
     if (n.kind) { deskToast(deskDtErr(n.kind)); return; }
@@ -369,17 +373,17 @@ async function deskDtSaveCopy() {
   Object.assign(dt, { acc: r.acc, accAt: Date.now() });
   deskDocCache.at = 0;
   deskRender();
-  deskToast(`Gardé dans tes plans : « ${copy.name} ». Ton plan « ${dt.acc.dietPlans[dt.id]?.name || dt.draft.name} » ne change pas.`);
+  deskToast(t('sited.copyKept', { copy: copy.name, plan: dietNameShown(dt.acc.dietPlans[dt.id]?.name || dt.draft.name) }));
 }
 
 // Échecs d'un envoi groupé, par raison : « Ton élève doit d'abord accepter… : karim, ines. Hors ligne : tom. »
 function deskDtFailText(res, ids) {
-  const nameOf = u => deskChatRow(u)?.name || 'élève';
+  const nameOf = u => deskChatRow(u)?.name || t('sited.client');
   const groups = new Map();
-  for (const f of res.failed) { const t = coachErrorText(f.kind); groups.set(t, [...(groups.get(t) || []), f.uid]); }
+  for (const f of res.failed) { const w = coachErrorText(f.kind); groups.set(w, [...(groups.get(w) || []), f.uid]); }
   const left = ids.filter(u => !res.sent.includes(u) && !res.failed.some(f => f.uid === u));
-  if (left.length) { const t = res.rate ? coachErrorText('send_rate') : 'Pas envoyé :'; groups.set(t, [...(groups.get(t) || []), ...left]); }
-  return [...groups].map(([why, us]) => `${why.replace(/\.$/, '')} : ${us.map(nameOf).join(', ')}.`).join(' ');
+  if (left.length) { const w = res.rate ? coachErrorText('send_rate') : t('sited.notSent'); groups.set(w, [...(groups.get(w) || []), ...left]); }
+  return [...groups].map(([why, us]) => t('sited.failLine', { why: why.replace(/\.$/, ''), names: us.map(nameOf).join(', ') })).join(' ');
 }
 // Envoi au format de l'app à chacun (file de l'app). Un de mes plans est d'abord enregistré (avec l'accord) ; la version
 // d'un élève ne l'est jamais (elle ne remplace pas mon plan modèle)
@@ -388,7 +392,7 @@ async function deskDtSend(ids) {
   const v = deskDtPayload(dt.id, dt.draft);
   if (!v.ok) { deskToast(coachErrorText(v.kind)); return; }
   const limit = coachSendLimit(view.dash?.rows.length || 0);
-  if (ids.length > limit) { deskToast(`La limite est de ${limit} envois sur 24 heures (30, plus 2 par élève) : décoche ${plural(ids.length - limit, 'élève', 'élèves')}.`); return; }
+  if (ids.length > limit) { deskToast(t('sited.sendLimit', { limit: String(limit), who: t('sited.clients', { n: ids.length - limit }) })); return; }
   let saved = null;
   if (dt.src !== 'sent' && deskDtCanSave() && deskDtDirty()) {
     saved = await deskDtSave({ quiet: true });
@@ -405,12 +409,12 @@ async function deskDtSend(ids) {
   }
   if (!deskDtCanSave() && dt.src !== 'sent' && res.sent.length) dt.saved = deskDtSnap(dt.draft);
   deskRender();
-  const nameOf = u => deskChatRow(u)?.name || 'élève';
-  const keep = saved && !saved.ok ? ` (pas enregistré dans tes plans : ${deskDtErr(saved.kind)})` : '';
-  if (!res.failed.length && !res.left) deskToast(`« ${v.data.diet.name} » envoyé à ${res.sent.length === 1 ? nameOf(res.sent[0]) : plural(res.sent.length, 'élève', 'élèves')}${keep}`);
+  const nameOf = u => deskChatRow(u)?.name || t('sited.client');
+  const keep = saved && !saved.ok ? t('sited.notKept', { why: deskDtErr(saved.kind) }) : '';
+  if (!res.failed.length && !res.left) deskToast(`${t('sited.namedSentTo', { name: dietPlanNameShown(v.data.diet), who: res.sent.length === 1 ? nameOf(res.sent[0]) : t('sited.clients', { n: res.sent.length }) })}${keep}`);
   else {
-    await deskConfirm({ title: res.sent.length ? `Envoyé à ${res.sent.length} sur ${ids.length}` : 'Rien n\'a été envoyé',
-      text: `${deskDtFailText(res, ids)}${keep}`, ok: 'OK', cancel: false });
+    await deskConfirm({ title: res.sent.length ? t('sited.sentNOfM', { sent: String(res.sent.length), n: String(ids.length) }) : t('sited.nothingSent'),
+      text: `${deskDtFailText(res, ids)}${keep}`, ok: t('common.ok'), cancel: false });
   }
   deskRefresh({ force: true });
 }
@@ -419,47 +423,50 @@ async function deskDtSendMany() {
   if (!v.ok) { deskToast(coachErrorText(v.kind)); return; }
   const far = deskDtFarDays(dt.draft);
   const sid = dt.ctx?.kind === 'student' ? dt.ctx.sid : null;
-  const ids = await deskPickStudents({ title: `Envoyer « ${dt.draft.name} »`,
-    text: `Les élèves cochés reçoivent ce plan ; un plan déjà envoyé sous ce nom est remplacé chez eux. Il leur faut avoir accepté les plans de leur coach dans l'app.${far.length ? ` Loin de l'objectif : ${far.join(' ; ')}` : ''}`, preset: sid ? [sid] : [] });
+  const ids = await deskPickStudents({ title: t('sited.pickClientsTitle', { name: dietPlanNameShown(dt.draft) }),
+    text: `${t('sited.sendManyText')}${far.length ? t('sited.farTail', { list: far.join(t('sited.listSep')) }) : ''}`, preset: sid ? [sid] : [] });
   if (ids?.length) await deskDtSend(ids);
 }
 
 // Champs (data-dt-f) : la frappe change le brouillon aussitôt (macros en direct) ; commit : le champ est quitté
-function deskDtField(t, commit = false) {
-  const f = t.dataset.dtF, day = deskDtDayObj(), mealId = t.dataset.meal, itemId = t.dataset.item;
+function deskDtField(inp, commit = false) {
+  // Nom par défaut affiché dans la langue du site (dietNameShown) : laissé tel qu'il est enregistré
+  const raw = (v, name) => (v === dietNameShown(name) ? name : v);
+  const f = inp.dataset.dtF, day = deskDtDayObj(), mealId = inp.dataset.meal, itemId = inp.dataset.item;
   if (!day) return;
   if (f === 'name') {
-    if (!commit && !t.value.trim()) return;
-    if (commit && !deskDtRename(dt.draft, t.value)) { t.value = dt.draft.name; return; }
-    deskDtChange(p => deskDtRename(p, t.value), { key: 'name' });
-  } else if (f === 'consigne') deskDtChange(p => deskDtSetConsigne(p, t.value), { key: 'consigne', render: commit });
-  else if (f === 'mealnote') deskDtChange(() => deskDtSetMealNote(deskDtDayObj(), mealId, t.value), { key: `note:${mealId}`, render: commit });
+    if (!commit && !inp.value.trim()) return;
+    if (commit && !deskDtRename(dt.draft, raw(inp.value, dt.draft.name))) { inp.value = dietPlanNameShown(dt.draft); return; }
+    deskDtChange(p => deskDtRename(p, raw(inp.value, p.name)), { key: 'name' });
+  } else if (f === 'consigne') deskDtChange(p => deskDtSetConsigne(p, inp.value), { key: 'consigne', render: commit });
+  else if (f === 'mealnote') deskDtChange(() => deskDtSetMealNote(deskDtDayObj(), mealId, inp.value), { key: `note:${mealId}`, render: commit });
   else if (f === 'mealname') {
     if (!commit) return;
-    const r = deskDtRenameMeal(dietDayObj(JSON.parse(JSON.stringify(dt.draft)), dt.day), mealId, t.value);
-    if (!r.ok) { deskToast(DESK_DT_ERRORS[r.kind] || deskErrorText(r.kind)); t.value = deskDtMeal(day, mealId)?.name || ''; return; }
-    deskDtChange(() => deskDtRenameMeal(deskDtDayObj(), mealId, t.value), { say: `Repas renommé : ${t.value.trim()}` });
+    const v = raw(inp.value, deskDtMeal(day, mealId)?.name);
+    const r = deskDtRenameMeal(dietDayObj(JSON.parse(JSON.stringify(dt.draft)), dt.day), mealId, v);
+    if (!r.ok) { deskToast(DESK_DT_ERRORS[r.kind] || deskErrorText(r.kind)); inp.value = dietMealNameShown(deskDtMeal(day, mealId)); return; }
+    deskDtChange(() => deskDtRenameMeal(deskDtDayObj(), mealId, v), { say: t('sited.mealRenamed', { name: inp.value.trim() }) });
   } else if (f === 'qty') {
     const it = deskDtItem(day, mealId, itemId);
     if (!it) return;
     const units = dietQtyUnits(it, it.por), mode = it.por ? units.findIndex(u => u.u === it.por.u) : -1;
-    const q = dietQtyValue(units, mode, t.value);
+    const q = dietQtyValue(units, mode, inp.value);
     if (q.err) {
-      if (commit) { deskToast(q.err); t.value = dtQtyField(it); }
+      if (commit) { deskToast(q.err); inp.value = dtQtyField(it); }
       return;
     }
-    deskDtChange(() => deskDtSetQty(deskDtItem(deskDtDayObj(), mealId, itemId), units, mode, t.value), { key: `qty:${mealId}:${itemId}` });
+    deskDtChange(() => deskDtSetQty(deskDtItem(deskDtDayObj(), mealId, itemId), units, mode, inp.value), { key: `qty:${mealId}:${itemId}` });
   } else if (f === 'unit') {
     const it = deskDtItem(day, mealId, itemId);
     if (!it) return;
-    const units = dietQtyUnits(it, it.por), mode = Number(t.value);
+    const units = dietQtyUnits(it, it.por), mode = Number(inp.value);
     // Passer d'un mode à l'autre convertit (120 g → 2 œufs), comme la feuille de quantité de l'app
     const raw = mode < 0 ? String(it.g) : String(portionClampN(it.g / units[mode].g, units[mode]));
-    deskDtChange(() => deskDtSetQty(deskDtItem(deskDtDayObj(), mealId, itemId), units, mode, raw), { say: mode < 0 ? `${it.g} grammes` : `En ${units[mode].pl}` });
+    deskDtChange(() => deskDtSetQty(deskDtItem(deskDtDayObj(), mealId, itemId), units, mode, raw), { say: mode < 0 ? t('sited.gramsSp', { g: String(it.g) }) : t('sited.inUnitSay', { u: portionUnitShown(units[mode].u, 2) }) });
   } else if (f === 'move') {
-    if (!t.value) return;
-    const to = deskDtMeal(day, t.value), it = deskDtItem(day, mealId, itemId);
-    const r = deskDtChange(() => deskDtMoveItem(deskDtDayObj(), mealId, itemId, t.value), { say: to && it ? `${foodName(it.name)} déplacé vers ${to.name}` : '' });
+    if (!inp.value) return;
+    const to = deskDtMeal(day, inp.value), it = deskDtItem(day, mealId, itemId);
+    const r = deskDtChange(() => deskDtMoveItem(deskDtDayObj(), mealId, itemId, inp.value), { say: to && it ? t('sited.movedToMeal', { name: foodName(it.name), meal: dietMealNameShown(to) }) : '' });
     if (r && !r.ok) deskToast(DESK_DT_ERRORS[r.kind] || deskErrorText(r.kind));
   } else if (f === 'tg') {
     if (!commit) return;
@@ -507,9 +514,9 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   const input = document.getElementById('dt-newmeal');
   const test = deskDtAddMeal(JSON.parse(JSON.stringify(deskDtDayObj())), input?.value || '');
-  if (!test.ok) { deskToast(DESK_DT_ERRORS[test.kind] || `${DIET_MEAL_MAX} repas au plus.`); input?.focus(); return; }
+  if (!test.ok) { deskToast(DESK_DT_ERRORS[test.kind] || t('sited.mealMax', { n: String(DIET_MEAL_MAX) })); input?.focus(); return; }
   const name = input.value.trim();
-  deskDtChange(() => deskDtAddMeal(deskDtDayObj(), name), { say: `Repas ${name} ajouté`, render: false });
+  deskDtChange(() => deskDtAddMeal(deskDtDayObj(), name), { say: t('sited.mealAdded', { name }), render: false });
   input.value = ''; dt.newMeal = '';
   deskRender();
   const m = deskDtDayObj().meals.at(-1);
@@ -530,72 +537,74 @@ document.addEventListener('click', async e => {
   if (a === 'send') { if (dt.ctx?.kind === 'student') deskDtSend([dt.ctx.sid]); return; }
   if (a === 'send-many') { deskDtSendMany(); return; }
   if (a === 'delete') {
-    if (!(await deskConfirm({ title: `Supprimer « ${dt.draft.name} » ?`, text: 'Il disparaît de tes plans, ici et dans l\'app. Les élèves qui l\'ont reçu le gardent.', ok: 'Supprimer', danger: true }))) return;
+    if (!(await deskConfirm({ title: t('sited.delNamedTitle', { name: dietPlanNameShown(dt.draft) }), text: t('sited.delPlanText'), ok: t('sited.delete'), danger: true }))) return;
     const r = await deskWriteDiet(deskDtOpArchive(dt.id));
     if (!r.ok) { deskToast(deskDtErr(r.kind)); return; }
     Object.assign(dt, { acc: r.acc, accAt: Date.now() });
     deskDocCache.at = 0;
-    const name = dt.draft.name;
+    const name = dietPlanNameShown(dt.draft);
     deskDtReset();
     location.hash = '#/plans-diete';
-    deskToast(`Plan « ${name} » supprimé`);
+    deskToast(t('sited.planDeleted', { name }));
     return;
   }
   if (a === 'mode') {
     const mode = el.dataset.v, cur = dt.draft.days?.mode || 'one';
     if (mode === cur) return;
-    if (mode === 'one' && dt.draft.days && !(await deskConfirm({ title: 'Revenir à un seul jour ?', text: `Seul le ${dt.draft.days.mode === 'week' ? 'lundi' : 'jour d\'entraînement'} est gardé, pour tous les jours. Tu peux annuler ensuite.`, ok: 'Un seul jour' }))) return;
-    deskDtChange(p => deskDtSetMode(p, mode), { say: mode === 'week' ? '7 jours, copies du premier jour' : mode === 'session' ? 'Jour d\'entraînement et jour de repos' : 'Un seul jour', render: false });
+    if (mode === 'one' && dt.draft.days && !(await deskConfirm({ title: t('sited.oneDayTitle'), text: t(dt.draft.days.mode === 'week' ? 'sited.oneDayWeek' : 'sited.oneDaySession'), ok: t('sited.oneDayOk') }))) return;
+    deskDtChange(p => deskDtSetMode(p, mode), { say: t(mode === 'week' ? 'sited.weekSay' : mode === 'session' ? 'sited.sessionSay' : 'sited.oneDaySay'), render: false });
     dt.day = 0; deskRender();
     document.querySelector(`[data-dt="mode"][data-v="${mode}"]`)?.focus();
     return;
   }
   if (a === 'day') { dt.day = Number(el.dataset.v) || 0; dt.open = null; dt.tgErr = ''; deskRender(); document.querySelector(`[data-dt="day"][data-v="${dt.day}"]`)?.focus(); return; }
-  if (a === 'kind') { deskDtChange(p => deskDtSetKind(p, dt.day, el.dataset.v), { say: el.dataset.v === 'r' ? 'Jour de repos' : 'Jour d\'entraînement' }); return; }
+  if (a === 'kind') { deskDtChange(p => deskDtSetKind(p, dt.day, el.dataset.v), { say: t(el.dataset.v === 'r' ? 'nutri.dayRest' : 'nutri.dayTraining') }); return; }
   if (a === 'shop') { deskShopDialog(dt.draft); return; }
   if (a === 'copy-day') {
-    const to = await deskDtPickDays(dt.draft, dt.day, `Copier ${dietDayName(dt.draft, dt.day).toLowerCase()} vers…`, 'Ses repas et ses objectifs remplacent ceux des jours cochés.');
-    if (to?.length) deskDtChange(p => !!dietCopyDayToDays(p, dt.day, to), { say: `Copié vers ${plural(to.length, 'jour', 'jours')}` });
+    const dn = dietDayName(dt.draft, dt.day);
+    const to = await deskDtPickDays(dt.draft, dt.day, t('sited.copyDayTitle', { day: isEn() ? dn : dn.toLowerCase() }), t('sited.copyDayText'));
+    if (to?.length) deskDtChange(p => !!dietCopyDayToDays(p, dt.day, to), { say: t('sited.copiedDays', { n: to.length }) });
     return;
   }
   if (a === 'same-week') {
-    if (!(await deskConfirm({ title: 'Mettre pareil sur les 7 jours ?', text: `Les repas et les objectifs du ${DIET_WEEKDAYS[dt.day].toLowerCase()} remplacent ceux des autres jours. Tu peux annuler ensuite.`, ok: 'Mettre pareil' }))) return;
-    deskDtChange(p => !!dietCopyDayToDays(p, dt.day, [0, 1, 2, 3, 4, 5, 6]), { say: 'Les 7 jours sont pareils' });
+    if (!(await deskConfirm({ title: t('sited.sameWeekTitle'), text: t('sited.sameWeekText', { day: isEn() ? DIET_WEEKDAYS[dt.day] : DIET_WEEKDAYS[dt.day].toLowerCase() }), ok: t('sited.sameWeekOk') }))) return;
+    deskDtChange(p => !!dietCopyDayToDays(p, dt.day, [0, 1, 2, 3, 4, 5, 6]), { say: t('sited.sameWeekSay') });
     return;
   }
   if (a === 'opts') { dt.open = dt.open === mealId ? null : mealId; deskRender(); document.getElementById(`dt-ob-${dtIdPart(mealId)}`)?.focus(); return; }
   if (a === 'meal-up' || a === 'meal-down') {
     const shown = dietShownMeals(day), i = shown.findIndex(m => m.id === mealId);
     const pos = deskDtChange(() => deskDtMoveMeal(deskDtDayObj(), mealId, i + (a === 'meal-up' ? -1 : 1)), { render: false });
-    if (pos) { deskAnnounce(`${shown[i].name} déplacé en position ${pos}`); deskRender(); document.querySelector(`[data-dt="${a}"][data-meal="${mealId}"]`)?.focus(); }
+    if (pos) { deskAnnounce(t('sited.movedTo', { name: dietMealNameShown(shown[i]), pos })); deskRender(); document.querySelector(`[data-dt="${a}"][data-meal="${mealId}"]`)?.focus(); }
     return;
   }
-  if (a === 'meal-copy') { deskDtChange(() => deskDtCopyMeal(deskDtDayObj(), mealId), { say: 'Repas dupliqué' }); return; }
+  if (a === 'meal-copy') { deskDtChange(() => deskDtCopyMeal(deskDtDayObj(), mealId), { say: t('sited.mealCopied') }); return; }
   if (a === 'meal-days') {
     const m = deskDtMeal(day, mealId);
-    const to = await deskDtPickDays(dt.draft, dt.day, `Copier ${m.name} vers…`, 'Il remplace le repas du même nom de chaque jour coché, sinon il s\'ajoute.');
-    if (to?.length) deskDtChange(p => !!dietCopyMealToDays(p, dt.day, mealId, to), { say: `${m.name} copié vers ${plural(to.length, 'jour', 'jours')}` });
+    const to = await deskDtPickDays(dt.draft, dt.day, t('sited.copyMealTitle', { name: dietMealNameShown(m) }), t('sited.copyMealText'));
+    if (to?.length) deskDtChange(p => !!dietCopyMealToDays(p, dt.day, mealId, to), { say: t('sited.mealCopiedDays', { name: dietMealNameShown(m), n: to.length }) });
     return;
   }
   if (a === 'meal-rm') {
     const m = deskDtMeal(day, mealId);
     if (!m) return;
-    if (!m.base && !(await deskConfirm({ title: `Supprimer ${m.name} ?`, text: m.items.length ? `${m.name} et ses ${plural(m.items.length, 'aliment', 'aliments')} sont retirés du plan. Tu peux annuler ensuite.` : `${m.name} est retiré du plan.`, ok: 'Supprimer', danger: true }))) return;
+    const mn = dietMealNameShown(m);
+    if (!m.base && !(await deskConfirm({ title: t('sited.delMealTitle', { name: mn }), text: m.items.length ? t('sited.delMealText', { name: mn, n: m.items.length }) : t('sited.delMealEmpty', { name: mn }), ok: t('sited.delete'), danger: true }))) return;
     dt.open = null;
-    deskDtChange(() => deskDtRemoveMeal(deskDtDayObj(), mealId), { say: m.base ? `${m.name} masqué` : `${m.name} supprimé` });
+    deskDtChange(() => deskDtRemoveMeal(deskDtDayObj(), mealId), { say: t(m.base ? 'sited.mealHidden' : 'sited.mealDeleted', { name: mn }) });
     return;
   }
-  if (a === 'show-meal') { deskDtChange(() => deskDtShowMeal(deskDtDayObj(), mealId), { say: 'Repas réaffiché' }); return; }
+  if (a === 'show-meal') { deskDtChange(() => deskDtShowMeal(deskDtDayObj(), mealId), { say: t('sited.mealShown') }); return; }
   if (a === 'rm') {
     const it = deskDtItem(day, mealId, itemId);
     if (!it) return;
-    deskDtChange(() => deskDtRemoveItem(deskDtDayObj(), mealId, itemId), { say: `Retiré : ${foodName(it.name)}. Ctrl + Z pour annuler`, render: false });
+    deskDtChange(() => deskDtRemoveItem(deskDtDayObj(), mealId, itemId), { say: t('sited.removedUndo', { name: foodName(it.name) }), render: false });
     deskRender();
     document.getElementById(`dt-add-${dtIdPart(mealId)}`)?.focus();
     return;
   }
   if (a === 'tg-clear') {
-    deskDtChange(() => { delete deskDtDayObj().targets; }, { say: 'Aucun objectif pour ce jour' });
+    deskDtChange(() => { delete deskDtDayObj().targets; }, { say: t('sited.noGoalDay') });
     dt.tgErr = '';
     return;
   }
@@ -633,7 +642,7 @@ function deskDtMoveSay(mealId, to) {
   const m = deskDtMeal(deskDtDayObj(), mealId);
   const pos = deskDtChange(() => deskDtMoveMeal(deskDtDayObj(), mealId, to), { render: false });
   deskRender();
-  if (pos && m) deskAnnounce(`${m.name} déplacé en position ${pos}`);
+  if (pos && m) deskAnnounce(t('sited.movedTo', { name: dietMealNameShown(m), pos }));
   document.getElementById(`dt-grip-${dtIdPart(mealId)}`)?.focus();
 }
 function deskDtDragEnd(e, cancel) {

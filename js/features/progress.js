@@ -126,9 +126,9 @@ function chartNiceTicks(lo, hi) {
 function sinceTxt(ts, now = Date.now()) {
   const d = new Date(ts), opts = { month: 'long' };
   if (d.getFullYear() !== new Date(now).getFullYear()) opts.year = 'numeric';
-  return `depuis ${d.toLocaleDateString('fr-FR', opts)}`;
+  return t('progress.since', { month: d.toLocaleDateString(LOCALE, opts) });
 }
-function pctTxt(p) { return `${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p)}\u00a0%`; }
+function pctTxt(p) { return t('progress.pct', { sign: p > 0 ? '+' : p < 0 ? '−' : '', n: String(Math.abs(p)) }); }
 
 // dates facultatives : points placés selon la date, comme la grande courbe de la fiche (chartXFracs), pour que les deux
 // tracés aient la même forme (panel t6 : la mini-courbe les plaçait au rang)
@@ -179,7 +179,7 @@ function statsSections(idx) {
       if (!byMuscle.has(k)) byMuscle.set(k, { cat: null, prog: null, title, items: [] });
       byMuscle.get(k).items.push(it);
     }
-    [...byMuscle.entries()].sort(([a], [b]) => (a === 'other:') - (b === 'other:') || a.localeCompare(b, 'fr')).forEach(([k, v]) => sections.set(k, v));
+    [...byMuscle.entries()].sort(([a], [b]) => (a === 'other:') - (b === 'other:') || a.localeCompare(b, LANG)).forEach(([k, v]) => sections.set(k, v));
   }
   sections.forEach(sec => {
     if (!sec.cat) return;
@@ -204,24 +204,24 @@ function statsRow(it, { recent = false } = {}) {
   // Détail d'un groupe : l'évolution sous le nom, avec sa période (« +8 % en 3 mois », la force du groupe), sans
   // mini-courbe : le nom garde toute la largeur (panel Progrès t2 : « Déve co… » sur iPhone SE)
   if (recent) {
-    const trend = tp === null ? '' : tp === 0 ? 'stable en 3 mois' : `${pctTxt(tp)} en 3 mois`;
+    const trend = tp === null ? '' : tp === 0 ? t('progress.stable3m') : t('progress.pct3m', { pct: pctTxt(tp) });
     return `
       <button class="cell cell--nav prow prow--group" data-action="open-stats-ex" data-ex="${esc(it.exId)}">
         ${progThumbHtml(exMainMuscle(it.name), 'prow__img')}
         <span class="cell__body">
-          <span class="cell__title prow__name">${esc(it.name)}</span>
+          <span class="cell__title prow__name">${esc(exName(it.name))}</span>
           <span class="cell__sub num">${perf}${trend ? ` · <span class="prow__period ${cls}">${trend}</span>` : ''}</span>
         </span>
         ${icon('chevron.right', 16)}
       </button>`;
   }
-  const trail = tp === null ? '' : tp === 0 ? '<span class="prow__trend prow__trend--stable">Stable</span>'
+  const trail = tp === null ? '' : tp === 0 ? `<span class="prow__trend prow__trend--stable">${t('progress.stable')}</span>`
     : `<span class="prow__spark ${cls}">${sparkline(vals, pts.map(p => p.date))}</span><span class="prow__trend num ${cls}">${pctTxt(tp)}</span>`;
   return `
       <button class="cell cell--nav prow" data-action="open-stats-ex" data-ex="${esc(it.exId)}">
         ${progThumbHtml(exMainMuscle(it.name), 'prow__img')}
         <span class="cell__body">
-          <span class="cell__title prow__name">${esc(it.name)}</span>
+          <span class="cell__title prow__name">${esc(exName(it.name))}</span>
           <span class="cell__sub num">${perf}</span>
         </span>
         ${trail}
@@ -230,23 +230,23 @@ function statsRow(it, { recent = false } = {}) {
 }
 
 function statsSectionTitle(sec, key) {
-  if (key.startsWith('other')) return sec.title ? `${esc(sec.title)}, hors programme` : 'Autres exercices';
+  if (key.startsWith('other')) return sec.title ? t('progress.sectionOffProg', { muscle: esc(sec.title) }) : t('progress.otherExercises');
   const label = sessionMeta(sec.cat, sec.prog).label;
   // Autre programme : « Bras, programme Bras & épaules » (avant « Bras · Bras & épaules », lu comme un titre en double)
-  return sec.prog === data.activeProgramme || sec.prog === FREE ? label : `${label}, programme ${esc(progMeta(sec.prog).name)}`;
+  return sec.prog === data.activeProgramme || sec.prog === FREE ? label : t('progress.sectionProg', { session: label, program: esc(progNameShown(sec.prog)) });
 }
 
 // Carte « Derniers records » en tête de Progrès : les 3 plus récents (lignes : recordRowsHtml, js/ui/medal.js)
 function statsRecordsHtml() {
   const recs = recentRecords();
-  return recs.length ? `<div class="group-title">Derniers records</div><div class="group stats-records">${recordRowsHtml(recs)}</div>` : '';
+  return recs.length ? `<div class="group-title">${t('progress.recentRecords')}</div><div class="group stats-records">${recordRowsHtml(recs)}</div>` : '';
 }
 
 // Progrès sans séance : l'invitation et le geste qui la suit (Entraînement), plutôt qu'un écran éteint à zéro
 function statsStartHtml() {
   return `<div class="group stats-start">
-          <div class="cell stats-start__msg">${icon('chart', 22)}<p class="stats-empty">Tes muscles travaillés s'affichent après ta première séance.</p></div>
-          <button class="cell cell--action" data-action="go-home"><span class="cell__title">Démarrer une séance</span></button>
+          <div class="cell stats-start__msg">${icon('chart', 22)}<p class="stats-empty">${t('progress.startMsg')}</p></div>
+          <button class="cell cell--action" data-action="go-home"><span class="cell__title">${t('progress.startWorkout')}</span></button>
         </div>`;
 }
 
@@ -257,7 +257,7 @@ function statsWeekBars() {
   const counts = weekCounts(data.history.map(h => new Date(h.date).getTime()));
   const bars = counts ? weekBarsSvg(counts, '') : '';
   return bars ? `<div class="cell progress-week__row stats-weeks">
-            <span class="cell__body"><span class="cell__title">Séances par semaine</span><span class="cell__sub">4 dernières, du lundi au dimanche</span></span>
+            <span class="cell__body"><span class="cell__title">${t('progress.weeksTitle')}</span><span class="cell__sub">${t('progress.weeksSub')}</span></span>
             ${bars}
           </div>` : '';
 }
@@ -266,18 +266,18 @@ function statsWeekBars() {
 function statsNavGroupHtml(records, { monthCount, yearCount }) {
   return `<div class="group stats-head">
           <div class="stat-pair">
-            <div class="stat-pair__item"><span class="stat-pair__val num">${monthCount}</span><span class="stat-pair__lbl">${monthCount > 1 ? 'séances' : 'séance'} ce mois-ci</span></div>
-            <div class="stat-pair__item"><span class="stat-pair__val num">${yearCount}</span><span class="stat-pair__lbl">${yearCount > 1 ? 'séances' : 'séance'} cette année</span></div>
+            <div class="stat-pair__item"><span class="stat-pair__val num">${monthCount}</span><span class="stat-pair__lbl">${t('progress.monthLbl', { n: monthCount })}</span></div>
+            <div class="stat-pair__item"><span class="stat-pair__val num">${yearCount}</span><span class="stat-pair__lbl">${t('progress.yearLbl', { n: yearCount })}</span></div>
           </div>
           ${statsWeekBars()}
           <button class="cell cell--nav" data-action="go-stats-overview">
             ${icon('chart', 22)}
-            <span class="cell__body"><span class="cell__title">Vue d'ensemble</span>${records ? `<span class="cell__sub">${plural(records, 'record', 'records')} cette semaine</span>` : ''}</span>
+            <span class="cell__body"><span class="cell__title">${t('progress.overview')}</span>${records ? `<span class="cell__sub">${t('progress.weekRecords', { n: records })}</span>` : ''}</span>
             ${icon('chevron.right', 16)}
           </button>
           <button class="cell cell--nav" data-action="go-recaps">
             ${icon('calendar', 22)}
-            <span class="cell__body"><span class="cell__title">Récaps</span><span class="cell__sub">Semaine, mois et année</span></span>
+            <span class="cell__body"><span class="cell__title">${t('progress.recaps')}</span><span class="cell__sub">${t('progress.recapsSub')}</span></span>
             ${icon('chevron.right', 16)}
           </button>
         </div>`;
@@ -296,7 +296,7 @@ function renderStats() {
     if (sec.items.length) list += `<div class="group-title">${statsSectionTitle(sec, key)}</div><div class="group">${sec.items.map(it => statsRow(it)).join('')}</div>`;
   });
   const tail = `${renderWeightGroup()}${renderBodyMeasuresGroup()}
-        ${idx.size ? list : has ? `<div class="empty-note">Termine des séances pour voir ta progression ici.</div>` : ''}`;
+        ${idx.size ? list : has ? `<div class="empty-note">${t('progress.emptyList')}</div>` : ''}`;
   const pair = { monthCount, yearCount };
 
   // Avec des séances : la carte des muscles (face et dos) d'abord, puis les groupes (Maxence, 16/11 : « montrer
@@ -306,7 +306,7 @@ function renderStats() {
 
   return `
     <div class="view stats view--grouped">
-      ${navBar({ title: 'Progrès' })}
+      ${navBar({ title: t('progress.title') })}
       <div class="scr">
         ${top}
         ${tail}
@@ -333,7 +333,7 @@ registerActions({
     navigate('stats-overview');
   },
   'info-1rm': async () => {
-    await dialog({ title: '1RM estimé', message: 'Charge que tu soulèverais une seule fois, d\'après tes séries. Fiable jusqu\'à 12 reps.',
-      actions: [{ label: 'OK', value: true, style: 'preferred' }] });
+    await dialog({ title: t('progress.e1rm'), message: t('progress.e1rmInfo'),
+      actions: [{ label: t('common.ok'), value: true, style: 'preferred' }] });
   },
 });

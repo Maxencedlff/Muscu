@@ -25,14 +25,14 @@ function withSideTag(html, ex, s, side) {
 //  - la dernière étape : « Série 1 validée ».
 function sideStepText(ex, s, si, k, side, nx) {
   const fem = sideFem(ex), T = TECHS[setTech(s)];
-  if (!nx) return `${setSpokenName(ex, si)} validée`;
-  const what = k < 0 ? `${sideName(ex, side)} validé${fem ? 'e' : ''}` : `${capitalize(T.subName)} ${k + 1} validé${T.fem ? 'e' : ''} · ${sideWord(ex, side)}`;
-  if (nx.k < 0) return `${what} · au tour ${fem ? 'de la' : 'du'} ${sideWord(ex, 2)}`;
-  return `${what} · puis ${k < 0 ? T.label.toLowerCase() : T.subName}`;
+  if (!nx) return t('side.setDone', { set: setSpokenName(ex, si) });
+  const what = k < 0 ? t(fem ? 'side.doneLeg' : 'side.doneArm', { side: sideName(ex, side) }) : `${capitalize(T.subName)} ${k + 1} ${T.subDone} · ${sideWord(ex, side)}`;
+  if (nx.k < 0) return t(fem ? 'side.turnLeg' : 'side.turnArm', { what, side: sideWord(ex, 2) });
+  return t('tech.then', { done: what, next: k < 0 ? T.label.toLowerCase() : T.subName });
 }
 // VoiceOver de la note d'une ligne notée par bras : « Note de la série 3, bras droit »
 function sideNoteWho(ex, si, s, side) {
-  return hasSide2(s) ? `de la ${setSpokenName(ex, si).toLowerCase()}, ${sideWord(ex, side)}` : '';
+  return hasSide2(s) ? t('side.noteWho', { set: setSpokenName(ex, si).toLowerCase(), side: sideWord(ex, side) }) : '';
 }
 // Réglages au-dessus des séries, tant qu'aucune série n'est validée (panel du 20/11 : rangés dans ⋯, introuvables ;
 // séance du 22/11 : Maxence ne trouvait pas comment noter un bras puis l'autre). Depuis le 26/11 (16 juges : deux liens
@@ -44,18 +44,18 @@ function sideFirstLinkHtml(ex, ei) {
   if (!limb || !work.length || work.some(s => s.done)) return '';
   const all = work.every(hasSide2), first = sideFirstOf(ex);
   const sw = `<button class="side-set__row" data-action="side-toggle" data-ei="${ei}" role="switch" aria-checked="${all}">
-          <span class="side-set__title">Noter chaque ${limb} à part</span>${switchHtml(all)}</button>`;
+          <span class="side-set__title">${t(limb === 'jambe' ? 'side.eachLeg' : 'side.eachArm')}</span>${switchHtml(all)}</button>`;
   const seg = !all ? '' : `<div class="side-set__row side-set__first">
-          <span class="side-set__title" id="sideFirst${ei}">Premier ${limb}</span>
+          <span class="side-set__title" id="sideFirst${ei}">${t(limb === 'jambe' ? 'side.firstLeg' : 'side.firstArm')}</span>
           <div class="segmented" role="group" aria-labelledby="sideFirst${ei}">${['gauche', 'droit'].map((k, i) => {
-            const on = first === k, lbl = SIDE_NAMES[limb][i].split(' ')[1];
+            const on = first === k, lbl = SIDE_SHORT[limb][i];
             return `<button class="segmented__btn${on ? ' segmented__btn--active' : ''}"${on ? '' : ` data-action="side-first" data-ei="${ei}"`} aria-pressed="${on}">${capitalize(lbl)}</button>`;
           }).join('')}</div></div>`;
   return `<div class="side-links">${sw}${seg}</div>`;
 }
 // « le bras droit », « la jambe droite »
 function sideRef(ex, side) {
-  return `${unilateralLimb(ex) === 'jambe' ? 'la' : 'le'} ${sideName(ex, side).toLowerCase()}`;
+  return t(unilateralLimb(ex) === 'jambe' ? 'side.refLeg' : 'side.refArm', { side: sideName(ex, side).toLowerCase() });
 }
 const sideFem = ex => unilateralLimb(ex) === 'jambe';
 function side2At(ds) {
@@ -90,7 +90,7 @@ const prevTxt = x => (x.prev ? `${hasLoad(x.prev.weight) ? `${fmtW(x.prev.weight
 function side2RowHtml(ex, ei, s, si, tag) {
   const x = s.side2, kind = loadKind(ex), at = `data-ei="${ei}" data-si="${si}"`;
   const name = `${setSpokenName(ex, si)}, ${sideName(ex, 2).toLowerCase()}`;
-  const exOf = tag ? `, ${esc(ex.name)}` : '';
+  const exOf = tag ? `, ${esc(exName(ex.name))}` : '';
   const prev = x.prev ? `<span class="set-prev__val">${hasLoad(x.prev.weight) ? fmtW(x.prev.weight, { plain: true }) + '&nbsp;×&nbsp;' : ''}${esc(x.prev.reps)}</span>` : '—';
   // Même numéro que la série (c'est la même série, de l'autre côté), lettre du superset sinon
   const no = withSideTag(`<span class="set-n${tag ? '' : ' num'}" aria-hidden="true">${tag ? `<span class="ss-tag">${tag}</span>` : setDisplayNo(ex.sets, si)}</span>`, ex, s, 2);
@@ -99,7 +99,7 @@ function side2RowHtml(ex, ei, s, si, tag) {
     const record = recordSet(s).side === 2 ? (exBadges(ex).get(s) || '') : '';
     return `
       <div class="session-set session-set--done session-set--side" data-action="side-reopen" ${at} ${u ? '' : 'role="button" tabindex="0"'}>
-        <span class="sr-text">${name} validé${sideFem(ex) ? 'e' : ''}, ${esc(measureSetTxt(x, 'reps', kind))}${exOf}${record ? `, ${esc(record)}` : ''}. Modifier</span>
+        <span class="sr-text">${t(sideFem(ex) ? 'side.doneLeg' : 'side.doneArm', { side: name })}, ${esc(measureSetTxt(x, 'reps', kind))}${exOf}${record ? `, ${esc(record)}` : ''}. ${t('tech.editWord')}</span>
         ${no}
         ${setNoteBtnHtml(ex, ei, s, si, prev, prevTxt(x), sideNoteWho(ex, si, s, 2))}
         <span class="set-val set-val--w num" aria-hidden="true" data-lbl="${unitLbl()}">${hasLoad(x.weight) ? fmtW(x.weight, { plain: true }) : '—'}</span>
@@ -118,12 +118,12 @@ function side2RowHtml(ex, ei, s, si, tag) {
   return `
       <div class="session-set session-set--side ${cur ? 'session-set--subcur' : ''}" ${cur ? 'aria-current="step" ' : ''}${at}>
         <span class="visually-hidden">${name}${exOf}</span>${no}
-        ${setNoteBtnHtml(ex, ei, s, si, `${x.prev ? '<span class="set-prev__lbl" aria-hidden="true">Avant </span>' : ''}${prev}`, prevTxt(x), sideNoteWho(ex, si, s, 2))}
+        ${setNoteBtnHtml(ex, ei, s, si, `${x.prev ? `<span class="set-prev__lbl" aria-hidden="true">${t('side.prev')} </span>` : ''}${prev}`, prevTxt(x), sideNoteWho(ex, si, s, 2))}
         <input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" class="set-input num" data-action="side-weight" ${at}
                value="${esc(fmtW(side2WeightKg(s), { plain: true }))}" placeholder="—" aria-label="${sideFieldName(ex, 2, 'w')}">
         <input type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" class="set-input set-input--required num" data-action="side-reps" ${at}
                value="${esc(reps)}" placeholder="${esc(x.prev?.reps || '')}" aria-label="${sideFieldName(ex, 2, 'r')}">
-        <button class="set-check-zone ${wait ? 'set-check-zone--wait' : ''}" data-action="side-validate" ${at} ${wait ? 'aria-disabled="true"' : ''} aria-label="Valider ${setRefName(ex, si)}, ${sideName(ex, 2).toLowerCase()}${exOf}"><span class="set-check"></span></button>
+        <button class="set-check-zone ${wait ? 'set-check-zone--wait' : ''}" data-action="side-validate" ${at} ${wait ? 'aria-disabled="true"' : ''} aria-label="${t('tech.validateAria', { sub: `${setRefName(ex, si)}, ${sideName(ex, 2).toLowerCase()}${exOf}` })}"><span class="set-check"></span></button>
       </div>`;
 }
 
@@ -132,7 +132,7 @@ function validateSide2(ds) {
   const hit = side2At(ds);
   if (!hit || hit.x.done) return;
   const { ei, si, ex, s, x } = hit;
-  if (!s.done) { showToast(`Valide d'abord ${sideRef(ex, 1)}`); return; }
+  if (!s.done) { showToast(t('tech.firstRef', { ref: sideRef(ex, 1) })); return; }
   const q = a => document.querySelector(`[data-action="${a}"][data-ei="${ei}"][data-si="${si}"]`);
   const wIn = q('side-weight'), rIn = q('side-reps');
   restoreClearedInput(wIn); restoreClearedInput(rIn);
@@ -156,7 +156,7 @@ function validateSide2(ds) {
   render();
   if (follows) scrollToCurrent(true, true);
   else requestAnimationFrame(focusCurrentSet);
-  const text = next.chain ? `${setSpokenName(ex, si)} validée · enchaîne ${activeSession.exercises[next.chain.ei].name}` : sideStepText(ex, s, si, -1, 2, next.nx);
+  const text = next.chain ? t('tech.chain', { done: t('side.setDone', { set: setSpokenName(ex, si) }), name: exName(activeSession.exercises[next.chain.ei].name) }) : sideStepText(ex, s, si, -1, 2, next.nx);
   sessionUndo(text, { target: { ex }, onAction: () => {   // « Annuler » dans le bandeau, « Avant » reste dans la ligne
     if (!activeSession || !x.done) return;
     x.done = false;
@@ -180,8 +180,8 @@ function toggleSides(ei) {
   haptic();
   persistSession();
   render();
-  const plural = unilateralLimb(ex) === 'jambe' ? 'jambes' : 'bras';
-  sessionUndo(on ? `Chaque ${unilateralLimb(ex)} noté${sideFem(ex) ? 'e' : ''} à part` : `Les deux ${plural} notés ensemble`, { target: { ex }, onAction: () => {
+  const leg = sideFem(ex);
+  sessionUndo(on ? t(leg ? 'side.eachDoneLeg' : 'side.eachDoneArm') : t(leg ? 'side.togetherDoneLeg' : 'side.togetherDoneArm'), { target: { ex }, onAction: () => {
     if (!activeSession) return;
     before.forEach(([s, v]) => { if (v) s.side2 = v; else delete s.side2; });
     persistSession(); render();
@@ -200,7 +200,7 @@ function toggleSideFirst(ei) {
   haptic();
   persistSession();
   render();
-  sessionUndo(`Tu commences par ${sideRef(ex, 1)}`, { target: { ex } });
+  sessionUndo(t('side.startsWith', { ref: sideRef(ex, 1) }), { target: { ex } });
 }
 
 CLEAR_ON_FOCUS.add('side-weight');

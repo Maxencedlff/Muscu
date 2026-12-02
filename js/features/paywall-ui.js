@@ -42,7 +42,7 @@ const PAYWALL_VIEWS = ['paywall', 'subscription'];
 const PAY_TERMS_URL   = LEGAL_URLS.terms;
 const PAY_SALES_URL   = LEGAL_URLS.sales;
 const PAY_PRIVACY_URL = LEGAL_URLS.privacy;
-const PAY_PLAN_LABEL  = { [ACCESS_MONTHLY_ID]: 'Mensuel', [ACCESS_YEARLY_ID]: 'Annuel' };
+const PAY_PLAN_LABEL  = { [ACCESS_MONTHLY_ID]: t('pay.planMonthly'), [ACCESS_YEARLY_ID]: t('pay.planYearly') };
 // Deux sortes de codes, jamais mélangées : le code cadeau MDLF se saisit dans l'app (« J'ai un
 // code »), le code d'offre d'abonnement de la boutique passe par sa fenêtre (PT.payCodeNote,
 // js/data/platform-texts.js : tous les textes qui nomment Apple ou Google Play).
@@ -53,25 +53,25 @@ let payBusy = false;   // un seul achat, une seule restauration à la fois
 
 // État en clair, pour les Réglages et l'écran d'abonnement
 const ACCESS_STATUS_TEXT = {
-  none: 'Sans abonnement', active: 'Abonné', expired: 'Abonnement terminé',
-  gift: 'Accès offert', get coach_team() { return `Offert par ${myCoachWord('ton')}`; }, unknown: 'Pas à jour',
+  none: t('access.statusNone'), active: t('access.statusActive'), expired: t('access.statusExpired'),
+  gift: t('access.statusGift'), get coach_team() { return t('access.statusCoachTeam', { coach: myCoachWord('ton') }); }, unknown: t('access.statusUnknown'),
 };
 function accessStatusText() {
   const st = accessStatus();
-  if (accessGiftForever()) return 'Accès offert à vie';
-  if (st === 'active' && accessIntroUntil()) return 'Essai gratuit';
+  if (accessGiftForever()) return t('access.statusForever');
+  if (st === 'active' && accessIntroUntil()) return t('access.statusTrial');
   return ACCESS_STATUS_TEXT[st] || ACCESS_STATUS_TEXT.unknown;
 }
 
 // Verrou éteint (lancement) : tout est accessible, mais l'app n'a PAS de version gratuite (essai puis abonnement,
 // docs/PAYANT_V1.md) : jamais « Gratuit ». « Ouvert » seul ne se comprenait pas (regard neuf du 16/11)
-const ACCESS_OFF_VALUE = 'Accès complet';
-const ACCESS_OFF_NOTE = 'Pendant le lancement, toutes les fonctions sont ouvertes sans abonnement. L\'app deviendra ensuite payante, avec un essai gratuit.';
+const ACCESS_OFF_VALUE = t('access.offValue');
+const ACCESS_OFF_NOTE = t('access.offNote');
 
 // App iOS, verrou éteint (1.0 publiée sans abonnement, décision du 01/12/2026) : rien qui parle d'achat. Ni Réglages ›
 // Abonnement, ni « Formules », ni « Abonnement coach », ni le guide de l'abonnement ; seulement la ligne neutre
 // ACCESS_LAUNCH_LINE (app iOS seulement : byPlatform, jamais sur Android ni dans le navigateur). Le jour où paywall_on passe à vrai, tout revient tel quel (l'écran suit paywallOn()).
-const ACCESS_LAUNCH_LINE = 'Accès complet pendant le lancement';
+const ACCESS_LAUNCH_LINE = t('access.launchLine');
 function payUiHidden() { return Native.isNative && byPlatform({ ios: true, android: false }) && !paywallOn(); }
 function payHiddenViewHtml(title, cls) {
   return `<div class="view view--grouped ${cls}">${navBar({ title, large: false })}<div class="scr">
@@ -82,7 +82,7 @@ function payHiddenViewHtml(title, cls) {
 // Valeur courte affichée dans la cellule des Réglages (deux mots au plus : sur 320 pt, « Tout est ouvert » collait au titre)
 function accessShortValue() {
   if (!paywallOn()) return ACCESS_OFF_VALUE;
-  if (accessStatus() === 'coach_team') return 'Offert';
+  if (accessStatus() === 'coach_team') return t('access.offered');
   return accessStatusText();
 }
 
@@ -92,7 +92,7 @@ function payCoverName(cover) {
 }
 function payCoverTitle(cover) {
   const name = payCoverName(cover);
-  return name ? `Offert par ${myCoachWord('ton')} ${name}` : `Offert par ${myCoachWord('ton')}`;
+  return name ? t('pay.coverTitleNamed', { coach: myCoachWord('ton'), name }) : t('pay.coverTitle', { coach: myCoachWord('ton') });
 }
 // Ce qu'on dit à l'élève de son offre : { tone: 'ok' | 'warn', text } ou null (pas de coach, verrou éteint)
 function payCoverNote() {
@@ -106,12 +106,14 @@ function payCoverNote() {
   if (cover.state === 'active') return null;
   if (cover.state === 'grace') {
     // Fin de grâce : jamais d'essai promis (Apple seul sait s'il y a droit, l'écran des formules le lit chez StoreKit)
-    return { tone: 'warn', text: `${who} a arrêté ou changé son abonnement coach. L'accès reste offert ${cover.until ? `jusqu'au ${fmtDate(cover.until)}` : 'encore quelques jours'}${mine ? PT.payGraceMine : ', puis tu pourras t\'abonner'}.` };
+    return { tone: 'warn', text: t('pay.coverGrace', { who,
+      until: cover.until ? t('pay.coverGraceUntil', { date: fmtDate(cover.until) }) : t('pay.coverGraceFewDays'),
+      then: mine ? PT.payGraceMine : t('pay.coverGraceThen') }) };
   }
   if (mine) return null;
   return { tone: 'warn', text: cover.state === 'over_limit'
-    ? `${who} suit plus d'élèves que sa formule n'en compte : l'accès n'est plus offert. S'il passe à la formule au-dessus, l'accès revient. Sinon, tu peux t'abonner.`
-    : `${who} n'a pas d'abonnement coach en cours : l'accès n'est pas offert. Tu peux t'abonner, l'historique reste là.` };
+    ? t('pay.coverOverLimit', { who })
+    : t('pay.coverEnded', { who }) };
 }
 // Élève couvert par son coach qui a encore son propre abonnement (ou essai) chez Apple : seul Apple peut l'arrêter.
 // Carte sobre, jamais de remboursement promis (décision de Maxence du 17/11/2026) ; disparaît quand l'abonnement
@@ -122,7 +124,7 @@ function payDoubleCardHtml() {
   return `
         <div class="group pay-double" role="note">
           <div class="cell pay-cover-cell pay-double__cell"><span class="cell__body"><span class="cell__title pay-double__text">${esc(accessDoubleSubText(d))}</span></span></div>
-          ${Native.store.available ? '<button class="cell cell--action" data-action="pay-manage"><span class="cell__title">Gérer mon abonnement</span></button>' : ''}
+          ${Native.store.available ? `<button class="cell cell--action" data-action="pay-manage"><span class="cell__title">${t('pay.manageMine')}</span></button>` : ''}
         </div>`;
 }
 // Juste après l'acceptation du lien avec un coach (js/features/coach-ui.js) : même message, une fois
@@ -132,8 +134,8 @@ async function payDoubleAfterJoin() {
   await Promise.all([accessRefresh(), accessLoadCurrentPlan()]);
   const d = accessDoubleSub();
   if (!d) return;
-  const choice = await dialog({ title: 'Ton abonnement', message: accessDoubleSubText(d),
-    actions: [{ label: 'Gérer mon abonnement', value: 'manage', style: 'preferred' }, { label: 'Plus tard', style: 'cancel' }] });
+  const choice = await dialog({ title: t('pay.yourSubscription'), message: accessDoubleSubText(d),
+    actions: [{ label: t('pay.manageMine'), value: 'manage', style: 'preferred' }, { label: t('common.later'), style: 'cancel' }] });
   if (choice === 'manage') handleAction(null, null, 'pay-manage');
 }
 
@@ -143,10 +145,10 @@ function payCoverNoteHtml() {
 }
 
 // Durée lue chez StoreKit ({ unit, value }) → « 3 mois », « 1 an », « 2 semaines », « 7 jours »
-const PAY_UNIT_TEXT = { day: ['jour', 'jours'], week: ['semaine', 'semaines'], month: ['mois', 'mois'], year: ['an', 'ans'] };
-function payDurationText(t) {
-  const w = t && PAY_UNIT_TEXT[t.unit];
-  return w ? plural(t.value, w[0], w[1]) : '';
+const PAY_UNIT_KEY = { day: 'pay.durDay', week: 'pay.durWeek', month: 'pay.durMonth', year: 'pay.durYear' };
+function payDurationText(dur) {
+  const key = dur && Object.hasOwn(PAY_UNIT_KEY, dur.unit) ? PAY_UNIT_KEY[dur.unit] : null;
+  return key ? t(key, { n: dur.value }) : '';
 }
 
 function payToast(r, okText) {
@@ -161,17 +163,17 @@ function payToast(r, okText) {
 // Cet abonnement appartient à un autre compte MDLF : on explique et on mène au bon endroit
 async function payTakenDialog() {
   const choice = await dialog({
-    title: 'Abonnement sur un autre compte',
+    title: t('pay.takenTitle'),
     message: PT.payTaken,
-    actions: [{ label: 'Voir le compte', value: 'account', style: 'preferred' },
-      { label: 'Plus tard', style: 'cancel' }] });
+    actions: [{ label: t('pay.seeAccount'), value: 'account', style: 'preferred' },
+      { label: t('common.later'), style: 'cancel' }] });
   if (choice === 'account') navigate('account');
 }
 
 // Les entrées de code : le code cadeau MDLF (champ dans l'app), JAMAIS dans l'app iOS ni dans l'app Android (règle 3.1.1
 // d'Apple, règle Paiements de Google Play : giftCodeInApp) ; dans l'app, le code d'offre de la boutique (sa propre fenêtre)
 function payCodeCellsHtml() {
-  return `${giftCodeInApp(Native.platform) ? '<button class="cell cell--action" data-action="pay-code"><span class="cell__title">J\'ai un code</span></button>' : ''}
+  return `${giftCodeInApp(Native.platform) ? `<button class="cell cell--action" data-action="pay-code"><span class="cell__title">${t('pay.haveCode')}</span></button>` : ''}
           ${Native.store.available ? `<button class="cell cell--action" data-action="pay-apple-code"><span class="cell__title">${PT.payOfferCode}</span></button>` : ''}`;
 }
 // Note sous les codes : dans l'app, seul le code d'offre de la boutique existe (Apple, ou Google Play une fois ouvert)
@@ -182,7 +184,7 @@ function payCodeNoteHtml() {
 
 // « Restaurer mes achats » : sauf là où rien ne s'achète encore (Android avant Google Play, Native.store.soon)
 function payRestoreCellHtml() {
-  return Native.store.soon ? '' : '<button class="cell cell--action" data-action="pay-restore"><span class="cell__title">Restaurer mes achats</span></button>';
+  return Native.store.soon ? '' : `<button class="cell cell--action" data-action="pay-restore"><span class="cell__title">${t('pay.restore')}</span></button>`;
 }
 // Gestion de l'abonnement dans la boutique : sur Android, la page Google Play de la formule en cours si elle est connue
 function payManageUrl() { return PT.payManageUrl(access.currentProduct || null); }
@@ -191,21 +193,21 @@ function payManageUrl() { return PT.payManageUrl(access.currentProduct || null);
 // règle que la feuille du code coach). Renvoie { kind } une fois le code accepté, null sinon.
 function payCodeSheet() {
   return sheet({
-    title: 'J\'ai un code', confirm: 'Valider', focus: '#payCode',
+    title: t('pay.haveCode'), confirm: t('pay.codeConfirm'), focus: '#payCode',
     body: `<div class="coach-sheet">
-        <label class="coach-sheet__label" for="payCode">Code reçu de MDLF Training</label>
+        <label class="coach-sheet__label" for="payCode">${t('pay.codeLabel')}</label>
         <input class="coach-code-input" id="payCode" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off"
-               spellcheck="false" enterkeyhint="go" placeholder="Ex : K7M2QX9PR4TD" aria-describedby="payCodeHelp">
-        <p class="coach-sheet__hint" id="payCodeHelp" aria-live="polite">Lettres et chiffres. Les espaces et les tirets sont ignorés.</p>
+               spellcheck="false" enterkeyhint="go" placeholder="${t('pay.codePlaceholder')}" aria-describedby="payCodeHelp">
+        <p class="coach-sheet__hint" id="payCodeHelp" aria-live="polite">${t('pay.codeHelp')}</p>
       </div>`,
     onConfirm: async panel => {
       const input = panel.querySelector('#payCode'), help = panel.querySelector('#payCodeHelp');
       const btn = panel.querySelector('.sheet__btn--confirm');
       const fail = msg => { help.textContent = msg; help.classList.add('coach-sheet__hint--bad'); input.setAttribute('aria-invalid', 'true'); haptic('medium'); return false; };
-      if (!normalizeGiftCode(input.value)) return fail('Code non valide : il faut au moins 10 lettres ou chiffres.');
-      btn.disabled = true; btn.textContent = 'Vérification…';
+      if (!normalizeGiftCode(input.value)) return fail(t('pay.codeInvalid'));
+      btn.disabled = true; btn.textContent = t('pay.codeChecking');
       const r = await accessRedeemGiftCode(input.value);
-      btn.disabled = false; btn.textContent = 'Valider';
+      btn.disabled = false; btn.textContent = t('pay.codeConfirm');
       return r.ok ? { kind: r.kind } : fail(accessErrorText(r.kind));
     },
   });
@@ -215,9 +217,9 @@ function payCodeSheet() {
 function payLegalHtml() {
   return `
         <div class="pay-legal">
-          <button class="pay-legal__link" data-action="pay-terms">Conditions d'utilisation</button>
-          <button class="pay-legal__link" data-action="pay-sales">Conditions de vente</button>
-          <button class="pay-legal__link" data-action="pay-privacy">Confidentialité</button>
+          <button class="pay-legal__link" data-action="pay-terms">${t('pay.legalTerms')}</button>
+          <button class="pay-legal__link" data-action="pay-sales">${t('pay.legalSales')}</button>
+          <button class="pay-legal__link" data-action="pay-privacy">${t('pay.legalPrivacy')}</button>
         </div>`;
 }
 
@@ -234,29 +236,29 @@ function accessBannerHtml() {
   if (locked && !accessLockApplies()) {
     return `
         <button class="pay-banner pay-banner--off" data-action="access-open-settings">
-          <span class="pay-banner__text">${plural(locked, 'séance gardée sur ce téléphone, pas sur le compte', 'séances gardées sur ce téléphone, pas sur le compte')} : l'abonnement n'est pas encore proposé sur Android</span>
-          <span class="pay-banner__more">Voir ${icon('chevron.right', 12)}</span>
+          <span class="pay-banner__text">${t('pay.bannerKeptAndroid', { n: locked })}</span>
+          <span class="pay-banner__more">${t('pay.bannerMore')} ${icon('chevron.right', 12)}</span>
         </button>`;
   }
   const cover = accessCoachCover();
   if (canWrite() && cover?.state === 'grace' && accessStatus() === 'coach_team') {
     return `
         <button class="pay-banner" data-action="access-open-settings">
-          <span class="pay-banner__text">${esc(`Offert par ${myCoachWord('ton')} jusqu'au ${cover.until ? fmtDate(cover.until) : '…'}`)}</span>
-          <span class="pay-banner__more">Voir ${icon('chevron.right', 12)}</span>
+          <span class="pay-banner__text">${esc(t('pay.bannerGrace', { coach: myCoachWord('ton'), date: cover.until ? fmtDate(cover.until) : '…' }))}</span>
+          <span class="pay-banner__more">${t('pay.bannerMore')} ${icon('chevron.right', 12)}</span>
         </button>`;
   }
   if (!canWrite()) {
     // Des séances que le compte a refusées (verrou du serveur) : on le dit, elles restent ici
     const n = typeof accountLockedCount === 'function' ? accountLockedCount() : 0;
     const txt = n
-      ? `${plural(n, 'séance n\'est pas enregistrée', 'séances ne sont pas enregistrées')} sur le compte`
-      : cover?.state === 'over_limit' || cover?.state === 'ended' ? `${myCoachWord('Ton')} n'offre plus l'accès`
-      : 'Abonnement nécessaire pour enregistrer une séance';
+      ? t('pay.bannerLocked', { n })
+      : cover?.state === 'over_limit' || cover?.state === 'ended' ? t('pay.bannerCoachStopped', { coach: myCoachWord('Ton') })
+      : t('pay.bannerNeeded');
     return `
         <button class="pay-banner pay-banner--off" data-action="pay-open" data-reason="end">
           <span class="pay-banner__text">${txt}</span>
-          <span class="pay-banner__more">Voir ${icon('chevron.right', 12)}</span>
+          <span class="pay-banner__more">${t('pay.bannerMore')} ${icon('chevron.right', 12)}</span>
         </button>`;
   }
   return '';
@@ -268,22 +270,22 @@ function accessBannerHtml() {
 // Règle 3.1.2(c) d'Apple : le prix réellement débité et sa période dominent (en gros), l'essai gratuit
 // n'est qu'une ligne secondaire. opts : { label, tag, current, months } (palier coach, annuel).
 function payPlanHtml(p, opts = {}) {
-  const label = opts.label || PAY_PLAN_LABEL[p.id] || 'Abonnement';
-  const tag = opts.current ? 'Ta formule' : opts.tag || (opts.saving ? `${opts.saving}\u00a0% moins cher` : p.id === ACCESS_YEARLY_ID ? 'Moins cher par mois' : '');
+  const label = opts.label || PAY_PLAN_LABEL[p.id] || t('pay.planDefault');
+  const tag = opts.current ? t('pay.planCurrent') : opts.tag || (opts.saving ? t('pay.planSaving', { pct: String(opts.saving) }) : p.id === ACCESS_YEARLY_ID ? t('pay.planCheaper') : '');
   // Essai coach offert (offre promotionnelle signée) : seulement quand l'essai de lancement n'est plus accordé
   const promo = opts.current ? null : accessCoachPromoFor(p);
-  const trial = p.trial ? `${payDurationText(p.trial)} ${p.trial.value > 1 || p.trial.unit === 'month' ? 'gratuits' : 'gratuit'}`
-    : promo ? `${payDurationText(promo)} ${promo.value > 1 || promo.unit === 'month' ? 'offerts' : 'offert'}` : '';
-  const months = opts.perMonth ? `soit ${opts.perMonth} par mois` : '';
+  const trial = p.trial ? t(p.trial.value > 1 || p.trial.unit === 'month' ? 'pay.trialFree' : 'pay.trialFreeOne', { dur: payDurationText(p.trial) })
+    : promo ? t(promo.value > 1 || promo.unit === 'month' ? 'pay.trialOffered' : 'pay.trialOfferedOne', { dur: payDurationText(promo) }) : '';
+  const months = opts.perMonth ? t('pay.perMonthIs', { price: opts.perMonth }) : '';
   const sub = [months, trial].filter(Boolean).join(', ');
   return `
           <button class="pay-plan${opts.current ? ' pay-plan--current' : ''}${opts.wanted ? ' pay-plan--wanted' : ''}" data-action="pay-buy" data-id="${esc(p.id)}"${promo ? ' data-promo="1"' : ''} ${access.buying || opts.current ? 'disabled' : ''}>
             <span class="pay-plan__name">${esc(label)}${tag ? `<span class="pay-plan__tag">${esc(tag)}</span>` : ''}</span>
-            <span class="pay-plan__price num">${access.buying === p.id ? 'Achat…' : `${esc(p.price)} <span class="pay-plan__per">${payPer(p)}</span>`}</span>
+            <span class="pay-plan__price num">${access.buying === p.id ? t('pay.buying') : `${esc(p.price)} <span class="pay-plan__per">${payPer(p)}</span>`}</span>
             ${sub ? `<span class="pay-plan__trial">${esc(sub)}</span>` : ''}
           </button>`;
 }
-const payPer = p => (p.period === 'year' ? 'par an' : 'par mois');
+const payPer = p => t(p.period === 'year' ? 'pay.perYear' : 'pay.perMonth');
 // Annuel : prix par mois et économie sur le mensuel du même palier (« soit <prix> par mois », « <n> % moins cher »), calculés
 function payYearOpts(list, p) {
   const plan = planOf(p.id);
@@ -292,7 +294,7 @@ function payYearOpts(list, p) {
 }
 
 // Ce que donne l'abonnement, dit avant les formules
-const PAY_BENEFITS = 'L\'abonnement permet d\'enregistrer des séances et de mettre une photo de profil. Historique, progrès et export restent ouverts sans abonnement.';
+const PAY_BENEFITS = t('pay.benefits');
 
 // Mentions exigées par Apple (règle 3.1.2) à côté des boutons d'achat : durée de l'essai, prix et
 // période après l'essai, renouvellement automatique, résiliation à tout moment. Tout est lu chez
@@ -300,7 +302,7 @@ const PAY_BENEFITS = 'L\'abonnement permet d\'enregistrer des séances et de met
 function payTermsHtml(list) {
   const trial = list.find(p => p.trial);
   const promo = trial ? null : list.map(p => accessCoachPromoFor(p)).find(Boolean);
-  const prices = list.map(p => `${esc(p.price)} ${payPer(p)}`).join(' ou ');
+  const prices = list.map(p => `${esc(p.price)} ${payPer(p)}`).join(t('pay.pricesOr'));
   const first = trial ? PT.payTermsTrial(esc(payDurationText(trial.trial)), prices)
     : promo ? PT.payTermsPromo(esc(payDurationText(promo)), prices)
     : PT.payTermsPlain(prices);
@@ -337,17 +339,17 @@ function payCoachHtml(list, pre) {
     : tier?.uncovered > 0 ? planTierFor(students)
     : tier?.full && current ? planNextTier(current) : planTierFor(students);
   const per = payCoachPeriod;
-  const shown = PLAN_COACH_TIERS.map(t => list.find(p => p.id === planId(t.key, per))).filter(Boolean);
+  const shown = PLAN_COACH_TIERS.map(ti => list.find(p => p.id === planId(ti.key, per))).filter(Boolean);
   if (!shown.length) return payMissingHtml();
   const seg = `
-        <div class="pay-period"><div class="segmented seg-full" role="group" aria-label="Période">
-          <button class="segmented__btn ${per === 'month' ? 'segmented__btn--active' : ''}" aria-pressed="${per === 'month'}" data-action="pay-period" data-period="month">Mensuel</button>
-          <button class="segmented__btn ${per === 'year' ? 'segmented__btn--active' : ''}" aria-pressed="${per === 'year'}" data-action="pay-period" data-period="year">Annuel</button>
+        <div class="pay-period"><div class="segmented seg-full" role="group" aria-label="${t('pay.period')}">
+          <button class="segmented__btn ${per === 'month' ? 'segmented__btn--active' : ''}" aria-pressed="${per === 'month'}" data-action="pay-period" data-period="month">${t('pay.planMonthly')}</button>
+          <button class="segmented__btn ${per === 'year' ? 'segmented__btn--active' : ''}" aria-pressed="${per === 'year'}" data-action="pay-period" data-period="year">${t('pay.planYearly')}</button>
         </div></div>`;
-  const count = `<p class="pay-benefits">${PT.payCoachBenefits} Tu suis ${plural(students, 'élève', 'élèves')}.</p>`;
+  const count = `<p class="pay-benefits">${PT.payCoachBenefits} ${t('pay.coachCount', { n: students })}</p>`;
   const planOne = p => {
-    const t = planOf(p.id).tier, on = t === wanted && current !== p.id;
-    return payPlanHtml(p, { label: t.label, current: current === p.id, tag: on ? (pre && tier?.uncovered > 0 ? `Conseillé pour ${plural(students, 'élève', 'élèves')}` : 'Conseillé') : '',
+    const ti = planOf(p.id).tier, on = ti === wanted && current !== p.id;
+    return payPlanHtml(p, { label: ti.label, current: current === p.id, tag: on ? (pre && tier?.uncovered > 0 ? t('pay.recommendedFor', { n: students }) : t('pay.recommended')) : '',
       perMonth: payYearOpts(list, p).perMonth, wanted: on && !!pre });   // l'économie n'est dite qu'au particulier : « Conseillé » garde la place
   };
   // Venu du bandeau « élèves au-delà de ton palier » (pre) : le palier conseillé en tête, mis en avant, sans défiler
@@ -366,8 +368,8 @@ function payMissingHtml() {
   // on le dit, sans prix inventé et sans écran cassé
   const pending = access.missing && access.missing.length;
   return `<div class="pay-note" role="status"><p>${pending ? PT.payMissingPending : PT.payMissingFailed}</p>
-          <p>Séances, progrès et export restent accessibles.</p>
-          <button class="pay-note__btn" data-action="pay-reload-products">Réessayer</button></div>`;
+          <p>${t('pay.missingStays')}</p>
+          <button class="pay-note__btn" data-action="pay-reload-products">${t('pay.retry')}</button></div>`;
 }
 
 // Ce qui peut s'acheter, ou pourquoi rien ne peut l'être. tab : 'pro' ou 'coach'.
@@ -376,7 +378,7 @@ function payPlansHtml(tab = 'pro', pre = null) {
   // personne serait débitée 3 mois plus tard (relecture du 28/10). Vaut aussi pour les paliers coach.
   // Restaurer et les codes restent.
   if (!paywallOn()) {
-    return `<div class="pay-note" role="status"><p>Rien à acheter pendant le lancement. Les séances s'enregistrent sans abonnement.</p></div>`;
+    return `<div class="pay-note" role="status"><p>${t('pay.nothingAtLaunch')}</p></div>`;
   }
   if (!Native.store.available) {
     return `<div class="pay-note" role="status"><p>${PT.payNoStore[0]}</p>
@@ -388,12 +390,12 @@ function payPlansHtml(tab = 'pro', pre = null) {
           <p>${where}</p></div>`;
   }
   const list = access.products;
-  if (list === null) return '<div class="pay-note" role="status"><p>Chargement des formules…</p></div>';
+  if (list === null) return `<div class="pay-note" role="status"><p>${t('pay.loadingPlans')}</p></div>`;
   if (!list.length) return payMissingHtml();
   if (tab === 'coach' && coachRole().isCoach) return payCoachHtml(list, pre);
   // Accès à vie offert : rien de plus à acheter pour soi
   if (accessGiftForever()) {
-    return '<div class="pay-note" role="status"><p>Accès offert à vie : rien d\'autre à acheter.</p></div>';
+    return `<div class="pay-note" role="status"><p>${t('pay.foreverNothing')}</p></div>`;
   }
   // Élève offert par son coach (ou dans les 7 jours de grâce) : rien à acheter, il ne paie pas
   if (accessStatus() === 'coach_team') return '';
@@ -404,9 +406,9 @@ function payPlansHtml(tab = 'pro', pre = null) {
 function payTabsHtml(tab) {
   if (!paywallOn() || !coachRole().isCoach || !Native.store.available) return '';
   return `
-        <div class="pay-tabs"><div class="segmented seg-full" role="group" aria-label="Formule">
-          <button class="segmented__btn ${tab !== 'coach' ? 'segmented__btn--active' : ''}" aria-pressed="${tab !== 'coach'}" data-action="pay-tab" data-tab="pro">Particulier</button>
-          <button class="segmented__btn ${tab === 'coach' ? 'segmented__btn--active' : ''}" aria-pressed="${tab === 'coach'}" data-action="pay-tab" data-tab="coach">Coach</button>
+        <div class="pay-tabs"><div class="segmented seg-full" role="group" aria-label="${t('pay.tabsLabel')}">
+          <button class="segmented__btn ${tab !== 'coach' ? 'segmented__btn--active' : ''}" aria-pressed="${tab !== 'coach'}" data-action="pay-tab" data-tab="pro">${t('pay.tabPro')}</button>
+          <button class="segmented__btn ${tab === 'coach' ? 'segmented__btn--active' : ''}" aria-pressed="${tab === 'coach'}" data-action="pay-tab" data-tab="coach">${t('pay.tabCoach')}</button>
         </div></div>`;
 }
 
@@ -414,11 +416,11 @@ function payTabsHtml(tab) {
 function payCoachLinkHtml() {
   if (!account.user || coachRole().isCoach) return '';
   const st = coachPro.request?.status;
-  const value = st === 'pending' ? 'En vérification' : st === 'rejected' ? 'Demande refusée' : '';
+  const value = st === 'pending' ? t('pay.requestPending') : st === 'rejected' ? t('pay.requestRejected') : '';
   return `
         <div class="group">
           <button class="cell cell--nav" data-action="coach-request-open">
-            <span class="cell__body"><span class="cell__title">Tu es coach&nbsp;?</span><span class="cell__sub">Éducateur sportif diplômé : fais vérifier ta carte</span></span>
+            <span class="cell__body"><span class="cell__title">${t('pay.areYouCoach')}</span><span class="cell__sub">${t('pay.areYouCoachSub')}</span></span>
             ${value ? `<span class="cell__value">${esc(value)}</span>` : ''}
             ${icon('chevron.right', 16)}
           </button>
@@ -428,9 +430,9 @@ function payCoachLinkHtml() {
 // reason : 'end' (écriture refusée) ou 'offer' (depuis les Réglages ou un bandeau) ; tab : 'pro' ou
 // 'coach' ; pre : formule à mettre en avant (montée de palier)
 function renderPaywall(reason = 'offer', tab = 'pro', pre = null) {
-  if (payUiHidden()) return payHiddenViewHtml('Formules', 'pay-view');
+  if (payUiHidden()) return payHiddenViewHtml(t('pay.title'), 'pay-view');
   // « Formules » : l'écran s'ouvre depuis Réglages › Abonnement, dont le nom est déjà sur le bouton retour (2e tour des juges du 27/11)
-  const head = navBar({ title: 'Formules', large: false });
+  const head = navBar({ title: t('pay.title'), large: false });
   const end = reason === 'end';
   const coachTab = tab === 'coach' && coachRole().isCoach;
   const shown = (access.products || []).filter(p => planIsCoach(p.id) === coachTab);
@@ -443,19 +445,19 @@ function renderPaywall(reason = 'offer', tab = 'pro', pre = null) {
   const offered = !off && !coachTab && accessStatus() === 'coach_team';
   // Accès à vie offert, onglet Particulier : rien à acheter, le haut de l'écran le dit aussi
   const forever = !off && !coachTab && accessGiftForever();
-  const title = off ? 'Tout est ouvert' : coachTab ? 'MDLF Training pour coachs' : forever ? 'Accès offert à vie'
-    : offered ? payCoverTitle(accessCoachCover()) : end ? 'Abonnement nécessaire' : 'MDLF Training, sans limite';
+  const title = off ? t('pay.heroOff') : coachTab ? t('pay.heroCoach') : forever ? t('pay.heroForever')
+    : offered ? payCoverTitle(accessCoachCover()) : end ? t('pay.heroEnd') : t('pay.heroOffer');
   // Formulation exacte : l'abonnement continue tout seul après l'essai, et Apple demande de résilier au
   // moins 24 h avant sa fin (https://support.apple.com/en-us/118428)
-  const sub = off ? 'L\'abonnement n\'est pas encore demandé.'
-    : forever ? 'Tu enregistres tes séances sans abonnement.'
-    : offered ? `Rien à payer tant que ${myCoachWord('ton')} te suit.`
+  const sub = off ? t('pay.subOff')
+    : forever ? t('pay.subForever')
+    : offered ? t('pay.subOffered', { coach: myCoachWord('ton') })
     : trial ? PT.payHeroTrial(esc(payDurationText(trial.trial)))
     : promo ? PT.payHeroPromo(esc(payDurationText(promo)))
     // Android avant Google Play : rien à choisir, la note qui suit dit pourquoi
-    : Native.store.soon ? 'Historique, progrès et export restent ouverts.'
-    : 'Choisis une formule pour enregistrer des séances.';
-  const stale = accessStale() && account.user ? `<p class="social-inline-error" role="status">${esc(access.error === 'offline' ? 'Pas d\'Internet : état pas à jour.' : 'État pas à jour.')}</p>` : '';
+    : Native.store.soon ? t('pay.subSoon')
+    : t('pay.subChoose');
+  const stale = accessStale() && account.user ? `<p class="social-inline-error" role="status">${esc(t(access.error === 'offline' ? 'pay.staleOffline' : 'pay.stale'))}</p>` : '';
   const planned = Native.store.available && access.products?.length && !off;
   return `
     <div class="view view--grouped pay-view">
@@ -508,7 +510,7 @@ function renderAccessSettingsGroup() {
         <div class="group">
           <button class="cell cell--nav" data-action="access-open-settings">
             ${cellIco('checkmark.seal', 'blue')}
-            <span class="cell__body"><span class="cell__title">Abonnement</span></span>
+            <span class="cell__body"><span class="cell__title">${t('access.settingsCell')}</span></span>
             <span class="cell__value">${esc(accessShortValue())}</span>
             ${icon('chevron.right', 16)}
           </button>
@@ -516,22 +518,22 @@ function renderAccessSettingsGroup() {
 }
 
 function renderSubscription() {
-  if (payUiHidden()) return payHiddenViewHtml('Abonnement', 'pay-settings-view');
-  const head = navBar({ title: 'Abonnement', large: false });
+  if (payUiHidden()) return payHiddenViewHtml(t('pay.settingsTitle'), 'pay-settings-view');
+  const head = navBar({ title: t('pay.settingsTitle'), large: false });
   if (!account.user) {
     return `<div class="view view--grouped pay-settings-view">${head}<div class="scr">
-        <div class="empty-note">Connecte-toi pour voir ton abonnement.</div></div></div>`;
+        <div class="empty-note">${t('pay.signInToSee')}</div></div></div>`;
   }
   const on = paywallOn();
   // Verrou éteint : on ne montre ni « essai terminé » ni date passée, qui inquiéteraient pour rien
   const until = on ? accessUntil() : null;
   const st = accessStatus();
   const intro = on ? accessIntroUntil() : null;
-  const endLabel = st === 'active' ? 'Renouvellement' : st === 'coach_team' ? 'Offert jusqu\'au' : 'Fin';
+  const endLabel = t(st === 'active' ? 'pay.endRenews' : st === 'coach_team' ? 'pay.endCoachUntil' : 'pay.endEnds');
   // Essai gratuit d'Apple en cours : « Essai gratuit jusqu'au <date>, puis <prix> » (formule lue sur
   // l'iPhone, prix lu chez StoreKit ; sans eux, la date seule)
   const plan = intro ? (access.products || []).find(p => p.id === access.currentProduct) : null;
-  const introLine = intro ? `Essai gratuit jusqu'au ${fmtDate(intro)}${plan ? `, puis ${plan.price} ${payPer(plan)}` : ''}` : '';
+  const introLine = intro ? `${t('pay.introLine', { date: fmtDate(intro) })}${plan ? t('pay.introThen', { price: `${plan.price} ${payPer(plan)}` }) : ''}` : '';
   const offNote = !on ? `
         <div class="group-foot">${ACCESS_OFF_NOTE}</div>` : '';
   // Accès à vie offert ET abonnement particulier lu sur cet iPhone : peut-être encore facturé (le
@@ -544,9 +546,9 @@ function renderSubscription() {
   const rows = `
         <div class="group">
           ${offered ? `<div class="cell pay-cover-cell">
-            <span class="cell__body"><span class="cell__title">${esc(payCoverTitle(accessCoachCover()))}</span><span class="cell__sub">Rien à payer</span></span>
+            <span class="cell__body"><span class="cell__title">${esc(payCoverTitle(accessCoachCover()))}</span><span class="cell__sub">${t('pay.nothingToPay')}</span></span>
           </div>` : `<div class="cell">
-            <span class="cell__body"><span class="cell__title">État</span></span>
+            <span class="cell__body"><span class="cell__title">${t('pay.status')}</span></span>
             <span class="cell__value">${esc(on ? accessStatusText() : ACCESS_OFF_VALUE)}</span>
           </div>`}
           ${!introLine && until ? `<div class="cell">
@@ -560,19 +562,19 @@ function renderSubscription() {
   const tucked = offered && !access.currentProduct && !payMoreOpen;
   const actions = tucked ? `
         <div class="group">
-          <button class="cell cell--action" data-action="pay-more"><span class="cell__title">Autres options</span></button>
+          <button class="cell cell--action" data-action="pay-more"><span class="cell__title">${t('pay.moreOptions')}</span></button>
         </div>` : `
         <div class="group">
           ${on && !Native.store.soon && (st === 'none' || st === 'expired' || st === 'unknown')
-            ? '<button class="cell cell--action" data-action="pay-open" data-reason="offer"><span class="cell__title">Voir les formules</span></button>' : ''}
-          ${on && coachRole().isCoach ? `<button class="cell cell--action" data-action="pay-open" data-reason="offer" data-tab="coach"><span class="cell__title">${planIsCoach(access.currentProduct) ? 'Changer de palier coach' : 'Voir les formules coach'}</span></button>` : ''}
+            ? `<button class="cell cell--action" data-action="pay-open" data-reason="offer"><span class="cell__title">${t('pay.seePlans')}</span></button>` : ''}
+          ${on && coachRole().isCoach ? `<button class="cell cell--action" data-action="pay-open" data-reason="offer" data-tab="coach"><span class="cell__title">${t(planIsCoach(access.currentProduct) ? 'pay.changeCoachTier' : 'pay.seeCoachPlans')}</span></button>` : ''}
           ${Native.store.available ? `<button class="cell cell--action" data-action="pay-manage"><span class="cell__title">${PT.payManage}</span></button>` : ''}
           ${payRestoreCellHtml()}
           ${payCodeCellsHtml()}
         </div>
         ${payCodeNoteHtml()}
         <div class="group-foot">${PT.payManageFoot()}</div>`;
-  const stale = accessStale() ? `<p class="social-inline-error" role="status">${esc(access.error === 'offline' ? 'Pas d\'Internet : état pas à jour.' : 'État pas à jour.')}</p>` : '';
+  const stale = accessStale() ? `<p class="social-inline-error" role="status">${esc(t(access.error === 'offline' ? 'pay.staleOffline' : 'pay.stale'))}</p>` : '';
   return `
     <div class="view view--grouped pay-settings-view">
       ${head}
@@ -610,9 +612,9 @@ async function accessGate() {
 // Sans compte et verrou jamais lu depuis plus de 7 jours (accessUnknownExpired) : une lecture
 // réussie suffit, on ne parle ni de compte ni d'abonnement
 function accessOfflinePrompt() {
-  dialog({ title: 'Connexion à Internet nécessaire',
-    message: `L'app doit vérifier ses réglages en ligne une fois. Connecte-toi à Internet, puis réessaie. Les séances restent sur ${thisPhone()}.`,
-    actions: [{ label: 'OK', style: 'preferred' }] });
+  dialog({ title: t('pay.offlineTitle'),
+    message: t('pay.offlineMessage', { phone: thisPhone() }),
+    actions: [{ label: t('common.ok'), style: 'preferred' }] });
 }
 
 // Écran de connexion, avec le texte du verrou (auth-flow.js, contexte « paywall »)
@@ -639,17 +641,17 @@ registerActions({
     payBusy = true;
     try {
       const r = await accessBuy(el.dataset.id);
-      if (payToast(r, 'Abonnement actif')) { if (currentView() === 'paywall') goBack(); else render(); return; }
+      if (payToast(r, t('pay.toastActive'))) { if (currentView() === 'paywall') goBack(); else render(); return; }
       render();
     } finally { payBusy = false; }
   },
   'pay-restore': async () => {
     if (payBusy) return;
     payBusy = true;
-    showToast('Restauration…');
+    showToast(t('pay.toastRestoring'));
     try {
       const r = await accessRestore();
-      payToast(r, 'Achats restaurés');
+      payToast(r, t('pay.toastRestored'));
       render();
     } finally { payBusy = false; }
   },
@@ -659,7 +661,7 @@ registerActions({
     const res = await payCodeSheet();
     if (!res) return;
     render();
-    showToast(res.kind === 'lifetime' ? 'Accès offert à vie activé' : 'Code accepté, jours ajoutés à ton accès');
+    showToast(t(res.kind === 'lifetime' ? 'pay.toastLifetime' : 'pay.toastDays'));
   },
   // Code d'offre d'abonnement d'Apple : sa propre fenêtre, le code utilisé revient par l'écouteur
   'pay-apple-code': async () => {

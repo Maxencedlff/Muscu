@@ -20,19 +20,19 @@ function programmeSharePayload(progId) {
       return o;
     }),
   }));
-  return { name: progMeta(progId).name, sessions };
+  return { name: progNameShown(progId), sessions };   // nom affiché (langue de l'app pour un programme intégré)
 }
 
 // Message : le nom du programme, puis chaque séance et ses exercices
 function programmeShareText(payload) {
   const exLine = e => {
-    const bits = [e.f ? `${e.s}\u00a0×\u00a0${e.f}` : `${e.s} série${e.s > 1 ? 's' : ''}`];
-    if (e.m === 'time') bits.push('en durée');
+    const bits = [e.f ? `${e.s}\u00a0×\u00a0${e.f}` : t('data.shareSets', { n: e.s > 1 ? 2 : 1, count: String(e.s) })];
+    if (e.m === 'time') bits.push(t('data.shareTimed'));
     else if (e.m === 'cardio') bits.push('cardio');
     if (e.t) bits.push(`tempo ${shortTempo(e.t)}`);
-    if (e.r) bits.push(`repos ${fmtRest(e.r)}`);
-    return `• ${e.n} : ${bits.join(', ')}`;
+    if (e.r) bits.push(t('data.shareRest', { rest: fmtRest(e.r) }));
+    return t('data.shareExLine', { name: exName(e.n), bits: bits.join(', ') });
   };
-  const body = payload.sessions.map(s => `${s.label}\n${s.ex.length ? s.ex.map(exLine).join('\n') : '(aucun exercice)'}`).join('\n\n');
-  return `Mon programme « ${payload.name} » sur MDLF Training\n\n${body}`;
+  const body = payload.sessions.map(s => `${s.label}\n${s.ex.length ? s.ex.map(exLine).join('\n') : t('data.shareNoEx')}`).join('\n\n');
+  return `${t('data.shareHead', { name: payload.name })}\n\n${body}`;
 }

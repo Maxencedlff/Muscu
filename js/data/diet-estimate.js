@@ -14,15 +14,15 @@
 'use strict';
 
 const DIET_EST_ACTIVITY = {
-  low: { f: 1.2, label: 'Peu ou pas de sport' },
-  light: { f: 1.375, label: '1 à 3 séances par semaine' },
-  mid: { f: 1.55, label: '3 à 5 séances par semaine' },
-  high: { f: 1.725, label: '6 séances ou plus par semaine' },
+  low: { f: 1.2, label: t('nutri.actLow') },
+  light: { f: 1.375, label: t('nutri.actLight') },
+  mid: { f: 1.55, label: t('nutri.actMid') },
+  high: { f: 1.725, label: t('nutri.actHigh') },
 };
 const DIET_EST_GOALS = {
-  gain: { k: 0.10, p: 1.8, label: 'Prise de masse' },
-  keep: { k: 0, p: 1.8, label: 'Maintien' },
-  cut: { k: -0.15, p: 2.2, label: 'Sèche' },
+  gain: { k: 0.10, p: 1.8, label: t('nutri.goalGain') },
+  keep: { k: 0, p: 1.8, label: t('nutri.goalKeep') },
+  cut: { k: -0.15, p: 2.2, label: t('nutri.goalCut') },
 };
 const DIET_EST_FAT_PER_KG = 0.9;
 const DIET_EST_FAT_MIN_SHARE = 0.2;
@@ -53,9 +53,9 @@ function dietEstimate(o) {
   const f = Math.round(Math.max(kg * DIET_EST_FAT_PER_KG, (kcal * DIET_EST_FAT_MIN_SHARE) / 9));
   const c = Math.max(0, Math.round((kcal - 4 * p - 9 * f) / 4));
   const tdeeR = Math.round(tdee / 10) * 10;
-  const change = g.k > 0 ? ` + ${Math.round(g.k * 100)} %` : g.k < 0 ? ` − ${Math.round(-g.k * 100)} %` : '';
-  const why = `${fmtNum(kcal)} kcal = besoins estimés (${fmtNum(tdeeR)} kcal)${change}`;
-  const whyMacros = `Protéines ${fmtNum(g.p, 1)} g/kg · lipides ${fmtNum(DIET_EST_FAT_PER_KG, 1)} g/kg · glucides : le reste`;
+  const change = g.k > 0 ? t('nutri.estUp', { pct: Math.round(g.k * 100) }) : g.k < 0 ? t('nutri.estDown', { pct: Math.round(-g.k * 100) }) : '';
+  const why = t('nutri.estWhy', { kcal: fmtNum(kcal), tdee: fmtNum(tdeeR), change });
+  const whyMacros = t('nutri.estWhyMacros', { p: fmtNum(g.p, 1), f: fmtNum(DIET_EST_FAT_PER_KG, 1) });
   return { kcal, p, c, f, bmr: Math.round(bmr), tdee: tdeeR, why, whyMacros };
 }
 
@@ -72,9 +72,9 @@ function dietAutoInputs(p = {}, year = new Date().getFullYear()) {
 }
 // Ce qui manque, en toutes lettres : « ton âge et ta taille »
 function dietMissingText(missing) {
-  const w = { kg: 'ton poids', sex: 'ton sexe', age: 'ton âge', cm: 'ta taille' };
+  const w = { kg: t('nutri.missKg'), sex: t('nutri.missSex'), age: t('nutri.missAge'), cm: t('nutri.missCm') };
   const l = missing.map(k => w[k]);
-  return l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l.at(-1)}` : l[0] || '';
+  return l.length > 1 ? `${l.slice(0, -1).join(', ')}${t('nutri.and')}${l.at(-1)}` : l[0] || '';
 }
 
 // Protéines : g/kg → grammes (arrondis à l'unité), null si le ratio ou le poids est invalide

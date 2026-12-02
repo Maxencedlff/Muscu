@@ -20,14 +20,14 @@ const STRAVA_BUTTON_IMG = 'img/strava/connect-with-strava.svg';
 
 function renderConnectionsGroup() {
   if (!stravaEnabled() || !accountAvailable()) return '';
-  const value = stravaConnected() ? 'Relié' : '';
+  const value = stravaConnected() ? t('strava.connected') : '';
   return `
-        <div class="group-title">Connexions</div>
+        <div class="group-title">${t('strava.group')}</div>
         <div class="group">
           <button class="cell cell--nav" data-action="strava-open-settings">
             ${cellIco('link', 'gray')}
             <span class="cell__body"><span class="cell__title">Strava</span>
-              <span class="cell__sub">Envoie tes séances terminées</span></span>
+              <span class="cell__sub">${t('strava.groupSub')}</span></span>
             <span class="cell__value">${value}</span>
             ${icon('chevron.right', 16)}
           </button>

@@ -13,21 +13,21 @@ function visioPlanHtml(key, now = Date.now()) {
   const list = visioScheduled(visio.calls, key, now).slice(0, VISIO_PLAN_SHOWN);
   if (!list.length) return '';
   const rows = list.map(c => {
-    const id = esc(c.id), here = c.state === 'live' ? ' · déjà commencée' : '';
+    const id = esc(c.id), here = c.state === 'live' ? t('visio.alreadyStarted') : '';
     const info = `<div class="cell visio-slot__info"><span class="cell__body"><span class="cell__title num">${esc(visioWhenText(c, now))}</span><span class="cell__sub">${esc(visioStateText(c, now))}${here}</span></span></div>`;
     let acts = '';
     if (c.state === 'proposed' && !c.asCoach) {
-      acts = `<button class="cell cell--action" data-action="visio-accept" data-id="${id}">${icon('checkmark', 20)}<span>Accepter</span></button>
-          <button class="cell cell--destructive" data-action="visio-decline" data-id="${id}">Refuser</button>`;
+      acts = `<button class="cell cell--action" data-action="visio-accept" data-id="${id}">${icon('checkmark', 20)}<span>${t('visio.accept')}</span></button>
+          <button class="cell cell--destructive" data-action="visio-decline" data-id="${id}">${t('visio.decline')}</button>`;
     } else if (['accepted', 'live'].includes(c.state) && visioJoinWindow(c, now)) {
-      acts = `<button class="cell cell--action" data-action="visio-join" data-id="${id}">${icon('video', 20)}<span>Rejoindre la visio</span></button>`;
+      acts = `<button class="cell cell--action" data-action="visio-join" data-id="${id}">${icon('video', 20)}<span>${t('visio.join')}</span></button>`;
     }
     if (['proposed', 'accepted'].includes(c.state) && !(c.state === 'proposed' && !c.asCoach)) {
-      acts += `<button class="cell cell--destructive" data-action="visio-cancel" data-id="${id}">Annuler la visio</button>`;
+      acts += `<button class="cell cell--destructive" data-action="visio-cancel" data-id="${id}">${t('visio.cancelCall')}</button>`;
     }
     return `<div class="group visio-slot">${info}${acts}</div>`;
   }).join('');
-  return `<div class="group-title">Visios prévues</div>${rows}`;
+  return `<div class="group-title">${t('visio.scheduled')}</div>${rows}`;
 }
 
 // Rappels locaux des visios acceptées (seulement si la liste a changé)
@@ -52,16 +52,16 @@ async function visioProposeSheet(uid) {
   const durations = VISIO_DURATIONS.map(m => `<option value="${m}"${m === 30 ? ' selected' : ''}>${m} min</option>`).join('');
   const body = `
     <div class="plan-form visio-form">
-      <div class="plan-form__row"><label class="plan-form__label" for="visioDay">Jour</label>
+      <div class="plan-form__row"><label class="plan-form__label" for="visioDay">${t('visio.fDay')}</label>
         <input type="date" id="visioDay" class="date-input" value="${day}" min="${localISO(Date.now())}"></div>
-      <div class="plan-form__row"><label class="plan-form__label" for="visioTime">Heure</label>
+      <div class="plan-form__row"><label class="plan-form__label" for="visioTime">${t('visio.fTime')}</label>
         <input type="time" id="visioTime" class="date-input" value="${time}"></div>
-      <label class="plan-form__row"><span class="plan-form__label">Durée</span>
+      <label class="plan-form__row"><span class="plan-form__label">${t('plan.fDuration')}</span>
         <select id="visioDur" class="plan-form__select">${durations}</select></label>
       <p class="plan-form__hint" id="visioErr" role="alert"></p>
-      <p class="plan-form__hint">${esc(visioName(uid))} reçoit la proposition dans l'app et l'accepte ou la refuse. Une fois acceptée, vous recevez tous les deux un rappel 10 minutes avant.</p>
+      <p class="plan-form__hint">${t('visio.proposeHint', { name: esc(visioName(uid)) })}</p>
     </div>`;
-  await sheet({ title: 'Proposer une visio', confirm: 'Proposer', body,
+  await sheet({ title: t('visio.propose'), confirm: t('visio.proposeBtn'), body,
     onConfirm: async panel => {
       const [y, mo, da] = $('#visioDay', panel).value.split('-').map(Number), [h, mi] = $('#visioTime', panel).value.split(':').map(Number);
       const at = new Date(y, (mo || 1) - 1, da || 1, h || 0, mi || 0).getTime(), dur = Number($('#visioDur', panel).value);
@@ -73,7 +73,7 @@ async function visioProposeSheet(uid) {
       visioNudge(r.call);
       Native.requestNotificationPermission?.();
       haptic('success');
-      announce('Visio proposée');
+      announce(t('visio.proposed'));
       return true;
     } });
 }
@@ -84,18 +84,18 @@ async function visioRespondFlow(id, accept) {
   visioNudge(r.call);
   if (accept) { await Native.requestNotificationPermission?.(); visioRemindSig = null; visioReminders(); }
   haptic(accept ? 'success' : 'light');
-  announce(accept ? 'Visio acceptée' : 'Visio refusée');
+  announce(accept ? t('visio.accepted') : t('visio.declined'));
 }
 async function visioCancelFlow(id) {
   const c = visioCallById(id);
   if (!c) return;
-  const ok = await dialog({ type: 'sheet', title: 'Annuler cette visio ?', message: `${visioWhenText(c)}. ${visioName(visioKeyOf(c))} le verra dans l'app.`,
-    actions: [{ label: 'Annuler la visio', value: true, style: 'destructive' }, { label: 'Garder', style: 'cancel' }] });
+  const ok = await dialog({ type: 'sheet', title: t('visio.cancelAsk'), message: t('visio.cancelMsg', { when: visioWhenText(c), name: visioName(visioKeyOf(c)) }),
+    actions: [{ label: t('visio.cancelCall'), value: true, style: 'destructive' }, { label: t('visio.keep'), style: 'cancel' }] });
   if (ok !== true) return;
   const r = await visioCancel(id);
   if (!r.ok) { showToast(visioErrorText(r.kind), { error: true }); return; }
   visioNudge(c);
-  announce('Visio annulée');
+  announce(t('visio.cancelled'));
 }
 async function visioJoinFlow(id) {
   if (visioLive) return;

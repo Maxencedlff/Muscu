@@ -1,0 +1,19 @@
+/* iOS permission texts in English (Info.plist keeps the French ones, development region fr). */
+
+"NSAppleMusicUsageDescription" = "MDLF Training shows the song that's playing and lets you control it during your workout.";
+
+"NSCameraUsageDescription" = "MDLF Training uses the camera to scan a food's barcode or the QR code that links your computer (coach), to photograph or scan a paper training plan (the text is read right on your device; the photo is sent as is, to Anthropic, only if you ask for help from the AI), for your profile photo, for your progress photos, and during a video call with your coach or client (the picture goes straight to the other person, end-to-end encrypted, and is never recorded). Progress photos are kept encrypted in your vault on your iPhone; only the ones you choose to send to your coach as check-in photos leave it, encrypted for your coach only. In a check-in, it is also used to film a short video of a rep for your coach: it is encrypted on your iPhone for your coach only and is only sent if you attach it to the check-in.";
+
+"NSMicrophoneUsageDescription" = "MDLF Training uses the microphone when you dictate your training plan, when you record a voice message or a video for your coach in a check-in, and during a video call with your coach or client. Dictation: your voice is turned into text right on your device; it is neither recorded nor sent. Check-in: the audio is encrypted on your device for your coach only, and is only sent if you attach it to the check-in. Video call: your voice goes straight to the other person, end-to-end encrypted, and the call is never recorded.";
+
+"NSSpeechRecognitionUsageDescription" = "MDLF Training turns your dictation into text to fill in your training plan. Recognition happens on your device, offline. If your device can't do it offline, dictation isn't offered.";
+
+"NSPhotoLibraryUsageDescription" = "MDLF Training opens your photo library so you can pick your profile photo, visible to your friends and your coach, or a progress photo. A progress photo is kept encrypted in your vault on your iPhone; it only leaves it if you choose to send it to your coach as a check-in photo, encrypted for your coach only. In a check-in, you can also pick a short video of a rep there: it is encrypted on your iPhone for your coach only and is only sent if you attach it to the check-in.";
+
+"NSPhotoLibraryAddUsageDescription" = "MDLF Training saves your workout image to Photos when you choose “Save image”.";
+
+"NSFaceIDUsageDescription" = "MDLF Training uses Face ID to open your progress photo vault.";
+
+"NSHealthShareUsageDescription" = "MDLF Training reads your weight from Health to track your bulk alongside your lifts, your runs and bike rides (Apple Watch, Strava…) to show them in your history and take your leg fatigue into account, and your sleep to show your night next to your recovery. This data stays on your iPhone. The only exception, if you turn it on yourself in “Share with my coach”: the app also reads your steps and cardio workouts, and sends your coach, and only your coach, a daily summary (step count, sleep duration, cardio minutes), which is also used to prefill the check-ins your coach asks you for. Nothing else from Health leaves your iPhone.";
+
+"NSHealthUpdateUsageDescription" = "MDLF Training saves your finished workouts to Health: strength training as a “Traditional Strength Training” workout, and cardio done on a machine (treadmill, bike, elliptical, rower, stair stepper) as its own type, with its duration, estimated energy and distance.";

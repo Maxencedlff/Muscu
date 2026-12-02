@@ -18,27 +18,27 @@ function deskShopView(plan, train) {
 }
 
 function deskShopListHtml(view) {
-  if (!view.total) return '<div class="empty">Ce plan n\'a pas encore d\'aliment.</div>';
+  if (!view.total) return `<div class="empty">${t('sited.shopEmpty')}</div>`;
   return view.aisles.map(g => `<h3 class="gh gap"><span>${esc(g.aisle.label)}</span><span class="r num">${g.rows.length}</span></h3>
-    <ul class="group" aria-label="${esc(g.aisle.label)}">${g.rows.map(r => `<li><div class="row"><span class="grow">${esc(foodName(r.name))}${r.cooked ? '<span class="t2 blk">pesé cuit</span>' : ''}</span>
+    <ul class="group" aria-label="${esc(g.aisle.label)}">${g.rows.map(r => `<li><div class="row"><span class="grow">${esc(foodName(r.name))}${r.cooked ? `<span class="t2 blk">${esc(t('shop.cooked'))}</span>` : ''}</span>
       <span class="v num"><b>${esc(r.qty.main)}</b>${r.qty.sub ? `<span class="t2 blk">${esc(r.qty.sub)}</span>` : ''}</span></div></li>`).join('')}</ul>`).join('');
 }
 
 function deskShopDialog(plan) {
-  const dlg = deskDtDialog('dt-dlg shop-dlg', 'Liste de courses');
+  const dlg = deskDtDialog('dt-dlg shop-dlg', t('shop.title'));
   const session = plan.days?.mode === 'session';
   let train = 4;
   const paint = () => {
     const { view } = deskShopView(plan, train);
-    const stepper = session ? `<div class="shop-train"><span class="grow">Séances par semaine<span class="t2 blk">Les autres jours prennent les repas des jours de repos.</span></span>
-        <button type="button" class="btn ic" data-shop="minus" aria-label="Une séance de moins" ${train <= 0 ? 'disabled' : ''}>−</button>
+    const stepper = session ? `<div class="shop-train"><span class="grow">${esc(t('sited.shopWorkouts'))}<span class="t2 blk">${esc(t('shop.trainSub'))}</span></span>
+        <button type="button" class="btn ic" data-shop="minus" aria-label="${esc(t('shop.trainLess'))}" ${train <= 0 ? 'disabled' : ''}>−</button>
         <b class="num" aria-live="polite">${train}</b>
-        <button type="button" class="btn ic" data-shop="plus" aria-label="Une séance de plus" ${train >= 7 ? 'disabled' : ''}>+</button></div>` : '';
-    dlg.innerHTML = `<h2 class="dlg-t">${esc(`Liste de courses · ${plan.name}`)}</h2>
-      <p class="dlg-p">Ce que ton élève achète pour une semaine, du lundi au dimanche, rayon par rayon. Quantités des repas prévus additionnées, sans les repas masqués, arrondies au-dessus. Ton élève la retrouve dans l'app, sous Nutrition.</p>
+        <button type="button" class="btn ic" data-shop="plus" aria-label="${esc(t('shop.trainMore'))}" ${train >= 7 ? 'disabled' : ''}>+</button></div>` : '';
+    dlg.innerHTML = `<h2 class="dlg-t">${esc(t('sited.shopTitle', { name: dietPlanNameShown(plan) }))}</h2>
+      <p class="dlg-p">${t('sited.shopText')}</p>
       ${stepper}
       <div class="shop-list">${deskShopListHtml(view)}</div>
-      <div class="dlg-f"><button type="button" class="btn" data-shop="close">Fermer</button>${view.total ? `<button type="button" class="btn fill" data-shop="copy">${deskIcon('copy', 'sm')}Copier la liste</button>` : ''}</div>`;
+      <div class="dlg-f"><button type="button" class="btn" data-shop="close">${esc(t('common.close'))}</button>${view.total ? `<button type="button" class="btn fill" data-shop="copy">${deskIcon('copy', 'sm')}${esc(t('sited.shopCopy'))}</button>` : ''}</div>`;
     frTypoNode(dlg);
   };
   paint();
@@ -55,8 +55,8 @@ function deskShopDialog(plan) {
     }
     if (a === 'copy') {
       const { s, view } = deskShopView(plan, train);
-      try { await navigator.clipboard.writeText(shopShareText(view, { range: shopRangeText(s), plan: plan.name })); deskToast('Liste copiée'); }
-      catch { deskToast('Copie impossible'); }
+      try { await navigator.clipboard.writeText(shopShareText(view, { range: shopRangeText(s), plan: dietPlanNameShown(plan) })); deskToast(t('sited.shopCopied')); }
+      catch { deskToast(t('sited.shopCopyFail')); }
     }
   });
   dlg.showModal();

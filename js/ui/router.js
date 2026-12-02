@@ -9,11 +9,11 @@ let navPaintPending = false;   // show() a lancé enter() et n'a pas encore dess
 
 // Racine de chaque onglet : les fonctions renderXxx gardent leur nom de vue historique
 const TABS = {
-  train:    { root: 'dashboard', label: 'Entraînement', icon: 'dumbbell',      action: 'go-home' },
-  history:  { root: 'history',   label: 'Historique',   icon: 'clock.history', action: 'go-history' },
-  progress: { root: 'stats',     label: 'Progrès',      icon: 'chart',         action: 'go-stats' },
-  program:  { root: 'my-programmes', label: 'Programme',    icon: 'list.bullet',   action: 'go-program' },
-  friends:  { root: 'friends',   label: 'Social',       icon: 'person.2',      action: 'go-friends' },   // js/features/social-ui.js ; « Coach » pour un compte coach (friendsTabMeta)
+  train:    { root: 'dashboard', label: t('nav.tabTrain'), icon: 'dumbbell',      action: 'go-home' },
+  history:  { root: 'history',   label: t('nav.tabHistory'),  icon: 'clock.history', action: 'go-history' },
+  progress: { root: 'stats',     label: t('nav.tabProgress'),    icon: 'chart',         action: 'go-stats' },
+  program:  { root: 'my-programmes', label: t('nav.tabProgram'),  icon: 'list.bullet',   action: 'go-program' },
+  friends:  { root: 'friends',   label: t('nav.tabSocial'),     icon: 'person.2',      action: 'go-friends' },   // js/features/social-ui.js ; « Coach » pour un compte coach (friendsTabMeta)
 };
 const TAB_OF_ROOT = Object.fromEntries(Object.entries(TABS).map(([t, v]) => [v.root, t]));
 

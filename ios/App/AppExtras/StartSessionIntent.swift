@@ -8,8 +8,10 @@ import AppIntents
 ///
 /// Apple (App Intents, « App Shortcuts ») : un AppShortcutsProvider dans la cible de l'app rend le
 /// raccourci disponible dès l'installation, sans réglage ; chaque phrase doit contenir le nom de l'app
-/// (\(.applicationName)). Les phrases sont en français, langue de développement de l'app
-/// (CFBundleDevelopmentRegion = fr).
+/// (\(.applicationName)). Les phrases sont écrites en français, langue de développement de l'app
+/// (CFBundleDevelopmentRegion = fr), et servent de clés de traduction : titre et description dans
+/// App/{fr,en}.lproj/Localizable.strings, phrases dans App/{fr,en}.lproj/AppShortcuts.strings
+/// (\(.applicationName) y est écrit ${applicationName}). Changer un texte ici = changer sa clé dans ces fichiers.
 struct StartSessionIntent: AppIntent {
     static let title: LocalizedStringResource = "Démarrer ma séance"
     static let description = IntentDescription("Ouvre MDLF Training sur la prochaine séance de ton programme, ou sur la séance en cours.")

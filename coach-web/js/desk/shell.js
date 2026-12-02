@@ -61,16 +61,16 @@ function deskIcon(name, cls = '') { return `<svg class="i ${cls}" viewBox="0 0 2
 // Navigation : seulement ce qui est ouvert (vagues 1, 2 et 4, Plans de nutrition le 25/11). Planning et Mes programmes n'y
 // sont pas annoncés « bientôt » : un lien qui ne mène nulle part est du bruit ; ils y entreront le jour où ils ouvrent.
 const DESK_NAV = [
-  { id: 'students', label: 'Élèves', icon: 'students', href: '#/' },
-  { id: 'messages', label: 'Messages', icon: 'messages', href: '#/messages' },
-  { id: 'checkins', label: 'Bilans reçus', icon: 'checkins', href: '#/bilans-recus' },
-  { id: 'templates', label: 'Mes bilans', icon: 'templates', href: '#/bilans' },
-  { id: 'diet', label: 'Plans de nutrition', icon: 'diet', href: '#/plans-diete' },
+  { id: 'students', label: t('site.shell.navStudents'), icon: 'students', href: '#/' },
+  { id: 'messages', label: t('site.shell.navMessages'), icon: 'messages', href: '#/messages' },
+  { id: 'checkins', label: t('site.shell.navCheckins'), icon: 'checkins', href: '#/bilans-recus' },
+  { id: 'templates', label: t('site.shell.navTemplates'), icon: 'templates', href: '#/bilans' },
+  { id: 'diet', label: t('site.shell.navDiets'), icon: 'diet', href: '#/plans-diete' },
 ];
 
 function deskNavItem(n, on, { badge = 0, count = null } = {}) {
   const label = n.label;
-  const extra = badge ? `<span class="badge" aria-label="${badge} non lus">${badge}</span>` : count !== null && count !== undefined ? `<span class="count">${count}</span>` : '';
+  const extra = badge ? `<span class="badge" aria-label="${t('site.shell.unread', { n: badge })}">${badge}</span>` : count !== null && count !== undefined ? `<span class="count">${count}</span>` : '';
   return `<a class="nav-i${on ? ' on' : ''}" href="${n.href}"${on ? ' aria-current="page"' : ''}>${deskIcon(n.icon)}<span class="lbl">${esc(label)}</span>${extra}</a>`;
 }
 
@@ -80,20 +80,20 @@ function deskFrame({ active, main, students = null, counts = null }) {
   const cnt = { students, checkins: counts?.checkins ?? null, templates: counts?.templates ?? null, diet: counts?.diets ?? null };
   const badges = { messages: counts?.unread || 0 };
   const items = DESK_NAV.map(n => deskNavItem(n, n.id === active, { count: cnt[n.id] ?? null, badge: badges[n.id] || 0 })).join('');
-  const barItems = (deskHost?.exit ? `<button type="button" class="nav-i" data-action="host-exit">${deskIcon('back')}<span class="lbl">L'appli</span></button>` : '')
+  const barItems = (deskHost?.exit ? `<button type="button" class="nav-i" data-action="host-exit">${deskIcon('back')}<span class="lbl">${t('site.shell.appShort')}</span></button>` : '')
     + DESK_NAV.map(n => deskNavItem(n, n.id === active, { badge: badges[n.id] || 0 })).join('')
-    + `<a class="nav-i${active === 'settings' ? ' on' : ''}" href="#/reglages"${active === 'settings' ? ' aria-current="page"' : ''}>${deskIcon('settings')}<span class="lbl">Réglages</span></a>`;
+    + `<a class="nav-i${active === 'settings' ? ' on' : ''}" href="#/reglages"${active === 'settings' ? ' aria-current="page"' : ''}>${deskIcon('settings')}<span class="lbl">${t('site.shell.settings')}</span></a>`;
   return `<div class="app">
-  <aside class="side" aria-label="Navigation">
+  <aside class="side" aria-label="${t('site.shell.navigation')}">
     <div class="brand">MDLF <span>Coach</span></div>
-    <nav class="nav" aria-label="Rubriques">${items}</nav>
-    <nav class="nav foot" aria-label="Compte">
-      ${deskHost?.exit ? `<button type="button" class="nav-i" data-action="host-exit">${deskIcon('back')}<span class="lbl">Revenir à l'appli</span></button>` : ''}
-      <a class="nav-i${active === 'settings' ? ' on' : ''}" href="#/reglages"${active === 'settings' ? ' aria-current="page"' : ''}>${deskIcon('settings')}<span class="lbl">Réglages</span></a>
+    <nav class="nav" aria-label="${t('site.shell.sections')}">${items}</nav>
+    <nav class="nav foot" aria-label="${t('site.shell.account')}">
+      ${deskHost?.exit ? `<button type="button" class="nav-i" data-action="host-exit">${deskIcon('back')}<span class="lbl">${t('site.shell.backToApp')}</span></button>` : ''}
+      <a class="nav-i${active === 'settings' ? ' on' : ''}" href="#/reglages"${active === 'settings' ? ' aria-current="page"' : ''}>${deskIcon('settings')}<span class="lbl">${t('site.shell.settings')}</span></a>
     </nav>
   </aside>
   <main class="main" id="main" tabindex="-1">${main}</main>
-  <nav class="tabbar" aria-label="Rubriques">${barItems}</nav>
+  <nav class="tabbar" aria-label="${t('site.shell.sections')}">${barItems}</nav>
 </div>`;
 }
 
@@ -110,13 +110,13 @@ function deskToast(text) {
 
 // Confirmation (supprimer, quitter avec des changements) : dialogue modal hors de #app (jamais effacé par un rendu),
 // focus sur « Annuler », Échap annule. Rend une promesse : true si confirmé.
-function deskConfirm({ title, text = '', ok = 'Confirmer', danger = false, cancel = true }) {
+function deskConfirm({ title, text = '', ok = t('site.shell.confirm'), danger = false, cancel = true }) {
   return new Promise(resolve => {
     const dlg = document.createElement('dialog');
     dlg.className = 'confirm';
     dlg.setAttribute('aria-labelledby', 'cf-title');
     dlg.innerHTML = `<h2 id="cf-title" class="dlg-t">${esc(title)}</h2>${text ? `<p class="dlg-p">${esc(text)}</p>` : ''}
-      <div class="dlg-f">${cancel ? '<button type="button" class="btn" data-cf="no">Annuler</button>' : ''}<button type="button" class="btn ${danger ? 'danger' : 'tint'}" data-cf="yes">${esc(ok)}</button></div>`;
+      <div class="dlg-f">${cancel ? `<button type="button" class="btn" data-cf="no">${t('common.cancel')}</button>` : ''}<button type="button" class="btn ${danger ? 'danger' : 'tint'}" data-cf="yes">${esc(ok)}</button></div>`;
     frTypoNode(dlg);
     document.body.appendChild(dlg);
     let answer = false;
@@ -128,7 +128,7 @@ function deskConfirm({ title, text = '', ok = 'Confirmer', danger = false, cance
 }
 // Choix dans une liste (Signaler : la raison ; Envoyer un programme : lequel) : dialogue modal, boutons radio, « Annuler »
 // et Échap rendent null. options : [[valeur, libellé, détail?]]. Rend une promesse : la valeur choisie, ou null.
-function deskChoose({ title, text = '', options, ok = 'Choisir', danger = false }) {
+function deskChoose({ title, text = '', options, ok = t('site.shell.choose'), danger = false }) {
   return new Promise(resolve => {
     const dlg = document.createElement('dialog');
     dlg.className = 'confirm choose';
@@ -138,7 +138,7 @@ function deskChoose({ title, text = '', options, ok = 'Choisir', danger = false 
         <span class="circ" aria-hidden="true">${deskIcon('check', 'xs')}</span><span class="grow">${esc(l)}${d ? `<span class="t2 blk">${esc(d)}</span>` : ''}</span></button>`).join('');
     dlg.innerHTML = `<h2 id="ch-title" class="dlg-t">${esc(title)}</h2>${text ? `<p class="dlg-p">${esc(text)}</p>` : ''}
       <div class="group ch-list" role="radiogroup" aria-labelledby="ch-title">${opts()}</div>
-      <div class="dlg-f"><button type="button" class="btn" data-cf="no">Annuler</button><button type="button" class="btn ${danger ? 'danger' : 'tint'}" data-cf="yes" disabled>${esc(ok)}</button></div>`;
+      <div class="dlg-f"><button type="button" class="btn" data-cf="no">${t('common.cancel')}</button><button type="button" class="btn ${danger ? 'danger' : 'tint'}" data-cf="yes" disabled>${esc(ok)}</button></div>`;
     frTypoNode(dlg);
     document.body.appendChild(dlg);
     let answer = null;

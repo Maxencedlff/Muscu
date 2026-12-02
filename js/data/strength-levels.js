@@ -8,7 +8,7 @@
 
 const STRENGTH_DAY = 86_400_000;
 // Débutant : sous le seuil Novice ; les quatre seuils de STRENGTH_STANDARDS sont Novice, Intermédiaire, Avancé, Élite
-const STRENGTH_LEVELS = ['Débutant', 'Novice', 'Intermédiaire', 'Avancé', 'Élite'];
+const STRENGTH_LEVELS = ['beginner', 'novice', 'intermediate', 'advanced', 'elite'].map(k => t(`level.${k}`));   // affichés, jamais enregistrés
 const STRENGTH_LIFTS = [
   { id: 'squat',    name: 'Squat barre' },
   { id: 'bench',    name: 'Développé couché barre' },

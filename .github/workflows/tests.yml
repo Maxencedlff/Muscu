@@ -35,7 +35,9 @@ concurrency:
 jobs:
   unit:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 20 → 30 (02/12) : le démontage complet des retours arrière (rollback_nuit_check.sh) refait la base à chaque
+    # migration et dépasse 14 min avec celles de décembre ; le job entier passait 20 min
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -114,6 +116,8 @@ jobs:
         run: bash tests/sql/testeurs_verrou_rollback_test.sh
       - name: Retour arrière des durées de conservation RGPD (préparé, pas appliqué)
         run: bash tests/sql/rgpd_durees_rollback_test.sh
+      - name: Retour arrière de la langue du compte (préparé, pas appliqué)
+        run: bash tests/sql/langue_rollback_test.sh
       - name: Contenu web de l'app iOS
         run: npm ci && npm run web:build
       - name: Lint (ESLint, erreurs réelles)
@@ -230,6 +234,15 @@ jobs:
           PPL_ENGINES: ${{ matrix.engine }}
           HOME: /root
         run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_diete.py
+      # Site du coach en anglais (docs/ANGLAIS.md, vague 3) : navigateur en-US et fr-FR, aucun texte français en anglais,
+      # rien de coupé en anglais là où le français tient, réglage Langue. Chromium seulement : le job WebKit est déjà
+      # près de sa limite de 15 min (passé sur WebKit en local et sur Firefox en CI le 02/12)
+      - name: Site du coach en anglais, ${{ matrix.engine }}
+        if: matrix.engine == 'chromium'
+        env:
+          PPL_ENGINES: ${{ matrix.engine }}
+          HOME: /root
+        run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_anglais.py
       - name: Liste de courses d'un plan (aperçu, copie), ${{ matrix.engine }}
         env:
           PPL_ENGINES: ${{ matrix.engine }}

@@ -34,7 +34,7 @@ function plDrawHtml(perSide, plates) {
     return el;
   }).join('');
   const sleeveEnd = Math.max(x + 30, 150);
-  return `<svg class="pl__svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${perSide.length ? `Un côté de la barre : ${platesText(perSide)}` : 'Barre à vide'}">
+  return `<svg class="pl__svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${perSide.length ? t('session.platesOneSide', { plates: platesText(perSide) }) : t('session.platesEmptyBar')}">
       <rect class="pl__bar" x="0" y="${barY - 5}" width="${Math.min(W, sleeveEnd)}" height="10" rx="2"/>
       <rect class="pl__collar" x="${x0}" y="${barY - 16}" width="22" height="32" rx="3"/>
       ${rects}
@@ -45,10 +45,10 @@ function plDrawHtml(perSide, plates) {
 // côté sans unité et le total sans nom, lus « 10, 40 kg ») ; cible inatteignable : la charge la plus proche
 function plResultHtml(r, target, unit) {
   const u = unit === 'lb' ? 'lb' : 'kg';
-  if (r.belowBar) return `<span class="pl__warn">Sous le poids de la barre (${fmtNum(r.total)}\u00a0${u})</span>`;
-  const side = r.perSide.length ? `<b>${platesText(r.perSide)}\u00a0${u}</b> de chaque côté` : '<b>Barre seule</b>';
-  if (r.exact) return `${side} · Total\u00a0: ${fmtNum(r.total)}\u00a0${u}`;
-  return `${side} · <span class="pl__warn">Total\u00a0: ${fmtNum(r.total)}\u00a0${u} au plus proche</span> (cible ${fmtNum(target)}\u00a0${u})`;
+  if (r.belowBar) return `<span class="pl__warn">${t('session.platesBelowBar', { total: `${fmtNum(r.total)}\u00a0${u}` })}</span>`;
+  const side = r.perSide.length ? t('session.platesEachSide', { load: `<b>${platesText(r.perSide)}\u00a0${u}</b>` }) : `<b>${t('session.platesBarOnly')}</b>`;
+  if (r.exact) return `${side} · ${t('session.platesTotal', { total: `${fmtNum(r.total)}\u00a0${u}` })}`;
+  return `${side} · <span class="pl__warn">${t('session.platesClosest', { total: `${fmtNum(r.total)}\u00a0${u}` })}</span> ${t('session.platesTarget', { target: `${fmtNum(target)}\u00a0${u}` })}`;
 }
 
 // Jeu de disques proposé : les disques standard de l'unité et ceux ajoutés par la personne, du plus lourd au plus léger
@@ -64,32 +64,32 @@ function platesSheetHtml() {
   const cur = toUnitW(s?.weight);
   // La charge atteignable diffère de celle inscrite dans la série à faire : un toucher la reporte
   const apply = s && !s.done && !r.belowBar && r.total !== cur
-    ? `<button class="pl__apply" data-action="pl-apply">Mettre ${fmtNum(r.total)} ${u} dans la série</button>` : '';
+    ? `<button class="pl__apply" data-action="pl-apply">${t('session.platesApply', { load: `${fmtNum(r.total)} ${u}` })}</button>` : '';
   return `
     <div class="rs rs--plates pl">
-      <div class="rs__title">Disques · ${esc(ex.name)}</div>
+      <div class="rs__title">${esc(t('session.platesTitle', { name: exName(ex.name) }))}</div>
       <div class="pl__target">
-        <button class="rs__round num" data-action="pl-adj" data-d="-1" aria-label="Moins ${fmtNum(plStep())} ${u}">${icon('minus', 26)}</button>
+        <button class="rs__round num" data-action="pl-adj" data-d="-1" aria-label="${t('session.platesMinus', { load: `${fmtNum(plStep())} ${u}` })}">${icon('minus', 26)}</button>
         <div class="pl__val num" aria-live="polite"><span id="plTarget">${fmtNum(pl.target)}</span> <span class="pl__unit">${u}</span></div>
-        <button class="rs__round num" data-action="pl-adj" data-d="1" aria-label="Plus ${fmtNum(plStep())} ${u}">${icon('plus', 26)}</button>
+        <button class="rs__round num" data-action="pl-adj" data-d="1" aria-label="${t('session.platesPlus', { load: `${fmtNum(plStep())} ${u}` })}">${icon('plus', 26)}</button>
       </div>
       ${plDrawHtml(r.perSide, setup.plates)}
       <div class="pl__result num" aria-live="polite">${plResultHtml(r, pl.target, setup.unit)}</div>
       ${apply}
       <div class="pl__row">
-        <span class="pl__lbl">Barre</span>
-        <div class="rs-seg pl__bars" role="group" aria-label="Poids de la barre">
+        <span class="pl__lbl">${t('session.platesBar')}</span>
+        <div class="rs-seg pl__bars" role="group" aria-label="${t('session.platesBarWeight')}">
           ${BAR_CHOICES[setup.unit].map(b => `<button class="rs-seg__btn num" data-action="pl-bar" data-bar="${b}" aria-pressed="${setup.bar === b}">${fmtNum(b)} ${u}</button>`).join('')}
         </div>
       </div>
       <div class="pl__row pl__row--top">
-        <span class="pl__lbl">Disques</span>
-        <div class="pl__chips" role="group" aria-label="Disques disponibles">
-          ${plChoices(setup).map(p => `<button class="ax__chip num" data-action="pl-plate" data-plate="${p}" aria-pressed="${setup.plates.includes(p)}" aria-label="Disque de ${fmtNum(p)} ${u}">${fmtNum(p)}</button>`).join('')}
-          <button class="ax__chip" data-action="pl-other" aria-label="Ajouter un autre disque">${icon('plus', 14)} Autre</button>
+        <span class="pl__lbl">${t('session.plates')}</span>
+        <div class="pl__chips" role="group" aria-label="${t('session.platesAvailable')}">
+          ${plChoices(setup).map(p => `<button class="ax__chip num" data-action="pl-plate" data-plate="${p}" aria-pressed="${setup.plates.includes(p)}" aria-label="${t('session.plateOf', { load: `${fmtNum(p)} ${u}` })}">${fmtNum(p)}</button>`).join('')}
+          <button class="ax__chip" data-action="pl-other" aria-label="${t('session.platesAddOther')}">${icon('plus', 14)} ${t('session.platesOther')}</button>
         </div>
       </div>
-      <button class="rs__done rs__done--primary" data-action="sheet-done">OK</button>
+      <button class="rs__done rs__done--primary" data-action="sheet-done">${t('common.ok')}</button>
     </div>`;
 }
 
@@ -97,7 +97,7 @@ function openPlatesSheet(ei, si) {
   const ex = activeSession?.exercises[ei];
   if (!ex) return;
   pl = { ei, si, target: plInitialTarget(ex.sets[si]) };
-  openSessSheet({ cls: 'sess-sheet--plates', label: 'Disques', html: platesSheetHtml(), onClose: () => { pl = null; } });
+  openSessSheet({ cls: 'sess-sheet--plates', label: t('session.plates'), html: platesSheetHtml(), onClose: () => { pl = null; } });
 }
 // Redessine la feuille ouverte (cible, barre ou disques changés)
 function refreshPlatesSheet() {
@@ -127,7 +127,7 @@ function warmupProposal(ex) {
 // moins en moins de répétitions, une convention courante (dans l'esprit du NSCA et de Starting Strength),
 // arrondie à ce qui se charge ; séries marquées « Échauffement », hors volume et hors records.
 function warmupNoteText(n) {
-  return `${plural(n, 'série légère', 'séries légères')} pour préparer les muscles. ${n > 1 ? 'Elles ne comptent' : 'Elle ne compte'} pas dans les records.`;
+  return t('warmup.note', { n });
 }
 
 function warmupSheetHtml(ei) {
@@ -138,24 +138,24 @@ function warmupSheetHtml(ei) {
   const goal  = first ? (String(first.reps ?? '').trim() || setGoal(ex, first)) : '';
   const rows = sets.map(s => `
         <div class="wu__row num" role="listitem">
-          <span class="wu__pct">${Math.round(s.pct * 100)} %</span>
+          <span class="wu__pct">${t('warmup.pct', { n: String(Math.round(s.pct * 100)) })}</span>
           <span class="wu__set">${fmtNum(s.load)} ${u} × ${s.reps}</span>
         </div>`).join('');
   return `
     <div class="rs rs--warmup wu">
-      <div class="rs__title">Échauffement · ${esc(ex.name)}</div>
-      <div class="wu__sub num">Pour ta série de ${fmtNum(base)}\u00a0${u}${goal ? ` × ${esc(goal)}` : ''}</div>
-      ${sets.length ? `<div class="wu__list" role="list">${rows}</div>` : '<div class="wu__empty">Charge trop légère pour un échauffement. Commence directement.</div>'}
+      <div class="rs__title">${esc(t('warmup.title', { name: exName(ex.name) }))}</div>
+      <div class="wu__sub num">${t('warmup.forSet', { load: `${fmtNum(base)}\u00a0${u}${goal ? ` × ${esc(goal)}` : ''}` })}</div>
+      ${sets.length ? `<div class="wu__list" role="list">${rows}</div>` : `<div class="wu__empty">${t('warmup.tooLight')}</div>`}
       ${sets.length ? `<p class="wu__note">${warmupNoteText(sets.length)}</p>` : ''}
-      ${sets.length ? `<button class="rs__done rs__done--primary" data-action="wu-add">Ajouter ${plural(sets.length, 'série', 'séries')}</button>` : ''}
-      <button class="rs__done" data-action="sheet-done">${sets.length ? 'Annuler' : 'OK'}</button>
+      ${sets.length ? `<button class="rs__done rs__done--primary" data-action="wu-add">${t('warmup.add', { n: sets.length })}</button>` : ''}
+      <button class="rs__done" data-action="sheet-done">${sets.length ? t('common.cancel') : t('common.ok')}</button>
     </div>`;
 }
 
 function openWarmupSheet(ei) {
   if (!activeSession?.exercises[ei]) return;
   wuEi = ei;
-  openSessSheet({ cls: 'sess-sheet--warmup', label: 'Échauffement', html: warmupSheetHtml(ei), onClose: () => { wuEi = null; } });
+  openSessSheet({ cls: 'sess-sheet--warmup', label: t('warmup.label'), html: warmupSheetHtml(ei), onClose: () => { wuEi = null; } });
 }
 
 // Séries d'échauffement insérées avant les séries de travail ; « Annuler » les retire tant qu'aucune n'est faite
@@ -173,7 +173,7 @@ function addWarmup(ei) {
   haptic();
   persistSession();
   render();
-  sessionUndo(`Échauffement ajouté\u00a0: ${added.length}\u00a0${added.length > 1 ? 'séries' : 'série'}`, { target: { ex }, onAction: () => {
+  sessionUndo(t('warmup.added', { n: added.length }), { target: { ex }, onAction: () => {
     if (!activeSession || activeSession.exercises[ei] !== ex || added.some(s => s.done)) return;
     ex.sets = ex.sets.filter(s => !added.includes(s));
     persistSession();
@@ -193,9 +193,9 @@ function bandPickerHtml(ex, ei) {
   const left = ex.sets.filter(s => !s.done && !isWarmupSet(s));
   if (!left.length) return '';
   const on = b => left.every(s => (parseFloat(s.weight) || 0) === b.kg);
-  return `<div class="band-pick" role="group" aria-label="Élastique">
+  return `<div class="band-pick" role="group" aria-label="${t('session.band')}">
       ${ASSIST_BANDS.map(b => `<button class="band-pick__btn" data-action="set-band" data-ei="${ei}" data-kg="${b.kg}" aria-pressed="${on(b)}"
-        aria-label="Élastique ${b.label.toLowerCase()}, aide de ${b.kg} kg"><span class="band-pick__dot" style="background:${b.color}" aria-hidden="true"></span><span class="num">${fmtW(String(b.kg), { plain: true })} ${unitLbl()}</span></button>`).join('')}
+        aria-label="${t('session.bandAria', { color: b.label.toLowerCase(), kg: String(b.kg) })}"><span class="band-pick__dot" style="background:${b.color}" aria-hidden="true"></span><span class="num">${fmtW(String(b.kg), { plain: true })} ${unitLbl()}</span></button>`).join('')}
     </div>`;
 }
 
@@ -229,7 +229,7 @@ registerActions({
     if (!pl) return;
     const u = plateUnit(), p = parseFloat(el.dataset.plate), cur = plateSetup().plates;
     const next = cur.includes(p) ? cur.filter(x => x !== p) : [...cur, p];
-    if (!next.length) { showToast('Garde au moins un disque'); return; }
+    if (!next.length) { showToast(t('session.platesKeepOne')); return; }
     savePlates({ [u]: next });
     haptic();
     refreshPlatesSheet();
@@ -237,7 +237,7 @@ registerActions({
   'pl-other': async () => {
     if (!pl) return;
     const u = plateUnit();
-    const v = await askNumber({ title: 'Autre disque', message: `Poids d'un disque, en ${u === 'lb' ? 'lb' : 'kg'} (0,25 à 50).`, value: '', unit: u === 'lb' ? 'lb' : 'kg', min: PLATE_MIN, max: PLATE_MAX, decimal: true });
+    const v = await askNumber({ title: t('session.platesOtherTitle'), message: t('session.platesOtherMsg', { unit: u === 'lb' ? 'lb' : 'kg' }), value: '', unit: u === 'lb' ? 'lb' : 'kg', min: PLATE_MIN, max: PLATE_MAX, decimal: true });
     if (v === null || !pl) return;
     savePlates({ [u]: [...plateSetup().plates, Math.round(v * 4) / 4] });
     refreshPlatesSheet();
@@ -255,7 +255,7 @@ registerActions({
     persistSession();
     render();
     refreshPlatesSheet();
-    showToast(`Série ${setDisplayNo(ex.sets, pl.si)} : ${fmtW(s.weight, { plain: true })} ${unitLbl()}`);
+    showToast(t('session.platesApplied', { n: String(setDisplayNo(ex.sets, pl.si)), load: `${fmtW(s.weight, { plain: true })} ${unitLbl()}` }));
   },
   'wu-add': () => {
     if (wuEi !== null) addWarmup(wuEi);

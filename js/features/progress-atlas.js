@@ -14,7 +14,7 @@ function progressAtlasHtml(span = muscleSpan, toWork = []) {
   const { levels } = partLoad(span);
   const on = Object.fromEntries(Object.entries(levels).filter(([, l]) => l > 0));
   const outline = toWork.filter(it => !it.sets).flatMap(it => it.ids);
-  return atlasBoxHtml(bodyAtlasHtml(on, { className: 'mcard__map', title: 'Muscles travaillés', tap: true, tiers: true, tip: 'load', crop: false, captions: true, outline }), 'mcard__box');
+  return atlasBoxHtml(bodyAtlasHtml(on, { className: 'mcard__map', title: t('progress.musclesWorked'), tap: true, tiers: true, tip: 'load', crop: false, captions: true, outline }), 'mcard__box');
 }
 
 // Cellule « À travailler » : 3 noms au plus, puis « + N autres » qui déplie la liste entière (« Moins » la replie, panel
@@ -24,16 +24,16 @@ function progressAtlasHtml(span = muscleSpan, toWork = []) {
 const ATLAS_TO_WORK_SHOWN = 3;
 function atlasToWorkNameHtml(it) {
   const state = it.sets > 0 ? 1 : 0;
-  return `<button class="mlow__name" data-action="atlas-to-work" data-muscle="${it.key}" aria-pressed="false" aria-label="${esc(it.label)}, ${MUSCLE_LEVEL_WORDS[state].toLowerCase()} : voir sur le personnage">${muscleLevelDot(state)}${esc(it.label)}</button>`;
+  return `<button class="mlow__name" data-action="atlas-to-work" data-muscle="${it.key}" aria-pressed="false" aria-label="${t('progress.toWorkSr', { muscle: esc(it.label), state: MUSCLE_LEVEL_WORDS[state].toLowerCase() })}">${muscleLevelDot(state)}${esc(it.label)}</button>`;
 }
 function atlasToWorkHtml(items) {
-  if (!items.length) return '<span class="cell__title cell__title--reg">Tous les muscles à l\'objectif</span>';
+  if (!items.length) return `<span class="cell__title cell__title--reg">${t('progress.allAtGoal')}</span>`;
   // 3 noms, texte très grand compris (panel t13 : une seule liste, 3 pastilles ; avant, 2 et une phrase en double)
   const shown = items.slice(0, ATLAS_TO_WORK_SHOWN), more = items.length - shown.length;
-  return `<span class="cell__title cell__title--reg">À travailler</span>
-    <span class="cell__sub mlow">${shown.map(atlasToWorkNameHtml).join('')}${more ? `<button class="mlow__more" data-action="atlas-to-work-all" aria-expanded="false" aria-label="Voir les ${more} autres muscles à travailler">+ ${more} autre${more > 1 ? 's' : ''}</button>` : ''}</span>
-    <template class="mlow__all">${items.map(atlasToWorkNameHtml).join('')}<button class="mlow__more" data-action="atlas-to-work-all" aria-expanded="true">Moins</button></template>
-    <template class="mlow__few">${shown.map(atlasToWorkNameHtml).join('')}${more ? `<button class="mlow__more" data-action="atlas-to-work-all" aria-expanded="false" aria-label="Voir les ${more} autres muscles à travailler">+ ${more} autre${more > 1 ? 's' : ''}</button>` : ''}</template>`;
+  return `<span class="cell__title cell__title--reg">${t('progress.toWork')}</span>
+    <span class="cell__sub mlow">${shown.map(atlasToWorkNameHtml).join('')}${more ? `<button class="mlow__more" data-action="atlas-to-work-all" aria-expanded="false" aria-label="${t('progress.moreSr', { n: more })}">${t('progress.moreBtn', { n: more })}</button>` : ''}</span>
+    <template class="mlow__all">${items.map(atlasToWorkNameHtml).join('')}<button class="mlow__more" data-action="atlas-to-work-all" aria-expanded="true">${t('progress.less')}</button></template>
+    <template class="mlow__few">${shown.map(atlasToWorkNameHtml).join('')}${more ? `<button class="mlow__more" data-action="atlas-to-work-all" aria-expanded="false" aria-label="${t('progress.moreSr', { n: more })}">${t('progress.moreBtn', { n: more })}</button>` : ''}</template>`;
 }
 
 // Toucher un nom d'« À travailler » : sur le personnage de Progrès, seuls ses sous-muscles gris ou pâles restent mis en
@@ -50,12 +50,12 @@ function atlasToWorkShow(btn) {
   if (again) return;
   const kind = bodyKind(map.dataset.body), pl = partLoad(muscleSpan);
   // Une ligne par sous-muscle : son état (pastille), son nom (l'état en mots s'il porte le nom du muscle), ses séries
-  const row = (lv, name, weekly) => `<p class="btip__level">${muscleLevelDot(lv)}<span>${esc(name)} : ${weekly ? weeklyTxt(weekly) : 'aucune série'}</span></p>`;
+  const row = (lv, name, weekly) => `<p class="btip__level">${muscleLevelDot(lv)}<span>${esc(t('progress.tipRow', { name, sets: weekly ? weeklyTxt(weekly) : t('progress.noSets') }))}</span></p>`;
   // Tout le groupe à 0 (panel atlas-bas t4 : « Mollets, gastrocnémien médial : aucune série » trois fois) : une seule ligne
   const rows = !it.sets ? row(0, it.label, 0)
     : it.ids.map(id => { const lv = pl.levels[id] || 0; return row(lv, atlasPartTitle(id) === it.label ? MUSCLE_LEVEL_WORDS[lv] : atlasPartTitle(id), pl.weekly[id]); }).join('');
   const html = `<p class="btip__title">${esc(it.label)}</p>${rows}
-    <button class="btip__link" data-action="go-stats-muscles" data-muscle="${it.key}">Séries par muscle${icon('chevron.right', 14)}</button>`;
+    <button class="btip__link" data-action="go-stats-muscles" data-muscle="${it.key}">${t('progress.setsPerMuscle')}${icon('chevron.right', 14)}</button>`;
   // Marques : le contour des sous-muscles (gris compris : sans calque, ils se verraient mal), qui restent jusqu'à « Tout afficher »
   for (const fig of map.querySelectorAll('.body-map__fig')) {
     const view = fig.classList.contains('body-map__back') ? 'back' : 'front';
@@ -66,7 +66,7 @@ function atlasToWorkShow(btn) {
   atlasIsoChip(map, it.label);
   const named = card.querySelector(`.mlow__name[data-muscle="${it.key}"]`) || btn;
   named.setAttribute('aria-pressed', 'true');
-  named.insertAdjacentHTML('afterend', '<button class="mlow__reset" data-action="atlas-to-work-reset">Tout afficher</button>');
+  named.insertAdjacentHTML('afterend', `<button class="mlow__reset" data-action="atlas-to-work-reset">${t('progress.showAll')}</button>`);
   atlasInfoShow(map, html, null, named);
   const r0 = map.getBoundingClientRect();
   if (r0.top < 0 || r0.bottom > innerHeight) map.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -90,14 +90,14 @@ function atlasIsoChip(map, label) {
   const box = map?.closest('.atlas-box');
   box?.parentElement?.querySelector(':scope > .atlas-box__iso')?.remove();
   if (!box || label == null) return;
-  box.insertAdjacentHTML('afterend', `<div class="atlas-box__iso"><span class="atlas-box__iso-name">Seulement : ${esc(label)}</span><button class="atlas-box__iso-all" data-action="atlas-iso-all"><span class="atlas-box__iso-txt">Tout afficher</span>${icon('xmark', 18)}</button></div>`);
+  box.insertAdjacentHTML('afterend', `<div class="atlas-box__iso"><span class="atlas-box__iso-name">${esc(t('progress.onlyMuscle', { muscle: label }))}</span><button class="atlas-box__iso-all" data-action="atlas-iso-all"><span class="atlas-box__iso-txt">${t('progress.showAll')}</span>${icon('xmark', 18)}</button></div>`);
 }
 
 // Dessin et son bouton Agrandir, dans un coin du dessin (panel affichage-e t3 : un grand vide le séparait du
 // personnage) : en haut à droite, où ne passent ni la tête ni les bras ; carte cadrée sur les jambes : en bas à droite
 // (les mains sont en haut). Le bouton dit qu'on peut zoomer (panel t1) ; fiche et Progrès
 function atlasBoxHtml(mapHtml, className, corner = 'top') {
-  return `<div class="atlas-box atlas-box--${corner} ${className}">${mapHtml}<button class="mpanel__zoom" data-action="atlas-open" aria-label="Agrandir le personnage">${icon('arrow.up.left.and.arrow.down.right', 20)}<span class="mpanel__zoom-txt" aria-hidden="true">Agrandir</span></button></div>`;
+  return `<div class="atlas-box atlas-box--${corner} ${className}">${mapHtml}<button class="mpanel__zoom" data-action="atlas-open" aria-label="${t('progress.enlargeSr')}">${icon('arrow.up.left.and.arrow.down.right', 20)}<span class="mpanel__zoom-txt" aria-hidden="true">${t('progress.enlarge')}</span></button></div>`;
 }
 
 // Légende des 3 états (carte de Progrès, Séries par muscle, vue agrandie) : mêmes mots partout ; ranges : avec les bornes
@@ -116,15 +116,16 @@ function muscleLegendItemsHtml(ranges = true) {
 function atlasLoadTipHtml(part) {
   const pl = partLoad(muscleSpan), title = atlasPartTitle(part.id), sets = pl.sets[part.id] || 0;
   const lvl = pl.levels[part.id] || 0, weekly = pl.weekly[part.id] || 0;
-  const count = !roundSets(sets) ? `Aucune série ${muscleSpan === 'month' ? `en ${MUSCLE_SPANS.month.weeks} semaines` : 'depuis lundi'}`
-    : muscleSpan === 'month' ? `${setsTxt(sets)} en ${MUSCLE_SPANS.month.weeks} semaines, soit ${weekly} par semaine en moyenne`
-    : `${setsTxt(sets)} depuis lundi`;
+  const weeks = String(MUSCLE_SPANS.month.weeks);
+  const count = !roundSets(sets) ? (muscleSpan === 'month' ? t('progress.tipNoneMonth', { weeks }) : t('progress.tipNoneWeek'))
+    : muscleSpan === 'month' ? t('progress.tipMonth', { sets: setsTxt(sets), weeks, weekly: String(weekly) })
+    : t('progress.tipWeek', { sets: setsTxt(sets) });
   // Exercices : le plus de séries d'abord
   const top = partTopExercises(pl.byEx, part.id);
   return `<p class="btip__title" id="btipTitle">${esc(title)}</p>
     <p class="btip__sub">${count}</p>
     <p class="btip__level">${muscleLevelDot(lvl)}<span>${MUSCLE_LEVEL_WORDS[lvl]}</span></p>
-    ${top.length ? `<p class="btip__sub btip__top">Le plus : ${top.map(([ex]) => esc(ex)).join(', ')}</p>` : ''}
-    <p class="btip__sub btip__target">Objectif : ${MUSCLE_LEVEL_FROM.at(-1)} séries par semaine</p>
-    ${part.parent ? `<button class="btip__link" data-action="go-stats-muscles" data-muscle="${part.parent}">Séries par muscle${icon('chevron.right', 14)}</button>` : ''}`;
+    ${top.length ? `<p class="btip__sub btip__top">${esc(t('progress.tipTop', { names: top.map(([ex]) => exName(ex)).join(', ') }))}</p>` : ''}
+    <p class="btip__sub btip__target">${t('progress.tipTarget', { n: String(MUSCLE_LEVEL_FROM.at(-1)) })}</p>
+    ${part.parent ? `<button class="btip__link" data-action="go-stats-muscles" data-muscle="${part.parent}">${t('progress.setsPerMuscle')}${icon('chevron.right', 14)}</button>` : ''}`;
 }

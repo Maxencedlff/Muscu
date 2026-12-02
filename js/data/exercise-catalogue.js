@@ -31,7 +31,7 @@
 // le vacuum (Urquhart 2005, EMG à fil fin : transverse avant oblique interne, grand droit peu actif ; docs/VACUUM.md).
 // group : groupe de la Bibliothèque où il se range (MUSCLE_GROUPS, muscles.js).
 const DEEP_MUSCLES = {
-  transverse: { label: 'Transverse', long: 'Transverse (profond)', group: 'abdominaux' },
+  transverse: { label: t('muscle.transverse'), long: t('muscle.transverseLong'), group: 'abdominaux' },
 };
 const DEEP_TARGETS = { Vacuum: ['transverse'] };
 function deepMuscleLabel(id, long = false) { return (long ? DEEP_MUSCLES[id]?.long : DEEP_MUSCLES[id]?.label) || ''; }
@@ -43,7 +43,8 @@ function deepRuleMuscles(rk) {
   return deep ? Object.freeze({ primary: [], secondary: [], deep: deep[1], source: 'rules' }) : null;
 }
 // Mots de recherche des muscles profonds (searchWords) : le vacuum est trouvé par « transverse », « abdos », « ventre »
-const DEEP_WORDS = { transverse: 'transverse abdominaux abdos ventre' };
+// (en anglais, aussi par « abs », « core », « stomach »)
+const DEEP_WORDS = { transverse: `transverse abdominaux abdos ventre${isEn() ? ' abs abdominis core stomach' : ''}` };
 function deepMuscleWords(m) { return (m?.deep || []).map(id => DEEP_WORDS[id] || ''); }
 // Muscles connus : au moins un principal, ou un muscle profond (vacuum) ; sinon l'app les demande
 function musclesKnown(m) { return !!(m?.primary?.length || m?.deep?.length); }
@@ -56,13 +57,13 @@ function deepInGroup(m, f) {
 // Ordre = ordre des filtres ; les identifiants sont repris tels quels par sanitizeData (store.js).
 // short : libellé des lignes de la Bibliothèque (sous-titre tenu sur une ligne), le libellé entier sinon
 const EQUIPMENT = [
-  { id: 'aucun',    label: 'Sans matériel' },
-  { id: 'halteres', label: 'Haltères et banc', short: 'Haltères' },
-  { id: 'barre',    label: 'Tractions et dips', short: 'Barre fixe' },
-  { id: 'elastique', label: 'Élastiques' },
-  { id: 'kettlebell', label: 'Kettlebell' },
-  { id: 'cardio',   label: 'Cardio' },
-  { id: 'salle',    label: 'Salle' },
+  { id: 'aucun',    label: t('equip.none') },
+  { id: 'halteres', label: t('equip.dumbbells'), short: t('equip.dumbbellsShort') },
+  { id: 'barre',    label: t('equip.bar'), short: t('equip.barShort') },
+  { id: 'elastique', label: t('equip.bands') },
+  { id: 'kettlebell', label: t('equip.kettlebell') },
+  { id: 'cardio',   label: t('equip.cardio') },
+  { id: 'salle',    label: t('equip.gym') },
 ];
 const EXERCISE_CATALOGUE = [
   // Pectoraux
@@ -286,7 +287,8 @@ const EXERCISE_CATALOGUE = [
   aliases: Object.freeze(aliases.split('|').map(a => a.trim()).filter(Boolean)),
 }));
 // Par nom normalisé et par alias : un ancien nom (« Pull-ups ») ou le nom anglais retrouve sa fiche ;
-// puis par clé souple (looseKey, muscles.js) pour les pluriels, tirets et espaces tapés autrement
+// puis par clé souple (looseKey, muscles.js) pour les pluriels, tirets et espaces tapés autrement.
+// Le nom anglais affiché retrouve aussi sa fiche : ajouté à ces deux index par js/data/exercise-names.js
 const CATALOGUE_BY_NAME = new Map(EXERCISE_CATALOGUE.flatMap(e =>
   [e.name, ...e.aliases].map(n => [normName(n), e])));
 const CATALOGUE_BY_LOOSE_KEY = new Map(EXERCISE_CATALOGUE.flatMap(e =>
@@ -316,6 +318,7 @@ function exerciseNameKey(name) { return normName(currentExerciseName(name)); }
 function sameExerciseName(a, b) { return exerciseNameKey(a) === exerciseNameKey(b); }
 
 function catalogueNames() { return EXERCISE_CATALOGUE.map(e => e.name); }
+// Nom affiché d'un exercice (anglais) : exName, js/data/exercise-names.js
 // Nom de la fiche quand le nom tapé en est un alias ou une forme proche (« Pec fly » → « Pec deck »,
 // « Hack squats » → « Hack squat ») : affiché discrètement « = Pec deck » sous le nom (aliasNoteHtml).
 // null si le nom est celui de la fiche (aux accents, majuscules et espaces près) ou hors bibliothèque.

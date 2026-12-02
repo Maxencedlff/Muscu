@@ -120,15 +120,38 @@ function portionNText(n) {
   if (half) return whole ? `${whole} ½` : '½';
   return String(Math.round(n));
 }
-// Nom de l'unité accordé : pluriel à partir de 2 (règle française : « 1 ½ baguette », « 2 baguettes »)
-const portionUnitWord = (n, p) => (n >= 2 ? p.pl : p.u);
+// Unités connues, dans la langue de l'app : les données gardent l'unité en français (it.por, food.portion, paquet
+// d'Open Food Facts). Clé retrouvée par le mot français du dictionnaire (une unité inconnue s'affiche telle quelle)
+const PORTION_UNIT_KEYS = ['nutri.uEggWhite', 'nutri.uEggYolk', 'nutri.uEgg', 'nutri.uEspressoCup', 'nutri.uMug', 'nutri.uCup', 'nutri.uGlass',
+  'nutri.uBowl', 'nutri.uPetitSuisse', 'nutri.uPot', 'nutri.uCroissant', 'nutri.uPainChocolat', 'nutri.uPainRaisins', 'nutri.uPainLait',
+  'nutri.uBrioche', 'nutri.uSlice', 'nutri.uMadeleine', 'nutri.uBaguette', 'nutri.uSandwich', 'nutri.uPanini', 'nutri.uPaniniRoll', 'nutri.uWrap',
+  'nutri.uBanana', 'nutri.uApple', 'nutri.uPear', 'nutri.uOrange', 'nutri.uKiwi', 'nutri.uClementine', 'nutri.uSteak100', 'nutri.uSteak125',
+  'nutri.uFillet', 'nutri.uCutlet', 'nutri.uSquare', 'nutri.uTbsp', 'nutri.uTsp', 'nutri.uScoop', 'nutri.uUnit', 'nutri.uServing',
+  'nutri.uBiscuit', 'nutri.uBar', 'nutri.uPacket', 'nutri.uPiece', 'nutri.uBottle', 'nutri.uCan', 'nutri.uBox',
+  'nutri.uBriocheShort', 'nutri.uSteak100Short', 'nutri.uSteak125Short', 'nutri.uTbspShort', 'nutri.uTspShort'];
+let portionUnitKeys = null;
+function portionUnitKey(u) {
+  portionUnitKeys ||= new Map(PORTION_UNIT_KEYS.map(k => [tIn('fr', k, { n: 1 }), k]));
+  return portionUnitKeys.get(u);
+}
+// Mot d'unité (singulier français, ou nom court du bouton) affiché dans la langue de l'app
+function portionUnitShown(w, n = 1) {
+  const k = isEn() && portionUnitKey(w);
+  return k ? t(k, { n: n > 1 ? 2 : 1 }) : w;
+}
+// Nom de l'unité accordé : pluriel à partir de 2 (règle française : « 1 ½ baguette », « 2 baguettes ») ; en anglais
+// au-delà de 1 (« 1 ½ baguettes »)
+const portionUnitWord = (n, p) => {
+  const k = isEn() && portionUnitKey(p.u);
+  return k ? t(k, { n: n > 1 ? 2 : 1 }) : (n >= 2 ? p.pl : p.u);
+};
 // « 2 œufs », « ½ baguette »
 function portionText(n, p) { return `${portionNText(n)} ${portionUnitWord(n, p)}`; }
 // Lu par VoiceOver : « 2 œufs », « une demie baguette » ; « 1 ½ baguette » → « 1 baguette et demie »
 function portionSpoken(n, p) {
   const whole = Math.floor(n), half = Math.abs(n - whole - 0.5) < 0.01;
   if (!half) return `${Math.round(n)} ${portionUnitWord(n, p)}`;
-  return whole ? `${whole} ${portionUnitWord(n, p)} et demie` : `une demie ${p.u}`;
+  return whole ? t('nutri.portionAndHalf', { whole, u: portionUnitWord(n, p) }) : t('nutri.portionHalf', { u: portionUnitWord(0.5, p) });
 }
 // Grammes de n unités (arrondis au gramme, comme it.g)
 const portionGrams = (n, p) => Math.round(n * p.g);
@@ -188,7 +211,7 @@ function dietQtyUnits(food, por = null) {
   if (por && !units.some(u => u.u === por.u)) units.unshift({ u: por.u, pl: por.pl, g: por.g });
   return units.slice(0, 2);
 }
-const dietQtyLabel = u => { const s = u.s || u.u; return s.charAt(0).toUpperCase() + s.slice(1); };
+const dietQtyLabel = u => { const s = portionUnitShown(u.s || u.u); return s.charAt(0).toUpperCase() + s.slice(1); };
 
 // État de départ : unité déjà choisie, sinon grammes si une quantité est donnée, sinon 1 unité
 function dietQtyInit(units, init) {
@@ -204,11 +227,11 @@ function dietQtyInit(units, init) {
 function dietQtyValue(units, mode, raw) {
   if (mode < 0) {
     const g = num(raw, 1, DIET_G_MAX);
-    return g === null ? { err: `Quantité : de 1 à ${fmtNum(DIET_G_MAX)} g.` } : { g: Math.round(g), por: null };
+    return g === null ? { err: t('nutri.errQty', { max: fmtNum(DIET_G_MAX) }) } : { g: Math.round(g), por: null };
   }
   const u = units[mode], n0 = num(raw, 0.5, PORTION_N_MAX);
-  if (n0 === null) return { err: `De ${u.half ? '½' : '1'} à ${PORTION_N_MAX} ${u.pl}.` };
+  if (n0 === null) return { err: t('nutri.errUnits', { min: u.half ? '½' : '1', max: PORTION_N_MAX, units: portionUnitWord(PORTION_N_MAX, u) }) };
   const n = portionClampN(n0, u), g = portionGrams(n, u);
-  if (g > DIET_G_MAX) return { err: `${fmtNum(DIET_G_MAX)} g au plus.` };
+  if (g > DIET_G_MAX) return { err: t('nutri.errGramsMax', { max: fmtNum(DIET_G_MAX) }) };
   return { g, por: { n, u: u.u, pl: u.pl, g: u.g } };
 }

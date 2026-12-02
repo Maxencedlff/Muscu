@@ -22,30 +22,30 @@ const DESK_IDLE_WARN_MS = DESK_IDLE_MS - 2 * 60_000;
 // login.info : information neutre en haut du formulaire (session fermée pour inactivité), jamais une erreur de saisie
 const ui = { filter: 'todo', query: '', weeks: DESK_WEEKS_SHOWN, login: { step: 'email', email: '', busy: false, error: '', errField: false, info: '' } };
 const DESK_EXPIRED_TEXT = {
-  idle: 'Session fermée après 30 minutes sans activité : reconnecte-toi.',
-  keep: 'Session fermée après 90 jours sans visite : reconnecte-toi.',
-  moved: '« Rester connecté sur cet ordinateur » a changé dans un autre onglet : reconnecte-toi ici.',
-  out: 'Tu t’es déconnecté dans un autre onglet : reconnecte-toi ici.',
+  idle: t('site.main.expiredIdle'),
+  keep: t('site.main.expiredKeep'),
+  moved: t('site.main.expiredMoved'),
+  out: t('site.main.expiredOut'),
 };
 // Interrupteur « Rester connecté sur cet ordinateur » (écran de connexion et Réglages)
 function deskKeepRowHtml(where) {
   const on = deskKeep();
-  return `<div class="row keep"><div class="grow"><span id="keep-l-${where}">Rester connecté sur cet ordinateur</span><span class="t2 blk" id="keep-d-${where}">Seulement sur ton ordinateur personnel${on ? ' : la session reste ouverte tant que tu reviens au moins une fois tous les 90 jours.' : '.'}</span></div>
+  return `<div class="row keep"><div class="grow"><span id="keep-l-${where}">${t('site.main.keep')}</span><span class="t2 blk" id="keep-d-${where}">${t(on ? 'site.main.keepOn' : 'site.main.keepOff')}</span></div>
     <button type="button" class="switch" role="switch" id="keep-${where}" aria-checked="${on}" aria-labelledby="keep-l-${where}" aria-describedby="keep-d-${where}" data-action="keep"><span></span></button></div>`;
 }
 const view = { dash: null, dashAt: 0, dashError: null, student: null, notCoach: false, appleNew: false };
 
 const DESK_ERRORS = {
-  offline: 'Pas d\'Internet : vérifie ta connexion et réessaie.',
-  signed_out: 'Ta session est terminée : reconnecte-toi.',
-  not_found: 'Cet élève ne te suit plus.',
-  rate_limited: 'Trop de demandes : réessaie dans une minute.',
-  server: 'Le serveur ne répond pas. Réessaie dans un instant.',
+  offline: t('site.main.errOffline'),
+  signed_out: t('site.main.errSignedOut'),
+  not_found: t('site.main.errNotFound'),
+  rate_limited: t('site.main.errRate'),
+  server: t('site.main.errServer'),
 };
 function deskErrorText(kind) { return DESK_ERRORS[kind] || DESK_ERRORS.server; }
 // Connexion : textes de l'app (AUTH_ERROR_TEXT), sauf ceux propres à l'iPhone
 function deskAuthText(kind) {
-  if (kind === 'disabled' || kind === 'no_account' || kind === 'not_authorized') return 'Aucun compte MDLF n\'utilise cette adresse pour se connecter. Prends l\'adresse de ton compte coach (dans l\'app : Réglages › Compte).';
+  if (kind === 'disabled' || kind === 'no_account' || kind === 'not_authorized') return t('site.main.errNoAccount');
   return AUTH_ERROR_TEXT[kind] || DESK_ERRORS[kind] || DESK_ERRORS.server;
 }
 
@@ -121,50 +121,66 @@ function deskLoginHtml() {
   const email = l.step === 'email';
   return `<main class="login" id="main" tabindex="-1"><div class="login-card">
     <div class="brand lg">MDLF <span>Coach</span></div>
-    <h1 class="title">${email ? 'Connexion' : 'Code reçu par e-mail'}</h1>
-    <p class="sub">${email ? 'Avec le compte coach de ton app MDLF Training : Apple, Google, ou un code à 6 chiffres reçu par e-mail.' : `Code envoyé à ${esc(l.email)}. Il est valable 10 minutes.`}</p>
+    <h1 class="title">${email ? t('site.main.loginTitle') : t('site.main.codeTitle')}</h1>
+    <p class="sub">${email ? t('site.main.loginSub') : t('site.main.codeSub', { email: esc(l.email) })}</p>
     <p class="info" id="login-info" role="status">${esc(l.info)}</p>
     ${email ? deskLoginButtonsHtml(l.busy) : ''}
     <form class="login-f" data-form="${email ? 'email' : 'code'}" novalidate>
       ${email
-    ? `<label class="fld"><span>Adresse e-mail</span><input id="login-email" type="email" name="email" autocomplete="email" inputmode="email" required value="${esc(l.email)}" ${l.error && l.errField ? 'aria-invalid="true" aria-describedby="login-err"' : ''}></label>`
-    : `<label class="fld"><span>Code à 6 chiffres</span><input id="login-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" required ${l.error && l.errField ? 'aria-invalid="true" aria-describedby="login-err"' : ''}></label>`}
+    ? `<label class="fld"><span>${t('site.main.emailLabel')}</span><input id="login-email" type="email" name="email" autocomplete="email" inputmode="email" required value="${esc(l.email)}" ${l.error && l.errField ? 'aria-invalid="true" aria-describedby="login-err"' : ''}></label>`
+    : `<label class="fld"><span>${t('site.main.codeLabel')}</span><input id="login-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" required ${l.error && l.errField ? 'aria-invalid="true" aria-describedby="login-err"' : ''}></label>`}
       <p class="err" id="login-err" role="alert">${esc(l.error)}</p>
-      <button class="btn tint lg wide" ${l.busy ? 'disabled aria-busy="true"' : ''}>${email ? 'Recevoir un code' : 'Se connecter'}</button>
-      ${email ? '' : '<button type="button" class="btn link" data-action="login-back">Changer d\'adresse ou renvoyer un code</button>'}
+      <button class="btn tint lg wide" ${l.busy ? 'disabled aria-busy="true"' : ''}>${email ? t('site.main.getCode') : t('site.main.signIn')}</button>
+      ${email ? '' : `<button type="button" class="btn link" data-action="login-back">${t('site.main.loginBack')}</button>`}
     </form>
     <div class="group login-keep">${deskKeepRowHtml('login')}</div>
     <p class="note">${deskApple.state === 'off'
-    ? 'Ton compte utilise seulement Apple ? La connexion avec Apple n\'a pas pu se charger (réseau, bloqueur de contenu) : recharge la page, ou ajoute ton adresse e-mail dans l\'app, Réglages › Compte › Moyens de connexion.'
-    : 'Ton compte utilise seulement Apple ou Google ? Choisis le même bouton que dans l\'app, avec le même identifiant.'}</p>
-    <p class="note">Sur un ordinateur partagé, la session se ferme après 30 minutes sans activité.</p>
+    ? t('site.main.appleOff')
+    : t('site.main.appleGoogleHint')}</p>
+    <p class="note">${t('site.main.sharedNote')}</p>
   </div></main>`;
 }
 // Apple puis Google, puis « ou » et l'e-mail (chaque bouton disparaît si son script n'a pas pu se charger)
 function deskLoginButtonsHtml(busy) {
   const apple = deskAppleButtonHtml(busy, { separator: false });
-  return `${apple}${deskGoogleButtonHtml(busy)}<div class="or" role="separator" aria-label="ou"><span aria-hidden="true">ou</span></div>`;
+  return `${apple}${deskGoogleButtonHtml(busy)}<div class="or" role="separator" aria-label="${t('site.auth.or')}"><span aria-hidden="true">${t('site.auth.or')}</span></div>`;
 }
 function deskNotCoachHtml() {
   return `<main class="login" id="main" tabindex="-1"><div class="login-card"><div class="brand lg">MDLF <span>Coach</span></div>
-    <h1 class="title">Réservé aux coachs</h1>
+    <h1 class="title">${t('site.main.coachOnly')}</h1>
     <p class="sub">${view.appleNew
-    ? 'Cet identifiant n\'avait pas encore de compte MDLF. Déconnecte-toi, puis reconnecte-toi avec le même identifiant Apple ou Google que dans l\'app.'
-    : 'Ce compte n\'est pas un compte coach validé. La demande se fait dans l\'app : Réglages › Coach › Devenir coach.'}</p>
-    <button type="button" class="btn lg wide" data-action="signout">${deskIcon('signout', 'sm')}Se déconnecter</button></div></main>`;
+    ? t('site.main.appleNew')
+    : t('site.main.notCoach')}</p>
+    <button type="button" class="btn lg wide" data-action="signout">${deskIcon('signout', 'sm')}${t('site.main.signOut')}</button></div></main>`;
 }
 function deskSettingsHtml() {
   const email = desk.user?.email || '';
-  return deskFrame({ active: 'settings', students: view.dash?.rows.length ?? null, counts: deskCounts(), main: `<div class="head"><div class="grow"><h1 class="title">Réglages</h1></div></div>
-    <section class="narrow" aria-labelledby="h-acc"><h2 class="gh" id="h-acc">Compte</h2><div class="group">
-      <div class="row"><div class="grow">Connecté${email ? ` avec ${esc(email)}` : ''}</div></div>
-      ${deskHosted() ? (deskHost.exit ? `<button type="button" class="row act" data-action="host-exit">${deskIcon('back', 'sm')}<span class="grow">Revenir à l'appli</span></button>` : '')
-    : `${deskKeepRowHtml('settings')}<button type="button" class="row act" data-action="signout">${deskIcon('signout', 'sm')}<span class="grow">Se déconnecter de cet ordinateur</span></button>`}
-    </div><div class="gfoot">Ton iPhone reste connecté. ${deskKeep()
-    ? 'Sur cet ordinateur, la session reste ouverte : elle se ferme après 90 jours sans visite, ou avec « Se déconnecter ». Rien de tes élèves n\'y est gardé.'
-    : 'Sur cet ordinateur, la session se ferme aussi après 30 minutes sans activité, et rien de tes élèves n\'y est gardé.'}</div></section>
+  return deskFrame({ active: 'settings', students: view.dash?.rows.length ?? null, counts: deskCounts(), main: `<div class="head"><div class="grow"><h1 class="title">${t('site.shell.settings')}</h1></div></div>
+    <section class="narrow" aria-labelledby="h-acc"><h2 class="gh" id="h-acc">${t('site.shell.account')}</h2><div class="group">
+      <div class="row"><div class="grow">${email ? t('site.main.signedInAs', { email: esc(email) }) : t('site.main.signedIn')}</div></div>
+      ${deskHosted() ? (deskHost.exit ? `<button type="button" class="row act" data-action="host-exit">${deskIcon('back', 'sm')}<span class="grow">${t('site.shell.backToApp')}</span></button>` : '')
+    : `${deskKeepRowHtml('settings')}<button type="button" class="row act" data-action="signout">${deskIcon('signout', 'sm')}<span class="grow">${t('site.main.signOutHere')}</span></button>`}
+    </div><div class="gfoot">${t(deskKeep() ? 'site.main.accFootKeep' : 'site.main.accFootIdle')}</div></section>
+    ${deskLangSettingsHtml()}
     ${deskInstallSettingsHtml()}
     ${deskPhSettingsHtml()}` });
+}
+// Langue du site (js/core/i18n.js) : Auto (langue du navigateur), Français ou English, gardée sur l'ordinateur (mdlf_lang,
+// la clé de l'app) ; changer recharge la page. Embarquée dans l'app : la langue est celle de l'app (coach-embed/bridge-start.js)
+function deskLangSettingsHtml() {
+  if (deskHosted()) return '';
+  const pref = langPref();
+  const btns = [['auto', t('common.langAuto')], ['fr', t('common.langFr')], ['en', t('common.langEn')]].map(([v, l]) =>
+    `<button type="button" class="${pref === v ? 'on' : ''}" aria-pressed="${pref === v}" data-action="set-lang" data-val="${v}"${v === 'auto' ? '' : ` lang="${v}"`}>${l}</button>`).join('');
+  return `<section class="narrow gap-t" aria-labelledby="h-lang"><h2 class="gh" id="h-lang">${t('common.language')}</h2>
+    <div class="group"><div class="row"><div class="seg" role="group" aria-labelledby="h-lang">${btns}</div></div></div>
+    <div class="gfoot">${t('site.main.langFoot')}</div></section>`;
+}
+function deskSetLang(v) {
+  if (v === langPref() || !['auto', ...LANGS].includes(v)) return;
+  setLangPref(v);
+  if (pickLang(v) === LANG) { deskRender(); return; }   // même langue au bout du compte (Auto sur un navigateur déjà dans cette langue)
+  location.reload();
 }
 
 function deskRender(opts = {}) {
@@ -173,8 +189,8 @@ function deskRender(opts = {}) {
   const route = deskRoute();
   if (route.name === 'settings') { deskPaint(deskSettingsHtml(), opts); return; }
   if (!view.dash) {
-    const body = view.dashError ? `<div class="empty" role="alert">${esc(deskErrorText(view.dashError))}<br><button type="button" class="btn tint" data-action="reload">Réessayer</button></div>`
-      : '<div class="empty" role="status">Chargement de tes élèves…</div>';
+    const body = view.dashError ? `<div class="empty" role="alert">${esc(deskErrorText(view.dashError))}<br><button type="button" class="btn tint" data-action="reload">${t('common.retry')}</button></div>`
+      : `<div class="empty" role="status">${t('site.main.loadingStudents')}</div>`;
     deskPaint(deskFrame({ active: 'students', main: body }), opts); return;
   }
   const frame = (active, main) => deskFrame({ active, students: view.dash.rows.length, counts: deskCounts(), main });
@@ -271,9 +287,9 @@ function deskWipe() {
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
   deskIdleBanner(false);
   deskInstallHintClose();
-  const t = document.getElementById('toast'); if (t) { t.hidden = true; t.textContent = ''; }
+  const toastEl = document.getElementById('toast'); if (toastEl) { toastEl.hidden = true; toastEl.textContent = ''; }
   deskPainted = '';
-  document.getElementById('app').innerHTML = '<main class="login" id="main" tabindex="-1"><div class="login-card"><div class="brand lg">MDLF <span>Coach</span></div><p class="sub" role="status">Session fermée.</p></div></main>';
+  document.getElementById('app').innerHTML = `<main class="login" id="main" tabindex="-1"><div class="login-card"><div class="brand lg">MDLF <span>Coach</span></div><p class="sub" role="status">${t('site.main.sessionClosed')}</p></div></main>`;
 }
 
 // ── Fin de session après 30 min sans geste ──────────────────
@@ -295,8 +311,8 @@ function deskIdleBanner(show) {
   const b = document.createElement('div');
   b.id = 'idle'; b.className = 'idle'; b.setAttribute('role', 'alertdialog');
   b.setAttribute('aria-labelledby', 'idle-t'); b.setAttribute('aria-describedby', 'idle-d');
-  b.innerHTML = `<div class="grow"><b id="idle-t">Toujours là ?</b><span class="t2 blk" id="idle-d">Sans geste de ta part, la session se ferme dans 2 minutes. Une réponse en cours sera gardée en brouillon.</span></div>
-    <button type="button" class="btn tint" data-action="idle-stay">Continuer</button>`;
+  b.innerHTML = `<div class="grow"><b id="idle-t">${t('site.main.idleTitle')}</b><span class="t2 blk" id="idle-d">${t('site.main.idleText')}</span></div>
+    <button type="button" class="btn tint" data-action="idle-stay">${t('common.continue')}</button>`;
   frTypoNode(b);
   document.body.appendChild(b);
   b.querySelector('button').focus({ preventScroll: true });
@@ -327,14 +343,14 @@ function deskIdleTick() {
 // Écran de connexion : seul l'interrupteur change (pas de nouveau rendu : l'adresse ou le code déjà tapés restent)
 function deskKeepToggle(where) {
   const on = !deskKeep();
-  if (!deskSetKeep(on)) { deskToast('Ton navigateur bloque le stockage : impossible de garder la session.'); return; }
+  if (!deskSetKeep(on)) { deskToast(t('site.main.keepBlocked')); return; }
   if (!desk.user) {
     const row = document.getElementById(`keep-${where}`)?.closest('.row');
     if (row) row.outerHTML = deskKeepRowHtml(where);
     deskPainted = '';
   } else { deskTouch(); deskIdleBanner(false); deskRender(); }
   document.getElementById(`keep-${where}`)?.focus();
-  if (desk.user) deskToast(on ? 'Session gardée sur cet ordinateur' : 'La session se fermera après 30 minutes sans activité');
+  if (desk.user) deskToast(t(on ? 'site.main.keepToastOn' : 'site.main.keepToastOff'));
 }
 // Choix changé dans un autre onglet (la session y a été déplacée) : la réponse en cours part en brouillon tant que la
 // session est encore en mémoire, l'écran est vidé, puis la page se recharge et le dit. Écran de connexion : l'interrupteur
@@ -355,8 +371,8 @@ window.addEventListener('storage', async e => {
 // ── Gestes ──────────────────────────────────────────────────
 
 async function deskCopy(code) {
-  try { await navigator.clipboard.writeText(code); deskToast('Code copié'); }
-  catch { deskToast(`Code : ${deskCodeText(code)}`); }
+  try { await navigator.clipboard.writeText(code); deskToast(t('site.main.codeCopied')); }
+  catch { deskToast(t('site.main.codeIs', { code: deskCodeText(code) })); }
 }
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-action]');
@@ -370,6 +386,7 @@ document.addEventListener('click', async e => {
   else if (a === 'reload') { if (deskRoute().name === 'student') deskOpenStudent(deskRoute().id, { force: true }); else deskRefresh({ force: true }); }
   else if (a === 'signout') deskEndSession({ forget: true });
   else if (a === 'idle-stay') deskActivity();
+  else if (a === 'set-lang') deskSetLang(el.dataset.val);
   else if (a === 'keep') deskKeepToggle(el.id === 'keep-settings' ? 'settings' : 'login');
   else if (a === 'host-exit') { if (await deskLeaveAllOk()) deskHost?.exit?.(); }
   else if (a === 'apple') deskAppleClick();

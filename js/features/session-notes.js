@@ -20,10 +20,10 @@ const NOTE_CLEAR = Object.freeze({ clear: true });   // valeur du choix « Effac
 // Une ligne de 140 caractères dans l'alerte iOS à champ ; « Supprimer » seulement s'il y a une note.
 // « Visible par toi seul » : vrai tant que le serveur ne transmet ni les notes d'exercice ni celles de série au coach
 // (private.session_for_coach) ; à revoir le jour où il les transmettra. La note de séance, elle, part au coach.
-async function askNote({ title, message, value = '', canClear = false, placeholder = 'Ex. siège cran 4' }) {
+async function askNote({ title, message, value = '', canClear = false, placeholder = t('note.placeholderEx') }) {
   const actions = canClear
-    ? [{ label: 'Enregistrer', style: 'preferred' }, { label: 'Supprimer', value: NOTE_CLEAR, style: 'destructive' }, { label: 'Annuler', style: 'cancel' }]
-    : [{ label: 'Annuler', style: 'cancel' }, { label: 'Enregistrer', style: 'preferred' }];
+    ? [{ label: t('common.save'), style: 'preferred' }, { label: t('common.delete'), value: NOTE_CLEAR, style: 'destructive' }, { label: t('common.cancel'), style: 'cancel' }]
+    : [{ label: t('common.cancel'), style: 'cancel' }, { label: t('common.save'), style: 'preferred' }];
   const r = await dialog({ title, message, input: { value, placeholder, text: true, max: NOTE_MAX, label: 'Note' }, actions });
   if (r === null || r === undefined) return null;
   if (r === NOTE_CLEAR) return NOTE_CLEAR;
@@ -47,11 +47,11 @@ function exNoteShown(ex) {
 function exNoteLineHtml(ex, ei, tag = '') {
   const n = exNoteShown(ex);
   if (!n) return '';
-  const lbl = n.own ? 'Note' : 'Dernière note';
+  const lbl = n.own ? t('note.own') : t('note.last');
   return `
-      <button class="ex-note" data-action="ex-note" data-ei="${ei}" aria-label="${tag ? `${esc(ex.name)}, ` : ''}${lbl} : ${esc(n.text)}. Modifier la note">
+      <button class="ex-note" data-action="ex-note" data-ei="${ei}" aria-label="${tag ? `${esc(exName(ex.name))}, ` : ''}${t('note.lineAria', { lbl, text: esc(n.text) })}">
         ${tag ? `<span class="ss-tag ss-tag--sm" aria-hidden="true">${tag}</span>` : icon('note', 14)}
-        <span class="ex-note__text" aria-hidden="true"><span class="ex-note__lbl">${lbl} :</span> ${esc(n.text)}</span>
+        <span class="ex-note__text" aria-hidden="true"><span class="ex-note__lbl">${t('note.lblColon', { lbl })}</span> ${esc(n.text)}</span>
       </button>`;
 }
 
@@ -63,27 +63,27 @@ function collapsedNoteLineHtml(ex) {
 // Lien texte (une icône = un sens : l'icône grise reste l'étiquette d'une note, jamais un bouton)
 function collapsedNoteBtnHtml(ex, ei) {
   const own = cleanNote(ex?.note);
-  return `<button class="ex-note-link" data-action="ex-note" data-ei="${ei}" aria-label="${own ? 'Modifier la note' : 'Ajouter une note'}, ${esc(ex.name)}">${own ? 'Modifier la note' : 'Note'}</button>`;
+  return `<button class="ex-note-link" data-action="ex-note" data-ei="${ei}" aria-label="${own ? t('note.edit') : t('note.add')}, ${esc(exName(ex.name))}">${own ? t('note.edit') : t('note.own')}</button>`;
 }
 
 // Choix du menu ⋯
-function exNoteMenuLabel(ex) { return exNoteShown(ex) ? 'Modifier la note' : 'Ajouter une note'; }
+function exNoteMenuLabel(ex) { return exNoteShown(ex) ? t('note.edit') : t('note.add'); }
 
 async function editExerciseNote(ei) {
   const ex = activeSession?.exercises[ei];
   if (!ex) return;
   const shown = exNoteShown(ex);
-  const r = await askNote({ title: ex.name, message: 'Affichée à ta prochaine séance de cet exercice. Visible par toi seul.', value: shown?.text || '', canClear: !!shown });
+  const r = await askNote({ title: exName(ex.name), message: t('note.exMsg'), value: shown?.text || '', canClear: !!shown });
   if (!r || !activeSession || activeSession.exercises[ei] !== ex) return;
   if (r === NOTE_CLEAR) {
     // La note de la séance d'abord ; sans elle, celle de la dernière fois, retirée de sa séance (synchronisée)
     if (ex.note !== undefined) delete ex.note;
     else if (shown?.last && clearHistoryExerciseNote(shown.last.hid, shown.last.xi)) save();
-    announce('Note supprimée');
+    announce(t('note.deleted'));
   } else {
     if (!shown?.own && shown?.text === r.text) return;   // « Dernière note » relue sans changement
     ex.note = r.text;
-    announce('Note enregistrée');
+    announce(t('note.saved'));
   }
   haptic();
   persistSession();
@@ -103,23 +103,23 @@ function setNoteBtnHtml(ex, ei, s, si, prevHtml, prevSpoken, who = '') {
   const own = cleanNote(s?.note), last = !own && !s?.done ? cleanNote(s?.prev?.note) : null;
   // La série et l'exercice sont dits par la tête de ligne et le groupe (js/features/session.js, renderSetRow)
   const of = who ? ` ${who}` : '';
-  const what = own ? `Note${of} : ${esc(own)}. Modifier la note`
-    : `Ajouter une note${of}${last ? `. La dernière fois : ${esc(last)}` : ''}`;
-  return `<button class="set-prev set-note-btn num${own ? ' set-note-btn--on' : ''}" data-action="set-note" data-ei="${ei}" data-si="${si}" aria-label="${prevSpoken ? `Avant ${prevSpoken}. ` : ''}${what}"><span class="set-note-btn__val">${prevHtml}</span>${own ? `<span class="set-note-btn__ico">${icon('note.fill', 14)}</span>` : ''}</button>`;
+  const what = own ? t('note.setOwnAria', { of, text: esc(own) })
+    : `${t('note.setAddAria', { of })}${last ? `. ${t('note.lastTime', { text: esc(last) })}` : ''}`;
+  return `<button class="set-prev set-note-btn num${own ? ' set-note-btn--on' : ''}" data-action="set-note" data-ei="${ei}" data-si="${si}" aria-label="${prevSpoken ? `${t('note.prevAria', { prev: prevSpoken })} ` : ''}${what}"><span class="set-note-btn__val">${prevHtml}</span>${own ? `<span class="set-note-btn__ico">${icon('note.fill', 14)}</span>` : ''}</button>`;
 }
 // Sous la ligne, seulement quand il y a quoi lire : la note de la série, sinon (série à faire) celle de la même série la
 // dernière fois. Lue par VoiceOver dans le bouton ci-dessus et la phrase de la série validée ; ici, un toucher l'ouvre
 function setNotePreviewHtml(ei, s, si) {
   const own = cleanNote(s?.note), last = !own && !s?.done ? cleanNote(s?.prev?.note) : null;
   if (!own && !last) return '';
-  return `<span class="set-note-prev" data-action="set-note" data-ei="${ei}" data-si="${si}" aria-hidden="true">${last ? '<span class="set-note-prev__lbl">La dernière fois :</span> ' : ''}${esc(own || last)}</span>`;
+  return `<span class="set-note-prev" data-action="set-note" data-ei="${ei}" data-si="${si}" aria-hidden="true">${last ? `<span class="set-note-prev__lbl">${t('note.lastTimeLbl')}</span> ` : ''}${esc(own || last)}</span>`;
 }
 
 // Fin de l'exercice (pied de la carte, entre « + Série » et « Plus tard ») : la note de l'exercice, sans chercher dans ⋯.
 // Lien texte comme ses voisins ; la note elle-même se lit sous le nom (exNoteLineHtml)
 function exNoteFootHtml(ex, ei) {
   const shown = exNoteShown(ex);
-  return `<button class="add-set-link ex-foot-note" data-action="ex-note" data-ei="${ei}" aria-label="${shown?.own ? 'Modifier la note' : 'Ajouter une note'} de l'exercice, ${esc(ex.name)}">Note</button>`;
+  return `<button class="add-set-link ex-foot-note" data-action="ex-note" data-ei="${ei}" aria-label="${shown?.own ? t('note.editEx') : t('note.addEx')}, ${esc(exName(ex.name))}">${t('note.own')}</button>`;
 }
 
 async function editSetNote(ei, si) {
@@ -131,11 +131,11 @@ async function editSetNote(ei, si) {
     else if (!saveEditedSet()) return;
   }
   const had = cleanNote(s.note), last = !had ? cleanNote(s.prev?.note) : null;
-  const r = await askNote({ title: `Note · ${setSpokenName(ex, si)}`, message: `${ex.name}.${last ? ` La dernière fois : ${last}.` : ''} Visible par toi seul.`, value: had || '', canClear: !!had,
-    placeholder: 'Ex. dernière rep difficile, épaule OK' });
+  const r = await askNote({ title: `Note · ${setSpokenName(ex, si)}`, message: `${exName(ex.name)}.${last ? ` ${t('note.lastTime', { text: last })}.` : ''} ${t('note.private')}`, value: had || '', canClear: !!had,
+    placeholder: t('note.placeholderSet') });
   if (activeSession?.exercises[ei]?.sets[si] !== s) return;
-  if (r === NOTE_CLEAR) { delete s.note; announce('Note supprimée'); }
-  else if (r) { s.note = r.text; announce('Note enregistrée'); }
+  if (r === NOTE_CLEAR) { delete s.note; announce(t('note.deleted')); }
+  else if (r) { s.note = r.text; announce(t('note.saved')); }
   if (r) haptic();
   persistSession();
   render();
@@ -151,8 +151,8 @@ function lastSessionNoteHtml() {
   return `
         <div class="sess-lastnote" role="note">
           <span class="sess-lastnote__icon">${icon('note', 16)}</span>
-          <p class="sess-lastnote__text"><span class="sess-lastnote__lbl">Note de la dernière fois :</span> ${esc(n.text)}</p>
-          <button class="sess-lastnote__close" data-action="sess-lastnote-close" aria-label="Masquer la note (elle reste dans l'historique)">${icon('xmark', 16)}</button>
+          <p class="sess-lastnote__text"><span class="sess-lastnote__lbl">${t('note.lastSession')}</span> ${esc(n.text)}</p>
+          <button class="sess-lastnote__close" data-action="sess-lastnote-close" aria-label="${t('note.hideLast')}">${icon('xmark', 16)}</button>
         </div>`;
 }
 
@@ -163,14 +163,14 @@ function historyNotesHtml(e) {
   const own = cleanNote(e?.note);
   const sets = setNotesOf(e);
   return (own ? `<span class="hex__note">${icon('note', 12)}<span>${esc(own)}</span></span>` : '')
-    + sets.map(n => `<span class="hex__note hex__note--set">${icon('note', 12)}<span><span class="hex__note-lbl">${esc(n.label)} :</span> ${esc(n.text)}</span></span>`).join('');
+    + sets.map(n => `<span class="hex__note hex__note--set">${icon('note', 12)}<span><span class="hex__note-lbl">${esc(t('note.lblColon', { lbl: n.label }))}</span> ${esc(n.text)}</span></span>`).join('');
 }
 
 // Fiche de l'exercice (Bibliothèque) : notes récentes, datées, chacune vers sa séance. limit : 1 dans À propos
 function libExNotesHtml(name, limit) {
   const list = exerciseNotes(name, data.history, limit);
   if (!list.length) return '';
-  return `<div class="group-title">${limit === 1 ? 'Dernière note' : 'Notes'}</div>
+  return `<div class="group-title">${limit === 1 ? t('note.last') : t('note.notes')}</div>
         <div class="group">${list.map(n => `
           <button class="cell cell--nav ex-notecell" data-action="open-history" data-id="${esc(n.hid)}">
             <span class="cell__body"><span class="cell__title cell__title--reg">${esc(n.text)}</span><span class="cell__sub">${esc(fmtDate(n.date))}</span></span>${icon('chevron.right', 16)}

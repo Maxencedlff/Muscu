@@ -53,17 +53,19 @@ function userSessions(id) {
 // Séance libre : faite hors de tout programme (programme et catégorie FREE dans l'historique).
 // Aucune entrée dans data.programmes : ni exercices prévus, ni délai de récupération.
 const FREE = 'free';
+// label et desc : textes enregistrés (rawLabel part dans la synchro et l'export) ; à l'écran, FREE_SHOWN (langue de l'app)
 const FREE_META = { label: 'Séance libre', color: '#8E8E93', desc: 'Hors programme' };
+const FREE_SHOWN = { label: t('data.freeLabel'), desc: t('data.freeDesc') };
 
 function progMeta(id) {
   id = id || progFocusId();
-  if (id === FREE) return { name: FREE_META.label, desc: FREE_META.desc, icon: '', sessions: {}, free: true };
+  if (id === FREE) return { name: FREE_SHOWN.label, desc: FREE_SHOWN.desc, icon: '', sessions: {}, free: true };
   const up = data.userProgrammes?.[id];
   if (up) {
     // Séances retirées par un coach (retired, js/data/coach.js) : gardées pour l'historique, jamais listées
     const sessions = Object.fromEntries(Object.entries(up.sessions).filter(([, x]) => !x.retired));
     const names = Object.values(sessions).map(x => x.label).join(' · ');
-    return { name: up.name, desc: names || 'Aucune séance', icon: '', sessions, user: true, archived: up.archived };
+    return { name: up.name, desc: names || t('data.noSession'), icon: '', sessions, user: true, archived: up.archived };
   }
   return PROGRAMMES[id] || PROGRAMMES.ppl;
 }
@@ -108,20 +110,28 @@ function catBadge(color) {
   return `<span class="cat-badge" style="--cat-color:${color}" aria-hidden="true"></span>`;
 }
 
+// Affichage seulement (label et desc dans la langue de l'app pour une séance intégrée ou sa copie, sessionLabelShown et
+// sessionDescShown de js/data/programmes.js) : jamais enregistré. Le libellé enregistré est rawLabel.
 function sessionMeta(cat, progId) {
   progId = progId || progFocusId();
-  if (progId === FREE) return { label: FREE_META.label, icon: catBadge(FREE_META.color), desc: FREE_META.desc, color: FREE_META.color };
+  if (progId === FREE) return { label: FREE_SHOWN.label, icon: catBadge(FREE_META.color), desc: FREE_SHOWN.desc, color: FREE_META.color };
   if (isUserProg(progId)) {
     const cs = userSessions(progId)?.[cat];
     if (!cs) return { label: esc(cat), icon: catBadge('var(--label2)'), desc: '', color: '#8E8E93' };
-    return { ...cs, label: esc(cs.label), icon: catBadge(cs.color), desc: esc(cs.desc) };
+    return { ...cs, label: esc(sessionLabelShown(cat, cs.label)), icon: catBadge(cs.color), desc: esc(sessionDescShown(cs.desc)) };
   }
   const m = PROGRAMMES[progId]?.sessions[cat];
   if (!m) return { label: esc(cat), icon: catBadge('var(--label2)'), desc: '', color: '#8E8E93' };
-  return { ...m, icon: catBadge(m.color) };
+  return { ...m, label: sessionLabelShown(cat, m.label), desc: sessionDescShown(m.desc), icon: catBadge(m.color) };
 }
 
 // Libellé brut (non échappé) pour les textes affichés via textContent
+// Nom AFFICHÉ d'une séance (docs/ANGLAIS.md) : rawLabel dans la langue de l'app pour une séance intégrée ou la séance
+// libre ; un nom tapé par la personne tel quel. rawLabel reste la valeur enregistrée (synchro, export, coach).
+function rawLabelShown(cat, progId) {
+  progId = progId || progFocusId();
+  return progId === FREE ? FREE_SHOWN.label : sessionLabelShown(cat, rawLabel(cat, progId));
+}
 function rawLabel(cat, progId) {
   progId = progId || progFocusId();
   if (progId === FREE) return FREE_META.label;
@@ -150,8 +160,9 @@ function sessionPlainName(label) {
 function sessionTitle(cat, progId) {
   progId = progId || progFocusId();   // comme rawLabel et sessionKeys : le programme réglé (programme d'un élève)
   const raw = rawLabel(cat, progId);
-  if (progId === FREE) return raw;
-  return isUserProg(progId) ? sessionPlainLabel(cat, raw) : (sessionPlainName(raw) || raw);
+  if (progId === FREE) return FREE_SHOWN.label;
+  const plain = isUserProg(progId) ? sessionPlainLabel(cat, raw) : (sessionPlainName(raw) || raw);
+  return plain === raw ? sessionLabelShown(cat, raw) : plain;   // anglais : « Pecs » d'une copie… (en français, raw tel quel)
 }
 // Nom en français d'une séance d'une copie de programme intégré (clé push, fullbody… : « Full Body » → « Corps entier »),
 // le libellé tel quel sinon. Sans état : sert aussi à l'écran Envoyer et au programme envoyé à l'élève (js/data/coach.js)
@@ -182,7 +193,7 @@ function historyTotals(now = Date.now()) {
 
 // Réglage « Silhouette » (Réglages › Affichage) : dessin de la carte des muscles (js/ui/body-map.js).
 // Absent (données d'avant le réglage) : homme, le seul dessin d'alors.
-const SILHOUETTES = [['female', 'Femme'], ['male', 'Homme']];
+const SILHOUETTES = [['female', t('data.silhouetteFemale')], ['male', t('data.silhouetteMale')]];
 function bodySilhouette() { return data?.silhouette === 'female' ? 'female' : 'male'; }
 
 // Niveau répondu au premier lancement (js/features/onboarding.js) : 'debutant', 'confirme' ou null (inconnu).

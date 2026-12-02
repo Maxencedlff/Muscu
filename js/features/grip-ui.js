@@ -4,10 +4,10 @@
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
-const GRIP_DIM_LABEL = { hand: 'Sens des mains', width: 'Largeur', tool: 'Poignée' };
+const GRIP_DIM_LABEL = { hand: t('grip.dimHand'), width: t('grip.dimWidth'), tool: t('grip.dimTool') };
 // Aide des sens de mains, réduite à ceux que la feuille propose : « Neutre » cité alors que seules pronation
 // et supination étaient proposées (panel du 07/11). '' quand aucun sens des mains n'est proposé
-const GRIP_HAND_HELP = { pronation: 'Pronation : paumes vers l\'avant ou vers le bas.', supination: 'Supination : paumes vers toi.', neutre: 'Neutre : paumes face à face.' };
+const GRIP_HAND_HELP = { pronation: t('grip.helpPronation'), supination: t('grip.helpSupination'), neutre: t('grip.helpNeutral') };
 function gripHelp(opts) {
   return (opts?.hand || []).filter(h => GRIP_HAND_HELP[h]).sort((a, b) => Object.keys(GRIP_HAND_HELP).indexOf(a) - Object.keys(GRIP_HAND_HELP).indexOf(b))
     .map(h => GRIP_HAND_HELP[h]).join(' ');
@@ -54,9 +54,9 @@ function gripLineHtml(ex, ei, tag = '') {
   const before = last && !sameGrip(last, g) ? gripText(last, ex) : '';
   const photo = gripPhoto(ex, g);
   return `
-      <button class="ex-grip" data-action="ex-grip" data-ei="${ei}" aria-label="${tag ? `${esc(ex.name)}, ` : ''}${txt}${before ? `, la dernière fois ${before.toLowerCase()}` : ''}. Modifier la prise">
+      <button class="ex-grip" data-action="ex-grip" data-ei="${ei}" aria-label="${t('grip.lineAria', { name: tag ? `${esc(exName(ex.name))}, ` : '', text: txt, before: before ? t('grip.lineAriaBefore', { before: before.toLowerCase() }) : '' })}">
         ${photo ? `<img class="ex-grip__photo" src="${esc(photo)}" alt="" loading="lazy" decoding="async">` : ''}
-        <span class="ex-grip__text"><span class="ex-grip__main">${tag ? `<span class="ss-tag ss-tag--sm" aria-hidden="true">${tag}</span>` : ''}${txt}</span>${before ? `<span class="ex-grip__before">Avant : ${before.charAt(0).toLowerCase() + before.slice(1)}</span>` : ''}</span>
+        <span class="ex-grip__text"><span class="ex-grip__main">${tag ? `<span class="ss-tag ss-tag--sm" aria-hidden="true">${tag}</span>` : ''}${txt}</span>${before ? `<span class="ex-grip__before">${t('grip.before', { before: before.charAt(0).toLowerCase() + before.slice(1) })}</span>` : ''}</span>
       </button>`;
 }
 
@@ -66,18 +66,18 @@ function gripSheetHtml(ei) {
   const ex = activeSession.exercises[ei], opts = gripOptionsFor(ex), g = sessGripOf(ex);
   return `
     <div class="rs rs--ex grip">
-      <div class="rs__title">Prise · ${esc(ex.name)}</div>
-      <div class="grip__now" aria-live="polite">${g ? gripText(g, ex) : 'Aucune prise précisée'}</div>
+      <div class="rs__title">${t('grip.sheetTitle', { name: esc(exName(ex.name)) })}</div>
+      <div class="grip__now" aria-live="polite">${g ? gripText(g, ex) : t('grip.none')}</div>
       ${gripChipsHtml(opts, g, 'sess-grip')}
-      <div class="grip__help">${[gripHelp(opts), sessionGripStaysInSession() ? `Pour cette séance seulement : le programme de ${myCoachWord('ton')} ne change pas.` : 'Elle reste dans le programme pour la prochaine fois.'].filter(Boolean).join(' ')}</div>
-      <button class="rs__done" data-action="sheet-done">OK</button>
+      <div class="grip__help">${[gripHelp(opts), sessionGripStaysInSession() ? t('grip.coachStays', { coach: myCoachWord('ton') }) : t('grip.stays')].filter(Boolean).join(' ')}</div>
+      <button class="rs__done" data-action="sheet-done">${t('common.ok')}</button>
     </div>`;
 }
 function openGripSheet(ei) {
   const ex = activeSession?.exercises[ei];
   if (!ex || !gripOptionsFor(ex)) return;
   gripEditEi = ei;
-  openSessSheet({ cls: 'sess-sheet--grip', label: 'Prise', html: gripSheetHtml(ei), onClose: () => { gripEditEi = null; render(); } });
+  openSessSheet({ cls: 'sess-sheet--grip', label: t('grip.title'), html: gripSheetHtml(ei), onClose: () => { gripEditEi = null; render(); } });
 }
 
 // Programme reçu d'un coach : la prise changée en séance reste dans la séance (le programme du coach ne
@@ -101,11 +101,11 @@ function exGripHtml(d) {
   if (!opts) return '';
   const g = cleanGrip(d.grip, ex);
   return `
-        <div class="group-title">Prise</div>
+        <div class="group-title">${t('grip.title')}</div>
         <div class="group"><div class="cell cell--ctl cell--wrap grip grip--cell">${gripChipsHtml(opts, g, 'ex-grip-pick')}</div></div>
         <div class="group-foot">${exGripFootText(g, ex)}</div>`;
 }
-function exGripFootText(g, ex) { return [g ? `${gripText(g, ex)}.` : '', gripHelp(gripOptionsFor(ex)), 'Montrée pendant la séance, sous le nom.'].filter(Boolean).join(' '); }
+function exGripFootText(g, ex) { return [g ? `${gripText(g, ex)}.` : '', gripHelp(gripOptionsFor(ex)), t('grip.foot')].filter(Boolean).join(' '); }
 // Nom ou mesure changés : la rubrique est redessinée (les réglages proposés en dépendent)
 function refreshExGrip() { const box = $('#exGrip'); if (box && exDraft) box.innerHTML = exGripHtml(exDraft); }
 
@@ -133,7 +133,7 @@ registerActions({
     const sheet = el.closest('.grip'), g = sessGripOf(ex);
     gripSyncChips(sheet, g);
     const now = sheet?.querySelector('.grip__now');
-    if (now) now.textContent = g ? gripText(g, ex) : 'Aucune prise précisée';
+    if (now) now.textContent = g ? gripText(g, ex) : t('grip.none');
   },
   'ex-grip-pick': (e, el) => {
     if (!exDraft) return;

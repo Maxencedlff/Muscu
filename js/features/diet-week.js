@@ -13,44 +13,47 @@
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
+// Nom de jour au milieu d'une phrase : en minuscules en français (« copier lundi vers… »), tel quel en anglais (« Monday »)
+function dietInText(s) { return isEn() ? String(s ?? '') : String(s ?? '').toLowerCase(); }
+
 // ── Plan : consigne, organisation des jours, actions ────────
 
 function dietPlanInfoHtml(id, plan, ro) {
   if (ro) return plan.consigne ? `<p class="coach-prog__consigne diet-consigne">${icon('info.circle', 14)}<span>${esc(plan.consigne)}</span></p>` : '';
   return `<div class="group">
-          <button class="cell cell--nav" data-action="diet-consigne" data-id="${esc(id)}"><span class="cell__body"><span class="cell__title">Consigne</span>
-            <span class="cell__sub">${plan.consigne ? esc(plan.consigne) : 'Facultatif. Affichée en haut de la journée'}</span></span>${icon('chevron.right', 16)}</button>
-          <button class="cell cell--nav" data-action="diet-days-mode" data-id="${esc(id)}"><span class="cell__body"><span class="cell__title">Jours</span>
+          <button class="cell cell--nav" data-action="diet-consigne" data-id="${esc(id)}"><span class="cell__body"><span class="cell__title">${t('diet.consigne')}</span>
+            <span class="cell__sub">${plan.consigne ? esc(plan.consigne) : t('diet.consigneSub')}</span></span>${icon('chevron.right', 16)}</button>
+          <button class="cell cell--nav" data-action="diet-days-mode" data-id="${esc(id)}"><span class="cell__body"><span class="cell__title">${t('diet.days')}</span>
             <span class="cell__sub">${esc(dietDaysWord(plan))}</span></span>${icon('chevron.right', 16)}</button>
         </div>`;
 }
 function dietPlanActsHtml(id, plan, ro) {
   return `<div class="group group--gap">
-          ${!ro && coachRole().isCoach ? `<button class="cell cell--action" data-action="diet-send-student" data-id="${esc(id)}">${icon('paperplane', 20)}<span>Aperçu et envoi</span></button>` : ''}
-          <button class="cell cell--action" data-action="diet-duplicate" data-id="${esc(id)}">${icon('doc.on.doc', 20)}<span>${ro ? 'Dupliquer pour le modifier' : 'Dupliquer le plan'}</span></button>
+          ${!ro && coachRole().isCoach ? `<button class="cell cell--action" data-action="diet-send-student" data-id="${esc(id)}">${icon('paperplane', 20)}<span>${t('diet.previewSend')}</span></button>` : ''}
+          <button class="cell cell--action" data-action="diet-duplicate" data-id="${esc(id)}">${icon('doc.on.doc', 20)}<span>${t(ro ? 'diet.duplicateToEdit' : 'diet.duplicate')}</span></button>
         </div>
         <div class="group group--gap">
-          <button class="cell cell--destructive" data-action="diet-delete" data-id="${esc(id)}">Supprimer le plan</button>
+          <button class="cell cell--destructive" data-action="diet-delete" data-id="${esc(id)}">${t('diet.deletePlan')}</button>
         </div>`;
 }
 // Objectifs d'un jour en une ligne (aperçu, vue des jours) : « Objectif 2 300 kcal · Eau 3 à 5 L · Sel 3 à 5 g »
 function dietDayGoalLine(o) {
-  const t = o?.targets;
-  if (!t) return 'Sans objectif : le total sert de repère';
-  return `Objectif ${dietTargetsText({ targets: t })}`;
+  const tg = o?.targets;
+  if (!tg) return t('diet.noGoalLine');
+  return t('diet.goalLine', { v: dietTargetsText({ targets: tg }) });
 }
 // Écart pour l'aperçu, une ligne par jour, au-delà de 5 % : « 731 kcal prévues sur 2 300 : il manque 1 569 kcal »
 // (« 1 569 kcal sous l'objectif » se lisait comme 1 569 kcal prévues, panel du 18/11) ; jour sans aliment : dit aussi
 function dietGapShort(sum) {
   const goal = Number(sum.targets?.kcal) || 0, kcal = Math.round(sum.macros.kcal), diff = kcal - goal;
-  if (!sum.meals) return 'Aucun aliment ce jour-là';
+  if (!sum.meals) return t('diet.noFoodDay');
   // Plus de 5 % (panel, tour 5 : « 1 827 kcal pour 2 000 », 8,6 %, passait sans rien dire)
   if (!goal || Math.abs(diff) <= goal * 0.05) return '';
-  return `${fmtNum(kcal)}\u00a0kcal prévues sur ${fmtNum(goal)} : ${diff < 0 ? `il manque ${fmtNum(-diff)}\u00a0kcal` : `${fmtNum(diff)}\u00a0kcal en trop`}`;
+  return t('diet.gapShort', { kcal: fmtNum(kcal), goal: fmtNum(goal), gap: diff < 0 ? t('diet.gapUnder', { v: fmtNum(-diff) }) : t('diet.gapOver', { v: fmtNum(diff) }) });
 }
 // « Eau 3 à 5 L · Sel 3 à 5 g » d'un jour (objectifs), '' sans
-function dietWaterSaltText(t) {
-  return [t.water ? `Eau ${t.waterMin ? `${fmtNum(t.waterMin, 2)} à ` : ''}${fmtNum(t.water, 2)}\u00a0L` : '', dietSaltTargetText(t)].filter(Boolean).join(' · ');
+function dietWaterSaltText(tg) {
+  return [tg.water ? `${t('water.title')} ${waterGoalText({ l: tg.water, min: tg.waterMin || null })}` : '', dietSaltTargetText(tg)].filter(Boolean).join(' · ');
 }
 // Jour du plan suivi aujourd'hui (vue des jours de l'élève : « Aujourd'hui »)
 function dietTodayIndex(id) { return data.dietActive === id ? dietDayIndex(data, id, dietDayKey()).i : -1; }
@@ -60,26 +63,24 @@ function renderDietWeek(id, plan) {
   const days = dietPlanDays(plan);
   const row = (o, i) => {
     const m = dietPlanMacros(o), kind = dietDayKindAt(plan, i), n = dietShownMeals(o).filter(x => x.items.length).length;
-    const line1 = [plan.days.mode === 'week' ? dietKindWord(kind) : '', n ? plural(n, 'repas', 'repas') : 'Aucun aliment', hide || !n ? '' : `${dietN(m.kcal)} kcal`].filter(Boolean).join(' · ');
+    const line1 = [plan.days.mode === 'week' ? dietKindWord(kind) : '', n ? t('diet.meals', { n }) : t('diet.noFood'), hide || !n ? '' : `${dietN(m.kcal)} kcal`].filter(Boolean).join(' · ');
     const macros = hide || !n ? '' : dietMacroAbbr(m);
     return `<button class="cell cell--nav diet-dayrow" data-action="diet-open-day" data-id="${esc(id)}" data-dayi="${i}">
-            <span class="cell__body"><span class="cell__title">${esc(dietDayName(plan, i))}${i === today ? '<span class="diet-dayrow__today">Aujourd\'hui</span>' : ''}</span>
+            <span class="cell__body"><span class="cell__title">${esc(dietDayName(plan, i))}${i === today ? `<span class="diet-dayrow__today">${t('common.today')}</span>` : ''}</span>
               <span class="cell__sub num">${esc(line1)}${macros ? ` · ${dietSrPair(esc(macros), esc(dietMacroGramsSpoken(m)))}` : ''}</span>
               ${hide ? '' : `<span class="cell__sub num">${esc(dietDayGoalLine(o))}</span>`}</span>${icon('chevron.right', 16)}</button>`;
   };
-  const foot = plan.days.mode === 'session'
-    ? 'Chaque jour, l\'app prend le jour d\'entraînement si une séance est faite ou commencée, sinon le jour de repos. L\'élève peut changer d\'un toucher.'
-    : 'Chaque jour suit le calendrier, du lundi au dimanche.';
+  const foot = t(plan.days.mode === 'session' ? 'diet.footSession' : 'diet.footWeek');
   return `
     <div class="view view--grouped diet-plan-view">
-      ${navBar({ title: esc(plan.name), right: ro ? '' : `<button class="navbar__text" data-action="diet-rename" data-id="${esc(id)}">Renommer</button>`, large: true })}
+      ${navBar({ title: esc(dietPlanNameShown(plan)), right: ro ? '' : `<button class="navbar__text" data-action="diet-rename" data-id="${esc(id)}">${t('diet.rename')}</button>`, large: true })}
       <div class="scr">
         <div class="group">
-          ${on ? `<div class="cell"><span class="cell__body"><span class="cell__title">Plan en cours</span><span class="cell__sub">Il s'affiche chaque jour sur l'accueil, carte Nutrition</span></span><span class="diet-on-mark" aria-hidden="true">${icon('checkmark', 18)}</span></div>`
-            : `<button class="cell cell--action" data-action="diet-follow" data-id="${esc(id)}">${icon('checkmark', 20)}<span>Utiliser ce plan</span></button>`}
+          ${on ? `<div class="cell"><span class="cell__body"><span class="cell__title">${t('diet.current')}</span><span class="cell__sub">${t('diet.currentSub')}</span></span><span class="diet-on-mark" aria-hidden="true">${icon('checkmark', 18)}</span></div>`
+            : `<button class="cell cell--action" data-action="diet-follow" data-id="${esc(id)}">${icon('checkmark', 20)}<span>${t('diet.follow')}</span></button>`}
         </div>
         ${dietPlanInfoHtml(id, plan, ro)}
-        <div class="group-title">${plan.days.mode === 'week' ? 'Semaine' : 'Jours'}</div>
+        <div class="group-title">${t(plan.days.mode === 'week' ? 'diet.modeWeek' : 'diet.days')}</div>
         ${dietMacroLegendHtml()}
         <div class="group">${days.map(row).join('')}</div>
         <div class="group-foot">${foot}</div>
@@ -95,19 +96,19 @@ function renderDietWeek(id, plan) {
 function dietDayHeadHtml(id, plan, di, ro) {
   const today = dietTodayIndex(id);
   const pick = plan.days.mode === 'week'
-    ? `<div class="diet-week diet-daypick" role="group" aria-label="Jours du plan">${DIET_WEEKDAYS.map((n, i) => `
+    ? `<div class="diet-week diet-daypick" role="group" aria-label="${t('diet.planDaysAria')}">${DIET_WEEKDAYS.map((n, i) => `
           <button class="diet-week__day${i === di ? ' diet-week__day--on' : ''}" data-action="diet-goto-day" data-id="${esc(id)}" data-dayi="${i}" aria-pressed="${i === di}"
-            aria-label="${esc(`${n}, ${dietDayKindAt(plan, i) === 'r' ? 'jour de repos' : 'jour d\'entraînement'}${i === today ? ', aujourd\'hui' : ''}`)}">
+            aria-label="${esc(`${n}, ${t(dietDayKindAt(plan, i) === 'r' ? 'diet.restDayLow' : 'diet.trainDayLow')}${i === today ? t('diet.todaySp') : ''}`)}">
             <span class="diet-week__letter" aria-hidden="true">${n.slice(0, 3)}</span>
-            <span class="diet-week__kind${dietDayKindAt(plan, i) === 'r' ? ' diet-week__kind--r' : ''}" aria-hidden="true">${dietDayKindAt(plan, i) === 'r' ? 'Repos' : icon('dumbbell', 14)}</span>
+            <span class="diet-week__kind${dietDayKindAt(plan, i) === 'r' ? ' diet-week__kind--r' : ''}" aria-hidden="true">${dietDayKindAt(plan, i) === 'r' ? t('diet.rest') : icon('dumbbell', 14)}</span>
             <span class="diet-week__dot${i === today ? ' diet-week__dot--done' : ''}" aria-hidden="true"></span>
           </button>`).join('')}</div>
-        <p class="diet-week__legend" aria-hidden="true"><span>${icon('dumbbell', 14)} jour d'entraînement</span><span><span class="diet-week__kind diet-week__kind--r">Repos</span> jour de repos</span></p>`
-    : `<div class="segmented seg-full diet-daypick" role="group" aria-label="Jour du plan">${[0, 1].map(i => `<button class="segmented__btn${i === di ? ' segmented__btn--active' : ''}" data-action="diet-goto-day" data-id="${esc(id)}" data-dayi="${i}" aria-pressed="${i === di}">${i ? 'Repos' : 'Entraînement'}</button>`).join('')}</div>`;
-  const kind = plan.days.mode === 'week' && !ro ? `<div class="group-title">Type de jour</div>
-        <div class="segmented seg-full diet-daykind" role="group" aria-label="Type de ${esc(DIET_WEEKDAYS[di])}">${[['t', 'Entraînement'], ['r', 'Repos']].map(([k, l]) => `
+        <p class="diet-week__legend" aria-hidden="true"><span>${icon('dumbbell', 14)} ${t('diet.trainDayLow')}</span><span><span class="diet-week__kind diet-week__kind--r">${t('diet.rest')}</span> ${t('diet.restDayLow')}</span></p>`
+    : `<div class="segmented seg-full diet-daypick" role="group" aria-label="${t('diet.planDayAria')}">${[0, 1].map(i => `<button class="segmented__btn${i === di ? ' segmented__btn--active' : ''}" data-action="diet-goto-day" data-id="${esc(id)}" data-dayi="${i}" aria-pressed="${i === di}">${t(i ? 'diet.rest' : 'diet.training')}</button>`).join('')}</div>`;
+  const kind = plan.days.mode === 'week' && !ro ? `<div class="group-title">${t('diet.dayType')}</div>
+        <div class="segmented seg-full diet-daykind" role="group" aria-label="${esc(t('diet.dayTypeAria', { day: DIET_WEEKDAYS[di] }))}">${[['t', t('diet.training')], ['r', t('diet.rest')]].map(([k, l]) => `
           <button class="segmented__btn${dietDayKindAt(plan, di) === k ? ' segmented__btn--active' : ''}" data-action="diet-day-set-kind" data-k="${k}" aria-pressed="${dietDayKindAt(plan, di) === k}">${l}</button>`).join('')}</div>` : '';
-  return `<p class="diet-plan-from"><b>${esc(plan.name)}</b>${di === today ? ' · aujourd\'hui' : ''}</p>${pick}${kind}`;
+  return `<p class="diet-plan-from"><b>${esc(dietPlanNameShown(plan))}</b>${di === today ? t('diet.todayTag') : ''}</p>${pick}${kind}`;
 }
 // Bas de l'écran d'un jour : copier ce jour, le mettre sur tous les jours, jour précédent et suivant
 function dietDayFootHtml(id, plan, di, ro) {
@@ -116,13 +117,13 @@ function dietDayFootHtml(id, plan, di, ro) {
           ${di > 0 ? `<button class="diet-daynav__btn" data-action="diet-goto-day" data-id="${esc(id)}" data-dayi="${di - 1}">${icon('chevron.left', 14)}<span>${esc(dietDayName(plan, di - 1))}</span></button>` : '<span></span>'}
           ${di < n - 1 ? `<button class="diet-daynav__btn diet-daynav__btn--next" data-action="diet-goto-day" data-id="${esc(id)}" data-dayi="${di + 1}"><span>${esc(dietDayName(plan, di + 1))}</span>${icon('chevron.right', 14)}</button>` : '<span></span>'}
         </div>
-        <div class="group-foot">Glisse vers la gauche ou la droite pour changer de jour.</div>`;
+        <div class="group-foot">${t('diet.swipeHint')}</div>`;
   if (ro) return nav;
   return `<div class="group group--gap">
-          <button class="cell cell--action" data-action="diet-copy-day" data-dayi="${di}">${icon('doc.on.doc', 20)}<span>${week ? 'Copier ce jour vers…' : `Copier vers le ${di ? 'jour d\'entraînement' : 'jour de repos'}`}</span></button>
-          ${week && dietSameKindDays(plan, di).length ? `<button class="cell cell--action" data-action="diet-day-same" data-dayi="${di}">${icon('doc.on.doc', 20)}<span class="cell__body"><span>Copier vers les autres jours ${dietDayKindAt(plan, di) === 'r' ? 'de repos' : 'd\'entraînement'}</span>
-            <span class="cell__sub">${esc(dietSameKindDays(plan, di).map(i => DIET_WEEKDAYS[i].toLowerCase()).join(', '))}</span></span></button>` : ''}
-          ${week ? `<button class="cell cell--action" data-action="diet-day-all" data-dayi="${di}">${icon('calendar', 20)}<span>Mettre pareil sur les 7 jours</span></button>` : ''}
+          <button class="cell cell--action" data-action="diet-copy-day" data-dayi="${di}">${icon('doc.on.doc', 20)}<span>${t(week ? 'diet.copyDay' : di ? 'diet.copyToTrain' : 'diet.copyToRest')}</span></button>
+          ${week && dietSameKindDays(plan, di).length ? `<button class="cell cell--action" data-action="diet-day-same" data-dayi="${di}">${icon('doc.on.doc', 20)}<span class="cell__body"><span>${t(dietDayKindAt(plan, di) === 'r' ? 'diet.copySameRest' : 'diet.copySameTrain')}</span>
+            <span class="cell__sub">${esc(dietSameKindDays(plan, di).map(i => dietInText(DIET_WEEKDAYS[i])).join(', '))}</span></span></button>` : ''}
+          ${week ? `<button class="cell cell--action" data-action="diet-day-all" data-dayi="${di}">${icon('calendar', 20)}<span>${t('diet.sameAll')}</span></button>` : ''}
         </div>
         ${nav}`;
 }
@@ -136,7 +137,7 @@ function dietSameKindDays(plan, di) {
 // ── Choisir des jours (copies) ──────────────────────────────
 
 // Feuille à cases : les jours du plan sauf except, « Tous » ; renvoie les index cochés, ou null
-async function dietPickDays(plan, except, title, confirm = 'Copier') {
+async function dietPickDays(plan, except, title, confirm = t('diet.copy')) {
   const days = dietPlanDays(plan).map((_, i) => i).filter(i => i !== except);
   const sel = new Set();
   // Liste iOS (panel nutri-final t1 : la grille de boutons faisait brouillon) : une ligne par jour, coche à droite,
@@ -145,11 +146,11 @@ async function dietPickDays(plan, except, title, confirm = 'Copier') {
         <button type="button" class="sheet-list__row diet-dpick__row${on ? ' diet-dpick__row--on' : ''}" role="checkbox" aria-checked="${on}" data-dpick="${k}">
           <span class="diet-dpick__txt"><span class="diet-dpick__title">${title}</span>${sub ? `<span class="diet-dpick__sub">${sub}</span>` : ''}</span>
           <span class="diet-dpick__mark" aria-hidden="true">${on ? icon('checkmark', 18) : ''}</span></button>`;
-  const rows = () => `<div class="sheet-list">${row('all', sel.size === days.length, 'Tous les autres jours', '')}</div>
+  const rows = () => `<div class="sheet-list">${row('all', sel.size === days.length, t('diet.allOtherDays'), '')}</div>
       <div class="sheet-list">${days.map(i => row(i, sel.has(i), esc(dietDayName(plan, i)), plan.days?.mode === 'week' ? dietKindWord(dietDayKindAt(plan, i)) : '')).join('')}</div>
       <p class="diet-form__err" id="dietDaysErr" role="alert"></p>`;
   const p = sheet({ title, confirm, body: `<div class="diet-dpick">${rows()}</div>`, onConfirm: panel => {
-    if (!sel.size) { $('#dietDaysErr', panel).textContent = 'Coche au moins un jour.'; return false; }
+    if (!sel.size) { $('#dietDaysErr', panel).textContent = t('diet.pickOneDay'); return false; }
     return { days: [...sel].sort((a, b) => a - b) };
   } });
   const root = [...document.querySelectorAll('.sheet-root')].pop();
@@ -167,17 +168,17 @@ async function dietPickDays(plan, except, title, confirm = 'Copier') {
 }
 // Liste des jours pour un toast : « mardi, jeudi », « 6 jours »
 function dietDaysListText(plan, list) {
-  return list.length > 3 ? plural(list.length, 'jour', 'jours') : list.map(i => dietDayName(plan, i).toLowerCase()).join(', ');
+  return list.length > 3 ? t('common.days', { n: list.length }) : list.map(i => dietInText(dietDayName(plan, i))).join(', ');
 }
 // Copier un repas vers d'autres jours (menu d'un repas) ; Annuler remet les jours comme avant
 async function dietCopyMealFlow(ed, meal) {
-  const to = await dietPickDays(ed.root, ed.day, 'Copier vers…');   // titre court : le nom du repas coupait le titre sur SE
+  const to = await dietPickDays(ed.root, ed.day, t('diet.copyTo'));   // titre court : le nom du repas coupait le titre sur SE
   if (!to) return;
   const before = dietCopyMealToDays(ed.root, ed.day, meal.id, to);
-  if (!before) { showToast(`${DIET_MEAL_MAX} repas au plus par jour`, { error: true }); return; }
+  if (!before) { showToast(t('diet.mealMax', { n: DIET_MEAL_MAX }), { error: true }); return; }
   dietTouch(ed.root); save(); haptic(); render();
-  showToast(`${meal.name} copié : ${dietDaysListText(ed.root, to)}`, { action: 'Annuler', duration: 6000, onAction: () => {
-    const p = dietPlanOf(ed.id); dietRestoreDays(p, before); dietTouch(p); save(); render(); announce('Copie annulée');
+  showToast(t('diet.copiedTo', { name: dietMealNameShown(meal), list: dietDaysListText(ed.root, to) }), { action: t('diet.undo'), duration: 6000, onAction: () => {
+    const p = dietPlanOf(ed.id); dietRestoreDays(p, before); dietTouch(p); save(); render(); announce(t('diet.copyUndone'));
   } });
 }
 
@@ -218,25 +219,25 @@ function dietSendFor(planId, uid) {
   return dietSendSel;
 }
 function dietSendBtnText(m) {
-  if (m.busy) return `Envoi… ${m.done} sur ${m.ids.size}`;
-  return m.ids.size ? `Envoyer à ${plural(m.ids.size, 'élève', 'élèves')}` : 'Choisis des élèves';
+  if (m.busy) return t('diet.sending', { done: m.done, n: m.ids.size });
+  return m.ids.size ? t('diet.sendTo', { n: m.ids.size }) : t('diet.pickClients');
 }
 function renderDietSend(planId, uid) {
   const plan = dietPlanOf(planId);
-  if (!plan || plan.fromCoach) return `<div class="view view--grouped">${navBar({ title: 'Envoyer' })}<div class="scr"><div class="empty-note">Ce plan n'existe plus.</div></div></div>`;
-  const m = dietSendFor(planId, uid), all = (coach.state?.students || []).slice().sort((a, b) => personName(a).localeCompare(personName(b), 'fr'));
+  if (!plan || plan.fromCoach) return `<div class="view view--grouped">${navBar({ title: t('diet.send') })}<div class="scr"><div class="empty-note">${t('diet.planGone')}</div></div></div>`;
+  const m = dietSendFor(planId, uid), all = (coach.state?.students || []).slice().sort((a, b) => personName(a).localeCompare(personName(b), LOCALE));
   const allOn = all.length > 0 && all.every(st => m.ids.has(st.user_id));
   const wsAll = dietPlanDays(plan).map(o => dietWaterSaltText(o.targets || {}));
   const sameWs = wsAll.every(x => x === wsAll[0]) && wsAll[0] ? wsAll[0] : null;
   const days = dietPlanDays(plan).map((o, i) => {
     const sum = dietDaySummary(plan, i), gap = dietGapShort(sum);
-    const name = plan.days ? `${sum.name}${plan.days.mode === 'week' ? ` · ${dietKindWord(sum.kind)}` : ''}` : 'Chaque jour';
+    const name = plan.days ? `${sum.name}${plan.days.mode === 'week' ? ` · ${dietKindWord(sum.kind)}` : ''}` : t('diet.everyDayName');
     // Deux lignes par jour (panel du 18/11, tour 2) : calories prévues sur l'objectif et l'écart, puis macros, eau et
     // sel ; le détail s'ouvre d'un toucher (l'écran du jour)
-    const goal = Number(o?.targets?.kcal) || 0, t = o?.targets || {};
-    const l1 = !sum.meals ? 'Aucun aliment' : `${dietN(sum.macros.kcal)}${goal ? ` sur ${dietN(goal)}` : ''}\u00a0kcal${gap ? ` · ${gap.replace(/^.*: /, '')}` : ''}`;
+    const goal = Number(o?.targets?.kcal) || 0, tg = o?.targets || {};
+    const l1 = !sum.meals ? t('diet.noFood') : `${dietN(sum.macros.kcal)}${goal ? t('diet.ofGoal', { goal: dietN(goal) }) : ''}\u00a0kcal${gap ? ` · ${gap.replace(/^.*: /, '')}` : ''}`;
     // Eau et sel : une fois sous « Aperçu » quand ils sont les mêmes chaque jour (deux lignes par jour, panel tour 4)
-    const ws = dietWaterSaltText(t);
+    const ws = dietWaterSaltText(tg);
     const l2 = [sum.meals ? dietMacroAbbr(sum.macros) : '', ws === sameWs ? '' : ws].filter(Boolean).join(' · ');
     const tag = plan.days ? `<button class="cell cell--nav diet-sendday" data-action="diet-open-day" data-id="${esc(planId)}" data-dayi="${i}">` : '<div class="cell diet-sendday">';
     return `${tag}<span class="cell__body"><span class="cell__title">${esc(name)}</span>
@@ -251,23 +252,23 @@ function renderDietSend(planId, uid) {
   }).join('');
   return `
     <div class="view view--grouped diet-send-view">
-      ${navBar({ title: 'Envoyer', large: false })}
+      ${navBar({ title: t('diet.send'), large: false })}
       <div class="scr">
-        <h1 class="scr-title">${esc(plan.name)}</h1>
+        <h1 class="scr-title">${esc(dietPlanNameShown(plan))}</h1>
         ${plan.consigne ? `<p class="coach-prog__consigne diet-consigne">${icon('info.circle', 14)}<span>${esc(plan.consigne)}</span></p>` : ''}
-        <div class="group-title">Aperçu</div>
-        ${sameWs ? `<p class="diet-plan-from num">Chaque jour : ${esc(sameWs)}</p>` : ''}
+        <div class="group-title">${t('diet.preview')}</div>
+        ${sameWs ? `<p class="diet-plan-from num">${t('diet.everyDay', { v: esc(sameWs) })}</p>` : ''}
         ${dietMacroLegendHtml()}
         <div class="group">${days}</div>
-        <div class="group-title">Élèves</div>
+        <div class="group-title">${t('diet.clientsTitle')}</div>
         ${!coach.state ? `<div class="group"><div class="cell"><span class="cell__sub">${esc(coachErrorText('offline'))}</span></div></div>`
-          : !all.length ? '<div class="group"><div class="cell"><span class="cell__sub">Aucun élève pour l\'instant.</span></div></div>' : `
+          : !all.length ? `<div class="group"><div class="cell"><span class="cell__sub">${t('diet.noClients')}</span></div></div>` : `
         <div class="group">
           <button class="cell coach-pick coach-pick--all${allOn ? ' coach-pick--on' : ''}" role="checkbox" aria-checked="${allOn}" data-action="diet-send-all" ${m.busy ? 'disabled' : ''}>
-            <span class="coach-pick__box" aria-hidden="true">${allOn ? icon('checkmark', 14) : ''}</span><span class="cell__body"><span class="cell__title">Tous</span></span><span class="cell__value num">${all.length}</span></button>
+            <span class="coach-pick__box" aria-hidden="true">${allOn ? icon('checkmark', 14) : ''}</span><span class="cell__body"><span class="cell__title">${t('diet.all')}</span></span><span class="cell__value num">${all.length}</span></button>
         </div>
         <div class="group">${rows}</div>`}
-        <div class="group-foot">Le plan reste dans Plans de nutrition. Un nouvel envoi le met à jour chez l'élève, qui doit avoir accepté les plans de nutrition.</div>
+        <div class="group-foot">${t('diet.sendFoot')}</div>
         <button class="btn btn--primary btn--full coach-send-btn" id="dietSendGo" data-action="diet-send-go" data-id="${esc(planId)}" ${m.busy || !m.ids.size ? 'disabled' : ''}>${esc(dietSendBtnText(m))}</button>
       </div>
     </div>`;
@@ -289,7 +290,7 @@ async function dietSendMany(uids, planId) {
   await Promise.all([1, 2, 3].map(worker));
   return { sent, failed, rate, left: queue.length };
 }
-const dietSendError = kind => (kind === 'too_big' ? 'Plan trop gros pour être envoyé : retire des jours ou des aliments.' : coachErrorText(kind));
+const dietSendError = kind => (kind === 'too_big' ? t('diet.tooBigSend') : coachErrorText(kind));
 
 // ── Actions ─────────────────────────────────────────────────
 
@@ -299,8 +300,8 @@ registerActions({
   'diet-consigne': async (e, el) => {
     const plan = dietPlanOf(el.dataset.id);
     if (!plan || plan.fromCoach) return;
-    const r = await coachTextSheet({ title: 'Consigne du plan', value: plan.consigne || '', placeholder: 'Par exemple : pèse les féculents cuits',
-      max: CONSIGNE_MAX, existing: false, confirm: 'OK' });
+    const r = await coachTextSheet({ title: t('diet.consigneTitle'), value: plan.consigne || '', placeholder: t('diet.consignePh'),
+      max: CONSIGNE_MAX, existing: false, confirm: t('common.ok') });
     if (r == null) return;
     const c = cleanConsigne(r);
     if (c) plan.consigne = c; else delete plan.consigne;
@@ -311,17 +312,17 @@ registerActions({
     const plan = dietPlanOf(el.dataset.id);
     if (!plan || plan.fromCoach) return;
     const cur = plan.days?.mode || 'one';
-    const v = await dialog({ type: 'sheet', title: 'Jours', message: 'Entraînement et repos : l\'app choisit selon la séance du jour. Semaine : un plan par jour, du lundi au dimanche.',
-      actions: [['one', 'Tous les jours pareils'], ['session', 'Entraînement et repos'], ['week', 'Semaine (lundi à dimanche)']]
-        .map(([value, label]) => ({ label: value === cur ? `${label} (actuel)` : label, value })).concat([{ label: 'Annuler', style: 'cancel' }]) });
+    const v = await dialog({ type: 'sheet', title: t('diet.days'), message: t('diet.modeMsg'),
+      actions: [['one', t('diet.modeOne')], ['session', t('diet.modeSession')], ['week', t('diet.modeWeekLong')]]
+        .map(([value, label]) => ({ label: value === cur ? t('diet.modeCurrent', { label }) : label, value })).concat([{ label: t('common.cancel'), style: 'cancel' }]) });
     if (!v || v === cur) return;
-    if (v === 'one' && !(await confirmSheet(`Garder seulement ${dietDayName(plan, 0).toLowerCase() || 'le premier jour'} ?`, 'Les autres jours sont retirés du plan.', 'Garder'))) return;
+    if (v === 'one' && !(await confirmSheet(t('diet.keepOnlyTitle', { day: dietInText(dietDayName(plan, 0)) || t('diet.firstDay') }), t('diet.keepOnlyMsg'), t('diet.keep')))) return;
     const snap = dietDaysSnapshot(plan);
     dietSetDayMode(plan, v);
     dietTouch(plan); save(); haptic(); render();
-    const said = { one: `Un seul jour : ${dietDayName({ days: { mode: cur } }, 0).toLowerCase() || 'le premier'} gardé`, session: 'Jour de repos ajouté, copie du premier jour',
-      week: '7 jours, copies du premier jour' }[v];
-    showToast(said, { action: 'Annuler', duration: 6000, onAction: () => {
+    const said = { one: t('diet.keptOne', { day: dietInText(dietDayName({ days: { mode: cur } }, 0)) || t('diet.firstShort') }), session: t('diet.restAdded'),
+      week: t('diet.weekMade') }[v];
+    showToast(said, { action: t('diet.undo'), duration: 6000, onAction: () => {
       const p = dietPlanOf(el.dataset.id); dietRestoreDays(p, snap); dietTouch(p); save(); render();
     } });
   },
@@ -335,40 +336,40 @@ registerActions({
     const ed = dietEditedPlan();
     if (!ed?.root.days) return;
     const name = dietDayName(ed.root, ed.day);
-    const to = ed.root.days.mode === 'session' ? [ed.day ? 0 : 1] : await dietPickDays(ed.root, ed.day, `Copier ${name.toLowerCase()} vers…`);
+    const to = ed.root.days.mode === 'session' ? [ed.day ? 0 : 1] : await dietPickDays(ed.root, ed.day, t('diet.copyDayTo', { day: dietInText(name) }));
     if (!to) return;
-    if (ed.root.days.mode === 'session' && !(await confirmSheet(`Copier vers le ${dietDayName(ed.root, to[0]).toLowerCase()} ?`, 'Ses repas et ses objectifs sont remplacés par ceux de ce jour.', 'Copier'))) return;
+    if (ed.root.days.mode === 'session' && !(await confirmSheet(t('diet.copyToDayTitle', { day: dietInText(dietDayName(ed.root, to[0])) }), t('diet.copyToDayMsg'), t('diet.copy')))) return;
     const before = dietCopyDayToDays(ed.root, ed.day, to);
     if (!before) return;
     dietTouch(ed.root); save(); haptic(); render();
-    showToast(`${name} copié : ${dietDaysListText(ed.root, to)}`, { action: 'Annuler', duration: 6000, onAction: () => {
-      const p = dietPlanOf(ed.id); dietRestoreDays(p, before); dietTouch(p); save(); render(); announce('Copie annulée');
+    showToast(t('diet.copiedTo', { name, list: dietDaysListText(ed.root, to) }), { action: t('diet.undo'), duration: 6000, onAction: () => {
+      const p = dietPlanOf(ed.id); dietRestoreDays(p, before); dietTouch(p); save(); render(); announce(t('diet.copyUndone'));
     } });
   },
   'diet-day-same': async (e, el) => {
     const ed = dietEditedPlan();
     if (ed?.root.days?.mode !== 'week') return;
-    const to = dietSameKindDays(ed.root, ed.day), name = dietDayName(ed.root, ed.day), word = dietDayKindAt(ed.root, ed.day) === 'r' ? 'de repos' : 'd\'entraînement';
-    if (!to.length || !(await confirmSheet(`Copier ${name.toLowerCase()} sur les autres jours ${word} ?`, `${dietDaysListText(ed.root, to).replace(/^./, c => c.toUpperCase())} : repas et objectifs remplacés.`, 'Copier'))) return;
+    const to = dietSameKindDays(ed.root, ed.day), name = dietDayName(ed.root, ed.day), rest = dietDayKindAt(ed.root, ed.day) === 'r';
+    if (!to.length || !(await confirmSheet(t(rest ? 'diet.copySameRestTitle' : 'diet.copySameTrainTitle', { day: dietInText(name) }), t('diet.copySameMsg', { list: dietDaysListText(ed.root, to).replace(/^./, c => c.toUpperCase()) }), t('diet.copy')))) return;
     const before = dietCopyDayToDays(ed.root, ed.day, to);
     if (!before) return;
     dietTouch(ed.root); save(); haptic(); render();
-    showToast(`${name} copié : ${dietDaysListText(ed.root, to)}`, { action: 'Annuler', duration: 6000, onAction: () => {
-      const p = dietPlanOf(ed.id); dietRestoreDays(p, before); dietTouch(p); save(); render(); announce('Copie annulée');
+    showToast(t('diet.copiedTo', { name, list: dietDaysListText(ed.root, to) }), { action: t('diet.undo'), duration: 6000, onAction: () => {
+      const p = dietPlanOf(ed.id); dietRestoreDays(p, before); dietTouch(p); save(); render(); announce(t('diet.copyUndone'));
     } });
   },
   'diet-day-all': async (e, el) => {
     const ed = dietEditedPlan();
     if (ed?.root.days?.mode !== 'week') return;
     const name = dietDayName(ed.root, ed.day);
-    if (!(await confirmSheet(`Mettre ${name.toLowerCase()} sur les 7 jours ?`, 'Les repas, les objectifs et le type de jour (entraînement ou repos) des 6 autres jours sont remplacés.', 'Remplacer'))) return;
+    if (!(await confirmSheet(t('diet.allTitle', { day: dietInText(name) }), t('diet.allMsg'), t('diet.replace')))) return;
     const to = [0, 1, 2, 3, 4, 5, 6].filter(i => i !== ed.day);
     const before = dietCopyDayToDays(ed.root, ed.day, to);
     if (!before) return;
     ed.root.days.kinds = ed.root.days.kinds.map(() => dietDayKindAt(ed.root, ed.day));
     dietTouch(ed.root); save(); haptic(); render();
-    showToast('Même plan sur les 7 jours', { action: 'Annuler', duration: 6000, onAction: () => {
-      const p = dietPlanOf(ed.id); dietRestoreDays(p, before); dietTouch(p); save(); render(); announce('Annulé');
+    showToast(t('diet.allDone'), { action: t('diet.undo'), duration: 6000, onAction: () => {
+      const p = dietPlanOf(ed.id); dietRestoreDays(p, before); dietTouch(p); save(); render(); announce(t('diet.undone'));
     } });
   },
   'diet-send-student': (e, el) => { dietSendSel = null; navigate(makeRoute('diet-send', el.dataset.id)); },
@@ -388,36 +389,38 @@ registerActions({
     const m = dietSendSel, planId = el.dataset.id, plan = dietPlanOf(planId);
     if (!m || m.busy || !m.ids.size || !plan) return;
     const ids = [...m.ids].filter(id => coachStudent(id)), limit = coachSendLimit();
-    if (ids.length > limit) { showToast(`${limit} envois au plus sur 24 heures`, { error: true }); return; }
+    if (ids.length > limit) { showToast(t('diet.sendLimit', { n: limit }), { error: true }); return; }
     // Confirmation qui nomme les élèves et dit les jours loin de l'objectif (coach débutant, panel du 18/11 : « peur
     // d'écraser le plan du mauvais élève », « rien ne m'empêche d'envoyer un plan à moitié rempli »)
     const names = ids.map(id => personName(coachStudent(id)));
-    const who = names.length > 3 ? plural(names.length, 'élève', 'élèves') : names.join(', ').replace(/, ([^,]*)$/, ' et $1');
+    const who = names.length > 3 ? t('diet.clients', { n: names.length }) : names.join(', ').replace(/, ([^,]*)$/, ` ${t('diet.and')} $1`);
     // Écarts dits en clair (« Lundi : il manque 1 569 kcal ») et « Revoir les jours » à côté d'Envoyer (panel, tour 3)
     // Par sens (panel nutri-final, tour ciblé : « et 2 autres jours » laissait croire qu'ils étaient aussi en trop) : deux jours
     // nommés par groupe au plus, puis « et 1 autre jour en trop » / « et 2 autres jours où il manque des kcal »
-    const gapsAll = dietPlanDays(plan).map((_, i) => [i, dietGapShort(dietDaySummary(plan, i))]).filter(([, g]) => g)
-      .map(([i, g]) => ({ over: g.includes('en trop'), txt: `${plan.days ? dietDayName(plan, i) : 'Chaque jour'} : ${g.replace(/^.*: /, '')}` }));
-    const group = (list, tail) => (!list.length ? '' : `${list.slice(0, 2).map(x => x.txt).join('. ')}${list.length > 2 ? `, et ${plural(list.length - 2, 'autre jour', 'autres jours')} ${tail}` : ''}.`);
+    // En trop : plus de kcal prévues que l'objectif (le texte de l'écart ne sert qu'à l'affichage, dans la langue de l'app)
+    const gapsAll = dietPlanDays(plan).map((_, i) => [i, dietDaySummary(plan, i)]).map(([i, sum]) => [i, dietGapShort(sum), sum]).filter(([, g]) => g)
+      .map(([i, g, sum]) => ({ over: !!sum.meals && Math.round(sum.macros.kcal) > (Number(sum.targets?.kcal) || 0),
+        txt: t('diet.gapDay', { day: plan.days ? dietDayName(plan, i) : t('diet.everyDayName'), gap: g.replace(/^.*: /, '') }) }));
+    const group = (list, tail) => (!list.length ? '' : `${list.slice(0, 2).map(x => x.txt).join('. ')}${list.length > 2 ? t('diet.gapMore', { n: list.length - 2, tail }) : ''}.`);
     const gaps = gapsAll;
-    const gapText = [group(gapsAll.filter(x => x.over), 'en trop'), group(gapsAll.filter(x => !x.over), 'où il manque des kcal')].filter(Boolean).join(' ');
-    const msg = [gapText, 'Un plan déjà envoyé est mis à jour chez l\'élève. Ce qu\'il a déjà coché reste.'].filter(Boolean).join(' ');
+    const gapText = [group(gapsAll.filter(x => x.over), t('diet.tailOver')), group(gapsAll.filter(x => !x.over), t('diet.tailUnder'))].filter(Boolean).join(' ');
+    const msg = [gapText, t('diet.sendNote')].filter(Boolean).join(' ');
     // Alerte à deux boutons (pas une feuille destructive : envoyer n'efface rien)
-    const go = await dialog({ title: `Envoyer « ${plan.name} » à ${who} ?`, message: msg,
-      actions: [{ label: gaps.length ? 'Revoir les jours' : 'Annuler', style: 'cancel' }, { label: 'Envoyer', value: true, style: 'preferred' }] });
+    const go = await dialog({ title: t('diet.sendTitle', { name: dietPlanNameShown(plan), who }), message: msg,
+      actions: [{ label: gaps.length ? t('diet.reviewDays') : t('common.cancel'), style: 'cancel' }, { label: t('diet.send'), value: true, style: 'preferred' }] });
     if (go !== true) { if (gaps.length) window.scrollTo({ top: 0, behavior: reduceMotion.matches ? 'auto' : 'smooth' }); return; }
     m.busy = true; m.done = 0; render();
     const r = await dietSendMany(ids, planId);
     m.busy = false;
     if (!r.failed.length) {
       haptic('success');
-      showToast(r.sent.length > 1 ? `« ${plan.name} » envoyé à ${plural(r.sent.length, 'élève', 'élèves')}` : `Plan envoyé à ${personName(coachStudent(r.sent[0]))}`);
+      showToast(r.sent.length > 1 ? t('diet.sentMany', { name: dietPlanNameShown(plan), who: t('diet.clients', { n: r.sent.length }) }) : t('diet.sentOne', { who: personName(coachStudent(r.sent[0])) }));
       dietSendSel = null; goBack(); coachRefresh();
       return;
     }
     r.sent.forEach(id => m.ids.delete(id));
-    await dialog({ title: r.sent.length ? `Envoyé à ${r.sent.length} sur ${ids.length}` : 'Rien n\'a été envoyé',
-      message: `${dietSendError(r.failed[0].kind)} ${plural(r.failed.length + r.left, 'élève reste coché', 'élèves restent cochés')}.`, actions: [{ label: 'OK', style: 'preferred' }] });
+    await dialog({ title: r.sent.length ? t('diet.sentPart', { sent: r.sent.length, n: ids.length }) : t('diet.sentNone'),
+      message: `${dietSendError(r.failed[0].kind)} ${t('diet.stillChecked', { n: r.failed.length + r.left })}.`, actions: [{ label: t('common.ok'), style: 'preferred' }] });
     render(); coachRefresh();
   },
 });

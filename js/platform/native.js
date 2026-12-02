@@ -270,7 +270,7 @@ const Native = (() => {
 
     // Notification de fin de repos, même téléphone verrouillé ou app en arrière-plan.
     // L'autorisation est demandée la première fois qu'un repos démarre (au moment où elle a du sens).
-    async scheduleRestEnd(endTime, body, title = 'Repos terminé') {
+    async scheduleRestEnd(endTime, body, title = phoneTextEn() ? 'Rest complete' : 'Repos terminé') {
       if (!isNative || !(endTime > Date.now() + 1000)) return;
       try {
         if (notifPermission === null) {
@@ -402,7 +402,8 @@ const Native = (() => {
     // (kg), courses et sorties vélo. Mêmes réponses sur les deux. Hors app : rien.
     health: {
       // Nom montré dans les Réglages
-      name: isAndroid ? 'Health Connect' : 'Apple Santé',
+      get name() { return isAndroid ? 'Health Connect' : phoneTextEn() ? 'Apple Health' : 'Apple Santé'; },   // langue lue à l'appel ; remplaçable (tests)
+      set name(v) { Object.defineProperty(this, 'name', { value: v, writable: true, enumerable: true, configurable: true }); },
       // workouts : false pour ne demander que le poids et l'écriture (sans la lecture des courses et du vélo).
       // → { available, workouts } (écriture des séances accordée) ; Android ajoute workoutsRead (lecture
       // des courses et du vélo accordée), qu'iOS ne peut pas dire.
@@ -981,16 +982,19 @@ function isIPad(ua = typeof navigator === 'undefined' ? '' : navigator.userAgent
 // Seule règle « quel système » des textes (panel Android du 26/11) : la variante Android dans l'app Android, sinon
 // celle d'iOS (app iOS et navigateur, textes inchangés). Les variantes sont dans js/data/platform-texts.js.
 function byPlatform(variants) { return Native.platform === 'android' ? variants.android : variants.ios; }
+// Anglais ? Lu à l'appel sur <html lang> (posé par js/core/i18n.js) : ce fichier, chargé avant, ne lit rien de js/core
+function phoneTextEn() { return typeof document !== 'undefined' && document.documentElement?.lang === 'en'; }
 function phoneName() {
   if (Native.platform === 'ios') return isIPad() ? 'iPad' : 'iPhone';
-  if (Native.platform === 'android') return 'téléphone';
-  return /iPhone|iPod/.test(navigator.userAgent || '') ? 'iPhone' : /iPad/.test(navigator.userAgent || '') ? 'iPad' : 'téléphone';
+  const ua = navigator.userAgent || '', other = phoneTextEn() ? 'phone' : 'téléphone';
+  return Native.platform === 'android' ? other : /iPhone|iPod/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : other;
 }
-// Avec l'élision : « cet iPhone » / « cet iPad » / « ce téléphone », « l'iPhone » / « le téléphone »,
-// « de l'iPhone » / « du téléphone », « nouvel iPhone » / « nouveau téléphone »
-function thisPhone() { return phoneName() === 'téléphone' ? 'ce téléphone' : `cet ${phoneName()}`; }
+// Élision : « cet iPhone » / « ce téléphone », « l'iPhone », « de l'iPhone » / « du téléphone », « nouvel iPhone ».
+// Anglais : « this iPhone », « your iPhone » (l'/de l'), « new iPhone » ; la phrase anglaise met « on », « of », « a » autour
+const phoneFr = () => phoneName() === 'téléphone';
+function thisPhone() { return phoneTextEn() ? `this ${phoneName()}` : phoneFr() ? 'ce téléphone' : `cet ${phoneName()}`; }
 function ThisPhone() { const t = thisPhone(); return t[0].toUpperCase() + t.slice(1); }
 function ThePhone() { const t = thePhone(); return t[0].toUpperCase() + t.slice(1); }
-function thePhone() { return phoneName() === 'téléphone' ? 'le téléphone' : `l'${phoneName()}`; }
-function ofThePhone() { return phoneName() === 'téléphone' ? 'du téléphone' : `de l'${phoneName()}`; }
-function newPhone() { return phoneName() === 'téléphone' ? 'nouveau téléphone' : `nouvel ${phoneName()}`; }
+function thePhone() { return phoneTextEn() ? `your ${phoneName()}` : phoneFr() ? 'le téléphone' : `l'${phoneName()}`; }
+function ofThePhone() { return phoneTextEn() ? `your ${phoneName()}` : phoneFr() ? 'du téléphone' : `de l'${phoneName()}`; }
+function newPhone() { return phoneTextEn() ? `new ${phoneName()}` : phoneFr() ? 'nouveau téléphone' : `nouvel ${phoneName()}`; }

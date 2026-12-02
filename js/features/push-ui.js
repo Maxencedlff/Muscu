@@ -10,11 +10,11 @@
 function pushSettingsCell() {
   if (!pushPossible()) return '';
   const on = pushAnyOn(push.prefs) && push.permission === 'granted';
-  const value = !push.prefs ? '' : on ? 'Activées' : pushNeedsReactivate() ? 'À réactiver' : 'Désactivées';
+  const value = !push.prefs ? '' : on ? t('push.on') : pushNeedsReactivate() ? t('push.reactivate') : t('push.off');
   return `
           <button class="cell cell--nav" data-action="push-open">
             ${cellIco('bell', 'blue')}
-            <span class="cell__body"><span class="cell__title">Notifications</span></span>
+            <span class="cell__body"><span class="cell__title">${t('push.title')}</span></span>
             <span class="cell__value">${value}</span>
             ${icon('chevron.right', 16)}
           </button>`;

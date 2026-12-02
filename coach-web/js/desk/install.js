@@ -37,9 +37,9 @@ function deskInstallSettingsHtml() {
   if (!o) return '';
   const body = DESK_INSTALL_APP_TEXT[o]
     ? `<div class="group"><div class="row"><div class="grow">${esc(DESK_INSTALL_APP_TEXT[o])}</div></div></div>`
-    : `<div class="group"><button type="button" class="row act" data-action="install">${deskIcon('install', 'sm')}<span class="grow">Installer sur cet appareil</span></button></div>
-      <div class="gfoot">${o === 'dock' ? 'Safari l\'ajoute au Dock : ' : ''}MDLF Coach s'ouvre alors dans sa propre fenêtre, avec son icône, comme une appli.</div>`;
-  return `<section class="narrow gap-t" aria-labelledby="h-inst"><h2 class="gh" id="h-inst">Cet appareil</h2>${body}</section>`;
+    : `<div class="group"><button type="button" class="row act" data-action="install">${deskIcon('install', 'sm')}<span class="grow">${t('site.install.button')}</span></button></div>
+      <div class="gfoot">${o === 'dock' ? t('site.install.footDock') : t('site.install.foot')}</div>`;
+  return `<section class="narrow gap-t" aria-labelledby="h-inst"><h2 class="gh" id="h-inst">${t('site.install.section')}</h2>${body}</section>`;
 }
 
 // ── Rappel après la connexion ───────────────────────────────
@@ -58,10 +58,9 @@ function deskInstallHintPaint() {
   if (!o) deskInstall.hint = false;
   if (!deskInstall.hint) { el?.remove(); return; }
   const text = DESK_INSTALL_APP_TEXT[o]
-    || (o === 'dock' ? 'Ajoute MDLF Coach au Dock : il s\'ouvrira dans sa propre fenêtre, avec son icône.'
-      : 'Installe MDLF Coach sur cet appareil : il s\'ouvrira dans sa propre fenêtre, avec son icône.');
-  const act = DESK_INSTALL_APP_TEXT[o] ? '' : `<button type="button" class="btn fill" data-action="install">${o === 'dock' ? 'Comment faire' : 'Installer'}</button>`;
-  const html = `<p class="grow" id="install-hint-t">${esc(text)}</p>${act}<button type="button" class="btn ic" data-action="install-close" aria-label="Fermer">${deskIcon('close')}</button>`;
+    || (o === 'dock' ? t('site.install.hintDock') : t('site.install.hint'));
+  const act = DESK_INSTALL_APP_TEXT[o] ? '' : `<button type="button" class="btn fill" data-action="install">${o === 'dock' ? t('site.install.howTo') : t('site.install.install')}</button>`;
+  const html = `<p class="grow" id="install-hint-t">${esc(text)}</p>${act}<button type="button" class="btn ic" data-action="install-close" aria-label="${t('site.install.close')}">${deskIcon('close')}</button>`;
   if (!el) {
     el = document.createElement('section');
     el.id = 'install-hint'; el.className = 'ihint';
@@ -95,7 +94,7 @@ async function deskInstallClick() {
 function deskInstallDone() {
   deskInstall.installed = true;
   deskInstallHintClose();
-  deskToast('MDLF Coach est installé sur cet appareil');
+  deskToast(t('site.install.done'));
   deskInstallChanged();
 }
 function deskInstallChanged() {
@@ -108,16 +107,16 @@ function deskInstallDockOpen() {
   const dlg = document.createElement('dialog');
   dlg.className = 'confirm inst';
   dlg.setAttribute('aria-labelledby', 'inst-t');
-  const menu = items => `<span class="inst-menu" aria-hidden="true">${items.map(([t, on]) => `<span class="${on ? 'on' : ''}">${t}</span>`).join('')}</span>`;
-  dlg.innerHTML = `<h2 id="inst-t" class="dlg-t">Ajouter MDLF Coach au Dock</h2>
+  const menu = items => `<span class="inst-menu" aria-hidden="true">${items.map(([label, on]) => `<span class="${on ? 'on' : ''}">${label}</span>`).join('')}</span>`;
+  dlg.innerHTML = `<h2 id="inst-t" class="dlg-t">${t('site.install.dockTitle')}</h2>
     <ol class="inst-steps">
-      <li><span class="inst-n" aria-hidden="true">1</span><div class="grow"><p>Dans la barre des menus, en haut de l'écran, ouvre <b>Fichier</b>.</p>
-        <span class="inst-bar" aria-hidden="true"><span>Safari</span><span class="on">Fichier</span><span>Édition</span><span>Présentation</span></span></div></li>
-      <li><span class="inst-n" aria-hidden="true">2</span><div class="grow"><p>Choisis <b>Ajouter au Dock…</b>, puis <b>Ajouter</b>.</p>
-        ${menu([['Nouvelle fenêtre'], ['Nouvel onglet'], ['Ajouter au Dock…', true], ['Partager']])}</div></li>
+      <li><span class="inst-n" aria-hidden="true">1</span><div class="grow"><p>${t('site.install.dockStep1', { file: `<b>${t('site.install.menuFile')}</b>` })}</p>
+        <span class="inst-bar" aria-hidden="true"><span>Safari</span><span class="on">${t('site.install.menuFile')}</span><span>${t('site.install.menuEdit')}</span><span>${t('site.install.menuView')}</span></span></div></li>
+      <li><span class="inst-n" aria-hidden="true">2</span><div class="grow"><p>${t('site.install.dockStep2', { item: `<b>${t('site.install.menuAddDock')}</b>`, add: `<b>${t('site.install.add')}</b>` })}</p>
+        ${menu([[t('site.install.menuNewWindow')], [t('site.install.menuNewTab')], [t('site.install.menuAddDock'), true], [t('site.install.menuShare')]])}</div></li>
     </ol>
-    <p class="dlg-p">MDLF Coach s'ouvre ensuite depuis le Dock, dans sa propre fenêtre.</p>
-    <div class="dlg-f"><button type="button" class="btn fill" data-inst="ok">J'ai compris</button></div>`;
+    <p class="dlg-p">${t('site.install.dockAfter')}</p>
+    <div class="dlg-f"><button type="button" class="btn fill" data-inst="ok">${t('site.install.gotIt')}</button></div>`;
   frTypoNode(dlg);
   document.body.appendChild(dlg);
   dlg.addEventListener('click', e => { if (e.target.closest('[data-inst]')) dlg.close(); });

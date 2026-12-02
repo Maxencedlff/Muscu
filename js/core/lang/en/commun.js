@@ -1,0 +1,43 @@
+// ═══════════════════════════════════════════════════════════
+//  English dictionary, common texts (buttons, dates, units, durations). Same keys as js/core/lang/fr/commun.js.
+// ═══════════════════════════════════════════════════════════
+'use strict';
+
+i18nAdd('en', {
+  'common.cancel': 'Cancel',
+  'common.ok': 'OK',
+  'common.save': 'Save',
+  'common.done': 'Done',
+  'common.delete': 'Delete',
+  'common.edit': 'Edit',
+  'common.close': 'Close',
+  'common.back': 'Back',
+  'common.next': 'Next',
+  'common.skip': 'Skip',
+  'common.later': 'Later',
+  'common.retry': 'Try Again',
+  'common.continue': 'Continue',
+  'common.yes': 'Yes',
+  'common.no': 'No',
+  'common.today': 'Today',
+  'common.yesterday': 'Yesterday',
+  'common.durHM': '{h}h {m}m',
+  'common.durM': '{m} min',
+  'common.spokenSeconds': { one: '{n} second', other: '{n} seconds' },
+  'common.spokenMinutes': { one: '{n} minute', other: '{n} minutes' },
+  'common.spokenMinSec': { one: '{n} minute {s}', other: '{n} minutes {s}' },
+  'common.fieldNumBetween': '{label}: between {min} and {max}{unit}',
+  'common.fieldIntBetween': '{label}: whole number between {min} and {max}{unit}',
+  'common.sets': { one: '{n} set', other: '{n} sets' },
+  'common.reps': { one: '{n} rep', other: '{n} reps' },
+  'common.sessions': { one: '{n} workout', other: '{n} workouts' },
+  'common.exercises': { one: '{n} exercise', other: '{n} exercises' },
+  'common.records': { one: '{n} PR', other: '{n} PRs' },
+  'common.days': { one: '{n} day', other: '{n} days' },
+  'common.weeks': { one: '{n} week', other: '{n} weeks' },
+  'common.language': 'Language',
+  'common.langAuto': 'Auto',
+  'common.langFr': 'Français',
+  'common.langEn': 'English',
+  'common.languageFoot': 'Auto follows your phone\'s language. The app restarts to switch languages.',
+});

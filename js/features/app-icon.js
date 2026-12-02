@@ -41,11 +41,11 @@ function renderAppIconGroup() {
             </button>`;
   }).join('');
   return `
-        <div class="group-title" id="appIconTitle">Icône de l'app</div>
+        <div class="group-title" id="appIconTitle">${t('icon.title')}</div>
         <div class="group group--pad">
           <div class="app-icons" role="group" aria-labelledby="appIconTitle">${tiles}</div>
         </div>
-        <div class="group-foot">L'icône change sur l'écran d'accueil ; iOS le confirme par une alerte.</div>`;
+        <div class="group-foot">${t('icon.foot')}</div>`;
 }
 
 registerActions({
@@ -56,7 +56,7 @@ registerActions({
     const name = nativeAppIconName(chosen.id);
     const ok = await Native.appIcon.set(name);
     appIconBusy = false;
-    if (!ok) { showToast('L\'icône n\'a pas pu être changée', { error: true }); return; }
+    if (!ok) { showToast(t('icon.failed'), { error: true }); return; }
     appIconState = { ...appIconState, name };
     if (currentView() !== 'settings-design') return;
     render();

@@ -10,31 +10,31 @@
 function deskDtLibHtml(route) {
   if (route.id) return deskDtFrameHtml(null);
   const acc = dt.acc;
-  const head = `<div class="head"><div class="grow"><h1 class="title">Plans de nutrition</h1><div class="sub">Tes plans, gardés sur ton compte : les mêmes que dans l'app (Programme › Plans de nutrition).</div></div>
-    <button type="button" class="btn fill" data-dt="new" ${!acc || dt.busy ? 'disabled' : ''}>${deskIcon('plus', 'sm')}Créer un plan</button></div>`;
+  const head = `<div class="head"><div class="grow"><h1 class="title">${esc(t('sited.libTitle'))}</h1><div class="sub">${t('sited.libSub')}</div></div>
+    <button type="button" class="btn fill" data-dt="new" ${!acc || dt.busy ? 'disabled' : ''}>${deskIcon('plus', 'sm')}${esc(t('diet.createPlan'))}</button></div>`;
   if (!acc) {
-    return head + (dt.accKind ? `<div class="empty" role="alert">${esc(deskErrorText(dt.accKind))}<br><button type="button" class="btn tint" data-dt="reload">Réessayer</button></div>`
-      : '<div class="empty" role="status">Chargement de tes plans…</div>');
+    return head + (dt.accKind ? `<div class="empty" role="alert">${esc(deskErrorText(dt.accKind))}<br><button type="button" class="btn tint" data-dt="reload">${esc(t('common.retry'))}</button></div>`
+      : `<div class="empty" role="status">${esc(t('sited.libLoading'))}</div>`);
   }
   const ids = deskDtPlanIds(acc);
   const why = !acc.consent ? (acc.synced ? DESK_DT_ERRORS.no_consent : DESK_DT_ERRORS.no_doc) : deskDtOldPhone() ? DESK_DT_ERRORS.old_phone : '';
   const consent = why ? `<p class="dt-note" role="note">${deskIcon('phone', 'sm')}<span>${esc(why)}</span></p>` : '';
   const row = id => {
-    const p = acc.dietPlans[id], t = dietPlanMacros(p);
-    const sub = [deskDtDaysWord(p), plural(dietShownMeals(p).length, 'repas', 'repas'), `${dtN(t.kcal)} kcal${p.days ? ' le 1er jour' : ''}`, p.updatedAt ? `modifié le ${fmtDate(p.updatedAt, 'short')}` : ''].filter(Boolean).join(' · ');
-    return `<li><div class="row dt-pl"><a class="grow dt-pl-a" href="#/plans-diete/${encodeURIComponent(id)}"><b>${esc(p.name)}</b><span class="t2 blk">${esc(sub)}</span></a>
-      <button type="button" class="btn link" data-dt="dup" data-id="${esc(id)}" ${deskDtCanSave() ? '' : 'disabled'}>${deskIcon('copy', 'sm')}Dupliquer<span class="sr">${esc(` ${p.name}`)}</span></button>
+    const p = acc.dietPlans[id], tot = dietPlanMacros(p);
+    const sub = [deskDtDaysWord(p), t('diet.meals', { n: dietShownMeals(p).length }), `${dtN(tot.kcal)} kcal${p.days ? t('sited.firstDayTag') : ''}`, p.updatedAt ? t('sited.editedOn', { date: fmtDate(p.updatedAt, 'short') }) : ''].filter(Boolean).join(' · ');
+    return `<li><div class="row dt-pl"><a class="grow dt-pl-a" href="#/plans-diete/${encodeURIComponent(id)}"><b>${esc(dietPlanNameShown(p))}</b><span class="t2 blk">${esc(sub)}</span></a>
+      <button type="button" class="btn link" data-dt="dup" data-id="${esc(id)}" ${deskDtCanSave() ? '' : 'disabled'}>${deskIcon('copy', 'sm')}${esc(t('sited.duplicate'))}<span class="sr">${esc(` ${dietPlanNameShown(p)}`)}</span></button>
       <a class="btn link ic" href="#/plans-diete/${encodeURIComponent(id)}" aria-hidden="true" tabindex="-1">${deskIcon('chevron', 'sm')}</a></div></li>`;
   };
-  const plans = `<section aria-labelledby="h-dt-plans"><h2 class="gh" id="h-dt-plans">Mes plans <span class="r">${esc(`${ids.length} sur ${DIET_PLAN_MAX_COACH}`)}</span></h2>
-    ${ids.length ? `<ul class="group" aria-labelledby="h-dt-plans">${ids.map(row).join('')}</ul>` : `<div class="empty">Aucun plan pour l'instant. « Créer un plan » en prépare un avec 4 repas, que tu remplis avec la table Ciqual.</div>`}
-    <div class="gfoot">Un plan s'envoie depuis l'éditeur, à un ou plusieurs élèves, ou depuis l'onglet Nutrition d'un élève.</div></section>`;
+  const plans = `<section aria-labelledby="h-dt-plans"><h2 class="gh" id="h-dt-plans">${esc(t('sited.myPlans'))} <span class="r">${esc(t('sited.nOfMax', { n: String(ids.length), max: String(DIET_PLAN_MAX_COACH) }))}</span></h2>
+    ${ids.length ? `<ul class="group" aria-labelledby="h-dt-plans">${ids.map(row).join('')}</ul>` : `<div class="empty">${t('sited.libEmpty')}</div>`}
+    <div class="gfoot">${t('sited.libFoot')}</div></section>`;
   const foods = acc.dietFoods;
-  const frow = f => `<li><div class="row"><span class="grow"><b>${esc(foodName(f.name))}</b><span class="t2 blk num">${esc(`${f.src === 'off' ? 'Code-barres' : 'Créé'} · 100 g : ${f.per.k} kcal · ${dtMacros(f.per)}`)}</span></span>
-    <button type="button" class="btn link danger" data-dt="food-rm" data-id="${esc(f.id)}" ${deskDtCanSave() ? '' : 'disabled'}>Retirer<span class="sr">${esc(` ${f.name}`)}</span></button></div></li>`;
-  const mine = `<section aria-labelledby="h-dt-foods"><h2 class="gh" id="h-dt-foods">Mes aliments <span class="r">${esc(`${foods.length} sur ${DIET_FOODS_MAX}`)}</span></h2>
-    ${foods.length ? `<ul class="group dt-foods" aria-labelledby="h-dt-foods">${foods.map(frow).join('')}</ul>` : '<div class="empty">Aucun aliment perso. Tu en crées un depuis la recherche d\'un aliment (« Créer un aliment »), ou avec son code-barres.</div>'}
-    <div class="gfoot">Les aliments absents de la table Ciqual (skyr, whey, produits de marque). Les retirer ne change aucun plan.</div></section>`;
+  const frow = f => `<li><div class="row"><span class="grow"><b>${esc(foodName(f.name))}</b><span class="t2 blk num">${esc(t('sited.foodRow', { kind: t(f.src === 'off' ? 'sited.foodBarcode' : 'sited.foodCreated'), k: String(f.per.k), m: dtMacros(f.per) }))}</span></span>
+    <button type="button" class="btn link danger" data-dt="food-rm" data-id="${esc(f.id)}" ${deskDtCanSave() ? '' : 'disabled'}>${esc(t('sited.remove'))}<span class="sr">${esc(` ${foodName(f.name)}`)}</span></button></div></li>`;
+  const mine = `<section aria-labelledby="h-dt-foods"><h2 class="gh" id="h-dt-foods">${esc(t('diet.myFoods'))} <span class="r">${esc(t('sited.nOfMax', { n: String(foods.length), max: String(DIET_FOODS_MAX) }))}</span></h2>
+    ${foods.length ? `<ul class="group dt-foods" aria-labelledby="h-dt-foods">${foods.map(frow).join('')}</ul>` : `<div class="empty">${t('sited.foodsEmpty')}</div>`}
+    <div class="gfoot">${esc(t('sited.foodsFoot'))}</div></section>`;
   return `${head}${consent}<div class="cols dtl">${plans}${mine}</div><p class="gfoot dt-src">${esc(DESK_DT_SOURCES)}</p>`;
 }
 
@@ -56,7 +56,7 @@ async function deskDtDuplicateFrom(id) {
   if (!r.ok) { deskToast(deskDtErr(r.kind)); deskRender(); return; }
   Object.assign(dt, { acc: r.acc, accAt: Date.now() });
   deskDocCache.at = 0;
-  deskToast(`Copie enregistrée : « ${c.plan.name} »`);
+  deskToast(t('sited.copySaved', { name: dietPlanNameShown(c.plan) }));
   location.hash = `#/plans-diete/${c.id}`;
 }
 
@@ -69,11 +69,11 @@ document.addEventListener('click', async e => {
   if (a === 'dup') { deskDtDuplicateFrom(el.dataset.id); return; }
   if (a === 'food-rm') {
     const f = dt.acc?.dietFoods.find(x => x.id === el.dataset.id);
-    if (!f || !(await deskConfirm({ title: `Retirer ${foodName(f.name)} de Mes aliments ?`, text: 'Les plans qui l\'utilisent gardent ses valeurs.', ok: 'Retirer', danger: true }))) return;
+    if (!f || !(await deskConfirm({ title: t('sited.foodRmTitle', { name: foodName(f.name) }), text: t('sited.foodRmText'), ok: t('sited.remove'), danger: true }))) return;
     const r = await deskWriteDiet(deskDtOpRemoveFood(f.id));
     if (!r.ok) { deskToast(deskDtErr(r.kind)); return; }
     Object.assign(dt, { acc: r.acc, accAt: Date.now() });
-    deskRender(); deskToast(`${foodName(f.name)} retiré de Mes aliments`);
+    deskRender(); deskToast(t('sited.foodRemoved', { name: foodName(f.name) }));
     return;
   }
 });

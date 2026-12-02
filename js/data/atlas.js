@@ -8,7 +8,11 @@
 // zoom et noms au toucher : js/ui/body-zoom.js.
 // Intensités : 2 = rouge plein (comme un muscle principal aujourd'hui), 1 = rouge atténué (secondaire).
 
-const ATLAS_PARTS = new Map(BODY_PARTS.parts.map((p, rank) => [p.id, { ...p, rank }]));
+// Nom de salle d'un sous-muscle dans la langue de l'app (clés atlas.part<Id>, js/core/lang/*/muscles.js ; le français
+// y reprend BODY_PARTS mot pour mot, vérifié par tests/unit/exercise-names-en.mjs) ; celui de BODY_PARTS sans clé
+const atlasKey = (kind, id) => `atlas.${kind}${id.replace(/(^|_)(\w)/g, (m, a, c) => c.toUpperCase())}`;   // atlas.partChestClavicular
+function atlasPartName(p) { const k = atlasKey('part', p.id), v = t(k); return v === k ? p.name : v; }
+const ATLAS_PARTS = new Map(BODY_PARTS.parts.map((p, rank) => [p.id, { ...p, name: atlasPartName(p), rank }]));
 
 function atlasPart(id) { return ATLAS_PARTS.get(id) || null; }
 
@@ -47,22 +51,17 @@ function exercisePartLevels(name, m) {
 // Rôle dit dans la bulle d'un sous-muscle touché, d'après sa couleur à l'écran : les mots des deux lignes de la fiche
 // (« Muscles ciblés » en rouge plein, « Muscles qui aident » en rose)
 function atlasRole(level) {
-  return level >= 2 ? 'Muscle ciblé' : level === 1 ? 'Muscle qui aide' : 'Non ciblé par cet exercice';   // mots des deux lignes de la fiche
+  return t(level >= 2 ? 'atlas.roleMain' : level === 1 ? 'atlas.roleHelp' : 'atlas.roleNone');   // mots des deux lignes de la fiche
 }
 
 // ── Noms de salle : pastilles et titre de la bulle ──────────
 // Pastille d'un sous-muscle : son nom de salle quand le découpage compte à la salle (faisceaux du pectoral et du
 // trapèze, coiffe, rhomboïdes…), sinon le nom du muscle de l'app (les trois chefs du triceps font « Triceps »).
 // Pectoral : claviculaire = haut, sterno-costal = milieu (la plus grande partie), abdominal = bas.
-const ATLAS_PILL = {
-  chest_clavicular: 'Haut des pectoraux', chest_sternal: 'Milieu des pectoraux', chest_abdominal: 'Bas des pectoraux',
-  pec_minor: 'Petit pectoral', serratus: 'Dentelé antérieur',
-  traps_upper: 'Haut des trapèzes', traps_middle: 'Milieu des trapèzes', traps_lower: 'Bas des trapèzes',
-  levator_scapulae: 'Élévateur de la scapula', rhomboid_minor: 'Rhomboïdes', rhomboid_major: 'Rhomboïdes',
-  teres: 'Grand rond', infraspinatus: 'Coiffe des rotateurs', teres_minor: 'Coiffe des rotateurs',
-  glute_max: 'Grand fessier', glute_med: 'Moyen fessier', tfl: 'Tenseur du fascia lata', sartorius: 'Sartorius',
-  scm: 'Sterno-cléido-mastoïdien', coracobrachialis: 'Coraco-brachial', tibialis: 'Tibial antérieur', peroneus: 'Long fibulaire',
-};
+const ATLAS_PILL = Object.fromEntries(['chest_clavicular', 'chest_sternal', 'chest_abdominal', 'pec_minor', 'serratus',
+  'traps_upper', 'traps_middle', 'traps_lower', 'levator_scapulae', 'rhomboid_minor', 'rhomboid_major',
+  'teres', 'infraspinatus', 'teres_minor', 'glute_max', 'glute_med', 'tfl', 'sartorius',
+  'scm', 'coracobrachialis', 'tibialis', 'peroneus'].map(id => [id, t(atlasKey('pill', id))]));
 function atlasPillLabel(id) {
   const p = atlasPart(id);
   return ATLAS_PILL[id] || (p?.parent ? muscleLabel(p.parent) : p?.name || id);
@@ -90,12 +89,22 @@ function atlasPartDetail(id) {
 // (même premier mot : au pluriel, une fois), « gastrocnémiens » (tous les sous-muscles de ce mot : le mot seul),
 // « semi-tendineux et semi-membraneux »
 function atlasDetailList(ids) {
-  const parts = ids.map(atlasPartDetail), and = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l.at(-1)}` : l[0];
+  const parts = ids.map(atlasPartDetail), and = l => l.length > 1 ? t('atlas.and', { list: l.slice(0, -1).join(', '), last: l.at(-1) }) : l[0];
   const words = parts.map(d => d.split(' ')), w = words[0][0];
+  const allWith = word => BODY_PARTS.parts.filter(p => atlasPart(p.id).name.replace(/\u00ad/g, '').toLowerCase().includes(word.replace(/\u00ad/g, ''))).every(p => ids.includes(p.id));
+  if (isEn() && parts.length > 1) {
+    // Anglais, adjectif devant : « long and lateral heads » (même dernier mot), « vastus lateralis and medialis » (même premier)
+    const last = words[0].at(-1);
+    if (words.every(x => x.length === 2 && x[1] === last)) {
+      const plural = last === 'head' ? 'heads' : last;
+      return allWith(last) ? plural : `${and(words.map(x => x[0]))} ${plural}`;
+    }
+    if (words.every(x => x.length === 2 && x[0] === w)) return `${w} ${and(words.map(x => x[1]))}`;
+    return and(parts);
+  }
   if (parts.length > 1 && words.every(x => x.length === 2 && x[0] === w)) {
     const plural = /[sx]$/.test(w) ? w : `${w}s`;
-    const all = BODY_PARTS.parts.filter(p => p.name.replace(/\u00ad/g, '').toLowerCase().includes(w.replace(/\u00ad/g, ''))).every(p => ids.includes(p.id));
-    return all ? plural : `${plural} ${and(words.map(x => x[1]))}`;
+    return allWith(w) ? plural : `${plural} ${and(words.map(x => x[1]))}`;
   }
   return and(parts);
 }
@@ -241,14 +250,15 @@ function partTopExercises(byEx, id, n = 3) {
 // muscles d'un seul tenant sur le dessin. Jambes comprises depuis leur détail (panel atlas-bas t2 : au squat, les vastes
 // ciblés et le droit fémoral qui aide n'ont pas le même palier, « Par zone » le dit : « Vaste latéral 10 · Droit fémoral 5 »)
 function atlasMuscleZones(pl, muscleId, kind = bodyKind(bodySilhouette())) {
-  const label = muscleLabel(muscleId), cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const label = muscleLabel(muscleId), cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   const parts = BODY_PARTS.parts.filter(p => p.parent === muscleId && ['front', 'back'].some(v => BODY_PARTS.boxes[kind]?.[v]?.[p.id]));
   const pills = new Set(parts.map(p => atlasPillLabel(p.id)));
   const zones = new Map();
   for (const p of parts) {
     let name = pills.size > 1 ? atlasPillLabel(p.id) : atlasPartTitle(p.id);
     if (name.startsWith(`${label}, `)) name = cap(name.slice(label.length + 2));
-    else if (name.endsWith(` des ${label.toLowerCase()}`)) name = name.slice(0, -(label.length + 5));
+    else if (!isEn() && name.endsWith(` des ${label.toLowerCase()}`)) name = name.slice(0, -(label.length + 5));
+    else if (isEn() && name.toLowerCase().endsWith(` ${label.toLowerCase()}`)) name = name.slice(0, -(label.length + 1));   // « Upper Chest » → « Upper »
     zones.set(name, Math.max(zones.get(name) ?? 0, pl.weekly[p.id] || 0));
   }
   return zones.size > 1 ? [...zones].map(([l, n]) => ({ label: l, n })) : [];

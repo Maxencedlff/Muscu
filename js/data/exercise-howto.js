@@ -411,6 +411,7 @@ const EXERCISE_HOWTO = {
 // Consignes d'un exercice (nom, alias ou abréviation) : { cues, mistake } ou null
 function exerciseHowTo(name) {
   const own = catalogueEntry(name)?.name || name;
-  const h = EXERCISE_HOWTO[own];
+  // Anglais : js/core/lang/en/howto-1.js et howto-2.js (« howto:<nom de la fiche> »), français si une fiche y manque
+  const h = (isEn() && I18N.en['howto:' + own]) || EXERCISE_HOWTO[own];
   return h ? { cues: h[0], mistake: h[1] } : null;
 }

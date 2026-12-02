@@ -31,7 +31,7 @@ function chatPartner(key) { return key === CHAT_COACH ? myCoach() : coachStudent
 function chatBubbleHtml(m) {
   return `
           <div class="chat-msg ${m.mine ? 'chat-msg--mine' : 'chat-msg--theirs'}" data-mid="${m.id}">
-            <p class="chat-msg__bubble"><span class="visually-hidden">${m.mine ? 'Toi' : 'Message reçu'}, ${esc(fmtTime(m.at))} : </span>${esc(m.body)}</p>
+            <p class="chat-msg__bubble"><span class="visually-hidden">${esc(t('chat.bubbleAria', { who: m.mine ? t('chat.me') : t('chat.received'), time: fmtTime(m.at) }))}</span>${esc(m.body)}</p>
             <span class="chat-msg__time num" aria-hidden="true">${esc(fmtTime(m.at))}</span>
           </div>`;
 }
@@ -40,10 +40,10 @@ function chatListHtml(key) {
   const c = chatConv(key);
   chatListDay = chatDayKey();
   if (!c.rows.length) {
-    if (c.loading || (!c.loadedAt && !c.error)) return '<p class="chat-empty">Chargement…</p>';
-    if (c.error) return coachOfflineNote(c.error, 'Pas d\'Internet. Les messages s\'afficheront quand le réseau reviendra.');
-    return `<p class="chat-empty">${key === CHAT_COACH ? `Pose une question ou dis à ${myCoachWord('ton')} si un exercice te gêne.`
-      : 'Envoie une consigne ou une question à ton élève.'}</p>`;
+    if (c.loading || (!c.loadedAt && !c.error)) return `<p class="chat-empty">${t('plan.loading')}</p>`;
+    if (c.error) return coachOfflineNote(c.error, t('chat.offline'));
+    return `<p class="chat-empty">${key === CHAT_COACH ? t('chat.emptyStudent', { coach: myCoachWord('ton') })
+      : t('chat.emptyCoach')}</p>`;
   }
   let day = '', html = '';
   for (const m of c.rows) {
@@ -51,47 +51,47 @@ function chatListHtml(key) {
     if (d !== day) { day = d; html += `<p class="chat-day" role="heading" aria-level="3">${esc(d)}</p>`; }
     html += chatBubbleHtml(m);
   }
-  const more = c.end ? '' : `<button class="btn-more chat-more" data-action="chat-more" data-key="${esc(key)}" ${c.loading ? 'disabled' : ''}>${c.loading ? 'Chargement…' : 'Afficher les messages précédents'}</button>`;
+  const more = c.end ? '' : `<button class="btn-more chat-more" data-action="chat-more" data-key="${esc(key)}" ${c.loading ? 'disabled' : ''}>${c.loading ? t('plan.loading') : t('chat.showEarlier')}</button>`;
   return more + html;
 }
 
 function chatCountText(text) {
   const n = chatLength(text);
-  return n > CHAT_MAX ? `${plural(n - CHAT_MAX, 'caractère', 'caractères')} en trop, enlève-${n - CHAT_MAX > 1 ? 'les' : 'le'} pour envoyer` : n >= CHAT_WARN ? `${n} / ${CHAT_MAX}` : '';
+  return n > CHAT_MAX ? t('chat.tooLong', { n: n - CHAT_MAX }) : n >= CHAT_WARN ? `${n} / ${CHAT_MAX}` : '';
 }
 
 // Notifications refusées dans iOS : une ligne discrète vers les Réglages de l'iPhone (js/features/push-ui.js)
 function chatPushLineHtml() {
-  return pushDeniedHere() ? `<button class="chat-push-off" data-action="push-open-ios-settings-chat">Notifications désactivées · <span class="chat-push-off__link">Réglages</span></button>` : '';
+  return pushDeniedHere() ? `<button class="chat-push-off" data-action="push-open-ios-settings-chat">${t('chat.pushOff')} · <span class="chat-push-off__link">${t('chat.settings')}</span></button>` : '';
 }
 
 function renderCoachChat(key) {
   const p = chatPartner(key);
-  const name = p ? personName(p) : 'Messages';
+  const name = p ? personName(p) : t('chat.title');
   // Ouverte depuis la fiche de cette personne (retour « ‹ lea ») : la barre dit « Messages », pas « lea » une 2e fois
   const st = nav.stacks[nav.tab], prev = st.length > 1 ? routeTitle(st[st.length - 2], st.length - 2 === 0) : '';
-  const title = p && prev === name ? 'Messages' : name;
-  const menu = p ? `<button class="navbar__icon" data-action="chat-menu" data-key="${esc(key)}" aria-label="Options de la conversation">${icon('ellipsis', 22)}</button>` : '';
+  const title = p && prev === name ? t('chat.title') : name;
+  const menu = p ? `<button class="navbar__icon" data-action="chat-menu" data-key="${esc(key)}" aria-label="${t('chat.options')}">${icon('ellipsis', 22)}</button>` : '';
   const head = navBar({ title: esc(title), large: false, right: chatHiddenByAge() ? '' : menu });
   // Contrôle parental « Limites de communication » (js/data/age-range.js) : conversation fermée, dit sans bouton
   if (chatHiddenByAge()) return `<div class="view view--grouped coach-chat-view">${head}<div class="scr"><div class="empty-note">${coachErrorText('age_limited')}</div></div></div>`;
   if (!p) {
     return `<div class="view view--grouped coach-chat-view">${head}<div class="scr"><div class="empty-note">${coach.state
-      ? (key === CHAT_COACH ? 'Tu n\'as plus de coach. Les messages ont été supprimés.' : 'Cette personne ne fait plus partie de tes élèves. Les messages ont été supprimés.')
-      : 'Chargement…'}</div></div></div>`;
+      ? (key === CHAT_COACH ? t('chat.noCoach') : t('chat.notClient'))
+      : t('plan.loading')}</div></div></div>`;
   }
   const c = chatConv(key), draft = chatDrafts[key] || '';
   return `
     <div class="view view--grouped coach-chat-view">
       ${head}
       <div class="scr chat">
-        <p class="chat-intro">Personne d'autre que toi et ${esc(name)} ne lit ces messages, sauf en cas de signalement. Ils sont supprimés si le suivi s'arrête.</p>
+        <p class="chat-intro">${t('chat.intro', { name: esc(name) })}</p>
         <div id="chatPushLine">${chatPushLineHtml()}</div>
         <div class="chat-list" id="chatList" role="log" aria-live="polite" aria-relevant="additions">${chatListHtml(key)}</div>
         <div class="chat-compose">
           <textarea id="chatInput" class="comment-compose__input chat-compose__input" data-key="${esc(key)}" rows="1"
-            aria-label="${esc(`Message à ${name}`)}" placeholder="Message" autocomplete="off" autocapitalize="sentences" aria-describedby="chatCount">${esc(draft)}</textarea>
-          <button class="comment-compose__send" data-action="chat-send" data-key="${esc(key)}" aria-label="Envoyer le message" aria-describedby="chatCount"
+            aria-label="${esc(t('chat.inputAria', { name }))}" placeholder="${t('chat.placeholder')}" autocomplete="off" autocapitalize="sentences" aria-describedby="chatCount">${esc(draft)}</textarea>
+          <button class="comment-compose__send" data-action="chat-send" data-key="${esc(key)}" aria-label="${t('chat.send')}" aria-describedby="chatCount"
             ${c.sending || chatProblem(draft) ? 'disabled' : ''}>${icon('arrow.up', 18)}</button>
         </div>
         <p class="comment-compose__count num" id="chatCount" aria-live="polite">${chatCountText(draft)}</p>
@@ -178,7 +178,7 @@ async function sendChat(key) {
   const count = $('#chatCount');
   if (count) count.textContent = rest ? chatCountText(rest) : '';
   document.querySelector('.chat-compose')?.classList.toggle('comment-compose--over', chatLength(rest || '') > CHAT_MAX);
-  announce('Message envoyé');
+  announce(t('chat.sent'));
   if (!refreshChatList(key)) render();
   // Relu tout de suite : un message de l'autre arrivé juste avant le mien s'affiche sans attendre 15 s
   chatTick();
@@ -190,18 +190,18 @@ async function chatMenu(key) {
   const p = chatPartner(key);
   if (!p) return;
   const name = personName(p);
-  const choice = await dialog({ type: 'sheet', title: name, actions: [{ label: `Signaler ${name}`, value: 'report', style: 'destructive' }, { label: 'Annuler', style: 'cancel' }] });
+  const choice = await dialog({ type: 'sheet', title: name, actions: [{ label: t('chat.report', { name }), value: 'report', style: 'destructive' }, { label: t('common.cancel'), style: 'cancel' }] });
   if (choice !== 'report') return;
-  const reason = await dialog({ type: 'sheet', title: `Signaler ${name}`,
-    message: `Pourquoi ? ${name} ne saura pas que c'est toi. Les 50 derniers messages sont joints pour l'équipe de modération.`,
-    actions: [...REPORT_REASONS.map(x => ({ label: x.label, value: x.reason })), { label: 'Annuler', style: 'cancel' }] });
+  const reason = await dialog({ type: 'sheet', title: t('chat.report', { name }),
+    message: t('chat.reportWhy', { name }),
+    actions: [...REPORT_REASONS.map(x => ({ label: x.label, value: x.reason })), { label: t('common.cancel'), style: 'cancel' }] });
   if (!reason) return;
   const r = await chatReport(key, reason);
   if (!r.ok) { showToast(r.kind === 'report_rate' ? socialErrorText(r.kind) : coachErrorText(r.kind), { error: true }); return; }
   haptic();
-  await dialog({ title: 'Signalement envoyé', message: `Il sera traité sous 24 heures. La copie des messages est gardée même si le suivi s'arrête. ${key === CHAT_COACH
-    ? `Pour ne plus échanger avec ${myCoachWord('ton')} : ${myCoachWord('Mon')} › Quitter ${myCoachWord('mon')}.` : 'Pour ne plus échanger avec cet élève, retire-le depuis sa fiche.'}`,
-    actions: [{ label: 'OK', style: 'preferred' }] });
+  await dialog({ title: t('chat.reportSent'), message: t('chat.reportDone', { then: key === CHAT_COACH
+    ? t('chat.reportThenStudent', { ton: myCoachWord('ton'), Mon: myCoachWord('Mon'), mon: myCoachWord('mon') }) : t('chat.reportThenCoach') }),
+    actions: [{ label: t('common.ok'), style: 'preferred' }] });
 }
 
 registerActions({
@@ -254,18 +254,18 @@ let chatInboxObserver = null;
 // Nombre de non-lus sur le bouton Messages du segment (exact)
 function chatSegCountHtml() {
   const n = chatAvailable() ? chatUnreadTotal() : 0;
-  return n ? ` <span class="seg-count num" aria-hidden="true">${n}</span><span class="visually-hidden">, ${plural(n, 'non lu', 'non lus')}</span>` : '';
+  return n ? ` <span class="seg-count num" aria-hidden="true">${n}</span><span class="visually-hidden">, ${t('chat.unread', { n })}</span>` : '';
 }
 function chatInboxRowHtml({ st, unread, last }, now) {
   const name = personName(st);
-  const preview = last ? `${last.mine ? 'Toi : ' : ''}${last.body.replace(/\s+/g, ' ')}` : 'Aucun message';
+  const preview = last ? `${last.mine ? t('chat.mePrefix') : ''}${last.body.replace(/\s+/g, ' ')}` : t('chat.noMessage');
   const time = last ? chatListTime(last.at, now) : '';
   return `
           <button class="cell cell--nav chat-row${unread ? ' chat-row--unread' : ''}" data-action="chat-open" data-key="${esc(st.user_id)}">
             ${personAvatar(st)}
             <span class="chat-row__body">
               <span class="chat-row__top"><span class="chat-row__name">${esc(name)}</span>${pushOffMarkHtml(st.user_id)}<span class="chat-row__time num">${esc(time)}</span></span>
-              <span class="chat-row__last">${unread ? `<span class="visually-hidden">${plural(unread, 'message non lu', 'messages non lus')}, </span>` : ''}${esc(preview)}</span>
+              <span class="chat-row__last">${unread ? `<span class="visually-hidden">${t('chat.unreadMsgs', { n: unread })}, </span>` : ''}${esc(preview)}</span>
             </span>
             ${unread ? `<span class="coach-count num" aria-hidden="true">${unread}</span>` : ''}
             ${icon('chevron.right', 16)}
@@ -276,23 +276,23 @@ function chatInboxRowsHtml() {
   const all = chatInboxRows(st?.students || [], chat.threads, chatInboxQ, normName);
   const page = all.slice(0, chatInboxN), rest = all.length - page.length, now = Date.now();
   if (!all.length) {
-    return `<div class="cell" id="chatInboxNone"><span class="cell__sub social-empty">${chatInboxQ ? 'Aucun élève ne correspond.'
-      : 'Aucune conversation. Cherche un élève par son pseudo pour lui écrire.'}</span></div>`;
+    return `<div class="cell" id="chatInboxNone"><span class="cell__sub social-empty">${chatInboxQ ? t('chat.noMatch')
+      : t('chat.noConv')}</span></div>`;
   }
   return page.map(r => chatInboxRowHtml(r, now)).join('') + (rest > 0
-    ? `<button class="cell cell--action chat-more-rows" data-action="chat-inbox-more">Afficher ${plural(Math.min(rest, CHAT_INBOX_PAGE), 'conversation de plus', 'conversations de plus')}</button>` : '');
+    ? `<button class="cell cell--action chat-more-rows" data-action="chat-inbox-more">${t('chat.showMoreConv', { n: Math.min(rest, CHAT_INBOX_PAGE) })}</button>` : '');
 }
 function chatInboxScreenHtml() {
   const st = coach.state;
-  if (!st) return `<div id="chatInbox">${coach.error ? coachOfflineNote(coach.error, 'Pas d\'Internet. Tes messages s\'afficheront quand le réseau reviendra.') : '<div class="empty-note">Chargement…</div>'}</div>`;
-  if (!chatAvailable()) return `<div id="chatInbox"><div class="empty-note">${chatHiddenByAge() ? esc(coachErrorText('age_limited')) : 'Les messages ne sont pas encore disponibles.'}</div></div>`;
-  if (!st.students.length) return '<div id="chatInbox"><div class="empty-note">Les conversations avec tes élèves s\'affichent ici.</div></div>';
+  if (!st) return `<div id="chatInbox">${coach.error ? coachOfflineNote(coach.error, t('chat.offlineInbox')) : `<div class="empty-note">${t('plan.loading')}</div>`}</div>`;
+  if (!chatAvailable()) return `<div id="chatInbox"><div class="empty-note">${chatHiddenByAge() ? esc(coachErrorText('age_limited')) : t('chat.unavailable')}</div></div>`;
+  if (!st.students.length) return `<div id="chatInbox"><div class="empty-note">${t('chat.inboxEmpty')}</div></div>`;
   return `<div id="chatInbox">
-        <div class="social-search"><span class="social-search__icon" aria-hidden="true">${icon('magnifyingglass', 17)}</span><input type="search" id="chatSearch" maxlength="${SEARCH_MAX}" class="search social-search__input" placeholder="Rechercher" aria-label="Rechercher un élève par son pseudo"
+        <div class="social-search"><span class="social-search__icon" aria-hidden="true">${icon('magnifyingglass', 17)}</span><input type="search" id="chatSearch" maxlength="${SEARCH_MAX}" class="search social-search__input" placeholder="${t('chat.search')}" aria-label="${t('chat.searchAria')}"
             autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${esc(chatInboxQ)}"></div>
-        ${chat.error && !chat.threads ? `<p class="social-inline-error" role="status">${esc(chat.error === 'offline' ? 'Pas d\'Internet : pas à jour.' : coachErrorText(chat.error))}</p>` : ''}
+        ${chat.error && !chat.threads ? `<p class="social-inline-error" role="status">${esc(chat.error === 'offline' ? t('chat.offlineStale') : coachErrorText(chat.error))}</p>` : ''}
         <div class="group chat-inbox" id="chatRows">${chatInboxRowsHtml()}</div>
-        ${chatPushOff.ids?.size ? `<div class="group-foot">${icon('bell.slash', 13)} : notifications coupées chez cet élève. Il verra tes messages en ouvrant l'app.</div>` : ''}
+        ${chatPushOff.ids?.size ? `<div class="group-foot">${icon('bell.slash', 13)}${t('chat.pushOffFoot')}</div>` : ''}
       </div>`;
 }
 // Liste seule (relecture, recherche) ; segment Messages affiché seulement
@@ -306,7 +306,7 @@ function refreshChatInbox() {
 // Nombre de non-lus du bouton Messages, quel que soit le segment affiché
 function refreshChatSegCount() {
   const seg = $('.social-seg [data-seg="messages"]');
-  if (seg) setHtmlIfChanged(seg, `Messages${chatSegCountHtml()}`);
+  if (seg) setHtmlIfChanged(seg, `${t('chat.title')}${chatSegCountHtml()}`);
 }
 function chatInboxWatchMore() {
   chatInboxObserver?.disconnect();
@@ -338,8 +338,8 @@ function chatIntroHtml() {
   return `
         <div class="group">
           <div class="cell coach-lost chat-intro-note" role="status">
-            <span class="cell__body"><span class="cell__title">${myCoachWord('Ton')} peut t'écrire</span><span class="cell__sub">Un message te gêne ? Signale-le depuis la conversation, ou quitte ${myCoachWord('ton')}.</span></span>
-            <button class="social-x" data-action="chat-intro-ok" aria-label="OK, fermer">${icon('xmark', 14)}</button>
+            <span class="cell__body"><span class="cell__title">${t('chat.introTitle', { coach: myCoachWord('Ton') })}</span><span class="cell__sub">${t('chat.introSub', { coach: myCoachWord('ton') })}</span></span>
+            <button class="social-x" data-action="chat-intro-ok" aria-label="${t('chat.okClose')}">${icon('xmark', 14)}</button>
           </div>
         </div>`;
 }
@@ -351,11 +351,11 @@ function chatBadgeHtml(n) {
 // Élève : « Messages » juste sous « Mon coach », en tête de l'onglet Social : la conversation à un toucher, avec ses non-lus
 function chatCoachRowHtml() {
   const th = chatThreadOf(CHAT_COACH), n = chatUnreadOf(CHAT_COACH);
-  const last = th?.last ? `${th.last.mine ? 'Toi : ' : ''}${th.last.body.replace(/\s+/g, ' ')}` : `Écris à ${myCoachWord('ton')}`;
+  const last = th?.last ? `${th.last.mine ? t('chat.mePrefix') : ''}${th.last.body.replace(/\s+/g, ' ')}` : t('chat.writeCoach', { coach: myCoachWord('ton') });
   return `
       <button class="cell cell--nav coach-cell chat-cell chat-cell--coach" data-action="chat-open" data-key="${CHAT_COACH}">
         <span class="coach-cell__icon" aria-hidden="true">${icon('text.bubble', 20)}</span>
-        <span class="cell__body"><span class="cell__title">Messages${n ? `<span class="sr-text">, ${plural(n, 'non lu', 'non lus')},</span>` : ''}</span><span class="cell__sub chat-cell__last chat-cell__last--one">${esc(last)}</span></span>
+        <span class="cell__body"><span class="cell__title">${t('chat.title')}${n ? `<span class="sr-text">, ${t('chat.unread', { n })},</span>` : ''}</span><span class="cell__sub chat-cell__last chat-cell__last--one">${esc(last)}</span></span>
         ${n ? `<span class="coach-count num" aria-hidden="true">${n}</span>` : ''}
         ${icon('chevron.right', 16)}
       </button>`;
@@ -366,15 +366,15 @@ function chatCellHtml(key) {
   const th = chatThreadOf(key), n = chatUnreadOf(key);
   // Nom lu par VoiceOver = texte du bouton (« Messages, 2 non lus, » puis le dernier message) : pas d'aria-label,
   // qui cachait le dernier message affiché
-  const last = th?.last ? `${th.last.mine ? 'Toi : ' : ''}${th.last.body.replace(/\s+/g, ' ')}` : 'Aucun message';
+  const last = th?.last ? `${th.last.mine ? t('chat.mePrefix') : ''}${th.last.body.replace(/\s+/g, ' ')}` : t('chat.noMessage');
   return `
         <div class="group">
           <button class="cell cell--nav chat-cell" data-action="chat-open" data-key="${esc(key)}">
             <span class="coach-cell__icon" aria-hidden="true">${icon('text.bubble', 20)}</span>
-            <span class="cell__body"><span class="cell__title">Messages${n ? `<span class="sr-text">, ${plural(n, 'non lu', 'non lus')},</span>` : ''}</span><span class="cell__sub chat-cell__last">${esc(last)}</span></span>
+            <span class="cell__body"><span class="cell__title">${t('chat.title')}${n ? `<span class="sr-text">, ${t('chat.unread', { n })},</span>` : ''}</span><span class="cell__sub chat-cell__last">${esc(last)}</span></span>
             ${n ? `<span class="coach-count num" aria-hidden="true">${n}</span>` : ''}
             ${icon('chevron.right', 16)}
           </button>
         </div>
-        ${key !== CHAT_COACH && coachStudent(key) && chatPushOffOf(key) ? `<div class="group-foot chat-push-off">${icon('bell.slash', 13)} ${esc(personName(coachStudent(key)))} verra tes messages en ouvrant l'app : ses notifications sont coupées.</div>` : ''}`;
+        ${key !== CHAT_COACH && coachStudent(key) && chatPushOffOf(key) ? `<div class="group-foot chat-push-off">${icon('bell.slash', 13)} ${t('chat.pushOffName', { name: esc(personName(coachStudent(key))) })}</div>` : ''}`;
 }

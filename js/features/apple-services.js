@@ -18,12 +18,12 @@ const HEALTH_TEXT = byPlatform({ android: {
   refused: 'Autorise MDLF Training dans Health Connect › Autorisations des applications, puis réessaie.',
   noWeight: 'Ajoute ton poids dans Health Connect. Si tu en as déjà : Health Connect › Autorisations des applications › MDLF Training › autorise Poids.',
   // Le module Android ne lit pas le sommeil (Native.health.sleep y rend une liste vide)
-  reads: 'Enregistre tes séances, lit ton poids, tes courses et sorties vélo',
+  reads: t('health.readsAndroid'),
 }, ios: {
   unavailable: 'Santé n\'est pas disponible sur cet appareil',
   refused: 'Autorise MDLF Training dans Réglages › Santé › Accès aux données et appareils, puis réessaie.',
   noWeight: 'Ajoute ton poids dans Santé. Si tu en as déjà : Réglages de l\'iPhone › Santé › Accès aux données et appareils › MDLF Training › autorise Poids.',
-  reads: 'Enregistre tes séances, lit ton poids, ton sommeil, tes courses et sorties vélo',
+  reads: t('health.readsIos'),
 } });
 const musicEnabled  = () => Native.music.available && data.musicOn === true;   // Apple Music : iOS seulement
 
@@ -317,8 +317,8 @@ function renderMusicBar() {
 
 function musicBarInner(st) {
   const playing = !!st?.playing;
-  const title   = st?.title ? esc(st.title) : 'Aucune musique en cours';
-  const artist  = st?.artist ? esc(st.artist) : (st?.title ? '' : 'Lance une lecture');
+  const title   = st?.title ? esc(st.title) : t('health.musicNone');
+  const artist  = st?.artist ? esc(st.artist) : (st?.title ? '' : t('health.musicStart'));
   const art     = st?.artwork ? `<img class="music-bar__art" src="${esc(st.artwork)}" alt="">`
                               : `<span class="music-bar__art music-bar__art--empty" aria-hidden="true">${icon('music', 20)}</span>`;
   return `
@@ -327,9 +327,9 @@ function musicBarInner(st) {
       <span class="music-bar__title">${title}</span>
       ${artist ? `<span class="music-bar__artist">${artist}</span>` : ''}
     </span>
-    <button class="music-bar__btn" data-action="music-previous" aria-label="Morceau précédent">${icon('backward', 22)}</button>
-    <button class="music-bar__btn" data-action="${playing ? 'music-pause' : 'music-play'}" aria-label="${playing ? 'Pause' : 'Lecture'}">${icon(playing ? 'pause' : 'play', 24)}</button>
-    <button class="music-bar__btn" data-action="music-next" aria-label="Morceau suivant">${icon('forward', 22)}</button>`;
+    <button class="music-bar__btn" data-action="music-previous" aria-label="${t('health.musicPrev')}">${icon('backward', 22)}</button>
+    <button class="music-bar__btn" data-action="${playing ? 'music-pause' : 'music-play'}" aria-label="${playing ? t('health.musicPause') : t('health.musicPlay')}">${icon(playing ? 'pause' : 'play', 24)}</button>
+    <button class="music-bar__btn" data-action="music-next" aria-label="${t('health.musicNext')}">${icon('forward', 22)}</button>`;
 }
 
 function updateMusicBar(st) {
@@ -355,7 +355,7 @@ function renderAppleServicesGroup(tog) {
   if (!Native.isNative) return '';
   // Android : pas d'Apple Music, la santé passe par Health Connect (Native.health.name)
   return `
-        <div class="group-title">${Native.music.available ? 'Services Apple' : 'Santé'}</div>
+        <div class="group-title">${Native.music.available ? t('health.groupApple') : t('health.groupHealth')}</div>
         <div class="group">
           <button class="cell" data-action="setting-health" role="switch" aria-checked="${data.healthOn === true}">
             ${cellIco('heart', 'green')}
@@ -369,14 +369,14 @@ function renderAppleServicesGroup(tog) {
             const n = healthBacklog().length;
             return `<button class="cell cell--nav" data-action="health-backfill">
             ${cellIco('paperplane', 'green')}
-            <span class="cell__body"><span class="cell__title">Envoyer l'historique dans Santé</span>
-              <span class="cell__sub">${n ? plural(n, 'séance pas encore envoyée', 'séances pas encore envoyées') : 'Tout est déjà dans Santé'}</span></span>
+            <span class="cell__body"><span class="cell__title">${t('health.backfill')}</span>
+              <span class="cell__sub">${n ? t('health.backfillLeft', { n }) : t('health.backfillDone')}</span></span>
             ${icon('chevron.right', 16)}
           </button>`; })() : ''}
           ${Native.music.available ? `<button class="cell" data-action="setting-music" role="switch" aria-checked="${data.musicOn === true}">
             ${cellIco('music', 'sable')}
             <span class="cell__body"><span class="cell__title">Apple Music</span>
-              <span class="cell__sub">Pilote l'app Musique d'Apple pendant la séance (pas Spotify ni Deezer)</span></span>
+              <span class="cell__sub">${t('health.musicSub')}</span></span>
             ${tog(data.musicOn === true)}
           </button>` : ''}
         </div>`;
@@ -388,32 +388,32 @@ function renderAppleServicesGroup(tog) {
 // « pesée d'aujourd'hui », « pesée d'hier », « pesée du mar. 21 oct. »
 function weighInWhen(ts) {
   const d = fmtDate(ts);
-  return d === 'Aujourd\'hui' || d === 'Hier' ? `d'${d.toLowerCase()}` : `du ${d}`;
+  return d === t('common.today') || d === t('common.yesterday') ? t('health.weighInRel', { day: d.toLowerCase() }) : t('health.weighInDate', { date: d });
 }
 
 function renderBodyWeightCell() {
   const last = knownLatestBodyMass();
-  const title = '<span class="cell__title">Poids du corps</span>';
+  const title = `<span class="cell__title">${t('health.bodyWeight')}</span>`;
   const ico = cellIco('bathroom.scale', 'gray');
   if (last === undefined && weightCache.failed) {
     return `<button class="cell cell--nav" id="bodyWeightCell" data-action="retry-body-weight">
-            ${ico}<span class="cell__body">${title}<span class="cell__sub">Santé n'a pas répondu : touche pour réessayer</span></span>
+            ${ico}<span class="cell__body">${title}<span class="cell__sub">${t('health.weightFailed')}</span></span>
             ${icon('arrow.clockwise', 18)}</button>`;
   }
   if (last === undefined) {
     return `<div class="cell" id="bodyWeightCell">
-            ${ico}<span class="cell__body">${title}<span class="cell__sub">Lecture dans Santé…</span></span></div>`;
+            ${ico}<span class="cell__body">${title}<span class="cell__sub">${t('health.weightReading')}</span></span></div>`;
   }
   if (last) {
     return `<div class="cell" id="bodyWeightCell">
             ${ico}<span class="cell__body">${title}
-              <span class="cell__sub">Pris dans Santé · pesée ${esc(weighInWhen(last.date))}</span></span>
+              <span class="cell__sub">${t('health.weightFrom', { when: esc(weighInWhen(last.date)) })}</span></span>
             <span class="cell__value num">${fmtW(last.kg)} ${unitLbl()}</span></div>`;
   }
   return `<button class="cell cell--nav" id="bodyWeightCell" data-action="set-body-weight">
             ${ico}<span class="cell__body">${title}
-              <span class="cell__sub">Aucune pesée lue dans Santé : saisis-le ici</span></span>
-            <span class="cell__value num">${data.bodyWeightKg ? `${fmtW(data.bodyWeightKg)} ${unitLbl()}` : 'Non renseigné'}</span>
+              <span class="cell__sub">${t('health.weightNone')}</span></span>
+            <span class="cell__value num">${data.bodyWeightKg ? `${fmtW(data.bodyWeightKg)} ${unitLbl()}` : t('health.weightUnset')}</span>
             ${icon('chevron.right', 16)}
           </button>`;
 }
@@ -421,19 +421,19 @@ function renderBodyWeightCell() {
 // Courses et vélo de Santé : à autoriser tant qu'iOS ne les a jamais demandés (Santé activé avant la build
 // qui les lit), puis rappel de ce qui en est fait. État pas encore lu ou inconnu (build antérieure) : rien.
 function renderHealthWorkoutsCell() {
-  const title = '<span class="cell__title">Courses et vélo de Santé</span>';
+  const title = `<span class="cell__title">${t('health.workoutsTitle')}</span>`;
   const ico = cellIco('figure.run', 'green');
   if (workoutsAuthKnown === 'shouldRequest') {
     return `<button class="cell cell--nav" data-action="health-workouts-auth">
             ${ico}<span class="cell__body">${title}
-              <span class="cell__sub">Autorise leur lecture : elles s'affichent dans l'Historique et comptent pour la récupération</span></span>
+              <span class="cell__sub">${t('health.workoutsAsk')}</span></span>
             ${icon('chevron.right', 16)}
           </button>`;
   }
   if (workoutsAuthKnown !== 'unnecessary') return '';
   return `<div class="cell">
             ${ico}<span class="cell__body">${title}
-              <span class="cell__sub">Affichées dans l'Historique ; comptent pour la récupération à partir de 20 min</span></span>
+              <span class="cell__sub">${t('health.workoutsOn')}</span></span>
           </div>`;
 }
 // Sommeil et distances du cardio : à autoriser tant qu'iOS ne les a jamais demandés (Santé activé avant la
@@ -441,19 +441,19 @@ function renderHealthWorkoutsCell() {
 // la fois : le même toucher demande tout). État pas encore lu ou inconnu (build antérieure) : rien.
 function renderHealthExtraCell() {
   if (workoutsAuthKnown === 'shouldRequest') return '';
-  const title = '<span class="cell__title">Sommeil et cardio</span>';
+  const title = `<span class="cell__title">${t('health.extraTitle')}</span>`;
   const ico = cellIco('moon', 'green');
   if (extraAuthKnown === 'shouldRequest') {
     return `<button class="cell cell--nav" data-action="health-workouts-auth">
             ${ico}<span class="cell__body">${title}
-              <span class="cell__sub">Autorise ton sommeil (affiché sur l'accueil) et les distances du tapis, du vélo et du rameur</span></span>
+              <span class="cell__sub">${t('health.extraAsk')}</span></span>
             ${icon('chevron.right', 16)}
           </button>`;
   }
   if (extraAuthKnown !== 'unnecessary') return '';
   return `<div class="cell">
             ${ico}<span class="cell__body">${title}
-              <span class="cell__sub">Ta nuit s'affiche sur l'accueil ; le cardio des machines part dans Santé avec son type et sa distance</span></span>
+              <span class="cell__sub">${t('health.extraOn')}</span></span>
           </div>`;
 }
 

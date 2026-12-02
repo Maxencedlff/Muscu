@@ -12,10 +12,10 @@ function orderBtnHtml(ei, cur) {
   const xs = activeSession.exercises, choice = orderChoiceFor(xs, ei, cur?.ei);
   if (!choice) return '';
   const g = ssGroupOf(xs, ei);
-  const what = g ? `${ssKind(g.length).toLowerCase()} ${g.map(k => esc(xs[k].name)).join(' et ')}` : esc(xs[ei].name);
+  const what = g ? `${ssKind(g.length).toLowerCase()} ${g.map(k => esc(exName(xs[k].name))).join(t('session.and'))}` : esc(exName(xs[ei].name));
   return choice === 'later'
-    ? `<button class="order-link" data-action="ex-later" data-ei="${ei}" aria-label="Plus tard : ${what}, passe en dernier">${icon('arrow.turn.down.right', 14)}Plus tard</button>`
-    : `<button class="order-link" data-action="ex-now" data-ei="${ei}" aria-label="Faire maintenant : ${what}, passe avant l'exercice en cours">${icon('arrow.up', 14)}Faire maintenant</button>`;
+    ? `<button class="order-link" data-action="ex-later" data-ei="${ei}" aria-label="${t('session.laterAria', { what })}">${icon('arrow.turn.down.right', 14)}${t('session.later')}</button>`
+    : `<button class="order-link" data-action="ex-now" data-ei="${ei}" aria-label="${t('session.doNowAria', { what })}">${icon('arrow.up', 14)}${t('session.doNow')}</button>`;
 }
 
 // Nouvelle liste de la séance (mêmes objets, autre ordre) : les positions (ei) gardées ailleurs suivent
@@ -76,7 +76,7 @@ function sessionDoNow(ei) {
   const next = orderDoNow(xs, ei, cur.ei);
   if (!next) return;
   const g = ssGroupOf(xs, ei), first = xs[g ? g[0] : ei];
-  applySessionOrder(next, first, 'Mis en cours');
+  applySessionOrder(next, first, t('session.movedNow'));
 }
 
 // Plus tard : le bloc de ei passe en dernier ; le bloc qui le suivait devient celui en cours
@@ -88,8 +88,8 @@ function sessionDoLater(ei) {
   // La ligne « <nom> mis en dernier · Annuler » coiffe l'exercice qui prend la suite, là où l'écran défile
   // (panel t7 : au-dessus de la carte déplacée, en bas, elle sortait de l'écran) ; sans suite, à l'ancienne place
   const g = ssGroupOf(xs, ei), focus = orderLaterFocus(xs, ei);
-  const who = (g || [ei]).map(k => xs[k].name).join(' et ');
-  applySessionOrder(next, focus, `${who} mis en dernier`, focus || xs[ei]);
+  const who = (g || [ei]).map(k => exName(xs[k].name)).join(t('session.and'));
+  applySessionOrder(next, focus, t('session.movedLast', { who }), focus || xs[ei]);
 }
 
 registerActions({

@@ -16,7 +16,7 @@ function pickSupersetSheet({ title, intro, items, checked, anchor = true }) {
         <span class="ssp__body"><span>${esc(it.name)}</span>${it.sub ? `<span class="ssp__sub">${esc(it.sub)}</span>` : ''}</span>${icon('checkmark', 18)}
       </button>`).join('')}
     </div>
-    <p class="mpick__foot">Enchaînés sans repos, tour par tour. Le repos part à la fin de chaque tour. ${SS_MAX} exercices au plus.</p>`,
+    <p class="mpick__foot">${t('session.ssFoot', { max: SS_MAX })}</p>`,
     onConfirm: panel => [...panel.querySelectorAll('.ssp .mpick__row[aria-checked="true"]')].map(b => parseInt(b.dataset.k)),
   });
 }
@@ -24,7 +24,7 @@ function pickSupersetSheet({ title, intro, items, checked, anchor = true }) {
 // Sous-titre d'un exercice déjà dans un autre groupe : « Dans le superset B »
 function ssOtherSub(xs, k, tags, mine) {
   const g = ssGroupOf(xs, k);
-  return g && !g.includes(mine) ? `Dans le ${ssKind(g.length).toLowerCase()} ${tags[k][0]}` : '';
+  return g && !g.includes(mine) ? t('session.ssInOther', { kind: ssKind(g.length).toLowerCase(), tag: tags[k][0] }) : '';
 }
 
 // Pastille « A1 » devant un exercice d'un superset (Historique, Social, Programme), avec son nom pour VoiceOver
@@ -43,9 +43,9 @@ async function sessionSupersetPick(ei) {
   if (!ex) return;
   const tags  = ssTags(xs);
   const group = ssGroupOf(xs, ei) || [ei];
-  const items = xs.map((e, k) => ({ k, name: e.name, sub: ssOtherSub(xs, k, tags, ei) })).filter(it => it.k !== ei);
+  const items = xs.map((e, k) => ({ k, name: exName(e.name), sub: ssOtherSub(xs, k, tags, ei) })).filter(it => it.k !== ei);
   const picked = await pickSupersetSheet({
-    title: 'Superset', intro: `Exercices à enchaîner avec ${esc(ex.name)}`,
+    title: 'Superset', intro: t('session.ssWith', { name: esc(exName(ex.name)) }),
     items, checked: new Set(group.filter(k => k !== ei)),
   });
   if (!picked || !activeSession || activeSession.exercises[ei] !== ex) return;
@@ -61,7 +61,7 @@ function sessionSupersetLeave(ei) {
 
 // others : exercices à enchaîner avec ei, ou null pour l'en retirer (ssLeave)
 function applySessionSuperset(ei, others) {
-  if (others && others.length >= SS_MAX) { showToast(`${SS_MAX} exercices au plus`); return; }
+  if (others && others.length >= SS_MAX) { showToast(t('session.ssMax', { max: SS_MAX })); return; }
   cancelEffort();   // positions des séries modifiées
   editingSet = null;
   const xs = activeSession.exercises, ex = xs[ei];
@@ -89,8 +89,8 @@ function applySessionSuperset(ei, others) {
   persistSession();
   render();
   // En séance : la confirmation en ligne, au-dessus de la carte du superset (jamais de toast flottant, vague 3)
-  sessionUndo(!g ? 'Retiré du superset'
-    : inProg ? `${ssKind(g.length)} enregistré` : `${ssKind(g.length)} pour cette séance`, { target: { ex: activeSession.exercises[g ? g[0] : activeSession.exercises.indexOf(ex)] } });
+  sessionUndo(!g ? t('session.ssLeft')
+    : inProg ? t('session.ssSaved', { kind: ssKind(g.length) }) : t('session.ssThisSession', { kind: ssKind(g.length) }), { target: { ex: activeSession.exercises[g ? g[0] : activeSession.exercises.indexOf(ex)] } });
   setTimeout(() => activeSession && exCardOf(activeSession.exercises.indexOf(ex))?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
 }
 
@@ -98,19 +98,19 @@ function applySessionSuperset(ei, others) {
 // « Créer un superset » : on coche de 2 à SS_MAX exercices de la séance du programme
 async function editorSupersetCreate(cat) {
   const list = prog().exercises[cat] || [];
-  if (list.length < 2) { showToast('Ajoute d\'abord au moins deux exercices'); return; }
+  if (list.length < 2) { showToast(t('session.ssNeedTwo')); return; }
   const tags = ssTags(list);
   const picked = await pickSupersetSheet({
-    title: 'Superset', intro: 'Coche les exercices à enchaîner, de 2 à 5.', anchor: false,
-    items: list.map((e, k) => ({ k, name: e.name, sub: ssOtherSub(list, k, tags, -1) })), checked: new Set(),
+    title: 'Superset', intro: t('session.ssPickIntro'), anchor: false,
+    items: list.map((e, k) => ({ k, name: exName(e.name), sub: ssOtherSub(list, k, tags, -1) })), checked: new Set(),
   });
   if (!picked) return;
-  if (picked.length < 2) { showToast('Coche au moins deux exercices'); return; }
+  if (picked.length < 2) { showToast(t('session.ssPickTwo')); return; }
   prog().exercises[cat] = ssRegroup(list, picked[0], picked.slice(1));
   save();
   haptic();
   render();
-  showToast(`${ssKind(picked.length)} créé`);
+  showToast(t('session.ssCreated', { kind: ssKind(picked.length) }));
 }
 
 // Programme › Exercice : « Retirer du superset » (l'exercice passe juste après le groupe)
@@ -128,7 +128,7 @@ registerActions({
     const box = el.closest('.ssp');
     const on  = el.getAttribute('aria-checked') !== 'true';
     if (on && box.querySelectorAll('[aria-checked="true"]').length >= parseInt(box.dataset.max)) {
-      showToast(`${SS_MAX} exercices au plus`);
+      showToast(t('session.ssMax', { max: SS_MAX }));
       return;
     }
     el.setAttribute('aria-checked', String(on));

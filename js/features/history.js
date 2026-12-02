@@ -69,11 +69,11 @@ function historyFiltersHtml(filters = historyFilterKeys()) {
   const visible = filters.filter(f => shown.includes(f));        // ordre du programme, puis des autres séances
   const btn = (k, l, extra = '') => `<button class="segmented__btn ${histFilter === k ? 'segmented__btn--active' : ''}" aria-pressed="${histFilter === k}" data-action="hist-filter" data-cat="${esc(k)}"${extra}>${l}</button>`;
   const actLabel = act ? act.label : '';
-  return `<div class="segmented seg-full hist-seg" role="group" aria-label="Filtrer par séance">
-      ${btn('all', 'Toutes')}
+  return `<div class="segmented seg-full hist-seg" role="group" aria-label="${t('history.filterSr')}">
+      ${btn('all', t('history.all'))}
       ${visible.map(f => btn(f.key, f.label, `${f === opt ? ' data-opt="1"' : ''} title="${esc(f.label)}"`)).join('')}
-      ${more || narrowMore ? `<button class="segmented__btn hist-seg__more${more ? '' : ' hist-seg__more--narrow'}" data-action="hist-filter-more" aria-label="Autres séances" aria-haspopup="dialog">${icon('ellipsis', 18)}</button>` : ''}
-      <button class="segmented__btn hist-seg__xl${act ? ' segmented__btn--active' : ''}" data-action="hist-filter-more" aria-haspopup="dialog" aria-pressed="${!!act}">${act ? actLabel : 'Filtrer…'}</button>
+      ${more || narrowMore ? `<button class="segmented__btn hist-seg__more${more ? '' : ' hist-seg__more--narrow'}" data-action="hist-filter-more" aria-label="${t('history.moreSr')}" aria-haspopup="dialog">${icon('ellipsis', 18)}</button>` : ''}
+      <button class="segmented__btn hist-seg__xl${act ? ' segmented__btn--active' : ''}" data-action="hist-filter-more" aria-haspopup="dialog" aria-pressed="${!!act}">${act ? actLabel : t('history.filter')}</button>
     </div>`;
 }
 function refreshHistoryFilters() {
@@ -94,11 +94,11 @@ async function historyFilterSheet() {
     return `<button class="cell hist-pick${on ? ' hist-pick--on' : ''}" data-pick="${esc(key)}" aria-pressed="${on}">
       <span class="hist-pick__check" aria-hidden="true">${on ? icon('checkmark', 17) : ''}</span>
       <span class="cell__body"><span class="cell__title">${label}</span></span>
-      <span class="cell__value num" aria-hidden="true">${n}</span><span class="visually-hidden">, ${plural(n, 'séance', 'séances')}</span>
+      <span class="cell__value num" aria-hidden="true">${n}</span><span class="visually-hidden">, ${t('common.sessions', { n })}</span>
     </button>`;
   };
   const total = all.reduce((a, f) => a + f.n, 0);
-  const p = sheet({ title: 'Séances', cancel: 'Annuler', confirm: '', body: `<div class="view--grouped hist-picks-wrap"><div class="group hist-picks">${row('all', 'Toutes les séances', total)}${rest.map(f => row(f.key, f.label, f.n)).join('')}</div></div>` });
+  const p = sheet({ title: t('history.sheetTitle'), cancel: t('common.cancel'), confirm: '', body: `<div class="view--grouped hist-picks-wrap"><div class="group hist-picks">${row('all', t('history.allSessions'), total)}${rest.map(f => row(f.key, f.label, f.n)).join('')}</div></div>` });
   const root = [...document.querySelectorAll('.sheet-root')].pop();
   root?.addEventListener('click', ev => { const b = ev.target.closest('[data-pick]'); if (b) root._close(b.dataset.pick); });
   const key = await p;
@@ -168,23 +168,23 @@ function historyCell(h, index, labels) {
   // titre, « Bras · Bras & é… » se coupait sur iPhone SE et semblait répéter le nom) ; la ligne du dessous reste
   // « N exercices · t · durée » partout (panel t5 : la mention remplaçait le nombre d'exercices)
   const other  = progId !== data.activeProgramme && progId !== FREE;
-  const parts  = [plural((h.exercises || []).length, 'exercice', 'exercices')];
+  const parts  = [t('common.exercises', { n: (h.exercises || []).length })];
   if (vol > 0) parts.push(fmtVolume(vol));
   if (h.duration) parts.push(fmtDuration(h.duration));
   // Records de la séance (recordCount, js/data/records.js : même règle que le bilan et Progrès) : médaille et nombre, à
   // côté de la date
   const recs = recordCount(h);
-  const recMark = recs ? `<span class="hcell__rec num">${medalSvg(14)}${plural(recs, 'record', 'records')}</span>` : '';
+  const recMark = recs ? `<span class="hcell__rec num">${medalSvg(14)}${t('common.records', { n: recs })}</span>` : '';
   const body = exercisesBodyHtml(h.exercises, index, 'hcell__body-map');
   const art = body ? `<span class="hcell__map">${body}</span>` : '';
   return `
     <div class="hrow" data-id="${esc(h.id)}">
-      <button class="hrow__del" data-action="swipe-delete-session" data-id="${esc(h.id)}" tabindex="-1">Supprimer</button>
+      <button class="hrow__del" data-action="swipe-delete-session" data-id="${esc(h.id)}" tabindex="-1">${t('common.delete')}</button>
       <button class="hcell hcell--card mgc" data-action="open-history" data-id="${esc(h.id)}">
         <span class="hcell__body mgc__text">
           <span class="hcell__title">${historyEntryLabel(h, labels)}${coachHistoryMark(h)}${historyHiddenMark(h)}${historyReactionsMark(h)}</span>
           <span class="hcell__when"><span class="hcell__date">${fmtDate(h.date)}</span>${recMark}</span>
-          ${other ? `<span class="hcell__prog">Programme ${esc(progMeta(progId).name)}</span>` : ''}
+          ${other ? `<span class="hcell__prog">${t('history.programName', { name: esc(progNameShown(progId)) })}</span>` : ''}
           <span class="hcell__sub num">${parts.join(' · ')}</span>
         </span>
         ${art}
@@ -220,17 +220,17 @@ function historyListHTML() {
   const all = [...historySorted(), ...healthEntries()].sort((a, b) => b.date - a.date).filter(h => historyMatches(h, q, name));
   if (!all.length) {
     return (data.history || []).length || healthEntries().length
-      ? `<div class="empty-note">Aucune séance ne correspond.</div>`
-      : `<div class="empty-note">Aucune séance enregistrée.<br>Termine ta première séance pour la voir ici.</div>
-        <div class="group"><button class="cell cell--action" data-action="go-home"><span class="cell__title">Démarrer une séance</span></button></div>`;
+      ? `<div class="empty-note">${t('history.noMatch')}</div>`
+      : `<div class="empty-note">${t('history.emptyTitle')}<br>${t('history.emptyText')}</div>
+        <div class="group"><button class="cell cell--action" data-action="go-home"><span class="cell__title">${t('history.startWorkout')}</span></button></div>`;
   }
   const months = historyByMonth(all);
   const index = chosenMusclesIndex(), labels = historyNameLabels();
   // En-tête de mois : le mois et son nombre de séances (« Novembre 2026 · 4 séances »), pour se repérer en défilant
   const out = months.slice(0, histMonths).map(m =>
-    `<section class="hmonth" data-month="${m.key}"><h2 class="hmonth__title">${m.title}<span class="hmonth__count"><span aria-hidden="true"> · </span><span class="visually-hidden">, </span>${plural(m.sessions.length, 'séance', 'séances')}</span></h2>
+    `<section class="hmonth" data-month="${m.key}"><h2 class="hmonth__title">${m.title}<span class="hmonth__count"><span aria-hidden="true"> · </span><span class="visually-hidden">, </span>${t('common.sessions', { n: m.sessions.length })}</span></h2>
       <div class="group">${m.sessions.map(h => historyCell(h, index, labels)).join('')}</div></section>`).join('');
-  return months.length > histMonths ? out + `<button class="btn-more" data-action="hist-more">Afficher plus</button>` : out;
+  return months.length > histMonths ? out + `<button class="btn-more" data-action="hist-more">${t('history.showMore')}</button>` : out;
 }
 
 function renderHistory() {
@@ -238,12 +238,12 @@ function renderHistory() {
   if (histFilter !== 'all' && !filters.some(f => f.key === histFilter)) histFilter = 'all';
   return `
     <div class="view history view--grouped">
-      ${navBar({ title: 'Historique', right: `${histCalBtnHtml()}<button class="navbar__icon" data-action="go-add-session" aria-label="Ajouter une séance passée">${icon('plus', 24)}</button>` })}
+      ${navBar({ title: t('history.title'), right: `${histCalBtnHtml()}<button class="navbar__icon" data-action="go-add-session" aria-label="${t('history.addPastSr')}">${icon('plus', 24)}</button>` })}
       <div class="scr" id="histScroll">
         ${histCalHtml()}
         <div class="hist-tools">
-          <input type="search" id="histSearch" maxlength="${SEARCH_MAX}" class="search" placeholder="Rechercher" value="${esc(histQuery)}"
-                 autocomplete="off" enterkeyhint="search" aria-label="Rechercher dans l'historique">
+          <input type="search" id="histSearch" maxlength="${SEARCH_MAX}" class="search" placeholder="${t('history.search')}" value="${esc(histQuery)}"
+                 autocomplete="off" enterkeyhint="search" aria-label="${t('history.searchSr')}">
           ${historyFiltersHtml(filters)}
         </div>
         <div id="histList">${historyListHTML()}</div>
@@ -267,12 +267,16 @@ function setsLine(sets, measure = 'reps', kind = 'charge') {
 function setsSpoken(sets, measure, kind) {
   const ok = workSets(sets).filter(s => String(s.reps ?? '') !== '');
   if (measure !== 'reps' || !ok.length) return '';
-  const and = xs => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} et ${xs.at(-1)}` : xs[0];
-  const unit = data.unit === 'lbs' ? 'livres' : 'kilos', pre = { lest: 'plus ', aide: 'aide de ' }[kind] || '';
-  const load = s => parseFloat(s.weight) > 0 ? `${pre}${fmtW(s.weight)} ${unit}` : '';
-  const n = plural(ok.length, 'série', 'séries');
-  if (ok.every(s => load(s) === load(ok[0]))) return `${n}${load(ok[0]) ? ` à ${load(ok[0])}` : ''} : ${and(ok.map(s => s.reps))} reps`;
-  return `${n} : ${and(ok.map(s => `${load(s) || 'poids du corps'}, ${s.reps} reps`))}`;
+  const and = xs => xs.length > 1 ? t('history.spokenAnd', { list: xs.slice(0, -1).join(', '), last: xs.at(-1) }) : xs[0];
+  const unit = data.unit === 'lbs' ? t('history.spokenLbs') : t('history.spokenKg');
+  const loadKey = { lest: 'history.spokenLoadAdded', aide: 'history.spokenLoadAssist' }[kind] || 'history.spokenLoad';
+  const load = s => parseFloat(s.weight) > 0 ? t(loadKey, { w: fmtW(s.weight), unit }) : '';
+  const count = t('common.sets', { n: ok.length });
+  if (ok.every(s => load(s) === load(ok[0]))) {
+    const reps = and(ok.map(s => String(s.reps)));
+    return load(ok[0]) ? t('history.spokenSameLoad', { sets: count, load: load(ok[0]), reps }) : t('history.spokenSameNoLoad', { sets: count, reps });
+  }
+  return t('history.spokenMixed', { sets: count, list: and(ok.map(s => t('history.spokenItem', { load: load(s) || t('history.spokenBodyweight'), reps: String(s.reps) }))) });
 }
 // Séries montrées d'un exercice : celles d'un bloc de pré-fatigue ou d'échauffement (js/data/blocks.js) se lisent comme
 // des séries (le rôle est dit sur sa ligne), sans la mention « Échauffement » de chacune
@@ -294,7 +298,7 @@ function techLinesHtml(e) {
 function historyRecordsGroup(h) {
   const recs = entryRecords(h);
   if (!recs.length) return '';
-  return `<div class="group-title">${recs.length > 1 ? 'Records' : 'Record'}</div>
+  return `<div class="group-title">${t('history.recordsTitle', { n: recs.length })}</div>
         <div class="group">${recs.map(r => notedRecordCell(r)).join('')}</div>`;
 }
 
@@ -308,8 +312,8 @@ function histExThumbHtml(e, index) {
 function renderHistoryDetail(id) {
   const h = (data.history || []).find(x => x.id === id);
   if (!h) {
-    return `<div class="view history-detail view--grouped">${navBar({ title: 'Séance' })}
-      <div class="scr"><div class="empty-note">Cette séance n'existe plus.</div></div></div>`;
+    return `<div class="view history-detail view--grouped">${navBar({ title: t('history.session') })}
+      <div class="scr"><div class="empty-note">${t('history.gone')}</div></div></div>`;
   }
   const progId = entryProg(h);
   let when = capitalize(fmtDate(h.date, 'long'));
@@ -328,30 +332,30 @@ function renderHistoryDetail(id) {
   const art = body ? `<span class="hdhead__map">${body}</span>` : '';
   return `
     <div class="view history-detail view--grouped">
-      ${navBar({ title: '', right: `<button class="navbar__text" data-action="edit-session" data-id="${esc(h.id)}">Modifier</button>` })}
+      ${navBar({ title: '', right: `<button class="navbar__text" data-action="edit-session" data-id="${esc(h.id)}">${t('common.edit')}</button>` })}
       <div class="scr">
         <section class="hdhead mgc${art ? '' : ' hdhead--noart'}">
           <div class="hdhead__text mgc__text">
             <h1 class="scr-title hdhead__title">${historyEntryLabel(h)}</h1>
             <span class="hdhead__when">${when}</span>
-            ${progId !== data.activeProgramme && progId !== FREE ? `<span class="hdhead__prog">Programme ${esc(progMeta(progId).name)}</span>` : ''}
+            ${progId !== data.activeProgramme && progId !== FREE ? `<span class="hdhead__prog">${t('history.programName', { name: esc(progNameShown(progId)) })}</span>` : ''}
             ${groups.length ? `<span class="hdhead__mus">${groups.slice(0, 3).map(x => esc(x.g.label)).join('\u00a0· ')}</span>` : ''}
             ${body ? bodyLegendHtml('hd-legend') : ''}
           </div>
           ${art}
         </section>
         <div class="tiles">
-          <div class="tile"><span class="tile__val num">${h.duration ? fmtDuration(h.duration) : '—'}</span><span class="tile__lbl">Durée</span></div>
-          <div class="tile"><span class="tile__val num">${vol > 0 ? fmtVolume(vol) : '—'}</span><span class="tile__lbl">Soulevé</span></div>
-          <div class="tile"><span class="tile__val num">${nSets}</span><span class="tile__lbl">${nSets > 1 ? 'Séries' : 'Série'}</span></div>
+          <div class="tile"><span class="tile__val num">${h.duration ? fmtDuration(h.duration) : '—'}</span><span class="tile__lbl">${t('history.duration')}</span></div>
+          <div class="tile"><span class="tile__val num">${vol > 0 ? fmtVolume(vol) : '—'}</span><span class="tile__lbl">${t('history.lifted')}</span></div>
+          <div class="tile"><span class="tile__val num">${nSets}</span><span class="tile__lbl">${t('history.setsLbl', { n: nSets })}</span></div>
         </div>
-        <div class="group-title">Exercices</div>
+        <div class="group-title">${t('history.exercises')}</div>
         <div class="group">
           ${(h.exercises || []).map((e, i, xs) => `
             <div class="cell hex hex--art">
               ${histExThumbHtml(e, index)}
               <span class="cell__body">
-                <span class="hex__name">${ssTagHtml(xs, i)}${esc(blockName(e, xs))}</span>
+                <span class="hex__name">${ssTagHtml(xs, i)}${esc(blockName(e, xs).replace(String(e.name ?? ''), exName(e.name)))}</span>
                 ${blockRole(e) ? `<span class="hex__sets hex__sets--note">${blockRoleLabel(e)}</span>` : ''}
                 ${gripText(e.grip, e) ? `<span class="hex__sets hex__sets--note">${gripText(e.grip, e)}</span>` : ''}
                 <span class="hex__sets num">${esc(sidePrefix(e, e.sets))}${setsLine(blockShownSets(e), measureOf(e), setKind(e))}</span>
@@ -363,13 +367,13 @@ function renderHistoryDetail(id) {
             </div>`).join('')}
         </div>
         ${historyRecordsGroup(h)}
-        ${h.notes ? `<div class="group-title">Notes</div><div class="group group--pad"><p class="hnotes">${esc(h.notes)}</p></div>` : ''}
+        ${h.notes ? `<div class="group-title">${t('history.notes')}</div><div class="group group--pad"><p class="hnotes">${esc(h.notes)}</p></div>` : ''}
         ${historyCoachGroup(h)}
         ${historySocialGroup(h)}
         ${stravaHistoryGroup(h)}
         <div class="share-detail">${shareStoryButton(h.id)}</div>
         <div class="group group--gap">
-          <button class="cell cell--destructive" data-action="delete-session" data-id="${esc(h.id)}">Supprimer de l'historique</button>
+          <button class="cell cell--destructive" data-action="delete-session" data-id="${esc(h.id)}">${t('history.deleteFromHistory')}</button>
         </div>
       </div>
     </div>`;
@@ -387,9 +391,9 @@ function historyChanged(removed = null) {
 // Supprime une séance après confirmation : elle part dans « Supprimés récemment » (TRASH_DAYS jours).
 // Depuis la liste, seule sa cellule disparaît (pas de re-rendu complet) ; « Annuler » pendant 5 s.
 async function deleteSession(id) {
-  const ok = await confirmSheet('Supprimer cette séance ?',
-    `Elle sera retirée de l'historique et des statistiques. Tu pourras la restaurer pendant ${TRASH_DAYS} jours dans Réglages › Supprimés récemment.`,
-    'Supprimer de l\'historique');   // « Supprimer la séance » : retirer une séance d'un programme
+  const ok = await confirmSheet(t('history.deleteTitle'),
+    t('history.deleteMsg', { days: String(TRASH_DAYS) }),
+    t('history.deleteFromHistory'));   // « Supprimer la séance » : retirer une séance d'un programme
   if (!ok) { closeOpenRows(); return; }
   const removed = moveToTrash(id);
   if (!removed) return;
@@ -403,8 +407,8 @@ async function deleteSession(id) {
       if (sec && !sec.querySelector('.hrow')) sec.remove();
     } else render();
   }
-  showToast('Séance supprimée', {
-    action: 'Annuler', duration: 5000,
+  showToast(t('history.deleted'), {
+    action: t('history.undo'), duration: 5000,
     onAction: () => {
       if (!restoreFromTrash(id)) return;
       historyChanged();

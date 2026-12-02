@@ -23,44 +23,44 @@ function visioIcon(name) {
 
 // Message au centre de l'écran selon l'instantané ; '' quand l'image de l'autre suffit
 function visioVeilText(st, name, asCoach = false) {
-  if (st.phase === 'media') return 'Accès à la caméra et au micro…';
-  if (st.phase === 'joining') return 'Connexion…';
-  if (st.phase === 'waiting') return `En attente de ${name}…`;
-  if (st.phase === 'connecting') return 'Connexion…';
-  if (st.phase === 'reconnecting') return 'Connexion perdue, reconnexion…';
+  if (st.phase === 'media') return t('visio.veilMedia');
+  if (st.phase === 'joining') return t('visio.veilConnecting');
+  if (st.phase === 'waiting') return t('visio.veilWaiting', { name });
+  if (st.phase === 'connecting') return t('visio.veilConnecting');
+  if (st.phase === 'reconnecting') return t('visio.veilReconnecting');
   if (st.phase === 'ended') return visioEndText(st.reason, asCoach);
-  if (st.remoteAway) return `${name} a quitté l'app un instant. L'image reviendra à son retour.`;
-  if (!st.remoteCam) return `${name} a coupé sa caméra`;
+  if (st.remoteAway) return t('visio.veilAway', { name });
+  if (!st.remoteCam) return t('visio.veilCamOff', { name });
   return '';
 }
 
 // Monte l'écran dans root. opts : { name, asCoach, canFlip, onHangup, onReport, onBlock, canBlock }. Renvoie { update(st, streams), destroy() }.
 function visioViewMount(root, opts) {
-  const name = opts.name || 'l\'autre';
+  const name = opts.name || t('visio.theOther');
   root.classList.add('vcall');
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
-  root.setAttribute('aria-label', `Appel vidéo avec ${name}`);
+  root.setAttribute('aria-label', t('visio.callWith', { name }));
   root.innerHTML = `
-    <video class="vcall__remote" autoplay playsinline aria-label="Vidéo de ${esc(name)}"></video>
+    <video class="vcall__remote" autoplay playsinline aria-label="${esc(t('visio.videoOf', { name }))}"></video>
     <div class="vcall__veil" role="status" aria-live="polite"></div>
     <div class="vcall__top">
       <span class="vcall__dot" aria-hidden="true"></span>
-      <span class="vcall__who"><span class="vcall__name">${esc(name)}</span><span class="vcall__status"><span class="vcall__live-txt">En appel</span><span class="vcall__clock num" aria-hidden="true"></span></span></span>
+      <span class="vcall__who"><span class="vcall__name">${esc(name)}</span><span class="vcall__status"><span class="vcall__live-txt">${t('visio.inCall')}</span><span class="vcall__clock num" aria-hidden="true"></span></span></span>
     </div>
-    <video class="vcall__self" autoplay playsinline muted aria-label="Ta vidéo"></video>
+    <video class="vcall__self" autoplay playsinline muted aria-label="${t('visio.yourVideo')}"></video>
     <div class="vcall__note" role="status" aria-live="polite" hidden></div>
     <div class="vcall__bar">
-      <button class="vcall__btn" data-v="mic" aria-pressed="false" aria-label="Couper le micro">${visioIcon('mic')}<span class="vcall__lbl" aria-hidden="true">Micro</span></button>
-      <button class="vcall__btn" data-v="cam" aria-pressed="false" aria-label="Couper la caméra">${visioIcon('cam')}<span class="vcall__lbl" aria-hidden="true">Caméra</span></button>
-      <button class="vcall__btn" data-v="flip" aria-label="Changer de caméra">${visioIcon('flip')}<span class="vcall__lbl" aria-hidden="true">Retourner</span></button>
-      <button class="vcall__btn" data-v="more" aria-haspopup="menu" aria-expanded="false" aria-label="Plus d'options">${visioIcon('more')}<span class="vcall__lbl" aria-hidden="true">Plus</span></button>
-      <button class="vcall__btn vcall__btn--end" data-v="end" aria-label="Raccrocher">${visioIcon('end')}<span class="vcall__lbl" aria-hidden="true">Raccrocher</span></button>
+      <button class="vcall__btn" data-v="mic" aria-pressed="false" aria-label="${t('visio.muteMic')}">${visioIcon('mic')}<span class="vcall__lbl" aria-hidden="true">${t('visio.mic')}</span></button>
+      <button class="vcall__btn" data-v="cam" aria-pressed="false" aria-label="${t('visio.camOffBtn')}">${visioIcon('cam')}<span class="vcall__lbl" aria-hidden="true">${t('visio.camera')}</span></button>
+      <button class="vcall__btn" data-v="flip" aria-label="${t('visio.flipAria')}">${visioIcon('flip')}<span class="vcall__lbl" aria-hidden="true">${t('visio.flip')}</span></button>
+      <button class="vcall__btn" data-v="more" aria-haspopup="menu" aria-expanded="false" aria-label="${t('visio.moreAria')}">${visioIcon('more')}<span class="vcall__lbl" aria-hidden="true">${t('visio.more')}</span></button>
+      <button class="vcall__btn vcall__btn--end" data-v="end" aria-label="${t('visio.hangup')}">${visioIcon('end')}<span class="vcall__lbl" aria-hidden="true">${t('visio.hangup')}</span></button>
     </div>
     <div class="vcall__menu" role="menu" hidden>
-      <button class="vcall__item" role="menuitem" data-v="report">Signaler ${esc(name)}</button>
-      ${opts.canBlock === false ? '' : `<button class="vcall__item vcall__item--danger" role="menuitem" data-v="block">Bloquer ${esc(name)}</button>`}
-      <button class="vcall__item" role="menuitem" data-v="menu-close">Annuler</button>
+      <button class="vcall__item" role="menuitem" data-v="report">${esc(t('chat.report', { name }))}</button>
+      ${opts.canBlock === false ? '' : `<button class="vcall__item vcall__item--danger" role="menuitem" data-v="block">${esc(t('visio.block', { name }))}</button>`}
+      <button class="vcall__item" role="menuitem" data-v="menu-close">${t('common.cancel')}</button>
     </div>`;
   const q = s => root.querySelector(s);
   const remoteV = q('.vcall__remote'), selfV = q('.vcall__self'), veil = q('.vcall__veil'), menu = q('.vcall__menu');
@@ -108,18 +108,18 @@ function visioViewMount(root, opts) {
       root.classList.toggle('vcall--nocam', !st.cam);
       const text = visioVeilText(st, name, opts.asCoach);
       // Avertissements une fois chacun : 80 minutes passées, plafond mensuel du relais atteint pendant l'appel
-      if (st.limitSoon && !warned.limit) { warned.limit = true; api.note('Plus que 10 minutes : un appel dure 90 minutes au plus.', 15000); }
-      if (st.turnLast && !warned.turn) { warned.turn = true; api.note('Limite mensuelle des appels vidéo atteinte : l\'appel peut se couper d\'ici 20 minutes.', 15000); }
+      if (st.limitSoon && !warned.limit) { warned.limit = true; api.note(t('visio.limitSoon'), 15000); }
+      if (st.turnLast && !warned.turn) { warned.turn = true; api.note(t('visio.turnLast'), 15000); }
       veil.textContent = text;
       veil.hidden = !text;
       root.classList.toggle('vcall--veiled', !!text && st.phase !== 'live');
-      q('.vcall__live-txt').textContent = st.phase === 'ended' ? 'Appel terminé' : st.phase === 'live' ? 'En appel' : 'Appel vidéo';
+      q('.vcall__live-txt').textContent = st.phase === 'ended' ? t('visio.callOver') : st.phase === 'live' ? t('visio.inCall') : t('visio.call');
       const mic = q('[data-v="mic"]'), cam = q('[data-v="cam"]');
       mic.setAttribute('aria-pressed', String(!st.mic));
-      mic.innerHTML = `${visioIcon(st.mic ? 'mic' : 'micOff')}<span class="vcall__lbl" aria-hidden="true">${st.mic ? 'Micro' : 'Micro coupé'}</span>`;
+      mic.innerHTML = `${visioIcon(st.mic ? 'mic' : 'micOff')}<span class="vcall__lbl" aria-hidden="true">${st.mic ? t('visio.mic') : t('visio.micMuted')}</span>`;
       cam.setAttribute('aria-pressed', String(!st.cam));
       cam.disabled = !st.hasCam;
-      cam.innerHTML = `${visioIcon(st.cam ? 'cam' : 'camOff')}<span class="vcall__lbl" aria-hidden="true">${st.cam ? 'Caméra' : 'Caméra coupée'}</span>`;
+      cam.innerHTML = `${visioIcon(st.cam ? 'cam' : 'camOff')}<span class="vcall__lbl" aria-hidden="true">${st.cam ? t('visio.camera') : t('visio.cameraOff')}</span>`;
       q('[data-v="flip"]').hidden = !st.hasCam || !opts.canFlip;
       for (const b of root.querySelectorAll('.vcall__bar button:not([data-v="end"])')) if (st.phase === 'ended') b.disabled = true;
       tick();
@@ -150,12 +150,12 @@ function visioRingMount(root, { name, onAccept, onDecline }) {
     <div class="vring__who">
       <span class="vring__avatar" aria-hidden="true">${esc([...String(name || '?')][0].toUpperCase())}</span>
       <span class="vring__title" id="vring-title">${esc(name)}</span>
-      <span class="vring__sub">t'appelle en vidéo</span>
+      <span class="vring__sub">${t('visio.ringSub')}</span>
       <span class="vring__note" role="status" aria-live="polite" hidden></span>
     </div>
     <div class="vring__bar">
-      <button class="vring__btn vring__btn--no" data-r="no">${visioIcon('end')}<span>Refuser</span></button>
-      <button class="vring__btn vring__btn--yes" data-r="yes">${visioIcon('cam')}<span>Répondre</span></button>
+      <button class="vring__btn vring__btn--no" data-r="no">${visioIcon('end')}<span>${t('visio.decline')}</span></button>
+      <button class="vring__btn vring__btn--yes" data-r="yes">${visioIcon('cam')}<span>${t('visio.answer')}</span></button>
     </div>`;
   root.addEventListener('click', ev => {
     const b = ev.target.closest('[data-r]');

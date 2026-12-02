@@ -9,9 +9,9 @@
 'use strict';
 
 const DESK_NT_WEEKS = DIET_SHARE_WEEKS;   // semaines qu'on peut remonter
-const DESK_NT_DOW = ['Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.', 'Dim.'];
-const DESK_NT_KIND = { t: 'jour d\'entraînement', r: 'jour de repos' };
-const deskCap = t => (t ? t.charAt(0).toUpperCase() + t.slice(1) : '');
+const DESK_NT_DOW = ['sited.dowMon', 'sited.dowTue', 'sited.dowWed', 'sited.dowThu', 'sited.dowFri', 'sited.dowSat', 'sited.dowSun'].map(k => t(k));
+const DESK_NT_KIND = { t: t('sited.ntKindT'), r: t('sited.ntKindR') };
+const deskCap = s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 
 // Les 7 jours de la semaine `back` (0 : celle-ci), du lundi au dimanche : [{ day, ts, dow, num, x, status }]
 // status : celui de l'app (ok, part, off, none, today), 'future' pour un jour pas encore arrivé
@@ -27,9 +27,9 @@ function deskNtWeek(diet, back = 0, now = Date.now()) {
 // « 5 jours suivis, 1 partiel, 1 pas suivi » (jours notés de la semaine) ; '' sans rien
 function deskNtWeekText(days) {
   const n = s => days.filter(d => d.status === s).length;
-  const parts = [[n('ok'), 'jour suivi', 'jours suivis'], [n('part'), 'partiel', 'partiels'], [n('off'), 'pas suivi', 'pas suivis']].filter(([c]) => c > 0)
-    .map(([c, one, many]) => plural(c, one, many));
-  return parts.length ? parts.join(', ') : 'Rien de noté cette semaine';
+  const parts = [[n('ok'), 'sited.ntDaysOk'], [n('part'), 'sited.ntDaysPart'], [n('off'), 'sited.ntDaysOff']].filter(([c]) => c > 0)
+    .map(([c, k]) => t(k, { n: c }));
+  return parts.length ? parts.join(', ') : t('sited.ntWeekNothing');
 }
 // Jour du plan suivi ce jour-là : jour d'entraînement ou de repos (plan sur 2 jours), jour de la semaine (plan sur 7 jours)
 function deskNtPlanDay(plan, x, ts) {
@@ -53,7 +53,7 @@ function deskNtMeals(x, planDay) {
 function deskNtMacros(x) {
   if (!x) return [];
   const g = x.goal || {};
-  return [['kcal', 'Calories', 'kcal'], ['p', 'Protéines', 'g'], ['c', 'Glucides', 'g'], ['f', 'Lipides', 'g']].map(([key, label, unit]) => {
+  return [['kcal', t('nutri.kcalLabel'), 'kcal'], ['p', t('nutri.protein'), 'g'], ['c', t('nutri.carbs'), 'g'], ['f', t('nutri.fat'), 'g']].map(([key, label, unit]) => {
     const goal = Number(g[key]) > 0 ? Number(g[key]) : null;
     return { key, label, unit, v: Math.round(Number(x[key]) || 0), goal, pct: goal ? Math.round((Number(x[key]) || 0) / goal * 100) : null };
   });
@@ -80,11 +80,11 @@ function deskNtPlanLine(plan) {
   const kcal = p => p?.targets?.kcal || Math.round(dietPlanMacros(p).kcal) || null;
   const parts = [];
   if (plan.days?.mode === 'session') {
-    const t = kcal(plan), r = kcal(dietDayObj(plan, 1));
-    if (t) parts.push(`Entraînement ${fmtNum(t)} kcal`);
-    if (r) parts.push(`repos ${fmtNum(r)} kcal`);
-  } else if (kcal(plan)) parts.push(`${fmtNum(kcal(plan))} kcal${plan.days?.mode === 'week' ? ' le lundi' : ' par jour'}`);
-  if (plan.targets?.water) parts.push(`eau ${fmtNum(plan.targets.water, 2)} L`);
+    const tk = kcal(plan), rk = kcal(dietDayObj(plan, 1));
+    if (tk) parts.push(t('sited.ntLineTrain', { kcal: fmtNum(tk) }));
+    if (rk) parts.push(t('sited.ntLineRest', { kcal: fmtNum(rk) }));
+  } else if (kcal(plan)) parts.push(t(plan.days?.mode === 'week' ? 'sited.ntLineMonday' : 'sited.ntLinePerDay', { kcal: fmtNum(kcal(plan)) }));
+  if (plan.targets?.water) parts.push(t('sited.ntLineWater', { v: fmtNum(plan.targets.water, 2) }));
   return parts.join(' · ');
 }
 
@@ -104,18 +104,18 @@ function deskNtDayKcal(day) {
 // s'écarte de l'objectif) ; plan sur 2 jours : « Entraînement : objectif 2 300 kcal · repos : objectif 2 000 kcal »
 function deskNtPlanHead(plan) {
   if (!plan) return '';
-  const one = (k, when) => (k.goal ? `objectif ${fmtNum(k.goal)} kcal${when}${k.gap !== null ? `, repas prévus ${fmtNum(k.planned)} kcal` : ''}`
-    : k.planned ? `repas prévus ${fmtNum(k.planned)} kcal${when}` : '');
+  const one = (k, when) => (k.goal ? `${t('sited.headGoal', { kcal: fmtNum(k.goal), when })}${k.gap !== null ? t('sited.headPlannedTail', { kcal: fmtNum(k.planned) }) : ''}`
+    : k.planned ? t('sited.headPlanned', { kcal: fmtNum(k.planned), when }) : '');
   const parts = [];
   if (plan.days?.mode === 'session') {
-    const t = one(deskNtDayKcal(plan), ''), r = one(deskNtDayKcal(dietDayObj(plan, 1)), '');
-    if (t) parts.push(`Entraînement : ${t}`);
-    if (r) parts.push(`repos : ${r}`);
+    const tr = one(deskNtDayKcal(plan), ''), re = one(deskNtDayKcal(dietDayObj(plan, 1)), '');
+    if (tr) parts.push(t('sited.headTrain', { v: tr }));
+    if (re) parts.push(t('sited.headRest', { v: re }));
   } else {
-    const t = one(deskNtDayKcal(plan.days?.mode === 'week' ? dietDayObj(plan, 0) : plan), plan.days?.mode === 'week' ? ' le lundi' : ' par jour');
-    if (t) parts.push(t.charAt(0).toUpperCase() + t.slice(1));
+    const line = one(deskNtDayKcal(plan.days?.mode === 'week' ? dietDayObj(plan, 0) : plan), t(plan.days?.mode === 'week' ? 'sited.whenMonday' : 'sited.whenPerDay'));
+    if (line) parts.push(line.charAt(0).toUpperCase() + line.slice(1));
   }
-  if (plan.targets?.water) parts.push(`eau ${fmtNum(plan.targets.water, 2)} L`);
+  if (plan.targets?.water) parts.push(t('sited.ntLineWater', { v: fmtNum(plan.targets.water, 2) }));
   return parts.join(' · ');
 }
 // Repas cochés d'un jour : { kcal (total prévu par le plan pour ces repas), n } | null si aucun repas coché n'a ses

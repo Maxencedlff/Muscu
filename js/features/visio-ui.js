@@ -14,7 +14,7 @@ let visioRingUser = null;
 
 // Nom et compte de l'autre pour une conversation (clé des messages)
 function visioPerson(key) { return key === CHAT_COACH ? myCoach() : coachStudent(key); }
-function visioName(key) { const p = visioPerson(key); return p ? personName(p) : (key === CHAT_COACH ? myCoachWord('ton') : 'ton élève'); }
+function visioName(key) { const p = visioPerson(key); return p ? personName(p) : (key === CHAT_COACH ? myCoachWord('ton') : t('visio.yourClient')); }
 function visioOther(key) { return visioPerson(key)?.user_id || null; }
 
 // Identifiants TURN de cet appel (fonction Edge visio-turn) ; lève { kind: 'not_found' } si l'appel n'est plus joignable
@@ -40,11 +40,11 @@ function visioCellHtml(key) {
   const name = esc(visioName(key));
   return `
         <div class="group visio-group">
-          <button class="cell cell--action visio-call-cell" data-action="visio-call" data-key="${esc(key)}">${icon('video', 20)}<span>Appel vidéo</span></button>
-          ${key === CHAT_COACH ? '' : `<button class="cell cell--action visio-propose-cell" data-action="visio-propose" data-key="${esc(key)}">${icon('calendar', 20)}<span>Proposer une visio</span></button>`}
+          <button class="cell cell--action visio-call-cell" data-action="visio-call" data-key="${esc(key)}">${icon('video', 20)}<span>${t('visio.call')}</span></button>
+          ${key === CHAT_COACH ? '' : `<button class="cell cell--action visio-propose-cell" data-action="visio-propose" data-key="${esc(key)}">${icon('calendar', 20)}<span>${t('visio.propose')}</span></button>`}
         </div>
         ${visioPlanHtml(key)}
-        <div class="group-foot">Ça sonne chez ${name} si ${key === CHAT_COACH ? 'l\'app ou son site de coach est ouvert' : 'l\'app est ouverte'}. La vidéo va directement de ton appareil au sien, chiffrée de bout en bout, et n'est jamais enregistrée.</div>`;
+        <div class="group-foot">${t(key === CHAT_COACH ? 'visio.cellFootToCoach' : 'visio.cellFootToClient', { name })}</div>`;
 }
 
 // ── Écran d'appel ───────────────────────────────────────────
@@ -95,7 +95,7 @@ function visioClosing(live, st) {
     visioHangupSoon(live.id);
     visioRingSend(sb, live.other, { t: 'cancel', call: live.id });
   }
-  if (st.reason === 'denied') showToast('Caméra ou micro refusés : autorise-les dans Réglages.', { error: true });
+  if (st.reason === 'denied') showToast(t('visio.denied'), { error: true });
   const close = () => {
     live.view.destroy();
     if (visioLive === live) visioLive = null;
@@ -116,12 +116,12 @@ function visioHangupFlow(live = visioLive) {
 async function visioReportFlow() {
   const live = visioLive;
   if (!live) return;
-  const reason = await dialog({ type: 'sheet', title: `Signaler ${live.name}`,
-    message: `Pourquoi ? ${live.name} ne saura pas que c'est toi. Les 50 derniers messages sont joints pour l'équipe de modération. La vidéo n'est jamais enregistrée.`,
-    actions: [...REPORT_REASONS.map(x => ({ label: x.label, value: x.reason })), { label: 'Annuler', style: 'cancel' }] });
+  const reason = await dialog({ type: 'sheet', title: t('chat.report', { name: live.name }),
+    message: t('visio.reportWhy', { name: live.name }),
+    actions: [...REPORT_REASONS.map(x => ({ label: x.label, value: x.reason })), { label: t('common.cancel'), style: 'cancel' }] });
   if (!reason || visioLive !== live) return;
   const r = await chatReport(live.key, reason);
-  live.view.note(r.ok ? 'Signalement envoyé. Il sera traité sous 24 heures.' : r.kind === 'report_rate' ? socialErrorText(r.kind) : coachErrorText(r.kind));
+  live.view.note(r.ok ? t('visio.reportDone') : r.kind === 'report_rate' ? socialErrorText(r.kind) : coachErrorText(r.kind));
   if (r.ok) haptic('success');
 }
 // Bloquer depuis l'appel : d'abord la question (rien n'est coupé si on annule), puis l'appel raccroché et le blocage
@@ -133,13 +133,13 @@ async function visioBlockFlow() {
   if (!ok || visioLive !== live) return;
   live.call.hangup();
   const r = await socialBlock(live.other);
-  socialToast(r, `${live.name} bloqué, suivi arrêté`);
+  socialToast(r, t('visio.blocked', { name: live.name }));
   coachRefresh();
 }
 
 // Refus du serveur : le plafond du mois (texte long, et la solution : écrire) dans une alerte, le reste en toast
 function visioRefusal(kind, asCoach) {
-  if (kind === 'quota') { dialog({ title: 'Appels vidéo indisponibles', message: visioErrorText('quota', asCoach), actions: [{ label: 'OK', style: 'preferred' }] }); return; }
+  if (kind === 'quota') { dialog({ title: t('visio.unavailableTitle'), message: visioErrorText('quota', asCoach), actions: [{ label: t('common.ok'), style: 'preferred' }] }); return; }
   showToast(visioErrorText(kind), { error: true });
 }
 
@@ -185,7 +185,7 @@ function visioRingShow(row) {
   const buzz = () => { haptic('medium'); ring.buzz2 = setTimeout(() => haptic('medium'), 450); };
   buzz();
   ring.tone = setInterval(buzz, 3000);
-  announce(`${visioName(key)} t'appelle en vidéo`);
+  announce(t('visio.callingYou', { name: visioName(key) }));
 }
 function visioRingHide() {
   const ring = visioRinging;
@@ -216,7 +216,7 @@ async function visioRingAnswer(row, accept) {
   if (voipNativeKnows(row.id)?.state === 'ringing') { voipNativeSet(row.id, 'answered'); Native.visioCall.answer(row.id); }
   const r = await visioAnswer(row.id, true).finally(() => visioAnswering.delete(row.id));
   visioRingHide();
-  if (!r.ok) { visioMarkEnded(row.id); visioNativeEnded(row.id, 'failed'); showToast(r.kind === 'not_found' ? 'L\'appel est terminé.' : visioErrorText(r.kind), { error: true }); return; }
+  if (!r.ok) { visioMarkEnded(row.id); visioNativeEnded(row.id, 'failed'); showToast(r.kind === 'not_found' ? t('visio.callEnded') : visioErrorText(r.kind), { error: true }); return; }
   visioRingSend(sb, row.with, { t: 'answered', call: row.id });
   visioOpen(r.call || row, { instant: false });
 }
@@ -249,7 +249,7 @@ async function visioNativeAnswer(id) {
   if (!r.ok || !r.call) {
     visioMarkEnded(id);
     visioNativeEnded(id, 'failed');
-    showToast(r.ok || r.kind === 'not_found' ? 'L\'appel est terminé.' : visioErrorText(r.kind), { error: true });
+    showToast(r.ok || r.kind === 'not_found' ? t('visio.callEnded') : visioErrorText(r.kind), { error: true });
     return;
   }
   visioRingSend(sb, r.call.with, { t: 'answered', call: id });
@@ -311,15 +311,15 @@ function visioVoipSettingsHtml() {
   if (!visioVoipPossible()) return '';
   const on = voipRingOn();
   return `
-        <div class="group-title">Appels vidéo</div>
+        <div class="group-title">${t('visio.callsTitle')}</div>
         <div class="group">
           <button class="cell" data-action="voip-ring-toggle" role="switch" aria-checked="${on}">
-            <span class="cell__body"><span class="cell__title">Sonner quand l'app est fermée</span>
-              <span class="cell__sub">Un appel de ${coachRole().isCoach ? 'tes élèves' : myCoachWord('ton')} sonne comme un appel téléphonique.</span></span>
+            <span class="cell__body"><span class="cell__title">${t('visio.ringClosed')}</span>
+              <span class="cell__sub">${coachRole().isCoach ? t('visio.ringSubCoach') : t('visio.ringSubClient', { coach: myCoachWord('ton') })}</span></span>
             ${switchHtml(on)}
           </button>
         </div>
-        <div class="group-foot">Éteint, l'appel sonne seulement quand l'app est ouverte. Il n'apparaît jamais dans l'historique de Téléphone.</div>`;
+        <div class="group-foot">${t('visio.ringFoot')}</div>`;
 }
 
 // Message sur mon canal « ça sonne » : rien n'est cru, la liste est relue
@@ -376,7 +376,7 @@ document.addEventListener('visibilitychange', () => {
   const live = visioLive;
   if (live && !live.closing) {
     if (document.visibilityState === 'hidden') live.call.suspend();
-    else live.call.resume().then(back => { if (back) live.view.note('Ta caméra s\'est coupée pendant que l\'app était en arrière-plan. Elle a repris.'); });
+    else live.call.resume().then(back => { if (back) live.view.note(t('visio.cameraBack')); });
   }
   visioSyncRing();
   if (document.visibilityState === 'visible' && account.user) visioRefresh({ minAge: 15_000 });

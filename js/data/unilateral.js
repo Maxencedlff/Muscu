@@ -23,7 +23,9 @@
 // lu dans le nom saisi (« Élévation latérale à un bras », « Leg extension unilatérale »)
 const UNI_NAME_RE = /\b(unilateral\w*|un bras|1 bras|une main|one arm|single arm|une jambe|1 jambe|single leg)\b/;
 const UNI_LEG_RE  = /jambe|leg|fente|bulgare|pistol|squat|pont fessier|hip thrust|mollet|calf/;
-const SIDE_NAMES  = { bras: ['Bras gauche', 'Bras droit'], jambe: ['Jambe gauche', 'Jambe droite'] };
+const SIDE_NAMES  = { bras: [t('side.leftArm'), t('side.rightArm')], jambe: [t('side.leftLeg'), t('side.rightLeg')] };
+// Le côté seul, sans le membre (colonne du numéro, choix du premier bras) : « Gauche », « Droit » / « Droite »
+const SIDE_SHORT  = { bras: [t('side.left'), t('side.rightArmShort')], jambe: [t('side.left'), t('side.rightLegShort')] };
 
 // 'bras', 'jambe' ou null : exercice en répétitions qui se fait d'un côté puis de l'autre
 function unilateralLimb(ex) {
@@ -55,19 +57,25 @@ function cleanSideFirst(v) {
 // le membre est inconnu
 function sideName(ex, side) {
   const n = SIDE_NAMES[unilateralLimb(ex)];
-  if (!n) return `Côté ${side}`;
+  if (!n) return t('side.sideN', { n: side });
   return n[(sideFirstOf(ex) === 'droit' ? 2 - side : side - 1)];
 }
 // « bras gauche » / « jambe droite » en minuscules
 function sideWord(ex, side) { return sideName(ex, side).toLowerCase(); }
 // Le côté seul, sans le membre : « Gauche », « Droit », « Droite » (colonne du numéro)
-function sideShort(ex, side) { const w = sideName(ex, side).split(' ').pop(); return w.charAt(0).toUpperCase() + w.slice(1); }
+function sideShort(ex, side) {
+  const n = SIDE_SHORT[unilateralLimb(ex)];
+  if (n) return n[(sideFirstOf(ex) === 'droit' ? 2 - side : side - 1)];
+  const w = sideName(ex, side).split(' ').pop();
+  return w.charAt(0).toUpperCase() + w.slice(1);
+}
 
 // Nom parlé d'un champ (« Charge du bras gauche, en kilos », « Répétitions de la jambe droite ») ; what : 'w' ou 'r'
 function sideFieldName(ex, side, what) {
-  const of = `${unilateralLimb(ex) === 'jambe' ? 'de la' : 'du'} ${sideWord(ex, side)}`;
-  if (what === 'r') return `Répétitions ${of}`;
-  return `${loadKind(ex) === 'aide' ? 'Aide' : loadKind(ex) === 'lest' ? 'Charge ajoutée' : 'Charge'} ${of}, en ${data.unit === 'lbs' ? 'livres' : 'kilos'}`;
+  const of = t(unilateralLimb(ex) === 'jambe' ? 'side.ofLeg' : 'side.ofArm', { side: sideWord(ex, side) });
+  if (what === 'r') return t('side.fieldReps', { of });
+  const load = t(loadKind(ex) === 'aide' ? 'side.fieldAide' : loadKind(ex) === 'lest' ? 'side.fieldLest' : 'side.fieldLoad');
+  return t('side.fieldWeight', { load, of, unit: t(data.unit === 'lbs' ? 'side.unitLbs' : 'side.unitKg') });
 }
 
 function hasSide2(s) { return !!s && !isWarmupSet(s) && !!s.side2 && typeof s.side2 === 'object'; }
@@ -267,14 +275,14 @@ function setNextStep(s) {
 function sideMenuActions(ex) {
   const limb = unilateralLimb(ex), work = workSets(ex?.sets);
   if (!limb || !work.length) return [];
-  const all = work.every(hasSide2), plural = limb === 'jambe' ? 'jambes' : 'bras';
+  const all = work.every(hasSide2), leg = limb === 'jambe';
   const other = SIDE_NAMES[limb][sideFirstOf(ex) === 'droit' ? 0 : 1].toLowerCase();
   return [
-    { label: all ? `Noter les deux ${plural} ensemble` : `Noter chaque ${limb} à part`, value: 'sides' },
+    { label: all ? t(leg ? 'side.togetherLeg' : 'side.togetherArm') : t(leg ? 'side.eachLeg' : 'side.eachArm'), value: 'sides' },
     // Le premier bras ne compte que noté par bras, et se choisit avant la première série (après, il dirait qu'une série
     // faite d'un bras l'a été de l'autre)
     // Proposé dès l'ouverture d'un exercice à un bras, avant toute série, même s'il n'est pas encore noté par bras
-    ...(!work.some(s => s.done) ? [{ label: `Commencer par ${limb === 'jambe' ? 'la' : 'le'} ${other}`, value: 'side-first' }] : []),
+    ...(!work.some(s => s.done) ? [{ label: t(leg ? 'side.startLeg' : 'side.startArm', { side: other }), value: 'side-first' }] : []),
   ];
 }
 
@@ -285,12 +293,12 @@ function sideMenuActions(ex) {
 function sideLines(ex, sets, kind = 'charge') {
   const work = workSets(sets), two = work.filter(s => hasSide2(s) && s.side2.done !== false);
   if (!two.length) return [];
-  const lines = [`${sideName(ex, 2)} : ${setsTextRead(two.map(s => s.side2), 'reps', kind)}`];
+  const lines = [`${t('side.lblColon', { side: sideName(ex, 2) })} ${setsTextRead(two.map(s => s.side2), 'reps', kind)}`];
   work.forEach((s, i) => {
     const subs = hasSide2(s) ? side2SubsOf(s).map(x => measureSetTxt(x, 'reps', kind)).join(' · ') : '';
-    if (subs) lines.push(`${TECHS[setTech(s)].label} série ${i + 1}, ${sideWord(ex, 2)} : ${subs}`);
+    if (subs) lines.push(t('tech.lineSub', { label: TECHS[setTech(s)].label, n: i + 1, side: `, ${sideWord(ex, 2)}`, txt: subs }));
   });
   return lines;
 }
 // « Bras gauche : » devant la ligne des séries d'un exercice noté par bras, '' sinon
-function sidePrefix(ex, sets) { return workSets(sets).some(hasSide2) ? `${sideName(ex, 1)} : ` : ''; }
+function sidePrefix(ex, sets) { return workSets(sets).some(hasSide2) ? `${t('side.lblColon', { side: sideName(ex, 1) })} ` : ''; }

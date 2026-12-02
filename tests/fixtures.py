@@ -628,7 +628,10 @@ class Bench:
 
     @contextlib.contextmanager
     def page(self, engine, device, theme, service_workers='block', clock=None, **extra):
-        """clock : instant de départ figé (ms) ; avec timezone_id=PARIS, la même heure partout (CI en UTC)."""
+        """clock : instant de départ figé (ms) ; avec timezone_id=PARIS, la même heure partout (CI en UTC).
+        Langue : français par défaut (l'app suit la langue du navigateur, en-US chez Playwright ; docs/ANGLAIS.md) ;
+        locale='en-US' pour l'app en anglais (tests/test_anglais.py)."""
+        extra.setdefault('locale', 'fr-FR')
         ctx = self.browser(engine).new_context(**device_profile(self.p, device), color_scheme=theme,
                                                service_workers=service_workers, **extra)
         track_idle(ctx)

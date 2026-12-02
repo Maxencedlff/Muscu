@@ -277,7 +277,7 @@ function accessDoubleSub() {
 function accessDoubleSubText(d) {
   return d.trialEnds
     ? PT.payDoubleTrial(myCoachWord('Ton'), fmtDate(d.trialEnds))
-    : `${myCoachWord('Ton')} t'offre l'accès. Tu peux résilier ton abonnement.`;
+    : t('access.doubleSub', { coach: myCoachWord('Ton') });
 }
 
 // Date de fin donnée par le serveur (fin de l'abonnement, essai d'Apple compris, ou du cadeau), ou null
@@ -298,21 +298,21 @@ function accessErrorKind(error) {
 const ACCESS_SERVER_ERRORS = ['invalid_jws', 'bad_bundle', 'bad_environment', 'bad_type', 'not_purchased',
   'transaction_taken', 'unknown_product', 'invalid_transaction', 'rate_limited', 'not_found'];
 const ACCESS_ERROR_TEXT = {
-  offline: 'Pas d\'Internet : réessaie avec du réseau.',
-  bad_bundle: 'Cet achat vient d\'une autre app.',
-  transaction_taken: 'Cet abonnement est déjà rattaché à un autre compte MDLF. Connecte-toi à ce compte pour le retrouver.',
-  unknown_product: 'Cet achat ne correspond à aucune formule de l\'app.',
-  bad_environment: 'Cet achat vient d\'un environnement de test que l\'app ne reconnaît pas.',
-  bad_type: 'Ce type d\'achat n\'est pas reconnu par l\'app.',
-  promo_unavailable: 'L\'essai coach offert n\'est pas disponible pour ce compte. Rien n\'a été débité, la formule reste au prix affiché.',
-  rate_limited: 'Trop de tentatives. Réessaie dans une heure.',
-  invalid_code: 'Ce code n\'existe pas. Vérifie les lettres et les chiffres.',
-  code_expired: 'Ce code a expiré.',
-  code_used_up: 'Ce code a atteint son nombre maximal d\'utilisations.',
-  already_redeemed: 'Tu as déjà utilisé ce code.',
-  cancelled: 'Achat annulé.',
-  signed_out: 'Connecte-toi d\'abord à ton compte.',
-  server: 'Action impossible. Réessaie dans un moment.',
+  offline: t('access.errOffline'),
+  bad_bundle: t('access.errBadBundle'),
+  transaction_taken: t('access.errTransactionTaken'),
+  unknown_product: t('access.errUnknownProduct'),
+  bad_environment: t('access.errBadEnvironment'),
+  bad_type: t('access.errBadType'),
+  promo_unavailable: t('access.errPromoUnavailable'),
+  rate_limited: t('access.errRateLimited'),
+  invalid_code: t('access.errInvalidCode'),
+  code_expired: t('access.errCodeExpired'),
+  code_used_up: t('access.errCodeUsedUp'),
+  already_redeemed: t('access.errAlreadyRedeemed'),
+  cancelled: t('access.errCancelled'),
+  signed_out: t('access.errSignedOut'),
+  server: t('access.errServer'),
   // Ceux qui nomment la boutique (Apple ou Google Play) : js/data/platform-texts.js
   ...PT.accessErrors,
 };

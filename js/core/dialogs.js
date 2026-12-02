@@ -44,7 +44,7 @@ function showToast(msg, opts = {}) {
   el.dataset.at = String(Date.now());
   if (opts.screen) el.dataset.screen = '1';   // confirmation de l'écran : retirée dès qu'on en change (navCommit)
   const duration = Math.max(opts.duration || 2200, opts.error ? 4000 : 0, opts.action ? TOAST_ACTION_MIN_MS : 0);
-  announce(opts.action ? `${msg}. ${opts.action} disponible` : msg, !!opts.error);
+  announce(opts.action ? t('dialog.actionAvailable', { msg, action: opts.action }) : msg, !!opts.error);
   el.style.setProperty('--toast-duration', duration + 'ms');
   const text = document.createElement('span');
   text.textContent = msg;
@@ -83,10 +83,10 @@ function showToast(msg, opts = {}) {
 
 // Nom du champ d'un dialogue pour VoiceOver (il n'avait ni label ni aria-label) : input.label, sinon le titre,
 // et l'unité en toutes lettres (« Riz cuit, en grammes »)
-const DIALOG_UNIT_SPOKEN = { g: 'grammes', kg: 'kilos', lbs: 'livres', km: 'kilomètres', min: 'minutes', s: 'secondes', reps: 'répétitions', t: 'tonnes', 'tr/min': 'tours par minute', 'étages': 'étages' };
+const DIALOG_UNIT_SPOKEN = { g: t('dialog.unitG'), kg: t('dialog.unitKg'), lbs: t('dialog.unitLbs'), km: t('dialog.unitKm'), min: t('dialog.unitMin'), s: t('dialog.unitS'), reps: t('dialog.unitReps'), t: t('dialog.unitT'), 'tr/min': t('dialog.unitRpm'), 'étages': t('dialog.unitFloors') };
 function dialogInputLabel(input, title = '') {
-  const name = String(input?.label || title || 'Valeur').trim(), u = input?.unit;
-  return u ? `${name}, en ${DIALOG_UNIT_SPOKEN[u] || u}` : name;
+  const name = String(input?.label || title || t('dialog.value')).trim(), u = input?.unit;
+  return u ? t('dialog.inputUnit', { name, unit: DIALOG_UNIT_SPOKEN[u] || u }) : name;
 }
 
 // actions : [{ label, value, style: 'default' | 'destructive' | 'cancel' | 'preferred', section, apart, sub }]
@@ -125,8 +125,8 @@ function dialog({ type = 'alert', title = '', message = '', messageXl = '', acti
         <div class="ios-dialog__text">
         ${title   ? `<div class="ios-dialog__title" id="${dlgId}-t" tabindex="-1">${esc(title)}</div>` : ''}
         ${message ? `<div class="ios-dialog__msg" id="${dlgId}-m">${esc(message)}</div>` : ''}
-        ${details?.items?.length ? `<details class="ios-dialog__details"><summary class="ios-dialog__summary">${esc(details.summary || 'Détails')}</summary>
-          <ul class="ios-dialog__list">${details.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
+        ${details?.items?.length ? `<details class="ios-dialog__details"><summary class="ios-dialog__summary">${esc(details.summary || t('dialog.details'))}</summary>
+          <ul class="ios-dialog__list">${details.items.map(item => `<li>${esc(item)}</li>`).join('')}</ul></details>` : ''}
         </div>
         ${input   ? `<div class="ios-dialog__field">
             <input class="ios-dialog__input" ${input.digits ? 'type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="20"'   // code-barres : zéros de tête gardés
@@ -252,7 +252,7 @@ new MutationObserver(syncModal).observe(document.body, { childList: true });
 function confirmSheet(title, message, label, destructive = true) {
   return dialog({ type: 'sheet', title, message, actions: [
     { label, value: true, style: destructive ? 'destructive' : 'preferred' },
-    { label: 'Annuler', style: 'cancel' },
+    { label: t('common.cancel'), style: 'cancel' },
   ] }).then(v => v === true);
 }
 
@@ -262,8 +262,8 @@ async function askNumber({ title, message, messageXl, value, unit, min, max, dec
   const ok = raw => String(raw).trim() === '' || num(raw, min, max, !decimal) !== null;
   const raw = await dialog({ title, message, messageXl, input: { value, unit, decimal,
     validate: raw => (ok(raw) ? null : fieldNumMsg(label, min, max, !decimal, unit)) }, actions: [
-    { label: 'Annuler', style: 'cancel' },
-    { label: 'OK', style: 'preferred' },
+    { label: t('common.cancel'), style: 'cancel' },
+    { label: t('common.ok'), style: 'preferred' },
   ] });
   if (raw === null || String(raw).trim() === '') return null;
   return num(raw, min, max, !decimal);
@@ -271,9 +271,9 @@ async function askNumber({ title, message, messageXl, value, unit, min, max, dec
 
 // max : longueur du champ (40 par défaut, celle du dialogue). Espaces et caractères invisibles seuls : null (rien saisi)
 // validate : message d'un texte refusé, dit sous le champ sans fermer la fenêtre (null : accepté)
-async function askText({ title, message, value = '', placeholder = '', confirm = 'OK', max, validate }) {
+async function askText({ title, message, value = '', placeholder = '', confirm = t('common.ok'), max, validate }) {
   const raw = await dialog({ title, message, input: { value, placeholder, text: true, max, validate }, actions: [
-    { label: 'Annuler', style: 'cancel' },
+    { label: t('common.cancel'), style: 'cancel' },
     { label: confirm, style: 'preferred' },
   ] });
   const v = (raw ?? '').trim();

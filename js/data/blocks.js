@@ -20,14 +20,14 @@
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
-const BLOCK_ROLES = { prefat: 'Pré-fatigue', warmup: 'Échauffement' };
+const BLOCK_ROLES = { prefat: t('block.prefat'), warmup: t('block.warmup') };   // textes affichés (les clés sont enregistrées)
 // Phrase des écrans de choix du rôle (app et site du coach)
-const BLOCK_ROLE_HELP = 'Pré-fatigue et échauffement ne comptent ni dans les records, ni dans le volume, ni dans les séries par muscle.';
+const BLOCK_ROLE_HELP = t('block.roleHelp');
 const BLOCK_OCC_MAX = 20;
 const BLOCK_EXID_MAX = 120;   // identifiant de suivi : uid, ou « n: » + nom normalisé (nameKey)
 
 function blockRole(e) { return typeof e?.role === 'string' && Object.hasOwn(BLOCK_ROLES, e.role) ? e.role : null; }
-function blockRoleLabel(e) { const r = blockRole(e); return r ? BLOCK_ROLES[r] : 'Normal'; }
+function blockRoleLabel(e) { const r = blockRole(e); return r ? BLOCK_ROLES[r] : t('block.normal'); }
 function occOf(e) { const n = e?.occ; return Number.isInteger(n) && n >= 2 && n <= BLOCK_OCC_MAX ? n : 1; }
 // Même bloc : même exercice (sameEx) et même rang
 function sameBlock(a, b) { return sameEx(a, b) && occOf(a) === occOf(b); }
@@ -64,7 +64,7 @@ function blockName(ex, xs) {
   const name = String(ex?.name ?? '');
   const same = (xs || []).filter(e => e && sameExercise(e, ex));
   const i = same.indexOf(ex);
-  return same.length > 1 && i > 0 ? `${name} (${i + 1}e)` : name;   // pas « (2e) » : il se confondait avec le séparateur « · »
+  return same.length > 1 && i > 0 ? t('block.nth', { name, n: i + 1 }) : name;   // pas « (2e) » : il se confondait avec le séparateur « · »
 }
 
 // Nouveau bloc ex de la liste xs du programme : si l'exercice y est déjà, même suivi (exId = celui du premier bloc)

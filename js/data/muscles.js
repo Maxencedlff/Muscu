@@ -7,26 +7,26 @@
 // short : nom regroupé pour les lignes de liste (les trois faisceaux de l'épaule y deviennent « Épaules »).
 // minor : petit groupe travaillé surtout en secondaire, jamais signalé comme « peu travaillé ».
 const MUSCLES = [
-  { id: 'chest',       label: 'Pectoraux' },
-  { id: 'front_delts', label: 'Épaules antérieures', short: 'Épaules' },
-  { id: 'side_delts',  label: 'Épaules latérales', short: 'Épaules' },
-  { id: 'rear_delts',  label: 'Épaules postérieures', short: 'Épaules' },
-  { id: 'traps',       label: 'Trapèzes' },
-  { id: 'lats',        label: 'Grand dorsal' },
-  { id: 'lower_back',  label: 'Lombaires', minor: true },
-  { id: 'biceps',      label: 'Biceps' },
-  { id: 'brachialis',  label: 'Brachial', minor: true },   // sous le biceps : curl marteau, curl inversé, tractions
-  { id: 'triceps',     label: 'Triceps' },
-  { id: 'forearms',    label: 'Avant-bras', minor: true },
-  { id: 'abs',         label: 'Abdominaux' },                 // grand droit (le transverse, profond, n'a pas de zone)
+  { id: 'chest',       label: t('muscle.chest') },
+  { id: 'front_delts', label: t('muscle.frontDelts'), short: t('muscle.shoulders') },
+  { id: 'side_delts',  label: t('muscle.sideDelts'), short: t('muscle.shoulders') },
+  { id: 'rear_delts',  label: t('muscle.rearDelts'), short: t('muscle.shoulders') },
+  { id: 'traps',       label: t('muscle.traps') },
+  { id: 'lats',        label: t('muscle.lats') },
+  { id: 'lower_back',  label: t('muscle.lowerBack'), minor: true },
+  { id: 'biceps',      label: t('muscle.biceps') },
+  { id: 'brachialis',  label: t('muscle.brachialis'), minor: true },   // sous le biceps : curl marteau, curl inversé, tractions
+  { id: 'triceps',     label: t('muscle.triceps') },
+  { id: 'forearms',    label: t('muscle.forearms'), minor: true },
+  { id: 'abs',         label: t('muscle.abs') },                 // grand droit (le transverse, profond, n'a pas de zone)
   // Mineur : travaillés surtout en secondaire (gainage, soulevé de terre, marche du fermier) ; sinon presque
   // tout le monde les verrait « peu travaillés » dès leur séparation des abdominaux (30/10/2026)
-  { id: 'obliques',    label: 'Obliques', minor: true },      // obliques externe et interne, sur les flancs : rotations, flexions latérales, gainage latéral
-  { id: 'glutes',      label: 'Fessiers' },
-  { id: 'quads',       label: 'Quadriceps' },
-  { id: 'hamstrings',  label: 'Ischio-jambiers' },
-  { id: 'adductors',   label: 'Adducteurs', minor: true },
-  { id: 'calves',      label: 'Mollets' },
+  { id: 'obliques',    label: t('muscle.obliques'), minor: true },      // obliques externe et interne, sur les flancs : rotations, flexions latérales, gainage latéral
+  { id: 'glutes',      label: t('muscle.glutes') },
+  { id: 'quads',       label: t('muscle.quads') },
+  { id: 'hamstrings',  label: t('muscle.hamstrings') },
+  { id: 'adductors',   label: t('muscle.adductors'), minor: true },
+  { id: 'calves',      label: t('muscle.calves') },
 ];
 const MUSCLE_BY_ID = new Map(MUSCLES.map(m => [m.id, m]));
 
@@ -59,22 +59,19 @@ function nameWords(name) {
   return ruleKey(name).split(' ').filter(w => w.length > 2 && !STOP_WORDS.has(w)).map(w => w.replace(/s$/, ''));
 }
 
-// Exercices de la bibliothèque au nom proche (mots en commun), pour proposer leurs muscles
-// quand un nom saisi n'est pas reconnu : les plus proches d'abord, au plus n
+// Exercices de la bibliothèque au nom proche (mots en commun), pour proposer leurs muscles quand un nom saisi n'est pas reconnu : les plus proches d'abord, au plus n
 function similarExercises(name, n = 3) {
   const words = new Set(nameWords(name));
   if (!words.size) return [];
   return EXERCISE_CATALOGUE
     .map(e => ({ e, score: [e.name, ...e.aliases].reduce((best, nm) => Math.max(best, nameWords(nm).filter(w => words.has(w)).length), 0) }))
-    .filter(x => x.score > 0)
-    .sort((a, b) => b.score - a.score || a.e.name.length - b.e.name.length)
-    .slice(0, n).map(x => x.e);
+    .filter(x => x.score > 0).sort((a, b) => b.score - a.score || a.e.name.length - b.e.name.length).slice(0, n).map(x => x.e);
 }
 
 // ── Recherche de la feuille d'ajout ─────────────────────────
-// Chaque mot tapé doit commencer un mot du nom, d'un alias ou d'un muscle (« fesses », « dos », « bras »…),
-// dans n'importe quel ordre, avec une faute tolérée (« hip trust », « squatt », « dévelopé ») sur les mots
-// de 4 lettres et plus. Par début de mot, pour que « vélo » ne trouve pas « déVELOppé ».
+// Chaque mot tapé doit commencer un mot du nom, d'un alias ou d'un muscle (« fesses », « dos », « bras »…), dans n'importe
+// quel ordre, avec une faute tolérée (« hip trust », « squatt », « dévelopé ») sur les mots de 4 lettres et plus. Par début
+// de mot, pour que « vélo » ne trouve pas « déVELOppé ». En anglais, mots en plus : MUSCLE_WORDS_EN (exercise-names.js).
 const MUSCLE_WORDS = {
   chest: 'pectoraux pecs poitrine', front_delts: 'epaules', side_delts: 'epaules', rear_delts: 'epaules arriere',
   traps: 'trapezes', lats: 'dos dorsaux', lower_back: 'lombaires dos', biceps: 'biceps bras', triceps: 'triceps bras',
@@ -98,7 +95,8 @@ function editDistance(a, b, max = 2) {
 }
 function searchWords(name) {
   const entry = catalogueEntry(name);
-  const texts = [name, ...(entry ? entry.aliases : [])].map(ruleKey);
+  const en = entry ? catalogueEnName(entry) : '';   // nom anglais de la fiche, trouvé dans les deux langues
+  const texts = [name, ...(entry ? entry.aliases : []), ...(en ? [en.replace(/[()]/g, ' ')] : [])].map(ruleKey);
   const m = exerciseMuscles({ name }), muscles = [...m.primary.map(id => MUSCLE_WORDS[id] || ''), ...deepMuscleWords(m)].join(' ');
   // Mots séparés, plus chaque nom en un seul mot (« hipthrust »)
   return [...new Set([...texts.join(' ').split(' '), ...texts.map(t => t.replace(/ /g, '')), ...muscles.split(' ')]
@@ -123,7 +121,8 @@ function exerciseMatchScore(name, query) {
     if (m === 1) fuzzy = true;
   }
   if (fuzzy) return 1;
-  return ruleKey(name).startsWith(ruleKey(query)) ? 3 : 2;
+  const qk = ruleKey(query);   // en anglais, le nom affiché compte aussi (« Bench » en tête de « Bench Press (Barbell) »)
+  return ruleKey(name).startsWith(qk) || (isEn() && ruleKey(exName(name)).startsWith(qk)) ? 3 : 2;
 }
 // Recherche approchée, quand aucun exercice ne contient tous les mots (« tractions lestées » : variante
 // absente de la bibliothèque) : part des mots trouvés, entre 0 et 1. Les premiers mots pèsent plus, le
@@ -366,12 +365,12 @@ function musclesLine(m, max = 2) {
 // Grands groupes, dans l'ordre du corps. Un groupe d'un seul muscle (Pectoraux) n'a pas de sous-choix.
 // Sert aussi aux sections de la Bibliothèque (rangement par le premier muscle principal).
 const MUSCLE_GROUPS = [
-  { id: 'pectoraux',  label: 'Pectoraux',  muscles: ['chest'] },
-  { id: 'dos',        label: 'Dos',        muscles: ['lats', 'traps', 'lower_back'], all: 'Tout le dos' },
-  { id: 'epaules',    label: 'Épaules',    muscles: ['front_delts', 'side_delts', 'rear_delts'], all: 'Toutes les épaules' },
-  { id: 'bras',       label: 'Bras',       muscles: ['biceps', 'brachialis', 'triceps', 'forearms'], all: 'Tous les bras' },
-  { id: 'abdominaux', label: 'Abdominaux', muscles: ['abs', 'obliques'], all: 'Tous les abdos' },
-  { id: 'jambes',     label: 'Jambes',     muscles: ['quads', 'hamstrings', 'glutes', 'adductors', 'calves'], all: 'Toutes les jambes' },
+  { id: 'pectoraux',  label: t('muscle.groupChest'), muscles: ['chest'] },
+  { id: 'dos',        label: t('muscle.groupBack'), muscles: ['lats', 'traps', 'lower_back'], all: t('muscle.groupBackAll') },
+  { id: 'epaules',    label: t('muscle.groupShoulders'), muscles: ['front_delts', 'side_delts', 'rear_delts'], all: t('muscle.groupShouldersAll') },
+  { id: 'bras',       label: t('muscle.groupArms'), muscles: ['biceps', 'brachialis', 'triceps', 'forearms'], all: t('muscle.groupArmsAll') },
+  { id: 'abdominaux', label: t('muscle.groupAbs'), muscles: ['abs', 'obliques'], all: t('muscle.groupAbsAll') },
+  { id: 'jambes',     label: t('muscle.groupLegs'), muscles: ['quads', 'hamstrings', 'glutes', 'adductors', 'calves'], all: t('muscle.groupLegsAll') },
 ];
 const MUSCLE_GROUP_BY_ID = new Map(MUSCLE_GROUPS.map(g => [g.id, g]));
 const NO_MUSCLE_FILTER = Object.freeze({ group: null, muscle: null });

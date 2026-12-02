@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════
-//  Utilitaires : identifiants, échappement HTML, formats français
+//  Utilitaires : identifiants, échappement HTML, formats de la langue de l'app (LOCALE, js/core/i18n.js)
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
@@ -142,12 +142,12 @@ function localISO(ts = Date.now()) {
 }
 
 // ── Nombres ─────────────────────────────────────────────────
-// Nombres à la française : « 32,5 » (virgule, espace fine pour les milliers)
-const nf = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
+// Nombres dans la langue de l'app : « 32,5 » (virgule, espace fine pour les milliers), « 32.5 » en anglais
+const nf = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 });
 function fmtNum(v, digits) {
   const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.'));
   if (!isFinite(n)) return '';
-  if (digits != null) return n.toLocaleString('fr-FR', { maximumFractionDigits: digits });
+  if (digits != null) return n.toLocaleString(LOCALE, { maximumFractionDigits: digits });
   return nf.format(n);
 }
 
@@ -169,8 +169,8 @@ function fmtRest(secs) {
 // Repos dit par VoiceOver : « 1 minute 30 », « 45 secondes », « 2 minutes » (« 1:30 » se lirait comme une heure)
 function fmtRestSpoken(secs) {
   const s = Math.max(0, Math.round(secs || 0)), m = Math.floor(s / 60), r = s % 60;
-  if (!m) return `${r} seconde${r > 1 ? 's' : ''}`;
-  return `${m} minute${m > 1 ? 's' : ''}${r ? ` ${r}` : ''}`;
+  if (!m) return t('common.spokenSeconds', { n: r });
+  return r ? t('common.spokenMinSec', { n: m, s: r }) : t('common.spokenMinutes', { n: m });
 }
 
 // Durée en toutes lettres : « 42 min », « 1 h 09 »
@@ -178,8 +178,8 @@ function fmtDuration(ms) {
   const totalMin = Math.floor(Math.max(0, ms || 0) / 60000);
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
-  if (h > 0) return `${h}\u00a0h\u00a0${pad(m)}`;
-  return `${m}\u00a0min`;
+  if (h > 0) return t('common.durHM', { h: String(h), m: pad(m) });
+  return t('common.durM', { m: String(m) });
 }
 
 // ── Dates ───────────────────────────────────────────────────
@@ -205,24 +205,24 @@ function daysAgo(ts, now = Date.now()) {
 const DATE_FMT_CACHE = new Map();
 function dateFmt(key, opts) {
   let f = DATE_FMT_CACHE.get(key);
-  if (!f) { f = new Intl.DateTimeFormat('fr-FR', opts); DATE_FMT_CACHE.set(key, f); }
+  if (!f) { f = new Intl.DateTimeFormat(LOCALE, opts); DATE_FMT_CACHE.set(key, f); }
   return f;
 }
 function fmtDate(ts, style) {
   const d = new Date(ts);
-  if (Number.isNaN(d.getTime())) return d.toLocaleDateString('fr-FR');   // « Invalid Date », comme avant (format() lèverait une erreur)
-  if (style) return DATE_FORMATS[style] ? dateFmt(style, DATE_FORMATS[style]).format(d) : d.toLocaleDateString('fr-FR', DATE_FORMATS[style]);
+  if (Number.isNaN(d.getTime())) return d.toLocaleDateString(LOCALE);   // « Invalid Date », comme avant (format() lèverait une erreur)
+  if (style) return DATE_FORMATS[style] ? dateFmt(style, DATE_FORMATS[style]).format(d) : d.toLocaleDateString(LOCALE, DATE_FORMATS[style]);
   const today = new Date();
   const diff = daysAgo(d, today);
-  if (diff === 0) return 'Aujourd\'hui';
-  if (diff === 1) return 'Hier';
+  if (diff === 0) return t('common.today');
+  if (diff === 1) return t('common.yesterday');
   const year = d.getFullYear() !== today.getFullYear();
   return dateFmt(year ? 'courte+an' : 'courte', { weekday: 'short', day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) }).format(d);
 }
 
-// Heure : « 14:05 »
+// Heure : « 14:05 » ; en anglais à la façon du téléphone (« 6:30 PM » en en-US, « 18:30 » en en-GB)
 function fmtTime(ts) {
-  return new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  return new Date(ts).toLocaleTimeString(LOCALE, { hour: LANG === 'fr' ? '2-digit' : 'numeric', minute: '2-digit' });
 }
 
 // Icône du sprite de index.html (style SF Symbols), décorative : le libellé vient du bouton
@@ -252,7 +252,7 @@ function num(v, min, max, int = false) {
 // Message d'un nombre refusé, dit sous le champ : il nomme le champ et l'unité (« Taille : nombre entier entre 100 et
 // 250 cm »), bornes écrites à la française (0,25)
 function fieldNumMsg(label, min, max, int, unit = '') {
-  return `${label} : ${int ? 'nombre entier ' : ''}entre ${fmtNum(min)} et ${fmtNum(max)}${unit ? ` ${unit}` : ''}`;
+  return t(int ? 'common.fieldIntBetween' : 'common.fieldNumBetween', { label, min: fmtNum(min), max: fmtNum(max), unit: unit ? ` ${unit}` : '' });
 }
 
 // Saisie de reps (ou de secondes, de minutes) : chiffres seuls. Un collage « 12abc » ou « 1e3 » ne
@@ -331,6 +331,7 @@ function exKey(ex) { return exIdOf(ex) || nameKey(ex?.name); }
 // Ici et non dans js/data/accessors.js : la migration de la donnée (js/data/store.js) s'en sert au chargement.
 function entryProg(h) { return h?.programme || 'ppl'; }
 
+// Pluriel à la française (« 0 séance », « 2 séances ») : textes encore en dur ; un texte traduit passe par t() et { one, other }
 function plural(n, one, many) { return `${n} ${n > 1 ? many : one}`; }
 // Élision devant un mot (souvent un pseudo) : « de max », « d'essai », « que max », « qu'essai ». Voyelle,
 // ou h (muet dans presque tous les cas) ; pas devant y (« de Yann »). word : de, que, le, la, je, ne… ; next : texte déjà échappé s'il va dans du HTML

@@ -14,7 +14,7 @@ function renderStatsOverview() {
   const weeks = weeklySessionCounts(12);
   const top = Math.max(goal + 1, ...weeks.map(w => w.n));
   const bars = weeks.map(w => `
-      <span class="wk" role="listitem"><span class="visually-hidden">Semaine du ${fmtDate(w.start, 'short')} : ${plural(w.n, 'séance', 'séances')}</span>
+      <span class="wk" role="listitem"><span class="visually-hidden">${t('progress.weekBarSr', { date: fmtDate(w.start, 'short'), sessions: t('common.sessions', { n: w.n }) })}</span>
         <span class="wk__bar ${w.n >= goal ? 'wk__bar--ok' : ''}" style="height:${w.n / top * 100}%" aria-hidden="true"><span class="wk__n num">${w.n}</span></span>
       </span>`).join('');
 
@@ -25,20 +25,20 @@ function renderStatsOverview() {
 
   return `
     <div class="view stats-overview view--grouped">
-      ${navBar({ title: 'Vue d\'ensemble' })}
+      ${navBar({ title: t('progress.overview') })}
       <div class="scr">
         <div class="tiles">
-          <div class="tile"><span class="tile__val num">${avgD ? fmtDuration(avgD) : '—'}</span><span class="tile__lbl">Durée moyenne</span></div>
-          <div class="tile"><span class="tile__val num">${fmtVolume(vol)}</span><span class="tile__lbl">Volume total</span></div>
-          <div class="tile"><span class="tile__val num">${hist.length}</span><span class="tile__lbl">${hist.length > 1 ? 'Séances' : 'Séance'} au total</span></div>
+          <div class="tile"><span class="tile__val num">${avgD ? fmtDuration(avgD) : '—'}</span><span class="tile__lbl">${t('progress.avgDuration')}</span></div>
+          <div class="tile"><span class="tile__val num">${fmtVolume(vol)}</span><span class="tile__lbl">${t('progress.totalVolume')}</span></div>
+          <div class="tile"><span class="tile__val num">${hist.length}</span><span class="tile__lbl">${t('progress.totalLbl', { n: hist.length })}</span></div>
         </div>
-        <div class="group-title">Séances par semaine</div>
+        <div class="group-title">${t('progress.weeksTitle')}</div>
         <div class="group group--pad">
-          <div class="wks" role="list" aria-label="Séances par semaine sur 12 semaines, objectif ${goal}">
+          <div class="wks" role="list" aria-label="${t('progress.weeksSr', { goal: String(goal) })}">
             <span class="wks__goal" style="bottom:${goal / top * 100}%" aria-hidden="true"><span>${goal}</span></span>
             ${bars}
           </div>
-          <div class="wks__axis"><span>il y a 12 sem.</span><span>cette semaine</span></div>
+          <div class="wks__axis"><span>${t('progress.weeksAgo')}</span><span>${t('progress.thisWeek')}</span></div>
         </div>
       </div>
     </div>`;

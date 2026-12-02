@@ -7,10 +7,10 @@
 // barre), pause en bas, concentrique (on pousse ou on tire), pause en haut. « X » = aussi vite que
 // possible (guidé comme 1 s). « 3-1-1 » se lit « 3-1-1-0 ». Chaque phase de 0 à 10 s.
 const TEMPO_PRESETS = [
-  { tempo: '2-0-1-0', label: 'Contrôlé' },
-  { tempo: '3-1-1-0', label: 'Lent' },
-  { tempo: '4-0-1-0', label: 'Très lent' },
-  { tempo: '2-0-X-0', label: 'Explosif' },
+  { tempo: '2-0-1-0', label: t('tempo.controlled') },
+  { tempo: '3-1-1-0', label: t('tempo.slow') },
+  { tempo: '4-0-1-0', label: t('tempo.verySlow') },
+  { tempo: '2-0-X-0', label: t('tempo.explosive') },
 ];
 
 // [ecc, pause bas, con, pause haut] en secondes (X → 'X'), ou null si illisible.
@@ -53,18 +53,18 @@ const TEMPO_LEGS_RE = /jambe|leg|ischio|mollet|calf|quadri|adducteur|abducteur|h
 const TEMPO_ONE_ARM_RE = /un bras|1 bras|bucheron|unilat|concentration/;
 function tempoStretchWord(name = '') {
   const k = ruleKey(name);
-  return TEMPO_LEGS_RE.test(k) ? 'jambes tendues' : TEMPO_ONE_ARM_RE.test(k) ? 'bras tendu' : 'bras tendus';
+  return t(TEMPO_LEGS_RE.test(k) ? 'tempo.legsStraight' : TEMPO_ONE_ARM_RE.test(k) ? 'tempo.armStraight' : 'tempo.armsStraight');
 }
 // Phrase d'aide : « 3 s pour descendre, 1 s en bas, 1 s pour remonter »
-function tempoSentence(t, name = '') {
-  if (!t) return '';
+function tempoSentence(tp, name = '') {
+  if (!tp) return '';
   const pull = concentricFirst(name);
-  const sec = v => v === 'X' ? 'le plus vite possible' : `${v} s`;
+  const sec = v => v === 'X' ? t('tempo.fastest') : `${v} s`;
   const parts = [
-    `${sec(t[0])} pour ${pull ? 'revenir' : 'descendre'}`,
-    t[1] ? `${t[1]} s ${pull ? tempoStretchWord(name) : 'en bas'}` : '',
-    `${sec(t[2])} pour ${pull ? 'tirer' : 'remonter'}`,
-    t[3] ? `${t[3]} s ${pull ? 'contracté' : 'en haut'}` : '',
+    t(pull ? 'tempo.toReturn' : 'tempo.toLower', { sec: sec(tp[0]) }),
+    tp[1] ? `${tp[1]} s ${pull ? tempoStretchWord(name) : t('tempo.atBottom')}` : '',
+    t(pull ? 'tempo.toPull' : 'tempo.toLift', { sec: sec(tp[2]) }),
+    tp[3] ? `${tp[3]} s ${pull ? t('tempo.squeezed') : t('tempo.atTop')}` : '',
   ].filter(Boolean);
   return parts.join(', ').replace(/^./, c => c.toUpperCase());
 }

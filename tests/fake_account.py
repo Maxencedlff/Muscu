@@ -274,7 +274,9 @@ FAKE_ACCOUNT = r"""
       const user = Object.values(sb.users).find(u => u.email === email) || newUser({ email, email_confirmed_at: new Date().toISOString(), identities: [identity('email', { email, sub: email })] });
       return startSession(user, 'otp');
     },
-    updateUser: async ({ email }) => {
+    updateUser: async ({ email, data }) => {
+      // Métadonnées seules (langue du compte, js/data/account-lang.js) : notées à part, aucun e-mail demandé
+      if (data && email === undefined) { log('userData', JSON.stringify(data)); const u = me(); if (!u) return { data: { user: null }, error: err('session_not_found', 'Auth session missing', 401) }; u.user_metadata = { ...u.user_metadata, ...data }; return { data: { user: sb.session.user }, error: null }; }
       log('updateUser', email);
       if (Object.values(sb.users).some(u => u.email === email && u.id !== me()?.id)) return { data: { user: null }, error: err('email_exists', 'A user with this email address has already been registered', 422) };
       sb.pendingEmail = { email, left: me().email ? 2 : 1 };
@@ -1512,6 +1514,8 @@ FAKE_ACCOUNT = r"""
             if (sb.fail.strava === 'offline') return { data: null, error: { message: 'TypeError: Failed to fetch', details: '', hint: '', code: '' } };
             return sb.session ? { data: stravaStatus(), error: null } : { data: null, error: { code: '42501', message: 'permission denied' } };
           }
+          // Langue du compte (js/data/account-lang.js, 20261203060000_langue.sql) : notée, rien d'autre
+          if (fn === 'account_set_lang') { log('lang', args?.p_lang); return sb.session ? { data: { lang: args?.p_lang }, error: null } : { data: null, error: { code: 'P0001', message: 'not_signed_in' } }; }
           if (ppRpc[fn]) return callPphoto(fn, args); if (socialRpc[fn]) return callSocial(fn, args); if (coachRpc[fn] || photoRpc[fn] || sb.extraRpc?.[fn]) return callCoach(fn, args); if (referralRpc[fn]) return callReferral(fn, args); if (nlRpc[fn]) return callNewsletter(fn, args); if (pushRpc[fn]) return callPush(fn, args); log('rpc', fn, args?.name); return { data: !sb.taken.includes(args.name) && !Object.values(sb.profiles).some(p => p.username === args.name), error: null }; },
         // Realtime (visio, tests/fake_visio.py) : canaux posés par sb.channelImpl, sinon un canal qui ne s'ouvre jamais
         channel: (topic, o) => (sb.channelImpl ? sb.channelImpl(topic, o) : { on() { return this; }, subscribe() { return this; }, send: async () => 'error', httpSend: async () => { throw new Error('realtime'); } }),

@@ -85,20 +85,20 @@ function deskGoogleErrorKind(e) {
   return authErrorKind(e) || 'server';
 }
 const DESK_GOOGLE_TEXT = {
-  google_cancel: 'Connexion avec Google annulée.',
-  google_config: 'La connexion avec Google n\'est pas encore ouverte sur ce site. Reçois un code par e-mail en attendant.',
-  google_expired: 'La connexion avec Google a expiré ou a déjà servi (bouton Retour, autre onglet ou autre navigateur). Réessaie depuis ce navigateur.',
-  google_failed: 'La connexion avec Google n\'a pas abouti. Réessaie dans un moment, ou reçois un code par e-mail.',
-  google_unlinked: 'Ce compte Google n\'est relié à aucun compte MDLF. Dans l\'app : Réglages › Compte › Google › Ajouter, puis réessaie.',
+  google_cancel: t('site.auth.googleCancel'),
+  google_config: t('site.auth.googleConfig'),
+  google_expired: t('site.auth.googleExpired'),
+  google_failed: t('site.auth.googleFailed'),
+  google_unlinked: t('site.auth.googleUnlinked'),
 };
 // Identifiant Apple ou Google relié à aucun compte MDLF (main.js, deskUnknownIdentity)
 const DESK_UNLINKED_TEXT = Object.freeze({
   google: DESK_GOOGLE_TEXT.google_unlinked,
-  apple: 'Cet identifiant Apple n\'est relié à aucun compte MDLF. Dans l\'app : Réglages › Compte › Apple › Ajouter, puis réessaie.',
+  apple: t('site.auth.appleUnlinked'),
 });
 
 // Logo « G » de Google (quatre couleurs, imposé par ses règles de marque) et bouton clair ou sombre (desk.css, .google-btn)
 const DESK_GOOGLE_LOGO = '<svg class="google-logo" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 function deskGoogleButtonHtml(busy) {
-  return `<button type="button" class="google-btn" id="google-signin" data-action="google" ${busy || deskGoogle.busy ? 'disabled aria-busy="true"' : ''}>${DESK_GOOGLE_LOGO}<span>Se connecter avec Google</span></button>`;
+  return `<button type="button" class="google-btn" id="google-signin" data-action="google" ${busy || deskGoogle.busy ? 'disabled aria-busy="true"' : ''}>${DESK_GOOGLE_LOGO}<span>${t('site.auth.googleButton')}</span></button>`;
 }

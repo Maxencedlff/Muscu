@@ -688,16 +688,21 @@ export default function ({ test, run, reset, assert, sameJSON, ROOT }) {
     const css = read('css/nutrition.css');
     assert.ok(!/#[0-9a-f]{3,8}\b|rgba?\(/i.test(css), 'couleurs : tokens de css/base.css seulement');
     // Aucune finalité médicale ni promesse dans l'interface ; source, licence et écoute présentes
-    const ui = ['js/features/nutrition-ui.js', 'js/features/diet-editor.js', 'js/features/diet-settings.js', 'js/features/food-scan-ui.js'].map(read).join('\n');
+    // Textes de l'interface et dictionnaires français (docs/ANGLAIS.md : les textes y sont écrits avec \')
+    const ui = ['js/features/nutrition-ui.js', 'js/features/diet-editor.js', 'js/features/diet-settings.js', 'js/features/food-scan-ui.js',
+      'js/core/lang/fr/nutrition.js', 'js/core/lang/fr/diete.js', 'js/core/lang/fr/ecrans.js'].map(read).join('\n').replace(/\\'/g, '\'');
     assert.ok(!/diab|obésit|plus sain|brûle|détox|detox|maigrir vite/i.test(ui), 'pas de finalité médicale ni de promesse');
     for (const t of ['table Ciqual 2025 de l\'Anses (version du 03/11/2025)', 'doi.org/10.57745/RDMHWY', 'Licence Ouverte Etalab 2.0', 'L\'Anses ne valide pas ces plans',
-      '0810 037 037', 'réservent les régimes sous 1 200 kcal', 'Garder sur ${thisPhone()}']) assert.ok(ui.includes(t), `texte : ${t}`);
+      '0810 037 037', 'réservent les régimes sous 1 200 kcal']) assert.ok(ui.includes(t), `texte : ${t}`);
+    assert.ok(ui.includes('Garder sur ${thisPhone()}') || ui.includes('Garder sur {phone}'), 'texte : Garder sur (le téléphone)');
     for (const t of ['Copier sur mon compte', 'En savoir plus', 'Recevoir les plans de nutrition', 'envoyer un plan de nutrition']) assert.ok(ui.includes(t), `texte : ${t}`);
     const privacy = read('privacy.html');
     assert.ok(privacy.includes('id="nutrition"') && privacy.includes('href="#nutrition"') && privacy.includes('Your diet plans'), 'privacy.html : Nutrition FR et EN');
     // Textes de l'interface : sans tiret dans les phrases
-    for (const f of ['js/features/nutrition-ui.js', 'js/features/diet-editor.js', 'js/features/diet-settings.js', 'js/features/food-scan-ui.js']) {
-      const strings = [...read(f).matchAll(/'([^'\n]*[A-Za-zéè][^'\n]*)'|`([^`]*)`/g)].map(m => m[1] || m[2]);
+    // Clés de t('…') retirées d'abord : leurs guillemets fausseraient le découpage des chaînes ; les textes eux-mêmes sont lus
+    // dans le dictionnaire français du domaine (docs/ANGLAIS.md)
+    for (const f of ['js/features/nutrition-ui.js', 'js/features/diet-editor.js', 'js/features/diet-settings.js', 'js/features/food-scan-ui.js', 'js/core/lang/fr/diete.js']) {
+      const strings = [...read(f).replace(/\bt\('[\w.]+'/g, 't(K').matchAll(/'([^'\n]*[A-Za-zéè][^'\n]*)'|`([^`]*)`/g)].map(m => m[1] || m[2]);
       for (const s of strings) assert.ok(!/\s[-–—]\s/.test(s.replace(/\$\{[^}]*\}/g, '')), `${f} : tiret dans « ${s.slice(0, 60)} »`);
     }
   });
@@ -966,7 +971,8 @@ export default function ({ test, run, reset, assert, sameJSON, ROOT }) {
   });
 
   test('vague 4 : textes de l\'interface (légende des macros, Créer « … », rappel cru / cuit, Mes aliments)', () => {
-    const ui = ['js/features/nutrition-ui.js', 'js/features/diet-editor.js', 'js/features/diet-settings.js', 'js/features/food-scan-ui.js', 'js/features/diet-qty.js'].map(read).join('\n');
+    const ui = ['js/features/nutrition-ui.js', 'js/features/diet-editor.js', 'js/features/diet-settings.js', 'js/features/food-scan-ui.js', 'js/features/diet-qty.js',
+      'js/core/lang/fr/nutrition.js', 'js/core/lang/fr/diete.js'].map(read).join('\n').replace(/\\'/g, '\'').replace(/\u00a0/g, '\\u00a0');   // espace insécable écrite telle quelle ou en \u00a0
     for (const t of ['Pesé cuit\\u00a0? Choisis la version cuite.', 'Pesé cru\\u00a0? Choisis la version crue.', 'Mes aliments est plein', 'Gérer Mes aliments',
       'Ajouter sans le garder', 'Retirer de Mes aliments', 'Créer «\\u00a0']) assert.ok(ui.includes(t), `texte : ${t}`);
     // Légende : une seule source (les libellés de DIET_MACROS), cachée à VoiceOver (lignes déjà dites en toutes lettres)

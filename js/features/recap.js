@@ -30,8 +30,8 @@ function recapSeenKey() { try { return localStorage.getItem(RECAP_SEEN_KEY); } c
 function setRecapSeen(key) { try { localStorage.setItem(RECAP_SEEN_KEY, key); } catch { /* la carte reviendra */ } }
 
 // « 4 séances · 3 h 10 · 12,4 t » (ce qui existe seulement)
-function recapTotalsLine(t) {
-  return [plural(t.sessions, 'séance', 'séances'), t.duration >= 60_000 ? fmtDuration(t.duration) : '', t.volume > 0 ? fmtVolume(t.volume) : ''].filter(Boolean).join(' · ');
+function recapTotalsLine(tot) {
+  return [t('common.sessions', { n: tot.sessions }), tot.duration >= 60_000 ? fmtDuration(tot.duration) : '', tot.volume > 0 ? fmtVolume(tot.volume) : ''].filter(Boolean).join(' · ');
 }
 
 // ── Accueil : carte « Ta semaine » (tout le dimanche et le lundi avant midi ; seule la croix la masque) ──
@@ -47,29 +47,29 @@ function recapHomeCard() {
   if (!st) return '';
   const head = recapHeadline(st);
   const chips = [st.volume > 0 ? recapNb(fmtVolume(st.volume)) : '', st.duration >= 60_000 ? recapNb(fmtDuration(st.duration)) : '',
-    plural(st.sets, 'série', 'séries')].filter(Boolean);
+    t('common.sets', { n: st.sets })].filter(Boolean);
   const levels = st.profile?.levels || {};
   const body = Object.keys(levels).length ? bodyMapHtml(levels, { view: 'front', className: 'recap-card__body' }) : '';
   return `
-    <section class="recap-card${body ? ' recap-card--body' : ''}" aria-label="Ta semaine">
+    <section class="recap-card${body ? ' recap-card--body' : ''}" aria-label="${t('recap.homeCardAria')}">
       <button class="recap-card__open" data-action="open-recap" data-key="${esc(p.key)}">
-        <span class="recap-card__kicker">Ta semaine · ${esc(p.short)}</span>
+        <span class="recap-card__kicker">${t('recap.homeCardKicker', { period: esc(p.short) })}</span>
         <span class="recap-card__title">${esc(head)}</span>
         <span class="recap-card__chips">${chips.map(c => `<span class="recap-card__chip num">${esc(c)}</span>`).join('')}</span>
-        <span class="recap-card__cta">Voir le récap ${icon('chevron.right', 14)}</span>
+        <span class="recap-card__cta">${t('recap.homeCardCta')} ${icon('chevron.right', 14)}</span>
         ${body ? `<span class="recap-card__fig" aria-hidden="true">${body}</span>` : ''}
       </button>
-      <button class="recap-card__close" data-action="recap-card-hide" data-key="${esc(p.key)}" aria-label="Masquer la carte">${icon('xmark', 14)}</button>
+      <button class="recap-card__close" data-action="recap-card-hide" data-key="${esc(p.key)}" aria-label="${t('recap.homeCardHide')}">${icon('xmark', 14)}</button>
     </section>`;
 }
 
 // ── Progrès › Récaps : semaines, mois, bilans de l'année ──
 function recapCell(x) {
-  const { period: p, totals: t } = x;
-  const title = p.kind === 'year' ? `Bilan ${p.label}` : p.label;   // « 12 – 18 octobre », « Septembre 2026 », « Bilan 2026 »
+  const { period: p, totals } = x;
+  const title = p.kind === 'year' ? t('recaps.yearTitle', { year: p.label }) : p.label;   // « 12 – 18 octobre », « Septembre 2026 », « Bilan 2026 »
   return `
       <button class="cell cell--nav" data-action="open-recap" data-key="${esc(p.key)}">
-        <span class="cell__body"><span class="cell__title">${esc(title)}</span><span class="cell__sub num">${esc(recapTotalsLine(t))}</span></span>
+        <span class="cell__body"><span class="cell__title">${esc(title)}</span><span class="cell__sub num">${esc(recapTotalsLine(totals))}</span></span>
         ${icon('chevron.right', 16)}
       </button>`;
 }
@@ -81,13 +81,13 @@ function renderRecaps() {
   const more = weeks.length - shownWeeks.length;
   return `
     <div class="view recaps view--grouped">
-      ${navBar({ title: 'Récaps' })}
+      ${navBar({ title: t('progress.recaps') })}
       <div class="scr">
-        ${empty ? `<div class="empty-note">Le récap de la semaine arrive le dimanche soir, celui du mois le 1er. Le bilan de l'année arrive en décembre.</div>` : ''}
-        ${years.length ? `<div class="group-title">Bilan de l'année</div><div class="group">${years.map(recapCell).join('')}</div>` : ''}
-        ${months.length ? `<div class="group-title">Mois</div><div class="group">${months.map(recapCell).join('')}</div>` : ''}
-        ${weeks.length ? `<div class="group-title">Semaines</div><div class="group">${shownWeeks.map(recapCell).join('')}
-          ${more > 0 ? `<button class="cell cell--action" data-action="recaps-more">${plural(more, 'semaine de plus', 'semaines de plus')}</button>` : ''}</div>` : ''}
+        ${empty ? `<div class="empty-note">${t('recaps.empty')}</div>` : ''}
+        ${years.length ? `<div class="group-title">${t('recaps.yearsTitle')}</div><div class="group">${years.map(recapCell).join('')}</div>` : ''}
+        ${months.length ? `<div class="group-title">${t('recaps.monthsTitle')}</div><div class="group">${months.map(recapCell).join('')}</div>` : ''}
+        ${weeks.length ? `<div class="group-title">${t('recaps.weeksTitle')}</div><div class="group">${shownWeeks.map(recapCell).join('')}
+          ${more > 0 ? `<button class="cell cell--action" data-action="recaps-more">${t('recaps.moreWeeks', { n: more })}</button>` : ''}</div>` : ''}
       </div>
     </div>`;
 }
@@ -99,8 +99,9 @@ function renderRecaps() {
 
 // « 16,1 t » → { num: '16,1', unit: 't' } ; texte sans nombre en tête : { num: '', unit: texte }
 // Allure « 4:51 » : un seul nombre (record d'allure, recapRecordTexts dans js/data/recap.js)
+// Anglais : virgule des milliers et point décimal (« 1,032.5 lb »)
 function recapSplitValue(v) {
-  const m = String(v ?? '').match(/^([−+]?\d[\d ]*(?:[,:]\d+)?)[\s ]?(.*)$/);
+  const m = String(v ?? '').match(isEn() ? /^([\u2212+]?\d[\d,]*(?:[.:]\d+)?)[\s\u00a0]?(.*)$/ : /^([−+]?\d[\d ]*(?:[,:]\d+)?)[\s ]?(.*)$/);
   return m ? { num: m[1], unit: m[2] } : { num: '', unit: String(v ?? '') };
 }
 
@@ -120,12 +121,14 @@ function recapCurveSvg(curve) {
 function recapBarsHtml(bars) {
   const max = Math.max(1, ...bars.values);
   return `<div class="rp-bars">${bars.values.map((n, m) => `<span class="rp-bars__col${m === bars.top ? ' is-top' : ''}">
-      <i style="height:${Math.max(n ? 8 : 3, Math.round(n / max * 100))}%"></i><b>${esc(RECAP_MONTH_NAME(m).charAt(0).toLocaleUpperCase('fr-FR'))}</b></span>`).join('')}</div>`;
+      <i style="height:${Math.max(n ? 8 : 3, Math.round(n / max * 100))}%"></i><b>${esc(RECAP_MONTH_NAME(m).charAt(0).toLocaleUpperCase(LOCALE))}</b></span>`).join('')}</div>`;
 }
 
 // Surtitre écrit en majuscules dans les données (l'image partagée le garde) : à l'écran, en casse de phrase
-// (« Ton profil cette semaine »), sans majuscules espacées (règles de design de l'app)
+// (« Ton profil cette semaine »), sans majuscules espacées (règles de design de l'app). En anglais, le surtitre est
+// déjà écrit dans sa casse (recapUpper, js/data/recap.js)
 function recapKickerText(k) {
+  if (isEn()) return String(k ?? '');
   const s = String(k ?? '').toLocaleLowerCase('fr-FR');
   return s.charAt(0).toLocaleUpperCase('fr-FR') + s.slice(1);
 }
@@ -180,7 +183,7 @@ function recapPageHtml(page, i, st) {
     : `<div class="rp-inner${side ? ' rp-inner--side' : ''}">${side}${parts.join('')}</div>`;
   return `
       <section class="recap-page tone-${page.tone}${page.id === 'summary' ? ' recap-page--summary' : ''}${i === recapIndex ? ' is-active' : ''}" data-index="${i}" data-id="${page.id}" data-tone="${page.tone}"
-        role="group" aria-roledescription="écran" aria-label="${esc(recapPageAlt(page, st))}">
+        role="group" aria-roledescription="${t('recaps.screenRole')}" aria-label="${esc(recapPageAlt(page, st))}">
         <div class="recap-page__body" aria-hidden="true">${inner}</div>
       </section>`;
 }
@@ -190,8 +193,8 @@ function renderRecap(key) {
   if (!st) {
     return `
     <div class="view recap recap--empty view--grouped">
-      ${navBar({ title: 'Récap' })}
-      <div class="scr"><div class="empty-note">Aucune séance sur cette période.</div></div>
+      ${navBar({ title: t('recaps.recap') })}
+      <div class="scr"><div class="empty-note">${t('recaps.noSessions')}</div></div>
     </div>`;
   }
   if (recapIndex >= pages.length) recapIndex = 0;
@@ -200,20 +203,20 @@ function renderRecap(key) {
   return `
     <div class="view recap" data-key="${esc(p.key)}" data-tone="${cur.tone}">
       <div class="recap__top">
-        <div class="recap__bars" id="recapDots" role="status" aria-label="${esc(`Écran ${recapIndex + 1} sur ${pages.length}`)}">${bars}</div>
+        <div class="recap__bars" id="recapDots" role="status" aria-label="${esc(t('recaps.screenOf', { i: recapIndex + 1, n: pages.length }))}">${bars}</div>
         <div class="recap__head">
           <span class="recap__brand" aria-hidden="true"><img src="icon-192.png" alt="" width="20" height="20">MDLF Training</span>
-          <span class="recap__period">${esc(p.kind === 'year' ? `Bilan ${p.label}` : p.short)}</span>
-          <button class="recap__close" data-action="back" aria-label="Fermer le récap">${icon('xmark', 16)}</button>
+          <span class="recap__period">${esc(p.kind === 'year' ? t('recaps.yearTitle', { year: p.label }) : p.short)}</span>
+          <button class="recap__close" data-action="back" aria-label="${t('recaps.close')}">${icon('xmark', 16)}</button>
         </div>
       </div>
-      <div class="recap__track" id="recapTrack" tabindex="0" role="region" aria-label="${esc(`${p.title}, ${p.label} : ${pages.length} écrans`)}">
+      <div class="recap__track" id="recapTrack" tabindex="0" role="region" aria-label="${esc(t('recaps.trackAria', { title: p.title, label: p.label, n: pages.length }))}">
         ${pages.map((pg, i) => recapPageHtml(pg, i, st)).join('')}
       </div>
       <div class="recap__foot">
-        <button class="recap__arrow" data-action="recap-prev" aria-label="Écran précédent" ${recapIndex === 0 ? 'disabled' : ''}>${icon('chevron.left', 20)}</button>
+        <button class="recap__arrow" data-action="recap-prev" aria-label="${t('recaps.prevScreen')}" ${recapIndex === 0 ? 'disabled' : ''}>${icon('chevron.left', 20)}</button>
         <button class="recap__share" data-action="recap-share" data-key="${esc(p.key)}">${icon('square.and.arrow.up', 20)}<span id="recapShareLbl">${esc(cur.share)}</span></button>
-        <button class="recap__arrow" data-action="recap-next" aria-label="Écran suivant" ${recapIndex >= pages.length - 1 ? 'disabled' : ''}>${icon('chevron.right', 20)}</button>
+        <button class="recap__arrow" data-action="recap-next" aria-label="${t('recaps.nextScreen')}" ${recapIndex >= pages.length - 1 ? 'disabled' : ''}>${icon('chevron.right', 20)}</button>
       </div>
     </div>`;
 }
@@ -306,14 +309,15 @@ function recapStatusBar() {
 function recapAnimate(pageEl) {
   if (!pageEl || reduceMotion.matches) return;
   pageEl.querySelectorAll('[data-count]').forEach(el => {
-    const target = el.dataset.count, dec = (target.split(',')[1] || '').length;
+    // Séparateur décimal de la langue (« 16,1 », « 16.1 ») ; en anglais, la virgule des milliers est retirée
+    const target = el.dataset.count, comma = !isEn(), dec = (target.split(comma ? ',' : '.')[1] || '').length;
     if (target.includes(':')) return;   // allure « 4:51 » : affichée telle quelle
-    const n = parseFloat(target.replace(/[ \s]/g, '').replace(',', '.').replace('−', '-'));
+    const n = parseFloat((comma ? target.replace(/[ \s]/g, '').replace(',', '.') : target.replace(/[,\s]/g, '')).replace('−', '-'));
     if (!isFinite(n) || n === 0) return;
     const t0 = performance.now(), dur = 600;
     const step = now => {
       const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-      el.textContent = k >= 1 ? target : (n * e).toLocaleString('fr-FR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+      el.textContent = k >= 1 ? target : (n * e).toLocaleString(LOCALE, { minimumFractionDigits: dec, maximumFractionDigits: dec });
       if (k < 1 && el.isConnected) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
@@ -333,7 +337,7 @@ function recapSetIndex(i) {
   const bars = $('#recapDots');
   if (bars) {
     [...bars.children].forEach((d, k) => { d.classList.toggle('is-on', k === i); d.classList.toggle('is-done', k < i); });
-    bars.setAttribute('aria-label', `Écran ${i + 1} sur ${pages.length}`);
+    bars.setAttribute('aria-label', t('recaps.screenOf', { i: i + 1, n: pages.length }));
   }
   const prev = $('[data-action="recap-prev"]'), next = $('[data-action="recap-next"]');
   if (prev) prev.disabled = i === 0;
@@ -391,7 +395,7 @@ function openRecap(key) {
 
 registerActions({
   'open-recap':      (e, el) => { openRecap(el.dataset.key); },
-  'recap-card-hide': (e, el) => { setRecapSeen(el.dataset.key); render(); showToast('Récap dans Progrès › Récaps'); },
+  'recap-card-hide': (e, el) => { setRecapSeen(el.dataset.key); render(); showToast(t('recaps.hiddenToast')); },
   'go-recaps':       () => { recapsShowAll = false; navigate('recaps'); },
   'recaps-more':     () => { recapsShowAll = true; render(); },
   'recap-prev':      () => { recapGo(-1); },

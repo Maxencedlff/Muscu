@@ -8,9 +8,10 @@
 
 function coachCkStateText(r) {
   if (!r) return '';
+  const name = checkinNameShown(r.name);
   return r.answeredAt
-    ? `« ${r.name} » rempli le ${fmtDate(r.answeredAt, 'short')}. Réponses sur coach.mdlf.app, rubrique Bilans.`
-    : `« ${r.name} » demandé le ${fmtDate(r.sentAt, 'short')}, pas encore rempli.`;
+    ? t('checkin.coachFilled', { name, date: fmtDate(r.answeredAt, 'short') })
+    : t('checkin.coachAsked', { name, date: fmtDate(r.sentAt, 'short') });
 }
 
 // Groupe de la fiche : seulement si le serveur a les bilans (lu à l'arrivée sur la fiche)
@@ -19,9 +20,9 @@ function coachCheckinSendHtml(uid) {
   const last = coachCkLatest(uid);
   return `
         <div class="group">
-          <button class="cell cell--action" data-action="coach-ck-send" data-uid="${esc(uid)}">${icon('doc.text', 20)}<span>Envoyer un bilan</span></button>
+          <button class="cell cell--action" data-action="coach-ck-send" data-uid="${esc(uid)}">${icon('doc.text', 20)}<span>${t('checkin.coachSend')}</span></button>
         </div>
-        <div class="group-foot">${esc(last ? coachCkStateText(last) : `${personName(coachStudent(uid))} le remplit dans son app : poids, ressenti, photos selon le bilan choisi.`)}</div>`;
+        <div class="group-foot">${esc(last ? coachCkStateText(last) : t('checkin.coachSendFoot', { who: personName(coachStudent(uid)) }))}</div>`;
 }
 
 // Arrivée sur la fiche : modèles et dernières demandes
@@ -34,20 +35,20 @@ registerActions({
     const uid = el.dataset.uid, who = personName(coachStudent(uid));
     if (!coachCk.templates) await coachCkSetupLoad({ minAge: 0 });
     const mine = coachCk.templates || [];
-    const minutes = items => `environ ${plural(checkinMinutes(items), 'minute', 'minutes')}`;
+    const minutes = items => t('checkin.aboutMinutes', { n: checkinMinutes(items) });
     const actions = mine.length
-      ? mine.map(t => ({ label: `${t.name} (${minutes(t.items)})`, value: { template: t.id } }))
-      : CHECKIN_STARTERS.map((s, i) => ({ label: `${s.name} (${minutes(checkinStarterItems(s, () => 0))})`, value: { starter: i } }));
-    const choice = await dialog({ type: 'sheet', title: `Envoyer un bilan à ${who}`,
-      message: mine.length ? 'Choisis un de tes bilans.' : 'Choisis un bilan. Tu pourras créer les tiens sur coach.mdlf.app.',
-      actions: [...actions, { label: 'Annuler', style: 'cancel' }] });
+      ? mine.map(tpl => ({ label: `${checkinNameShown(tpl.name)} (${minutes(tpl.items)})`, value: { template: tpl.id } }))
+      : CHECKIN_STARTERS.map((s, i) => ({ label: `${checkinNameShown(s.name)} (${minutes(checkinStarterItems(s, () => 0))})`, value: { starter: i } }));
+    const choice = await dialog({ type: 'sheet', title: t('checkin.coachSendTitle', { who }),
+      message: mine.length ? t('checkin.coachChooseMine') : t('checkin.coachChooseStarter'),
+      actions: [...actions, { label: t('common.cancel'), style: 'cancel' }] });
     if (!choice) return;
     el.disabled = true;
     const r = await coachCkSend(uid, choice);
     el.disabled = false;
     if (!r.ok) { coachToast(r); return; }
     haptic();
-    showToast(r.sent ? `Bilan envoyé à ${who}` : `${who} a déjà ce bilan à remplir`);
+    showToast(r.sent ? t('checkin.sentTo', { who }) : t('checkin.coachAlready', { who }));
     render();
   },
 });

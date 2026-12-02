@@ -467,35 +467,39 @@ function mergeDefis(local, remote, now = Date.now()) {
 function defiVal(n) { return fmtNum(n); }
 function defiUnit(c) { return c.measure === 'time' ? 's' : 'reps'; }
 function defiAmount(n, measure) {
-  if (measure !== 'time') return `${fmtNum(n)} ${n > 1 ? 'reps' : 'rep'}`;
+  if (measure !== 'time') return t('challenge.amountReps', { n, v: fmtNum(n) });
   const m = Math.floor(n / 60), s = n % 60;
   return m ? `${m} min${s ? ` ${s} s` : ''}` : `${s} s`;
 }
 function defiAmountSpoken(n, measure) {
-  if (measure !== 'time') return `${n} répétition${n > 1 ? 's' : ''}`;
+  if (measure !== 'time') return t('challenge.spokenReps', { n, v: String(n) });
   const m = Math.floor(n / 60), s = n % 60;
-  return [m ? `${m} minute${m > 1 ? 's' : ''}` : '', s ? `${s} seconde${s > 1 ? 's' : ''}` : ''].filter(Boolean).join(' ');
+  return [m ? t('common.spokenMinutes', { n: m }) : '', s ? t('common.spokenSeconds', { n: s }) : ''].filter(Boolean).join(' ');
 }
 function defiStepLabel(n, measure) { return measure === 'time' && n >= 60 ? `+${n / 60} min` : `+${n}${measure === 'time' ? ' s' : ''}`; }
 // « 30 jours », « 6 semaines », « 1 jour », « Sans fin » : dans l'unité choisie
 function defiLengthText(c) {
   const days = defiDays(c);
-  if (!days) return 'Sans fin';
-  return c.unit === 'w' ? plural(days / 7, 'semaine', 'semaines') : plural(days, 'jour', 'jours');
+  if (!days) return t('challenge.noEnd');
+  return c.unit === 'w' ? t('common.weeks', { n: days / 7 }) : t('common.days', { n: days });
 }
 // Où en est le défi : « Jour 12 sur 45 », « Semaine 2 sur 6 », « Jour 12, sans fin »
 function defiProgressText(c, dayNo) {
   const days = defiDays(c);
-  if (!days) return `Jour\u00a0${dayNo}, sans\u00a0fin`;
+  if (!days) return t('challenge.progressNoEnd', { n: dayNo });
   const d = Math.min(dayNo, days);
-  return c.unit === 'w' ? `Semaine\u00a0${Math.ceil(d / 7)}\u00a0sur\u00a0${days / 7}` : `Jour\u00a0${d}\u00a0sur\u00a0${days}`;
+  return c.unit === 'w' ? t('challenge.progressWeek', { n: Math.ceil(d / 7), of: days / 7 }) : t('challenge.progressDay', { n: d, of: days });
 }
 // « 12 jours de suite », « 1 jour », « Pas encore de jour tenu »
-function defiStreakText(n) { return n ? `${n} jour${n > 1 ? 's' : ''} de suite` : 'Pas encore de jour tenu'; }
-// Titre court d'un défi : « 100 pompes par jour » (nom tel qu'écrit, en minuscule après le nombre)
+function defiStreakText(n) { return n ? t('challenge.streak', { n }) : t('challenge.noStreak'); }
+// Nom affiché d'un défi : celui de la fiche de la bibliothèque dans la langue de l'app (exName), le nom enregistré
+// restant celui choisi (comparaisons, synchro)
+function defiNameShown(c) { return exName(c.name); }
+// Titre court d'un défi : « 100 pompes par jour » (nom tel qu'écrit, en minuscule après le nombre ; en anglais,
+// « Push Up: 100 reps a day », le nom garde sa casse)
 function defiTitle(c, goal = defiGoal(c)) {
-  const nm = c.name.charAt(0).toLowerCase() + c.name.slice(1);
-  return c.measure === 'time' ? `${c.name} : ${defiAmount(goal, 'time')} par jour` : `${fmtNum(goal)} ${nm} par jour`;
+  const shown = defiNameShown(c), nm = isEn() ? shown : shown.charAt(0).toLowerCase() + shown.slice(1);
+  return c.measure === 'time' ? t('challenge.titleTime', { name: shown, amount: defiAmount(goal, 'time') }) : t('challenge.titleReps', { goal: fmtNum(goal), name: nm });
 }
 // Recap d'une période (semaine, mois, année) : défis actifs sur [from, to] (jours inclus) avec un total > 0
 function defiPeriodSummary(d, from, to, today = localISO()) {

@@ -27,45 +27,45 @@ function defiRingSvg(ratio, size = 44, reached = false) {
   return `<svg class="defi-ring${reached ? ' defi-ring--done' : ''}" width="${size}" height="${size}" viewBox="0 0 44 44" aria-hidden="true" focusable="false">
     <circle class="defi-ring__track" cx="22" cy="22" r="${r}"/>${arc}${check}</svg>`;
 }
-function defiSpokenToday(c, t) {
-  return `${defiAmountSpoken(t.done, c.measure)} sur ${defiAmountSpoken(t.goal, c.measure)} aujourd'hui${t.reached ? ', objectif atteint' : ''}`;
+function defiSpokenToday(c, today) {
+  return t(today.reached ? 'defis.spokenTodayReached' : 'defis.spokenToday', { done: defiAmountSpoken(today.done, c.measure), goal: defiAmountSpoken(today.goal, c.measure) });
 }
 
 // ── Accueil ─────────────────────────────────────────────────
 
-function defiStepsHtml(c, t, { day = '' } = {}) {
-  const steps = defiSteps(t.goal, c.measure);
+function defiStepsHtml(c, today, { day = '' } = {}) {
+  const steps = defiSteps(today.goal, c.measure);
   const btn = n => `<button class="water-add defi-add num" data-action="defi-add" data-id="${esc(c.id)}" data-n="${n}"${day ? ` data-day="${esc(day)}"` : ''}
-      aria-label="Ajouter ${esc(defiAmountSpoken(n, c.measure))}, ${esc(c.name)}">${defiStepLabel(n, c.measure)}</button>`;
-  return `<div class="defi-steps" role="group" aria-label="${esc(`Noter, ${c.name}`)}">${steps.map(btn).join('')}
-      <button class="water-add defi-add defi-add--other" data-action="defi-other" data-id="${esc(c.id)}"${day ? ` data-day="${esc(day)}"` : ''} aria-label="${esc(`Autre nombre, ${c.name}`)}">Autre</button></div>`;
+      aria-label="${esc(t('defis.addAria', { amount: defiAmountSpoken(n, c.measure), name: defiNameShown(c) }))}">${defiStepLabel(n, c.measure)}</button>`;
+  return `<div class="defi-steps" role="group" aria-label="${esc(t('defis.logAria', { name: defiNameShown(c) }))}">${steps.map(btn).join('')}
+      <button class="water-add defi-add defi-add--other" data-action="defi-other" data-id="${esc(c.id)}"${day ? ` data-day="${esc(day)}"` : ''} aria-label="${esc(t('defis.otherAria', { name: defiNameShown(c) }))}">${t('defis.other')}</button></div>`;
 }
 // Ligne sous les boutons : la série, ou « +10 noté » et Annuler juste après un ajout (même place, même hauteur)
 function defiFootHtml(c) {
   const u = defiUndoState && defiUndoState.id === c.id ? defiUndoState : null;
   if (u) {
-    return `<div class="defi-foot defi-foot--undo" id="defi-foot-${esc(c.id)}"><span class="defi-foot__text num"><b>${esc(`${defiStepLabel(u.n, c.measure)} noté`)}</b> · ${esc(defiStreakText(defiStreak(c)))}</span>
-      <button class="defi-foot__undo" data-action="defi-undo" data-id="${esc(c.id)}" aria-label="${esc(`Annuler l'ajout de ${defiAmountSpoken(u.n, c.measure)}`)}">Annuler</button></div>`;
+    return `<div class="defi-foot defi-foot--undo" id="defi-foot-${esc(c.id)}"><span class="defi-foot__text num"><b>${esc(t('defis.logged', { amount: defiStepLabel(u.n, c.measure) }))}</b> · ${esc(defiStreakText(defiStreak(c)))}</span>
+      <button class="defi-foot__undo" data-action="defi-undo" data-id="${esc(c.id)}" aria-label="${esc(t('defis.undoAria', { amount: defiAmountSpoken(u.n, c.measure) }))}">${t('common.cancel')}</button></div>`;
   }
   const s = defiStreak(c);
   return `<div class="defi-foot" id="defi-foot-${esc(c.id)}"><span class="defi-foot__text">${esc(defiStreakText(s))}</span></div>`;
 }
 function defiHomeCardHtml(c) {
-  const t = defiToday(c);
-  if (t.paused) {
+  const today = defiToday(c);
+  if (today.paused) {
     return `<div class="defi-card defi-card--paused" data-id="${esc(c.id)}">
-        <button class="defi-card__open" data-action="defi-open" data-id="${esc(c.id)}" aria-label="${esc(`${c.name}, en pause. Ouvrir le défi`)}">
+        <button class="defi-card__open" data-action="defi-open" data-id="${esc(c.id)}" aria-label="${esc(t('defis.pausedAria', { name: defiNameShown(c) }))}">
           ${defiRingSvg(0)}
-          <span class="defi-card__text" aria-hidden="true"><span class="defi-card__name">${esc(c.name)}</span><span class="defi-card__val">En pause</span></span>
+          <span class="defi-card__text" aria-hidden="true"><span class="defi-card__name">${esc(defiNameShown(c))}</span><span class="defi-card__val">${t('defis.paused')}</span></span>
           ${icon('chevron.right', 14)}</button></div>`;
   }
   return `<div class="defi-card" data-id="${esc(c.id)}">
-      <button class="defi-card__open" data-action="defi-open" data-id="${esc(c.id)}" aria-label="${esc(`${c.name} : ${defiSpokenToday(c, t)}, ${defiStreakText(defiStreak(c))}. Ouvrir le défi`)}">
-        ${defiRingSvg(t.ratio, 44, t.reached)}
-        <span class="defi-card__text" aria-hidden="true"><span class="defi-card__name">${esc(c.name)}</span>
-          <span class="defi-card__val num"><span class="defi-card__num"><b>${defiVal(t.done)}</b>\u00a0/\u00a0${defiVal(t.goal)}\u00a0${defiUnit(c)}</span>${t.reached ? ` · <span class="defi-card__done">Fait</span>` : ''}</span></span>
+      <button class="defi-card__open" data-action="defi-open" data-id="${esc(c.id)}" aria-label="${esc(t('defis.cardAria', { name: defiNameShown(c), today: defiSpokenToday(c, today), streak: defiStreakText(defiStreak(c)) }))}">
+        ${defiRingSvg(today.ratio, 44, today.reached)}
+        <span class="defi-card__text" aria-hidden="true"><span class="defi-card__name">${esc(defiNameShown(c))}</span>
+          <span class="defi-card__val num"><span class="defi-card__num"><b>${defiVal(today.done)}</b>\u00a0/\u00a0${defiVal(today.goal)}\u00a0${defiUnit(c)}</span>${today.reached ? ` · <span class="defi-card__done">${t('defis.done')}</span>` : ''}</span></span>
         ${icon('chevron.right', 14)}</button>
-      ${defiStepsHtml(c, t)}
+      ${defiStepsHtml(c, today)}
       ${defiFootHtml(c)}
     </div>`;
 }
@@ -73,20 +73,20 @@ function defiHomeCardHtml(c) {
 function defisHomeHtml() {
   const list = defiList(data), ended = defiList(data, { ended: true });
   if (!list.length) {
-    return `<section class="defis-home" aria-labelledby="homeDefis" data-day="${localISO()}"><h2 class="home-list__title" id="homeDefis">Défis</h2>
+    return `<section class="defis-home" aria-labelledby="homeDefis" data-day="${localISO()}"><h2 class="home-list__title" id="homeDefis">${t('defis.title')}</h2>
       <div class="home-card">
         <button class="home-cell" data-action="defi-new">
-          <span class="home-cell__text"><span class="home-cell__name">Lancer un défi</span><span class="home-cell__sub">Par exemple 100 pompes par jour</span></span>
+          <span class="home-cell__text"><span class="home-cell__name">${t('defis.startName')}</span><span class="home-cell__sub">${t('defis.startSub')}</span></span>
           ${icon('chevron.right', 14)}</button>
         ${ended.length ? defiEndedRowHtml(ended.length) : ''}
       </div></section>`;
   }
-  const add = list.length < DEFI_MAX ? '<button class="home-list__btn" data-action="defi-new">Nouveau défi</button>' : '';
-  return `<section class="defis-home" aria-labelledby="homeDefis" data-day="${localISO()}"><div class="home-list__head"><h2 class="home-list__title" id="homeDefis">Défis</h2>${add}</div>
+  const add = list.length < DEFI_MAX ? `<button class="home-list__btn" data-action="defi-new">${t('defis.new')}</button>` : '';
+  return `<section class="defis-home" aria-labelledby="homeDefis" data-day="${localISO()}"><div class="home-list__head"><h2 class="home-list__title" id="homeDefis">${t('defis.title')}</h2>${add}</div>
       <div class="home-card defis-home__card">${list.map(defiHomeCardHtml).join('')}${ended.length ? defiEndedRowHtml(ended.length) : ''}</div></section>`;
 }
 function defiEndedRowHtml(n) {
-  return `<button class="home-cell defi-ended-row" data-action="defi-ended"><span class="home-cell__text"><span class="home-cell__name defi-ended-row__name">Défis terminés</span></span>
+  return `<button class="home-cell defi-ended-row" data-action="defi-ended"><span class="home-cell__text"><span class="home-cell__name defi-ended-row__name">${t('defis.ended')}</span></span>
       <span class="home-cell__status num">${n}</span>${icon('chevron.right', 14)}</button>`;
 }
 
@@ -101,21 +101,21 @@ function defiAddNow(id, n, day) {
   const ok = defiAddCheck(data, id, n, day);
   if (!ok.ok) {
     const last = defiLastDay(c);
-    showToast(ok.error === 'full' ? `${DEFI_DAY_ADDS} ajouts par jour au plus : corrige le total du jour`
-      : ok.error === 'day' && last && day > last ? 'Ce défi est fini : relance-le depuis sa fiche'
-      : ok.error === 'day' ? 'Ce jour ne peut plus être noté' : 'Nombre hors limites', { error: true });
+    showToast(ok.error === 'full' ? t('challenge.errDayFull', { n: DEFI_DAY_ADDS })
+      : ok.error === 'day' && last && day > last ? t('challenge.errOver')
+      : ok.error === 'day' ? t('challenge.errDay') : t('challenge.errRange'), { error: true });
     return;
   }
   const r = defiAdd(data, id, n, day);
   save();
-  const t = defiToday(c, r.day);
-  haptic(!before && t.reached ? 'success' : 'light');
+  const td = defiToday(c, r.day);
+  haptic(!before && td.reached ? 'success' : 'light');
   clearTimeout(defiUndoState?.timer);
   defiUndoState = { id, day: r.day, entryId: r.entry.id, n, shownAt: Date.now(),
     timer: setTimeout(() => { defiUndoState = null; defiRefreshFoot(id); }, DEFI_UNDO_MS) };
   defiRepaint(id);
   defiPlanReminders();
-  announce(`Noté : ${defiAmountSpoken(n, c.measure)}. ${defiSpokenToday(c, t)}. Annuler disponible`);
+  announce(t('challenge.loggedSpoken', { amount: defiAmountSpoken(n, c.measure), today: defiSpokenToday(c, td) }));
 }
 // Redessine la carte (ou la fiche) en gardant le focus sur le bouton touché (render le replace)
 function defiRepaint() { render(); }
@@ -132,7 +132,7 @@ function defiUndoNow(id) {
   if (!defiUndo(data, id, u.day, u.entryId)) return;
   save(); haptic('light'); render(); defiPlanReminders();
   const c = defiGet(data, id);
-  if (c) announce(`Annulé. ${defiSpokenToday(c, defiToday(c, u.day))}`);
+  if (c) announce(t('challenge.undoneSpoken', { today: defiSpokenToday(c, defiToday(c, u.day)) }));
 }
 
 // Pavé : un nombre libre (reps), ou des secondes (« 90 », « 1:30 »)
@@ -146,10 +146,10 @@ function defiParseAmount(raw, measure) {
 }
 async function defiOtherDialog(c, { title, value = '', allowZero = false, message = '' } = {}) {
   const time = c.measure === 'time', max = DEFI_ADD_MAX[c.measure];
-  const raw = await dialog({ title: title || c.name, message: message || (time ? 'En secondes, ou en minutes et secondes (1:30).' : 'Nombre de répétitions.'),
-    input: { value, placeholder: time ? '60' : '25', unit: time ? 's' : 'reps', label: time ? 'Durée, en secondes' : 'Répétitions',
-      validate: v => { const n = defiParseAmount(v, c.measure); return !String(v).trim() || (n !== null && n >= (allowZero ? 0 : 1) && n <= max) ? null : `De ${allowZero ? 0 : 1} à ${max}`; } },
-    actions: [{ label: 'Annuler', style: 'cancel' }, { label: 'OK', style: 'preferred' }] });
+  const raw = await dialog({ title: title || defiNameShown(c), message: message || t(time ? 'challenge.padMsgTime' : 'challenge.padMsgReps'),
+    input: { value, placeholder: time ? '60' : '25', unit: time ? 's' : 'reps', label: t(time ? 'challenge.padLabelTime' : 'challenge.padLabelReps'),
+      validate: v => { const n = defiParseAmount(v, c.measure); return !String(v).trim() || (n !== null && n >= (allowZero ? 0 : 1) && n <= max) ? null : t('challenge.padRange', { min: String(allowZero ? 0 : 1), max: String(max) }); } },
+    actions: [{ label: t('common.cancel'), style: 'cancel' }, { label: t('common.ok'), style: 'preferred' }] });
   if (raw == null || !String(raw).trim()) return null;
   return defiParseAmount(raw, c.measure);
 }
@@ -158,7 +158,7 @@ async function defiOtherDialog(c, { title, value = '', allowZero = false, messag
 
 function defiNew() {
   if (defiList(data).length >= DEFI_MAX) {
-    dialog({ title: `${DEFI_MAX} défis au plus`, message: 'Arrête un défi pour en lancer un autre.', actions: [{ label: 'OK', style: 'preferred' }] });
+    dialog({ title: t('challenge.maxTitle', { n: DEFI_MAX }), message: t('challenge.maxMsg'), actions: [{ label: t('common.ok'), style: 'preferred' }] });
     return;
   }
   openAddExSheet({ target: 'defi', exclude: defiList(data).map(c => c.name), onPick: name => { setTimeout(() => defiCreateSheet(name), 240); } });
@@ -176,11 +176,12 @@ function defiFormState(c) {
 }
 // Ligne sous la durée personnalisée : bornes, et le dernier jour quand le nombre est bon
 function defiCustomFoot(state) {
-  const bounds = state.unit === 'w' ? `De 1 à ${DEFI_WEEKS_MAX} semaines.` : `De 1 à ${DEFI_DAYS_MAX} jours.`;
+  const bounds = t(state.unit === 'w' ? 'challenge.boundsWeeks' : 'challenge.boundsDays', { n: state.unit === 'w' ? DEFI_WEEKS_MAX : DEFI_DAYS_MAX });
   const days = defiDuration(state.n, state.unit);
   if (!days) return bounds;
   const last = defiLastDay({ start: state.start, days, pauses: state.c?.pauses || [] });
-  return `${bounds} Dernier jour : ${fmtDate(defiDate(last).getTime(), last.slice(0, 4) === localISO().slice(0, 4) ? 'day' : 'long').toLowerCase()}.`;
+  const date = fmtDate(defiDate(last).getTime(), last.slice(0, 4) === localISO().slice(0, 4) ? 'day' : 'long');
+  return t('challenge.lastDay', { bounds, date: defiLowerDate(date) });
 }
 // Réglages d'un défi (création et modification) : objectif, durée, rappel
 function defiFormHtml({ measure, goal, state, remind, edit = false }) {
@@ -190,26 +191,26 @@ function defiFormHtml({ measure, goal, state, remind, edit = false }) {
   const custom = state.len === 'custom';
   return `
     <div class="view--grouped defi-form">
-      <div class="group-title">Objectif par jour</div>
+      <div class="group-title">${t('challenge.goalTitle')}</div>
       <div class="group defi-form__goal">
-        <div class="cell"><span class="cell__body"><span class="cell__title">${measure === 'time' ? 'Secondes par jour' : 'Répétitions par jour'}</span></span>
-          <span class="defi-form__field"><input id="defiGoal" class="defi-form__input num" type="text" inputmode="numeric" autocomplete="off" maxlength="4" value="${goal}" aria-label="${measure === 'time' ? 'Objectif par jour, en secondes' : 'Objectif par jour, en répétitions'}"><span class="defi-form__unit" aria-hidden="true">${unit}</span></span></div>
+        <div class="cell"><span class="cell__body"><span class="cell__title">${t(measure === 'time' ? 'challenge.goalCellTime' : 'challenge.goalCellReps')}</span></span>
+          <span class="defi-form__field"><input id="defiGoal" class="defi-form__input num" type="text" inputmode="numeric" autocomplete="off" maxlength="4" value="${goal}" aria-label="${t(measure === 'time' ? 'challenge.goalAriaTime' : 'challenge.goalAriaReps')}"><span class="defi-form__unit" aria-hidden="true">${unit}</span></span></div>
       </div>
-      ${edit ? '<div class="group-foot">Le nouvel objectif vaut à partir d\'aujourd\'hui ; les jours passés gardent le leur.</div>' : ''}
-      <div class="group-title">Durée</div>
-      <div class="segmented defi-form__len" role="group" aria-label="Durée du défi">${len(30, '30 jours')}${len(60, '60 jours')}${len(0, 'Sans fin')}${len('custom', 'Personnalisée')}</div>
+      ${edit ? `<div class="group-foot">${t('challenge.goalEditFoot')}</div>` : ''}
+      <div class="group-title">${t('challenge.duration')}</div>
+      <div class="segmented defi-form__len" role="group" aria-label="${t('challenge.durationAria')}">${len(30, t('common.days', { n: 30 }))}${len(60, t('common.days', { n: 60 }))}${len(0, t('challenge.noEnd'))}${len('custom', t('challenge.custom'))}</div>
       <div class="defi-form__custom"${custom ? '' : ' hidden'}>
-        <div class="group"><div class="cell defi-form__lencell"><span class="cell__body"><span class="cell__title">Durée</span></span>
-          <input id="defiLenN" class="defi-form__input defi-form__input--len num" type="text" inputmode="numeric" autocomplete="off" maxlength="3" value="${state.n}" aria-label="${state.unit === 'w' ? 'Durée, en semaines' : 'Durée, en jours'}">
-          <span class="segmented defi-form__unitseg" role="group" aria-label="Unité de la durée">${seg('data-unit', 'd', state.unit === 'd', 'Jours')}${seg('data-unit', 'w', state.unit === 'w', 'Semaines')}</span></div></div>
+        <div class="group"><div class="cell defi-form__lencell"><span class="cell__body"><span class="cell__title">${t('challenge.duration')}</span></span>
+          <input id="defiLenN" class="defi-form__input defi-form__input--len num" type="text" inputmode="numeric" autocomplete="off" maxlength="3" value="${state.n}" aria-label="${t(state.unit === 'w' ? 'challenge.lenAriaWeeks' : 'challenge.lenAriaDays')}">
+          <span class="segmented defi-form__unitseg" role="group" aria-label="${t('challenge.unitAria')}">${seg('data-unit', 'd', state.unit === 'd', t('challenge.unitDays'))}${seg('data-unit', 'w', state.unit === 'w', t('challenge.unitWeeks'))}</span></div></div>
         <div class="group-foot" id="defiLenFoot">${esc(defiCustomFoot(state))}</div>
       </div>
-      <div class="group-title">Rappel</div>
+      <div class="group-title">${t('challenge.reminder')}</div>
       <div class="group${defiRemindAvailable() ? '' : ' group--disabled'}">
         <button type="button" class="cell" id="defiRemindOn" role="switch" aria-checked="${!!remind}"${defiRemindAvailable() ? '' : ' disabled'}>
-          <span class="cell__body"><span class="cell__title">Me le rappeler</span><span class="cell__sub">${defiRemindAvailable() ? 'Une notification par jour, sauf si c\'est déjà fait' : 'Dans l\'app iPhone seulement : le navigateur n\'envoie pas de rappel'}</span></span>${switchHtml(!!remind)}</button>
-        <label class="cell defi-form__time" ${remind ? '' : 'hidden'}><span class="cell__body"><span class="cell__title">Heure</span></span>
-          <input id="defiRemind" type="time" class="defi-form__clock num" value="${remind || '18:00'}" aria-label="Heure du rappel"></label>
+          <span class="cell__body"><span class="cell__title">${t('challenge.remindMe')}</span><span class="cell__sub">${t(defiRemindAvailable() ? 'challenge.remindSub' : 'challenge.remindAppOnly')}</span></span>${switchHtml(!!remind)}</button>
+        <label class="cell defi-form__time" ${remind ? '' : 'hidden'}><span class="cell__body"><span class="cell__title">${t('challenge.remindTime')}</span></span>
+          <input id="defiRemind" type="time" class="defi-form__clock num" value="${remind || '18:00'}" aria-label="${t('challenge.remindTimeAria')}"></label>
       </div>
       <p class="defi-form__err" id="defiErr" role="alert"></p>
     </div>`;
@@ -229,7 +230,7 @@ function defiFormWire(panel, state) {
   panel.querySelectorAll('[data-unit]').forEach(b => b.addEventListener('click', () => {
     state.unit = b.dataset.unit;
     defiSegPick(panel, 'data-unit', b);
-    $('#defiLenN', panel).setAttribute('aria-label', state.unit === 'w' ? 'Durée, en semaines' : 'Durée, en jours');
+    $('#defiLenN', panel).setAttribute('aria-label', t(state.unit === 'w' ? 'challenge.lenAriaWeeks' : 'challenge.lenAriaDays'));
     $('#defiErr', panel).textContent = '';
     foot(); haptic();
   }));
@@ -245,7 +246,7 @@ function defiFormWire(panel, state) {
   sw.addEventListener('click', async () => {
     const on = sw.getAttribute('aria-checked') !== 'true';
     if (on && !(await defiNotifAllowed())) {
-      $('#defiErr', panel).textContent = 'Notifications refusées : autorise-les dans Réglages › MDLF Training › Notifications.';
+      $('#defiErr', panel).textContent = t('challenge.notifOff');
       return;
     }
     sw.setAttribute('aria-checked', String(on));
@@ -261,27 +262,27 @@ function defiFormRead(panel, measure, state) {
   const remindOn = $('#defiRemindOn', panel).getAttribute('aria-checked') === 'true';
   const max = DEFI_GOAL_MAX[measure];
   const err = (msg, el) => { $('#defiErr', panel).textContent = msg; el?.focus(); return null; };
-  if (g === null || g < 1 || g > max) return err(`Objectif : de 1 à ${fmtNum(max)} ${measure === 'time' ? 'secondes' : 'répétitions'}.`, $('#defiGoal', panel));
+  if (g === null || g < 1 || g > max) return err(t(measure === 'time' ? 'challenge.goalErrTime' : 'challenge.goalErrReps', { max: fmtNum(max) }), $('#defiGoal', panel));
   const custom = state.len === 'custom', unit = custom && state.unit === 'w' ? 'w' : undefined;
   const length = custom ? defiDuration(state.n || -1, state.unit) : state.len;
-  if (length === null) return err(state.unit === 'w' ? `Durée : de 1 à ${DEFI_WEEKS_MAX} semaines.` : `Durée : de 1 à ${DEFI_DAYS_MAX} jours.`, $('#defiLenN', panel));
+  if (length === null) return err(t(state.unit === 'w' ? 'challenge.lenErrWeeks' : 'challenge.lenErrDays', { n: state.unit === 'w' ? DEFI_WEEKS_MAX : DEFI_DAYS_MAX }), $('#defiLenN', panel));
   // Modification : jamais plus court que les jours déjà faits (pour finir avant : Arrêter le défi)
   const min = state.c ? defiMinDays(state.c) : 1;
   if (length && length < min) {
-    const atLeast = unit ? plural(Math.ceil(min / 7), 'semaine', 'semaines') : plural(min, 'jour', 'jours');
-    return err(`Le défi en est au jour ${min} : ${atLeast} au moins.`, custom ? $('#defiLenN', panel) : null);
+    const atLeast = unit ? t('common.weeks', { n: Math.ceil(min / 7) }) : t('common.days', { n: min });
+    return err(t('challenge.lenErrMin', { day: min, atLeast }), custom ? $('#defiLenN', panel) : null);
   }
   return { goal: g, length, unit, remind: remindOn ? ($('#defiRemind', panel).value || '18:00') : null };
 }
 async function defiCreateSheet(name) {
   const measure = measureOf({ name }) === 'time' ? 'time' : 'reps';
   const state = defiFormState(null);
-  const body = `<p class="defi-form__ex">${esc(name)}</p>${defiFormHtml({ measure, goal: defiSuggestedGoal(name, measure), state, remind: null })}`;
-  const p = sheet({ title: 'Nouveau défi', confirm: 'Lancer', body, onConfirm: panel => {
+  const body = `<p class="defi-form__ex">${esc(exName(name))}</p>${defiFormHtml({ measure, goal: defiSuggestedGoal(name, measure), state, remind: null })}`;
+  const p = sheet({ title: t('challenge.newTitle'), confirm: t('challenge.start'), body, onConfirm: panel => {
     const f = defiFormRead(panel, measure, state);
     if (!f) return false;
     const r = defiCreate(data, { name, measure, ...f });
-    if (!r.ok) { $('#defiErr', panel).textContent = r.error === 'full' ? `${DEFI_MAX} défis au plus.` : r.error === 'length' ? 'Durée invalide.' : 'Objectif invalide.'; return false; }
+    if (!r.ok) { $('#defiErr', panel).textContent = r.error === 'full' ? t('challenge.maxShort', { n: DEFI_MAX }) : t(r.error === 'length' ? 'challenge.lenInvalid' : 'challenge.goalInvalid'); return false; }
     return r.id;
   } });
   const panel = document.querySelector('.sheet-root:last-of-type .sheet');
@@ -291,7 +292,7 @@ async function defiCreateSheet(name) {
   save(); haptic('success'); render(); defiPlanReminders();
   const c = defiGet(data, id);
   defiShowNew(id);
-  announce(`${c.name} lancé, ${defiAmountSpoken(defiGoal(c), c.measure)} par jour`);
+  announce(t('challenge.startedSpoken', { name: defiNameShown(c), amount: defiAmountSpoken(defiGoal(c), c.measure) }));
 }
 // Nouveau défi : l'accueil défile jusqu'à sa carte, mise en avant un instant (fond sobre, sans lueur)
 function defiShowNew(id) {
@@ -308,7 +309,7 @@ async function defiEditSheet(id) {
   const c = defiGet(data, id);
   if (!c) return;
   const state = defiFormState(c);
-  const p = sheet({ title: 'Modifier le défi', confirm: 'OK', body: `<p class="defi-form__ex">${esc(c.name)}</p>${defiFormHtml({ measure: c.measure, goal: defiGoal(c), state, remind: c.remind, edit: true })}`,
+  const p = sheet({ title: t('challenge.editTitle'), confirm: t('common.ok'), body: `<p class="defi-form__ex">${esc(defiNameShown(c))}</p>${defiFormHtml({ measure: c.measure, goal: defiGoal(c), state, remind: c.remind, edit: true })}`,
     onConfirm: panel => defiFormRead(panel, c.measure, state) || false });
   const panel = document.querySelector('.sheet-root:last-of-type .sheet');
   if (panel) defiFormWire(panel, state);
@@ -325,9 +326,20 @@ function defiMonthOf(id, c) {
   const end = c.endedAt ? localISO(c.endedAt) : localISO();
   return end.slice(0, 7);
 }
-const DEFI_MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-function defiMonthName(month) { const [y, m] = month.split('-').map(Number); return `${DEFI_MONTHS[m - 1]} ${y}`; }
-const DEFI_STATE_WORDS = { done: 'tenu', missed: 'manqué', paused: 'en pause', today: 'en cours', out: '' };
+// Mois et jours écrits par Intl dans la langue de l'app (« novembre 2026 », « 3 novembre » ; « November 2026 », « November 3 »)
+function defiMonthName(month) { const [y, m] = month.split('-').map(Number); return new Date(y, m - 1, 1, 12).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' }); }
+function defiDayName(day) { return defiDate(day).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' }); }
+// Initiales des jours, lundi d'abord (le 1er janvier 2024 est un lundi) : L M M J V S D, M T W T F S S
+const DEFI_WEEK_LETTERS = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i, 12).toLocaleDateString(LOCALE, { weekday: 'narrow' }));
+const DEFI_STATE_WORDS = { done: t('challenge.stateDone'), missed: t('challenge.stateMissed'), paused: t('challenge.statePaused'), today: t('challenge.stateToday'), out: '' };
+// Date dans une phrase : en minuscule en français (« jeudi 3 décembre »), telle quelle en anglais (« Thursday, December 3 »)
+function defiLowerDate(s) { return isEn() ? s : s.toLowerCase(); }
+// Heure du rappel : « 18 h 00 » en français, à la façon du téléphone en anglais (« 6:00 PM »)
+function defiRemindText(hhmm) {
+  if (!isEn()) return hhmm.replace(':', '\u00a0h\u00a0');
+  const [h, m] = hhmm.split(':').map(Number);
+  return fmtTime(new Date(2024, 0, 1, h, m).getTime());
+}
 // Grille du mois : lundi en premier, un rond par jour
 function defiMonthHtml(c, month) {
   const today = localISO(), first = `${month}-01`;
@@ -336,25 +348,25 @@ function defiMonthHtml(c, month) {
   const cells = [];
   for (let i = 0; i < lead; i++) cells.push('<span class="defi-cal__cell defi-cal__cell--pad" aria-hidden="true"></span>');
   for (let dn = 1; dn <= nDays; dn++) {
-    const day = `${month}-${String(dn).padStart(2, '0')}`, st = defiDayState(c, day, today), t = defiDayTotal(c, day);
+    const day = `${month}-${String(dn).padStart(2, '0')}`, st = defiDayState(c, day, today), tot = defiDayTotal(c, day);
     const cls = `defi-cal__dot defi-cal__dot--${st}${day === today ? ' defi-cal__dot--now' : ''}`;
     const word = DEFI_STATE_WORDS[st];
-    const label = `${dn} ${DEFI_MONTHS[m - 1]}${word ? `, ${word}` : ''}${st !== 'out' && st !== 'paused' ? `, ${defiAmountSpoken(t, c.measure)}` : ''}`;
+    const label = `${defiDayName(day)}${word ? `, ${word}` : ''}${st !== 'out' && st !== 'paused' ? `, ${defiAmountSpoken(tot, c.measure)}` : ''}`;
     // La case est l'élément de liste ; le bouton (jour qu'on peut encore corriger) est dedans
     const editable = st !== 'out' && day >= defiEditFrom();
     cells.push(editable
-      ? `<span class="defi-cal__cell" role="listitem"><button class="defi-cal__btn" data-action="defi-day" data-id="${esc(c.id)}" data-day="${day}" aria-label="${esc(`${label}. Corriger`)}"><span class="${cls}" aria-hidden="true">${dn}</span></button></span>`
+      ? `<span class="defi-cal__cell" role="listitem"><button class="defi-cal__btn" data-action="defi-day" data-id="${esc(c.id)}" data-day="${day}" aria-label="${esc(t('challenge.dayEditAria', { label }))}"><span class="${cls}" aria-hidden="true">${dn}</span></button></span>`
       : `<span class="defi-cal__cell${st !== 'out' ? ' defi-cal__cell--locked' : ''}" role="listitem" aria-label="${esc(label)}"><span class="${cls}" aria-hidden="true">${dn}</span></span>`);
   }
   const prev = defiAddDays(first, -1).slice(0, 7), next = defiAddDays(`${month}-${nDays}`, 1).slice(0, 7);
   const canPrev = prev >= c.start.slice(0, 7), canNext = next <= today.slice(0, 7);
   const nav = (dir, on, lbl, ico) => `<button class="defi-cal__nav" data-action="defi-month" data-id="${esc(c.id)}" data-month="${dir}" aria-label="${lbl}"${on ? '' : ' disabled'}>${icon(ico, 18)}</button>`;
   return `<div class="defi-cal">
-      <div class="defi-cal__head">${nav(prev, canPrev, 'Mois précédent', 'chevron.left')}<h3 class="defi-cal__title" aria-live="polite">${esc(defiMonthName(month).replace(/^./, s => s.toUpperCase()))}</h3>${nav(next, canNext, 'Mois suivant', 'chevron.right')}</div>
-      <div class="defi-cal__week" aria-hidden="true">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(l => `<span>${l}</span>`).join('')}</div>
-      <div class="defi-cal__grid" role="list" aria-label="${esc(`Jours de ${defiMonthName(month)}`)}">${cells.join('')}</div>
+      <div class="defi-cal__head">${nav(prev, canPrev, t('challenge.prevMonth'), 'chevron.left')}<h3 class="defi-cal__title" aria-live="polite">${esc(defiMonthName(month).replace(/^./, s => s.toUpperCase()))}</h3>${nav(next, canNext, t('challenge.nextMonth'), 'chevron.right')}</div>
+      <div class="defi-cal__week" aria-hidden="true">${DEFI_WEEK_LETTERS.map(l => `<span>${esc(l)}</span>`).join('')}</div>
+      <div class="defi-cal__grid" role="list" aria-label="${esc(t('challenge.monthDaysAria', { month: defiMonthName(month) }))}">${cells.join('')}</div>
       <div class="defi-cal__key" aria-hidden="true">
-        <span><i class="defi-cal__k defi-cal__k--done"></i>Tenu</span><span><i class="defi-cal__k defi-cal__k--missed"></i>Manqué</span><span><i class="defi-cal__k defi-cal__k--paused"></i>En pause</span>
+        <span><i class="defi-cal__k defi-cal__k--done"></i>${t('challenge.keyDone')}</span><span><i class="defi-cal__k defi-cal__k--missed"></i>${t('challenge.keyMissed')}</span><span><i class="defi-cal__k defi-cal__k--paused"></i>${t('challenge.keyPaused')}</span>
       </div>
     </div>`;
 }
@@ -362,64 +374,66 @@ function defiMonthHtml(c, month) {
 function defiDaysListHtml(c) {
   const today = localISO();
   const days = Object.keys(c.log || {}).filter(d => d >= c.start).sort().reverse().slice(0, 30);
-  if (!days.length) return '<div class="cell"><span class="cell__body"><span class="cell__sub">Rien de noté pour l\'instant.</span></span></div>';
+  if (!days.length) return `<div class="cell"><span class="cell__body"><span class="cell__sub">${t('challenge.nothingYet')}</span></span></div>`;
   return days.map(day => {
-    const t = defiDayTotal(c, day), g = defiGoalOn(c, day), st = defiDayState(c, day, today), n = (c.log[day] || []).length;
-    const when = day === today ? 'Aujourd\'hui' : fmtDate(defiDate(day).getTime(), 'day');
+    const tot = defiDayTotal(c, day), g = defiGoalOn(c, day), st = defiDayState(c, day, today), n = (c.log[day] || []).length;
+    const when = day === today ? t('common.today') : fmtDate(defiDate(day).getTime(), 'day');
+    const said = { when, done: defiAmountSpoken(tot, c.measure), goal: defiAmountSpoken(g, c.measure), held: st === 'done' ? t('challenge.heldSuffix') : '' };
     if (day < defiEditFrom()) {
-      return `<div class="cell" role="group" aria-label="${esc(`${when} : ${defiAmountSpoken(t, c.measure)} sur ${defiAmountSpoken(g, c.measure)}${st === 'done' ? ', tenu' : ''}`)}">
+      return `<div class="cell" role="group" aria-label="${esc(t('challenge.dayAria', said))}">
         <span class="cell__body" aria-hidden="true"><span class="cell__title">${esc(when.replace(/^./, s => s.toUpperCase()))}</span></span>
-        <span class="cell__value num defi-day__val${st === 'done' ? ' defi-day__val--done' : ''}" aria-hidden="true">${st === 'done' ? icon('checkmark', 12) : ''}${defiVal(t)} / ${defiVal(g)}</span></div>`;
+        <span class="cell__value num defi-day__val${st === 'done' ? ' defi-day__val--done' : ''}" aria-hidden="true">${st === 'done' ? icon('checkmark', 12) : ''}${defiVal(tot)} / ${defiVal(g)}</span></div>`;
     }
-    return `<button class="cell cell--nav" data-action="defi-day" data-id="${esc(c.id)}" data-day="${day}" aria-label="${esc(`${when} : ${defiAmountSpoken(t, c.measure)} sur ${defiAmountSpoken(g, c.measure)}${st === 'done' ? ', tenu' : ''}, en ${n} fois. Corriger`)}">
-        <span class="cell__body" aria-hidden="true"><span class="cell__title">${esc(when.replace(/^./, s => s.toUpperCase()))}</span><span class="cell__sub num">${plural(n, 'ajout', 'ajouts')}</span></span>
-        <span class="cell__value num defi-day__val${st === 'done' ? ' defi-day__val--done' : ''}" aria-hidden="true">${st === 'done' ? icon('checkmark', 12) : ''}${defiVal(t)} / ${defiVal(g)}</span>${icon('chevron.right', 16)}</button>`;
+    return `<button class="cell cell--nav" data-action="defi-day" data-id="${esc(c.id)}" data-day="${day}" aria-label="${esc(t('challenge.dayAriaEdit', { ...said, n }))}">
+        <span class="cell__body" aria-hidden="true"><span class="cell__title">${esc(when.replace(/^./, s => s.toUpperCase()))}</span><span class="cell__sub num">${t('challenge.entries', { n })}</span></span>
+        <span class="cell__value num defi-day__val${st === 'done' ? ' defi-day__val--done' : ''}" aria-hidden="true">${st === 'done' ? icon('checkmark', 12) : ''}${defiVal(tot)} / ${defiVal(g)}</span>${icon('chevron.right', 16)}</button>`;
   }).join('');
 }
 function renderDefi(id) {
   const c = defiGet(data, id);
-  if (!c) return `<div class="view view--grouped">${navBar({ title: 'Défi' })}<div class="scr"><div class="empty-state"><div>Défi introuvable</div><div class="empty-state__sub">Il a été supprimé.</div></div></div></div>`;
-  const t = defiToday(c), s = defiStats(c), ended = !!c.endedAt;
+  if (!c) return `<div class="view view--grouped">${navBar({ title: t('challenge.one') })}<div class="scr"><div class="empty-state"><div>${t('challenge.notFound')}</div><div class="empty-state__sub">${t('challenge.notFoundSub')}</div></div></div></div>`;
+  const td = defiToday(c), s = defiStats(c), ended = !!c.endedAt;
   const month = defiMonthOf(id, c);
   const lenLine = defiProgressText(c, s.dayNo);
   const hero = ended ? `
       <div class="defi-hero defi-hero--ended"><div class="defi-hero__text"><p class="defi-hero__big num">${esc(defiTitle(c))}</p>
-        <p class="defi-hero__sub">Terminé le ${esc(fmtDate(c.endedAt, 'day'))}</p></div></div>`
+        <p class="defi-hero__sub">${esc(t('challenge.endedOn', { date: fmtDate(c.endedAt, 'day') }))}</p></div></div>`
     : `
-      <div class="defi-hero" role="group" aria-label="${esc(`Aujourd'hui, ${defiAmountSpoken(t.done, c.measure)} sur ${defiAmountSpoken(t.goal, c.measure)}${t.reached ? ', objectif atteint' : ''}${t.paused ? ', en pause' : ''}. ${lenLine.replace(/\u00a0/g, ' ')}`)}">
-        <div class="defi-hero__ring" aria-hidden="true">${defiRingSvg(t.ratio, 96, t.reached)}</div>
-        <div class="defi-hero__text" aria-hidden="true"><p class="defi-hero__big num"><span class="defi-hero__num"><b>${defiVal(t.done)}</b>\u00a0/\u00a0${defiVal(t.goal)}\u00a0${defiUnit(c)}</span></p>
-          <p class="defi-hero__sub"><span>${t.paused ? 'En pause' : t.reached ? 'Fait aujourd\'hui' : 'Aujourd\'hui'}</span><span class="defi-hero__len">${esc(lenLine)}</span></p></div>
+      <div class="defi-hero" role="group" aria-label="${esc(t('challenge.heroAria', { done: defiAmountSpoken(td.done, c.measure), goal: defiAmountSpoken(td.goal, c.measure),
+        state: `${td.reached ? t('challenge.reachedSuffix') : ''}${td.paused ? t('challenge.pausedSuffix') : ''}`, len: lenLine.replace(/\u00a0/g, ' ') }))}">
+        <div class="defi-hero__ring" aria-hidden="true">${defiRingSvg(td.ratio, 96, td.reached)}</div>
+        <div class="defi-hero__text" aria-hidden="true"><p class="defi-hero__big num"><span class="defi-hero__num"><b>${defiVal(td.done)}</b>\u00a0/\u00a0${defiVal(td.goal)}\u00a0${defiUnit(c)}</span></p>
+          <p class="defi-hero__sub"><span>${td.paused ? t('challenge.heroPaused') : td.reached ? t('challenge.heroDone') : t('common.today')}</span><span class="defi-hero__len">${esc(lenLine)}</span></p></div>
       </div>
-      ${t.paused ? '' : `${defiStepsHtml(c, t)}${defiFootHtml(c)}`}`;
+      ${td.paused ? '' : `${defiStepsHtml(c, td)}${defiFootHtml(c)}`}`;
   const muscles = typeof libExHeroHtml === 'function' ? libExHeroHtml(c.name) : '';
-  const stat = (lbl, val, spoken) => `<div class="cell" role="listitem" aria-label="${esc(`${lbl} : ${spoken || val}`)}"><span class="cell__body" aria-hidden="true"><span class="cell__title">${lbl}</span></span><span class="cell__value num" aria-hidden="true">${esc(val)}</span></div>`;
+  const stat = (lbl, val, spoken) => `<div class="cell" role="listitem" aria-label="${esc(t('challenge.pair', { label: lbl, value: spoken || val }))}"><span class="cell__body" aria-hidden="true"><span class="cell__title">${lbl}</span></span><span class="cell__value num" aria-hidden="true">${esc(val)}</span></div>`;
   const actions = ended ? `
-        <button class="cell cell--nav defi-act" data-action="defi-restart" data-id="${esc(id)}"><span class="cell__body"><span class="cell__title defi-act__t">Relancer le défi</span></span></button>
-        <button class="cell defi-act defi-act--del" data-action="defi-delete" data-id="${esc(id)}"><span class="cell__body"><span class="cell__title">Supprimer le défi</span></span></button>`
+        <button class="cell cell--nav defi-act" data-action="defi-restart" data-id="${esc(id)}"><span class="cell__body"><span class="cell__title defi-act__t">${t('challenge.restart')}</span></span></button>
+        <button class="cell defi-act defi-act--del" data-action="defi-delete" data-id="${esc(id)}"><span class="cell__body"><span class="cell__title">${t('challenge.delete')}</span></span></button>`
     : `
-        <button class="cell cell--nav defi-act" data-action="defi-edit" data-id="${esc(id)}"><span class="cell__body"><span class="cell__title defi-act__t">Modifier</span><span class="cell__sub">Objectif, durée, rappel</span></span>${icon('chevron.right', 16)}</button>
-        <button class="cell defi-act" data-action="defi-pause" data-id="${esc(id)}"><span class="cell__body"><span class="cell__title defi-act__t">${t.paused ? 'Reprendre' : 'Mettre en pause'}</span><span class="cell__sub">${t.paused ? 'Les jours en pause ne comptent pas' : 'Malade, en voyage : la série est gardée'}</span></span></button>
-        <button class="cell defi-act defi-act--del" data-action="defi-stop" data-id="${esc(id)}"><span class="cell__body"><span class="cell__title">Arrêter le défi</span></span></button>`;
+        <button class="cell cell--nav defi-act" data-action="defi-edit" data-id="${esc(id)}"><span class="cell__body"><span class="cell__title defi-act__t">${t('common.edit')}</span><span class="cell__sub">${t('challenge.editSub')}</span></span>${icon('chevron.right', 16)}</button>
+        <button class="cell defi-act" data-action="defi-pause" data-id="${esc(id)}"><span class="cell__body"><span class="cell__title defi-act__t">${t(td.paused ? 'challenge.resume' : 'challenge.pause')}</span><span class="cell__sub">${t(td.paused ? 'challenge.resumeSub' : 'challenge.pauseSub')}</span></span></button>
+        <button class="cell defi-act defi-act--del" data-action="defi-stop" data-id="${esc(id)}"><span class="cell__body"><span class="cell__title">${t('challenge.stop')}</span></span></button>`;
   return `
     <div class="view view--grouped defi-view">
-      ${navBar({ title: esc(c.name), large: true })}
+      ${navBar({ title: esc(defiNameShown(c)), large: true })}
       <div class="scr">
-        <p class="defi-view__goal">${esc(`${defiAmount(defiGoal(c), c.measure)} par jour · ${defiLengthText(c)}${c.remind ? ` · rappel\u00a0à ${c.remind.replace(':', '\u00a0h\u00a0')}` : ''}`)}</p>
+        <p class="defi-view__goal">${esc(`${t('challenge.goalLine', { amount: defiAmount(defiGoal(c), c.measure), len: defiLengthText(c) })}${c.remind ? t('challenge.remindAt', { time: defiRemindText(c.remind) }) : ''}`)}</p>
         ${hero}
-        <div class="group-title">Chiffres</div>
+        <div class="group-title">${t('challenge.stats')}</div>
         <div class="group" role="list">
-          ${stat('Jours de suite', String(s.streak), defiStreakText(s.streak))}
-          ${stat('Jours tenus', `${s.held} sur ${s.held + s.missed}`, `${s.held} jours tenus sur ${s.held + s.missed}`)}
-          ${stat('Record d\'un jour', s.best ? defiAmount(s.best, c.measure) : '0', s.best ? `${defiAmountSpoken(s.best, c.measure)}${s.bestDay ? `, le ${fmtDate(defiDate(s.bestDay).getTime(), 'day')}` : ''}` : 'aucun')}
-          ${stat('Total', defiAmount(s.total, c.measure), defiAmountSpoken(s.total, c.measure))}
+          ${stat(t('challenge.statStreak'), String(s.streak), defiStreakText(s.streak))}
+          ${stat(t('challenge.statHeld'), t('challenge.heldOf', { n: s.held, of: s.held + s.missed }), t('challenge.heldOfSpoken', { n: s.held, of: s.held + s.missed }))}
+          ${stat(t('challenge.statBest'), s.best ? defiAmount(s.best, c.measure) : '0', s.best ? `${defiAmountSpoken(s.best, c.measure)}${s.bestDay ? t('challenge.bestOn', { date: fmtDate(defiDate(s.bestDay).getTime(), 'day') }) : ''}` : t('challenge.none'))}
+          ${stat(t('challenge.statTotal'), defiAmount(s.total, c.measure), defiAmountSpoken(s.total, c.measure))}
         </div>
-        <div class="group-foot">Compté à part : n'entre pas dans Progrès.</div>
-        <div class="group-title">Calendrier</div>
+        <div class="group-foot">${t('challenge.apart')}</div>
+        <div class="group-title">${t('challenge.calendar')}</div>
         <div class="group defi-cal-group">${defiMonthHtml(c, month)}</div>
-        <div class="group-foot">Touche un jour pour le corriger, jusqu'à 2 mois en arrière.</div>
-        ${muscles ? `<div class="group-title">Muscles travaillés</div><div class="group defi-muscles">${muscles}</div>` : ''}
-        <div class="group-title">Jour par jour</div>
+        <div class="group-foot">${t('challenge.calendarFoot')}</div>
+        ${muscles ? `<div class="group-title">${t('progress.musclesWorked')}</div><div class="group defi-muscles">${muscles}</div>` : ''}
+        <div class="group-title">${t('challenge.dayByDay')}</div>
         <div class="group">${defiDaysListHtml(c)}</div>
         <div class="group defi-acts">${actions}</div>
       </div>
@@ -433,11 +447,11 @@ function renderDefisEnded() {
   const list = defiList(data, { ended: true }).reverse();
   return `
     <div class="view view--grouped">
-      ${navBar({ title: 'Défis terminés', large: true })}
+      ${navBar({ title: t('defis.ended'), large: true })}
       <div class="scr">
         <div class="group">${list.map(c => { const s = defiStats(c); return `<button class="cell cell--nav" data-action="defi-open" data-id="${esc(c.id)}">
-          <span class="cell__body"><span class="cell__title">${esc(c.name)}</span><span class="cell__sub num">${esc(`${s.held} jours tenus · ${defiAmount(s.total, c.measure)} au total`)}</span></span>${icon('chevron.right', 16)}</button>`; }).join('')
-          || '<div class="cell"><span class="cell__body"><span class="cell__sub">Aucun défi terminé.</span></span></div>'}</div>
+          <span class="cell__body"><span class="cell__title">${esc(defiNameShown(c))}</span><span class="cell__sub num">${esc(t('challenge.endedSub', { n: s.held, amount: defiAmount(s.total, c.measure) }))}</span></span>${icon('chevron.right', 16)}</button>`; }).join('')
+          || `<div class="cell"><span class="cell__body"><span class="cell__sub">${t('challenge.noneEnded')}</span></span></div>`}</div>
       </div>
     </div>`;
 }
@@ -447,17 +461,17 @@ SCREENS.set('defis-ended', { render: () => renderDefisEnded() });
 async function defiDaySheet(id, day) {
   const c = defiGet(data, id);
   if (!c) return;
-  const t = defiDayTotal(c, day);
-  const when = day === localISO() ? 'Aujourd\'hui' : fmtDate(defiDate(day).getTime(), 'day');
+  const tot = defiDayTotal(c, day);
+  const when = day === localISO() ? t('common.today') : fmtDate(defiDate(day).getTime(), 'day');
   const k = (c.log[day] || []).length;
-  const whenLow = day === localISO() ? 'd\'aujourd\'hui' : `du ${fmtDate(defiDate(day).getTime(), 'day').toLowerCase()}`;
-  const n = await defiOtherDialog(c, { title: 'Total du jour', value: t ? String(t) : '', allowZero: true,
-    message: k > 1 ? `Remplace les ${k} ajouts ${whenLow}.` : k === 1 ? `Remplace l'ajout ${whenLow}.` : `Pour la journée ${whenLow}.` });
-  if (n === null || n === t) return;
+  const whenLow = day === localISO() ? t('challenge.ofToday') : t('challenge.ofDay', { date: defiLowerDate(fmtDate(defiDate(day).getTime(), 'day')) });
+  const n = await defiOtherDialog(c, { title: t('challenge.dayTotal'), value: tot ? String(tot) : '', allowZero: true,
+    message: k > 1 ? t('challenge.replaceMany', { n: k, when: whenLow }) : k === 1 ? t('challenge.replaceOne', { when: whenLow }) : t('challenge.forDay', { when: whenLow }) });
+  if (n === null || n === tot) return;
   const r = defiSetDay(data, id, day, n);
   if (!r) return;
   save(); haptic(); render(); defiPlanReminders();
-  showToast(`${when.replace(/^./, x => x.toUpperCase())} : ${defiAmount(n, c.measure)}`, { action: 'Annuler', screen: true, onAction: () => { defiRestoreDay(data, id, day, r.before); save(); render(); defiPlanReminders(); } });
+  showToast(t('challenge.pair', { label: when.replace(/^./, x => x.toUpperCase()), value: defiAmount(n, c.measure) }), { action: t('challenge.undo'), screen: true, onAction: () => { defiRestoreDay(data, id, day, r.before); save(); render(); defiPlanReminders(); } });
 }
 
 // ── Rappels (notification locale, iPhone) ───────────────────
@@ -480,7 +494,7 @@ function defiReminderPlan(d = data, now = Date.now()) {
       const day = defiAddDays(localISO(now), i), at = defiDate(day); at.setHours(hh, mm, 0, 0);
       if (at.getTime() <= now || defiPausedOn(c, day) || (defiLastDay(c) && day > defiLastDay(c))) continue;
       if (i === 0 && defiToday(c, day).reached) continue;
-      out.push({ id: 7100 + k * 20 + i, at: at.getTime(), title: c.name, body: `Défi du jour : ${defiAmount(defiGoalOn(c, day), c.measure)}` });
+      out.push({ id: 7100 + k * 20 + i, at: at.getTime(), title: defiNameShown(c), body: t('challenge.remindBody', { amount: defiAmount(defiGoalOn(c, day), c.measure) }) });
     }
   });
   return out;
@@ -509,7 +523,7 @@ registerActions({
   'defi-other': async (e, el) => {
     const c = defiGet(data, el.dataset.id);
     if (!c) return;
-    const n = await defiOtherDialog(c, { title: `${c.name} : ajouter` });
+    const n = await defiOtherDialog(c, { title: t('challenge.addTitle', { name: defiNameShown(c) }) });
     if (n) defiAddNow(c.id, n, el.dataset.day);
   },
   'defi-undo': (e, el) => defiUndoNow(el.dataset.id),
@@ -522,31 +536,31 @@ registerActions({
     const on = !defiPaused(c);
     if (!defiPause(data, c.id, on)) return;
     save(); haptic(); render(); defiPlanReminders();
-    announce(on ? 'Défi en pause' : 'Défi repris');
+    announce(t(on ? 'challenge.pausedSpoken' : 'challenge.resumedSpoken'));
   },
   'defi-stop': async (e, el) => {
     const c = defiGet(data, el.dataset.id);
     if (!c) return;
-    const v = await dialog({ type: 'sheet', title: `Arrêter « ${c.name} » ?`, message: 'Il passe dans Défis terminés, avec ses chiffres. Tu peux le relancer.',
-      actions: [{ label: 'Arrêter le défi', value: 'stop', style: 'destructive' }, { label: 'Annuler', style: 'cancel' }] });
+    const v = await dialog({ type: 'sheet', title: t('challenge.stopTitle', { name: defiNameShown(c) }), message: t('challenge.stopMsg'),
+      actions: [{ label: t('challenge.stop'), value: 'stop', style: 'destructive' }, { label: t('common.cancel'), style: 'cancel' }] });
     if (v !== 'stop' || !defiStop(data, c.id)) return;
     save(); haptic(); defiPlanReminders();
     goBack();
-    showToast(`Défi arrêté : ${c.name}`, { action: 'Annuler', onAction: () => { defiResume(data, c.id); save(); render(); defiPlanReminders(); } });
+    showToast(t('challenge.stoppedToast', { name: defiNameShown(c) }), { action: t('challenge.undo'), onAction: () => { defiResume(data, c.id); save(); render(); defiPlanReminders(); } });
   },
   'defi-restart': (e, el) => {
-    if (!defiResume(data, el.dataset.id)) { dialog({ title: `${DEFI_MAX} défis au plus`, message: 'Arrête un défi pour en relancer un autre.', actions: [{ label: 'OK', style: 'preferred' }] }); return; }
+    if (!defiResume(data, el.dataset.id)) { dialog({ title: t('challenge.maxTitle', { n: DEFI_MAX }), message: t('challenge.maxMsgRestart'), actions: [{ label: t('common.ok'), style: 'preferred' }] }); return; }
     save(); haptic(); render(); defiPlanReminders();
   },
   'defi-delete': async (e, el) => {
     const c = defiGet(data, el.dataset.id);
     if (!c) return;
-    const v = await dialog({ type: 'sheet', title: `Supprimer « ${c.name} » ?`, message: `Ses jours notés sont effacés de ${thisPhone()} et de ton compte.`,
-      actions: [{ label: 'Supprimer le défi', value: 'del', style: 'destructive' }, { label: 'Annuler', style: 'cancel' }] });
+    const v = await dialog({ type: 'sheet', title: t('challenge.deleteTitle', { name: defiNameShown(c) }), message: t('challenge.deleteMsg', { device: thisPhone() }),
+      actions: [{ label: t('challenge.delete'), value: 'del', style: 'destructive' }, { label: t('common.cancel'), style: 'cancel' }] });
     if (v !== 'del') return;
     const before = defiDelete(data, c.id);
     if (!before) return;
     save(); haptic(); goBack();
-    showToast(`Supprimé : ${c.name}`, { action: 'Annuler', onAction: () => { data.defis[c.id] = { ...before, at: Date.now() }; save(); render(); } });
+    showToast(t('challenge.deletedToast', { name: defiNameShown(c) }), { action: t('challenge.undo'), onAction: () => { data.defis[c.id] = { ...before, at: Date.now() }; save(); render(); } });
   },
 });

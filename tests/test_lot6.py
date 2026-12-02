@@ -241,7 +241,7 @@ def t_landscape(bench):
     """iPhone 13 en paysage : feuille du repos entièrement visible, « Réduire » accessible."""
     dev = dict(bench.p.devices['iPhone 13'])
     dev['viewport'] = {'width': 844, 'height': 390}
-    ctx = bench.browser('webkit').new_context(**dev, color_scheme='dark', service_workers='block')
+    ctx = bench.browser('webkit').new_context(**dev, color_scheme='dark', service_workers='block', locale='fr-FR')
     track_idle(ctx)
     page = ctx.new_page()
     page.errors = []

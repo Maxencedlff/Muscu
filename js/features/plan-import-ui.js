@@ -526,16 +526,16 @@ function planAliasesSettingsHtml() {
   const n = planAliasesList().length;
   if (!n) return '';
   return `
-        <div class="group-title">Programmes</div>
+        <div class="group-title">${t('group.planAliases')}</div>
         <div class="group">
           <button class="cell cell--nav" data-action="go-plan-aliases">
             ${cellIco('square.and.arrow.down', 'gray')}
-            <span class="cell__body"><span class="cell__title">Corrections retenues</span></span>
+            <span class="cell__body"><span class="cell__title">${t('group.planAliasesCell')}</span></span>
             <span class="cell__value num">${n}</span>
             ${icon('chevron.right', 16)}
           </button>
         </div>
-        <div class="group-foot">Les exercices corrigés à l'import d'un programme.</div>`;
+        <div class="group-foot">${t('group.planAliasesFoot')}</div>`;
 }
 
 registerActions({

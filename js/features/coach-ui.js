@@ -42,17 +42,17 @@ function coachBadgeHtml(n, label) {
 // la pastille reste étroite et la ligne garde ses 3 lignes sur iPhone SE) ; le rouge reste aux
 // comptes de l'onglet et de « Mes élèves »
 function sessionsBadgeHtml(n) {
-  return n ? `<span class="coach-count coach-count--sessions num" aria-hidden="true">${icon('dumbbell', 12)}${n}<span class="coach-count__sub">${n > 1 ? 'nouvelles séances' : 'nouvelle séance'}</span></span><span class="visually-hidden">, ${esc(plural(n, 'nouvelle séance à voir', 'nouvelles séances à voir'))}</span>` : '';
+  return n ? `<span class="coach-count coach-count--sessions num" aria-hidden="true">${icon('dumbbell', 12)}${n}<span class="coach-count__sub">${t('coachui.newSessionsSub', { n })}</span></span><span class="visually-hidden">, ${esc(t('coachui.newSessionsToSee', { n }))}</span>` : '';
 }
 // « Push · ton programme · hier » (dernière séance d'un élève)
 function studentLastLine(st) {
   const ls = st.last_session;
-  if (!ls) return 'Pas encore de séance';
+  if (!ls) return t('coachui.noSessionYet');
   const mine = coachOwnProgrammeName(ls.programme);
-  return [ls.label, mine ? 'envoyé par toi' : '', fmtDate(ls.done_at).toLowerCase()].filter(Boolean).join(' · ');
+  return [sessionLabelShown(ls.category, ls.label), mine ? t('coachui.sentByYouLow') : '', fmtDate(ls.done_at).toLowerCase()].filter(Boolean).join(' · ');
 }
 function coachOfflineNote(kind, what) {
-  return `<div class="social-note" role="status"><p>${kind === 'offline' ? what : esc(coachErrorText(kind))}</p><button class="social-note__btn" data-action="coach-retry">Réessayer</button></div>`;
+  return `<div class="social-note" role="status"><p>${kind === 'offline' ? what : esc(coachErrorText(kind))}</p><button class="social-note__btn" data-action="coach-retry">${t('common.retry')}</button></div>`;
 }
 // Réussite : toast, ou seulement l'annonce VoiceOver quand l'écran montre déjà le résultat sur la ligne concernée
 // (« Envoyé le 4 nov. », le commentaire, le code retiré) : pas de bulle posée sur la liste (panel v4 t1, comme en séance)
@@ -71,10 +71,10 @@ function coachTitle(html) { return `<h2 class="group-title coach-title">${html}<
 // Titres des écrans du coach (bouton retour)
 function coachRouteTitle(route) {
   const name = routeName(route);
-  if (name === 'coach-student') return coachStudent(routeParams(route)[0])?.username || 'Élève';
-  return { coach: 'Coach', 'coach-join': 'Coach', 'coach-mine': myCoachWord('Mon'), 'coach-students': 'Mes élèves', 'coach-session': 'Séance', 'coach-send': 'Envoyer', 'coach-send-many': 'Plusieurs élèves', 'coach-presc': 'Charge et reps', 'coach-share': 'Partager', 'coach-chat': 'Messages', 'coach-request': 'Devenir coach',
-    'coach-plan': 'Planning', 'coach-planning': 'Planning', 'coach-measures': 'Mensurations', 'coach-measure': 'Mesure', 'coach-photos': 'Photos de bilan',
-    'coach-photos-mine': 'Photos de bilan', 'coach-media': 'Vidéos et vocaux', 'ckm-mine': 'Vidéos et vocaux' }[name] || null;
+  if (name === 'coach-student') return coachStudent(routeParams(route)[0])?.username || t('coachui.student');
+  return { coach: 'Coach', 'coach-join': 'Coach', 'coach-mine': myCoachWord('Mon'), 'coach-students': t('coach.settingsStudents'), 'coach-session': t('coachui.session'), 'coach-send': t('coachui.send'), 'coach-send-many': t('coachui.titleMany'), 'coach-presc': t('coachui.titlePresc'), 'coach-share': t('coachui.titleShare'), 'coach-chat': t('coachui.titleChat'), 'coach-request': t('coachui.titleRequest'),
+    'coach-plan': t('coachui.titlePlan'), 'coach-planning': t('coachui.titlePlan'), 'coach-measures': t('coachui.titleMeasures'), 'coach-measure': t('coachui.titleMeasure'), 'coach-photos': t('coachui.titlePhotos'),
+    'coach-photos-mine': t('coachui.titlePhotos'), 'coach-media': t('coachui.titleMedia'), 'ckm-mine': t('coachui.titleMedia') }[name] || null;
 }
 
 // ── Cellules : Réglages et onglet Social ──────────────────────
@@ -84,13 +84,13 @@ function coachRouteTitle(route) {
 function renderCoachSettingsGroup() {
   if (!accountAvailable()) return '';
   const { isCoach, hasCoach } = coachRole();
-  const value = hasCoach ? esc(coachName()) : isCoach ? 'Mes élèves' : account.user ? 'Rejoindre' : '';
+  const value = hasCoach ? esc(coachName()) : isCoach ? t('coach.settingsStudents') : account.user ? t('coach.settingsJoin') : '';
   return `
-        <div class="group-title">Social et coach</div>
+        <div class="group-title">${t('coach.settingsGroup')}</div>
         <div class="group">
           <button class="cell cell--nav" data-action="coach-open-settings">
             ${cellIco('coach', 'blue')}
-            <span class="cell__body"><span class="cell__title">Coach</span></span>
+            <span class="cell__body"><span class="cell__title">${t('coach.settingsCoach')}</span></span>
             <span class="cell__value">${value}</span>
             ${icon('chevron.right', 16)}
           </button>${coachShareSettingsCell()}${socialDefaultVisibleCell()}${pushSettingsCell()}
@@ -109,15 +109,15 @@ function coachCellHtml() {
   const lost = account.user && !hasCoach ? coachLost() : null;
   if (lost) {
     rows.push(`<div class="cell coach-lost" role="status">
-        <span class="cell__body"><span class="cell__title">Tu ne suis plus ${esc(lost)}</span><span class="cell__sub">Ses commentaires et vos messages sont supprimés. Les programmes ajoutés restent chez toi.</span></span>
-        <button class="social-x" data-action="coach-lost-ok" aria-label="OK, fermer">${icon('xmark', 14)}</button>
+        <span class="cell__body"><span class="cell__title">${t('coachui.lostTitle', { name: esc(lost) })}</span><span class="cell__sub">${t('coachui.lostSub')}</span></span>
+        <button class="social-x" data-action="coach-lost-ok" aria-label="${t('coachui.okClose')}">${icon('xmark', 14)}</button>
       </div>`);
   }
   if (hasCoach) {
     // Messages : leur propre ligne juste dessous (conversation à un toucher), leurs non-lus n'y sont plus comptés deux fois
     const chatRow = chatAvailable() ? chatCoachRowHtml() : '';
     const p = myCoach(), badge = coachBadgeStudent() + (chatRow ? 0 : chatUnreadOf(CHAT_COACH));
-    const label = [myCoachWord('Mon'), p ? personName(p) : '', badge ? plural(badge, 'nouveauté', 'nouveautés') : ''].filter(Boolean).join(', ');
+    const label = [myCoachWord('Mon'), p ? personName(p) : '', badge ? t('coach.newItems', { n: badge }) : ''].filter(Boolean).join(', ');
     rows.push(`<button class="cell cell--nav coach-cell coach-cell--mine" data-action="coach-open-mine" aria-label="${esc(label)}">
         ${p ? personAvatar(p) : `<span class="coach-cell__icon" aria-hidden="true">${icon('coach', 20)}</span>`}
         <span class="cell__body"><span class="cell__title">${myCoachWord('Mon')}</span>${p ? `<span class="cell__sub">${esc([personName(p), studentPlanSub()].filter(Boolean).join(' · '))}</span>` : ''}</span>
@@ -127,7 +127,7 @@ function coachCellHtml() {
   } else if (!isCoach && !coachJoinHiddenByAge()) {   // moins de 15 ans possible (js/data/age-range.js) : rien
     rows.push(`<button class="cell cell--nav coach-cell coach-cell--join" data-action="coach-join-start">
         <span class="coach-cell__icon" aria-hidden="true">${icon('coach', 20)}</span>
-        <span class="cell__body"><span class="cell__title">Rejoindre ${coachWord('un')}</span><span class="cell__sub">Tu as un code de ${coachWord('ton')}&nbsp;?</span></span>
+        <span class="cell__body"><span class="cell__title">${t('coach.joinTitle', { coach: coachWord('un') })}</span><span class="cell__sub">${t('coach.joinSub', { coach: coachWord('ton') })}</span></span>
         ${icon('chevron.right', 16)}
       </button>`);
   }
@@ -163,46 +163,46 @@ function renderCoachSettings() {
     return `<div class="view view--grouped coach-view">${head}<div class="scr">
         <div class="social-hero">
           <span class="social-hero__icon" aria-hidden="true">${icon('coach', 40)}</span>
-          <h2 class="social-hero__title">Entraîne-toi avec ${coachWord('un')}</h2>
-          <p class="social-hero__sub">${coachWord('Ton')} suit tes séances et t'envoie des programmes. Il faut un compte, c'est gratuit.</p>
+          <h2 class="social-hero__title">${t('coachui.trainWith', { coach: coachWord('un') })}</h2>
+          <p class="social-hero__sub">${t('coachui.heroSub', { coach: coachWord('Ton') })}</p>
         </div>
-        <button class="btn btn--primary btn--full" data-action="social-sign-in">Se connecter</button>
+        <button class="btn btn--primary btn--full" data-action="social-sign-in">${t('social.signIn')}</button>
       </div></div>`;
   }
   const st = coach.state, me = myCoach();
   const { isCoach, hasCoach } = coachRole();
   if (!st && !hasCoach && !isCoach) {
     return `<div class="view view--grouped coach-view">${head}<div class="scr">${coach.error
-      ? coachOfflineNote(coach.error, `Pas d'Internet. ${coachWord('Le')} demande du réseau.`) : '<div class="empty-note">Chargement…</div>'}</div></div>`;
+      ? coachOfflineNote(coach.error, t('coachui.offlineNeedsNet', { coach: coachWord('Le') })) : `<div class="empty-note">${t('social.loading')}</div>`}</div></div>`;
   }
-  const stale = !st && coach.error ? `<p class="social-inline-error" role="status">${esc(coach.error === 'offline' ? 'Pas d\'Internet : pas à jour.' : coachErrorText(coach.error))}</p>` : '';
+  const stale = !st && coach.error ? `<p class="social-inline-error" role="status">${esc(coach.error === 'offline' ? t('coachui.offlineStale') : coachErrorText(coach.error))}</p>` : '';
   const mine = hasCoach && me ? `
         <div class="group-title">${myCoachWord('Mon')}</div>
         <div class="group">
           <button class="cell cell--nav social-row coach-row" data-action="coach-open-mine">
-            <span class="social-row__main">${personAvatar(me)}<span class="social-row__text"><span class="social-row__name">${esc(personName(me))}</span>${sinceText(me) ? `<span class="cell__sub">Depuis le ${esc(sinceText(me))}</span>` : ''}</span></span>
+            <span class="social-row__main">${personAvatar(me)}<span class="social-row__text"><span class="social-row__name">${esc(personName(me))}</span>${sinceText(me) ? `<span class="cell__sub">${t('coachui.sinceDate', { date: esc(sinceText(me)) })}</span>` : ''}</span></span>
             ${icon('chevron.right', 16)}
           </button>${coachShareSettingsCell()}
         </div>
         <div class="group">
-          <button class="cell cell--destructive" data-action="coach-leave">Quitter ${myCoachWord('mon')}</button>
+          <button class="cell cell--destructive" data-action="coach-leave">${t('coachui.leave', { coach: myCoachWord('mon') })}</button>
         </div>
-        <div class="group-foot">Si tu quittes ${myCoachWord('ton')}, tes séances ne sont plus partagées. Les programmes ajoutés restent chez toi.</div>` : coachJoinHiddenByAge() ? coachJoinAgeHtml() : `
+        <div class="group-foot">${t('coachui.leaveFoot', { coach: myCoachWord('ton') })}</div>` : coachJoinHiddenByAge() ? coachJoinAgeHtml() : `
         <div class="social-hero coach-hero">
           <span class="social-hero__icon" aria-hidden="true">${icon('coach', 40)}</span>
-          <h2 class="social-hero__title">Entraîne-toi avec ${coachWord('un')}</h2>
-          <p class="social-hero__sub">Entre le code donné par ${coachWord('ton')}. Avant d'accepter, tu verras ce qu'${coachWord('il')} pourra voir et faire.</p>
+          <h2 class="social-hero__title">${t('coachui.trainWith', { coach: coachWord('un') })}</h2>
+          <p class="social-hero__sub">${t('coachui.enterCodeSub', { coach: coachWord('ton'), il: coachWord('il') })}</p>
         </div>
         <div class="group">
-          <button class="cell cell--action" data-action="coach-join"><span class="cell__title">Rejoindre ${coachWord('un')}</span></button>
+          <button class="cell cell--action" data-action="coach-join"><span class="cell__title">${t('coach.joinTitle', { coach: coachWord('un') })}</span></button>
         </div>
-        <div class="group-foot">Tu peux quitter ${coachWord('ton')} à tout moment.</div>`;
+        <div class="group-foot">${t('coachui.leaveAnytime', { coach: coachWord('ton') })}</div>`;
   const students = isCoach ? `
-        <div class="group-title">Tu es coach</div>
+        <div class="group-title">${t('coachui.youAreCoach')}</div>
         <div class="group">
           <button class="cell cell--nav" data-action="coach-open-students">
-            <span class="cell__body"><span class="cell__title">Mes élèves</span>${st ? `<span class="cell__sub">${st.students.length ? plural(st.students.length, 'élève', 'élèves') : 'Aucun élève pour l\'instant'}</span>` : ''}</span>
-            ${coachBadgeHtml(coachBadgeCoach(), plural(coachBadgeCoach(), 'nouvelle séance', 'nouvelles séances'))}
+            <span class="cell__body"><span class="cell__title">${t('coach.settingsStudents')}</span>${st ? `<span class="cell__sub">${st.students.length ? t('coachui.students', { n: st.students.length }) : t('coachui.noStudentsYet')}</span>` : ''}</span>
+            ${coachBadgeHtml(coachBadgeCoach(), t('coachui.newSessions', { n: coachBadgeCoach() }))}
             ${icon('chevron.right', 16)}
           </button>${coachDeskSettingsCell()}
         </div>` : '';
@@ -219,26 +219,26 @@ SCREENS.set('coach', { render: () => renderCoachSettings(), enter: () => { coach
 // « Vérification… » sur Suivant pendant l'appel. Renvoie le code accepté par coach_preview, ou null
 function coachCodeSheet() {
   return sheet({
-    title: 'Rejoindre', confirm: 'Suivant', focus: '#coachCode',
+    title: t('coach.settingsJoin'), confirm: t('common.next'), focus: '#coachCode',
     body: `<div class="coach-sheet">
-        <label class="coach-sheet__label" for="coachCode">Code reçu de ${coachWord('ton')}</label>
+        <label class="coach-sheet__label" for="coachCode">${t('coachui.codeFrom', { coach: coachWord('ton') })}</label>
         <input class="coach-code-input" id="coachCode" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off"
-               spellcheck="false" enterkeyhint="go" placeholder="Ex : K7M2-QX9P-R4TD" aria-describedby="coachCodeHelp">
-        <p class="coach-sheet__hint" id="coachCodeHelp" aria-live="polite">8 ou 12 lettres et chiffres. Tu peux coller tout le message d'invitation.</p>
+               spellcheck="false" enterkeyhint="go" placeholder="${t('coachui.codePh')}" aria-describedby="coachCodeHelp">
+        <p class="coach-sheet__hint" id="coachCodeHelp" aria-live="polite">${t('coachui.codeHint')}</p>
       </div>`,
     onConfirm: async panel => {
       const input = panel.querySelector('#coachCode'), help = panel.querySelector('#coachCodeHelp');
       const btn = panel.querySelector('.sheet__btn--confirm');
       const fail = msg => { help.textContent = msg; help.classList.add('coach-sheet__hint--bad'); input.setAttribute('aria-invalid', 'true'); haptic('medium'); return false; };
       const code = extractCoachCode(input.value);
-      if (!code) return fail('Code introuvable : il fait 8 ou 12 lettres et chiffres, comme K7M2-QX9P-R4TD.');
-      btn.disabled = true; btn.textContent = 'Vérification…';
+      if (!code) return fail(t('coachui.codeNotFound'));
+      btn.disabled = true; btn.textContent = t('coachui.checking');
       let r = await coachPreview(code);
       if (!r.ok && r.kind === 'username_required') {
-        btn.disabled = false; btn.textContent = 'Suivant';
+        btn.disabled = false; btn.textContent = t('common.next');
         return { code, needUsername: true };
       }
-      btn.disabled = false; btn.textContent = 'Suivant';
+      btn.disabled = false; btn.textContent = t('common.next');
       if (!r.ok) return fail(coachErrorText(r.kind));
       return { code };
     },
@@ -251,8 +251,8 @@ function coachJoinAgeHtml() {
   return `
         <div class="social-hero coach-hero">
           <span class="social-hero__icon" aria-hidden="true">${icon('coach', 40)}</span>
-          <h2 class="social-hero__title">Coach indisponible</h2>
-          <p class="social-hero__sub">Suivre ${coachWord('un')} est réservé aux 15 ans et plus, d'après la tranche d'âge transmise par Apple. Tout le reste de l'app reste disponible.</p>
+          <h2 class="social-hero__title">${t('coachui.unavailable')}</h2>
+          <p class="social-hero__sub">${t('coachui.ageBlocked', { coach: coachWord('un') })}</p>
         </div>`;
 }
 
@@ -277,12 +277,12 @@ async function coachJoinFlow() {
 // « Accepter » collés en bas, toujours visibles : l'interrupteur sous la liste passait sous la barre (panel du 07/11)
 function renderCoachJoin(code) {
   const pv = coach.preview?.code === code ? coach.preview.person : null;
-  const head = navBar({ title: 'Rejoindre', large: false });
+  const head = navBar({ title: t('coach.settingsJoin'), large: false });
   if (coachJoinHiddenByAge()) return `<div class="view view--grouped coach-join-view">${head}<div class="scr">${coachJoinAgeHtml()}</div></div>`;
-  if (!pv) return `<div class="view view--grouped coach-join-view">${head}<div class="scr"><div class="empty-note">Saisis de nouveau le code dans l'onglet Social.</div></div></div>`;
+  if (!pv) return `<div class="view view--grouped coach-join-view">${head}<div class="scr"><div class="empty-note">${t('coachui.codeAgain')}</div></div></div>`;
   const name = esc(personName(pv)), pf = coachFormOf(pv.user_id);
-  const list = items => `<div class="group">${items.map(([t, d]) => `
-          <div class="cell coach-join__item"><span class="cell__body"><span class="cell__title">${t}</span><span class="cell__sub">${d}</span></span></div>`).join('')}</div>`;
+  const list = items => `<div class="group">${items.map(([ti, d]) => `
+          <div class="cell coach-join__item"><span class="cell__body"><span class="cell__title">${ti}</span><span class="cell__sub">${d}</span></span></div>`).join('')}</div>`;
   const ok = socialAgeOk;
   // Photos de bilan (docs/PHOTOS_BILAN.md) : dites seulement là où l'envoi existe (coffre de l'app iPhone, tranche
   // d'âge d'Apple qui ne l'interdit pas) ; ailleurs, aucune photo ne peut partir
@@ -293,25 +293,25 @@ function renderCoachJoin(code) {
       <div class="scr">
         <div class="coach-join__who">
           ${personAvatar(pv, 'l')}
-          <span><span class="coach-join__name">${name}</span><span class="coach-join__sub">veut être ${coachWord('ton', pf)}</span>${cardBadgeHtml(pv.user_id, 'card-badge--who')}</span>
+          <span><span class="coach-join__name">${name}</span><span class="coach-join__sub">${t('coachui.wantsToBe', { coach: coachWord('ton', pf) })}</span>${cardBadgeHtml(pv.user_id, 'card-badge--who')}</span>
         </div>
-        ${coachTitle(`Ce ${elide('que', name)} verra`)}
-        ${list([['Toutes tes séances', 'Anciennes et nouvelles, avec exercices, séries et notes. Même celles masquées à ceux qui te suivent.']])}
-        ${coachTitle(`Ce ${elide('que', name)} pourra faire`)}
-        ${list([['Des programmes pour toi', 'Avec ses consignes. Tu choisis de les ajouter.'], ['Ses commentaires', 'Sous tes séances, dans l\'historique.'],
-          ['Des messages', 'Texte seul, entre vous deux. Supprimés si le suivi s\'arrête. Tu peux en signaler un.'],
-          ['Des plans de nutrition', 'Si tu les acceptes. Tu choisis de les suivre.']])}
-        ${coachTitle('Seulement si tu le choisis')}
-        ${list([['Poids et mensurations', `Rien au départ. Tu choisis dans Réglages › Social et coach › Partager avec ${coachWord('mon', pf)}.`],
-          ...(photos ? [['Des photos de bilan', `Celles que tu envoies depuis ton coffre, chiffrées pour ${coachWord('ton', pf)} seul${coachWord('e', pf)}. Tu peux les retirer.`]] : [])])}
-        ${coachTitle('Jamais visible')}
-        ${list([['Le reste', `Ni tes données Santé, ni ${photos ? 'les autres photos du coffre' : 'tes photos'}, ni tes programmes perso. Tu ne vois pas ses autres élèves, et eux ne te voient pas.`]])}
+        ${coachTitle(t('coachui.willSee', { name }))}
+        ${list([[t('coachui.seeAll'), t('coachui.seeAllSub')]])}
+        ${coachTitle(t('coachui.canDo', { name }))}
+        ${list([[t('coachui.doProgs'), t('coachui.doProgsSub')], [t('coachui.doNotes'), t('coachui.doNotesSub')],
+          [t('coachui.doChat'), t('coachui.doChatSub')],
+          [t('coachui.doDiet'), t('coachui.doDietSub')]])}
+        ${coachTitle(t('coachui.ifYouChoose'))}
+        ${list([[t('coachui.chooseWeight'), t('coachui.chooseWeightSub', { coach: coachWord('mon', pf) })],
+          ...(photos ? [[t('coachui.choosePhotos'), t('coachui.choosePhotosSub', { coach: coachWord('ton', pf), e: coachWord('e', pf) })]] : [])])}
+        ${coachTitle(t('coachui.neverVisible'))}
+        ${list([[t('coachui.theRest'), t('coachui.theRestSub', { photos: photos ? t('coachui.otherVaultPhotos') : t('coachui.yourPhotos') })]])}
         <div class="coach-join__foot">
           <button class="cell coach-join__age" data-action="coach-age" role="switch" aria-checked="${ok}">
-            <span class="cell__body"><span class="cell__title" id="coachAgeHint">J'ai 15 ans ou plus</span></span>
+            <span class="cell__body"><span class="cell__title" id="coachAgeHint">${t('coachui.age15')}</span></span>
             <span class="switch ${ok ? 'switch--on' : ''}" aria-hidden="true"><span class="switch__thumb"></span></span>
           </button>
-          <button class="btn ${ok ? 'btn--primary' : 'btn--secondary'} btn--full coach-accept" data-action="coach-accept" data-code="${esc(code)}" ${ok ? '' : 'disabled aria-describedby="coachAgeHint"'}>${ok ? 'Accepter' : 'Confirme ton âge pour accepter'}</button>
+          <button class="btn ${ok ? 'btn--primary' : 'btn--secondary'} btn--full coach-accept" data-action="coach-accept" data-code="${esc(code)}" ${ok ? '' : 'disabled aria-describedby="coachAgeHint"'}>${ok ? t('coachui.accept') : t('coachui.confirmAge')}</button>
         </div>
       </div>
     </div>`;
@@ -322,7 +322,7 @@ SCREENS.set('coach-join', { render: code => renderCoachJoin(code), enter: () => 
 
 // Exercice filmé par un coach partenaire : ouvre sa fiche, où la vidéo est lue (js/ui/exercise-video.js)
 function coachExVideoBtn(name) {
-  return `<button class="coach-prog__video" data-action="open-library-ex" data-name="${esc(name)}" aria-label="Voir la vidéo : ${esc(name)}">${icon('play', 11)}<span>Vidéo</span></button>`;
+  return `<button class="coach-prog__video" data-action="open-library-ex" data-name="${esc(name)}" aria-label="${esc(t('coachui.watchVideo', { name: exName(name) }))}">${icon('play', 11)}<span>${t('coachui.video')}</span></button>`;
 }
 
 // Aperçu des exercices d'un programme reçu (avant de l'ajouter)
@@ -334,7 +334,7 @@ function coachExPlanParts(e) {
   const out = [];
   // Fourchette, même sans bas réglé (4 sous le haut : repSpanOf) : plus de « Pompes · 3 séries » sans reps (panel vague 4)
   const span = repSpanOf(e);
-  if (span) out.push(`${span[0]} à ${span[1]} reps`);
+  if (span) out.push(t('coachui.repRange', { a: span[0], b: span[1] }));
   const it = intensText(e, { short: true });   // « 1re en cluster », « dernière en drop set »
   if (it) out.push(it);
   return out;
@@ -349,7 +349,7 @@ function coachProgPreviewHtml(item) {
   return `<div class="coach-prog__preview">${item.data.sessions.map(s => `
           <div class="coach-prog__sess">
             <div class="coach-prog__sess-name"><span class="hcell__dot" style="background:${esc(s.color)}" aria-hidden="true"></span>${esc(s.label)}</div>
-            <ul class="coach-prog__ex">${s.exercises.map(e => `<li><span class="coach-prog__ex-name">${esc(e.name)}</span>&nbsp;<span class="num">· ${setsRepsHtml(e)}</span>${coachExPlanParts(e).map(x => `&nbsp;<span class="coach-prog__ex-plan num">· ${esc(x)}</span>`).join('')}${gripText(e.grip, e) ? `&nbsp;<span class="coach-prog__ex-grip">· ${gripText(e.grip, e)}</span>` : ''}${exerciseVideo(e.name) ? coachExVideoBtn(e.name) : ''}${e.consigne ? `<span class="coach-prog__ex-tip">${esc(e.consigne)}</span>` : ''}</li>`).join('') || '<li>Aucun exercice</li>'}</ul>
+            <ul class="coach-prog__ex">${s.exercises.map(e => `<li><span class="coach-prog__ex-name">${esc(exName(e.name))}</span>&nbsp;<span class="num">· ${setsRepsHtml(e)}</span>${coachExPlanParts(e).map(x => `&nbsp;<span class="coach-prog__ex-plan num">· ${esc(x)}</span>`).join('')}${gripText(e.grip, e) ? `&nbsp;<span class="coach-prog__ex-grip">· ${gripText(e.grip, e)}</span>` : ''}${exerciseVideo(e.name) ? coachExVideoBtn(e.name) : ''}${e.consigne ? `<span class="coach-prog__ex-tip">${esc(e.consigne)}</span>` : ''}</li>`).join('') || `<li>${t('coachui.noExercise')}</li>`}</ul>
           </div>`).join('')}</div>`;
 }
 
@@ -369,9 +369,9 @@ function coachProgArtHtml(item, cls) {
 // État d'un programme reçu en une phrase courte (carte de tête de Mon coach)
 function coachProgStateText(item) {
   const { status, id } = coachStatus(item);
-  if (status === 'update') return 'Mise à jour à prendre';
-  if (status === 'new') return 'À ajouter à tes programmes';
-  return data.activeProgramme === id ? 'Ton programme actuel' : 'Dans tes programmes';
+  if (status === 'update') return t('coachui.stUpdate');
+  if (status === 'new') return t('coachui.stNew');
+  return data.activeProgramme === id ? t('coachui.stCurrent') : t('coachui.inYourProgs');
 }
 
 // Carte d'un programme reçu (Mon coach) : statut, nom et séances à gauche, vignette du groupe le plus travaillé à
@@ -380,26 +380,26 @@ function coachProgCardHtml(item) {
   const { status, id } = coachStatus(item);
   const nS = item.data.sessions.length, who = esc(coachName());
   const kept = status === 'current' && data.userProgrammes?.[id]?.fromCoach?.keptAt === item.sentAt && item.sentAt > (data.userProgrammes[id].fromCoach.sentAt || 0);
-  const eyebrow = status === 'update' ? `Mis à jour par ${who}` : status === 'new' ? `Nouveau programme ${elide('de', who)}` : `Reçu ${elide('de', who)}`;
+  const eyebrow = status === 'update' ? t('coachui.updatedBy', { who }) : status === 'new' ? t('coachui.newProgFrom', { who }) : t('nutri.receivedFrom', { coach: who });
   const open = coachProgOpen.has(item.id) && !item.meta;
   const art = coachProgArtHtml(item, 'coach-prog__img');
   const btn = status === 'current'
-    ? (kept ? `<p class="coach-prog__done">Tu as gardé ta version.</p>
-        <button class="btn btn--secondary coach-prog__btn" data-action="coach-take-prog" data-id="${esc(item.id)}">Prendre la version ${elide('de', who)}</button>`
-      : '<p class="coach-prog__done">Dans tes programmes</p>')
-    : `<button class="btn btn--primary coach-prog__btn" data-action="coach-add-prog" data-id="${esc(item.id)}" aria-label="${status === 'update' ? `Mettre à jour ${esc(item.data.name)}` : `Ajouter ${esc(item.data.name)} à mes programmes`}">${status === 'update' ? 'Mettre à jour' : 'Ajouter à mes programmes'}</button>`;
+    ? (kept ? `<p class="coach-prog__done">${t('coachui.keptYours')}</p>
+        <button class="btn btn--secondary coach-prog__btn" data-action="coach-take-prog" data-id="${esc(item.id)}">${t('coachui.takeVersionOf', { who })}</button>`
+      : `<p class="coach-prog__done">${t('coachui.inYourProgs')}</p>`)
+    : `<button class="btn btn--primary coach-prog__btn" data-action="coach-add-prog" data-id="${esc(item.id)}" aria-label="${status === 'update' ? t('coachui.updateName', { name: esc(item.data.name) }) : t('coachui.addNameToProgs', { name: esc(item.data.name) })}">${status === 'update' ? t('coachui.update') : t('coachui.addToProgs')}</button>`;
   return `
         <article class="coach-prog" id="coach-prog-${esc(item.id)}">
           <div class="coach-prog__head${art ? '' : ' coach-prog__head--noart'}">
             <div class="coach-prog__head-text">
               <div class="coach-prog__eyebrow">${eyebrow}${coachNewDotHtml(!item.seen)}</div>
               <h3 class="coach-prog__name">${esc(item.data.name)}</h3>
-              ${item.meta ? '<p class="coach-prog__meta">Détail disponible avec du réseau.</p>' : `<p class="coach-prog__meta">${plural(nS, 'séance', 'séances')}${nS ? ` : ${esc(item.data.sessions.map(s => s.label).join(', '))}` : ''}</p>`}
+              ${item.meta ? `<p class="coach-prog__meta">${t('coachui.detailOnline')}</p>` : `<p class="coach-prog__meta">${t('common.sessions', { n: nS })}${nS ? `${t('coachui.colon')}${esc(item.data.sessions.map(s => s.label).join(', '))}` : ''}</p>`}
             </div>
             ${art}
           </div>
           ${item.data.consigne ? `<p class="coach-prog__consigne">${icon('info.circle', 14)}<span>${esc(item.data.consigne)}</span></p>` : ''}
-          ${item.meta ? '' : `<button class="coach-prog__toggle" data-action="coach-prog-toggle" data-id="${esc(item.id)}" aria-expanded="${open}">${open ? 'Masquer les exercices' : 'Voir les exercices'} ${icon(open ? 'chevron.up' : 'chevron.down', 12)}</button>`}
+          ${item.meta ? '' : `<button class="coach-prog__toggle" data-action="coach-prog-toggle" data-id="${esc(item.id)}" aria-expanded="${open}">${open ? t('coachui.hideEx') : t('coachui.showEx')} ${icon(open ? 'chevron.up' : 'chevron.down', 12)}</button>`}
           ${open ? coachProgPreviewHtml(item) : ''}
           ${btn}
         </article>`;
@@ -410,7 +410,7 @@ function coachProgCardHtml(item) {
 // Pastille rouge « Nouveau », la même que les compteurs (panel coach t1 : un point rouge sans chiffre ne se comptait pas
 // dans « Mon coach 3 ») ; collée au dernier mot par une espace insécable, jamais seule sur sa ligne. VoiceOver lit
 // « Nouveau ».
-function coachNewDotHtml(on) { return on ? '\u00a0<span class="coach-new">Nouveau</span>' : ''; }
+function coachNewDotHtml(on) { return on ? `\u00a0<span class="coach-new">${t('coachui.new')}</span>` : ''; }
 // Commentaires non lus à l'arrivée sur Mon coach : marqués vus tout de suite (la pastille de l'onglet baisse),
 // leur point reste jusqu'au départ de l'écran pour qu'on voie lesquels étaient nouveaux
 let coachMineFresh = new Set();
@@ -418,7 +418,7 @@ let coachMineFresh = new Set();
 function coachNotesHtml(notes) {
   return `<div class="group">${notes.map(n => {
     const h = (data.history || []).find(x => x.id === n.session_id);
-    const label = h ? rawLabel(h.category, entryProg(h)) : 'Séance';
+    const label = h ? rawLabelShown(h.category, entryProg(h)) : t('coachui.session');
     return `<button class="cell ${h ? 'cell--nav' : ''} coach-note-row" ${h ? `data-action="coach-open-history" data-id="${esc(n.session_id)}"` : 'disabled'}>
             <span class="cell__body"><span class="cell__title">${esc(label)}${h ? ` · ${esc(fmtDate(h.date))}` : ''}${coachNewDotHtml(!n.seen || coachMineFresh.has(n.session_id))}</span><span class="coach-note-row__text">${esc(n.text)}</span></span>
             ${h ? icon('chevron.right', 16) : ''}
@@ -437,9 +437,9 @@ function coachMineProgHtml(inbox) {
           <button class="cmine-hero__prog${art ? '' : ' cmine-hero__prog--noart'}" data-action="coach-prog-jump" data-id="${esc(item.id)}">
             ${art ? `<span class="cmine-hero__pic">${art}</span>` : ''}
             <span class="cmine-hero__text">
-              <span class="cmine-hero__eyebrow">${inbox.programmes.length > 1 ? 'Dernier programme reçu' : 'Programme reçu'}</span>
+              <span class="cmine-hero__eyebrow">${inbox.programmes.length > 1 ? t('coachui.lastProgReceived') : t('coachui.progReceived')}</span>
               <span class="cmine-hero__name">${esc(item.data.name)}</span>
-              <span class="cmine-hero__sub">${n ? `${plural(n, 'séance', 'séances')}<span aria-hidden="true"> · </span><span class="visually-hidden">, </span>` : ''}${coachProgStateText(item)}</span>
+              <span class="cmine-hero__sub">${n ? `${t('common.sessions', { n })}<span aria-hidden="true"> · </span><span class="visually-hidden">, </span>` : ''}${coachProgStateText(item)}</span>
             </span>
             ${icon('chevron.right', 16)}
           </button>`;
@@ -450,17 +450,17 @@ function renderCoachMine() {
   const p = myCoach();
   if (!p) {
     return `<div class="view view--grouped coach-mine-view">${head}<div class="scr">${!coach.state && coach.error
-      ? coachOfflineNote(coach.error, `Pas d'Internet. ${myCoachWord('Ton')} s'affichera quand le réseau reviendra.`)
-      : coach.state ? '<div class="empty-note">Tu n\'as pas de coach. Rejoins-en un depuis l\'onglet Social.</div>' : '<div class="empty-note">Chargement…</div>'}</div></div>`;
+      ? coachOfflineNote(coach.error, t('coachui.offlineCoach', { coach: myCoachWord('Ton') }))
+      : coach.state ? `<div class="empty-note">${t('coachui.noCoach')}</div>` : `<div class="empty-note">${t('social.loading')}</div>`}</div></div>`;
   }
   const inbox = coach.inbox;
   // Nom de son affiche (s'il l'a partagée) et sa photo de profil : l'élève reconnaît la coach qui l'a fait venir,
   // @pseudo dessous (5e panel)
   const posterNm = coachPosterNameOf(p.user_id), shownName = posterNm || personName(p);
-  const stale = !coach.state && coach.error ? `<p class="social-inline-error" role="status">${esc(coach.error === 'offline' ? 'Pas d\'Internet : dernières nouvelles gardées sur ${thePhone()}.' : coachErrorText(coach.error))}</p>` : '';
+  const stale = !coach.state && coach.error ? `<p class="social-inline-error" role="status">${esc(coach.error === 'offline' ? t('coachui.offlineKept', { phone: thePhone() }) : coachErrorText(coach.error))}</p>` : '';
   const progs = inbox ? (inbox.programmes.length ? inbox.programmes.map(coachProgCardHtml).join('')
-    : '<div class="empty-note coach-empty">Aucun programme reçu.</div>') : '<div class="empty-note coach-empty">Chargement…</div>';
-  const notes = inbox?.notes.length ? `<div class="group-title">Commentaires</div>${coachNotesHtml(inbox.notes)}` : '';
+    : `<div class="empty-note coach-empty">${t('coachui.noProgReceived')}</div>`) : `<div class="empty-note coach-empty">${t('social.loading')}</div>`;
+  const notes = inbox?.notes.length ? `<div class="group-title">${t('coachui.comments')}</div>${coachNotesHtml(inbox.notes)}` : '';
   return `
     <div class="view view--grouped coach-mine-view">
       ${head}
@@ -469,7 +469,7 @@ function renderCoachMine() {
         <div class="cmine-hero">
           <div class="coach-join__who coach-mine__who">
             ${personAvatar(p, 'l')}
-            <span><span class="coach-join__name" role="heading" aria-level="1" data-echo-title>${nameBreakHtml(shownName)}</span>${posterNm && p.username ? `<span class="coach-join__sub coach-mine__handle">@${nameBreakHtml(p.username)}</span>` : ''}<span class="coach-join__sub">${myCoachWord('Ton')}${sinceText(p) ? ` depuis le ${esc(sinceText(p))}` : ''}</span>${cardBadgeHtml(p.user_id, 'card-badge--who')}</span>
+            <span><span class="coach-join__name" role="heading" aria-level="1" data-echo-title>${nameBreakHtml(shownName)}</span>${posterNm && p.username ? `<span class="coach-join__sub coach-mine__handle">@${nameBreakHtml(p.username)}</span>` : ''}<span class="coach-join__sub">${myCoachWord('Ton')}${sinceText(p) ? t('coachui.sinceLow', { date: esc(sinceText(p)) }) : ''}</span>${cardBadgeHtml(p.user_id, 'card-badge--who')}</span>
           </div>
           ${coachMineProgHtml(inbox)}
         </div>
@@ -481,14 +481,14 @@ function renderCoachMine() {
         ${cphMineCellHtml()}
         ${typeof ckmMineCellHtml === 'function' ? ckmMineCellHtml() : ''}
         ${notes}
-        <div class="group-title">Programmes reçus</div>
+        <div class="group-title">${t('coachui.progsReceived')}</div>
         <div class="coach-progs">${progs}</div>
         ${dietInboxHtml()}
         <div class="group group--gap">
           ${cardBadgeReportCell(p.user_id)}
-          <button class="cell cell--destructive" data-action="coach-leave">Quitter ${myCoachWord('mon')}</button>
+          <button class="cell cell--destructive" data-action="coach-leave">${t('coachui.leave', { coach: myCoachWord('mon') })}</button>
         </div>
-        <div class="group-foot">Si tu quittes ${myCoachWord('ton')}, tes séances ne sont plus partagées et vos messages sont supprimés.</div>
+        <div class="group-foot">${t('coachui.leaveFootChat', { coach: myCoachWord('ton') })}</div>
       </div>
     </div>`;
 }
@@ -517,11 +517,11 @@ function coachHomeCard() {
     cards.push(`
     <section class="home-card account-card coach-home" aria-labelledby="coachCardTitle">
       <div class="account-card__text">
-        <h2 class="account-card__title" id="coachCardTitle">${upd ? `Programme mis à jour par ${who}` : `Nouveau programme ${elide('de', who)}`}</h2>
+        <h2 class="account-card__title" id="coachCardTitle">${upd ? t('coachui.progUpdatedBy', { who }) : t('coachui.newProgFrom', { who })}</h2>
         <p class="account-card__sub">${esc(item.data.name)}</p>
       </div>
-      <button class="account-card__btn" data-action="coach-add-prog" data-id="${esc(item.id)}" aria-label="${upd ? `Mettre à jour ${esc(item.data.name)}` : `Ajouter ${esc(item.data.name)} à mes programmes`}">${upd ? 'Mettre à jour' : 'Ajouter'}</button>
-      <button class="account-card__close" data-action="coach-dismiss-prog" data-id="${esc(item.id)}" aria-label="Plus tard">${icon('xmark', 16)}</button>
+      <button class="account-card__btn" data-action="coach-add-prog" data-id="${esc(item.id)}" aria-label="${upd ? t('coachui.updateName', { name: esc(item.data.name) }) : t('coachui.addNameToProgs', { name: esc(item.data.name) })}">${upd ? t('coachui.update') : t('coachui.add')}</button>
+      <button class="account-card__close" data-action="coach-dismiss-prog" data-id="${esc(item.id)}" aria-label="${t('common.later')}">${icon('xmark', 16)}</button>
     </section>`);
   }
   const note = coach.inbox.notes.find(n => !n.seen && (data.history || []).some(h => h.id === n.session_id));
@@ -530,11 +530,11 @@ function coachHomeCard() {
     cards.push(`
     <section class="home-card account-card coach-home coach-home--note" aria-labelledby="coachNoteTitle">
       <div class="account-card__text">
-        <h2 class="account-card__title" id="coachNoteTitle">${who} a commenté ta séance</h2>
-        <p class="account-card__sub">${esc(rawLabel(h.category, entryProg(h)))} · ${esc(fmtDate(h.date))}</p>
+        <h2 class="account-card__title" id="coachNoteTitle">${t('coachui.commentedYours', { who })}</h2>
+        <p class="account-card__sub">${esc(rawLabelShown(h.category, entryProg(h)))} · ${esc(fmtDate(h.date))}</p>
       </div>
-      <button class="account-card__btn" data-action="coach-open-history" data-id="${esc(note.session_id)}" aria-label="Lire le commentaire">Lire</button>
-      <button class="account-card__close" data-action="coach-dismiss-note" data-id="${esc(note.session_id)}" aria-label="Plus tard">${icon('xmark', 16)}</button>
+      <button class="account-card__btn" data-action="coach-open-history" data-id="${esc(note.session_id)}" aria-label="${t('coachui.readComment')}">${t('coachui.read')}</button>
+      <button class="account-card__close" data-action="coach-dismiss-note" data-id="${esc(note.session_id)}" aria-label="${t('common.later')}">${icon('xmark', 16)}</button>
     </section>`);
   }
   return cards.join('');
@@ -560,22 +560,22 @@ async function addCoachProgrammeFlow(progId, { take = false } = {}) {
   // Séance en cours sur ce programme : la mise à jour attend la fin de la séance (ses exercices et ses
   // séances changeraient en pleine séance)
   if (status === 'update' && activeSession?.programme === localId) {
-    await dialog({ title: 'Séance en cours', message: `Termine la séance, puis mets à jour « ${name} » depuis ${myCoachWord('Mon')}.`,
-      actions: [{ label: 'OK', style: 'preferred' }] });
+    await dialog({ title: t('coachui.sessionRunning'), message: t('coachui.sessionRunningMsg', { name, coach: myCoachWord('Mon') }),
+      actions: [{ label: t('common.ok'), style: 'preferred' }] });
     return;
   }
   if (take) {
-    if (!(await confirmSheet('Prendre sa version ?', `Tes changements de « ${name} » seront remplacés. Les séances faites restent dans l'historique.`, 'Prendre sa version'))) return;
+    if (!(await confirmSheet(t('coachui.takeTheirsQ'), t('coachui.takeTheirsMsg', { name }), t('coachui.takeTheirs')))) return;
   } else if (status === 'update' && st.modified) {
-    const choice = await dialog({ type: 'sheet', title: 'Remplacer tes changements ?',
-      message: `Tu as modifié « ${name} ». La nouvelle version ${elide('de', coachName())} remplace tes changements. Les séances faites restent dans l'historique.`,
-      actions: [{ label: 'Prendre la nouvelle version', value: 'replace', style: 'destructive' }, { label: 'Garder ma version', value: 'keep' }, { label: 'Annuler', style: 'cancel' }] });
+    const choice = await dialog({ type: 'sheet', title: t('coachui.replaceQ'),
+      message: t('coachui.replaceMsg', { name, coach: coachName() }),
+      actions: [{ label: t('coachui.takeNew'), value: 'replace', style: 'destructive' }, { label: t('coachui.keepMine'), value: 'keep' }, { label: t('common.cancel'), style: 'cancel' }] });
     if (!choice) return;
     if (choice === 'keep') {
       keepMyCoachProgramme(data, item, myCoach()?.user_id || null);
       save();
       coachMarkInboxSeen('programme', item.id);
-      showToast('Version gardée');
+      showToast(t('coachui.versionKept'));
       render();
       return;
     }
@@ -586,12 +586,12 @@ async function addCoachProgrammeFlow(progId, { take = false } = {}) {
   save();
   haptic();
   coachMarkInboxSeen('programme', item.id);
-  if (status === 'update') { showToast(`« ${name} » mis à jour`); render(); return; }
+  if (status === 'update') { showToast(t('coachui.progUpdated', { name })); render(); return; }
   render();
-  if (data.activeProgramme === id || activeSession) { showToast(`« ${name} » ajouté à tes programmes`); return; }
-  const go = await dialog({ title: 'Programme ajouté', message: `Passer à « ${name} » maintenant ? L'historique est conservé.`,
-    actions: [{ label: 'Plus tard', style: 'cancel' }, { label: 'Passer à ce programme', value: true, style: 'preferred' }] });
-  if (go === true) { activateProgramme(id); save(); showToast(`Programme : ${name}`); render(); }
+  if (data.activeProgramme === id || activeSession) { showToast(t('coachui.progAdded', { name })); return; }
+  const go = await dialog({ title: t('coachui.progAddedTitle'), message: t('coachui.switchNow', { name }),
+    actions: [{ label: t('common.later'), style: 'cancel' }, { label: t('coachui.switchTo'), value: true, style: 'preferred' }] });
+  if (go === true) { activateProgramme(id); save(); showToast(t('coachui.progToast', { name })); render(); }
 }
 
 // ── Élève : consignes, commentaire, notes ───────────────────
@@ -605,8 +605,8 @@ function coachFromLine(progId) {
   const up = coachProgOf(progId);
   if (!up) return '';
   const name = up.fromCoach.name;
-  if (myCoach()?.user_id && myCoach().user_id === up.fromCoach.coachId) return `De ${myCoachWord('ton')} ${esc(name || myCoach().username || '')}`.trim();
-  return name ? `Reçu ${elide('de', esc(name))}` : '';
+  if (myCoach()?.user_id && myCoach().user_id === up.fromCoach.coachId) return t('coachui.fromCoachName', { coach: myCoachWord('ton'), name: esc(name || myCoach().username || '') }).trim();
+  return name ? t('nutri.receivedFrom', { coach: esc(name) }) : '';
 }
 
 // Accueil : muscles d'une séance d'un programme reçu (le coach n'envoie pas de description) : les plus
@@ -620,7 +620,7 @@ function coachEditorConsigneHtml(progId) {
   const up = coachProgOf(progId);
   if (!up?.consigne) return '';
   return `
-        ${coachTitle(`Consigne ${elide('de', esc(coachAuthor(up)))}`)}
+        ${coachTitle(t('coachui.tipFrom', { who: esc(coachAuthor(up)) }))}
         <div class="group group--pad"><p class="coach-consigne">${esc(up.consigne)}</p></div>`;
 }
 // Programme › Séance : consigne d'un exercice sous son nom (texte normal, petite icône, 3 lignes)
@@ -646,12 +646,12 @@ function coachTipHtml(key, title, text) {
 function coachSessionTipHtml(ex, label = '') {
   const tip = coachTipOf(ex);
   if (!tip) return '';
-  return coachTipHtml(ex.exId, `${label ? `${esc(label)} · ` : ''}Consigne ${elide('de', esc(coachAuthor(coachProgOf(activeSession.programme))))}`, tip);
+  return coachTipHtml(ex.exId, `${label ? `${esc(label)} · ` : ''}${t('coachui.tipFrom', { who: esc(coachAuthor(coachProgOf(activeSession.programme))) })}`, tip);
 }
 function coachSessionProgTipHtml() {
   const up = activeSession && coachProgOf(activeSession.programme);
   if (!up?.consigne) return '';
-  return `<div class="coach-tip-wrap">${coachTipHtml('', `Consigne du programme · ${esc(coachAuthor(up))}`, up.consigne)}</div>`;
+  return `<div class="coach-tip-wrap">${coachTipHtml('', t('coachui.progTipFrom', { who: esc(coachAuthor(up)) }), up.consigne)}</div>`;
 }
 
 // Historique › Séance : commentaire du coach ; liste de l'Historique : petite bulle
@@ -659,12 +659,12 @@ function historyCoachGroup(h) {
   const n = coachNoteFor(h.id);
   if (!n) return '';
   return `
-        <div class="group-title">Commentaire de ${myCoachWord('ton')}</div>
+        <div class="group-title">${t('coachui.commentFrom', { coach: myCoachWord('ton') })}</div>
         <div class="group group--pad"><p class="hnotes coach-note">${esc(n.text)}</p></div>`;
 }
 function coachHistoryMark(h) {
   if (!coachNoteFor(h.id)) return '';
-  return `<span class="coach-mark" role="img" aria-label="Commentée par ${myCoachWord('ton')}">${icon('bubble.left', 14)}</span>`;   // bulle vide : un commentaire ; la bulle à lignes reste aux messages privés
+  return `<span class="coach-mark" role="img" aria-label="${t('coachui.commentedBy', { coach: myCoachWord('ton') })}">${icon('bubble.left', 14)}</span>`;   // bulle vide : un commentaire ; la bulle à lignes reste aux messages privés
 }
 // Ouverture d'Historique › Séance : son commentaire est vu
 function coachHistoryMount() {
@@ -674,7 +674,7 @@ function coachHistoryMount() {
 }
 // Bilan : sous les notes, quand on a un coach
 function coachNotesHint() {
-  return account.user && myCoach() ? `<p class="coach-notes-hint">${myCoachWord('Ton')} voit la note de séance.</p>` : '';
+  return account.user && myCoach() ? `<p class="coach-notes-hint">${t('coachui.seesNote', { coach: myCoachWord('Ton') })}</p>` : '';
 }
 
 // ── Coach : Mes élèves ──────────────────────────────────────
@@ -705,13 +705,13 @@ function coachRowsHtml(v = coachTeamView()) {
   const page = v.shown.slice(0, coachShownN);
   const rest = v.shown.length - page.length;
   const none = !v.shown.length && coach.state.students.length
-    ? `<div class="cell" id="coachSearchNone"><span class="cell__sub social-empty">${coachSearchQ ? 'Aucun élève ne correspond.' : 'Aucun élève dans ce filtre.'}</span></div>` : '';
-  return `${page.map(({ st, pr }) => coachStudentRowHtml(st, pr, v.now)).join('') || none || '<div class="cell"><span class="cell__sub social-empty">Aucun élève pour l\'instant</span></div>'}${rest > 0
-    ? `<button class="cell cell--action coach-more-rows" data-action="coach-more-rows">Afficher ${plural(Math.min(rest, COACH_ROWS_PAGE), 'élève de plus', 'élèves de plus')}</button>` : ''}`;
+    ? `<div class="cell" id="coachSearchNone"><span class="cell__sub social-empty">${coachSearchQ ? t('coachui.noMatch') : t('coachui.noneInFilter')}</span></div>` : '';
+  return `${page.map(({ st, pr }) => coachStudentRowHtml(st, pr, v.now)).join('') || none || `<div class="cell"><span class="cell__sub social-empty">${t('coachui.noStudentsYet')}</span></div>`}${rest > 0
+    ? `<button class="cell cell--action coach-more-rows" data-action="coach-more-rows">${t('coachui.showMoreStudents', { n: Math.min(rest, COACH_ROWS_PAGE) })}</button>` : ''}`;
 }
 function coachFiltersHtml(v) {
   if (!v.counts) return '';
-  return `<div class="coach-filters" role="group" aria-label="Filtrer les élèves">${COACH_FILTERS.map(([k, l]) =>
+  return `<div class="coach-filters" role="group" aria-label="${t('coachui.filterAria')}">${COACH_FILTERS.map(([k, l]) =>
     `<button class="coach-filter${v.filter === k ? ' coach-filter--on' : ''}" data-action="coach-filter" data-filter="${k}" aria-pressed="${v.filter === k}">${esc(l)} <span class="coach-filter__n num">${v.counts[k]}</span></button>`).join('')}</div>`;
 }
 // Liste seule redessinée (recherche, filtre, « Afficher plus ») ; le compteur des filtres suit
@@ -757,44 +757,44 @@ const coachCompact = () => typeof window.matchMedia === 'function' && window.mat
 function coachTeamHtml() {
   const st = coach.state;
   if (!st) return coach.error
-    ? coachOfflineNote(coach.error, 'Pas d\'Internet. Tes élèves s\'afficheront quand le réseau reviendra.') : '<div class="empty-note">Chargement…</div>';
+    ? coachOfflineNote(coach.error, t('coachui.offlineStudents')) : `<div class="empty-note">${t('social.loading')}</div>`;
   if (!st.is_coach) return `<div class="empty-note">${esc(coachErrorText('not_coach'))}</div>`;
   // Lignes triées, avec le signal de progression de chaque élève (js/features/coach-progress-ui.js), filtrées et par pages
   const v = coachTeamView();
   const compact = coachCompact();
   const invites = st.invites.map(i => `
           <div class="cell coach-invite">
-            <span class="cell__body"><span class="cell__title coach-code num">${esc(i.code)}</span><span class="cell__sub">Jusqu'au ${esc(fmtDate(i.expires_at, 'short'))}</span></span>
-            <button class="coach-icon-btn" data-action="coach-share-invite" data-code="${esc(i.code)}" aria-label="Partager le code ${esc(i.code)}">${icon('square.and.arrow.up', 20)}</button>
-            <button class="social-x" data-action="coach-revoke-invite" data-code="${esc(i.code)}" aria-label="Supprimer le code ${esc(i.code)}">${icon('xmark', 14)}</button>
+            <span class="cell__body"><span class="cell__title coach-code num">${esc(i.code)}</span><span class="cell__sub">${t('coachui.until', { date: esc(fmtDate(i.expires_at, 'short')) })}</span></span>
+            <button class="coach-icon-btn" data-action="coach-share-invite" data-code="${esc(i.code)}" aria-label="${t('coachui.shareCode', { code: esc(i.code) })}">${icon('square.and.arrow.up', 20)}</button>
+            <button class="social-x" data-action="coach-revoke-invite" data-code="${esc(i.code)}" aria-label="${t('coachui.deleteCode', { code: esc(i.code) })}">${icon('xmark', 14)}</button>
           </div>`).join('');
   const removed = st.removed.length ? `
-        <div class="group-title">Retirés</div>
+        <div class="group-title">${t('coachui.removed')}</div>
         <div class="group">${st.removed.map(p => personRowHtml(p,
-          `<button class="social-pill" data-action="coach-allow" data-uid="${esc(p.user_id)}" aria-label="${esc(`Autoriser ${personName(p)} à revenir`)}">Autoriser</button>`, 'Ne peut plus revenir avec tes codes')).join('')}</div>
-        <div class="group-foot">« Autoriser » lui permet de revenir avec un de tes codes.</div>` : '';
+          `<button class="social-pill" data-action="coach-allow" data-uid="${esc(p.user_id)}" aria-label="${esc(t('coachui.allowAria', { name: personName(p) }))}">${t('coachui.allow')}</button>`, t('coachui.cantRejoin'))).join('')}</div>
+        <div class="group-foot">${t('coachui.allowFoot')}</div>` : '';
   return `
-        ${coach.error ? `<p class="social-inline-error" role="status">${esc(coach.error === 'offline' ? 'Pas d\'Internet : liste pas à jour.' : coachErrorText(coach.error))}</p>` : ''}
+        ${coach.error ? `<p class="social-inline-error" role="status">${esc(coach.error === 'offline' ? t('coachui.offlineList') : coachErrorText(coach.error))}</p>` : ''}
         ${coachTierBannerHtml()}
         ${coachTeamWeekHtml(st.students)}
         ${compact ? '' : coachPlanningCellHtml()}
-        <div class="group-title">Élèves${st.students.length ? ` (${st.students.length})` : ''}</div>
-        ${st.students.length >= COACH_SEARCH_FROM ? `<div class="social-search"><span class="social-search__icon" aria-hidden="true">${icon('magnifyingglass', 17)}</span><input type="search" id="coachSearch" maxlength="${SEARCH_MAX}" class="search social-search__input" placeholder="Rechercher un élève" aria-label="Rechercher un élève par son pseudo"
+        <div class="group-title">${t('coachui.studentsTitle')}${st.students.length ? ` (${st.students.length})` : ''}</div>
+        ${st.students.length >= COACH_SEARCH_FROM ? `<div class="social-search"><span class="social-search__icon" aria-hidden="true">${icon('magnifyingglass', 17)}</span><input type="search" id="coachSearch" maxlength="${SEARCH_MAX}" class="search social-search__input" placeholder="${t('coachui.searchPh')}" aria-label="${t('coachui.searchAria')}"
             autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${esc(coachSearchQ)}"></div>` : ''}
         <div id="coachFilters">${coachFiltersHtml(v)}</div>
         <div class="group" id="coachRows">${coachRowsHtml(v)}</div>
-        <div class="group-foot">${st.students.length > 1 ? PROGRESS_SORT_FOOT : 'Tes élèves ne se voient pas entre eux.'}${st.students.some(s => chatPushOffOf(s.user_id)) ? ` ${icon('bell.slash', 13)} : notifications coupées, l'élève voit tes messages en ouvrant l'app.` : ''}</div>
+        <div class="group-foot">${st.students.length > 1 ? PROGRESS_SORT_FOOT : t('coachui.dontSeeEachOther')}${st.students.some(s => chatPushOffOf(s.user_id)) ? ` ${icon('bell.slash', 13)}${t('coachui.pushOffFoot')}` : ''}</div>
         ${compact ? coachPlanningCellHtml() : ''}
         ${coachDeskCardHtml()}
         ${cphTeamSetupHtml(st.students)}
-        <div class="group-title">Invitations</div>
+        <div class="group-title">${t('coachui.invites')}</div>
         <div class="group">
           ${coachPermanentCodeHtml()}
           ${coachPro.code ? coachPosterCellHtml() : ''}
           ${invites}
-          <button class="cell cell--action" data-action="coach-invite" ${coachInviteBusy ? 'disabled' : ''}>${icon('plus', 20)}<span>${coachPro.code ? (coachReusableInvite() ? 'Partager le code de 7 jours' : 'Créer un code de 7 jours') : 'Inviter un élève'}</span></button>
+          <button class="cell cell--action" data-action="coach-invite" ${coachInviteBusy ? 'disabled' : ''}>${icon('plus', 20)}<span>${coachPro.code ? (coachReusableInvite() ? t('coachui.share7') : t('coachui.create7')) : t('coachui.inviteStudent')}</span></button>
         </div>
-        <div class="group-foot">${coachPro.code ? 'Les codes de 7 jours expirent au bout d\'une semaine. ' : 'Ces codes sont valables 7 jours et servent à plusieurs élèves. '}L'élève saisit le code dans Social › Rejoindre ${coachWord('un')}.</div>
+        <div class="group-foot">${coachPro.code ? t('coachui.codes7Expire') : t('coachui.codes7Valid')}${t('coachui.studentEnters', { coach: coachWord('un') })}</div>
         ${removed}`;
 }
 // Code coach permanent, en tête des invitations : c'est lui qui va dans la bio, les codes de 7 jours viennent
@@ -810,14 +810,14 @@ function coachCodeCellHtml(code, { main = false } = {}) {
   const shown = formatCoachCode(code);
   const blocks = shown.split(/(?<=-)/).map(b => `<span class="coach-code__blk">${esc(b)}</span>`).join('');
   return `<div class="cell coach-code-cell${main ? ' coach-code-cell--main' : ''}">
-            <span class="cell__body"><span class="cell__title coach-code coach-code--fit num">${blocks}</span><span class="cell__sub">Code permanent, à mettre dans ta bio</span></span>
-            <span class="coach-code-cell__btns"><button class="coach-icon-btn coach-copy-btn" data-action="coach-copy-code" data-code="${esc(shown)}" aria-label="Copier ton code coach">${icon('doc.on.doc', 20)}</button><button class="coach-icon-btn" data-action="coach-share-invite" data-code="${esc(code)}" aria-label="Partager ton code coach">${icon('square.and.arrow.up', 20)}</button></span>
+            <span class="cell__body"><span class="cell__title coach-code coach-code--fit num">${blocks}</span><span class="cell__sub">${t('coachui.permanentCode')}</span></span>
+            <span class="coach-code-cell__btns"><button class="coach-icon-btn coach-copy-btn" data-action="coach-copy-code" data-code="${esc(shown)}" aria-label="${t('coachui.copyCodeAria')}">${icon('doc.on.doc', 20)}</button><button class="coach-icon-btn" data-action="coach-share-invite" data-code="${esc(code)}" aria-label="${t('coachui.shareCodeAria')}">${icon('square.and.arrow.up', 20)}</button></span>
           </div>`;
 }
 function renderCoachStudents() {
   return `
     <div class="view view--grouped coach-students-view">
-      ${navBar({ title: 'Mes élèves', large: false })}
+      ${navBar({ title: t('coach.settingsStudents'), large: false })}
       <div class="scr coach-team">${coachTeamHtml()}</div>
     </div>`;
 }
@@ -849,8 +849,8 @@ function coachStudent(uid) { return coach.state?.students.find(s => s.user_id ==
 // Élèves à qui j'ai envoyé ce programme (« camille », « camille et léo », « camille et 2 autres »), '' sinon
 function coachSentToNames(progId) {
   const names = (coach.state?.students || []).filter(st => st.sent?.some(x => x.id === progId)).map(personName);
-  if (names.length <= 2) return names.join(' et ');
-  return `${names[0]} et ${plural(names.length - 1, 'autre', 'autres')}`;
+  if (names.length <= 2) return names.join(t('coachui.and'));
+  return t('coachui.nameAndOthers', { name: names[0], n: names.length - 1 });
 }
 
 // Couleur d'une séance d'élève : celle de ma séance si elle vient de mon programme, sinon comme le fil
@@ -889,14 +889,14 @@ function coachSessionBodyHtml(exercises) {
 function coachSessionCell(uid, row) {
   const s = row.s, mine = coachOwnProgrammeName(s.programme), plan = coachPlanOf(s);
   const recs = Array.isArray(s.records) ? s.records.length : 0;
-  const recMark = recs ? `<span class="hcell__rec num">${medalSvg(14)}${plural(recs, 'record', 'records')}</span>` : '';
+  const recMark = recs ? `<span class="hcell__rec num">${medalSvg(14)}${t('common.records', { n: recs })}</span>` : '';
   return `
           <div class="hrow coach-sess-row"><button class="hcell hcell--card mgc coach-sess" data-action="coach-open-session" data-uid="${esc(uid)}" data-id="${esc(row.id)}">
             <span class="hcell__body mgc__text">
-              <span class="hcell__title">${esc(s.label)}</span>
+              <span class="hcell__title">${esc(sessionLabelShown(s.category, s.label))}</span>
               <span class="hcell__when"><span class="hcell__date">${fmtDate(row.doneAt)}</span>${recMark}</span>
-              <span class="hcell__sub num">${esc(publicMetaLine(s))}${plan ? ` · ${plan.done}/${plan.total} séries` : ''}</span>
-              ${mine || row.note ? `<span class="coach-sess__tags">${mine ? '<span class="coach-tag">Envoyé par toi</span>' : ''}${row.note ? '<span class="coach-tag coach-tag--note">Commentée</span>' : ''}</span>` : ''}
+              <span class="hcell__sub num">${esc(publicMetaLine(s))}${plan ? t('coachui.planSets', { done: plan.done, total: plan.total }) : ''}</span>
+              ${mine || row.note ? `<span class="coach-sess__tags">${mine ? `<span class="coach-tag">${t('coachui.sentByYou')}</span>` : ''}${row.note ? `<span class="coach-tag coach-tag--note">${t('coachui.commented')}</span>` : ''}</span>` : ''}
             </span>
             ${coachSessionBodyHtml(s.exercises)}
             ${icon('chevron.right', 16)}
@@ -922,11 +922,11 @@ function coachStudentHeroHtml(uid) {
   const when = ls ? capitalize(fmtDate(ls.done_at)).replace(/ /g, '\u00a0') : '';
   const text = `
             <span class="cstu-hero__text">
-              <span class="cstu-hero__eyebrow">Dernière séance</span>
-              <span class="cstu-hero__name">${ls ? esc(ls.label) : 'Pas encore de séance'}</span>
-              ${ls ? `<span class="cstu-hero__info num">${esc(when)}${mine ? '<span aria-hidden="true"> · </span><span class="visually-hidden">, </span>programme envoyé par toi' : ''}</span>` : ''}
+              <span class="cstu-hero__eyebrow">${t('coachui.lastSession')}</span>
+              <span class="cstu-hero__name">${ls ? esc(sessionLabelShown(ls.category, ls.label)) : t('coachui.noSessionYet')}</span>
+              ${ls ? `<span class="cstu-hero__info num">${esc(when)}${mine ? '<span aria-hidden="true"> · </span><span class="visually-hidden">, </span>' + t('coachui.progSentByYouLow') : ''}</span>` : ''}
               ${facts ? `<span class="cstu-hero__info num">${esc(facts)}</span>` : ''}
-              ${recs ? `<span class="hcell__rec cstu-hero__rec num">${medalSvg(14)}${plural(recs, 'record', 'records')}</span>` : ''}
+              ${recs ? `<span class="hcell__rec cstu-hero__rec num">${medalSvg(14)}${t('common.records', { n: recs })}</span>` : ''}
             </span>
             ${ls && g ? progThumbHtml(g, 'cstu-hero__img') : ''}`;
   const top = row
@@ -943,9 +943,9 @@ function coachStudentHeroHtml(uid) {
     const on = days.map((x, i) => { const d = new Date(now); d.setDate(d.getDate() - (6 - i)); return x ? WEEK_NAMES[(d.getDay() + 6) % 7] : ''; }).filter(Boolean);
     week = `
           <div class="cstu-hero__week">
-            <span class="cstu-hero__week-head"><span class="cstu-hero__eyebrow">Jours de séance</span><span class="cstu-hero__count num" aria-hidden="true"><b>${days.filter(Boolean).length}</b> sur 7</span></span>
+            <span class="cstu-hero__week-head"><span class="cstu-hero__eyebrow">${t('coachui.sessionDays')}</span><span class="cstu-hero__count num" aria-hidden="true">${t('coachui.daysOf7', { n: days.filter(Boolean).length })}</span></span>
             <span class="week__days" aria-hidden="true">${dots}</span>
-            <span class="visually-hidden">${on.length ? `${on.length} sur les 7 derniers jours : ${on.join(', ')}.` : 'Aucun sur les 7 derniers jours.'}</span>
+            <span class="visually-hidden">${on.length ? t('coachui.last7Spoken', { n: on.length, days: on.join(', ') }) : t('coachui.last7None')}</span>
           </div>`;
   }
   return `
@@ -954,25 +954,25 @@ function coachStudentHeroHtml(uid) {
 
 function renderCoachStudent(uid) {
   const p = coachStudent(uid);
-  const head = navBar({ title: p ? '' : 'Élève' });   // le nom est dans l'en-tête, la barre le reprend au défilement (panel t5)
-  if (!p) return `<div class="view view--grouped coach-student-view">${head}<div class="scr"><div class="empty-note">${coach.state ? 'Cette personne ne fait plus partie de tes élèves.' : 'Chargement…'}</div></div></div>`;
+  const head = navBar({ title: p ? '' : t('coachui.student') });   // le nom est dans l'en-tête, la barre le reprend au défilement (panel t5)
+  if (!p) return `<div class="view view--grouped coach-student-view">${head}<div class="scr"><div class="empty-note">${coach.state ? t('coachui.notYourStudent') : t('social.loading')}</div></div></div>`;
   const f = coachSessions(uid);
   let list;
   if (!f.rows.length) {
-    list = f.loading || (!f.loadedAt && !f.error) ? '<div class="empty-note">Chargement…</div>'
-      : f.error ? coachOfflineNote(f.error, 'Pas d\'Internet. Ses séances s\'afficheront quand le réseau reviendra.')
-      : '<div class="empty-note">Pas encore de séance.</div>';
+    list = f.loading || (!f.loadedAt && !f.error) ? `<div class="empty-note">${t('social.loading')}</div>`
+      : f.error ? coachOfflineNote(f.error, t('coachui.offlineSessions'))
+      : `<div class="empty-note">${t('coachui.noSessionYetDot')}</div>`;
   } else {
     list = `<div class="group coach-sess-list">${f.rows.map(r => coachSessionCell(uid, r)).join('')}</div>
-      ${f.end ? '' : `<button class="btn-more" data-action="coach-more" data-uid="${esc(uid)}" ${f.loading ? 'disabled' : ''}>${f.loading ? 'Chargement…' : 'Afficher plus'}</button>`}`;
+      ${f.end ? '' : `<button class="btn-more" data-action="coach-more" data-uid="${esc(uid)}" ${f.loading ? 'disabled' : ''}>${f.loading ? t('social.loading') : t('social.showMore')}</button>`}`;
   }
   // Programmes envoyés : pas encore ouvert, vu, pas encore de séance avec (coachSentStatus)
   const sentList = f.loadedAt || coachStudent(uid)?.sent ? coachSentStatus(uid, f.rows) : [];
-  const STATE = { unseen: 'Pas encore ouvert', unused: 'Vu, pas encore de séance avec', used: 'Vu' };
+  const STATE = { unseen: t('coachui.stUnseen'), unused: t('coachui.stUnused'), used: t('coachui.stUsed') };
   const sent = sentList.length ? `
-        <div class="group-title">Programmes envoyés</div>
+        <div class="group-title">${t('coachui.progsSent')}</div>
         <div class="group">${sentList.map(x => `
-          <div class="cell coach-sent" data-prog="${esc(x.progId)}"><span class="cell__body"><span class="cell__title">${esc(coachSentName(uid, x.progId))}</span><span class="cell__sub">Envoyé le ${esc(fmtDate(x.sentAt, 'short'))}</span><span class="cell__sub coach-sent__state coach-sent__state--${x.state}">${STATE[x.state]}</span></span></div>`).join('')}</div>` : '';
+          <div class="cell coach-sent" data-prog="${esc(x.progId)}"><span class="cell__body"><span class="cell__title">${esc(coachSentName(uid, x.progId))}</span><span class="cell__sub">${t('coachui.sentOn', { date: esc(fmtDate(x.sentAt, 'short')) })}</span><span class="cell__sub coach-sent__state coach-sent__state--${x.state}">${STATE[x.state]}</span></span></div>`).join('')}</div>` : '';
 
   return `
     <div class="view view--grouped coach-student-view">
@@ -980,7 +980,7 @@ function renderCoachStudent(uid) {
       <div class="scr">
         <div class="coach-join__who">
           ${personAvatar(p, 'l')}
-          <span><span class="coach-join__name" role="heading" aria-level="1" data-echo-title>${nameBreakHtml(personName(p))}</span><span class="coach-join__sub">${sinceText(p) ? `Élève depuis le ${esc(sinceText(p))}` : 'Élève'}</span></span>
+          <span><span class="coach-join__name" role="heading" aria-level="1" data-echo-title>${nameBreakHtml(personName(p))}</span><span class="coach-join__sub">${sinceText(p) ? t('coachui.studentSince', { date: esc(sinceText(p)) }) : t('coachui.student')}</span></span>
         </div>
         ${coachStudentHeroHtml(uid)}
         ${coachWeekSummaryHtml(uid)}
@@ -989,20 +989,20 @@ function renderCoachStudent(uid) {
         ${visioCellHtml(uid)}
         ${coachPlanGroupHtml(uid)}
         <div class="group">
-          <button class="cell cell--action" data-action="coach-send" data-uid="${esc(uid)}">${icon('paperplane', 20)}<span>Envoyer un programme</span></button>
-          <button class="cell cell--action" data-action="plan-import" data-uid="${esc(uid)}">${icon('square.and.arrow.down', 20)}<span>Importer un programme</span>${pimpNewBadgeHtml()}</button>
+          <button class="cell cell--action" data-action="coach-send" data-uid="${esc(uid)}">${icon('paperplane', 20)}<span>${t('coachui.sendProg')}</span></button>
+          <button class="cell cell--action" data-action="plan-import" data-uid="${esc(uid)}">${icon('square.and.arrow.down', 20)}<span>${t('coachui.importProg')}</span>${pimpNewBadgeHtml()}</button>
         </div>
         ${sent}
         ${coachCheckinSendHtml(uid)}
         ${coachDietGroupHtml(uid)}
         ${coachDietTrackHtml(uid, esc(personName(p)))}
         ${coachBilanHtml(uid, esc(personName(p)))}
-        <div class="group-title">Séances</div>
+        <div class="group-title">${t('coachui.sessionsTitle')}</div>
         ${list}
         <div class="group group--gap">
-          <button class="cell cell--destructive" data-action="coach-remove" data-uid="${esc(uid)}">Retirer l'élève</button>
+          <button class="cell cell--destructive" data-action="coach-remove" data-uid="${esc(uid)}">${t('coachui.removeStudent')}</button>
         </div>
-        <div class="group-foot">Tu ne verras plus ses séances. Vos messages et tes commentaires seront supprimés. Tes codes ne fonctionneront plus pour cette personne, sauf si tu l'autorises à revenir dans Mes élèves.</div>
+        <div class="group-foot">${t('coachui.removeFoot')}</div>
       </div>
     </div>`;
 }
@@ -1032,27 +1032,27 @@ SCREENS.set('coach-student', {
 // Comparaisons : uniquement ses séances reçues (js/data/session-review.js), jamais les miennes.
 
 const REVIEW_ARROW = { up: '↑', down: '↓', same: '' };
-const REVIEW_SPOKEN = { up: 'en hausse', down: 'en baisse', same: 'identique' };
+const REVIEW_SPOKEN = { up: t('coachui.trendUp'), down: t('coachui.trendDown'), same: t('coachui.trendSame') };
 
 // Flèche d'un exercice : verte en hausse, grise sinon (jamais rouge)
 function reviewTrendHtml(tr) {
   if (!tr) return '';
   // Égal : rien à l'écran (un « = » gris ne se lisait pas, vague 3-t4), « identique » dit à VoiceOver
-  if (tr.dir === 'same') return '<span class="visually-hidden">, identique à la dernière fois</span>';
+  if (tr.dir === 'same') return `<span class="visually-hidden">${t('coachui.sameAsLast')}</span>`;
   const txt = `${REVIEW_ARROW[tr.dir]} ${tr.text}`;
-  return `<span class="review-trend review-trend--${tr.dir} num" aria-hidden="true">${esc(txt)}</span><span class="visually-hidden">, ${REVIEW_SPOKEN[tr.dir]}${tr.dir === 'same' ? '' : ` : ${esc(tr.text)}`} depuis la dernière fois</span>`;
+  return `<span class="review-trend review-trend--${tr.dir} num" aria-hidden="true">${esc(txt)}</span><span class="visually-hidden">${t('coachui.trendSpoken', { dir: REVIEW_SPOKEN[tr.dir], text: esc(tr.text) })}</span>`;
 }
 // Volume d'un exercice en petit gris ; sans charge comptée (poids du corps, charge non notée) : ses reps
 function reviewExAmount(x) {
   if (x.volume > 0) return fmtVolume(x.volume);
-  return measureOf(x.ex) === 'reps' && x.reps ? plural(x.reps, 'rep', 'reps') : '';
+  return measureOf(x.ex) === 'reps' && x.reps ? t('common.reps', { n: x.reps }) : '';
 }
 function reviewExerciseCell(x, xs, i) {
   const e = x.ex, amount = reviewExAmount(x);
   return `
             <div class="cell hex review-ex">
               <span class="cell__body">
-                <span class="review-ex__line"><span class="hex__name">${ssTagHtml(xs, i)}${esc(e.name)}</span>${reviewTrendHtml(x.trend)}</span>
+                <span class="review-ex__line"><span class="hex__name">${ssTagHtml(xs, i)}${esc(exName(e.name))}</span>${reviewTrendHtml(x.trend)}</span>
                 <span class="review-ex__line"><span class="hex__sets num">${esc(sidePrefix(e, e.sets))}${coachSetsLine(e.sets, e.measure || measureOf(e), reviewSetKind(e))}</span>${amount ? `<span class="review-ex__vol num">${esc(amount)}</span>` : ''}</span>
                 ${warmupText(e.sets) ? `<span class="hex__sets hex__sets--note num">${esc(warmupText(e.sets))}</span>` : ''}
                 ${techLinesHtml(e)}
@@ -1060,7 +1060,7 @@ function reviewExerciseCell(x, xs, i) {
                 ${reviewGripHtml(e)}
                 ${rirLine(e.sets) ? `<span class="hex__sets hex__sets--note num">${esc(rirLine(e.sets))}</span>` : ''}
                 ${historyNotesHtml(e)}
-                ${x.prev ? `<span class="review-ex__prev num">avant ${coachSetsLine(x.prev.ex.sets, x.prev.ex.measure || measureOf(x.prev.ex), reviewSetKind(x.prev.ex))} (${esc(fmtDate(x.prev.doneAt, 'short'))})</span>` : ''}
+                ${x.prev ? `<span class="review-ex__prev num">${t('coachui.before')} ${coachSetsLine(x.prev.ex.sets, x.prev.ex.measure || measureOf(x.prev.ex), reviewSetKind(x.prev.ex))} (${esc(fmtDate(x.prev.doneAt, 'short'))})</span>` : ''}
               </span>
             </div>`;
 }
@@ -1072,69 +1072,69 @@ function reviewTile(val, lbl, delta = null, up = false) {
 // poids du corps de l'élève à la date de la séance (il me le partage), compté dans le volume
 function reviewRuleFoot(rows, complete, bodyKg = null) {
   const oldest = rows.reduce((m, r) => Math.min(m, r.doneAt), Infinity);
-  const scope = complete || !Number.isFinite(oldest) ? 'ses séances précédentes' : `ses séances depuis le ${fmtDate(oldest, 'short')}`;
+  const scope = complete || !Number.isFinite(oldest) ? t('coachui.scopeAll') : t('coachui.scopeSince', { date: fmtDate(oldest, 'short') });
   // Une phrase courte, sans « lest ajouté, aide déduite » (retours de Sophie du 26/11 : du jargon)
   const body = bodyKg
-    ? `Son poids du corps (${fmtNum(toUnitW(bodyKg), 1)} ${unitLbl()}) compte pour les exercices au poids du corps.`
-    : 'Le poids du corps ne compte pas.';
-  return `<div class="group-foot review-rule">Volume : charge × reps, sans l'échauffement. ${body} Comparé à ${scope}.</div>`;
+    ? t('coachui.bodyCounts', { w: fmtNum(toUnitW(bodyKg), 1), unit: unitLbl() })
+    : t('coachui.bodyNotCounted');
+  return `<div class="group-foot review-rule">${t('coachui.volumeRule', { body, scope })}</div>`;
 }
 
 function renderCoachSession(uid, id) {
   const row = coachSessionOf(uid, id), p = coachStudent(uid);
-  if (!row) return `<div class="view view--grouped coach-session-view">${navBar({ title: 'Séance' })}<div class="scr"><div class="empty-note">Cette séance n'est plus disponible.</div></div></div>`;
+  if (!row) return `<div class="view view--grouped coach-session-view">${navBar({ title: t('coachui.session') })}<div class="scr"><div class="empty-note">${t('coachui.sessionGone')}</div></div></div>`;
   const s = row.s, n = seriesCount(s), mine = coachOwnProgrammeName(s.programme), plan = coachPlanOf(s);
   const f = coachSessions(uid), rv = sessionReview(row, f.rows);
   const who = esc(personName(p));
   let when = capitalize(fmtDate(row.doneAt, 'long'));
   if (s.duration) when += ` · ${fmtTime(row.doneAt)}`;
   // « 1re séance Haut » seulement si rien n'a d'« avant » : sinon la ligne contredit les exercices (panel t6)
-  const vs = rv.prev ? `vs ${esc(rv.prev.s.label)} du ${esc(fmtDate(rv.prev.doneAt, 'short'))}`
-    : f.end && !rv.exercises.some(x => x.prev) ? `1re séance ${esc(s.label)}` : '';
+  const vs = rv.prev ? t('coachui.vsPrev', { label: esc(sessionLabelShown(rv.prev.s.category, rv.prev.s.label)), date: esc(fmtDate(rv.prev.doneAt, 'short')) })
+    : f.end && !rv.exercises.some(x => x.prev) ? t('coachui.firstSession', { label: esc(sessionLabelShown(s.category, s.label)) }) : '';
   const pain = s.notes && painInNotes(s.notes);
   const notes = s.notes ? `
         <div class="review-notes ${pain ? 'review-notes--pain' : ''}">
-          <p class="review-notes__head">Notes${pain ? '<span class="review-notes__flag">À lire</span>' : ''}</p>
+          <p class="review-notes__head">${t('coachui.notes')}${pain ? `<span class="review-notes__flag">${t('coachui.mustRead')}</span>` : ''}</p>
           <p class="hnotes">${esc(s.notes)}</p>
         </div>` : '';
   const vd = rv.volDelta;
   // Même ordre et même casse que le bilan, l'historique et la séance d'un ami : Durée, Volume, Séries
   const tiles = [
-    reviewTile(s.duration ? fmtDuration(s.duration) : '—', 'Durée', s.duration && rv.durGap !== null ? fmtPct(rv.durGap) : null),
-    reviewTile(rv.volume > 0 ? fmtVolume(rv.volume) : '—', 'Volume', rv.volume > 0 && vd && vd.dir !== 'same' ? fmtPct(vd.pct) : null, vd?.dir === 'up'),
-    reviewTile(plan ? `${plan.done}/${plan.total}` : n, plan ? 'Séries faites sur prévues' : n > 1 ? 'Séries' : 'Série'),
-    reviewTile(s.exercises.length, s.exercises.length > 1 ? 'Exercices' : 'Exercice'),
+    reviewTile(s.duration ? fmtDuration(s.duration) : '—', t('coachui.tileDuration'), s.duration && rv.durGap !== null ? fmtPct(rv.durGap) : null),
+    reviewTile(rv.volume > 0 ? fmtVolume(rv.volume) : '—', t('coachui.tileVolume'), rv.volume > 0 && vd && vd.dir !== 'same' ? fmtPct(vd.pct) : null, vd?.dir === 'up'),
+    reviewTile(plan ? `${plan.done}/${plan.total}` : n, plan ? t('coachui.tileSetsPlan') : t('coachui.tileSets', { n })),
+    reviewTile(s.exercises.length, t('coachui.tileExercises', { n: s.exercises.length })),
   ].join('');
   // Records notés par son app (toujours sûrs) ; séance d'une version d'avant : recalculés, seulement quand
   // toutes ses séances sont chargées (même règle que friendRecord, js/features/social-ui.js)
   const records = reviewRecordsSure(row, f.end) && rv.records.length ? `
-        <div class="group-title">${rv.records.length > 1 ? 'Records' : 'Record'}</div>
+        <div class="group-title">${t('coachui.recordsTitle', { n: rv.records.length })}</div>
         <div class="group">${rv.records.map(r => notedRecordCell(r)).join('')}</div>` : '';
   const missing = (plan?.missing || []).map(name => `
-            <div class="cell hex review-ex review-ex--missing"><span class="cell__body"><span class="review-ex__line"><span class="hex__name">${esc(name)}</span><span class="review-trend num">pas fait</span></span></span></div>`).join('');
+            <div class="cell hex review-ex review-ex--missing"><span class="cell__body"><span class="review-ex__line"><span class="hex__name">${esc(exName(name))}</span><span class="review-trend num">${t('coachui.notDone')}</span></span></span></div>`).join('');
   return `
     <div class="view view--grouped coach-session-view">
       ${navBar({ title: '' })}
       <div class="scr">
-        <h1 class="scr-title"><span class="hcell__dot hcell__dot--lg" style="background:${coachSessionColor(s)}" aria-hidden="true"></span>${esc(s.label)}</h1>
+        <h1 class="scr-title"><span class="hcell__dot hcell__dot--lg" style="background:${coachSessionColor(s)}" aria-hidden="true"></span>${esc(sessionLabelShown(s.category, s.label))}</h1>
         <p class="scr-sub">${when}</p>
         ${vs ? `<p class="review-vs">${vs}</p>` : ''}
-        ${mine ? `<p class="coach-sess__prog"><span class="coach-tag">Programme envoyé par toi</span> ${esc(mine)}</p>` : ''}
+        ${mine ? `<p class="coach-sess__prog"><span class="coach-tag">${t('coachui.progSentByYou')}</span> ${esc(mine)}</p>` : ''}
         ${notes}
         <div class="tiles tiles--4">${tiles}</div>
         ${records}
-        <div class="group-title">Exercices</div>
+        <div class="group-title">${t('coachui.exercisesTitle')}</div>
         <div class="group">
-          ${rv.exercises.map((x, i) => reviewExerciseCell(x, s.exercises, i)).join('') || (missing ? '' : '<div class="cell"><span class="cell__sub">Aucun exercice</span></div>')}${missing}
+          ${rv.exercises.map((x, i) => reviewExerciseCell(x, s.exercises, i)).join('') || (missing ? '' : `<div class="cell"><span class="cell__sub">${t('coachui.noExercise')}</span></div>`)}${missing}
         </div>
-        ${missing ? '<div class="group-foot coach-missing">Exercices grisés : prévus dans ton programme, pas faits.</div>' : ''}
-        ${s.hidden ? '<div class="group-foot">Séance masquée à ceux qui le suivent : tu la vois en tant que coach.</div>' : ''}
-        <div class="group-title">Ton commentaire</div>
+        ${missing ? `<div class="group-foot coach-missing">${t('coachui.missingFoot')}</div>` : ''}
+        ${s.hidden ? `<div class="group-foot">${t('coachui.hiddenFoot')}</div>` : ''}
+        <div class="group-title">${t('coachui.yourComment')}</div>
         <div class="group">
           ${row.note ? `<div class="cell"><p class="hnotes coach-note">${esc(row.note)}</p></div>` : ''}
-          <button class="cell cell--action" data-action="coach-comment" data-uid="${esc(uid)}" data-id="${esc(row.id)}">${icon('pencil', 18)}<span>${row.note ? 'Modifier le commentaire' : 'Commenter'}</span></button>
+          <button class="cell cell--action" data-action="coach-comment" data-uid="${esc(uid)}" data-id="${esc(row.id)}">${icon('pencil', 18)}<span>${row.note ? t('coachui.editComment') : t('coachui.comment')}</span></button>
         </div>
-        <div class="group-foot">${who} le voit dans son historique et dans ${coachWord('Mon', myOwnCoachForm())}.</div>
+        <div class="group-foot">${t('coachui.whoSeesIt', { who, coach: coachWord('Mon', myOwnCoachForm()) })}</div>
         ${reviewRuleFoot(f.rows, f.end, rv.bodyKg)}
       </div>
     </div>`;
@@ -1143,17 +1143,17 @@ SCREENS.set('coach-session', { render: (uid, id) => renderCoachSession(uid, id) 
 
 // Feuille du commentaire : champ actif dès l'ouverture (dans le geste : clavier d'iOS), compteur sur 1000,
 // « Laisse vide pour retirer » seulement s'il y a déjà un commentaire
-function coachTextSheet({ title, value, placeholder, max, existing, confirm = 'Envoyer' }) {
+function coachTextSheet({ title, value, placeholder, max, existing, confirm = t('coachui.send') }) {
   const p = sheet({ title, confirm, focus: '#coachSheetText',
     body: `<div class="coach-sheet"><textarea class="coach-textarea" id="coachSheetText" rows="6" maxlength="${max}" placeholder="${esc(placeholder)}" aria-label="${esc(title)}" aria-describedby="coachSheetCount">${esc(value)}</textarea>
-      <p class="coach-sheet__hint"><span>${existing ? 'Laisse vide pour supprimer le commentaire.' : ''}</span><span class="num coach-sheet__count" id="coachSheetCount">${String(value || '').length}/${max}</span></p></div>`,
+      <p class="coach-sheet__hint"><span>${existing ? t('coachui.leaveEmpty') : ''}</span><span class="num coach-sheet__count" id="coachSheetCount">${String(value || '').length}/${max}</span></p></div>`,
     onConfirm: panel => panel.querySelector('#coachSheetText').value,
     // Texte changé : Annuler, le fond, Échap ou le glissé demandent avant de le perdre (panel t5), comme iOS
     onCancel: async panel => {
       if (panel.querySelector('#coachSheetText').value === String(value || '')) return true;
       const drop = await dialog({ type: 'sheet', actions: [
-        { label: existing ? 'Abandonner les modifications' : 'Supprimer le brouillon', value: true, style: 'destructive' },
-        { label: 'Continuer à écrire', style: 'cancel' }] });
+        { label: existing ? t('coachui.discardChanges') : t('coachui.deleteDraft'), value: true, style: 'destructive' },
+        { label: t('coachui.keepWriting'), style: 'cancel' }] });
       return drop === true;
     } });
   const ta = $('#coachSheetText');
@@ -1190,7 +1190,7 @@ function coachSendDraftFor(route) {
 
 function renderCoachSend(uid, progId) {
   const p = coachStudent(uid);
-  const name = progMeta(progId).name;
+  const name = progNameShown(progId);
   const dr = coachSendDraftFor(currentRoute());
   const sessions = progSessionsOf(data, progId);
   const who = esc(personName(p));
@@ -1198,37 +1198,37 @@ function renderCoachSend(uid, progId) {
   const groups = sessions.map(s => {
     const xs = data.programmes[progId]?.exercises?.[s.key] || [];
     return `
-        <div class="group-title">${esc(sessionPlainLabel(s.key, s.label))}</div>
+        <div class="group-title">${esc(isEn() ? sessionLabelShown(s.key, s.label) : sessionPlainLabel(s.key, s.label))}</div>
         <div class="group">${xs.length ? xs.map((e0, i) => {
           // Reps prescrites à cet élève (js/data/coach-presc.js) à la place de celles du programme
           const e = applyCoachPresc({ ...e0 }, dr.presc?.[s.key]?.[e0.id]);
           return `
           <div class="cell coach-send-ex">
             <span class="cell__body">
-              <span class="cell__title">${ssTagHtml(xs, i)}${esc(blockName(e0, xs))}</span>
-              <span class="cell__sub num">${[...(blockRole(e) ? [blockRoleLabel(e)] : []), setsRepsHtml(e), ...[...coachExPlanParts(e), ...(e.rest ? [`repos ${fmtRest(e.rest)}`] : []), ...(e.tempo ? [`tempo ${shortTempo(e.tempo)}`] : [])].map(esc)].join(' · ')}</span>
+              <span class="cell__title">${ssTagHtml(xs, i)}${esc(blockNameShown(e0, xs))}</span>
+              <span class="cell__sub num">${[...(blockRole(e) ? [blockRoleLabel(e)] : []), setsRepsHtml(e), ...[...coachExPlanParts(e), ...(e.rest ? [t('coachui.restVal', { v: fmtRest(e.rest) })] : []), ...(e.tempo ? [t('coachui.tempoVal', { v: shortTempo(e.tempo) })] : [])].map(esc)].join(' · ')}</span>
               ${gripSubHtml(e)}
               ${coachPrescBtnHtml(uid, progId, s.key, e)}
-              ${ta(`data-cat="${esc(s.key)}" data-ex="${esc(e.id)}"`, dr.ex[s.key]?.[e.id] || '', `Consigne pour ${blockName(e0, xs)}`, 'Consigne (facultative)')}
+              ${ta(`data-cat="${esc(s.key)}" data-ex="${esc(e.id)}"`, dr.ex[s.key]?.[e.id] || '', t('coachui.tipFor', { name: blockNameShown(e0, xs) }), t('coachui.tipPh'))}
             </span>
           </div>`;
-        }).join('') : '<div class="cell"><span class="cell__sub">Aucun exercice</span></div>'}
+        }).join('') : `<div class="cell"><span class="cell__sub">${t('coachui.noExercise')}</span></div>`}
         </div>`;
   }).join('');
   return `
     <div class="view view--grouped coach-send-view">
-      ${navBar({ title: 'Envoyer', large: false })}
+      ${navBar({ title: t('coachui.send'), large: false })}
       <div class="scr">
         <h1 class="scr-title">${esc(name)}</h1>
-        <p class="scr-sub">Pour ${who} · ${plural(sessions.length, 'séance', 'séances')}</p>
-        <div class="group-title">Consigne du programme</div>
-        <div class="group group--pad">${ta('data-prog="1"', dr.prog, 'Consigne du programme', 'Ex : 3 séances par semaine', 'coach-textarea--prog')}</div>
-        <div class="group-foot">Facultative, gardée pour les prochains envois. ${who} la voit dans le programme et en séance.</div>
+        <p class="scr-sub">${t('coachui.forWho', { who })} · ${t('common.sessions', { n: sessions.length })}</p>
+        <div class="group-title">${t('coachui.progTip')}</div>
+        <div class="group group--pad">${ta('data-prog="1"', dr.prog, t('coachui.progTip'), t('coachui.progTipPh'), 'coach-textarea--prog')}</div>
+        <div class="group-foot">${t('coachui.progTipFoot', { who })}</div>
         ${groups}
-        <button class="btn btn--primary btn--full coach-send-btn" data-action="coach-send-go" data-uid="${esc(uid)}" data-prog="${esc(progId)}">Envoyer à ${who}</button>
+        <button class="btn btn--primary btn--full coach-send-btn" data-action="coach-send-go" data-uid="${esc(uid)}" data-prog="${esc(progId)}">${t('coachui.sendTo', { who })}</button>
         ${(coach.state?.students.length || 0) > 1 ? `<div class="group coach-send-many-group"><button class="cell cell--nav" data-action="coach-send-many" data-uid="${esc(uid)}" data-prog="${esc(progId)}">
-            <span class="coach-cell__icon" aria-hidden="true">${icon('person.2', 20)}</span><span class="cell__body"><span class="cell__title">Envoyer à plusieurs élèves</span><span class="cell__sub">Mêmes consignes, la charge prescrite à chacun</span></span>${icon('chevron.right', 16)}</button></div>` : ''}
-        <div class="group-foot">Seules les charges que tu prescris sont envoyées, pas tes propres charges, records ni historique. Pour changer une charge d'une semaine à l'autre, modifie-la et renvoie le programme : il se met à jour chez l'élève.</div>
+            <span class="coach-cell__icon" aria-hidden="true">${icon('person.2', 20)}</span><span class="cell__body"><span class="cell__title">${t('coachui.sendMany')}</span><span class="cell__sub">${t('coachui.sendManySub')}</span></span>${icon('chevron.right', 16)}</button></div>` : ''}
+        <div class="group-foot">${t('coachui.sendFoot')}</div>
       </div>
     </div>`;
 }
@@ -1247,7 +1247,7 @@ function coachManyFor(uid, progId) {
 }
 function coachManyRowsHtml(m) {
   const q = normName(m.q);
-  const list = (coach.state?.students || []).slice().sort((a, b) => personName(a).localeCompare(personName(b), 'fr'))
+  const list = (coach.state?.students || []).slice().sort((a, b) => personName(a).localeCompare(personName(b), LOCALE))
     .filter(st => !q || normName(personName(st)).includes(q));
   return list.map(st => {
     const on = m.ids.has(st.user_id);
@@ -1255,11 +1255,11 @@ function coachManyRowsHtml(m) {
             <span class="coach-pick__box" aria-hidden="true">${on ? icon('checkmark', 14) : ''}</span>${personAvatar(st, 's')}
             <span class="cell__body"><span class="cell__title">${nameBreakHtml(personName(st))}${pushOffMarkHtml(st.user_id)}</span></span>
           </button>`;
-  }).join('') || '<div class="cell"><span class="cell__sub social-empty">Aucun élève ne correspond.</span></div>';
+  }).join('') || `<div class="cell"><span class="cell__sub social-empty">${t('coachui.noMatch')}</span></div>`;
 }
 function coachManyBtnText(m) {
-  if (m.busy) return `Envoi… ${m.done} sur ${m.ids.size}`;
-  return m.ids.size ? `Envoyer à ${plural(m.ids.size, 'élève', 'élèves')}` : 'Choisis des élèves';
+  if (m.busy) return t('coachui.sendingProgress', { done: m.done, total: m.ids.size });
+  return m.ids.size ? t('coachui.sendToN', { n: m.ids.size }) : t('coachui.pickStudents');
 }
 function renderCoachSendMany(uid, progId) {
   const m = coachManyFor(uid, progId), all = coach.state?.students || [];
@@ -1267,20 +1267,20 @@ function renderCoachSendMany(uid, progId) {
   const limit = coachSendLimit(all.length);
   return `
     <div class="view view--grouped coach-send-many-view">
-      ${navBar({ title: 'Plusieurs élèves', large: false })}
+      ${navBar({ title: t('coachui.titleMany'), large: false })}
       <div class="scr">
-        <h1 class="scr-title">${esc(progMeta(progId).name)}</h1>
-        <p class="scr-sub">Mêmes consignes que pour ${esc(personName(coachStudent(uid)))}. Charge : la dernière que tu as prescrite à chaque élève.</p>
-        ${all.length >= COACH_SEARCH_FROM ? `<div class="social-search"><span class="social-search__icon" aria-hidden="true">${icon('magnifyingglass', 17)}</span><input type="search" id="coachManySearch" maxlength="${SEARCH_MAX}" class="search social-search__input" placeholder="Rechercher un élève" aria-label="Rechercher un élève par son pseudo"
+        <h1 class="scr-title">${esc(progNameShown(progId))}</h1>
+        <p class="scr-sub">${t('coachui.manySub', { name: esc(personName(coachStudent(uid))) })}</p>
+        ${all.length >= COACH_SEARCH_FROM ? `<div class="social-search"><span class="social-search__icon" aria-hidden="true">${icon('magnifyingglass', 17)}</span><input type="search" id="coachManySearch" maxlength="${SEARCH_MAX}" class="search social-search__input" placeholder="${t('coachui.searchPh')}" aria-label="${t('coachui.searchAria')}"
             autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${esc(m.q)}"></div>` : ''}
         <div class="group">
           <button class="cell coach-pick coach-pick--all${allOn ? ' coach-pick--on' : ''}" role="checkbox" aria-checked="${allOn}" data-action="coach-many-all" ${m.busy ? 'disabled' : ''}>
             <span class="coach-pick__box" aria-hidden="true">${allOn ? icon('checkmark', 14) : ''}</span>
-            <span class="cell__body"><span class="cell__title">Tous</span></span><span class="cell__value num">${all.length}</span>
+            <span class="cell__body"><span class="cell__title">${t('coachui.all')}</span></span><span class="cell__value num">${all.length}</span>
           </button>
         </div>
         <div class="group" id="coachManyRows">${coachManyRowsHtml(m)}</div>
-        <div class="group-foot">Limite d'envoi : ${limit} sur 24 heures (30, plus 2 par élève). Un programme déjà envoyé est mis à jour chez l'élève.</div>
+        <div class="group-foot">${t('coachui.limitFoot', { limit })}</div>
         <button class="btn btn--primary btn--full coach-send-btn" id="coachManyGo" data-action="coach-many-go" data-uid="${esc(uid)}" data-prog="${esc(progId)}" ${m.busy || !m.ids.size ? 'disabled' : ''}>${esc(coachManyBtnText(m))}</button>
       </div>
     </div>`;
@@ -1321,7 +1321,7 @@ function coachPrescBtnHtml(uid, progId, cat, e) {
   if (measureOf(e) !== 'reps') return '';
   const txt = prescText(e);
   return `<button class="coach-presc-btn num" data-action="coach-presc-open" data-uid="${esc(uid)}" data-prog="${esc(progId)}" data-cat="${esc(cat)}" data-ex="${esc(e.id)}"
-    aria-label="${txt ? `Charge prescrite à ${esc(e.name)} : ${esc(prescSpoken(e))}. Modifier` : `Prescrire une charge et des reps pour ${esc(e.name)}`}">${txt ? `<span class="coach-presc-btn__val">Charge : ${esc(txt)}</span><span class="coach-presc-btn__act" aria-hidden="true">Modifier</span>` : 'Prescrire une charge'}</button>`;
+    aria-label="${txt ? t('coachui.prescAria', { name: esc(exName(e.name)), val: esc(prescSpoken(e)) }) : t('coachui.prescNewAria', { name: esc(exName(e.name)) })}">${txt ? `<span class="coach-presc-btn__val">${t('coachui.prescVal', { v: esc(txt) })}</span><span class="coach-presc-btn__act" aria-hidden="true">${t('common.edit')}</span>` : t('coachui.prescNew')}</button>`;
 }
 
 
@@ -1329,8 +1329,8 @@ function coachPrescBtnHtml(uid, progId, cat, e) {
 
 async function shareCoachInvite(code) {
   // Échec : un seul toast, qui donne le code à dicter ou recopier
-  await shareTextFlow(coachInviteText(code), { title: 'Invitation', copied: 'Invitation copiée, colle-la dans un message',
-    failed: `Partage impossible. Code : ${code}` });
+  await shareTextFlow(coachInviteText(code), { title: t('coachui.invite'), copied: t('coachui.inviteCopied'),
+    failed: t('coachui.shareFailed', { code }) });
 }
 // Code de 7 jours encore bon au moins 24 h : « Inviter un élève » le repartage au lieu d'en créer un autre (retours de
 // Sophie du 26/11 : un code créé sans être envoyé, puis un second au toucher suivant). Le plus récent, sinon null
@@ -1344,8 +1344,8 @@ function coachReusableInvite(now = Date.now()) {
 // amis : sans pseudo, explication puis écran du pseudo (texte du coach). force : le serveur l'a demandé
 async function coachEnsureUsername(force = false) {
   if (account.profile?.username && !force) return true;
-  const go = await dialog({ title: 'Choisis un pseudo', message: `Le pseudo permet à ${coachWord('ton')} de te reconnaître.`,
-    actions: [{ label: 'Annuler', style: 'cancel' }, { label: 'Choisir', value: true, style: 'preferred' }] });
+  const go = await dialog({ title: t('coachui.pickUsername'), message: t('coachui.usernameWhy', { coach: coachWord('ton') }),
+    actions: [{ label: t('common.cancel'), style: 'cancel' }, { label: t('coachui.choose'), value: true, style: 'preferred' }] });
   if (go !== true) return false;
   await openAuthFlow({ step: 'username', mode: 'profile', context: 'coach' });
   return !!account.profile?.username;
@@ -1375,8 +1375,8 @@ registerActions({
     // Lien fait : la forme du coach se lit maintenant (« Léa est ta coach »), attendue 1,5 s au plus
     const pf = await coachFormAwait(uid);
     goBack();
-    await dialog({ title: `${name} est ${coachWord('ton', pf)}`, message: `Les programmes ${elide('de', name)} arriveront dans Social › ${coachWord('Mon', pf)}.`,
-      actions: [{ label: 'OK', style: 'preferred' }] });
+    await dialog({ title: t('coachui.isYourCoach', { name, coach: coachWord('ton', pf) }), message: t('coachui.progsWillArrive', { name, coach: coachWord('Mon', pf) }),
+      actions: [{ label: t('common.ok'), style: 'preferred' }] });
     // Couvert par son coach alors qu'il a son propre abonnement ou essai chez Apple : le lui dire (paywall-ui.js)
     await payDoubleAfterJoin();
     // Lien accepté : proposer d'être prévenu quand le coach écrit (une fois, js/features/push-ui.js)
@@ -1384,12 +1384,12 @@ registerActions({
   },
   'coach-leave': async () => {
     const name = coachName();
-    const lost = (coach.inbox?.programmes || []).filter(p => coachStatus(p).status === 'new').map(p => `« ${p.data.name} »`);
-    const extra = lost.length ? ` ${lost.length > 1 ? `Les programmes ${lost.join(', ')} que tu n'as pas ajoutés seront perdus.` : `Le programme ${lost[0]} que tu n'as pas ajouté sera perdu.`}` : '';
-    if (!(await confirmSheet(`Quitter ${name} ?`, `${name} ne verra plus tes séances. Ses commentaires et vos messages seront supprimés. Les programmes ajoutés restent chez toi.${extra}`, `Quitter ${myCoachWord('mon')}`))) return;
+    const lost = (coach.inbox?.programmes || []).filter(p => coachStatus(p).status === 'new').map(p => t('coachui.quoted', { name: p.data.name }));
+    const extra = lost.length ? ` ${lost.length > 1 ? t('coachui.lostProgs', { list: lost.join(', ') }) : t('coachui.lostProg', { name: lost[0] })}` : '';
+    if (!(await confirmSheet(t('coachui.leaveQ', { name }), t('coachui.leaveMsg', { name, extra }), t('coachui.leave', { coach: myCoachWord('mon') })))) return;
     const me = account.user?.id;
     const r = await coachLeave();
-    if (!coachToast(r, `Tu ne suis plus ${name}`)) return;
+    if (!coachToast(r, t('coachui.lostTitle', { name }))) return;
     cphForgetAll(me);   // photos de bilan : lignes effacées par le serveur, fichiers de mon dossier aussi
     if (typeof ckmForgetAll === 'function') ckmForgetAll(me);   // vidéos et vocaux de bilan : de même
     if (currentView() === 'coach-mine') goBack(); else render();
@@ -1406,8 +1406,8 @@ registerActions({
     if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
   },
   'coach-prog-toggle': (e, el) => { const id = el.dataset.id; if (coachProgOpen.has(id)) coachProgOpen.delete(id); else coachProgOpen.add(id); render(); },
-  'coach-dismiss-prog': (e, el) => { coachMarkInboxSeen('programme', el.dataset.id); render(); showToast(`Il reste dans Social › ${myCoachWord('Mon')}`); },
-  'coach-dismiss-note': (e, el) => { coachMarkInboxSeen('note', el.dataset.id); render(); showToast(`Il reste dans Social › ${myCoachWord('Mon')}`); },
+  'coach-dismiss-prog': (e, el) => { coachMarkInboxSeen('programme', el.dataset.id); render(); showToast(t('coachui.stillIn', { coach: myCoachWord('Mon') })); },
+  'coach-dismiss-note': (e, el) => { coachMarkInboxSeen('note', el.dataset.id); render(); showToast(t('coachui.stillIn', { coach: myCoachWord('Mon') })); },
   'coach-open-history': (e, el) => navigate(makeRoute('history-detail', el.dataset.id)),
   'coach-tip': (e, el) => {
     const id = el.dataset.ex;
@@ -1435,17 +1435,17 @@ registerActions({
   'coach-copy-code': async (e, el) => {
     const code = el.dataset.code;
     try { await navigator.clipboard.writeText(code); }
-    catch { showToast(`Code : ${code}`); return; }
+    catch { showToast(t('coachui.codeToast', { code })); return; }
     haptic();
-    announce('Code copié');
+    announce(t('coachui.codeCopied'));
     el.innerHTML = icon('checkmark', 20);
-    el.setAttribute('aria-label', 'Code copié');
+    el.setAttribute('aria-label', t('coachui.codeCopied'));
     clearTimeout(el._copied);
-    el._copied = setTimeout(() => { if (el.isConnected) { el.innerHTML = icon('doc.on.doc', 20); el.setAttribute('aria-label', 'Copier ton code coach'); } }, 2000);
+    el._copied = setTimeout(() => { if (el.isConnected) { el.innerHTML = icon('doc.on.doc', 20); el.setAttribute('aria-label', t('coachui.copyCodeAria')); } }, 2000);
   },
   'coach-revoke-invite': async (e, el) => {
-    if (!(await confirmSheet(`Supprimer le code ${el.dataset.code} ?`, 'Il ne fonctionnera plus. Tes élèves actuels restent suivis.', 'Supprimer le code'))) return;
-    coachToast(await coachRevokeInvite(el.dataset.code), 'Code supprimé', { inline: true });
+    if (!(await confirmSheet(t('coachui.deleteCodeQ', { code: el.dataset.code }), t('coachui.deleteCodeMsg'), t('coachui.deleteCodeBtn')))) return;
+    coachToast(await coachRevokeInvite(el.dataset.code), t('coachui.codeDeleted'), { inline: true });
   },
   'coach-open-student': (e, el) => navigate(makeRoute('coach-student', el.dataset.uid)),
   'coach-filter': (e, el) => {
@@ -1479,7 +1479,7 @@ registerActions({
     const ids = [...m.ids].filter(id => coachStudent(id));
     const limit = coachSendLimit();
     if (ids.length > limit) {
-      await dialog({ title: 'Trop d\'élèves d\'un coup', message: `La limite est de ${limit} envois sur 24 heures (30, plus 2 par élève). Décoche ${plural(ids.length - limit, 'élève', 'élèves')}.`, actions: [{ label: 'OK', style: 'preferred' }] });
+      await dialog({ title: t('coachui.tooMany'), message: t('coachui.tooManyMsg', { limit, students: t('coachui.students', { n: ids.length - limit }) }), actions: [{ label: t('common.ok'), style: 'preferred' }] });
       return;
     }
     const dr = coachSendDraftFor(makeRoute('coach-send', uid, prog));
@@ -1488,9 +1488,9 @@ registerActions({
     const r = await coachSendMany(ids, prog, dr, uid);
     m.busy = false;
     if (r.sent.length) { coachKeepConsignes(prog, dr); haptic(); }
-    const name = progMeta(prog).name;
+    const name = progNameShown(prog);
     if (!r.failed.length) {
-      showToast(`« ${name} » envoyé à ${plural(r.sent.length, 'élève', 'élèves')}`);
+      showToast(t('coachui.sentToN', { name, students: t('coachui.students', { n: r.sent.length }) }));
       coachSendDraft = null; coachSaveSendDraft(); coachMany = null;
       const back = makeRoute('coach-student', uid);
       if (nav.stacks[nav.tab].includes(back)) routeTo(back); else goBack();
@@ -1501,8 +1501,8 @@ registerActions({
     r.sent.forEach(id => m.ids.delete(id));
     const rest = r.failed.length + r.left;
     const why = r.rate ? coachErrorText('send_rate') : coachErrorText(r.failed[0].kind);
-    await dialog({ title: r.sent.length ? `Envoyé à ${r.sent.length} sur ${ids.length}` : 'Rien n\'a été envoyé',
-      message: `${why} ${plural(rest, 'élève reste coché', 'élèves restent cochés')} pour un nouvel essai.`, actions: [{ label: 'OK', style: 'preferred' }] });
+    await dialog({ title: r.sent.length ? t('coachui.sentPartial', { done: r.sent.length, total: ids.length }) : t('coachui.nothingSent'),
+      message: t('coachui.stillChecked', { why, n: rest }), actions: [{ label: t('common.ok'), style: 'preferred' }] });
     render();
     coachRefresh();
   },
@@ -1510,16 +1510,16 @@ registerActions({
   'coach-more': (e, el) => { coachLoadSessions(el.dataset.uid, { more: true }); },
   'coach-remove': async (e, el) => {
     const name = personName(coachStudent(el.dataset.uid));
-    if (!(await confirmSheet(`Retirer ${name} ?`, `Tu ne verras plus ses séances. Tes commentaires, vos messages et les programmes non ajoutés seront supprimés. ${name} ne pourra revenir que si tu l'autorises dans Mes élèves.`, 'Retirer l\'élève'))) return;
+    if (!(await confirmSheet(t('coachui.removeQ', { name }), t('coachui.removeMsg', { name }), t('coachui.removeStudent')))) return;
     const r = await coachRemoveStudent(el.dataset.uid);
-    if (!coachToast(r, `${name} ne fait plus partie de tes élèves`)) return;
+    if (!coachToast(r, t('coachui.removedToast', { name }))) return;
     // Retour à Mes élèves : l'écran s'il est dans la pile (Réglages › Coach), sinon le segment Élèves de l'onglet
     if (nav.stacks[nav.tab].includes('coach-students')) routeTo('coach-students'); else routeToStudents();
   },
   'coach-allow': async (e, el) => {
     const p = (coach.state?.removed || []).find(x => x.user_id === el.dataset.uid);
     el.disabled = true;
-    coachToast(await coachAllowStudent(el.dataset.uid), `${personName(p)} peut revenir avec un de tes codes`, { inline: true });
+    coachToast(await coachAllowStudent(el.dataset.uid), t('coachui.allowedToast', { name: personName(p) }), { inline: true });
     render();
   },
   'coach-comment': async (e, el) => {
@@ -1528,13 +1528,13 @@ registerActions({
     if (!row) return;
     const key = uid + '/' + id;
     const value = coachNoteDraft?.key === key ? coachNoteDraft.text : row.note;
-    const text = await coachTextSheet({ title: row.note ? 'Modifier' : 'Commenter', value, existing: !!row.note,
-      placeholder: 'Ex : garde 2 minutes de repos sur le squat.', max: COACH_NOTE_MAX });
+    const text = await coachTextSheet({ title: row.note ? t('coachui.editTitle') : t('coachui.comment'), value, existing: !!row.note,
+      placeholder: t('coachui.commentPh'), max: COACH_NOTE_MAX });
     if (text === null) return;
     const r = await coachSetNote(uid, id, text);
     // Échec (hors ligne) : le texte est gardé pour le prochain essai
     coachNoteDraft = r.ok ? null : { key, text };
-    if (coachToast(r, text.trim() ? 'Commentaire envoyé' : 'Commentaire supprimé', { inline: true })) haptic();
+    if (coachToast(r, text.trim() ? t('coachui.commentSent') : t('coachui.commentDeleted'), { inline: true })) haptic();
     render();
   },
   // Envoyer un programme : un des miens, ou un nouveau créé pour cet élève sans toucher à mes séances (retours de
@@ -1543,8 +1543,8 @@ registerActions({
   'coach-send': async (e, el) => {
     const uid = el.dataset.uid, ids = coachSendableProgrammes(), who = personName(coachStudent(uid));
     const NEW = '+new';   // jamais un identifiant de programme (COACH_PROG_ID_RE)
-    const progId = await dialog({ type: 'sheet', title: 'Envoyer un programme', message: ids.length ? `Un de tes programmes, ou un nouveau pour ${who}.` : `Crée le programme de ${who}. Tes propres séances ne changent pas.`,
-      actions: [{ label: `Créer un programme pour ${who}`, value: NEW, style: 'preferred' }, ...ids.map(id => ({ label: progMeta(id).name, value: id })), { label: 'Annuler', style: 'cancel' }] });
+    const progId = await dialog({ type: 'sheet', title: t('coachui.sendProg'), message: ids.length ? t('coachui.sendPickMsg', { who }) : t('coachui.sendCreateMsg', { who }),
+      actions: [{ label: t('coachui.createFor', { who }), value: NEW, style: 'preferred' }, ...ids.map(id => ({ label: progNameShown(id), value: id })), { label: t('common.cancel'), style: 'cancel' }] });
     if (!progId) return;
     if (progId === NEW) { await newProgrammeFlow({ student: uid }); return; }
     navigate(makeRoute('coach-send', uid, progId));
@@ -1554,7 +1554,7 @@ registerActions({
     const dr = coachSendDraftFor(currentRoute());
     el.disabled = true;
     const r = await coachSendProgramme(uid, prog, { prog: dr.prog, ex: dr.ex, presc: dr.presc || {} });
-    if (!coachToast(r, `Programme envoyé à ${personName(coachStudent(uid))}`, { inline: true })) { el.disabled = false; return; }
+    if (!coachToast(r, t('coachui.progSentTo', { name: personName(coachStudent(uid)) }), { inline: true })) { el.disabled = false; return; }
     coachKeepConsignes(prog, dr);
     coachPrescRemember(uid, prog, dr.presc || {});   // repris au prochain envoi à cet élève (js/data/coach-presc.js)
     haptic();

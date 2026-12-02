@@ -40,6 +40,17 @@ const DIET_TARGET_KEYS = ['kcal', 'p', 'c', 'f'];
 const DIET_TARGET_MAX = { kcal: 10000, p: 600, c: 1500, f: 600 };
 // Repas d'un plan neuf : les noms seuls, la personne les remplit
 const DIET_DEFAULT_MEALS = ['Petit-déjeuner', 'Déjeuner', 'Collation', 'Dîner'];
+// Noms par défaut (repas, plans) gardés en français dans les données : affichés dans la langue de l'app (dietMealNameShown,
+// dietPlanNameShown), seulement hors du français (en français, le nom gardé s'affiche tel quel, casse comprise). Un nom
+// tapé par la personne ou le coach reste tel quel
+const DIET_SHOWN_NAMES = { 'petit-dejeuner': 'nutri.mealBreakfast', 'dejeuner': 'nutri.mealLunch', 'collation': 'nutri.mealSnack',
+  'diner': 'nutri.mealDinner', 'gouter': 'nutri.mealAfternoonSnack', 'repas': 'nutri.mealDefault', 'mon plan': 'nutri.planMine', 'plan de nutrition': 'nutri.planDefault' };
+function dietNameShown(name) {
+  const k = LANG !== 'fr' && DIET_SHOWN_NAMES[dietNameKey(name)];
+  return k ? t(k) : String(name ?? '');
+}
+const dietMealNameShown = m => dietNameShown(m?.name);
+const dietPlanNameShown = p => dietNameShown(p?.name);
 // Repas de base d'un plan perso (retour de Maxence du 16/11 : « supprimer le dîner n'a aucun sens ») : base = clé fixe,
 // gardée au renommage ; un repas de base se masque (hidden), jamais ne se supprime. Identifiant stable du repas remis
 // par la migration (mb_<clé>) : deux appareils qui migrent le même plan donnent le même repas
@@ -183,7 +194,7 @@ function cleanDietTargets(t) {
 // pExact : grammes exacts derrière un champ g/kg pas retouché. Eau et sel en « de … à … » : un seul champ rempli vaut
 // objectif simple (eau) ou plafond / plancher (sel).
 // → { targets } (null : aucun objectif) ou { err, field } (field : le champ à corriger, kcal, p, waterMin, saltMax…)
-const DIET_TARGET_LABEL = { kcal: 'Calories', p: 'Protéines', c: 'Glucides', f: 'Lipides' };
+const DIET_TARGET_LABEL = { kcal: t('nutri.kcalLabel'), p: t('nutri.protein'), c: t('nutri.carbs'), f: t('nutri.fat') };
 function dietTargetsFromForm(v, { perKg = false, kg = null, pExact = null } = {}) {
   const out = {};
   for (const k of DIET_TARGET_KEYS) {
@@ -191,8 +202,8 @@ function dietTargetsFromForm(v, { perKg = false, kg = null, pExact = null } = {}
     if (!raw) continue;
     const x = k === 'p' && pExact != null ? pExact : k === 'p' && perKg ? dietProteinGrams(raw, kg) : num(raw, 1, DIET_TARGET_MAX[k]);
     if (x === null || x > DIET_TARGET_MAX[k]) {
-      return { field: k, err: k === 'p' && perKg ? `Protéines : de ${fmtNum(DIET_PKG_BOUNDS[0], 1)} à ${fmtNum(DIET_PKG_BOUNDS[1], 1)} g/kg.`
-        : `${DIET_TARGET_LABEL[k]} : de 1 à ${fmtNum(DIET_TARGET_MAX[k])}.` };
+      return { field: k, err: k === 'p' && perKg ? t('nutri.errProteinPerKg', { lo: fmtNum(DIET_PKG_BOUNDS[0], 1), hi: fmtNum(DIET_PKG_BOUNDS[1], 1) })
+        : t('nutri.errTarget', { label: DIET_TARGET_LABEL[k], max: fmtNum(DIET_TARGET_MAX[k]) }) };
     }
     out[k] = Math.round(x);
   }
@@ -200,9 +211,9 @@ function dietTargetsFromForm(v, { perKg = false, kg = null, pExact = null } = {}
     const ra = v?.[`${k}Min`], rb = v?.[`${k}Max`];
     if (ra === undefined || rb === undefined) return { ok: true, va: null, vb: null };
     const ta = String(ra).trim(), tb = String(rb).trim(), va = ta ? num(ta, lo, hi) : null, vb = tb ? num(tb, lo, hi) : null;
-    const name = k === 'water' ? 'Eau' : 'Sel', unit = k === 'water' ? 'L' : 'g';
-    if ((ta && va === null) || (tb && vb === null)) return { field: ta && va === null ? `${k}Min` : `${k}Max`, err: `${name} : de ${fmtNum(lo, digits)} à ${fmtNum(hi, digits)} ${unit}.` };
-    if (va !== null && vb !== null && va >= vb) return { field: `${k}Min`, err: `${name} : la première valeur doit être plus petite que la seconde.` };
+    const name = k === 'water' ? t('nutri.water') : t('nutri.salt'), unit = k === 'water' ? 'L' : 'g';
+    if ((ta && va === null) || (tb && vb === null)) return { field: ta && va === null ? `${k}Min` : `${k}Max`, err: t('nutri.errRange', { name, lo: fmtNum(lo, digits), hi: fmtNum(hi, digits), unit }) };
+    if (va !== null && vb !== null && va >= vb) return { field: `${k}Min`, err: t('nutri.errOrder', { name }) };
     return { ok: true, va, vb };
   };
   const w = pair('water', 0.5, 6, 1);
@@ -246,7 +257,7 @@ function cleanDietPlan(p) {
 // Chaque jour : { targets?, meals } ; les repas d'un jour copié gardent leurs identifiants (les coches du jour suivent
 // un changement entraînement / repos fait dans la journée)
 const DIET_DAY_MODES = { session: 1, week: 6 };
-const DIET_WEEKDAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+const DIET_WEEKDAYS = ['nutri.wdMon', 'nutri.wdTue', 'nutri.wdWed', 'nutri.wdThu', 'nutri.wdFri', 'nutri.wdSat', 'nutri.wdSun'].map(k => t(k));   // affichage seulement
 function cleanDietDayObj(x) {
   const ids = new Set();
   const meals = (Array.isArray(x?.meals) ? x.meals : []).slice(0, DIET_MEAL_MAX).map(cleanDietMeal).filter(Boolean)
@@ -277,11 +288,11 @@ function dietDayKindAt(plan, i) {
 // Nom d'un jour : « Jour d'entraînement », « Jour de repos », « Lundi »…
 function dietDayName(plan, i) {
   const m = plan?.days?.mode;
-  if (m === 'session') return i === 0 ? 'Jour d\'entraînement' : 'Jour de repos';
+  if (m === 'session') return i === 0 ? t('nutri.dayTraining') : t('nutri.dayRest');
   if (m === 'week') return DIET_WEEKDAYS[i] || '';
   return '';
 }
-const dietKindWord = k => (k === 'r' ? 'Repos' : k === 't' ? 'Entraînement' : '');
+const dietKindWord = k => (k === 'r' ? t('nutri.kindRest') : k === 't' ? t('nutri.kindTraining') : '');
 // Lundi = 0 … dimanche = 6 d'une date AAAA-MM-JJ
 function dietWeekdayOf(day) { return (new Date(`${day}T12:00:00`).getDay() + 6) % 7; }
 // Séance ce jour-là : enregistrée à cette date, ou en cours aujourd'hui (même règle que l'eau, waterTrainingDay)
@@ -433,15 +444,15 @@ function cleanDietFoods(list) {
 function dietFoodFromForm(v, { code = null } = {}) {
   const raw = k => String(v?.[k] ?? '');
   const nm = dietCutName(raw('name'));
-  if (!nm || !hasVisible(nm)) return { err: 'Entre un nom', field: 'name' };
+  if (!nm || !hasVisible(nm)) return { err: t('nutri.errName'), field: 'name' };
   const k0 = num(raw('k'), 0, 900), p = num(raw('p') || '0', 0, 100), c = num(raw('c') || '0', 0, 100), f = num(raw('f') || '0', 0, 100);
-  if (p === null || c === null || f === null) return { err: 'Protéines, glucides et lipides : de 0 à 100 g.', field: 'macros' };
+  if (p === null || c === null || f === null) return { err: t('nutri.errMacros'), field: 'macros' };
   const k = k0 ?? (raw('k').trim() ? null : Math.round(4 * p + 4 * c + 9 * f));
-  if (k === null) return { err: 'Énergie : de 0 à 900 kcal.', field: 'k' };
+  if (k === null) return { err: t('nutri.errKcal'), field: 'k' };
   const per = cleanDietPer({ k, p, c, f });
-  if (!per) return { err: 'Plus de 100 g de macros pour 100 g : vérifie les valeurs.', field: 'macros' };
+  if (!per) return { err: t('nutri.errMacroSum'), field: 'macros' };
   const pRaw = raw('portion').trim(), pg = pRaw ? num(pRaw, 1, DIET_G_MAX) : null;
-  if (pRaw && pg === null) return { err: `Une portion : de 1 à ${fmtNum(DIET_G_MAX)} g.`, field: 'portion' };
+  if (pRaw && pg === null) return { err: t('nutri.errPortion', { max: fmtNum(DIET_G_MAX) }), field: 'portion' };
   const fam = v?.fam;
   return { food: { id: uid(), name: nm, fam: DIET_FAMS.includes(fam) && fam !== 'a' ? fam : dietFamOf(per), per,
     ...(typeof code === 'string' && /^\d{8}$|^\d{13}$/.test(code) ? { code } : {}), ...(pg ? { portion: { u: 'portion', pl: 'portions', g: pg } } : {}) } };
@@ -592,7 +603,7 @@ function sanitizeDiet(d, now = Date.now()) {
 // vient de leurs valeurs (per.s) ; celui-ci est le sel mis dans l'assiette ou la cuisson.
 // Mesures : pincée environ 0,4 g (USDA FoodData Central, « Salt, table », mesure « dash ») ; cuillère à café rase environ
 // 6 g (même fiche, « 1 tsp »). Valeurs moyennes, affichées « environ »
-const SALT_ADDS = [{ id: 'pincee', label: 'Pincée', g: 0.4 }, { id: 'cafe', label: 'Cuillère à café', g: 6 }];
+const SALT_ADDS = [{ id: 'pincee', label: t('nutri.saltPinch'), g: 0.4 }, { id: 'cafe', label: t('nutri.saltTsp'), g: 6 }];
 const SALT_ADD_MAX_G = 20, SALT_DAY_MAX = 40;
 function cleanSaltLog(v, now = Date.now()) {
   if (!dietIsObj(v)) return {};
@@ -693,16 +704,16 @@ function dietLowKcal(plan) {
 // l'élève (panel du 07/11) ; rien n'est bloqué, c'est un signal. noun : « Les repas prévus » (plan d'un coach), « Tes
 // repas types » (plan perso : des repas d'habitude facultatifs, pas un menu imposé, retour du 16/11)
 // tol : écart toléré (10 % ; 5 % pour l'élève qui suit le plan d'un coach, panel nutri-final t1)
-function dietTargetGap(plan, noun = 'Les repas prévus', tol = 0.1) {
-  const t = plan?.targets;
-  if (!t || !dietShownMeals(plan).some(m => m.items?.length)) return '';
+function dietTargetGap(plan, noun = t('nutri.gapNounPlan'), tol = 0.1) {
+  const tg = plan?.targets;
+  if (!tg || !dietShownMeals(plan).some(m => m.items?.length)) return '';
   const total = dietPlanMacros(plan);
-  const parts = [['kcal', 'kcal'], ['p', 'g de protéines']].flatMap(([k, unit]) => {
-    const goal = Number(t[k]) || 0, diff = Math.round(total[k]) - goal;
+  const parts = [['kcal', 'kcal'], ['p', t('nutri.gapProteinUnit')]].flatMap(([k, unit]) => {
+    const goal = Number(tg[k]) || 0, diff = Math.round(total[k]) - goal;
     if (!goal || Math.abs(diff) <= goal * tol) return [];
-    return [`${fmtNum(Math.abs(diff))} ${unit} de ${diff < 0 ? 'moins' : 'plus'}`];
+    return [t(diff < 0 ? 'nutri.gapLess' : 'nutri.gapMore', { v: fmtNum(Math.abs(diff)), unit })];
   });
-  return parts.length ? `${noun} font ${parts.join(' et ')} que l'objectif du jour.` : '';
+  return parts.length ? t('nutri.gap', { noun, parts: parts.join(t('nutri.and')) }) : '';
 }
 
 // ── Macros ──────────────────────────────────────────────────

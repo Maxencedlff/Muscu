@@ -314,7 +314,7 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     // L'écran ne montre « J'ai un code » et n'ouvre sa feuille que si giftCodeInApp le permet
     const ui = fs.readFileSync(path.join(ROOT, 'js/features/paywall-ui.js'), 'utf8');
     const cells = ui.slice(ui.indexOf('function payCodeCellsHtml'), ui.indexOf('function payCodeNoteHtml'));
-    assert.match(cells, /giftCodeInApp\(Native\.platform\) \? '<button class="cell cell--action" data-action="pay-code">/, 'bouton conditionné');
+    assert.match(cells, /giftCodeInApp\(Native\.platform\) \? [`']<button class="cell cell--action" data-action="pay-code">/, 'bouton conditionné');
     assert.equal((ui.match(/data-action="pay-code"/g) || []).length, 1, 'un seul bouton « J\'ai un code », celui conditionné');
     const handler = ui.slice(ui.indexOf("'pay-code': async"), ui.indexOf("'pay-apple-code': async"));
     assert.match(handler, /if \(!giftCodeInApp\(Native\.platform\)\) return;/, 'action refusée dans l\'app iOS et Android');
@@ -786,7 +786,12 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     assert.ok(!/offre l.accès[^'`]*!/.test(ui), 'carte avec un point d\'exclamation');
     // Après la grâce : jamais d'essai promis (seul StoreKit sait s'il y a droit)
     const grace = ui.slice(ui.indexOf("if (cover.state === 'grace')"), ui.indexOf('if (mine) return null;')).split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
-    assert.ok(/reste offert/.test(grace) && /jusqu'au/.test(grace) && !/essai|gratuit/i.test(grace), 'grâce : aucun essai promis');
+    // Textes de la grâce dans le dictionnaire (docs/ANGLAIS.md) : celui du code, et les deux langues
+    const graceKeys = [...new Set(grace.match(/pay\.coverGrace\w*/g))];
+    sameJSON(graceKeys, ['pay.coverGrace', 'pay.coverGraceUntil', 'pay.coverGraceFewDays', 'pay.coverGraceThen'], 'grâce : textes du dictionnaire');
+    const fr = graceKeys.map(k => run(`tIn('fr', ${JSON.stringify(k)})`)).join(' '), en = graceKeys.map(k => run(`tIn('en', ${JSON.stringify(k)})`)).join(' ');
+    assert.ok(/reste offert/.test(fr) && /jusqu'au/.test(fr) && !/essai|gratuit/i.test(fr), 'grâce : aucun essai promis');
+    assert.ok(/stays covered/.test(en) && /until/.test(en) && !/trial/i.test(en), 'grâce, anglais : aucun essai promis');
     assert.ok(!/not_student|not_new|no_code|testflight/.test(JSON.stringify(run('Object.keys(ACCESS_ERROR_TEXT)'))), 'erreurs de l\'offre élève restées');
   });
 

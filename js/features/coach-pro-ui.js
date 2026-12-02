@@ -19,10 +19,12 @@
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
-const COACH_REQUEST_INTRO = 'Le rôle coach est réservé aux éducateurs sportifs diplômés, titulaires d\'une carte professionnelle. L\'équipe vérifie la carte sur le site du ministère des Sports, sous 48 h.';
+const COACH_REQUEST_INTRO = t('pro.requestIntro');
 const COACH_REQUEST_STATUS_TEXT = {
-  pending: 'En vérification', approved: 'Validée', rejected: 'Refusée', revoked: 'Rôle retiré',
+  pending: t('pro.statusPending'), approved: t('pro.statusApproved'), rejected: t('pro.statusRejected'), revoked: t('pro.statusRevoked'),
 };
+// Diplômes affichés (la valeur envoyée au serveur reste celle de COACH_DIPLOMAS)
+const COACH_DIPLOMA_SHOWN = { 'Licence STAPS': t('pro.dipLicence'), 'Master STAPS': t('pro.dipMaster'), Autre: t('pro.dipOther') };
 let coachRequestEditing = false;   // demande en attente ou refusée : formulaire rouvert pour la corriger
 let coachRequestBusy = false;
 
@@ -32,21 +34,21 @@ function coachTierBannerHtml() {
   const txt = coachTierFullText(coachPro.tier);
   if (!txt || !paywallOn()) return '';
   // Élèves au-delà de la formule : le palier qui les contient tous ; palier plein : le suivant
-  const t = coachPro.tier;
+  const tier = coachPro.tier;
   const tierFor = n => planTierFor(n) && planId(planTierFor(n).key, 'month');
-  const next = t.uncovered > 0 ? tierFor(t.students) : t.next_product || tierFor(t.students + 1);
+  const next = tier.uncovered > 0 ? tierFor(tier.students) : tier.next_product || tierFor(tier.students + 1);
   // Plus de 100 élèves : pas de formule au-dessus, on écrit (bandeau sans achat, ouvre le courriel)
-  if (!next || t.contact) {
+  if (!next || tier.contact) {
     return `
-        <a class="pay-banner pay-banner--off coach-tier-banner coach-tier-banner--contact" href="mailto:contact@mdlf.app?subject=${encodeURIComponent('MDLF Training : plus de 100 élèves')}">
+        <a class="pay-banner pay-banner--off coach-tier-banner coach-tier-banner--contact" href="mailto:contact@mdlf.app?subject=${encodeURIComponent(t('pro.mailSubject'))}">
           <span class="pay-banner__text">${esc(txt)}</span>
-          <span class="pay-banner__more">Écrire ${icon('chevron.right', 12)}</span>
+          <span class="pay-banner__more">${t('pro.write')} ${icon('chevron.right', 12)}</span>
         </a>`;
   }
   return `
         <button class="pay-banner pay-banner--off coach-tier-banner" data-action="pay-open" data-reason="offer" data-tab="coach" data-id="${esc(next)}">
           <span class="pay-banner__text">${esc(txt)}</span>
-          <span class="pay-banner__more">Voir ${icon('chevron.right', 12)}</span>
+          <span class="pay-banner__more">${t('pro.see')} ${icon('chevron.right', 12)}</span>
         </button>`;
 }
 
@@ -58,10 +60,10 @@ function renderCoachProGroup() {
     const st = coachPro.request?.status;
     const value = COACH_REQUEST_STATUS_TEXT[st] && st !== 'approved' ? COACH_REQUEST_STATUS_TEXT[st] : '';
     return `
-        <div class="group-title">Tu es coach&nbsp;?</div>
+        <div class="group-title">${t('pro.areYouCoach')}</div>
         <div class="group">
           <button class="cell cell--nav" data-action="coach-request-open">
-            <span class="cell__body"><span class="cell__title">Devenir coach</span><span class="cell__sub">Pour les éducateurs sportifs diplômés</span></span>
+            <span class="cell__body"><span class="cell__title">${t('pro.becomeCoach')}</span><span class="cell__sub">${t('pro.becomeCoachSub')}</span></span>
             ${value ? `<span class="cell__value">${esc(value)}</span>` : ''}
             ${icon('chevron.right', 16)}
           </button>
@@ -70,22 +72,22 @@ function renderCoachProGroup() {
   const code = coachPro.code;
   const tier = coachPro.tier;
   const plan = planOf(tier?.product_id);
-  const tierValue = !paywallOn() ? 'Tout est ouvert'
-    : plan ? plan.tier.label : 'Sans abonnement coach';
-  const count = !tier ? '' : !tier.students ? 'Aucun élève' : `${plural(tier.students, 'élève', 'élèves')}${tier.limit !== null && paywallOn() ? ` sur ${tier.limit}` : ''}`;
+  const tierValue = !paywallOn() ? t('pro.allOpen')
+    : plan ? plan.tier.label : t('pro.noPlan');
+  const count = !tier ? '' : !tier.students ? t('pro.noStudents') : tier.limit !== null && paywallOn() ? t('pro.studentsOf', { n: tier.students, limit: tier.limit }) : t('pro.students', { n: tier.students });
   return `${coachTierBannerHtml()}
-        <div class="group-title">Ton code coach</div>
+        <div class="group-title">${t('pro.codeTitle')}</div>
         <div class="group">
           ${code ? `${coachCodeCellHtml(code)}
-          ${coachPosterCellHtml()}` : `<div class="cell"><span class="cell__sub">${coachPro.error ? esc(coachProErrorText(coachPro.error)) : 'Chargement…'}</span></div>`}
+          ${coachPosterCellHtml()}` : `<div class="cell"><span class="cell__sub">${coachPro.error ? esc(coachProErrorText(coachPro.error)) : t('pro.loading')}</span></div>`}
         </div>
-        <div class="group-foot">Tes élèves le saisissent dans Social › Rejoindre ${coachWord('un')}.${paywallOn() ? ' Ils n\'ont rien à payer : ton abonnement coach couvre leur accès, dans la limite d\'élèves de ton palier.' : ''}</div>
+        <div class="group-foot">${t('pro.codeFoot', { coach: coachWord('un') })}${paywallOn() ? t('pro.codeFootFree') : ''}</div>
         ${coachFormGroupHtml()}
         ${coachCardGroupHtml()}${payUiHidden() ? '' : `
-        <div class="group-title">Abonnement coach</div>
+        <div class="group-title">${t('pro.planTitle')}</div>
         <div class="group">
           <button class="cell cell--nav" data-action="pay-open" data-reason="offer" data-tab="coach">
-            <span class="cell__body"><span class="cell__title">Formule</span>${count ? `<span class="cell__sub">${esc(count)}</span>` : ''}</span>
+            <span class="cell__body"><span class="cell__title">${t('pro.planCell')}</span>${count ? `<span class="cell__sub">${esc(count)}</span>` : ''}</span>
             <span class="cell__value">${esc(tierValue)}</span>
             ${icon('chevron.right', 16)}
           </button>
@@ -97,15 +99,15 @@ function renderCoachProGroup() {
 // (neutre). Elle accorde l'app de ses élèves (« Ta coach t'a envoyé un programme ») et le titre de son affiche.
 function coachFormChoices() {
   return [
-    ['il', `« ${coachWord('Mon', 'il')} »`, `« ${coachWord('Ton', 'il')} t'a envoyé un programme »`],
-    ['elle', `« ${coachWord('Mon', 'elle')} »`, `« ${coachWord('Ton', 'elle')} t'a envoyé un programme »`],
-    ['neutre', 'Ne pas préciser', `L'app écrit « ${coachWord('ton')} », ton affiche dit « Coach »`],
+    ['il', t('pro.formIl', { w: coachWord('Mon', 'il') }), t('pro.formExample', { w: coachWord('Ton', 'il') })],
+    ['elle', t('pro.formElle', { w: coachWord('Mon', 'elle') }), t('pro.formExample', { w: coachWord('Ton', 'elle') })],
+    ['neutre', t('pro.formNeutral'), t('pro.formNeutralSub', { w: coachWord('ton') })],
   ];
 }
 function coachFormGroupHtml() {
   const mine = myOwnCoachForm();
   return `
-        <div class="group-title" id="coachFormTitle">Tes élèves lisent</div>
+        <div class="group-title" id="coachFormTitle">${t('pro.formTitle')}</div>
         <div class="group" role="radiogroup" aria-labelledby="coachFormTitle">
           ${coachFormChoices().map(([k, title, sub]) => `
           <button class="cell cell--pick" data-action="coach-form-set" data-v="${k}" role="radio" aria-checked="${mine === k}">
@@ -113,13 +115,13 @@ function coachFormGroupHtml() {
             <span class="cell__check">${mine === k ? icon('checkmark', 20) : ''}</span>
           </button>`).join('')}
         </div>
-        <div class="group-foot">Dans l'app de tes élèves et sur ton affiche. Sans choix, l'app écrit « ${coachWord('ton')} ».</div>`;
+        <div class="group-foot">${t('pro.formFoot', { coach: coachWord('ton') })}</div>`;
 }
 
 // ── Badge « Carte pro déclarée » ────────────────────────────
 
 const CARD_BADGE_VIEWS = ['coach', 'coach-join', 'coach-mine', 'social-profile', 'social-me'];
-const CARD_BADGE_PRIVATE = 'Seuls toi et l\'administrateur de MDLF Training voient ce numéro. Déclarer la carte d\'une autre personne entraîne la suppression du compte.';
+const CARD_BADGE_PRIVATE = t('pro.cardPrivate');
 
 // Pastille montrée à tous (lue par coach_card_badge) : « déclarée », jamais « vérifiée »
 function cardBadgeHtml(uid, cls = '') {
@@ -129,42 +131,42 @@ function cardBadgeHtml(uid, cls = '') {
 // « Signaler ce badge » : sur le badge d'un autre, seulement quand il est montré
 function cardBadgeReportCell(uid) {
   if (!uid || uid === account.user?.id || !coachBadgeShown(uid)) return '';
-  return `<button class="cell cell--destructive" data-action="coach-card-report" data-uid="${esc(uid)}">Signaler ce badge</button>`;
+  return `<button class="cell cell--destructive" data-action="coach-card-report" data-uid="${esc(uid)}">${t('pro.reportBadge')}</button>`;
 }
 
 // Réglages › Coach (coach validé) : ma carte, son état et ce que je peux faire
 function coachCardGroupHtml() {
   const c = coachPro.card;
   if (!c) return '';   // pas encore lu, hors ligne, ou serveur sans le badge
-  const title = '<div class="group-title">Carte professionnelle</div>';
+  const title = `<div class="group-title">${t('pro.cardTitle')}</div>`;
   if (c.status === 'none') {
     return `${title}
         <div class="group">
-          <button class="cell cell--action" data-action="coach-card-declare"><span class="cell__title">Déclarer ma carte pro</span></button>
+          <button class="cell cell--action" data-action="coach-card-declare"><span class="cell__title">${t('pro.declareCard')}</span></button>
         </div>
-        <div class="group-foot">Le badge « ${COACH_BADGE_LABEL} » s'affiche alors sur ton profil et quand un élève te rejoint. ${CARD_BADGE_PRIVATE}</div>`;
+        <div class="group-foot">${t('pro.declareFoot', { badge: COACH_BADGE_LABEL, private: CARD_BADGE_PRIVATE })}</div>`;
   }
-  const state = { declared: 'Affiché', suspended: 'Suspendu', removed: 'Retiré' }[c.status];
+  const state = { declared: t('pro.badgeShown'), suspended: t('pro.badgeSuspended'), removed: t('pro.badgeRemoved') }[c.status];
   const rows = `
-          <div class="cell"><span class="cell__body"><span class="cell__title">Numéro</span></span><span class="cell__value num">${esc(c.card_number || '')}</span></div>
-          ${c.declared_at ? `<div class="cell"><span class="cell__body"><span class="cell__title">Déclarée le</span></span><span class="cell__value">${esc(fmtDate(c.declared_at))}</span></div>` : ''}
-          <div class="cell"><span class="cell__body"><span class="cell__title">Badge</span></span><span class="cell__value">${state}</span></div>`;
+          <div class="cell"><span class="cell__body"><span class="cell__title">${t('pro.number')}</span></span><span class="cell__value num">${esc(c.card_number || '')}</span></div>
+          ${c.declared_at ? `<div class="cell"><span class="cell__body"><span class="cell__title">${t('pro.declaredOn')}</span></span><span class="cell__value">${esc(fmtDate(c.declared_at))}</span></div>` : ''}
+          <div class="cell"><span class="cell__body"><span class="cell__title">${t('pro.badge')}</span></span><span class="cell__value">${state}</span></div>`;
   if (c.status === 'suspended') {
     return `${title}<div class="group">${rows}</div>
-        <div class="group-foot">Badge suspendu après plusieurs signalements. L'équipe vérifie la carte sur le site du ministère des Sports, puis remet le badge si elle est valide.</div>`;
+        <div class="group-foot">${t('pro.suspendedFoot')}</div>`;
   }
   if (c.status === 'removed') {
     return `${title}<div class="group">${rows}</div>
-        <div class="group-foot">${c.removed_reason ? `Motif : ${esc(c.removed_reason)} ` : ''}Pour contester, écris à contact@mdlf.app.</div>`;
+        <div class="group-foot">${c.removed_reason ? `${t('pro.reasonSp', { reason: esc(c.removed_reason) })}` : ''}${t('pro.contest')}</div>`;
   }
   return `${title}
         <div class="group">${rows}
-          <button class="cell cell--action" data-action="coach-card-declare"><span class="cell__title">Changer de numéro</span></button>
+          <button class="cell cell--action" data-action="coach-card-declare"><span class="cell__title">${t('pro.changeNumber')}</span></button>
         </div>
         <div class="group">
-          <button class="cell cell--destructive" data-action="coach-card-withdraw">Retirer le badge</button>
+          <button class="cell cell--destructive" data-action="coach-card-withdraw">${t('pro.removeBadge')}</button>
         </div>
-        <div class="group-foot">Le badge indique une carte déclarée, pas une carte vérifiée. ${CARD_BADGE_PRIVATE}</div>`;
+        <div class="group-foot">${t('pro.badgeFoot', { private: CARD_BADGE_PRIVATE })}</div>`;
 }
 
 // Saisie du numéro : erreur dans la feuille (saisie gardée), « Envoi… » pendant l'appel
@@ -173,19 +175,19 @@ function coachCardSheet() {
   // Prérempli : numéro déjà déclaré, sinon celui de la demande du rôle coach s'il a la bonne forme
   const pre = c?.card_number || normalizeBadgeCard(coachPro.request?.card_number) || '';
   return sheet({
-    title: 'Carte pro', confirm: 'Déclarer', focus: '#coachCardNum',
+    title: t('pro.cardSheetTitle'), confirm: t('pro.declare'), focus: '#coachCardNum',
     body: `<div class="coach-sheet">
-        <label class="coach-sheet__label" for="coachCardNum">Numéro de ta carte d'éducateur sportif</label>
+        <label class="coach-sheet__label" for="coachCardNum">${t('pro.cardNumLabel')}</label>
         <input class="coach-code-input" id="coachCardNum" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off"
-               spellcheck="false" enterkeyhint="done" maxlength="20" placeholder="Ex : 04912ED0123" value="${esc(pre)}" aria-describedby="coachCardHelp">
-        <p class="coach-sheet__hint" id="coachCardHelp" aria-live="polite">Il est écrit sur ta carte professionnelle. ${CARD_BADGE_PRIVATE}</p>
+               spellcheck="false" enterkeyhint="done" maxlength="20" placeholder="${esc(t('pro.cardPlaceholder'))}" value="${esc(pre)}" aria-describedby="coachCardHelp">
+        <p class="coach-sheet__hint" id="coachCardHelp" aria-live="polite">${t('pro.cardNumHelp', { private: CARD_BADGE_PRIVATE })}</p>
       </div>`,
     onConfirm: async panel => {
       const input = panel.querySelector('#coachCardNum'), help = panel.querySelector('#coachCardHelp');
       const btn = panel.querySelector('.sheet__btn--confirm');
-      btn.disabled = true; btn.textContent = 'Envoi…';
+      btn.disabled = true; btn.textContent = t('pro.sending');
       const r = await coachCardDeclare(input.value);
-      btn.disabled = false; btn.textContent = 'Déclarer';
+      btn.disabled = false; btn.textContent = t('pro.declare');
       if (r.ok) return true;
       help.textContent = coachProErrorText(r.kind);
       help.classList.add('coach-sheet__hint--bad');
@@ -200,14 +202,14 @@ async function coachCardReportFlow(uid) {
   const p = (myCoach()?.user_id === uid ? myCoach() : null) || (coach.preview?.person?.user_id === uid ? coach.preview.person : null)
     || (typeof socialPerson === 'function' ? socialPerson(uid) : null);
   const name = personName(p || {});
-  const ok = await confirmSheet('Signaler ce badge ?',
-    `L'équipe vérifiera la carte de ${name} sur le site du ministère des Sports. ${name} ne saura pas que c'est toi.`,
-    'Signaler');
+  const ok = await confirmSheet(t('pro.reportTitle'),
+    t('pro.reportBody', { name }),
+    t('pro.report'));
   if (!ok) return;
   const r = await coachCardReport(uid);
   if (!r.ok) { showToast(coachProErrorText(r.kind), { error: true }); return; }
   haptic('success');
-  showToast(r.already ? 'Tu as déjà signalé ce badge' : 'Signalement envoyé');
+  showToast(r.already ? t('pro.alreadyReported') : t('pro.reportSent'));
 }
 
 onCoachBadgeChange(() => { if (CARD_BADGE_VIEWS.includes(currentView()) && !coachTyping()) render(); });
@@ -217,63 +219,63 @@ onCoachBadgeChange(() => { if (CARD_BADGE_VIEWS.includes(currentView()) && !coac
 function coachRequestFormHtml(req) {
   const keep = req && req.status !== 'none' ? req : null;
   const dip = keep?.diploma || '';
-  const options = ['<option value="">Choisir</option>', ...COACH_DIPLOMAS.map(d => `<option value="${esc(d)}" ${d === dip ? 'selected' : ''}>${esc(d)}</option>`)].join('');
+  const options = [`<option value="">${esc(t('pro.choose'))}</option>`, ...COACH_DIPLOMAS.map(d => `<option value="${esc(d)}" ${d === dip ? 'selected' : ''}>${esc(COACH_DIPLOMA_SHOWN[d] || d)}</option>`)].join('');
   return `
         <div class="group coach-req-form">
           <label class="cell coach-req-field">
-            <span class="coach-req-field__label">Nom sur la carte</span>
+            <span class="coach-req-field__label">${t('pro.nameOnCard')}</span>
             <input class="coach-req-field__input" id="coachReqName" type="text" autocomplete="name" autocapitalize="words" maxlength="80"
-                   placeholder="Prénom Nom" value="${esc(keep?.card_name || '')}">
+                   placeholder="${esc(t('pro.namePlaceholder'))}" value="${esc(keep?.card_name || '')}">
           </label>
           <label class="cell coach-req-field">
-            <span class="coach-req-field__label">Numéro de carte</span>
+            <span class="coach-req-field__label">${t('pro.cardNumber')}</span>
             <input class="coach-req-field__input num" id="coachReqCard" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="30"
-                   placeholder="Ex : 04912ED0123" value="${esc(keep?.card_number || '')}">
+                   placeholder="${esc(t('pro.cardPlaceholder'))}" value="${esc(keep?.card_number || '')}">
           </label>
           <label class="cell coach-req-field">
-            <span class="coach-req-field__label">Diplôme</span>
+            <span class="coach-req-field__label">${t('pro.diploma')}</span>
             <span class="coach-req-field__pick"><select class="coach-req-field__input" id="coachReqDiploma" required>${options}</select>${icon('chevron.up.chevron.down', 14)}</span>
           </label>
         </div>
         <p class="coach-req-error" id="coachReqError" role="alert" aria-live="polite"></p>
-        <button class="btn btn--primary btn--full" data-action="coach-request-send" ${coachRequestBusy ? 'disabled' : ''}>${coachRequestBusy ? 'Envoi…' : keep ? 'Renvoyer ma demande' : 'Envoyer ma demande'}</button>
-        <div class="group-foot coach-req-foot">Ces informations servent seulement à vérifier la carte. Seul l'administrateur de MDLF Training les voit.</div>`;
+        <button class="btn btn--primary btn--full" data-action="coach-request-send" ${coachRequestBusy ? 'disabled' : ''}>${coachRequestBusy ? t('pro.sending') : keep ? t('pro.resend') : t('pro.send')}</button>
+        <div class="group-foot coach-req-foot">${t('pro.formPrivacy')}</div>`;
 }
 
 function renderCoachRequest() {
   const head = navBar({ title: '' });   // un seul titre : celui du contenu, repris par la barre au défilement (panel t5)
   if (!account.user) {
     return `<div class="view view--grouped coach-req-view">${head}<div class="scr">
-        <div class="empty-note">Connecte-toi pour faire ta demande.</div></div></div>`;
+        <div class="empty-note">${t('pro.signInToApply')}</div></div></div>`;
   }
   const req = coachPro.request;
   const hero = `
         <div class="social-hero">
           <span class="social-hero__icon" aria-hidden="true">${icon('coach', 40)}</span>
-          <h1 class="social-hero__title" data-echo-title>Devenir coach</h1>
+          <h1 class="social-hero__title" data-echo-title>${t('pro.becomeCoachH1')}</h1>
           <p class="social-hero__sub">${COACH_REQUEST_INTRO}</p>
         </div>`;
-  if (!req && coachPro.loading) return `<div class="view view--grouped coach-req-view">${head}<div class="scr">${hero}<div class="empty-note">Chargement…</div></div></div>`;
+  if (!req && coachPro.loading) return `<div class="view view--grouped coach-req-view">${head}<div class="scr">${hero}<div class="empty-note">${t('pro.loading2')}</div></div></div>`;
   if (!req && coachPro.error) {
-    return `<div class="view view--grouped coach-req-view">${head}<div class="scr">${hero}${coachOfflineNote(coachPro.error, 'Pas d\'Internet. La demande se fait avec du réseau.')}</div></div>`;
+    return `<div class="view view--grouped coach-req-view">${head}<div class="scr">${hero}${coachOfflineNote(coachPro.error, t('pro.offline'))}</div></div>`;
   }
   if (coachRole().isCoach || req?.is_coach || req?.status === 'approved') {
     return `<div class="view view--grouped coach-req-view">${head}<div class="scr">${hero}
-        <div class="group"><div class="cell"><span class="cell__body"><span class="cell__title">Demande</span></span><span class="cell__value">Validée</span></div></div>
-        <div class="group-foot">Rôle coach validé. Pour inviter tes élèves : onglet Coach, rubrique Invitations. Ton abonnement coach : Réglages › Coach.</div>
-        <button class="btn btn--primary btn--full" data-action="coach-open-settings">Voir mon espace coach</button>
+        <div class="group"><div class="cell"><span class="cell__body"><span class="cell__title">${t('pro.request')}</span></span><span class="cell__value">${t('pro.statusApproved')}</span></div></div>
+        <div class="group-foot">${t('pro.approvedFoot')}</div>
+        <button class="btn btn--primary btn--full" data-action="coach-open-settings">${t('pro.openCoachSpace')}</button>
       </div></div>`;
   }
   const st = req?.status || 'none';
   const status = st !== 'none' ? `
         <div class="group">
-          <div class="cell"><span class="cell__body"><span class="cell__title">Demande</span></span><span class="cell__value">${esc(COACH_REQUEST_STATUS_TEXT[st] || '')}</span></div>
-          ${req.created_at ? `<div class="cell"><span class="cell__body"><span class="cell__title">Envoyée le</span></span><span class="cell__value">${esc(fmtDate(req.created_at))}</span></div>` : ''}
+          <div class="cell"><span class="cell__body"><span class="cell__title">${t('pro.request')}</span></span><span class="cell__value">${esc(COACH_REQUEST_STATUS_TEXT[st] || '')}</span></div>
+          ${req.created_at ? `<div class="cell"><span class="cell__body"><span class="cell__title">${t('pro.sentOn')}</span></span><span class="cell__value">${esc(fmtDate(req.created_at))}</span></div>` : ''}
         </div>
-        ${(st === 'rejected' || st === 'revoked') && req.reason ? `<div class="group-foot coach-req-reason">Motif : ${esc(req.reason)}</div>` : ''}
-        ${st === 'pending' ? '<div class="group-foot">Tu verras la réponse ici.</div>' : ''}` : '';
+        ${(st === 'rejected' || st === 'revoked') && req.reason ? `<div class="group-foot coach-req-reason">${t('pro.reason', { reason: esc(req.reason) })}</div>` : ''}
+        ${st === 'pending' ? `<div class="group-foot">${t('pro.answerHere')}</div>` : ''}` : '';
   const form = st === 'none' || coachRequestEditing ? coachRequestFormHtml(req)
-    : `<div class="group"><button class="cell cell--action" data-action="coach-request-edit"><span class="cell__title">${st === 'pending' ? 'Corriger ma demande' : 'Faire une nouvelle demande'}</span></button></div>`;
+    : `<div class="group"><button class="cell cell--action" data-action="coach-request-edit"><span class="cell__title">${st === 'pending' ? t('pro.fixRequest') : t('pro.newRequest')}</span></button></div>`;
   return `
     <div class="view view--grouped coach-req-view">
       ${head}
@@ -294,22 +296,22 @@ registerActions({
     haptic();
     const r = coachFormSet(v);   // gardée tout de suite sur l'appareil ; l'envoi suit
     render();
-    announce(`Tes élèves lisent ${coachFormChoices().find(c => c[0] === v)[1]}`);
+    announce(t('pro.formAnnounce', { v: coachFormChoices().find(c => c[0] === v)[1] }));
     const res = await r;
-    if (!res.ok && !res.missing) showToast('Choix gardé. Il partira à tes élèves au retour du réseau.');
+    if (!res.ok && !res.missing) showToast(t('pro.formSavedOffline'));
   },
   'coach-card-declare': async () => {
     if (!(await coachCardSheet())) return;
     haptic('success');
     render();
-    showToast('Carte déclarée');
+    showToast(t('pro.cardDeclared'));
   },
   'coach-card-withdraw': async () => {
-    if (!(await confirmSheet('Retirer le badge ?', `Le badge « ${COACH_BADGE_LABEL} » disparaîtra de ton profil. Tu pourras redéclarer ta carte.`, 'Retirer'))) return;
+    if (!(await confirmSheet(t('pro.removeTitle'), t('pro.removeBody', { badge: COACH_BADGE_LABEL }), t('pro.remove')))) return;
     const r = await coachCardWithdraw();
     if (!r.ok) { showToast(coachProErrorText(r.kind), { error: true }); return; }
     render();
-    showToast('Badge retiré');
+    showToast(t('pro.badgeRemovedToast'));
   },
   'coach-card-report': async (e, el) => { await coachCardReportFlow(el.dataset.uid); },
   'coach-request-edit': () => { coachRequestEditing = true; render(); },
@@ -319,11 +321,11 @@ registerActions({
     const fields = { cardName: val('coachReqName'), cardNumber: val('coachReqCard'), diploma: val('coachReqDiploma') };
     const err = document.getElementById('coachReqError');
     coachRequestBusy = true;
-    if (el) { el.disabled = true; el.textContent = 'Envoi…'; }
+    if (el) { el.disabled = true; el.textContent = t('pro.sending'); }
     let r;
     try { r = await coachRequestSubmit(fields); } finally { coachRequestBusy = false; }
     if (!r.ok) {
-      if (el) { el.disabled = false; el.textContent = coachPro.request?.status && coachPro.request.status !== 'none' ? 'Renvoyer ma demande' : 'Envoyer ma demande'; }
+      if (el) { el.disabled = false; el.textContent = coachPro.request?.status && coachPro.request.status !== 'none' ? t('pro.resend') : t('pro.send'); }
       // Champ fautif : même traitement d'erreur que partout (contour, message juste sous lui, ramené à l'écran avec son
       // libellé) ; erreur sans champ (serveur, limite de demandes) : sous le formulaire
       const bad = { invalid_name: 'coachReqName', invalid_card: 'coachReqCard', invalid_diploma: 'coachReqDiploma' }[r.kind];
@@ -337,6 +339,6 @@ registerActions({
     coachRequestEditing = false;
     haptic('success');
     render();
-    showToast('Demande envoyée');
+    showToast(t('pro.requestSent'));
   },
 });

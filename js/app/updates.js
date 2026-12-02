@@ -56,9 +56,9 @@ async function maybeShowNativeUpdate() {
   const el = document.createElement('div');
   el.className = 'update-banner update-banner--native';
   el.setAttribute('role', 'status');
-  el.innerHTML = `<span>Nouvelle version dans TestFlight</span>
-    <button class="update-banner__later" type="button">Plus tard</button>
-    <button class="update-banner__btn" type="button">Installer</button>`;
+  el.innerHTML = `<span>${t('update.nativeBanner')}</span>
+    <button class="update-banner__later" type="button">${t('update.later')}</button>
+    <button class="update-banner__btn" type="button">${t('update.install')}</button>`;
   const close = () => { el.remove(); try { localStorage.setItem(NATIVE_BANNER_KEY, String(LATEST_NATIVE_BUILD)); } catch {} };
   el.querySelector('.update-banner__later').addEventListener('click', close);
   // Lien public TestFlight : iOS l'ouvre hors de l'app, TestFlight propose la mise à jour
@@ -83,7 +83,7 @@ async function checkMinBuild() {
   if (shown) return true;
   if (activeSession) return false;
   const url = PT.minBuildStore?.url || minBuildUpdateUrl(await accessStoreEnvironment());
-  const store = PT.minBuildStore?.label || (url.includes('testflight') ? 'TestFlight' : 'l\'App Store');
+  const store = PT.minBuildStore?.label || (url.includes('testflight') ? 'TestFlight' : t('update.appStore'));
   const el = document.createElement('div');
   el.className = 'min-build';
   el.setAttribute('role', 'dialog');
@@ -92,12 +92,12 @@ async function checkMinBuild() {
   el.setAttribute('aria-describedby', 'minBuildText');
   el.innerHTML = `<div class="min-build__box">
       <img class="min-build__icon" src="apple-touch-icon.png" alt="" width="96" height="96">
-      <h1 class="min-build__title" id="minBuildTitle" tabindex="-1">Mets à jour l'app</h1>
+      <h1 class="min-build__title" id="minBuildTitle" tabindex="-1">${t('update.minTitle')}</h1>
       <p class="min-build__text" id="minBuildText">${PT.minBuildText}</p>
     </div>
     <div class="min-build__foot">
-      <button class="btn btn--primary min-build__btn" type="button">Ouvrir ${store}</button>
-      <p class="min-build__note">Version installée : ${build} · requise : ${r.min}</p>
+      <button class="btn btn--primary min-build__btn" type="button">${t('update.open', { store })}</button>
+      <p class="min-build__note">${t('update.minNote', { build: String(build), min: String(r.min) })}</p>
     </div>`;
   el.querySelector('.min-build__btn').addEventListener('click', () => window.open(url, '_blank'));
   if ($('.min-build') || activeSession) return !!$('.min-build');   // vérification concurrente
@@ -118,7 +118,7 @@ function maybeShowUpdateBanner() {
   const el = document.createElement('div');
   el.className = 'update-banner';
   el.setAttribute('role', 'status');
-  el.innerHTML = `<span>Nouvelle version disponible</span><button class="update-banner__btn" type="button">Mettre à jour</button>`;
+  el.innerHTML = `<span>${t('update.available')}</span><button class="update-banner__btn" type="button">${t('update.apply')}</button>`;
   el.querySelector('button').addEventListener('click', () => applyUpdate());
   document.body.appendChild(el);
 }
@@ -134,10 +134,10 @@ function applyUpdate() {
 async function checkForUpdate() {
   if (!('serviceWorker' in navigator) || !swReg) { location.reload(); return; }
   try { await swReg.update(); }
-  catch { showToast('Impossible de vérifier : pas de connexion ?', { error: true }); return; }
+  catch { showToast(t('update.checkFailed'), { error: true }); return; }
   const pending = swReg.waiting || swReg.installing;
-  if (!pending) { showToast('Tu as la dernière version'); return; }
-  showToast('Mise à jour…');
+  if (!pending) { showToast(t('update.latest')); return; }
+  showToast(t('update.updating'));
   // Repart de zéro : caches vidés, service worker désinscrit, puis rechargement
   try { await Promise.all((await caches.keys()).map(k => caches.delete(k))); } catch {}
   try { await Promise.all((await navigator.serviceWorker.getRegistrations()).map(r => r.unregister())); } catch {}

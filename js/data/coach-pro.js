@@ -36,7 +36,7 @@ const coachPro = { userId: null, request: null, tier: null, code: null, card: nu
 // sur 2 chiffres, « ED », numéro d'ordre (04912ED0123). Mêmes bornes que coach_card_declare.
 const COACH_CARD_STATES = ['none', 'declared', 'suspended', 'removed'];
 const COACH_BADGE_CARD_RE = /^\d{2}[\dAB]\d{2}ED\d{4,5}$/;
-const COACH_BADGE_LABEL = 'Carte pro déclarée';
+const COACH_BADGE_LABEL = t('pro.badgeLabel');
 const COACH_BADGE_TTL = 5 * 60_000;
 const coachBadges = new Map();     // user_id → { shown, declared_at, at, loading }
 const coachBadgeListeners = [];
@@ -105,31 +105,28 @@ function coachTierFullText(tier) {
   // Plus haut palier plein, ou plus de 100 élèves : aucune formule au-dessus
   if (tier?.is_coach && (tier.contact || (tier.uncovered > 0 && tier.students > PLAN_COACH_MAX))) return `${PLAN_COACH_CONTACT}.`;
   if (tier?.is_coach && tier.uncovered > 0) {
-    const who = tier.uncovered > 1 ? `${tier.uncovered} élèves` : '1 élève';
-    return tier.product_id
-      ? `${who} au-delà de ton palier : ${tier.uncovered > 1 ? 'leur' : 'son'} accès n'est plus offert. Passe au palier supérieur.`
-      : `Sans abonnement coach, l'accès de ${tier.uncovered > 1 ? `tes ${tier.uncovered} élèves n'est` : 'ton élève n\'est'} pas offert. Prends un abonnement coach.`;
+    return t(tier.product_id ? 'pro.tierOverLimit' : 'pro.tierNoSub', { n: tier.uncovered });
   }
   if (!tier || !tier.is_coach || !tier.full || tier.limit === null) return null;
   return tier.limit === 0
-    ? 'Prends un abonnement coach pour accueillir des élèves.'
-    : `${tier.students} ${tier.students > 1 ? 'élèves' : 'élève'} sur ${tier.limit} : passe au palier supérieur.`;
+    ? t('pro.tierNoPlan')
+    : t('pro.tierFull', { n: tier.students, limit: tier.limit });
 }
 
 // Erreurs de la demande → texte
 const COACH_PRO_ERRORS = ['already_coach', 'invalid_name', 'invalid_card', 'invalid_diploma', 'not_coach', 'rate_limited', 'not_found',
   'card_suspended', 'card_removed'];
 const COACH_PRO_TEXT = {
-  already_coach: 'Ton compte est déjà un compte coach.',
-  invalid_name: 'Écris ton nom tel qu\'il figure sur ta carte (2 à 80 caractères).',
-  invalid_card: 'Recopie le numéro comme sur ta carte (ex. 04/912 ED.0123).',
-  invalid_diploma: 'Choisis ton diplôme.',
-  not_coach: 'Ton compte n\'est pas un compte coach.',
-  rate_limited: 'Trop d\'envois pour aujourd\'hui. Réessaie demain.',
-  not_found: 'Connecte-toi d\'abord à ton compte.',
-  card_suspended: 'Badge suspendu après des signalements. L\'équipe vérifie ta carte, tu pourras le modifier ensuite.',
-  card_removed: 'Badge retiré par l\'équipe. Pour en parler, écris à contact@mdlf.app.',
-  invalid_badge_card: 'Ce numéro n\'a pas le bon format. Recopie-le comme sur ta carte, par exemple 04912ED0123.',
+  already_coach: t('pro.errAlreadyCoach'),
+  invalid_name: t('pro.errInvalidName'),
+  invalid_card: t('pro.errInvalidCard'),
+  invalid_diploma: t('pro.errInvalidDiploma'),
+  not_coach: t('pro.errNotCoach'),
+  rate_limited: t('pro.errRateLimited'),
+  not_found: t('pro.errNotFound'),
+  card_suspended: t('pro.errCardSuspended'),
+  card_removed: t('pro.errCardRemoved'),
+  invalid_badge_card: t('pro.errInvalidBadgeCard'),
 };
 function coachProErrorKind(error) {
   if (!error) return null;

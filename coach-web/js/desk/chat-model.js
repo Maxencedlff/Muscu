@@ -18,15 +18,16 @@ function deskChatRows(dash, query = '', now = Date.now()) {
   return chatInboxRows(dash.state.students, dash.threads, query, normName).map(x => ({
     id: x.st.user_id, name: personName(x.st), unread: x.unread, last: x.last,
     time: x.last ? chatListTime(x.last.at, now) : '',
-    preview: x.last ? `${x.last.mine ? 'Toi : ' : ''}${x.last.body.replace(/\s+/g, ' ')}` : 'Pas encore de message',
+    preview: x.last ? (x.last.mine ? t('site.chat.previewMine', { text: x.last.body.replace(/\s+/g, ' ') }) : x.last.body.replace(/\s+/g, ' ')) : t('site.chat.noMessage'),
   }));
 }
 
 // Compteur sous la saisie (mêmes seuils que l'app : rien avant CHAT_WARN, puis « n sur 2000 », puis le dépassement)
 function deskChatCount(text) {
   const n = chatLength(text);
-  if (n > CHAT_MAX) return { over: true, text: `${plural(n - CHAT_MAX, 'caractère', 'caractères')} en trop : enlève-${n - CHAT_MAX > 1 ? 'les' : 'le'} pour envoyer` };
-  return { over: false, text: n >= CHAT_WARN ? `${n} sur ${CHAT_MAX} caractères` : '' };
+  // Nombres passés en texte : « 3000 », comme avant (jamais « 3 000 »)
+  if (n > CHAT_MAX) return { over: true, text: t('site.chat.tooLong', { n: String(n - CHAT_MAX) }) };
+  return { over: false, text: n >= CHAT_WARN ? t('site.chat.count', { n: String(n), max: String(CHAT_MAX) }) : '' };
 }
 
 // Événements du fil : séances de l'élève (avec le commentaire du coach) et bilans répondus
@@ -35,7 +36,7 @@ function deskThreadEvents({ sessions = [], checkins = [], now = Date.now() } = {
   const out = [];
   for (const r of sessions || []) {
     if (!r || !Number.isFinite(r.doneAt) || r.doneAt > now + 3600e3) continue;
-    out.push({ type: 'session', at: r.doneAt, id: r.id, label: r.s?.label || 'Séance', note: r.note || '' });
+    out.push({ type: 'session', at: r.doneAt, id: r.id, label: r.s?.label ? sessionLabelShown(r.s.category, r.s.label) : t('social.sessionFallback'), note: r.note || '' });
   }
   for (const c of deskCkHistory(checkins || []).answered) {
     if (!Number.isFinite(c.answeredAt)) continue;

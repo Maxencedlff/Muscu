@@ -179,6 +179,7 @@ Deno.test('push-send : résumé des séances (student_digest) envoyé avec un no
     env: { PUSH_CRON_SECRET: PUSH_SECRET, APNS_KEY_P8: await fakeP8(), APNS_KEY_ID: 'FAUXKEY001', APNS_TEAM_ID: 'FAUXTEAM01' },
     routes: {
       'POST /rest/v1/rpc/push_claim': () => jsonResponse(rows),
+      'POST /rest/v1/rpc/langs_for_push': () => jsonResponse({}),
       'POST /rest/v1/rpc/push_auth_get': () => jsonResponse(null),
       'POST /rest/v1/rpc/push_auth_swap': (c) => jsonResponse(JSON.parse(c.body)),
       'POST /rest/v1/rpc/push_done': (c) => { done = JSON.parse(c.body); return jsonResponse(null); },

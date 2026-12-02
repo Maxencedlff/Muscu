@@ -19,8 +19,8 @@ struct NextSessionWidget: Widget {
         StaticConfiguration(kind: Companion.widgetKind, provider: NextSessionProvider()) { entry in
             NextSessionWidgetView(entry: entry)
         }
-        .configurationDisplayName("Prochaine séance")
-        .description("Ta prochaine séance et ta régularité de la semaine.")
+        .configurationDisplayName(L("Prochaine séance", "Next workout"))
+        .description(L("Ta prochaine séance et ta régularité de la semaine.", "Your next workout and how consistent you are this week."))
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular])
     }
 }
@@ -92,7 +92,7 @@ struct NextSessionWidgetView: View {
             Spacer(minLength: 0)
             SessionLine(entry: entry)
             WeekDots(days: entry.weekDays, size: 9)
-            Text("\(entry.weekCount) sur \(entry.weekGoal) cette semaine")
+            Text(L("\(entry.weekCount) sur \(entry.weekGoal) cette semaine", "\(entry.weekCount) of \(entry.weekGoal) this week"))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -123,13 +123,13 @@ struct NextSessionWidgetView: View {
 
     private var rectangular: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(entry.snapshot?.active != nil ? "Séance en cours" : "Prochaine séance")
+            Text(entry.snapshot?.active != nil ? L("Séance en cours", "Workout in progress") : L("Prochaine séance", "Next workout"))
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(.secondary)
             Text(entry.snapshot?.active?.title ?? entry.snapshot?.next?.title ?? "MDLF Training")
                 .font(.headline)
                 .lineLimit(1)
-            Text("\(entry.weekCount)/\(entry.weekGoal) cette semaine")
+            Text(L("\(entry.weekCount)/\(entry.weekGoal) cette semaine", "\(entry.weekCount)/\(entry.weekGoal) this week"))
                 .font(.caption2)
                 .lineLimit(1)
         }
@@ -145,7 +145,7 @@ struct NextSessionWidgetView: View {
             Text("\(entry.weekCount)")
         }
         .gaugeStyle(.accessoryCircularCapacity)
-        .accessibilityLabel("\(entry.weekCount) séances sur \(entry.weekGoal) cette semaine")
+        .accessibilityLabel(L("\(entry.weekCount) séances sur \(entry.weekGoal) cette semaine", "\(entry.weekCount) of \(entry.weekGoal) workouts this week"))
         .accessoryBackground(circular: true)
     }
 }
@@ -157,7 +157,7 @@ private struct SessionLine: View {
     var body: some View {
         if let active = entry.snapshot?.active {
             VStack(alignment: .leading, spacing: 1) {
-                Text("En cours").font(.caption.weight(.semibold)).foregroundStyle(RestTint.color(active.tint))
+                Text(L("En cours", "In progress")).font(.caption.weight(.semibold)).foregroundStyle(RestTint.color(active.tint))
                 Text(active.title).font(.headline).lineLimit(1)
                 Text(Date(timeIntervalSince1970: active.startedAt / 1000), style: .timer)
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
@@ -165,13 +165,13 @@ private struct SessionLine: View {
             .accessibilityElement(children: .combine)
         } else if let next = entry.snapshot?.next {
             VStack(alignment: .leading, spacing: 1) {
-                Text("Prochaine séance").font(.caption.weight(.semibold)).foregroundStyle(RestTint.color(next.tint))
+                Text(L("Prochaine séance", "Next workout")).font(.caption.weight(.semibold)).foregroundStyle(RestTint.color(next.tint))
                 Text(next.title).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
                 readiness(next).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             .accessibilityElement(children: .combine)
         } else {
-            Text("Ouvre l'app pour voir ta prochaine séance")
+            Text(L("Ouvre l'app pour voir ta prochaine séance", "Open the app to see your next workout"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -179,9 +179,9 @@ private struct SessionLine: View {
 
     @ViewBuilder private func readiness(_ next: WidgetSnapshot.Next) -> some View {
         if let ready = next.readyDate, !entry.isReady {
-            Text("Prête \(ready, style: .relative)")
+            Text(L("Prête ", "Ready in ")) + Text(ready, style: .relative)
         } else {
-            Text(next.exercises > 1 ? "Prête · \(next.exercises) exercices" : "Prête")
+            Text(next.exercises > 1 ? L("Prête · \(next.exercises) exercices", "Ready · \(next.exercises) exercises") : L("Prête", "Ready"))
         }
     }
 }
@@ -191,7 +191,10 @@ private struct WeekDots: View {
     let days: [String?]
     let size: CGFloat
     private static let letters = ["L", "M", "M", "J", "V", "S", "D"]
-    private static let names = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+    private static var names: [String] {
+        L("lundi mardi mercredi jeudi vendredi samedi dimanche", "Monday Tuesday Wednesday Thursday Friday Saturday Sunday")
+            .split(separator: " ").map(String.init)
+    }
 
     var body: some View {
         HStack(spacing: size * 0.45) {
@@ -208,7 +211,7 @@ private struct WeekDots: View {
 
     private var label: String {
         let done = days.indices.filter { days[$0] != nil }.map { Self.names[$0] }
-        return done.isEmpty ? "Aucune séance cette semaine" : "Séances : " + done.joined(separator: ", ")
+        return done.isEmpty ? L("Aucune séance cette semaine", "No workouts this week") : L("Séances : ", "Workouts: ") + done.joined(separator: ", ")
     }
 }
 
@@ -230,7 +233,7 @@ private struct WeekRing: View {
         }
         .frame(width: size, height: size)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(count) séances sur \(goal) cette semaine")
+        .accessibilityLabel(L("\(count) séances sur \(goal) cette semaine", "\(count) of \(goal) workouts this week"))
     }
 }
 

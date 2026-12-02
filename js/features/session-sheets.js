@@ -75,15 +75,15 @@ function exRestSheetHtml(ei) {
   const v  = exRest(ex);
   return `
     <div class="rs rs--ex">
-      <div class="rs__title">Repos · ${ssGroupOf(activeSession.exercises, ei) ? 'après chaque tour' : esc(ex.name)}</div>
+      <div class="rs__title">${t('rest.exTitle', { what: ssGroupOf(activeSession.exercises, ei) ? t('rest.afterRound') : esc(exName(ex.name)) })}</div>
       <div class="rs__value num" id="exRestValue" aria-label="${fmtRestSpoken(v)}">${fmtRest(v)}</div>
-      <div class="rs-seg" role="group" aria-label="Durée du repos">
+      <div class="rs-seg" role="group" aria-label="${t('rest.durationGroup')}">
         ${REST_PRESETS.map(p => `<button class="rs-seg__btn num" data-action="ex-rest-set" data-secs="${p}" aria-pressed="${v === p}" aria-label="${fmtRestSpoken(p)}">${fmtRest(p)}</button>`).join('')}
       </div>
       <div class="rs__adj">
-        <button class="rs__round num" data-action="ex-rest-adj" data-d="-15" aria-label="Moins 15 secondes">−15</button>
-        <button class="rs__done" data-action="sheet-done">OK</button>
-        <button class="rs__round num" data-action="ex-rest-adj" data-d="15" aria-label="Plus 15 secondes">+15</button>
+        <button class="rs__round num" data-action="ex-rest-adj" data-d="-15" aria-label="${t('rest.minus15')}">−15</button>
+        <button class="rs__done" data-action="sheet-done">${t('common.ok')}</button>
+        <button class="rs__round num" data-action="ex-rest-adj" data-d="15" aria-label="${t('rest.plus15')}">+15</button>
       </div>
     </div>`;
 }
@@ -91,7 +91,7 @@ function exRestSheetHtml(ei) {
 // onClose : rafraîchir la carte (lien « Repos ») ou non, selon d'où la feuille est ouverte
 function openExRestSheet(ei, onClose) {
   restEditEi = ei;
-  openSessSheet({ cls: 'sess-sheet--exrest', label: 'Repos', html: exRestSheetHtml(ei), onClose: () => { restEditEi = null; onClose?.(); } });
+  openSessSheet({ cls: 'sess-sheet--exrest', label: t('rest.title'), html: exRestSheetHtml(ei), onClose: () => { restEditEi = null; onClose?.(); } });
 }
 
 function setExRest(ei, secs) {
@@ -115,7 +115,7 @@ let axSets = 3;
 let axMuscle = NO_MUSCLE_FILTER;   // filtre par muscle de la feuille, remis à zéro à chaque ouverture
 
 // Exercice déjà dans la séance : proposé quand même (un bloc de plus, js/data/blocks.js), signalé en gris
-const axItemHtml = n => `<button class="ax__item" data-action="ax-pick" data-name="${esc(n)}"><span class="ax__body"><span>${esc(n)}</span>${ax.has.has(exerciseNameKey(n)) ? '<span class="ax__sub">Déjà dans la séance</span>' : exMusclesSubHtml({ name: n }, 'ax__sub')}</span></button>`;
+const axItemHtml = n => `<button class="ax__item" data-action="ax-pick" data-name="${esc(n)}"><span class="ax__body"><span>${esc(exName(n))}</span>${ax.has.has(exerciseNameKey(n)) ? `<span class="ax__sub">${t('session.axAlreadyIn')}</span>` : exMusclesSubHtml({ name: n }, 'ax__sub')}</span></button>`;
 const axHintHtml = txt => `<div class="ax__hint">${txt}</div>`;
 // Recherche approchée : au plus 3 exercices, pour que « Créer » reste à portée de pouce, juste dessous
 const AX_PARTIAL_MAX = 3;
@@ -149,7 +149,7 @@ function axSectionsHtml(names) {
   const { recent, done, same, rest } = axSections(names, ax.around);
   if (!recent.length && !same.length) return names.map(axItemHtml).join('');
   const part = (title, list) => (list.length ? axHintHtml(title) + list.map(axItemHtml).join('') : '');
-  return part('Récents', recent) + part('Déjà faits', done) + part('Mêmes muscles que ta séance', same) + part('Tous les exercices', rest);
+  return part(t('session.axRecent'), recent) + part(t('session.axDone'), done) + part(t('session.axSameMuscles'), same) + part(t('session.axAll'), rest);
 }
 
 function axListHtml(q) {
@@ -170,23 +170,23 @@ function axListHtml(q) {
     if (ax.target === 'defi') {
       const sugg = DEFI_SUGGESTIONS.map(x => x.name).filter(n => names.some(m => sameExerciseName(m, n)));
       const keys = new Set(sugg.map(exerciseNameKey));
-      return (sugg.length ? axHintHtml('Suggestions') + sugg.map(axItemHtml).join('') + axHintHtml('Tous les exercices') : '')
+      return (sugg.length ? axHintHtml(t('session.axSuggestions')) + sugg.map(axItemHtml).join('') + axHintHtml(t('session.axAll')) : '')
         + names.filter(n => !keys.has(exerciseNameKey(n))).map(axItemHtml).join('');
     }
     if (names.length && !muscleFilterTargets(axMuscle)) return axSectionsHtml(names);
     return names.length ? names.map(axItemHtml).join('')
-      : `<div class="ax__empty">Aucun exercice${muscleFilterTargets(axMuscle) ? ' pour ce muscle' : ''}</div>`;
+      : `<div class="ax__empty">${muscleFilterTargets(axMuscle) ? t('session.axNoneMuscle') : t('session.axNone')}</div>`;
   }
   // Recherche : le nom qui commence par le texte tapé d'abord, les correspondances avec une faute en dernier
   const scored = names.map(n => ({ n, score: exerciseMatchScore(n, q) })).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
   if (scored.length) {
     const exact = scored.some(x => normName(x.n) === nq);
-    const guess = !exact && scored[0].score === 1 ? axHintHtml('Tu voulais dire :') : '';
+    const guess = !exact && scored[0].score === 1 ? axHintHtml(t('session.axDidYouMean')) : '';
     return guess + scored.map(x => axItemHtml(x.n)).join('') + create;
   }
   // Aucun exercice n'a tous les mots : les plus proches (une partie des mots), au-dessus de « Créer »
   const near = closestExercises(names, q, AX_PARTIAL_MAX);
-  return (near.length ? axHintHtml('Les plus proches :') + near.map(axItemHtml).join('') : '') + create;
+  return (near.length ? axHintHtml(t('session.axClosest')) + near.map(axItemHtml).join('') : '') + create;
 }
 
 // Remplacer, recherche vide : d'abord les exercices qui partagent les muscles principaux de l'exercice
@@ -194,34 +194,34 @@ function axListHtml(q) {
 function axReplaceListHtml(names) {
   const rep = activeSession?.exercises[ax.replaceEi];
   const ranked = rep ? sameMusclesFirst(rep, names) : { same: [], rest: names };
-  if (!ranked.same.length) return ranked.rest.map(axItemHtml).join('') || '<div class="ax__empty">Aucun exercice</div>';
-  return axHintHtml('Mêmes muscles')
+  if (!ranked.same.length) return ranked.rest.map(axItemHtml).join('') || `<div class="ax__empty">${t('session.axNone')}</div>`;
+  return axHintHtml(t('session.axSameMusclesShort'))
     + ranked.same.map(axItemHtml).join('')
-    + (ranked.rest.length ? axHintHtml('Autres exercices') + ranked.rest.map(axItemHtml).join('') : '');
+    + (ranked.rest.length ? axHintHtml(t('session.axOthers')) + ranked.rest.map(axItemHtml).join('') : '');
 }
 
 // Ligne « Créer » : les muscles devinés d'après le nom sont annoncés, puis proposés à la vérification après la création.
 // Nom non reconnu : en séance, rien ne s'ouvre (choix proposé au bilan) ; ailleurs, la feuille des muscles suit.
 function axCreateHtml(name) {
   const line = musclesLine(musclesOf(name));
-  const sub  = line ? `${line} · devinés` : (ax.target === 'session' ? 'Muscles à choisir au bilan' : 'Muscles à choisir ensuite');
-  return `<button class="ax__item ax__item--create" data-action="ax-pick" data-name="${esc(name)}" aria-label="Créer ${esc(name)}, ${esc(sub)}">
-    ${icon('plus', 18)}<span class="ax__body"><span>Créer « ${esc(name)} »</span><span class="ax__sub">${esc(sub)}</span></span></button>`;
+  const sub  = line ? t('session.axGuessed', { muscles: line }) : (ax.target === 'session' ? t('session.axMusclesAtSummary') : t('session.axMusclesLater'));
+  return `<button class="ax__item ax__item--create" data-action="ax-pick" data-name="${esc(name)}" aria-label="${t('session.axCreateAria', { name: esc(name), sub: esc(sub) })}">
+    ${icon('plus', 18)}<span class="ax__body"><span>${t('session.axCreate', { name: esc(name) })}</span><span class="ax__sub">${esc(sub)}</span></span></button>`;
 }
 
 // Remplacer : la version plus facile ou plus dure du même mouvement, en un toucher
 function axProgressionHtml(name) {
   const { easier, harder } = progressionOf(name);
   if (!easier && !harder) return '';
-  const row = (n, lbl) => n ? `<button class="ax__item" data-action="ax-pick" data-name="${esc(n)}" aria-label="${lbl} : ${esc(n)}">
-      <span class="ax__body"><span class="ax__sub">${lbl}</span><span>${esc(n)}</span></span></button>` : '';
-  return `<div class="ax__list ax__prog">${row(easier, 'Plus facile')}${row(harder, 'Plus dur')}</div>`;
+  const row = (n, lbl) => n ? `<button class="ax__item" data-action="ax-pick" data-name="${esc(n)}" aria-label="${t('session.axProgAria', { level: lbl, name: esc(exName(n)) })}">
+      <span class="ax__body"><span class="ax__sub">${lbl}</span><span>${esc(exName(n))}</span></span></button>` : '';
+  return `<div class="ax__list ax__prog">${row(easier, t('session.axEasier'))}${row(harder, t('session.axHarder'))}</div>`;
 }
 
 // Filtre de matériel : retenu d'une fois sur l'autre (data.exEquip), pour qui s'entraîne toujours au même endroit
 function axEquipHtml() {
-  return `<div class="ax__equip" role="group" aria-label="Matériel">
-    ${[{ id: 'all', label: 'Tout' }, ...EQUIPMENT].map(({ id, label }) =>
+  return `<div class="ax__equip" role="group" aria-label="${t('session.axEquipment')}">
+    ${[{ id: 'all', label: t('session.axEquipAll') }, ...EQUIPMENT].map(({ id, label }) =>
       `<button class="ax__chip" aria-pressed="${data.exEquip === id}" data-action="ax-equip" data-equip="${id}">${label}</button>`).join('')}
   </div>`;
 }
@@ -237,13 +237,13 @@ function muscleFilterHtml(action, f, lead = '') {
   const chip = (label, attrs, on) => `<button class="ax__chip" aria-pressed="${on}" data-action="${action}" ${attrs}>${esc(label)}</button>`;
   const g = MUSCLE_GROUP_BY_ID.get(f?.group);
   const nav = lead && g;
-  const groups = [lead, ...(nav ? [] : [chip('Tous les muscles', 'data-group=""', !g)]),
+  const groups = [lead, ...(nav ? [] : [chip(t('session.muscleAll'), 'data-group=""', !g)]),
     ...MUSCLE_GROUPS.filter(x => !nav || x !== g).map(x => chip(x.label, `data-group="${x.id}"`, g?.id === x.id))].join('');
   const sub = g && g.muscles.length > 1
-    ? `<div class="mf__row mf__row--sub" role="group" aria-label="Muscles : ${esc(g.label)}">${[chip(g.all, `data-group="${g.id}" data-muscle=""`, !f.muscle),
+    ? `<div class="mf__row mf__row--sub" role="group" aria-label="${esc(t('session.musclesOf', { group: g.label }))}">${[chip(g.all, `data-group="${g.id}" data-muscle=""`, !f.muscle),
         ...g.muscles.map(id => chip(muscleLabel(id), `data-group="${g.id}" data-muscle="${id}"`, f.muscle === id))].join('')}</div>`
     : '';
-  return `<div class="mf" data-mf="${action}"><div class="mf__row" role="group" aria-label="Groupes de muscles">${groups}</div>${sub}</div>`;
+  return `<div class="mf" data-mf="${action}"><div class="mf__row" role="group" aria-label="${t('session.muscleGroups')}">${groups}</div>${sub}</div>`;
 }
 
 // Toucher une pastille : nouveau filtre, pastilles redessinées en place
@@ -265,15 +265,15 @@ function axPlaceHtml() {
   const opt = (place, label, spoken) => `<button class="segmented__btn ${axPlace === place ? 'segmented__btn--active' : ''}" aria-pressed="${axPlace === place}" data-action="ax-place" data-place="${place}" aria-label="${spoken}">${label}</button>`;
   return `
         <div class="ax__opt ax-place">
-          <span class="ax-place__lbl">Placer<span class="ax-place__where" id="axPlaceWhere" aria-hidden="true">${axPlaceWhere(spot, xs)}</span></span>
-          <div class="segmented seg-sm" role="group" aria-label="Placer l'exercice">
-            ${opt('next', 'Ensuite', `Ensuite, ${spot.before ? 'juste avant' : 'juste après'} ${esc(spot.ref.name)}`)}${opt('end', 'À la fin', `À la fin, après ${esc(xs.at(-1).name)}`)}
+          <span class="ax-place__lbl">${t('session.axPlace')}<span class="ax-place__where" id="axPlaceWhere" aria-hidden="true">${axPlaceWhere(spot, xs)}</span></span>
+          <div class="segmented seg-sm" role="group" aria-label="${t('session.axPlaceAria')}">
+            ${opt('next', t('session.axNext'), t(spot.before ? 'session.axNextBeforeAria' : 'session.axNextAfterAria', { name: esc(exName(spot.ref.name)) }))}${opt('end', t('session.axAtEnd'), t('session.axEndAria', { name: esc(exName(xs.at(-1).name)) }))}
           </div>
         </div>`;
 }
 // Où ira l'exercice, sous « Placer » (lu par VoiceOver sur chaque choix)
 function axPlaceWhere(spot, xs) {
-  return axPlace === 'end' ? `après ${esc(xs.at(-1).name)}` : `${spot.before ? 'avant' : 'après'} ${esc(spot.ref.name)}`;
+  return axPlace === 'end' ? t('session.axAfter', { name: esc(exName(xs.at(-1).name)) }) : t(spot.before ? 'session.axBefore' : 'session.axAfter', { name: esc(exName(spot.ref.name)) });
 }
 // Place dans la liste du programme qui correspond à « Ensuite » : à côté de l'exercice de référence (superset entier),
 // sinon à la fin (exercice de référence ajouté en séance, absent du programme)
@@ -300,33 +300,33 @@ function openAddExSheet({ target = 'session', replaceEi = null, exclude, has, on
   const html = `
     <div class="ax">
       <div class="ax__bar">
-        <button class="ax__cancel" data-action="sheet-done">Annuler</button>
-        <div class="ax__title">${rep ? 'Remplacer l\'exercice' : target === 'defi' ? 'Exercice du défi' : 'Ajouter un exercice'}</div>
+        <button class="ax__cancel" data-action="sheet-done">${t('common.cancel')}</button>
+        <div class="ax__title">${rep ? t('session.axReplaceTitle') : target === 'defi' ? t('session.axDefiTitle') : t('session.axAddTitle')}</div>
         <span class="ax__spacer"></span>
       </div>
-      ${rep ? `<div class="ax__replacing">À la place de ${esc(rep.name)}</div>${axProgressionHtml(rep.name)}` : ''}
-      <input type="search" id="axSearch" maxlength="${EX_NAME_MAX}" class="ax__search" placeholder="${document.documentElement.classList.contains('type-xl') ? 'Rechercher' : 'Rechercher ou créer'}" autocomplete="off"
-             autocapitalize="sentences" enterkeyhint="done" aria-label="Rechercher un exercice">
+      ${rep ? `<div class="ax__replacing">${t('session.axInsteadOf', { name: esc(exName(rep.name)) })}</div>${axProgressionHtml(rep.name)}` : ''}
+      <input type="search" id="axSearch" maxlength="${EX_NAME_MAX}" class="ax__search" placeholder="${document.documentElement.classList.contains('type-xl') ? t('session.axSearch') : t('session.axSearchOrCreate')}" autocomplete="off"
+             autocapitalize="sentences" enterkeyhint="done" aria-label="${t('session.axSearchAria')}">
       ${axEquipHtml()}
       ${muscleFilterHtml('ax-muscle', axMuscle)}
       ${target === 'defi' ? '' : `<div class="ax__opts">
         <div class="ax__opt">
-          <span>Séries</span>
+          <span>${t('session.axSets')}</span>
           <div class="ax-stepper">
-            <button data-action="ax-sets" data-d="-1" aria-label="Une série de moins">${icon('minus', 18)}</button>
+            <button data-action="ax-sets" data-d="-1" aria-label="${t('session.axOneLess')}">${icon('minus', 18)}</button>
             <span id="axSets" class="num" aria-live="polite">${axSets}</span>
-            <button data-action="ax-sets" data-d="1" aria-label="Une série de plus">${icon('plus', 18)}</button>
+            <button data-action="ax-sets" data-d="1" aria-label="${t('session.axOneMore')}">${icon('plus', 18)}</button>
           </div>
         </div>
         ${rep || target !== 'session' ? '' : `${axPlaceHtml()}${activeSession?.programme === FREE ? '' : `
         <label class="ax__opt">
-          <span>Ajouter au programme</span>
+          <span>${t('session.axToProgram')}</span>
           <input type="checkbox" id="axToProg" class="ax-switch" role="switch">
         </label>`}`}
       </div>`}
       <div class="ax__list" id="axList">${axListHtml('')}</div>
     </div>`;
-  openSessSheet({ cls: 'sess-sheet--addex', label: rep ? 'Remplacer l\'exercice' : target === 'defi' ? 'Exercice du défi' : 'Ajouter un exercice', html, full: true });
+  openSessSheet({ cls: 'sess-sheet--addex', label: rep ? t('session.axReplaceTitle') : target === 'defi' ? t('session.axDefiTitle') : t('session.axAddTitle'), html, full: true });
 }
 
 // Exercice choisi dans la feuille (liste, « Créer » ou touche Entrée), remis à sa cible
@@ -388,7 +388,7 @@ function pickExercise(name) {
       xs.splice(ax.replaceEi, 1, exObj); xs.splice(g[0], 0, old); target = ax.replaceEi + 1;
     } else if (done.length) { old.sets = done; xs.splice(ax.replaceEi + 1, 0, exObj); target = ax.replaceEi + 1; }
     else { activeSession.exercises.splice(ax.replaceEi, 1, exObj); target = ax.replaceEi; }
-    sessionUndo(done.length ? `Remplacé, ${plural(done.length, 'série gardée', 'séries gardées')}` : 'Exercice remplacé', {
+    sessionUndo(done.length ? t('session.replacedKept', { n: done.length }) : t('session.replaced'), {
       target: { ex: exObj }, onAction: () => restoreSessionExercises(before),
     });
     activeSession.lastEi = null; activeSession.lastDone = null;
@@ -403,7 +403,7 @@ function pickExercise(name) {
     activeSession.lastEi = spot?.before ? target : (lastEx ? next.indexOf(lastEx) : null);
     // En ligne, au-dessus de sa carte, avec « Annuler » comme un remplacement ou un échauffement (panel t6 : même geste,
     // même réponse)
-    sessionUndo(addedToProg ? 'Ajouté à la séance et au programme' : 'Ajouté à la séance', { target: { ex: exObj }, onAction: () => {
+    sessionUndo(addedToProg ? t('session.addedBoth') : t('session.added'), { target: { ex: exObj }, onAction: () => {
       if (addedToProg) { const i = list.indexOf(addedToProg); if (i >= 0) { list.splice(i, 1); save(); } }
       restoreSessionExercises(before);
     } });
@@ -433,27 +433,27 @@ function restoreSessionExercises(before) {
 async function chooseSessionTempo(ei) {
   const ex = activeSession?.exercises[ei];
   if (!ex) return;
-  const pick = await dialog({ type: 'sheet', title: 'Tempo', message: 'Descente, pause en bas, montée, en secondes.', actions: [
+  const pick = await dialog({ type: 'sheet', title: t('session.tempo'), message: t('session.tempoMsg'), actions: [
     ...TEMPO_PRESETS.map(p => ({ label: `${p.label} ${shortTempo(p.tempo)}`, value: p.tempo })),
-    { label: 'Personnalisé…', value: 'custom' },
-    ...(ex.tempo ? [{ label: 'Sans tempo', value: 'none', style: 'destructive' }] : []),
-    { label: 'Annuler', style: 'cancel' },
+    { label: t('session.tempoCustom'), value: 'custom' },
+    ...(ex.tempo ? [{ label: t('session.tempoNone'), value: 'none', style: 'destructive' }] : []),
+    { label: t('common.cancel'), style: 'cancel' },
   ] });
   if (!pick || !activeSession) return;
   let tempo = null;
   if (pick === 'custom') {
-    const raw = await askText({ title: 'Tempo personnalisé', message: '3 ou 4 chiffres, ex. 3-1-1 (X = explosif).', value: ex.tempo ? shortTempo(ex.tempo) : '', placeholder: '3-1-1' });
+    const raw = await askText({ title: t('session.tempoCustomTitle'), message: t('session.tempoCustomMsg'), value: ex.tempo ? shortTempo(ex.tempo) : '', placeholder: '3-1-1' });
     if (!raw) return;
-    const t = parseTempo(raw);
-    if (!t) { showToast('Tempo illisible, ex. 3-1-1', { error: true }); return; }
-    tempo = formatTempo(t);
+    const parsed = parseTempo(raw);
+    if (!parsed) { showToast(t('session.tempoBad'), { error: true }); return; }
+    tempo = formatTempo(parsed);
   } else if (pick !== 'none') tempo = pick;
   let guide = false;
   if (tempo) {
-    const mode = await dialog({ type: 'sheet', title: `Tempo ${shortTempo(tempo)}`, message: 'Pendant la série :', actions: [
-      { label: 'Rappel seulement', value: 'rappel', style: 'preferred' },
-      { label: 'Guidé au son', value: 'guide' },
-      { label: 'Annuler', style: 'cancel' },
+    const mode = await dialog({ type: 'sheet', title: t('session.tempoOf', { tempo: shortTempo(tempo) }), message: t('session.tempoDuring'), actions: [
+      { label: t('session.tempoReminder'), value: 'rappel', style: 'preferred' },
+      { label: t('session.tempoGuided'), value: 'guide' },
+      { label: t('common.cancel'), style: 'cancel' },
     ] });
     if (!mode || !activeSession) return;
     guide = mode === 'guide';
@@ -463,7 +463,7 @@ async function chooseSessionTempo(ei) {
   if (inProg) { applyTempo(inProg, tempo, guide); save(); }
   persistSession();
   render();
-  showToast(tempo ? `Tempo ${shortTempo(tempo)}${guide ? ', guidé au son' : ''}` : 'Tempo retiré');
+  showToast(tempo ? t(guide ? 'session.tempoSetGuided' : 'session.tempoOf', { tempo: shortTempo(tempo) }) : t('session.tempoRemoved'));
 }
 
 // ── « Comment faire » d'un exercice : fiche de la bibliothèque, s'il y a des consignes, une animation ou une vidéo ──
@@ -494,19 +494,19 @@ function exerciseMenuActions(xs, ei, curEi = null) {
   const band = (group, list) => list.map(a => ({ ...a, group }));
   return [
     ...band('ex', [
-      { label: 'Remplacer l\'exercice', value: 'replace' },
+      { label: t('session.menuReplace'), value: 'replace' },
       // Prise (js/data/grips.js) : seulement pour les mouvements où elle compte
-      ...(gripOptionsFor(ex) ? [{ label: 'Choisir la prise', value: 'grip' }] : []),
-      ...(hasHowTo(ex) ? [{ label: 'Comment faire', value: 'howto' }] : []),
+      ...(gripOptionsFor(ex) ? [{ label: t('session.menuGrip'), value: 'grip' }] : []),
+      ...(hasHowTo(ex) ? [{ label: t('session.menuHowTo'), value: 'howto' }] : []),
     ]),
     ...band('order', [
-      ...(order === 'now' ? [{ label: 'Faire maintenant', value: 'now' }] : []),
-      ...(order === 'later' ? [{ label: 'Plus tard', value: 'later' }] : []),
-      ...(xs.length > 1 ? [{ label: inGroup ? 'Modifier le superset' : 'Superset avec…', value: 'superset' }] : []),
+      ...(order === 'now' ? [{ label: t('session.doNow'), value: 'now' }] : []),
+      ...(order === 'later' ? [{ label: t('session.later'), value: 'later' }] : []),
+      ...(xs.length > 1 ? [{ label: inGroup ? t('session.menuEditSuperset') : t('session.menuSupersetWith'), value: 'superset' }] : []),
     ]),
-    ...band('more', [{ label: 'Plus d\'options…', value: 'more' }]),
-    { label: 'Retirer l\'exercice', value: 'remove', style: 'destructive', apart: true },
-    { label: 'Annuler', style: 'cancel' },
+    ...band('more', [{ label: t('session.menuMore'), value: 'more' }]),
+    { label: t('session.menuRemove'), value: 'remove', style: 'destructive', apart: true },
+    { label: t('common.cancel'), style: 'cancel' },
   ];
 }
 // « Plus d'options… » : déplacer, réglages de séries et de repos, muscles
@@ -517,24 +517,24 @@ function exerciseMoreActions(xs, ei) {
     // celui-ci doit tenir sans défiler sur iPhone SE ; le lien « Note » est aussi au bout de l'exercice terminé
     { label: exNoteMenuLabel(ex), value: 'note' },
     // Rôle du bloc (js/features/blocks-ui.js) : Normal, Pré-fatigue, Échauffement
-    { label: `Rôle : ${blockRoleLabel(ex)}`, value: 'role' },
-    ...(ssCanMove(xs, ei, -1) ? [{ label: 'Monter', value: 'up' }] : []),
-    ...(ssCanMove(xs, ei, 1)  ? [{ label: 'Descendre', value: 'down' }] : []),
-    ...(inGroup ? [{ label: 'Retirer du superset', value: 'ss-leave' }] : []),
+    { label: t('session.menuRole', { role: blockRoleLabel(ex) }), value: 'role' },
+    ...(ssCanMove(xs, ei, -1) ? [{ label: t('session.menuUp'), value: 'up' }] : []),
+    ...(ssCanMove(xs, ei, 1)  ? [{ label: t('session.menuDown'), value: 'down' }] : []),
+    ...(inGroup ? [{ label: t('session.menuLeaveSuperset'), value: 'ss-leave' }] : []),
     // Échauffement (js/data/warmup.js) : exercice à charge sans série faite, hors superset (les tours s'enchaînent)
-    ...(!inGroup && canWarmup(ex) ? [{ label: 'Ajouter un échauffement', value: 'warmup' }] : []),
+    ...(!inGroup && canWarmup(ex) ? [{ label: t('session.menuWarmup'), value: 'warmup' }] : []),
     // Techniques d'intensification (js/features/session-intensif.js)
     ...techMenuActions(ex),
     // Exercice unilatéral : chaque bras à part, ou les deux ensemble (js/features/session-unilateral.js)
     ...sideMenuActions(ex),
-    ...(isBarbellExercise(ex) ? [{ label: 'Disques', value: 'plates' }] : []),
-    ...(measureOf(ex) === 'reps' ? [{ label: ex.tempo ? `Tempo (${shortTempo(ex.tempo)})` : 'Tempo', value: 'tempo' }] : []),
+    ...(isBarbellExercise(ex) ? [{ label: t('session.menuPlates'), value: 'plates' }] : []),
+    ...(measureOf(ex) === 'reps' ? [{ label: ex.tempo ? t('session.menuTempoOf', { tempo: shortTempo(ex.tempo) }) : t('session.tempo'), value: 'tempo' }] : []),
     // Seul moyen sans le balayage (VoiceOver : le « Supprimer » caché de chaque série ne lui est plus lu)
-    ...(ex.sets.length > 1 ? [{ label: 'Retirer la dernière série', value: 'del-last-set' }] : []),
-    { label: inGroup ? 'Régler le repos du tour' : 'Régler le repos', value: 'rest' },
-    { label: 'Relancer le repos', value: 'restart' },
-    { label: 'Muscles ciblés', value: 'muscles' },
-    { label: 'Annuler', style: 'cancel' },
+    ...(ex.sets.length > 1 ? [{ label: t('session.menuDelLastSet'), value: 'del-last-set' }] : []),
+    { label: inGroup ? t('session.menuRoundRest') : t('session.menuRest'), value: 'rest' },
+    { label: t('session.menuRestart'), value: 'restart' },
+    { label: t('session.menuMuscles'), value: 'muscles' },
+    { label: t('common.cancel'), style: 'cancel' },
   ];
 }
 async function exerciseMenu(ei) {
@@ -599,14 +599,14 @@ async function exerciseMenu(ei) {
     openRest(exRest(xs[restEi(ei)]));
   } else if (choice === 'remove') {
     const done = ex.sets.filter(s => s.done).length;
-    if (done && !(await confirmSheet('Retirer l\'exercice ?', `Les ${done} séries validées de cet exercice ne seront pas enregistrées. Le programme ne change pas.`, 'Retirer'))) return;
+    if (done && !(await confirmSheet(t('session.removeTitle'), t('session.removeMsg', { n: done }), t('session.remove')))) return;
     const before = clone(xs);
     xs.splice(ei, 1);
     ssNormalize(xs);
     activeSession.lastEi = null; activeSession.lastDone = null;
     editingSet = null;
     render();
-    sessionUndo('Exercice retiré', { target: { at: ei }, onAction: () => restoreSessionExercises(before) });
+    sessionUndo(t('session.removed'), { target: { at: ei }, onAction: () => restoreSessionExercises(before) });
   }
   persistSession();
 }

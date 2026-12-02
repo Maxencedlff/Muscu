@@ -42,7 +42,8 @@ menus.
 - **Format** : Excel `.xlsx` (1,5 Mo, un onglet de composition) et 5 fichiers XML. On lit le `.xlsx` avec
   la bibliothèque standard de Python (`scripts/prepare-foods.py`, aucune dépendance), téléchargé dans un
   dossier à part, jamais dans le dépôt :
-  `python3 -I scripts/prepare-foods.py <Table Ciqual 2025_FR_2025_11_03.xlsx> data/foods.json`.
+  `python3 -I scripts/prepare-foods.py <Table Ciqual 2025_FR_2025_11_03.xlsx> <alim_2025_11_03.xml> data/foods.json`
+  (le XML des aliments donne le nom anglais, voir « Noms anglais » plus bas).
 - **Colonnes** : énergie « Règlement UE 1169/2011 » (kcal), protéines **« N x 6,25 »** (valeur de
   l'étiquetage, cohérente avec l'énergie du règlement ; Ciqual donne aussi « N x facteur de Jones »), glucides,
   lipides, sucres ; famille d'équivalence, sous-groupe Ciqual, marque `e` (énergie calculée par l'app).
@@ -54,7 +55,7 @@ menus.
   4 P + 4 G + 9 L + 2 fibres + 7 alcool, **seulement si protéines, fibres et alcool sont connus** ; sinon
   l'aliment est écarté (7 : eau-de-vie type calvados, pastis prêt à boire, baba au rhum, poudre maltée…, qui
   auraient eu 0 ou 2 kcal faute d'alcool connu). Les 51 aliments calculés portent `e = 1`, et l'app écrit
-  « kcal (calculées) » à côté d'eux. Aliments infantiles écartés. Résultat : **3 110 aliments, 266 Ko**, en
+  « kcal (calculées) » à côté d'eux. Aliments infantiles écartés. Résultat : **3 110 aliments, 401 Ko** (266 Ko sans les noms anglais), en
   cache hors ligne (`sw.js`), lu à la première ouverture d'un écran de nutrition seulement.
 - Chaque aliment d'un plan garde `src` (`ciqual-2025`, `perso` ou `off` pour un produit scanné) et, le cas échéant, `ecalc: true`.
 - **Absents de Ciqual** et courants en salle : skyr, whey, certaines marques. D'où l'**aliment perso**
@@ -454,6 +455,22 @@ Vocaux WhatsApp de deux coachs, puis demande de Maxence sur l'éditeur du coach.
   (doi:10.57745/RDMHWY, fichier 666260, `Table Ciqual 2025_FR_2025_11_03.xlsx`, sha256 5555c572…fbb0), licence lue dans
   l'API : **Licence Ouverte Etalab 2.0** (pas ODbL, qui est celle d'Open Food Facts) ; même sortie qu'avant pour les autres
   colonnes.
+### Noms anglais
+- Le tableur `.xlsx` n'a que `alim_nom_fr`. Le **XML des aliments du même jeu** (`alim_2025_11_03.xml`, fichier 666252,
+  version du 03/11/2025, sha256 e0b1de25…7478) porte `alim_nom_eng` pour les 3 484 aliments ; aucun fichier « _ENG »
+  séparé n'existe pour 2025 (liste des fichiers du jeu lue dans l'API Dataverse le 02/12/2026). Même `alim_code`, mêmes
+  noms français que le tableur pour les 3 110 aliments gardés : **3 110 noms anglais sur 3 110**, sans mélanger deux tables.
+- `data/foods.json` : 12e colonne `en` (nom anglais Ciqual, espaces en trop retirés, rien d'autre, coquilles de Ciqual
+  comprises : données non altérées) ; alias : 3e case, nom courant américain (« Cream of rice », « Chicken breast, grilled »,
+  « Oatmeal, made with water », « Almond milk »…). Une app d'avant ignore la colonne. +135 Ko (401 Ko, borne testée 500 Ko).
+- **Affichage** : `foodName` (js/data/food-swap.js), par où passe chaque nom d'aliment affiché, rend le nom anglais quand
+  l'app est en anglais et que le nom est celui d'un aliment ou d'un alias de la base chargée (`foodDb.enByName`) ; sinon le
+  nom tel quel (aliment perso, produit scanné, nom changé). `foodNameBesideTag` retire « raw » / « cooked » du nom anglais.
+  **Les plans gardent le nom français enregistré** (`name`, `of`) : rien n'est réécrit, la synchro ne change pas.
+- **Recherche** en anglais : nom français et nom anglais (le meilleur score), mots au pluriel ramenés au singulier de
+  Ciqual (« oats » trouve « Oat flakes », « potatoes » « Potato… »), mots anglais de cuisson (« chicken raw ») comme les
+  mots français. En français, rien ne change. Tests : `tests/unit/food-names-en.mjs`.
+
 - Objectif en fourchette (`targets.saltMin`, `saltMax`, 0,5 à 15 g ; l'un, l'autre ou les deux), pour le coach comme pour
   un plan perso. Au-dessus de 5 g, la feuille du **coach** dit « Repère de l'OMS pour un adulte : moins de 5 g de sel par
   jour » (who.int/fr/news-room/fact-sheets/detail/salt-reduction : « moins de 5 g de sel par jour, soit un peu moins
@@ -720,8 +737,8 @@ Même canal que les programmes : `coach_send_programme(student, prog_id, data)`.
 
 | Fichier | Rôle |
 |---|---|
-| `scripts/prepare-foods.py` | Ciqual 2025 `.xlsx` → `data/foods.json` (bibliothèque standard, déterministe) |
-| `data/foods.json` | Base embarquée : code, nom, famille, kcal, P, G, L, sucres, sous-groupe |
+| `scripts/prepare-foods.py` | Ciqual 2025 `.xlsx` + XML des aliments (noms anglais) → `data/foods.json` (bibliothèque standard, déterministe) |
+| `data/foods.json` | Base embarquée : code, nom, famille, kcal, P, G, L, sucres, sous-groupe, e, sel, nom anglais |
 | `js/data/nutrition.js` | Modèle, bornes (`sanitizeDiet`), macros, journée, série, format d'envoi au coach (chargé avant `store.js`) |
 | `js/data/food-swap.js` | Base (chargement, recherche) et règle des équivalences |
 | `js/data/diet-estimate.js` | Objectifs du jour : proposition estimée (Mifflin-St Jeor), protéines en g/kg (fonctions pures) |

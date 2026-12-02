@@ -14,7 +14,7 @@ const CPOSTER_NAME_MAX = 40;
 const CPOSTER_SPECIALTY_MAX = CPOSTER_NAME_MAX;   // « Ta spécialité (facultatif) », sous le nom : 40 caractères (posterName)
 const CPOSTER_PREFS_KEY = 'mdlf_coach_poster';   // { uid, name, specialty, silhouette, neutral, style } : cet appareil seulement
 // Style de l'affiche (24/11) : « Avec le bonhomme » (mise en page 'hero', le défaut) ou « Photo seule » ('photo')
-const CPOSTER_STYLES = [{ key: 'hero', label: 'Avec le bonhomme' }, { key: 'photo', label: 'Photo seule' }];
+const CPOSTER_STYLES = [{ key: 'hero', label: t('poster.styleHero') }, { key: 'photo', label: t('poster.stylePhoto') }];
 function posterStyle(v) { return v === 'photo' ? 'photo' : 'hero'; }
 const CPOSTER_PHOTO_MAX = 2048;                   // côté le plus long de la photo d'origine gardée
 const CPOSTER_DB = 'mdlf-coach-poster', CPOSTER_STORE = 'photo';
@@ -35,7 +35,7 @@ function posterInitials(name) {
     .map(w => Array.from(w).find(ch => /[\p{L}\p{N}]/u.test(ch)))
     .filter(Boolean);
   if (!words.length) return '?';
-  return words.slice(0, 2).join('').toLocaleUpperCase('fr-FR');
+  return words.slice(0, 2).join('').toLocaleUpperCase(LOCALE);
 }
 
 // Contenu exact de l'affiche. name : nom saisi (vide : seul le @pseudo, sur sa ligne, l'aperçu propose « Ajoute ton
@@ -56,10 +56,10 @@ function coachPosterModel({ name = '', specialty = '', username = '', code = '',
     initials: n ? posterInitials(n) : '',     // jamais tirées du pseudo
     photo: hasPhoto === true,
     title: neutral === true || f === 'neutre' ? 'COACH'
-      : coachWord('nouveau', (f ? f === 'elle' : silhouette === 'female') ? 'elle' : 'il').toLocaleUpperCase('fr-FR'),
+      : coachWord('nouveau', (f ? f === 'elle' : silhouette === 'female') ? 'elle' : 'il').toLocaleUpperCase(LOCALE),
     badge: badge === true ? COACH_BADGE_LABEL : null,
-    ctaLine: 'Rejoins-moi sur MDLF Training',   // le coach d'abord, l'app ensuite (10e panel)
-    ctaWhere: `Entre mon code dans Social › Rejoindre ${coachWord('un')}`,   // le libellé du bouton, tel quel
+    ctaLine: t('poster.ctaLine'),   // le coach d'abord, l'app ensuite (10e panel)
+    ctaWhere: t('poster.ctaWhere', { coach: coachWord('un') }),   // le libellé du bouton, tel quel
     code: formatCoachCode(String(code ?? '').toUpperCase()),
   };
 }
@@ -67,13 +67,13 @@ function coachPosterModel({ name = '', specialty = '', username = '', code = '',
 // Texte lu par VoiceOver sur l'aperçu : ce que montre l'image (ni pseudo ni badge dessus). style 'photo' (« Photo
 // seule ») : dit qu'il n'y a pas le personnage et ce qui est en grand ; 'hero' (défaut) : texte d'avant, inchangé
 function coachPosterAlt(m, style = 'hero') {
-  const title = m.title.charAt(0) + m.title.slice(1).toLocaleLowerCase('fr-FR');   // « Nouvelle coach », « Coach »
-  const how = posterStyle(style) === 'photo' ? ` sans le personnage, ${m.photo ? 'ta photo' : 'tes initiales'} en grand` : '';
-  return [`Affiche « ${title} »${how}${m.name ? ` : ${m.name}` : ''}`, m.specialty, 'sur MDLF Training', `code ${m.code}`].filter(Boolean).join(', ');
+  const title = m.title.charAt(0) + m.title.slice(1).toLocaleLowerCase(LOCALE);   // « Nouvelle coach », « Coach »
+  const how = posterStyle(style) === 'photo' ? t('poster.altHow', { what: t(m.photo ? 'poster.altPhoto' : 'poster.altInitials') }) : '';
+  return [t('poster.altTitle', { title }) + how + (m.name ? t('poster.altName', { name: m.name }) : ''), m.specialty, t('poster.altOnApp'), t('poster.altCode', { code: m.code })].filter(Boolean).join(', ');
 }
 
 // Nom du fichier partagé (sans le pseudo : le fichier peut être renvoyé ailleurs)
-function coachPosterFileName(format) { return format === 'square' ? 'affiche-coach-carre.png' : 'affiche-coach.png'; }
+function coachPosterFileName(format) { return t(format === 'square' ? 'poster.fileSquare' : 'poster.file'); }
 
 // Réglages de l'affiche gardés sur l'appareil, pour ce compte seulement
 function coachPosterPrefs(uid) {

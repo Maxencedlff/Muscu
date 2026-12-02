@@ -36,19 +36,19 @@ const COACH_SHARE_H_KEY = 'mdlf_coach_share_h';   // même chose pour les pas, l
 const COACH_SHARE_MAX = 400;                  // pesées envoyées au plus (comme le serveur et BODY_LOG_MAX)
 // Données que l'élève peut partager ; open : affichée et acceptée par le serveur (private.share_kind_open)
 const COACH_SHARE_KINDS = [
-  { kind: 'weight',     label: 'Poids du corps', open: true },
-  { kind: 'sleep',      label: 'Sommeil', open: false },
-  { kind: 'steps',      label: 'Pas', open: false },
-  { kind: 'resting_hr', label: 'Fréquence cardiaque au repos', open: false },
-  { kind: 'measures',   label: 'Mensurations', open: true },
+  { kind: 'weight',     get label() { return t('share2.bodyweight'); }, open: true },
+  { kind: 'sleep',      get label() { return t('share2.kindSleep'); }, open: false },
+  { kind: 'steps',      get label() { return t('share2.kindSteps'); }, open: false },
+  { kind: 'resting_hr', get label() { return t('share2.kindRestingHr'); }, open: false },
+  { kind: 'measures',   get label() { return t('share2.measures'); }, open: true },
   // Plans diète du coach (migration 20261106200000) : accord à part, dans Nutrition (js/data/coach-diet.js),
   // jamais dans l'écran « Partager avec mon coach » (own : pas listé ici)
-  { kind: 'diet', label: 'Plans de nutrition', open: false, own: true },
+  { kind: 'diet', get label() { return t('share2.kindDiet'); }, open: false, own: true },
   // Suivi de la diète (migration 20261118010000) : repas cochés, eau, sel, écart avec l'objectif, un résumé par jour
-  { kind: 'diet_log', label: 'Suivi de ma diète', open: true },
+  { kind: 'diet_log', get label() { return t('share2.kindDietLog'); }, open: true },
   // Pas, sommeil et cardio de Santé (migration 20261127050000) : un résumé par jour ; native : seulement si la coquille
   // sait les lire (healthDaysSupported, js/data/health-days.js). Remplace sleep et steps, jamais ouverts.
-  { kind: 'health', label: 'Pas, sommeil et cardio', open: true, native: true },
+  { kind: 'health', get label() { return t('share2.kindHealth'); }, open: true, native: true },
 ];
 const COACH_SHARE_KIND_IDS = COACH_SHARE_KINDS.map(k => k.kind);
 // Bornes de date du serveur (student_share_weights, student_share_measures) : après le 1er janvier 2000,
@@ -171,7 +171,7 @@ function coachShareOn(kind) { return !!coachShare.state?.shares?.[kind]; }
 function coachShareSummary() {
   if (!coachShare.state) return null;
   const on = coachShareKindsShown().filter(k => coachShareOn(k.kind)).map(k => k.label);
-  return on.length ? on.join(', ') : 'Rien';
+  return on.length ? on.join(', ') : t('share2.nothing');
 }
 
 function coachShareReset(userId) {

@@ -58,14 +58,14 @@ function paintOnboarding({ back = false } = {}) {
   const step = onb.steps[onb.steps.length - 1];
   const q = ONB_QUESTIONS.indexOf(step);
   const left = onb.steps.length > 1
-    ? `<button class="auth__nav navbar__back" data-action="onb-back" aria-label="Retour">${icon('chevron.left', 22)}<span class="navbar__back-label">Retour</span></button>`
+    ? `<button class="auth__nav navbar__back" data-action="onb-back" aria-label="${t('common.back')}">${icon('chevron.left', 22)}<span class="navbar__back-label">${t('common.back')}</span></button>`
     : '';
   // Avancement des questions (trois traits), rien sur le résultat
   const progress = q >= 0
-    ? `<div class="onb__progress" role="progressbar" aria-label="Question ${q + 1} sur 3" aria-valuemin="1" aria-valuemax="3" aria-valuenow="${q + 1}">
+    ? `<div class="onb__progress" role="progressbar" aria-label="${t('onboarding.progress', { n: q + 1, total: 3 })}" aria-valuemin="1" aria-valuemax="3" aria-valuenow="${q + 1}">
         ${ONB_QUESTIONS.map((s, i) => `<span class="onb__dot${i <= q ? ' onb__dot--on' : ''}"></span>`).join('')}</div>`
     : '';
-  const right = q >= 0 ? '<button class="auth__nav" data-action="onb-later">Plus tard</button>' : '';
+  const right = q >= 0 ? `<button class="auth__nav" data-action="onb-later">${t('common.later')}</button>` : '';
   onb.root.innerHTML = `
     <div class="auth__bar onb__bar"><span class="onb__side">${left}</span>${progress}<span class="onb__side onb__side--end">${right}</span></div>
     <div class="auth__page onb__page onb__page--${step}${back ? ' onb__page--back' : ''} view--grouped">${ONB_STEPS[step]()}</div>`;
@@ -95,36 +95,36 @@ function onbQuestion(title, lead, options) {
 
 const ONB_STEPS = {
   // Trait d'union insécable dans le titre : jamais « entraînes- / tu »
-  place: () => `${onbQuestion('Où t\'entraînes\u2011tu&nbsp;?',
-    'L\'app choisit un programme et des exercices adaptés. Tu pourras tout changer.',
+  place: () => `${onbQuestion(t('onboarding.placeTitle'),
+    t('onboarding.placeLead'),
     Object.entries(ONB_PLACES).map(([k, p]) => onbOption('onb-place', k, p.label, p.sub, onb.place === k)).join(''))}
       <div class="onb__links">
-        <button class="auth__skip onb__link" data-action="onb-have">J'ai déjà un programme</button>
-        <button class="auth__skip onb__link onb__link--quiet" data-action="onb-coach">Je suis coach</button>
+        <button class="auth__skip onb__link" data-action="onb-have">${t('onboarding.haveProgram')}</button>
+        <button class="auth__skip onb__link onb__link--quiet" data-action="onb-coach">${t('onboarding.imCoach')}</button>
       </div>`,
 
-  freq: () => onbQuestion('Combien de séances par semaine&nbsp;?',
-    'Sur une semaine normale. Ce sera l\'objectif affiché sur l\'accueil.',
+  freq: () => onbQuestion(t('onboarding.freqTitle'),
+    t('onboarding.freqLead'),
     ONB_FREQS.map(f => onbOption('onb-freq', f.n, f.label, '', onb.perWeek === f.n)).join('')),
 
   // Panel « yeux neufs » du 16/11 : qui vient de Strong ou de Hevy ne trouvait pas l'import (Réglages › Données seulement)
-  level: () => `${onbQuestion('Ton niveau&nbsp;?', '',
+  level: () => `${onbQuestion(t('onboarding.levelTitle'), '',
     Object.entries(ONB_LEVELS).map(([k, l]) => onbOption('onb-level', k, l.label, l.sub, onb.level === k)).join(''))}
-      <button class="auth__skip onb__import" data-action="onb-import">Importer mon historique Strong ou Hevy</button>`,
+      <button class="auth__skip onb__import" data-action="onb-import">${t('onboarding.importHistory')}</button>`,
 
   result: () => {
     const id = recommendProgramme(onb);
     return `
-      <p class="onb__eyebrow">Ton programme${PROGRAMMES[id].alias ? ` · ${esc(PROGRAMMES[id].alias)}` : ''}</p>
+      <p class="onb__eyebrow">${t('onboarding.yourProgram')}${PROGRAMMES[id].alias ? ` · ${esc(PROGRAMMES[id].alias)}` : ''}</p>
       <h1 class="auth__title auth__title--left" id="onbTitle" tabindex="-1">${esc(PROGRAMMES[id].name)}</h1>
       <p class="auth__lead auth__lead--left onb__reason">${recommendReason(id, onb)}</p>
-      <p class="onb__label" id="onbBodies">Quelle silhouette te ressemble&nbsp;?</p>
+      <p class="onb__label" id="onbBodies">${t('onboarding.bodiesLabel')}</p>
       <div class="onb__bodies" role="group" aria-labelledby="onbBodies">${onbBodiesHtml(programmeMuscleLevels(id))}</div>
       <div class="group onb__group">${programmeSessionsHtml(id)}</div>
-      <button class="auth__skip onb__others" data-action="onb-others">Voir les autres programmes</button>
+      <button class="auth__skip onb__others" data-action="onb-others">${t('onboarding.otherPrograms')}</button>
       <div class="onb__actions">
-        <button class="btn btn--primary auth__primary" data-action="onb-start">Commencer</button>
-        <button class="auth__skip onb__custom" data-action="onb-custom">Ajuster à mon temps et mon matériel</button>
+        <button class="btn btn--primary auth__primary" data-action="onb-start">${t('onboarding.start')}</button>
+        <button class="auth__skip onb__custom" data-action="onb-custom">${t('onboarding.custom')}</button>
       </div>`;
   },
 };
@@ -137,7 +137,7 @@ function onbBodiesHtml(levels) {
   const cur = SILHOUETTES.some(([v]) => v === data.silhouette) ? data.silhouette : null;
   return SILHOUETTES.map(([v, l]) => `
     <button class="onb__body${cur === v ? ' onb__body--on' : ''}" data-action="onb-silhouette" data-val="${v}"
-      aria-pressed="${cur === v}" aria-label="Silhouette ${l.toLowerCase()}">
+      aria-pressed="${cur === v}" aria-label="${t('onboarding.silhouetteLabel', { name: l.toLowerCase() })}">
       ${bodyMapHtml(levels, { body: v })}
       <span class="onb__body-name" aria-hidden="true">${cur === v ? icon('checkmark', 14) : ''}${l}</span>
     </button>`).join('');

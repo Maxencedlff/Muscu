@@ -11,11 +11,11 @@
 // l'écran Progrès lui-même (l'app s'ouvre en salle), seulement une ligne qui mène ici.
 'use strict';
 
-const BM_PRIVATE = `Elles restent sur ton ${phoneName()} et dans sa sauvegarde, jamais sur nos serveurs`;
+const BM_PRIVATE = t('measures.private', { phone: phoneName() });
 // Élève d'un coach : « rien n'est montré à ton coach » ne serait pas sûr pour l'écran, qui mène au coffre d'où partent
 // les photos de bilan, même avant que leur état soit relu du serveur (panels de la vague 3 : texte faux à l'arrivée)
 const bmPhotosToCoach = () => !!(account.user && coachRole().hasCoach) && !cphAgeBlocked() && !cphDisabled();
-const bmSharedTxt = () => `Partagées avec ${myCoachWord('ton')}, qui voit les valeurs et leurs dates. Tes amis ne voient rien. Tes photos restent dans le coffre, sauf celles que tu lui envoies`;
+const bmSharedTxt = () => t('measures.sharedTxt', { coach: myCoachWord('ton') });
 // Mensurations cochées dans Réglages › Partager avec mon coach (js/data/coach-share.js)
 function bmSharedWithCoach() { return !!account.user && coachShareOn('measures'); }
 // Une mensuration change sur cet appareil : enregistrée, puis renvoyée au coach si la case est cochée
@@ -25,12 +25,12 @@ function bmSaved() { save(); coachShareMeasuresChanged(); render(); }
 function renderBodyMeasuresGroup() {
   const s = bodyMeasureSummary();
   return `
-        <div class="group-title">Mensurations</div>
+        <div class="group-title">${t('measures.title')}</div>
         <div class="group">
           <button class="cell cell--nav" data-action="go-body-measures">
             ${icon('ruler', 22)}
-            <span class="cell__body"><span class="cell__title">${photosAllowedHere() ? 'Mensurations et photos' : 'Mensurations'}</span>
-              <span class="cell__sub">${bmSharedWithCoach() ? `Partagé avec ${myCoachWord('ton')}` : 'Privé'}${s.latest ? ` · ${esc(fmtDate(s.latest))}` : ''}</span></span>
+            <span class="cell__body"><span class="cell__title">${photosAllowedHere() ? t('measures.titlePhotos') : t('measures.title')}</span>
+              <span class="cell__sub">${bmSharedWithCoach() ? t('measures.sharedWith', { coach: myCoachWord('ton') }) : t('measures.privateShort')}${s.latest ? ` · ${esc(fmtDate(s.latest))}` : ''}</span></span>
             ${icon('chevron.right', 16)}
           </button>
         </div>`;
@@ -43,9 +43,9 @@ function renderBodyMeasures() {
     const d = bodyMeasureDelta(bodyMeasureSeries(m.key));
     const value = d ? `${fmtLen(d.last.cm)} ${unit}` : '—';
     const delta = d ? fmtLenDelta(d.dPrev) : '';
-    const spoken = d ? `${value}${delta ? `, ${delta} depuis la mesure d'avant` : ''}, ${fmtDate(d.last.date)}` : 'aucune mesure';
+    const spoken = d ? `${value}${delta ? `, ${t('measures.deltaPrev', { delta })}` : ''}, ${fmtDate(d.last.date)}` : t('measures.none');
     return `
-          <button class="cell cell--nav bm-cell" data-action="open-body-measure" data-key="${m.key}" aria-label="${m.label} : ${esc(spoken)}">
+          <button class="cell cell--nav bm-cell" data-action="open-body-measure" data-key="${m.key}" aria-label="${t('measures.cellSr', { label: m.label, spoken: esc(spoken) })}">
             <span class="cell__body"><span class="cell__title">${m.label}</span>
               ${d ? `<span class="cell__sub">${esc(fmtDate(d.last.date))}${delta ? ` · ${delta}` : ''}</span>` : ''}</span>
             <span class="cell__value num">${value}</span>
@@ -54,16 +54,16 @@ function renderBodyMeasures() {
   }).join('');
   return `
     <div class="view body-measures view--grouped">
-      ${navBar({ title: 'Mensurations' })}
+      ${navBar({ title: t('measures.title') })}
       <div class="scr">
-        <div class="bm-private">${bmSharedWithCoach() ? `${icon('person.2', 16)}<span>${bmSharedTxt()}. Pour arrêter : Réglages › Partager avec ${myCoachWord('mon')}.</span>`
-          : `${icon('eye.slash', 16)}<span>${BM_PRIVATE}. ${bmPhotosToCoach() ? `Personne ne voit tes mensurations. ${myCoachWord('Ton')} ne voit que les photos que tu lui envoies toi-même.` : cphNobodyTxt()}</span>`}</div>
-        <div class="group-title">Dernières valeurs</div>
+        <div class="bm-private">${bmSharedWithCoach() ? `${icon('person.2', 16)}<span>${bmSharedTxt()}. ${t('measures.stopSharing', { coach: myCoachWord('mon') })}</span>`
+          : `${icon('eye.slash', 16)}<span>${BM_PRIVATE}. ${bmPhotosToCoach() ? t('measures.coachPhotosOnly', { coach: myCoachWord('Ton') }) : cphNobodyTxt()}</span>`}</div>
+        <div class="group-title">${t('measures.latest')}</div>
         <div class="group">
-          <button class="cell cell--action" data-action="bm-add">${icon('plus', 22)}<span class="cell__title">Ajouter des mesures</span></button>
+          <button class="cell cell--action" data-action="bm-add">${icon('plus', 22)}<span class="cell__title">${t('measures.addMany')}</span></button>
           ${rows}
         </div>
-        <div class="group-foot">En ${unit === 'in' ? 'pouces, comme tes charges en lbs' : 'centimètres'}. L'export de l'app contient les mensurations${photosAllowedHere() ? ', pas les photos' : ''}.</div>
+        <div class="group-foot">${unit === 'in' ? t('measures.unitIn') : t('measures.unitCm')}. ${photosAllowedHere() ? t('measures.exportNoPhotos') : t('measures.export')}.</div>
         ${photosEnabled() ? photoVaultCellHtml() : ''}
       </div>
     </div>`;
@@ -77,31 +77,31 @@ async function addMeasuresSheet(keys = BODY_MEASURE_KEYS) {
     return `
       <label class="sheet-list__row bm-row"><span>${bodyMeasureLabel(k)}</span>
         <span class="field-suffix"><input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" class="field field--num bm-in" data-key="${k}"
-          placeholder="${last ? fmtLen(last.cm, { plain: true }) : '—'}" aria-label="${bodyMeasureLabel(k)} en ${unit}"><span>${unit}</span></span>
+          placeholder="${last ? fmtLen(last.cm, { plain: true }) : '—'}" aria-label="${t('measures.inUnit', { label: bodyMeasureLabel(k), unit })}"><span>${unit}</span></span>
       </label>`;
   }).join('');
-  const res = await sheet({ title: keys.length === 1 ? bodyMeasureLabel(keys[0]) : 'Mensurations', confirm: 'OK', focus: keys.length === 1 ? '.bm-in' : null, body: `
-    <div class="date-row bm-date"><label class="date-label" for="bmDate">Date</label><input type="date" id="bmDate" class="date-input" value="${today}" min="2000-01-01" max="${today}"></div>
+  const res = await sheet({ title: keys.length === 1 ? bodyMeasureLabel(keys[0]) : t('measures.title'), confirm: t('common.ok'), focus: keys.length === 1 ? '.bm-in' : null, body: `
+    <div class="date-row bm-date"><label class="date-label" for="bmDate">${t('measures.date')}</label><input type="date" id="bmDate" class="date-input" value="${today}" min="2000-01-01" max="${today}"></div>
     <div class="sheet-list">${rows}</div>
-    <p class="mpick__foot">${keys.length > 1 ? 'Laisse vide ce que tu n\'as pas mesuré. ' : ''}Mesure détendu, toujours au même endroit.</p>`,
+    <p class="mpick__foot">${keys.length > 1 ? t('measures.leaveEmpty') : ''}${t('measures.howTo')}</p>`,
     onConfirm: panel => {
       const dateIn = $('#bmDate', panel);
       const date = dateInputToTs(dateIn.value);
-      if (date === null) { flagInvalid(dateIn, 'Date invalide'); return false; }
+      if (date === null) { flagInvalid(dateIn, t('measures.badDate')); return false; }
       const out = [];
       for (const inp of panel.querySelectorAll('.bm-in')) {
         if (inp.value.trim() === '') continue;
         const cm = storeLen(inp.value);
-        if (cm === null) { flagInvalid(inp, `Entre ${fmtLen(BODY_CM_MIN)} et ${fmtLen(BODY_CM_MAX)} ${unit}`); return false; }
+        if (cm === null) { flagInvalid(inp, t('measures.between', { min: fmtLen(BODY_CM_MIN), max: fmtLen(BODY_CM_MAX), unit })); return false; }
         out.push({ key: inp.dataset.key, cm });
       }
-      if (!out.length) { showToast('Saisis au moins une mesure'); return false; }
+      if (!out.length) { showToast(t('measures.atLeastOne')); return false; }
       return { date, out };
     } });
   if (!res) return;
   res.out.forEach(({ key, cm }) => logBodyMeasure(key, cm, res.date));
   bmSaved();
-  showToast(plural(res.out.length, 'mesure enregistrée', 'mesures enregistrées'));
+  showToast(t('measures.saved', { n: res.out.length }));
 }
 
 // ── Écran d'une mesure : courbe et historique ───────────────
@@ -109,7 +109,7 @@ function renderBodyMeasure(key) {
   const label = bodyMeasureLabel(key);
   if (!label) {
     chartState = null;
-    return `<div class="view body-measure view--grouped">${navBar({ title: 'Mesure' })}<div class="scr"><div class="empty-note">Mesure inconnue.</div></div></div>`;
+    return `<div class="view body-measure view--grouped">${navBar({ title: t('measures.measure') })}<div class="scr"><div class="empty-note">${t('measures.unknown')}</div></div></div>`;
   }
   const series = bodyMeasureSeries(key), unit = lenUnitLbl();
   const d = bodyMeasureDelta(series);
@@ -123,7 +123,7 @@ function renderBodyMeasure(key) {
           <div class="cell bm-entry">
             <span class="cell__body"><span class="cell__title">${esc(fmtDate(p.date))}</span></span>
             <span class="cell__value num">${fmtLen(p.cm)} ${unit}</span>
-            <button class="bm-del" data-action="bm-delete" data-key="${key}" data-date="${p.date}" aria-label="Supprimer la mesure du ${esc(fmtDate(p.date))}">${icon('trash', 20)}</button>
+            <button class="bm-del" data-action="bm-delete" data-key="${key}" data-date="${p.date}" aria-label="${t('measures.deleteSr', { date: esc(fmtDate(p.date)) })}">${icon('trash', 20)}</button>
           </div>`).join('');
   return `
     <div class="view body-measure view--grouped">
@@ -133,22 +133,22 @@ function renderBodyMeasure(key) {
         ${d ? `
         <div class="chart-head">
           <span class="chart-head__val num">${fmtLen(d.last.cm)} ${unit}</span>
-          ${fmtLenDelta(d.dPrev) ? `<span class="chart-head__trend num" aria-label="${fmtLenDelta(d.dPrev)} depuis la mesure d'avant">${fmtLenDelta(d.dPrev)}</span>` : ''}
+          ${fmtLenDelta(d.dPrev) ? `<span class="chart-head__trend num" aria-label="${t('measures.deltaPrev', { delta: fmtLenDelta(d.dPrev) })}">${fmtLenDelta(d.dPrev)}</span>` : ''}
         </div>
         <div class="chart" id="exChart">
           <canvas class="stats-canvas" role="img" aria-label=""></canvas>
           <div class="chart-bubble num" hidden></div>
         </div>
         <div class="group">
-          <div class="cell"><span class="cell__body"><span class="cell__title">Depuis la première mesure</span>
+          <div class="cell"><span class="cell__body"><span class="cell__title">${t('measures.sinceFirst')}</span>
             <span class="cell__sub">${esc(fmtDate(series[0].date))} · ${fmtLen(series[0].cm)} ${unit}</span></span>
-            <span class="cell__value num">${fmtLenDelta(d.dFirst) || (series.length > 1 ? 'Stable' : '—')}</span></div>
-          <div class="cell"><span class="cell__body"><span class="cell__title">Mesures</span></span><span class="cell__value num">${series.length}</span></div>
-        </div>` : `<div class="empty-note">Aucune mesure pour l'instant.</div>`}
+            <span class="cell__value num">${fmtLenDelta(d.dFirst) || (series.length > 1 ? t('measures.stable') : '—')}</span></div>
+          <div class="cell"><span class="cell__body"><span class="cell__title">${t('measures.count')}</span></span><span class="cell__value num">${series.length}</span></div>
+        </div>` : `<div class="empty-note">${t('measures.empty')}</div>`}
         <div class="group">
-          <button class="cell cell--action" data-action="bm-add-one" data-key="${key}">${icon('plus', 22)}<span class="cell__title">Ajouter une mesure</span></button>
+          <button class="cell cell--action" data-action="bm-add-one" data-key="${key}">${icon('plus', 22)}<span class="cell__title">${t('measures.addOne')}</span></button>
         </div>
-        ${entries ? `<div class="group-title">Historique</div><div class="group">${entries}</div>` : ''}
+        ${entries ? `<div class="group-title">${t('measures.history')}</div><div class="group">${entries}</div>` : ''}
       </div>
     </div>`;
 }
@@ -161,8 +161,8 @@ registerActions({
   'bm-add-one':        (e, el) => addMeasuresSheet([el.dataset.key]),
   'bm-delete': async (e, el) => {
     const key = el.dataset.key, date = parseInt(el.dataset.date, 10);
-    if (!(await confirmSheet('Supprimer cette mesure ?', `${bodyMeasureLabel(key)} du ${fmtDate(date)}.`, 'Supprimer'))) return;
+    if (!(await confirmSheet(t('measures.deleteTitle'), t('measures.deleteMsg', { label: bodyMeasureLabel(key), date: fmtDate(date) }), t('common.delete')))) return;
     removeBodyMeasure(key, date);
-    bmSaved(); showToast('Mesure supprimée');
+    bmSaved(); showToast(t('measures.deleted'));
   },
 });

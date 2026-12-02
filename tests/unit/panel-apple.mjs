@@ -109,11 +109,12 @@ export default function ({ test, run, reset, assert, app, sameJSON, ROOT }) {
 
   test('« Reprise » n\'a qu\'un sens (phase du coach) : mini-série du rest-pause, fin du repos', () => {
     assert.equal(run('TECHS.rp.subName'), 'mini-série');
-    assert.ok(!/Reprise à/.test(src('js/features/rest.js')) && /Fin du repos à/.test(src('js/features/rest.js')), 'minuteur : « Fin du repos à »');
+    assert.ok(!/Reprise à/.test(src('js/features/rest.js')) && /t\('rest\.endsAt'/.test(src('js/features/rest.js')) && run("t('rest.endsAt', { time: '10:30' })") === 'Fin du repos à 10:30', 'minuteur : « Fin du repos à »');
   });
 
   test('Disques : le numéro et le mot « Disques » (le dessin passait pour une cible, 26/11), l\'haltère reste à l\'onglet Entraînement', () => {
-    assert.match(src('js/features/session.js'), /data-action="open-plates"[^\n]*(?:setDisplayNo\(ex\.sets, si\)|blockSetNo\(ex, si\))[^\n]*>Disques</, 'le numéro reste, « Disques » dessous');
+    assert.match(src('js/features/session.js'), /data-action="open-plates"[^\n]*(?:setDisplayNo\(ex\.sets, si\)|blockSetNo\(ex, si\))[^\n]*>\$\{t\('session\.plates'\)\}</, 'le numéro reste, « Disques » dessous');
+    assert.equal(run("t('session.plates')"), 'Disques');
     assert.match(src('index.html'), /<symbol id="i-plate"/);
   });
 
@@ -167,6 +168,8 @@ export default function ({ test, run, reset, assert, app, sameJSON, ROOT }) {
   test('Mini-barres : semaines du calendrier (lundi), nombre sous chaque barre, semaine en cours jamais verte', () => {
     // js/ui/vivant.js (hors du contexte commun : il touche au DOM) : ses fonctions pures, avant les chiffres qui défilent
     const vvSrc = src('js/ui/vivant.js'), vv = vm.createContext({});
+    // Langue (docs/ANGLAIS.md) : i18n.js et les dictionnaires de ses textes, avant le fichier
+    for (const f of ['js/core/i18n.js', 'js/core/lang/fr/ecrans.js', 'js/core/lang/en/ecrans.js']) vm.runInContext(src(f), vv, { filename: f });
     vm.runInContext(vvSrc.slice(0, vvSrc.indexOf('// ── Chiffres qui défilent ──')), vv, { filename: 'js/ui/vivant.js' });
     // Jeudi 12 novembre 2026, 15 h : semaine en cours du lundi 9 au dimanche 15
     const now = new Date(2026, 10, 12, 15).getTime(), at = (d, h = 18) => new Date(2026, 10, d, h).getTime();
@@ -190,7 +193,7 @@ export default function ({ test, run, reset, assert, app, sameJSON, ROOT }) {
   });
 
   test('Photos de bilan : le coach n\'est jamais écrit au masculin (coach, coache)', () => {
-    const files = ['js/data/guide.js', 'js/features/coach-photos-ui.js', 'js/features/coach-ui.js', 'js/features/photo-vault-ui.js',
+    const files = ['js/data/guide.js', 'js/core/lang/fr/guide.js', 'js/features/coach-photos-ui.js', 'js/features/coach-ui.js', 'js/features/photo-vault-ui.js',
       'js/features/social-ui.js', 'js/features/coach-chat-ui.js', 'js/features/coach-plan-ui.js', 'js/features/account-ui.js', 'js/features/comments-ui.js'];
     // Panel t5 : « Ton coach, lui, … avec lui », « préviens-le », « quitte-le », « Il a pu changer d'iPhone », « toi seul »
     for (const f of files) assert.ok(!/pour lui seul|quand il veut|s'il quitte|il ne la voit plus|qu'il aurait|coach, lui|avec lui\.|préviens-le|quitte-le|Il a pu changer|toi seul/.test(src(f)), f);
@@ -198,14 +201,17 @@ export default function ({ test, run, reset, assert, app, sameJSON, ROOT }) {
 
   test('Icônes : une bulle par sens, une silhouette pour se connecter', () => {
     assert.equal(iconOf('js/features/social-ui.js', 'social-open-comments'), 'bubble.left', 'Commenter : bulle vide');
-    assert.match(src('js/features/coach-ui.js'), /Commentée par \$\{myCoachWord\('ton'\)\}">\$\{icon\('bubble\.left'/);
+    // Texte dans le dictionnaire depuis la traduction (docs/ANGLAIS.md)
+    assert.match(src('js/features/coach-ui.js'), /t\('coachui\.commentedBy', \{ coach: myCoachWord\('ton'\) \}\)\}">\$\{icon\('bubble\.left'/);
+    assert.match(src('js/core/lang/fr/coach.js'), /'coachui\.commentedBy': 'Commentée par \{coach\}'/);
     assert.match(src('js/features/coach-chat-ui.js'), /chat-count[^\n]*icon\('text\.bubble'/, 'messages : bulle à lignes');
     assert.match(src('js/features/account-ui.js'), /avatar--empty[^\n]*icon\('person\.crop\.circle'/);
     for (const id of ['bubble.left', 'person.crop.circle']) assert.match(src('index.html'), new RegExp(`<symbol id="i-${id.replace('.', '\\.')}"`));
   });
 
   test('Panel vague 3 : « réagis-y » jamais coupé au trait d\'union, cœur et nombre seul à côté du cœur', () => {
-    const social = src('js/features/social-ui.js');
+    // Textes de l'onglet : dans le dictionnaire français du social depuis la traduction (docs/ANGLAIS.md)
+    const social = src('js/features/social-ui.js') + src('js/core/lang/fr/social.js');
     assert.ok(!/(?<!<span class="nowrap">)réagis-y/.test(social), 'chaque « réagis-y » dans <span class="nowrap">');
     assert.equal((social.match(/<span class="nowrap">réagis-y<\/span>/g) || []).length, 2);
     assert.match(src('css/social.css'), /\.nowrap \{ white-space: nowrap; \}/);

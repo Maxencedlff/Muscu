@@ -341,10 +341,11 @@ function accountSignInWith(provider, askMerge) {
 
 // Code de connexion envoyé par e-mail (valable 10 min). create : false pour ne jamais créer de
 // compte (nouvelle connexion avant la suppression). Renvoie { ok, sentAt } ou { ok: false, kind }.
+// data.lang : langue de l'e-mail d'un compte neuf (Supabase ne la pose qu'à la création ; ensuite, account-lang.js)
 async function accountSendEmailCode(email, { create = true } = {}) {
   if (!sb) return { ok: false, kind: 'server' };
   try {
-    const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: create } });
+    const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: create, data: { lang: LANG } } });
     return error ? { ok: false, kind: authErrorKind(error) } : { ok: true, sentAt: Date.now() };
   } catch (e) { return { ok: false, kind: authErrorKind(e) || 'server' }; }
 }

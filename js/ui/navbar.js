@@ -39,7 +39,7 @@ function ensureChrome() {
   const bar = document.createElement('nav');
   bar.className = 'tabbar';
   bar.setAttribute('role', 'tablist');
-  bar.setAttribute('aria-label', 'Sections');
+  bar.setAttribute('aria-label', t('nav.sections'));
   bar.innerHTML = Object.entries(TABS).map(([t, v]) => `
     <button class="tabbar__btn" role="tab" data-action="${v.action}" data-tab="${t}" data-label="${tabMeta(t).label}" aria-selected="false">
       ${tabBtnInner(t)}
@@ -64,12 +64,12 @@ function updateTabBadge() {
   const social = socialBadge(), fromCoach = (coachTab ? coachBadgeStudent() : coachBadge()) + chatUnreadTotal(), n = social + fromCoach;
   // Onglet Coach : « Mes amis » montre sa part de la pastille, comme « Messages » (js/features/social-ui.js)
   const fseg = coachTab && typeof friendsSegCountHtml === 'function' ? $('.social-seg [data-seg="friends"]') : null;
-  if (fseg) setHtmlIfChanged(fseg, `Mes amis${friendsSegCountHtml()}`);
+  if (fseg) setHtmlIfChanged(fseg, `${t('nav.myFriends')}${friendsSegCountHtml()}`);
   let badge = btn.querySelector('.tabbar__badge');
   if (!n) { badge?.remove(); btn.removeAttribute('aria-label'); return; }
   if (!badge) { badge = document.createElement('span'); badge.className = 'tabbar__badge num'; badge.setAttribute('aria-hidden', 'true'); btn.append(badge); }
   badge.textContent = n > 99 ? '99+' : String(n);
-  btn.setAttribute('aria-label', `${tabMeta('friends').label}, ${fromCoach || socialActivityNew() ? plural(n, 'nouveauté', 'nouveautés') : plural(n, 'demande', 'demandes')}`);
+  btn.setAttribute('aria-label', `${tabMeta('friends').label}, ${fromCoach || socialActivityNew() ? t('nav.badgeNew', { n: String(n) }) : t('nav.badgeRequests', { n: String(n) })}`);
 }
 
 function sessionCounts(sess = activeSession) {
@@ -104,7 +104,7 @@ function updateChrome() {
     const lm = sessionMeta(activeSession.category, activeSession.programme);
     const { total, done } = sessionCounts();
     live.style.setProperty('--cat-color', lm.color);
-    live.setAttribute('aria-label', `Séance ${rawLabel(activeSession.category, activeSession.programme)} en cours, ${done} sur ${plural(total, 'série', 'séries')} faites. Ouvrir la séance`);
+    live.setAttribute('aria-label', t('nav.liveAria', { name: rawLabelShown(activeSession.category, activeSession.programme), done: String(done), sets: t('nav.liveSets', { n: String(total) }) }));
     live.innerHTML = `
       <span class="livebar__dot" aria-hidden="true"></span>
       <span class="livebar__title">${lm.label} · <span class="num">${done}/${total}</span></span>
@@ -124,7 +124,7 @@ function navBar({ title = '', large, back, left = '', right = '', sub = '', extr
   if (large === undefined) large = isRoot;
   if (back === undefined && !isRoot && !left) back = routeTitle(s[s.length - 2], s.length - 2 === 0);
   const backBtn = back ? `
-    <button class="navbar__back" data-action="back" aria-label="Retour : ${esc(back)}">
+    <button class="navbar__back" data-action="back" aria-label="${esc(t('nav.backTo', { name: back }))}">
       ${icon('chevron.left', 22)}<span class="navbar__back-label" data-full="${esc(back)}">${esc(back)}</span>
     </button>` : left;
   return `
@@ -158,7 +158,7 @@ function backLabelGap() {
   const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 17;
   return Math.max(BACK_LABEL_GAP, BACK_LABEL_GAP * root / 17);
 }
-const BACK_FALLBACK = 'Retour';
+const BACK_FALLBACK = t('common.back');
 function backLabelFits(btn, label) {
   // Sans tolérance : un libellé plus large d'un seul pixel s'affichait « Coa… » (iPhone SE, panel t6). Un faux « trop
   // large » (arrondi) ne coûte rien : le titre se décale simplement entre le retour et la droite.
@@ -230,30 +230,30 @@ document.fonts?.ready.then(() => fitBackLabel());
 
 // Libellé du bouton retour vers une route de la pile
 function routeTitle(route, isRoot) {
-  if (route === 'my-programmes') return 'Programmes';   // racine de l'onglet Programme : son grand titre
-  if (route === 'programmes') return progMeta().name;    // page du programme actif : son nom
+  if (route === 'my-programmes') return t('nav.rtProgrammes');   // racine de l'onglet Programme : son grand titre
+  if (route === 'programmes') return progNameShown(progFocusId());    // page du programme actif : son nom
   if (routeName(route) === 'programmes' && progEditable(routeParams(route)[0])) return progMeta(routeParams(route)[0]).name;   // programme réglé sans être actif (élève)
   if (isRoot && TAB_OF_ROOT[route]) return tabMeta(TAB_OF_ROOT[route]).label;
   const name = routeName(route);
-  if (name === 'editor') { const cat = editorCatOf(route); return cat ? rawLabel(cat) : 'Séance'; }
-  if (name.startsWith('coach')) return coachRouteTitle(route) || 'Retour';
-  if (name === 'prog-gen') return { toi: 'Sur mesure', objectif: 'Objectif', niveau: 'Niveau', jours: 'Jours', duree: 'Temps', materiel: 'Matériel', options: 'Priorités' }[routeParams(route)[0]] || 'Sur mesure';
+  if (name === 'editor') { const cat = editorCatOf(route); return cat ? rawLabelShown(cat) : t('nav.rtSession'); }
+  if (name.startsWith('coach')) return coachRouteTitle(route) || BACK_FALLBACK;
+  if (name === 'prog-gen') return { toi: t('nav.rtGenCustom'), objectif: t('nav.rtGenGoal'), niveau: t('nav.rtGenLevel'), jours: t('nav.rtGenDays'), duree: t('nav.rtGenTime'), materiel: t('nav.rtGenEquipment'), options: t('nav.rtGenPriorities') }[routeParams(route)[0]] || t('nav.rtGenCustom');
   return {
-    dashboard: 'Entraînement', history: 'Historique', stats: 'Progrès',
-    programmes: 'Programme', settings: 'Réglages', 'settings-design': 'Design', guide: 'Guide', account: 'Compte', session: 'Séance', summary: 'Bilan',
-    'history-detail': 'Séance', 'stats-ex': 'Exercice', 'stats-overview': 'Vue d\'ensemble', recaps: 'Récaps', recap: 'Récap',
-    'body-measures': 'Mensurations', 'photo-vault': 'Coffre', 'body-measure': bodyMeasureLabel(routeParams(route)[0]) || 'Mesure',
-    'prog-add': 'Ajouter', 'plan-aliases': 'Corrections', 'plan-import': routeParams(route)[0] === 'verifier' ? 'Vérifier' : 'Importer', 'prog-info': 'Programme', 'ex-edit': 'Exercice', 'cs-edit': 'Séance perso',
-    friends: tabMeta('friends').label, 'social-profile': socialPerson(routeParams(route)[0])?.username || 'Profil',
-    'social-session': 'Séance', 'social-manage': 'Gérer', 'social-rules': 'Règles', 'social-me': 'Mon profil', strava: 'Strava',
-    notifications: 'Notifications',
-    'social-people': routeParams(route)[0] === 'followers' ? 'Te suivent' : 'Suivis',
-    'add-session': editSessionId ? 'Modifier la séance' : 'Séance passée',
-    paywall: 'Formules', subscription: 'Abonnement',
-    library: 'Bibliothèque', 'library-ex': 'Exercice', 'guide-topic': 'Guide', 'stats-muscles': 'Muscles', 'stats-group': MUSCLE_GROUP_BY_ID.get(routeParams(route)[0])?.label || 'Muscles', 'muscles-unknown': 'Sans muscles',
-    nutrition: 'Nutrition', 'diet-plans': dietPlansTitle(), 'diet-settings': 'Réglages', 'diet-send': 'Envoyer',
-    'diet-plan': (routeParams(route)[1] != null ? dietDayName(data.dietPlans?.[routeParams(route)[0]], Number(routeParams(route)[1])) : '') || data.dietPlans?.[routeParams(route)[0]]?.name || 'Plan',
-  }[name] || 'Retour';
+    dashboard: t('nav.tabTrain'), history: t('nav.tabHistory'), stats: t('nav.tabProgress'),
+    programmes: t('nav.tabProgram'), settings: t('nav.rtSettings'), 'settings-design': t('nav.rtDesign'), guide: t('nav.rtGuide'), account: t('nav.rtAccount'), session: t('nav.rtSession'), summary: t('nav.rtSummary'),
+    'history-detail': t('nav.rtSession'), 'stats-ex': t('nav.rtExercise'), 'stats-overview': t('nav.rtOverview'), recaps: t('nav.rtRecaps'), recap: t('nav.rtRecap'),
+    'body-measures': t('nav.rtMeasurements'), 'photo-vault': t('nav.rtVault'), 'body-measure': bodyMeasureLabel(routeParams(route)[0]) || t('nav.rtMeasure'),
+    'prog-add': t('nav.rtAdd'), 'plan-aliases': t('nav.rtCorrections'), 'plan-import': routeParams(route)[0] === 'verifier' ? t('nav.rtVerify') : t('nav.rtImport'), 'prog-info': t('nav.tabProgram'), 'ex-edit': t('nav.rtExercise'), 'cs-edit': t('nav.rtCustomSession'),
+    friends: tabMeta('friends').label, 'social-profile': socialPerson(routeParams(route)[0])?.username || t('nav.rtProfile'),
+    'social-session': t('nav.rtSession'), 'social-manage': t('nav.rtManage'), 'social-rules': t('nav.rtRules'), 'social-me': t('nav.rtMyProfile'), strava: 'Strava',
+    notifications: t('nav.rtNotifications'),
+    'social-people': routeParams(route)[0] === 'followers' ? t('nav.rtFollowers') : t('nav.rtFollowing'),
+    'add-session': editSessionId ? t('nav.rtEditSession') : t('nav.rtPastSession'),
+    paywall: t('nav.rtPlans'), subscription: t('nav.rtSubscription'),
+    library: t('nav.rtLibrary'), 'library-ex': t('nav.rtExercise'), 'guide-topic': t('nav.rtGuide'), 'stats-muscles': t('nav.rtMuscles'), 'stats-group': MUSCLE_GROUP_BY_ID.get(routeParams(route)[0])?.label || t('nav.rtMuscles'), 'muscles-unknown': t('nav.rtNoMuscles'),
+    nutrition: t('nav.rtNutrition'), 'diet-plans': dietPlansTitle(), 'diet-settings': t('nav.rtSettings'), 'diet-send': t('nav.rtSend'),
+    'diet-plan': (routeParams(route)[1] != null ? dietDayName(data.dietPlans?.[routeParams(route)[0]], Number(routeParams(route)[1])) : '') || data.dietPlans?.[routeParams(route)[0]]?.name || t('nav.rtPlan'),
+  }[name] || BACK_FALLBACK;
 }
 
 // Grand titre : quand il sort de l'écran, le titre compact et le filet apparaissent.

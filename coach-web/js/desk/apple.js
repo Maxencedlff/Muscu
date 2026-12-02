@@ -74,9 +74,9 @@ function deskAppleErrorKind(e) {
   return authErrorKind(e) || 'server';
 }
 const DESK_APPLE_TEXT = {
-  apple_cancel: 'Connexion avec Apple annulée. Si la fenêtre d\'Apple affichait une erreur, la connexion avec Apple n\'est pas encore ouverte : reçois un code par e-mail en attendant.',
-  apple_blocked: 'Ton navigateur a bloqué la fenêtre d\'Apple. Autorise les fenêtres surgissantes pour ce site, puis réessaie.',
-  apple_config: 'La connexion avec Apple n\'est pas encore ouverte sur ce site. Reçois un code par e-mail en attendant.',
+  apple_cancel: t('site.auth.appleCancel'),
+  apple_blocked: t('site.auth.appleBlocked'),
+  apple_config: t('site.auth.appleConfig'),
 };
 
 // Clic sur le bouton : AppleID.auth.signIn() appelé tout de suite (geste de l'utilisateur), puis échange du jeton.
@@ -109,6 +109,6 @@ const DESK_APPLE_LOGO = '<svg class="apple-logo" viewBox="20 16 15.5 19" aria-hi
 function deskAppleButtonHtml(busy, { separator = true } = {}) {
   if (deskApple.state === 'off') return '';
   const off = busy || deskApple.state !== 'ready';
-  return `<button type="button" class="apple-btn" id="apple-signin" data-action="apple" ${off ? 'disabled' : ''} ${busy ? 'aria-busy="true"' : ''}>${DESK_APPLE_LOGO}<span>Se connecter avec Apple</span></button>${separator ? `
-    <div class="or" role="separator" aria-label="ou"><span aria-hidden="true">ou</span></div>` : ''}`;
+  return `<button type="button" class="apple-btn" id="apple-signin" data-action="apple" ${off ? 'disabled' : ''} ${busy ? 'aria-busy="true"' : ''}>${DESK_APPLE_LOGO}<span>${t('site.auth.appleButton')}</span></button>${separator ? `
+    <div class="or" role="separator" aria-label="${t('site.auth.or')}"><span aria-hidden="true">${t('site.auth.or')}</span></div>` : ''}`;
 }

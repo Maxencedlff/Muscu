@@ -21,8 +21,12 @@
 // Version du texte de consentement. Tout changement de NEWSLETTER_CONSENT_TEXT demande une nouvelle
 // version (v2…), notée dans docs/NEWSLETTER.md : le serveur garde la version acceptée.
 const NEWSLETTER_CONSENT_VERSION = 'v1';
-const NEWSLETTER_NO_EMAIL_TEXT = 'Ajoute une connexion Google ou e-mail à ton compte pour recevoir la lettre.';
 const NEWSLETTER_CONSENT_TEXT = 'Je veux recevoir par e-mail la lettre d\'information de MDLF Training (nouveautés de l\'app, au plus une par mois). Je peux me désinscrire à tout moment, ici ou par le lien de chaque e-mail.';
+// App en anglais : traduction de v1, avec sa PROPRE version (le serveur ne garde que la version, pas le texte ni la
+// langue : chaque texte montré a la sienne, notée dans docs/NEWSLETTER.md). La prochaine version française sera v3.
+const NEWSLETTER_CONSENT_EN = Object.freeze({ version: 'v2', text: 'I want to receive the MDLF Training newsletter by email (app news, at most once a month). I can unsubscribe at any time, here or with the link in each email.' });
+// Texte montré et version envoyée, dans la langue de l'app
+function newsletterConsent() { return isEn() ? NEWSLETTER_CONSENT_EN : { version: NEWSLETTER_CONSENT_VERSION, text: NEWSLETTER_CONSENT_TEXT }; }
 
 const newsletter = { userId: null, state: null, loading: false, busy: false, error: null, loadedAt: 0 };
 const newsletterListeners = [];
@@ -56,14 +60,15 @@ function newsletterNeedsRefresh(nl, user) {
 }
 
 const NEWSLETTER_ERRORS = ['invalid_version', 'rate_limited', 'not_found', 'no_email'];
+// Clé du dictionnaire (js/core/lang/*/social.js) de chaque erreur
 const NEWSLETTER_TEXT = {
-  offline: 'Pas de connexion. Réessaie avec du réseau.',
-  rate_limited: 'Trop de changements aujourd\'hui. Réessaie demain.',
-  not_found: 'Connecte-toi d\'abord à ton compte.',
-  signed_out: 'Connecte-toi d\'abord à ton compte.',
-  invalid_version: 'Mets l\'app à jour, puis réessaie.',
-  no_email: NEWSLETTER_NO_EMAIL_TEXT,
-  server: 'Le serveur ne répond pas. Réessaie plus tard.',
+  offline: 'newsletter.errOffline',
+  rate_limited: 'newsletter.errRate',
+  not_found: 'newsletter.errSignedOut',
+  signed_out: 'newsletter.errSignedOut',
+  invalid_version: 'newsletter.errVersion',
+  no_email: 'newsletter.noEmail',
+  server: 'newsletter.errServer',
 };
 function newsletterErrorKind(error) {
   if (!error) return null;
@@ -72,7 +77,7 @@ function newsletterErrorKind(error) {
   for (const k of NEWSLETTER_ERRORS) if (msg.includes(k)) return k;
   return 'server';
 }
-function newsletterErrorText(kind) { return NEWSLETTER_TEXT[kind] || NEWSLETTER_TEXT.server; }
+function newsletterErrorText(kind) { return t(Object.hasOwn(NEWSLETTER_TEXT, kind) ? NEWSLETTER_TEXT[kind] : NEWSLETTER_TEXT.server); }
 
 // ── Appels au serveur ───────────────────────────────────────
 
@@ -116,7 +121,7 @@ async function newsletterSet(on) {
   notifyNewsletter();
   try {
     const r = on
-      ? await newsletterRpc('newsletter_subscribe', { consent_version: NEWSLETTER_CONSENT_VERSION })
+      ? await newsletterRpc('newsletter_subscribe', { consent_version: newsletterConsent().version })
       : await newsletterRpc('newsletter_unsubscribe');
     if (r.ok) { newsletter.state = cleanNewsletterState(r.data); newsletter.error = null; newsletter.loadedAt = Date.now(); }
     return r.ok ? { ok: true, data: newsletter.state } : r;

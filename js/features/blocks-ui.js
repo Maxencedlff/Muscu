@@ -5,15 +5,15 @@
 'use strict';
 
 // Feuille du choix : 'normal', 'prefat', 'warmup', ou null (Annuler). Le rôle actuel est mis en avant.
-async function pickBlockRole(ex, title = 'Rôle de l\'exercice') {
+async function pickBlockRole(ex, title = t('blocks.roleAria')) {
   const cur = blockRole(ex) || 'normal';
   // Rôle actuel dit en toutes lettres (le style seul ne se voit pas sur une feuille d'actions)
-  const opt = (value, label) => ({ label: cur === value ? `${label} (actuel)` : label, value, ...(cur === value ? { style: 'preferred' } : {}) });
+  const opt = (value, label) => ({ label: cur === value ? t('blocks.current', { label }) : label, value, ...(cur === value ? { style: 'preferred' } : {}) });
   return dialog({ type: 'sheet', title, message: BLOCK_ROLE_HELP, actions: [
-    opt('normal', 'Normal'),
+    opt('normal', t('blocks.normal')),
     opt('prefat', BLOCK_ROLES.prefat),
     opt('warmup', BLOCK_ROLES.warmup),
-    { label: 'Annuler', style: 'cancel' },
+    { label: t('common.cancel'), style: 'cancel' },
   ] });
 }
 
@@ -32,21 +32,21 @@ async function chooseSessionRole(ei) {
   haptic();
   persistSession();
   render();
-  showToast(role ? `${BLOCK_ROLES[role]} : hors records et volume` : 'Exercice normal');
+  showToast(role ? t('blocks.toastRole', { role: BLOCK_ROLES[role] }) : t('blocks.toastNormal'));
 }
 
 // Programme › Exercice : rôle du bloc, en trois choix (brouillon exDraft, enregistré par « OK » : js/features/programme-editor.js)
 function exRoleBtns(d) {
   const cur = d.role || 'normal';
-  return [['normal', 'Normal'], ['prefat', BLOCK_ROLES.prefat], ['warmup', BLOCK_ROLES.warmup]].map(([k, label]) =>
+  return [['normal', t('blocks.normal')], ['prefat', BLOCK_ROLES.prefat], ['warmup', BLOCK_ROLES.warmup]].map(([k, label]) =>
     `<button class="segmented__btn ${cur === k ? 'segmented__btn--active' : ''}" aria-pressed="${cur === k}" data-action="ex-role" data-role="${k}">${label}</button>`).join('');
 }
 function exRoleHtml(d) {
   return `
-        <div class="group-title">Rôle</div>
+        <div class="group-title">${t('blocks.role')}</div>
         <div class="group">
           <div class="cell cell--ctl cell--wrap">
-            <div class="segmented seg-full seg-fit" role="group" aria-label="Rôle de l'exercice" id="exRole">${exRoleBtns(d)}</div>
+            <div class="segmented seg-full seg-fit" role="group" aria-label="${t('blocks.roleAria')}" id="exRole">${exRoleBtns(d)}</div>
           </div>
         </div>
         <div class="group-foot">${BLOCK_ROLE_HELP}</div>`;

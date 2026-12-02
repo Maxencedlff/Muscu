@@ -188,4 +188,70 @@ const PLATFORM_TEXTS = {
   },
 };
 
-const PT = byPlatform(PLATFORM_TEXTS);
+// Anglais (docs/ANGLAIS.md) : toutes les clés de PLATFORM_TEXTS sauf les réglages techniques (minBuildKey,
+// latestNativeBuild, signInProviders, payManageUrl), dans le dictionnaire (js/core/lang/*/abonnement.js, clés pay.pt… ;
+// les 8 premières, vague 1 : js/core/lang/*/donnees.js, clés data.pt…). PLATFORM_TEXTS garde le français tel quel
+// (relevé tests/unit/textes-ios.json) ; en français, PT est la variante elle-même. platformTextsIn('fr') rend les
+// copies françaises du dictionnaire : le test les compare à PLATFORM_TEXTS (mêmes textes, mêmes variables).
+function platformTextsIn(lang) {
+  const tt = (key, vars) => tIn(lang, key, vars);
+  const os = O => {
+    const p = `pay.pt${O}`;
+    return {
+      payCodeNote: tt(`${p}PayCodeNote`),
+      payStoreCodeNote: tt(`${p}PayStoreCodeNote`),
+      payOfferCode: tt(`${p}PayOfferCode`),
+      payOfferCodeToast: tt(`${p}PayOfferCodeToast`),
+      payManage: tt(`data.ptPayManage${O}`),
+      payManageFoot: O === 'Ios' ? () => tt(`${p}PayManageFoot`) : () => tt(playOpen() ? `${p}PayManageFootOpen` : `${p}PayManageFoot`),
+      payTrialFoot: tt(`${p}PayTrialFoot`),
+      payLifetimeNote: tt(`${p}PayLifetimeNote`),
+      payCoachBenefits: tt(`${p}PayCoachBenefits`),
+      payGraceMine: tt(`${p}PayGraceMine`),
+      payTaken: tt(`${p}PayTaken`),
+      payHeroTrial: dur => tt(`${p}PayHeroTrial`, { dur }),
+      payHeroPromo: dur => tt(`${p}PayHeroPromo`, { dur }),
+      payTermsTrial: (dur, prices) => tt(`${p}PayTermsTrial`, { dur, prices }),
+      payTermsPromo: (dur, prices) => tt(`${p}PayTermsPromo`, { dur, prices }),
+      payTermsPlain: prices => tt(`${p}PayTermsPlain`, { prices }),
+      payTermsRenew: tt(`${p}PayTermsRenew`),
+      payPromoRule: tt(`${p}PayPromoRule`),
+      payMissingPending: tt(`${p}PayMissingPending`),
+      payMissingFailed: tt(`${p}PayMissingFailed`),
+      payNoStore: [tt(`${p}PayNoStore1`), tt(`${p}PayNoStore2`)],
+      payBlocked: () => [tt(`${p}PayBlocked1`, { phone: thisPhone() }), tt(`${p}PayBlocked2`)],
+      payDoubleTrial: (who, date) => tt(`${p}PayDoubleTrial`, { who, date }),
+      payDeleteActive: tt(`data.ptPayDeleteActive${O}`),
+      accessErrors: Object.fromEntries(['invalid_jws', 'not_found', 'not_purchased', 'invalid_transaction', 'promo_refused', 'blocked',
+        'retry', 'pending', 'no_products', 'no_store', 'nothing'].map(k => [k, tt(`${p}Err${k.split('_').map(w => w[0].toUpperCase() + w.slice(1)).join('')}`)])),
+      appleManualRevoke: tt(`data.ptAppleRevoke${O}`),
+      sessionsStayHere: tt(`data.ptSessionsStay${O}`),
+      emailClosedHint: tt(`data.ptEmailClosed${O}`),
+      minBuildText: tt(`data.ptMinBuild${O}`),
+      generatorFoot: tt(`${p}GeneratorFoot`),
+      waterNote: tt(`${p}WaterNote`),
+      waterFoot: tt(`${p}WaterFoot`),
+      dietFoot: () => tt(`${p}DietFoot`, { phone: thisPhone() }),
+      dietCoachRemove: who => tt(`${p}DietCoachRemove`, { who }),
+      coachKeyExists: tt(`${p}CoachKeyExists`),
+      coachAgeLimited: tt(`${p}CoachAgeLimited`),
+      socialUnavailable: tt(`${p}SocialUnavailable`),
+      pushUnavailable: tt(`${p}PushUnavailable`),
+      vaultCellSub: tt(`${p}VaultCellSub`),
+      plinkScanUnavailable: tt(`${p}PlinkScanUnavailable`),
+      vaultUnavailable: tt(`${p}VaultUnavailable`),
+      checkinPhotosUnavailable: tt(`${p}CheckinPhotosUnavailable`),
+      recapTagline: tt(`${p}RecapTagline`),
+    };
+  };
+  return {
+    ios: { ...os('Ios'),
+      legalFoot: () => tt('data.ptLegalFootIos'),
+      accountFoot: () => tt('data.ptAccountFootIos', { phone: thePhone() }) },
+    android: { ...os('Android'),
+      legalFoot: () => tt(playOpen() ? 'data.ptLegalFootAndroidOpen' : 'data.ptLegalFootAndroid'),
+      accountFoot: () => tt('data.ptAccountFootAndroid'),
+      minBuildStore: { ...PLATFORM_TEXTS.android.minBuildStore, label: tt('pay.ptAndroidMinBuildStoreLabel') } },
+  };
+}
+const PT = isEn() ? { ...byPlatform(PLATFORM_TEXTS), ...byPlatform(platformTextsIn('en')) } : byPlatform(PLATFORM_TEXTS);

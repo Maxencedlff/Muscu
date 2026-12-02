@@ -155,7 +155,7 @@ public class VaultPlugin: CAPPlugin, CAPBridgedPlugin {
     /// (ici ou arrivée par le trousseau iCloud), sinon tirée et rangée en synchronisable.
     @objc func create(_ call: CAPPluginCall) {
         guard let id = vaultId(call) else { call.reject("Identifiant invalide", "FAILED"); return }
-        authenticate(call, reason: call.getString("reason") ?? "Créer ton coffre à photos") {
+        authenticate(call, reason: call.getString("reason") ?? L("Créer ton coffre à photos", "Create your photo vault")) {
             let existing = self.readKey(id)
             if existing.status != errSecItemNotFound { self.answer(call, existing.status, existing.key); return }
 
@@ -180,7 +180,7 @@ public class VaultPlugin: CAPPlugin, CAPBridgedPlugin {
     /// sans feuille d'iOS (rien à ouvrir).
     @objc func unlock(_ call: CAPPluginCall) {
         guard let id = vaultId(call) else { call.reject("Identifiant invalide", "FAILED"); return }
-        let reason = call.getString("reason") ?? "Ouvrir ton coffre à photos"
+        let reason = call.getString("reason") ?? L("Ouvrir ton coffre à photos", "Open your photo vault")
         DispatchQueue.global(qos: .userInitiated).async {
             let found = self.keyExists(id)
             if found != errSecSuccess { self.answer(call, found, nil); return }

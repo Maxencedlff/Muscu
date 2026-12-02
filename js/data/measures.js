@@ -14,10 +14,20 @@
 //         l'unité est dite par VoiceOver, voir spoken)
 // goal : objectif d'une série sans séance précédente (répétitions : haut de fourchette, voir defaultGoal)
 const MEASURES = {
-  reps:   { label: 'Reps',        load: () => unitLbl(),       count: 'Reps',     max: 100,  goal: 12, unit: 'reps', spoken: 'répétitions', msg: 'Reps entre 1 et 100' },
-  time:   { label: 'Durée',       load: () => `+${unitLbl()}`, count: 'Durée',    max: 3600, goal: 30, unit: 's',    spoken: 'secondes',    msg: 'Durée entre 1 et 3600 secondes' },
-  cardio: { label: 'Cardio',      load: () => 'km',            count: 'Durée',    max: 600,  goal: 20, unit: 'min',  spoken: 'minutes',     msg: 'Durée entre 1 et 600 minutes' },
+  reps:   { load: () => unitLbl(),       max: 100,  goal: 12, unit: 'reps' },
+  time:   { load: () => `+${unitLbl()}`, max: 3600, goal: 30, unit: 's' },
+  cardio: { load: () => 'km',            max: 600,  goal: 20, unit: 'min' },
 };
+// Textes de chaque mesure dans la langue de l'app (js/core/lang/*/donnees.js : measure.reps, measure.repsCount…), lus à
+// l'appel : MEASURES reste une constante sans appel, lue telle quelle par l'inventaire des champs (tools/champs)
+for (const [m, count] of [['reps', 'repsCount'], ['time', 'timeCount'], ['cardio', 'timeCount']]) {
+  Object.defineProperties(MEASURES[m], {
+    label:  { get: () => t(`measure.${m}`), enumerable: true },
+    count:  { get: () => t(`measure.${count}`), enumerable: true },
+    spoken: { get: () => t(`measure.${m}Spoken`), enumerable: true },
+    msg:    { get: () => t(`measure.${m}Msg`), enumerable: true },
+  });
+}
 const MAX_DIST_KM = 500;
 function isMeasure(m) { return m === 'time' || m === 'cardio'; }
 
@@ -45,8 +55,8 @@ const HOLD_GUIDES = {
   // 10 s puis 15 à 20 s quand c'est maîtrisé, 15 s de repos (essais résumés par Golob 2024) ; respiration gardée
   Vacuum: {
     goal: 10, rest: 15,
-    prep: [[5, 'Expire tout ton air'], [2, 'Rentre le bas du ventre']],
-    start: 'Ventre rentré, respire petit', hold: 'Respire petit, dos immobile', last: 'Encore un peu', end: 'Relâche',
+    prep: [[5, t('measure.vacuumPrep1')], [2, t('measure.vacuumPrep2')]],
+    start: t('measure.vacuumStart'), hold: t('measure.vacuumHold'), last: t('measure.vacuumLast'), end: t('measure.vacuumEnd'),
   },
 };
 // Guide d'un exercice en durée (null sinon) : par sa fiche de la bibliothèque, alias compris
@@ -58,7 +68,7 @@ function holdGuide(ex) {
 // « maintien » ou « série » : le mot d'une série de cet exercice ; plural : « maintiens », « séries »
 function setNoun(ex, n = 1) {
   const hold = !!holdGuide(ex);
-  return n > 1 ? (hold ? 'maintiens' : 'séries') : (hold ? 'maintien' : 'série');
+  return t(hold ? 'measure.holdNoun' : 'measure.setNoun', { n: n > 1 ? 2 : 1 });
 }
 // Noms saisis librement : maintiens et cardio reconnus par mots-clés (sur ruleKey)
 const TIMED_RE  = /gainage|planche|plank|chaise (contre le|au) mur|wall sit|suspension|dead hang|\bl sit|hollow|front lever|back lever|maintien|isometri/;
@@ -101,7 +111,7 @@ function measureSetTxt(s, measure, kind = 'charge') {
     return `${parseFloat(s.dist) > 0 ? `${fmtNum(s.dist)} km · ` : ''}${r} min${pace ? ` · ${pace}` : ''}${mach ? ` · ${mach}` : ''}`;
   }
   if (kind === 'lest') return `${r} reps${w > 0 ? ` · +${fmtW(s.weight)} ${unitLbl()}` : ''}`;
-  if (kind === 'aide') return `${r} reps${w > 0 ? ` · aide ${fmtW(s.weight)} ${unitLbl()}` : ''}`;
+  if (kind === 'aide') return `${r} reps${w > 0 ? ` · ${t('measure.assist', { w: fmtW(s.weight), unit: unitLbl() })}` : ''}`;
   return w > 0 ? `${fmtW(s.weight)} ${unitLbl()} × ${r}` : `${r} reps`;
 }
 // Séries d'un exercice, texte brut : poids mis en facteur s'il ne change pas (« 30 kg × 10 · 10 · 9 »),
@@ -129,7 +139,7 @@ function setsTextRead(sets, measure = 'reps', kind = 'charge') {
 // Séries d'échauffement d'un exercice (js/data/warmup.js) : « Échauffement 20 kg × 8 · 30 kg × 5 », '' sans
 function warmupText(sets) {
   const ws = (sets || []).filter(isWarmupSet).filter(s => String(s.reps ?? '') !== '');
-  return ws.length ? `Échauffement ${ws.map(s => measureSetTxt(s, 'reps')).join(' · ')}` : '';
+  return ws.length ? t('measure.warmupLine', { sets: ws.map(s => measureSetTxt(s, 'reps')).join(' · ') }) : '';
 }
 // « 45 s », « 1 min 30 »
 function fmtSeconds(sec) {
@@ -187,9 +197,9 @@ function fmtPace(v, kind) {
 // Même allure pour VoiceOver : « 5 minutes 12 au kilomètre », « 24,5 kilomètres heure »
 function spokenPace(v, kind) {
   if (v == null || !isFinite(v)) return '';
-  if (kind === 'speed') return `${fmtNum(v, 1)} kilomètres heure`;
+  if (kind === 'speed') return t('measure.spokenSpeed', { v: fmtNum(v, 1) });
   const { m, sec } = paceParts(v);
-  return `${m} minute${m > 1 ? 's' : ''}${sec ? ` ${sec}` : ''} ${kind === 'split' ? 'aux 500 mètres' : 'au kilomètre'}`;
+  return t(kind === 'split' ? 'measure.spokenSplit' : 'measure.spokenPace', { time: `${t('measure.spokenMinutes', { n: m > 1 ? 2 : 1, m: String(m) })}${sec ? ` ${sec}` : ''}` });
 }
 // Durée d'une série cardio en minutes : exacte (décimales) quand le chrono d'une machine l'a mesurée
 // (machine.end, js/data/machine-track.js) et que les minutes n'ont pas été modifiées depuis, sinon les
@@ -223,9 +233,9 @@ const BAND_ASSIST_RE = /(traction|pull up|chin up|\bdips?\b).*(elastique|band)|(
 // Élastiques proposés en un toucher (aide en kg) : le lot Domyos de Decathlon, vert 10, jaune 20 et
 // orange 30 kg (couleurs du produit). Toute autre aide se saisit dans la colonne « Aide ».
 const ASSIST_BANDS = [
-  { id: 'vert', label: 'Vert', kg: 10, color: '#8FD3A8' },
-  { id: 'jaune', label: 'Jaune', kg: 20, color: '#F2C94C' },
-  { id: 'orange', label: 'Orange', kg: 30, color: '#FF7A45' },
+  { id: 'vert', label: t('measure.bandGreen'), kg: 10, color: '#8FD3A8' },
+  { id: 'jaune', label: t('measure.bandYellow'), kg: 20, color: '#F2C94C' },
+  { id: 'orange', label: t('measure.bandOrange'), kg: 30, color: '#FF7A45' },
 ];
 
 function bodyShare(ex) {
@@ -253,7 +263,7 @@ function unusualSetValue({ reps, weight }, ref) {
   if (r > Math.max(30, refReps * 2)) return `${r} reps`;
   if (ref.kind !== 'charge') return '';
   const refW = Math.max(ref.prevW || 0, ref.prW || 0, ...(ref.doneW || []));
-  if (refW > 0 && w - refW > Math.max(refW * 0.5, 20)) return `${fmtW(weight)} (d'habitude ${fmtW(refW)})`;
+  if (refW > 0 && w - refW > Math.max(refW * 0.5, 20)) return t('measure.unusualW', { w: fmtW(weight), usual: fmtW(refW) });
   return '';
 }
 

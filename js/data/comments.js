@@ -77,11 +77,12 @@ function commentKey(owner, id) { return `${owner}/${id}`; }
 // la séance bat un record. Une réponse que j'ai déjà laissée sur cette séance n'est plus proposée.
 // Toute phrase ajoutée ici entre aussi dans tests/sql/commentaires_test.sql (acceptée par le filtre du
 // serveur ; tests/unit/comments.mjs le vérifie).
-const COMMENT_QUICK = ['Belle séance', 'Régulier', 'Respect', 'Solide'];
-const COMMENT_QUICK_RECORD = 'Beau record';
+// Clés du dictionnaire (js/core/lang/*/social.js) : réponse envoyée dans la langue de l'app (« Belle séance »…)
+const COMMENT_QUICK = ['comment.quickNice', 'comment.quickSteady', 'comment.quickRespect', 'comment.quickSolid'];
+const COMMENT_QUICK_RECORD = 'comment.quickRecord';
 function quickComments(rows, { record = false } = {}) {
   const said = new Set((rows || []).filter(c => c?.mine).map(c => commentClean(c.body)));
-  return [...(record ? [COMMENT_QUICK_RECORD] : []), ...COMMENT_QUICK].filter(t => !said.has(t));
+  return [...(record ? [COMMENT_QUICK_RECORD] : []), ...COMMENT_QUICK].map(k => t(k)).filter(text => !said.has(text));
 }
 
 // ── Fils ────────────────────────────────────────────────────

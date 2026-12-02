@@ -92,7 +92,7 @@ export default function ({ test, run, reset, assert, sameJSON, ROOT }) {
   test('objectifs : textes justes, plus de « l\'app ne calcule pas tes besoins »', () => {
     const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
     for (const f of ['js/features/diet-editor.js', 'privacy.html']) assert.doesNotMatch(read(f), /ne calcule pas tes besoins/, f);
-    assert.match(read('js/features/diet-editor.js'), /Estimation, pas un avis médical/);
+    assert.match(read('js/core/lang/fr/diete.js'), /Estimation, pas un avis médical/);   // texte de diet-editor.js, dans le dictionnaire
   });
 
   test("repas types : ce qui est noté dans la journée ne s'ajoute jamais au plan (retour du 16/11)", () => {

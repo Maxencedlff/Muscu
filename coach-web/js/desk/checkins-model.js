@@ -19,8 +19,8 @@
 const DESK_CK_BASE = Object.freeze({ freq: 'week', weekday: 0, monthday: 1, send_hour: 18, remind_after_h: 24, due_after_h: 48 });
 const DESK_CK_REMIND = [12, 24, 48, 72];        // rappel : heures après l'envoi
 const DESK_CK_DUE = [24, 48, 72, 96, 168];      // à rendre : heures après l'envoi
-const DESK_CK_FREQ_SHORT = { week: 'Chaque semaine', '2weeks': '2 semaines', month: 'Chaque mois', manual: 'À la demande' };
-const DESK_CK_FREQ_OVERRIDE = { week: 'chaque semaine', '2weeks': 'toutes les 2 sem.', month: 'chaque mois', manual: 'à la demande' };
+const DESK_CK_FREQ_SHORT = { week: t('site.checkins.freqWeek'), '2weeks': t('site.checkins.freq2Weeks'), month: t('site.checkins.freqMonth'), manual: t('site.checkins.freqManual') };
+const DESK_CK_FREQ_OVERRIDE = { week: t('site.checkins.ovWeek'), '2weeks': t('site.checkins.ov2Weeks'), month: t('site.checkins.ovMonth'), manual: t('site.checkins.ovManual') };
 
 // ── Éditeur : lignes ────────────────────────────────────────
 
@@ -71,7 +71,7 @@ function deskCkMoveBy(rows, key, delta) {
   return deskCkMove(rows, key, deskCkGroupRows(rows, row.group).indexOf(row) + delta);
 }
 // Annonce d'un déplacement pour les lecteurs d'écran : « Sommeil déplacé en position 3 »
-function deskCkMoveText(r) { return r.moved ? `${r.label} déplacé en position ${r.pos}` : `${r.label} reste en position ${r.pos}`; }
+function deskCkMoveText(r) { return t(r.moved ? 'site.checkins.moved' : 'site.checkins.stays', { label: r.label, pos: String(r.pos) }); }
 
 // Réglages d'un suivi changés depuis l'éditeur (type, échelle, bornes, intitulé, unité, mensurations, poses,
 // obligatoire) → suivi tel que le serveur le gardera ; null si refusé (intitulé vide d'une question…)
@@ -95,22 +95,22 @@ function deskCkNewQuestion(type, rand = Math.random) {
 function deskCkItemSub(item) {
   if (item.kind === 'measures') return (item.options?.keys || []).map(k => CHECKIN_MEASURE_LABELS[k] || k).join(', ');
   if (item.kind === 'photos') return (item.options?.poses || []).map(k => CHECKIN_POSE_LABELS[k] || k).join(', ');
-  if (item.type === 'scale' && item.lo && item.hi) return `${item.lo} à ${item.hi}`;
-  if (item.kind === 'custom') return item.type === 'number' && item.unit ? `Nombre en ${item.unit}` : '';
+  if (item.type === 'scale' && item.lo && item.hi) return t('site.checkins.scaleRange', { lo: checkinBoundShown(item, 'lo'), hi: checkinBoundShown(item, 'hi') });
+  if (item.kind === 'custom') return item.type === 'number' && item.unit ? t('site.checkins.numberIn', { unit: item.unit }) : '';
   return checkinKind(item.kind)?.help || '';
 }
 
 // Ce qui empêche d'enregistrer : [{ key?, text }]
 function deskCkErrors(draft) {
   const out = [];
-  if (!checkinLine(draft.name, CHECKIN_NAME_MAX)) out.push({ key: null, text: 'Donne un nom à ce bilan.' });
+  if (!checkinLine(draft.name, CHECKIN_NAME_MAX)) out.push({ key: null, text: t('site.checkins.errName') });
   const on = draft.rows.filter(r => r.on);
-  if (!on.length) out.push({ key: null, text: 'Coche au moins un suivi.' });
+  if (!on.length) out.push({ key: null, text: t('site.checkins.errNone') });
   for (const r of on) {
-    if (r.item.kind === 'custom' && !checkinLine(r.item.label, CHECKIN_LABEL_MAX)) out.push({ key: r.key, text: 'Écris le texte de ta question, ou décoche-la.' });
-    else if (!checkinItemClean(r.item)) out.push({ key: r.key, text: `${r.item.label || 'Ce suivi'} : réglage incomplet.` });
+    if (r.item.kind === 'custom' && !checkinLine(r.item.label, CHECKIN_LABEL_MAX)) out.push({ key: r.key, text: t('site.checkins.errQuestion') });
+    else if (!checkinItemClean(r.item)) out.push({ key: r.key, text: t('site.checkins.errIncomplete', { label: r.item.label || t('site.checkins.thisItem') }) });
   }
-  if (on.length > CHECKIN_ITEMS_MAX) out.push({ key: null, text: `Un bilan garde ${CHECKIN_ITEMS_MAX} suivis au plus.` });
+  if (on.length > CHECKIN_ITEMS_MAX) out.push({ key: null, text: t('site.checkins.errMax', { n: String(CHECKIN_ITEMS_MAX) }) });
   return out;
 }
 
@@ -153,21 +153,29 @@ function deskCkStudentsOf(targets, groups, linked = null) {
   return [...ids].filter(id => !linked || linked.includes(id));
 }
 // Ligne d'un modèle dans la liste : fréquence lisible et nombre d'élèves
-function deskCkTemplateLine(t, setup) {
-  const d = deskCkDraft(t, setup);
+function deskCkTemplateLine(tpl, setup) {
+  const d = deskCkDraft(tpl, setup);
   const n = deskCkStudentsOf(d.targets, setup?.groups).length;
-  return { id: t.id, name: t.name, when: checkinScheduleText(d.base), students: n, text: n ? plural(n, 'élève', 'élèves') : 'Aucun élève' };
+  return { id: tpl.id, name: tpl.name, when: checkinScheduleText(d.base), students: n, text: n ? t('site.dash.students', { n }) : t('site.checkins.noStudent') };
 }
 
 // « 1 jour après l'envoi », « 12 h après l'envoi »
-function deskCkDelayText(h) { return h % 24 ? `${h} h après l'envoi` : `${plural(h / 24, 'jour', 'jours')} après l'envoi`; }
+function deskCkDelayText(h) { return h % 24 ? t('site.checkins.delayHours', { n: String(h) }) : t('site.checkins.delayDays', { n: h / 24 }); }
+// Heure d'un envoi : « 18 h » ; en anglais à la façon du téléphone (« 6:00 PM »)
+const deskCkHour = h => (isEn() ? fmtTime(new Date(2000, 0, 1, h).getTime()) : `${h} h`);
+// Jour du mois : « 1er », « 15 » ; en anglais « 1st », « 15th »
+function deskCkMonthDay(d) {
+  if (!isEn()) return d === 1 ? '1er' : String(d);
+  const s = d % 100 >= 11 && d % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][d % 10] || 'th';
+  return `${d}${s}`;
+}
 // Jour et heure d'un rappel ou d'une date limite, pour un envoi chaque semaine ou toutes les 2 semaines : « Mardi, 18 h »
 function deskCkWhenText(s, addH = 0) {
   if (!s || s.freq === 'manual') return null;
   const total = s.send_hour + addH, day = Math.floor(total / 24), hour = total % 24;
-  if (s.freq === 'month') { const md = s.monthday + day; return `Le ${md === 1 ? '1er' : md}, ${hour} h`; }
+  if (s.freq === 'month') return t('site.checkins.monthWhen', { day: deskCkMonthDay(s.monthday + day), hour: deskCkHour(hour) });
   const wd = CHECKIN_WEEKDAYS[(s.weekday + day) % 7];
-  return `${wd.charAt(0).toUpperCase()}${wd.slice(1)}, ${hour} h`;
+  return `${wd.charAt(0).toUpperCase()}${wd.slice(1)}, ${deskCkHour(hour)}`;
 }
 // Fréquence propre d'un élève, dans la liste « Envoyé à » : « toutes les 2 sem. »
 function deskCkOverrideText(own) { return own ? DESK_CK_FREQ_OVERRIDE[own.freq] || '' : ''; }
@@ -191,9 +199,9 @@ function deskCkPeriodTs(r) {
 }
 // Titre d'un bilan : « Semaine 47 », et ce qui le situe : « Hebdo, reçu dim. 22 nov. »
 function deskCkTitle(r, now) {
-  const t = deskCkPeriodTs(r);
-  const title = t === null ? r.name : `Semaine ${deskIsoWeek(t)}`;
-  const when = r.answeredAt ? `reçu ${deskAgo(r.answeredAt, now)}` : r.cancelledAt ? 'pas rempli à temps' : `envoyé ${deskAgo(r.sentAt, now)}`;
+  const ts = deskCkPeriodTs(r);
+  const title = ts === null ? r.name : t('site.checkins.weekTitle', { n: String(deskIsoWeek(ts)) });
+  const when = r.answeredAt ? t('site.checkins.received', { ago: deskAgo(r.answeredAt, now) }) : r.cancelledAt ? t('site.checkins.missed') : t('site.checkins.sentAgo', { ago: deskAgo(r.sentAt, now) });
   return { title, sub: `${r.name}, ${when}` };
 }
 // Nombre des photos envoyées dans un bilan (elles-mêmes : js/desk/photos.js, ordinateur relié à l'iPhone du coach)
@@ -219,23 +227,23 @@ function deskCkCompare(cur, prev = null) {
         const p = pv(it.key)?.[k];
         figures.push({ key: `${it.key}.${k}`, label: CHECKIN_MEASURE_LABELS[k] || k, value: v[k], unit: 'cm', delta: typeof p === 'number' ? deskCkRound(v[k] - p) : null });
       }
-      if (!v) answers.push({ key: it.key, label: it.label, text: 'Pas de réponse', delta: null, none: true });
+      if (!v) answers.push({ key: it.key, label: checkinLabelShown(it), text: t('site.checkins.noAnswer'), delta: null, none: true });
       continue;
     }
     if (it.type === 'number' && v !== undefined) {
       const p = pv(it.key), pi = pitem(it.key);
       const same = pi && pi.type === 'number' && pi.unit === it.unit;
-      figures.push({ key: it.key, label: it.label, value: v, unit: checkinUnitText(it), delta: same && typeof p === 'number' ? deskCkRound(v - p, it.unit === 'kg' ? 1 : 2) : null, item: it });
+      figures.push({ key: it.key, label: checkinLabelShown(it), value: v, unit: checkinUnitText(it), delta: same && typeof p === 'number' ? deskCkRound(v - p, it.unit === 'kg' ? 1 : 2) : null, item: it });
       continue;
     }
-    if (v === undefined) { answers.push({ key: it.key, label: it.label, text: 'Pas de réponse', delta: null, none: true }); continue; }
+    if (v === undefined) { answers.push({ key: it.key, label: checkinLabelShown(it), text: t('site.checkins.noAnswer'), delta: null, none: true }); continue; }
     const p = pv(it.key), pi = pitem(it.key);
     let delta = null;
     if (pi && p !== undefined && pi.type === it.type && (it.type !== 'scale' || pi.scale === it.scale)) {
       const a = checkinValueNumber(it, v), b = checkinValueNumber(pi, p);
       if (a !== null && b !== null && it.type !== 'number') delta = a - b;
     }
-    answers.push({ key: it.key, label: it.label, text: checkinValueText(it, v), delta, type: it.type });
+    answers.push({ key: it.key, label: checkinLabelShown(it), text: checkinValueText(it, v), delta, type: it.type });
   }
   return { figures, answers, photos: deskCkPhotoCount(cur) };
 }
@@ -248,8 +256,8 @@ function deskCkWeekColumns(requests) {
   const last = deskCkHistory(requests).answered[0];
   if (!last) return [];
   return last.items.filter(it => (it.type === 'scale' || it.type === 'number' || it.type === 'auto') && it.kind !== 'weight' && it.kind !== 'measures')
-    .map(it => ({ key: it.key, label: it.label,
-      head: it.type === 'scale' ? `${it.label} (sur ${it.scale})` : it.type === 'auto' ? `${it.label} (${it.kind === 'diet_adherence' ? 'jours' : 'séances'})` : checkinUnitText(it) ? `${it.label} (${checkinUnitText(it)})` : it.label }));
+    .map(it => ({ key: it.key, label: checkinLabelShown(it),
+      head: it.type === 'scale' ? t('site.checkins.colScale', { label: checkinLabelShown(it), n: String(it.scale) }) : it.type === 'auto' ? t(it.kind === 'diet_adherence' ? 'site.checkins.colDays' : 'site.checkins.colSessions', { label: checkinLabelShown(it) }) : checkinUnitText(it) ? `${checkinLabelShown(it)} (${checkinUnitText(it)})` : checkinLabelShown(it) }));
 }
 // Valeur de chaque colonne pour une semaine [start, end) : celle du bilan répondu dont la période commence dans la
 // semaine (le plus récent s'il y en a deux). { clé: { n, text } }
@@ -262,7 +270,7 @@ function deskCkWeekValues(week, requests, cols) {
     if (!it || !Object.hasOwn(req.answers, c.key)) continue;
     const v = req.answers[c.key], n = checkinValueNumber(it, v);
     if (n === null) continue;
-    out[c.key] = { n, text: it.type === 'auto' ? `${v.done} sur ${v.of}` : it.unit === 'kg' ? CHECKIN_NF1.format(n) : CHECKIN_NF.format(n) };
+    out[c.key] = { n, text: it.type === 'auto' ? t('site.student.ofN', { a: String(v.done), b: String(v.of) }) : it.unit === 'kg' ? CHECKIN_NF1.format(n) : CHECKIN_NF.format(n) };
   }
   return out;
 }
@@ -273,7 +281,7 @@ function deskCkWeekValues(week, requests, cols) {
 function deskCkOverview(raw) {
   if (!Array.isArray(raw)) return null;
   return raw.filter(r => r && typeof r === 'object' && typeof r.request_id === 'string' && typeof r.student_id === 'string').map(r => ({
-    id: r.request_id, student: r.student_id, name: checkinLine(r.name, CHECKIN_NAME_MAX) || 'Bilan',
+    id: r.request_id, student: r.student_id, name: checkinLine(r.name, CHECKIN_NAME_MAX) || t('site.checkins.fallbackName'),
     sentAt: checkinTs(r.sent_at), dueAt: checkinTs(r.due_at), answeredAt: checkinTs(r.answered_at), reviewed: r.reviewed === true }));
 }
 // Bilans reçus et pas encore répondus (retour pas envoyé), du plus récent ; élèves encore dans la liste seulement

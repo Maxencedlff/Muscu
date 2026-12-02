@@ -28,11 +28,11 @@ function deskDtPickDays(plan, except, title, text) {
         <span class="circ" aria-hidden="true">${deskIcon('check', 'xs')}</span><span class="grow">${esc(dietDayName(plan, i))}<span class="t2 blk num">${esc(`${dtN(dietPlanMacros(dietDayObj(plan, i)).kcal)} kcal`)}</span></span></button>`).join('');
       const go = dlg.querySelector('[data-cf="yes"]');
       go.disabled = !on.size;
-      go.textContent = on.size ? `Copier vers ${plural(on.size, 'jour', 'jours')}` : 'Copier';
+      go.textContent = on.size ? t('sited.copyToDays', { n: on.size }) : t('diet.copy');
       frTypoNode(dlg);
     };
-    dlg.innerHTML = `<h2 class="dlg-t">${esc(title)}</h2><p class="dlg-p">${esc(text)}</p><div class="group ch-list" role="group" aria-label="Jours"></div>
-      <div class="dlg-f"><button type="button" class="btn" data-cf="no">Annuler</button><button type="button" class="btn fill" data-cf="yes">Copier</button></div>`;
+    dlg.innerHTML = `<h2 class="dlg-t">${esc(title)}</h2><p class="dlg-p">${esc(text)}</p><div class="group ch-list" role="group" aria-label="${esc(t('diet.days'))}"></div>
+      <div class="dlg-f"><button type="button" class="btn" data-cf="no">${esc(t('common.cancel'))}</button><button type="button" class="btn fill" data-cf="yes">${esc(t('diet.copy'))}</button></div>`;
     paint();
     let answer = null;
     dlg.addEventListener('click', e => {
@@ -55,26 +55,26 @@ async function deskDtSwapDialog(mealId, itemId) {
   if (!it) return;
   await deskDtLoadFoods();
   const cands = swapCandidates(it, { own: dt.acc?.dietFoods || [] }), ref = dietItemMacros(it);
-  const dlg = deskDtDialog('dt-dlg', `Équivalents de ${foodName(it.name)}`);
+  const dlg = deskDtDialog('dt-dlg', t('sited.swapsOf', { name: foodName(it.name) }));
   const rows = cands.map((c, i) => {
     const d = Math.round(c.macros.kcal) - Math.round(ref.kcal), tag = foodCookTag(c.food);
     return `<button type="button" class="row ch-o dt-cand" data-c="${i}"><span class="grow"><b>${esc(foodName(c.food.name))}</b>
-      <span class="t2 blk num"><b>${esc(`${c.g} g${tag ? ` ${tag}` : ''}`)}</b>${esc(` · ${dtN(c.macros.kcal)} kcal · ${dtMacros(c.macros)}`)}</span></span><span class="v num">${esc(swapDeltaText(d, 'kcal'))}</span></button>`;
+      <span class="t2 blk num"><b>${esc(`${c.g} g${tag ? ` ${foodCookTagText(tag)}` : ''}`)}</b>${esc(` · ${dtN(c.macros.kcal)} kcal · ${dtMacros(c.macros)}`)}</span></span><span class="v num">${esc(swapDeltaText(d, 'kcal'))}</span></button>`;
   }).join('');
-  dlg.innerHTML = `<h2 class="dlg-t">Équivalents</h2>
+  dlg.innerHTML = `<h2 class="dlg-t">${esc(t('sited.swaps'))}</h2>
     <p class="dlg-p"><b>${esc(foodName(it.name))}</b> · ${esc(`${dietQtyText(it)} · ${dtN(ref.kcal)} kcal · ${dtMacros(ref)}`)}</p>
-    <p class="dlg-p">${esc(`${swapRuleText(it)}, quantité déjà calculée. Remplace l'aliment dans ce repas du plan.`)}</p>
-    ${cands.length ? `<div class="group dt-list" role="group" aria-label="Équivalents proposés">${rows}</div>` : `<p class="empty">${esc(foodDb ? 'Aucun équivalent assez proche dans la base pour cet aliment.' : 'Base d\'aliments indisponible pour l\'instant.')}</p>`}
-    <p class="gfoot">P protéines · G glucides · L lipides</p>
-    <div class="dlg-f"><button type="button" class="btn" data-cf="no">Fermer</button></div>`;
+    <p class="dlg-p">${esc(t('sited.swapRule', { rule: swapRuleText(it) }))}</p>
+    ${cands.length ? `<div class="group dt-list" role="group" aria-label="${esc(t('sited.swapsAria'))}">${rows}</div>` : `<p class="empty">${esc(t(foodDb ? 'nutri.noEquivalent' : 'nutri.dbUnavailable'))}</p>`}
+    <p class="gfoot">${esc(t('sited.macroLegend'))}</p>
+    <div class="dlg-f"><button type="button" class="btn" data-cf="no">${esc(t('common.close'))}</button></div>`;
   frTypoNode(dlg);
   dlg.addEventListener('click', e => {
     const b = e.target.closest('[data-c]');
     if (b) {
       const c = cands[Number(b.dataset.c)];
-      const nu = deskDtChange(() => deskDtSwap(deskDtDayObj(), mealId, itemId, c), { say: `Remplacé par ${foodName(c.food.name)}, ${c.g} grammes. Ctrl + Z pour annuler`, render: false });
+      const nu = deskDtChange(() => deskDtSwap(deskDtDayObj(), mealId, itemId, c), { say: t('sited.swappedSay', { name: foodName(c.food.name), g: String(c.g) }), render: false });
       dlg.close(); deskRender();
-      if (nu) deskToast(`Remplacé par ${foodName(c.food.name)}`);
+      if (nu) deskToast(t('nutri.replacedBy', { food: foodName(c.food.name) }));
       document.getElementById(`dt-q-${dtIdPart(mealId)}-${dtIdPart(itemId)}`)?.focus();
       return;
     }
@@ -90,68 +90,69 @@ function deskDtPick(mealId) {
   const meal = deskDtMeal(deskDtDayObj(), mealId);
   if (!meal) return;
   deskDtFoods();
-  const dlg = deskDtDialog('dt-dlg dt-pick', `Ajouter un aliment à ${meal.name}`);
+  const mealName = dietMealNameShown(meal);
+  const dlg = deskDtDialog('dt-dlg dt-pick', t('sited.addFoodTo', { name: mealName }));
   const st = { step: 'search', q: '', results: [], active: 0, food: null, units: [], mode: -1, query: '', code: '', off: null, kept: true };
   const own = () => dt.acc?.dietFoods || [];
   const foot = btns => `<div class="dlg-f">${btns}</div>`;
-  const header = `<h2 class="dlg-t">${esc(`Ajouter à ${meal.name}`)}</h2>`;
+  const header = `<h2 class="dlg-t">${esc(t('sited.addTo', { name: mealName }))}</h2>`;
   const go = (step, focus) => { st.step = step; paint(); const f = focus && dlg.querySelector(focus); if (f) { f.focus(); f.select?.(); } };
   const list = () => {
-    if (dt.foods !== 'ready' && !own().length) return `<p class="dlg-p">${dt.foods === 'error' ? 'Base d\'aliments indisponible. Tu peux créer ton aliment.' : 'Chargement de la table Ciqual…'}</p>`;
-    if (!st.q.trim()) return `<p class="dlg-p">${esc(`Tape un aliment : « riz », « poulet », « crème de riz ».${foodDb ? ` ${fmtNum(foodDb.byCode.size)} aliments de la table Ciqual, accents et majuscules ignorés.` : ''}`)}</p>`;
-    const create = foodSearchExact(st.q, st.results) ? '' : `<li role="option" id="dtp-create" class="row ch-o dt-cand" data-p="create-typed" aria-selected="false">${deskIcon('plus', 'sm')}<span class="grow"><b>${esc(`Créer « ${dietCutName(st.q)} »`)}</b><span class="t2 blk">Valeurs de l'étiquette pour 100 g</span></span></li>`;
-    if (!st.results.length) return `<ul class="group dt-list" role="listbox" id="dtp-list" aria-label="Résultats">${create}</ul><p class="dlg-p">${esc(`Rien pour « ${st.q} » dans la table Ciqual.`)}</p>`;
-    return `<ul class="group dt-list" role="listbox" id="dtp-list" aria-label="Résultats">${st.results.map((x, i) => {
+    if (dt.foods !== 'ready' && !own().length) return `<p class="dlg-p">${t(dt.foods === 'error' ? 'diet.dbDown' : 'sited.loadingCiqual')}</p>`;
+    if (!st.q.trim()) return `<p class="dlg-p">${esc(`${t('sited.searchHint')}${foodDb ? t('sited.searchCount', { n: fmtNum(foodDb.byCode.size) }) : ''}`)}</p>`;
+    const create = foodSearchExact(st.q, st.results) ? '' : `<li role="option" id="dtp-create" class="row ch-o dt-cand" data-p="create-typed" aria-selected="false">${deskIcon('plus', 'sm')}<span class="grow"><b>${esc(t('diet.createQ', { q: dietCutName(st.q) }))}</b><span class="t2 blk">${t('diet.labelValues')}</span></span></li>`;
+    if (!st.results.length) return `<ul class="group dt-list" role="listbox" id="dtp-list" aria-label="${esc(t('sited.results'))}">${create}</ul><p class="dlg-p">${esc(t('sited.noResultQ', { q: st.q }))}</p>`;
+    return `<ul class="group dt-list" role="listbox" id="dtp-list" aria-label="${esc(t('sited.results'))}">${st.results.map((x, i) => {
       const tag = foodCookTag(x.food);
       return `<li role="option" id="dtp-o-${i}" class="row ch-o dt-cand${i === st.active ? ' on' : ''}" data-p="pick" data-i="${i}" aria-selected="${i === st.active}"><span class="grow"><b>${esc(foodName(x.food.name))}</b>
-        <span class="t2 blk num">${esc([tag, x.own ? 'Mon aliment' : '', x.food.of ? `Valeurs Ciqual : ${foodName(x.food.of)}` : '', `100 g · ${x.food.per.k} kcal${x.food.ecalc ? ' (calculées)' : ''} · ${dtMacros(x.food.per)}`].filter(Boolean).join(' · '))}</span></span></li>`;
+        <span class="t2 blk num">${esc([foodCookTagText(tag), x.own ? t('sited.myFood') : '', x.food.of ? t('diet.ciqualOf', { name: foodName(x.food.of) }) : '', t('sited.per100Line', { k: String(x.food.per.k), calc: x.food.ecalc ? t('sited.calcTag') : '', m: dtMacros(x.food.per) })].filter(Boolean).join(' · '))}</span></span></li>`;
     }).join('')}${create}</ul>`;
   };
   const qtyHtml = () => {
     const f = st.food, units = st.units, v = st.mode < 0 ? (st.g ?? 100) : (st.n ?? 1);
     const q = dietQtyValue(units, st.mode, String(v)), m = q.err ? null : dietItemMacros({ g: q.g, per: f.per });
-    const twin = st.twin ? `<p class="dt-note" role="note"><span>${esc(`Pesé ${foodCookTag(st.twin) === 'cuit' ? 'cuit' : 'cru'} ? Les valeurs ne sont pas les mêmes.`)}</span> <button type="button" class="btn link" data-p="twin">${esc(`Prendre ${foodName(st.twin.name)}`)}</button></p>` : '';
-    return `${header}<p class="dlg-p"><b>${esc(foodName(f.name))}</b><br><span class="num">${esc(`100 g · ${f.per.k} kcal · ${dtMacros(f.per)}`)}</span></p>
-      ${units.length ? `<div class="seg" role="radiogroup" aria-label="Quantité en"><button type="button" role="radio" aria-checked="${st.mode < 0}" class="${st.mode < 0 ? 'on' : ''}" data-p="mode" data-v="-1">Grammes</button>${units.map((u, i) => `<button type="button" role="radio" aria-checked="${st.mode === i}" class="${st.mode === i ? 'on' : ''}" data-p="mode" data-v="${i}">${esc(dietQtyLabel(u))}</button>`).join('')}</div>` : ''}
-      <div class="dt-qrow"><button type="button" class="btn ic" data-p="step" data-v="-1" aria-label="Moins">−</button>
-        <label class="sr" for="dtp-qty">${esc(st.mode < 0 ? 'Quantité en grammes' : `Nombre de ${units[st.mode].pl}`)}</label>
-        <input id="dtp-qty" class="in w dt-qin" inputmode="decimal" autocomplete="off" value="${esc(fmtNum(v, 1))}"><span class="muted">${esc(st.mode < 0 ? 'g' : (v >= 2 ? units[st.mode].pl : units[st.mode].u))}</span>
-        <button type="button" class="btn ic" data-p="step" data-v="1" aria-label="Plus">+</button></div>
+    const twin = st.twin ? `<p class="dt-note" role="note"><span>${esc(t(foodCookTag(st.twin) === 'cuit' ? 'sited.twinCooked' : 'sited.twinRaw'))}</span> <button type="button" class="btn link" data-p="twin">${esc(t('sited.takeName', { name: foodName(st.twin.name) }))}</button></p>` : '';
+    return `${header}<p class="dlg-p"><b>${esc(foodName(f.name))}</b><br><span class="num">${esc(t('sited.per100Line', { k: String(f.per.k), calc: '', m: dtMacros(f.per) }))}</span></p>
+      ${units.length ? `<div class="seg" role="radiogroup" aria-label="${esc(t('diet.qtyModeAria'))}"><button type="button" role="radio" aria-checked="${st.mode < 0}" class="${st.mode < 0 ? 'on' : ''}" data-p="mode" data-v="-1">${esc(t('diet.qtyGrams'))}</button>${units.map((u, i) => `<button type="button" role="radio" aria-checked="${st.mode === i}" class="${st.mode === i ? 'on' : ''}" data-p="mode" data-v="${i}">${esc(dietQtyLabel(u))}</button>`).join('')}</div>` : ''}
+      <div class="dt-qrow"><button type="button" class="btn ic" data-p="step" data-v="-1" aria-label="${esc(t('sited.less'))}">−</button>
+        <label class="sr" for="dtp-qty">${esc(st.mode < 0 ? t('sited.qtyGramsLabel') : t('sited.qtyCountLabel', { u: portionUnitShown(units[st.mode].u, 2) }))}</label>
+        <input id="dtp-qty" class="in w dt-qin" inputmode="decimal" autocomplete="off" value="${esc(fmtNum(v, 1))}"><span class="muted">${esc(st.mode < 0 ? 'g' : portionUnitWord(v, units[st.mode]))}</span>
+        <button type="button" class="btn ic" data-p="step" data-v="1" aria-label="${esc(t('sited.more'))}">+</button></div>
       <p class="dlg-p num" id="dtp-eq" aria-live="polite">${esc(q.err ? q.err : `${q.por ? `${portionText(q.por.n, q.por)} · ` : ''}${q.g} g · ${dtN(m.kcal)} kcal · ${dtMacros(m)}`)}</p>
-      ${st.mode >= 0 && units[st.mode].about ? `<p class="gfoot">${esc(`1 ${units[st.mode].u} : environ ${fmtNum(units[st.mode].g)} g, poids moyen.`)}</p>` : ''}
+      ${st.mode >= 0 && units[st.mode].about ? `<p class="gfoot">${esc(t('diet.qtyAbout', { u: portionUnitShown(units[st.mode].u), g: fmtNum(units[st.mode].g) }))}</p>` : ''}
       ${twin}${st.off ? `<p class="gfoot">${esc(DESK_DT_OFF)}${st.kept ? '' : ` ${DESK_DT_ERRORS.foods_full}`}</p>` : ''}
-      ${foot(`<button type="button" class="btn" data-p="back">Retour</button><span class="grow"></span><button type="button" class="btn" data-p="add-more">Ajouter et continuer</button><button type="button" class="btn fill" data-p="add">Ajouter</button>`)}`;
+      ${foot(`<button type="button" class="btn" data-p="back">${esc(t('common.back'))}</button><span class="grow"></span><button type="button" class="btn" data-p="add-more">${esc(t('sited.addMore'))}</button><button type="button" class="btn fill" data-p="add">${esc(t('diet.add'))}</button>`)}`;
   };
   const createHtml = () => {
     const fld = (id, label, unit, ph = '0') => `<label class="dt-tf"><span>${esc(label)}</span><input class="in w" id="dtp-${id}" inputmode="decimal" autocomplete="off" placeholder="${ph}"><span class="muted">${unit}</span></label>`;
-    return `<h2 class="dlg-t">Nouvel aliment</h2>
-      <div class="fld sm"><label for="dtp-name">Nom</label><input id="dtp-name" maxlength="${DIET_FOOD_NAME_MAX}" autocomplete="off" value="${esc(st.newName || '')}" placeholder="Skyr nature"></div>
-      ${st.code ? `<p class="gfoot num">${esc(`Code-barres ${barcodeShown(st.code)}, gardé avec l'aliment.`)}</p>` : ''}
-      <p class="dlg-p">Recopie les valeurs de l'étiquette pour 100 g. Sans énergie, elle est calculée : 4 kcal par gramme de protéines ou de glucides, 9 de lipides.</p>
-      <div class="group dt-tg">${fld('k', 'Énergie', 'kcal')}${fld('p', 'Protéines', 'g')}${fld('c', 'Glucides', 'g')}${fld('f', 'Lipides', 'g')}${fld('portion', 'Une portion', 'g', 'Facultatif')}</div>
-      <div class="fld sm"><label for="dtp-fam">Famille, pour les équivalences</label>${deskCkSelectHtml('dtp-fam', 'Famille', [['', 'Selon ses macros'], ...DIET_FAMS.filter(x => x !== 'a').map(x => [x, FOOD_FAM_LABEL[x]])], '')}</div>
-      <p class="gfoot">L'énergie de l'étiquette compte aussi les fibres et l'alcool : elle peut dépasser ce calcul. L'aliment est gardé dans Mes aliments, ici et dans l'app.</p>
+    return `<h2 class="dlg-t">${esc(t('diet.newFood'))}</h2>
+      <div class="fld sm"><label for="dtp-name">${esc(t('diet.name'))}</label><input id="dtp-name" maxlength="${DIET_FOOD_NAME_MAX}" autocomplete="off" value="${esc(st.newName || '')}" placeholder="${esc(t('diet.foodNamePh'))}"></div>
+      ${st.code ? `<p class="gfoot num">${esc(t('sited.codeKept', { code: barcodeShown(st.code) }))}</p>` : ''}
+      <p class="dlg-p">${t('sited.newFoodHint')}</p>
+      <div class="group dt-tg">${fld('k', t('diet.energy'), 'kcal')}${fld('p', t('nutri.protein'), 'g')}${fld('c', t('nutri.carbs'), 'g')}${fld('f', t('nutri.fat'), 'g')}${fld('portion', t('diet.portion'), 'g', esc(t('sited.optional')))}</div>
+      <div class="fld sm"><label for="dtp-fam">${esc(t('sited.famLabel'))}</label>${deskCkSelectHtml('dtp-fam', t('sited.fam'), [['', t('diet.familyAuto')], ...DIET_FAMS.filter(x => x !== 'a').map(x => [x, FOOD_FAM_LABEL[x]])], '')}</div>
+      <p class="gfoot">${t('sited.energyFoot')}</p>
       <p class="err" id="dtp-err" role="alert"></p>
-      ${foot('<button type="button" class="btn" data-p="back">Retour</button><span class="grow"></span><button type="button" class="btn fill" data-p="create-ok">Créer</button>')}`;
+      ${foot(`<button type="button" class="btn" data-p="back">${esc(t('common.back'))}</button><span class="grow"></span><button type="button" class="btn fill" data-p="create-ok">${esc(t('sited.create'))}</button>`)}`;
   };
-  const OFF_TEXT = { unknown: 'Ce code-barres n\'est pas dans Open Food Facts. Crée l\'aliment avec les valeurs de l\'étiquette.', incomplete: 'Il manque des valeurs pour 100 g dans Open Food Facts. Recopie-les depuis l\'étiquette.',
-    offline: 'La recherche demande une connexion. Réessaie, ou crée l\'aliment avec l\'étiquette.', slow: 'Open Food Facts ne répond pas pour ce produit. Réessaie, ou crée l\'aliment avec l\'étiquette.',
-    error: 'Open Food Facts ne répond pas. Réessaie dans un moment, ou crée l\'aliment avec l\'étiquette.', bad: 'Ce code ne tient pas. Un code-barres a 13 chiffres, parfois 8 ou 12.' };
-  const barcodeHtml = () => `<h2 class="dlg-t">Code-barres</h2>
-      <p class="dlg-p">Le scan se fait dans l'app iPhone. Ici, tape les chiffres écrits sous les barres du paquet : le produit est cherché sur Open Food Facts.</p>
-      <form class="pg-add" data-p-form="code"><label class="sr" for="dtp-code">Code-barres</label><input id="dtp-code" class="in wide num" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="3017620422003" value="${esc(st.codeRaw || '')}">
-        <button class="btn tint" ${st.busy ? 'disabled aria-busy="true"' : ''}>Rechercher</button></form>
-      <p class="dlg-p" role="status">${esc(st.busy ? 'Recherche du produit…' : st.offKind ? OFF_TEXT[st.offKind] || OFF_TEXT.error : '')}</p>
-      ${st.offKind && st.offKind !== 'bad' ? '<button type="button" class="btn" data-p="create-code">Créer l\'aliment</button>' : ''}
+  const OFF_TEXT = { unknown: t('nutri.scanUnknownText'), incomplete: t('nutri.scanIncompleteText'),
+    offline: t('nutri.scanOfflineText'), slow: t('sited.offSlow'),
+    error: t('sited.offError'), bad: t('nutri.scanBadCode') };
+  const barcodeHtml = () => `<h2 class="dlg-t">${esc(t('nutri.barcode'))}</h2>
+      <p class="dlg-p">${t('sited.barcodeText')}</p>
+      <form class="pg-add" data-p-form="code"><label class="sr" for="dtp-code">${esc(t('nutri.barcode'))}</label><input id="dtp-code" class="in wide num" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="3017620422003" value="${esc(st.codeRaw || '')}">
+        <button class="btn tint" ${st.busy ? 'disabled aria-busy="true"' : ''}>${esc(t('diet.search'))}</button></form>
+      <p class="dlg-p" role="status">${esc(st.busy ? t('nutri.scanLoading') : st.offKind ? OFF_TEXT[st.offKind] || OFF_TEXT.error : '')}</p>
+      ${st.offKind && st.offKind !== 'bad' ? `<button type="button" class="btn" data-p="create-code">${t('nutri.createFood')}</button>` : ''}
       <p class="gfoot">${esc(DESK_DT_OFF)}</p>
-      ${foot('<button type="button" class="btn" data-p="back">Retour</button>')}`;
+      ${foot(`<button type="button" class="btn" data-p="back">${esc(t('common.back'))}</button>`)}`;
   const paint = () => {
     if (st.step === 'search') {
-      dlg.innerHTML = `${header}<div class="search"><span aria-hidden="true">${deskIcon('search', 'sm')}</span><input id="dtp-q" type="search" maxlength="${SEARCH_MAX}" role="combobox" aria-autocomplete="list" aria-expanded="${st.results.length > 0}" aria-controls="dtp-list" ${st.results.length ? `aria-activedescendant="dtp-o-${st.active}"` : ''} placeholder="Rechercher un aliment" aria-label="Rechercher un aliment" autocomplete="off" value="${esc(st.q)}"></div>
+      dlg.innerHTML = `${header}<div class="search"><span aria-hidden="true">${deskIcon('search', 'sm')}</span><input id="dtp-q" type="search" maxlength="${SEARCH_MAX}" role="combobox" aria-autocomplete="list" aria-expanded="${st.results.length > 0}" aria-controls="dtp-list" ${st.results.length ? `aria-activedescendant="dtp-o-${st.active}"` : ''} placeholder="${esc(t('diet.searchAria'))}" aria-label="${esc(t('diet.searchAria'))}" autocomplete="off" value="${esc(st.q)}"></div>
         <div class="dt-res" id="dtp-res">${list()}</div>
         <p class="sr" id="dtp-count" aria-live="polite"></p>
-        <div class="ck-acts dt-pick-alt"><button type="button" class="btn link" data-p="barcode">Produit de marque ? Saisir le code-barres</button><button type="button" class="btn link" data-p="create">${deskIcon('plus', 'sm')}Créer un aliment</button></div>
-        ${foot('<button type="button" class="btn" data-p="close">Fermer</button>')}`;
+        <div class="ck-acts dt-pick-alt"><button type="button" class="btn link" data-p="barcode">${esc(t('sited.brandBarcode'))}</button><button type="button" class="btn link" data-p="create">${deskIcon('plus', 'sm')}${esc(t('diet.createFood'))}</button></div>
+        ${foot(`<button type="button" class="btn" data-p="close">${esc(t('common.close'))}</button>`)}`;
     } else if (st.step === 'qty') dlg.innerHTML = qtyHtml();
     else if (st.step === 'create') dlg.innerHTML = createHtml();
     else dlg.innerHTML = barcodeHtml();
@@ -182,13 +183,13 @@ function deskDtPick(mealId) {
     const r = deskDtChange(() => deskDtAddItem(deskDtDayObj(), mealId, st.food, q.g, q.por), { render: false });
     if (r && !r.ok) { deskToast(DESK_DT_ERRORS[r.kind] || deskErrorText(r.kind)); return; }
     deskRender();
-    deskAnnounce(`Ajouté à ${meal.name} : ${foodName(st.food.name)}, ${q.g} grammes`);
-    if (more && deskDtMeal(deskDtDayObj(), mealId)?.items.length < DIET_ITEM_MAX) { st.q = ''; st.results = []; st.off = null; go('search', '#dtp-q'); deskToast(`Ajouté : ${foodName(st.food.name)}`); }
+    deskAnnounce(t('sited.addedSay', { meal: mealName, name: foodName(st.food.name), g: String(q.g) }));
+    if (more && deskDtMeal(deskDtDayObj(), mealId)?.items.length < DIET_ITEM_MAX) { st.q = ''; st.results = []; st.off = null; go('search', '#dtp-q'); deskToast(t('sited.addedToast', { name: foodName(st.food.name) })); }
     else dlg.close();
   };
   // Aliment perso : gardé dans Mes aliments (avec l'accord), le plan le reçoit dans tous les cas
   const keep = async (op, food) => {
-    if (!deskDtCanSave()) { deskToast(`Aliment ajouté au plan, pas gardé dans Mes aliments (${deskDtOldPhone() ? 'mets l\'app à jour sur ton iPhone' : 'copie des plans sur ton compte désactivée'}).`); return food; }
+    if (!deskDtCanSave()) { deskToast(t('sited.notKeptFood', { why: t(deskDtOldPhone() ? 'sited.whyOldPhone' : 'sited.whyNoConsent') })); return food; }
     const r = await deskWriteDiet(op);
     if (r.ok) { Object.assign(dt, { acc: r.acc, accAt: Date.now() }); return r.result.food; }
     deskToast(deskDtErr(r.kind));
@@ -225,7 +226,7 @@ function deskDtPick(mealId) {
       st.results = searchFoods(st.q, { own: own(), limit: 40 });
       repaintList();
       clearTimeout(st.countT);
-      st.countT = setTimeout(() => { const c = dlg.querySelector('#dtp-count'); if (c) c.textContent = !st.q.trim() ? '' : st.results.length ? plural(st.results.length, 'résultat', 'résultats') : 'Aucun résultat'; }, 400);
+      st.countT = setTimeout(() => { const c = dlg.querySelector('#dtp-count'); if (c) c.textContent = !st.q.trim() ? '' : st.results.length ? t('diet.results', { n: st.results.length }) : t('diet.noResults'); }, 400);
     } else if (e.target.id === 'dtp-qty') {
       const q = qtyRead(), el = dlg.querySelector('#dtp-eq');
       if (st.mode < 0) st.g = q.g ?? st.g; else st.n = q.por?.n ?? st.n;

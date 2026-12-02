@@ -24,12 +24,11 @@ function medalSvg(size = 20) {
 // before et si elle est connue : jamais pour la séance d'un ami), nouvelle valeur. Historique › Séance,
 // séance d'un ami, séance d'un élève. Textes échappés : le nom d'exercice d'un autre vient du serveur.
 // Libellé en toutes lettres dans une cellule pleine largeur (« Record reps » reste sur les badges étroits de la séance)
-const NOTED_LONG = { 'Record reps': 'Record de reps' };
 function notedRecordCell(r, { before = true } = {}) {
-  const label = notedLabel(r);
+  const label = notedLabel(r), long = label === t('record.reps') ? t('card.recordRepsLong') : label;
   return `
           <div class="cell review-rec">${medalSvg(22)}
-            <span class="cell__body"><span class="cell__title">${esc(r.ex)}</span><span class="cell__sub num">${esc(NOTED_LONG[label] || label)}${before && r.before != null ? ` · avant ${esc(notedValueTxt(r, 'before'))}` : ''}</span></span>
+            <span class="cell__body"><span class="cell__title">${esc(exName(r.ex))}</span><span class="cell__sub num">${esc(long)}${before && r.before != null ? ` · ${esc(t('card.recordBefore', { value: notedValueTxt(r, 'before') }))}` : ''}</span></span>
             <span class="review-rec__val num">${esc(notedValueTxt(r))}</span>
           </div>`;
 }
@@ -41,8 +40,8 @@ function recordRowsHtml(recs) {
     const gain = recordGainTxt(r);
     return `
       <div class="cell rec-row">
-        <span class="cell__body"><span class="cell__title">${esc(ex)}</span>
-          <span class="cell__sub num">${esc(fmtDate(date))}${gain ? ` · ${icon('arrow.up', 11)}${esc(gain)}<span class="sr-text"> de plus</span>` : ''}</span></span>
+        <span class="cell__body"><span class="cell__title">${esc(exName(ex))}</span>
+          <span class="cell__sub num">${esc(fmtDate(date))}${gain ? ` · ${icon('arrow.up', 11)}${esc(gain)}<span class="sr-text">${t('card.recordGainSr')}</span>` : ''}</span></span>
         <span class="rec-row__val num">${esc(notedValueTxt(r))}</span>
       </div>`;
   }).join('');

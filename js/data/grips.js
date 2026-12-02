@@ -12,13 +12,13 @@
 
 // Choix possibles de chaque réglage : [valeur, libellé du bouton, texte dans la phrase]
 const GRIP_HAND = [
-  ['pronation', 'Pronation', 'en pronation'], ['supination', 'Supination', 'en supination'],
-  ['neutre', 'Neutre', 'neutre'], ['mixte', 'Mixte', 'mixte'], ['crochet', 'Crochet', 'en crochet'],
+  ['pronation', t('grip.pronation'), t('grip.pronationText')], ['supination', t('grip.supination'), t('grip.supinationText')],
+  ['neutre', t('grip.neutral'), t('grip.neutralText')], ['mixte', t('grip.mixed'), t('grip.mixedText')], ['crochet', t('grip.hook'), t('grip.hookText')],
 ];
-const GRIP_WIDTH = [['serree', 'Serrée', 'serrée'], ['moyenne', 'Moyenne', 'moyenne'], ['large', 'Large', 'large']];
+const GRIP_WIDTH = [['serree', t('grip.close'), t('grip.closeText')], ['moyenne', t('grip.medium'), t('grip.mediumText')], ['large', t('grip.wide'), t('grip.wideText')]];
 const GRIP_TOOL = [
-  ['barre', 'Barre droite'], ['ez', 'Barre EZ'], ['triangle', 'Triangle'], ['poignees', 'Deux poignées'],
-  ['corde', 'Corde'], ['v', 'Barre en V'],
+  ['barre', t('grip.straightBar')], ['ez', t('grip.ezBar')], ['triangle', t('grip.triangle')], ['poignees', t('grip.handles')],
+  ['corde', t('grip.rope')], ['v', t('grip.vBar')],
 ];
 const GRIP_DIMS = { hand: GRIP_HAND, width: GRIP_WIDTH, tool: GRIP_TOOL };
 
@@ -119,7 +119,9 @@ function gripText(g, exLike = null) {
   if (!c) return '';
   const word = (list, v) => list.find(x => x[0] === v);
   const hand = c.hand ? word(GRIP_HAND, c.hand)[2] : '', width = c.width ? word(GRIP_WIDTH, c.width)[2] : '';
-  const prise = hand || width ? `Prise ${[width, hand].filter(Boolean).join(' ')}` : '';
+  // « Prise serrée neutre », « Close neutral grip » (majuscule au premier mot)
+  const words = hand || width ? t('grip.phrase', { words: [width, hand].filter(Boolean).join(' ') }) : '';
+  const prise = words.charAt(0).toUpperCase() + words.slice(1);
   const tool = c.tool ? word(GRIP_TOOL, c.tool)[1] : '';
   return [prise, tool].filter(Boolean).join(' · ');
 }

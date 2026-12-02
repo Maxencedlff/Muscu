@@ -9,9 +9,9 @@ let ticker = null;
 function fmtWait(ms) {
   const min = Math.max(1, Math.ceil(ms / 60000));
   const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
-  if (d) return `${d} j${h ? ` ${h} h` : ''}`;
-  if (h) return `${h} h${h < 3 && m ? ` ${pad(m)}` : ''}`;
-  return `${m} min`;
+  if (d) return h ? t('home.waitDH', { d: String(d), h: String(h) }) : t('home.waitD', { d: String(d) });
+  if (h) return h < 3 && m ? t('home.waitHM', { h: String(h), m: pad(m) }) : t('home.waitH', { h: String(h) });
+  return t('home.waitM', { m: String(m) });
 }
 
 // État de récupération d'une séance du programme affiché.
@@ -99,11 +99,11 @@ function sessionRecovery(cat, { cd = getCooldown(cat) * 3600_000, after = -Infin
 function recoveryReason(by) {
   const e = by.entry, pid = entryProg(e);
   const where = isHealthEntry(e) ? `${e.health.title} (${e.health.source})`
-    : pid === FREE ? 'séance libre'
-    : pid === data.activeProgramme ? rawLabel(e.category, pid) : progMeta(pid).name;
+    : pid === FREE ? t('home.freeLower')
+    : pid === data.activeProgramme ? rawLabelShown(e.category, pid) : progNameShown(pid);
   const days = daysAgo(e.date);
-  const when = days <= 0 ? 'aujourd\'hui' : days === 1 ? 'hier' : `il y a ${days} jours`;
-  return `${muscleLabel(by.muscle)} : ${when}, ${where}`;   // texte brut : échappé à l'affichage
+  const when = days <= 0 ? t('settings.agoToday') : days === 1 ? t('settings.agoYesterday') : t('settings.agoDays', { n: String(days) });
+  return t('home.recoveryReason', { muscle: muscleLabel(by.muscle), when, where });   // texte brut : échappé à l'affichage
 }
 
 // Prochaine séance : la séance prête dont les muscles se reposent depuis le plus longtemps (ou jamais
@@ -163,19 +163,20 @@ function passedOverNote(keys, next) {
   const own = k => prog().timers[k] || 0;
   const expected = keys.slice().sort((a, b) => own(a) - own(b))[0];
   if (!expected || !next || expected === next) return '';
-  const label = rawLabel(expected), st = catStatus(expected);
+  const label = rawLabelShown(expected), st = catStatus(expected);
   if (!st.ready) {
-    const why = st.by ? `${lowerFirst(muscleLabel(st.by.muscle))} en récupération` : 'récupération';
-    return `${label} attend : ${why} (encore ${fmtWait(st.remaining)})`;
+    const why = st.by ? t('home.muscleRecovering', { muscle: lowerFirst(muscleLabel(st.by.muscle)) }) : t('home.recovery');
+    return t('home.waiting', { label, why, wait: fmtWait(st.remaining) });
   }
   const rec = sessionRecovery(expected);
-  return rec && rec.date > own(expected) ? `${label} passe après (${lowerFirst(recoveryReason(rec))})` : '';
+  return rec && rec.date > own(expected) ? t('home.passedOver', { label, reason: lowerFirst(recoveryReason(rec)) }) : '';
 }
 // « Attention : il reste 1 j 18 h de récupération (quadriceps) » : une phrase sans accord à faire avec le muscle
 // (« Grand dorsal », « Épaules antérieures ») ; sans muscle connu, le délai de la séance elle-même
-function recoveryWarning(st) {
+// lead = false : la même phrase sans « Attention : » (message de la feuille d'actions de la séance)
+function recoveryWarning(st, lead = true) {
   const what = st.by ? ` (${lowerFirst(muscleLabel(st.by.muscle))})` : '';
-  return `Attention : il reste ${fmtWait(st.remaining)} de récupération${what}`;
+  return t(lead ? 'home.recoveryWarn' : 'home.recoveryLeft', { wait: fmtWait(st.remaining), what });
 }
 function lowerFirst(s) { return s ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
 
@@ -187,11 +188,11 @@ function lastEntryOf(cat) {
 function cellStatusHtml(cat) {
   const st = catStatus(cat);
   if (activeSession && activeSession.category === cat && activeSession.programme === data.activeProgramme) {
-    return `<span class="home-cell__status home-cell__status--live">En cours</span>`;
+    return `<span class="home-cell__status home-cell__status--live">${t('home.inProgress')}</span>`;
   }
   return st.ready
-    ? `<span class="home-cell__status home-cell__status--ready">Prête</span>`
-    : `<span class="home-cell__status">Prête dans ${fmtWait(st.remaining)}${st.by ? ` (${esc(lowerFirst(muscleLabel(st.by.muscle)))})` : ''}</span>`;   // le muscle qui attend, comme sur la carte
+    ? `<span class="home-cell__status home-cell__status--ready">${t('home.ready')}</span>`
+    : `<span class="home-cell__status">${t('home.readyIn', { wait: fmtWait(st.remaining) })}${st.by ? ` (${esc(lowerFirst(muscleLabel(st.by.muscle)))})` : ''}</span>`;   // le muscle qui attend, comme sur la carte
 }
 
 // Durée habituelle d'une séance (minutes, arrondies à 5) : médiane de ses 5 dernières,
@@ -220,15 +221,17 @@ function sessionMinutes(cat, progId = progFocusId()) {
 // Jamais fait : « Au programme » et la cible seule.
 // Bloc de pré-fatigue ou d'échauffement (js/data/blocks.js) : rien à battre, son rôle seul sous le nom
 function targetRowHtml(cat, ex, xs = [ex]) {
-  const name = blockName(ex, xs);
+  // Nom affiché dans la langue de l'app (exName) ; le rang du bloc (« (2e) ») reste
+  const raw = blockName(ex, xs), base = String(ex?.name ?? '');
+  const name = base && raw.startsWith(base) ? exName(base) + raw.slice(base.length) : raw;
   if (blockRole(ex)) return `<li class="targets__row"><span class="targets__main"><span class="targets__name">${esc(name)}</span></span><span class="targets__sub"><span class="targets__before">${blockRoleLabel(ex)}</span></span></li>`;
-  const t = exerciseTarget(cat, ex);
-  const gain = t.gain
-    ? `<span class="targets__gain num">${icon('arrow.up', 11)}${esc(t.gain)}<span class="sr-text"> de plus</span></span>` : '';
-  const before = t.gain && t.before ? `<span class="targets__before num">avant ${esc(t.before)}</span>` : '';
+  const target = exerciseTarget(cat, ex);
+  const gain = target.gain
+    ? `<span class="targets__gain num">${icon('arrow.up', 11)}${esc(target.gain)}<span class="sr-text">${t('home.gainMore')}</span></span>` : '';
+  const before = target.gain && target.before ? `<span class="targets__before num">${esc(t('home.before', { before: target.before }))}</span>` : '';
   return `<li class="targets__row"><span class="targets__main"><span class="targets__name">${esc(name)}</span>`
     // Charge prescrite par le coach : « Coach : 60 kg × 8 », comme en séance
-    + `<span class="targets__target num">${t.coach ? `<span aria-hidden="true">Coach : ${esc(t.text)}</span><span class="visually-hidden">Prescrit par ${myCoachWord('ton')} : ${esc(t.spoken)}</span>` : esc(t.text)}</span></span>`
+    + `<span class="targets__target num">${target.coach ? `<span aria-hidden="true">${esc(t('home.coachTarget', { text: target.text }))}</span><span class="visually-hidden">${esc(t('home.prescribedBy', { coach: myCoachWord('ton'), spoken: target.spoken }))}</span>` : esc(target.text)}</span></span>`
     + `${before || gain ? `<span class="targets__sub">${before}${gain}</span>` : ''}</li>`;
 }
 function targetsHtml(cat) {
@@ -238,8 +241,8 @@ function targetsHtml(cat) {
   return `
     <div class="targets">
       <div class="targets__head">
-        <h3 class="targets__title">${anyHistory ? 'À battre aujourd\'hui' : 'Au programme'}</h3>
-        <button class="targets__edit" data-action="go-editor" data-cat="${esc(cat)}" aria-label="Modifier la séance : ses exercices et ses objectifs">Modifier la séance</button>
+        <h3 class="targets__title">${anyHistory ? t('home.toBeat') : t('home.planned')}</h3>
+        <button class="targets__edit" data-action="go-editor" data-cat="${esc(cat)}" aria-label="${t('home.editSessionAria')}">${t('home.editSession')}</button>
       </div>
       <ul class="targets__list">${exs.map(ex => targetRowHtml(cat, ex, exs)).join('')}</ul>
     </div>`;
@@ -261,16 +264,17 @@ function weekStats(now = Date.now()) {
 
 // Cette semaine, en une carte : le compte face à l'objectif (« 2 sur 3 »), une pastille par jour, puis
 // les séances du mois et de l'année en une ligne. Toute la carte mène aux progrès.
-const WEEK_DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-const WEEK_NAMES = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+// Lettres et noms des jours, du lundi au dimanche, séparés par des virgules dans le dictionnaire
+const WEEK_DAYS = t('home.weekLetters').split(',');
+const WEEK_NAMES = t('home.weekNames').split(',');
 // Des cumuls, jamais décourageants : « 9 séances ce mois · 87 cette année ». En janvier, l'année
 // répéterait le mois : elle est omise. Le volume de la semaine n'y est plus : la ligne passait sur deux
 // lignes, même sur iPhone 13 (« 13 séances ce mois · 130 cette année · 12,4 t soulevées »).
 function weekLine(totals = historyTotals()) {
   const { month, year } = totals;
   const parts = [];
-  if (month) parts.push(`${plural(month, 'séance', 'séances')} ce mois`);
-  if (year > month) parts.push(month ? `${year} cette année` : `${plural(year, 'séance', 'séances')} cette année`);
+  if (month) parts.push(t('home.weekMonth', { n: String(month) }));
+  if (year > month) parts.push(month ? t('home.weekYearShort', { n: String(year) }) : t('home.weekYear', { n: String(year) }));
   return parts.join(' · ');
 }
 // Pastille d'un jour : faite = pleine en accent avec une coche (le sens ne tient jamais à la couleur
@@ -283,14 +287,14 @@ function weekDayHtml(letter, done, today) {
 function weekCard(ws) {
   const goal = weeklyGoal();
   const days = WEEK_DAYS.map((l, i) => weekDayHtml(l, !!ws.days[i][0], i === ws.today)).join('');
-  const done = ws.days.map((d, i) => d[0] ? `${WEEK_NAMES[i]} ${rawLabel(d[0].category, entryProg(d[0]))}` : '').filter(Boolean);
+  const done = ws.days.map((d, i) => d[0] ? `${WEEK_NAMES[i]} ${rawLabelShown(d[0].category, entryProg(d[0]))}` : '').filter(Boolean);
   const line = weekLine();
   // Intitulé VoiceOver = le titre affiché suivi du détail (texte masqué) : pas d'aria-label qui ne
   // reprendrait pas « Cette semaine » (WCAG 2.5.3, le nom doit contenir le texte visible)
-  const spoken = ` : ${ws.count} séance${ws.count > 1 ? 's' : ''} sur ${goal}${done.length ? ` (${done.join(', ')})` : ''}.${line ? ` ${line.replace(/ · /g, ', ')}.` : ''}`;
+  const spoken = t('home.weekSpoken', { n: String(ws.count), goal: String(goal), done: done.length ? ` (${done.join(', ')})` : '', line: line ? ` ${line.replace(/ · /g, ', ')}.` : '' });
   return `
-    <button class="home-card week" data-action="go-stats" aria-description="Voir les progrès">
-      <span class="week__head"><span class="home-card__title">Cette semaine</span><span class="sr-text">${esc(spoken)}</span><span class="week__count num" aria-hidden="true"><b>${ws.count}</b> sur ${goal}</span></span>
+    <button class="home-card week" data-action="go-stats" aria-description="${t('home.weekSeeProgress')}">
+      <span class="week__head"><span class="home-card__title">${t('home.weekTitle')}</span><span class="sr-text">${esc(spoken)}</span><span class="week__count num" aria-hidden="true">${t('home.weekCount', { count: `<b>${ws.count}</b>`, goal: String(goal) })}</span></span>
       <span class="week__days" aria-hidden="true">${days}</span>
       ${line ? `<span class="week__line" aria-hidden="true"><span class="week__text">${esc(line)}</span>${icon('chevron.right', 12)}</span>` : ''}
     </button>`;
@@ -300,9 +304,9 @@ function weekCard(ws) {
 // (sur une seule, elle passait à la ligne au milieu, même sur un grand iPhone)
 function heroFactsHtml(cat, last) {
   const nEx = (prog().exercises[cat] || []).length, mins = sessionMinutes(cat);
-  const facts = [nEx ? plural(nEx, 'exercice', 'exercices') : '', mins ? `≈ ${mins} min` : ''].filter(Boolean).join(' · ');
+  const facts = [nEx ? t('common.exercises', { n: String(nEx) }) : '', mins ? t('home.aboutMin', { m: String(mins) }) : ''].filter(Boolean).join(' · ');
   // Date d'un bloc (espaces insécables) : jamais « ven. » en fin de ligne et « 30 oct. » dessous (iPhone SE)
-  const when = last ? `Dernière fois : ${fmtDate(last.date).replace(/ /g, '\u00a0')}` : 'Jamais faite';
+  const when = last ? t('home.lastTime', { date: fmtDate(last.date).replace(/ /g, '\u00a0') }) : t('home.neverDone');
   return `<p class="hero__info num">${facts ? `<span class="hero__fact">${facts}</span>` : ''}<span class="hero__fact">${when}</span></p>`;
 }
 
@@ -312,31 +316,31 @@ function heroParts(keys, next, liveHere) {
   const meta = sessionMeta(next), st = catStatus(next);
   let facts, more = '', btn, warn = '';
   if (liveHere) {
-    facts = `<p class="hero__info hero__info--live">En cours · <span class="num" id="hero-elapsed">${fmtClock(Date.now() - activeSession.startedAt)}</span></p>`;
-    btn  = `<button class="hero__btn" data-action="resume-session">${icon('play', 18)}Reprendre</button>`;
+    facts = `<p class="hero__info hero__info--live">${t('home.inProgress')} · <span class="num" id="hero-elapsed">${fmtClock(Date.now() - activeSession.startedAt)}</span></p>`;
+    btn  = `<button class="hero__btn" data-action="resume-session">${icon('play', 18)}${t('home.resume')}</button>`;
   } else {
     facts = heroFactsHtml(next, lastEntryOf(next));
     // Programme créé : la file décide, la récupération n'est qu'un avertissement, Démarrer reste le bouton plein
     const queue = isUserProg(data.activeProgramme);
     // L'avertissement est relié à Démarrer (aria-describedby) et toujours au-dessus de lui, texte agrandi compris (heroHtml)
     if (!st.ready && queue) warn = `<p class="hero__wait" id="hero-warn">${esc(recoveryWarning(st))}</p>`;
-    else if (!st.ready) more += `<p class="hero__wait" id="hero-wait">Prochaine séance prête dans ${fmtWait(st.remaining)}</p>`;
+    else if (!st.ready) more += `<p class="hero__wait" id="hero-wait">${t('home.nextReadyIn', { wait: fmtWait(st.remaining) })}</p>`;
     if (st.by) more += `<p class="hero__why">${esc(recoveryReason(st.by))}</p>`;
     more += sleepHomeHtml();   // Santé : la nuit, une ligne (js/features/apple-services.js)
     const passed = passedOverNote(keys, next);
     if (passed) more += `<p class="hero__why hero__why--passed">${esc(passed)}</p>`;
     btn = st.ready || queue
-      ? `<button class="hero__btn" data-action="start-session" data-cat="${esc(next)}" aria-label="Démarrer ${esc(sessionTitle(next))}"${warn ? ' aria-describedby="hero-warn"' : ''}>${icon('play', 18)}Démarrer</button>`
-      : `<button class="hero__btn hero__btn--gray" data-action="start-session" data-cat="${esc(next)}">Démarrer quand même</button>`;
+      ? `<button class="hero__btn" data-action="start-session" data-cat="${esc(next)}" aria-label="${esc(t('home.startAria', { name: sessionTitle(next) }))}"${warn ? ' aria-describedby="hero-warn"' : ''}>${icon('play', 18)}${t('home.start')}</button>`
+      : `<button class="hero__btn hero__btn--gray" data-action="start-session" data-cat="${esc(next)}">${t('home.startAnyway')}</button>`;
   }
   const desc = meta.desc || coachSessionDesc(data.activeProgramme, next);
   // « Modifier les exercices » vit dans l'en-tête des cibles ; sans cibles (séance en cours, séance
   // vide), un lien sous le bouton le remplace, comme avant la refonte
   const targets = liveHere ? '' : targetsHtml(next);
-  const edit = targets ? '' : `<button class="hero__edit" data-action="go-editor" data-cat="${esc(next)}">Modifier les exercices</button>`;
+  const edit = targets ? '' : `<button class="hero__edit" data-action="go-editor" data-cat="${esc(next)}">${t('home.editExercises')}</button>`;
   return {
     meta, facts, more, btn, warn, targets, edit, spot: heroBtnSpot(),
-    eyebrow: liveHere ? 'Séance en cours' : 'Prochaine séance',
+    eyebrow: liveHere ? t('home.liveEyebrow') : t('home.nextEyebrow'),
     desc: desc ? `<p class="hero__desc">${desc}</p>` : '',
   };
 }
@@ -395,7 +399,7 @@ function heroBtnSpot() {
 // sur la carte de la prochaine séance ; le chevron dit que la carte se touche (feuille d'actions)
 function otherSessionHtml(cat) {
   const n = (prog().exercises[cat] || []).length, mins = sessionMinutes(cat), meta = sessionMeta(cat);
-  const facts = [plural(n, 'exercice', 'exercices'), mins ? `≈ ${mins} min` : ''].filter(Boolean).join(' · ');
+  const facts = [t('common.exercises', { n: String(n) }), mins ? t('home.aboutMin', { m: String(mins) }) : ''].filter(Boolean).join(' · ');
   const desc = meta.desc || coachSessionDesc(data.activeProgramme, cat);
   return `
       <button class="home-cell mgc" data-action="session-actions" data-cat="${esc(cat)}">
@@ -414,9 +418,9 @@ function freeSessionRowHtml() {
   return `
       <div class="home-card home-free">
         <button class="home-cell" data-action="${live ? 'resume-session' : 'start-free-session'}">
-          <span class="home-cell__text"><span class="home-cell__name">Séance libre</span>
-            <span class="home-cell__sub">${live ? 'En cours' : 'Ajoute tes exercices au fil de la séance'}</span></span>
-          ${live ? '<span class="home-cell__status home-cell__status--live">Reprendre</span>' : ''}
+          <span class="home-cell__text"><span class="home-cell__name">${t('home.freeSession')}</span>
+            <span class="home-cell__sub">${live ? t('home.inProgress') : t('home.freeSessionSub')}</span></span>
+          ${live ? `<span class="home-cell__status home-cell__status--live">${t('home.resume')}</span>` : ''}
           ${icon('chevron.right', 14)}
         </button>
       </div>`;
@@ -440,21 +444,21 @@ function renderDashboard() {
 
   const emptyCustom = isUserProg(data.activeProgramme) && keys.length === 0
     ? `<div class="empty-state">
-         <div>Programme vide</div>
-         <div class="empty-state__sub">Ajoute des séances dans l'onglet Programme</div>
+         <div>${t('home.emptyProgram')}</div>
+         <div class="empty-state__sub">${t('home.emptyProgramSub')}</div>
        </div>`
     : '';
 
   const date = fmtDate(Date.now(), 'day');
   const right = settingsButtonHtml();
   const from = coachFromLine(data.activeProgramme);   // programme reçu d'un coach (js/features/coach-ui.js)
-  const sub = `<button class="navbar__sub" data-action="go-active-programme" aria-label="Programme ${esc(pm.name)}${from ? `, ${from}` : ''}">${navSubWithChevron(`Programme ${pm.name}`)}</button>${from ? `<p class="coach-from coach-from--home">${from}</p>` : ''}`;
+  const sub = `<button class="navbar__sub" data-action="go-active-programme" aria-label="${esc(t('home.programSub', { name: progNameShown() }))}${from ? `, ${from}` : ''}">${navSubWithChevron(t('home.programSub', { name: progNameShown() }))}</button>${from ? `<p class="coach-from coach-from--home">${from}</p>` : ''}`;
 
   const week = keys.length ? weekCard(weekStats()) : '';
   // Programme créé : « Ensuite » (la file) et « Changer l'ordre », qui ouvre l'ordre des séances dans la page du programme
   // (une seule place pour régler un programme, vote du 19/11)
-  const orderBtn = queue && keys.length > 1 ? '<button class="home-list__btn" data-action="open-session-order">Changer l\'ordre</button>' : '';
-  const othersList = others ? `<section class="home-list" aria-labelledby="homeNext"><div class="home-list__head"><h2 class="home-list__title" id="homeNext">${queue ? 'Ensuite' : 'Autres séances'}</h2>${orderBtn}</div><div class="home-card">${others}</div></section>` : '';
+  const orderBtn = queue && keys.length > 1 ? `<button class="home-list__btn" data-action="open-session-order">${t('home.reorder')}</button>` : '';
+  const othersList = others ? `<section class="home-list" aria-labelledby="homeNext"><div class="home-list__head"><h2 class="home-list__title" id="homeNext">${queue ? t('home.upNext') : t('home.otherSessions')}</h2>${orderBtn}</div><div class="home-card">${others}</div></section>` : '';
   // Toutes les séances d'abord (la prochaine, les autres, la séance libre), puis Nutrition, les cartes (récap, compte,
   // sauvegarde, coach) et la semaine. Nutrition (seulement avec un plan, donc choisie) passe devant les cartes : elle
   // sert chaque jour, elles de temps en temps ; jamais devant les séances (l'accueil reste celui de l'entraînement)
@@ -464,7 +468,7 @@ function renderDashboard() {
 
   return `
     <div class="view dashboard">
-      ${navBar({ title: 'Entraînement', largeTitle: date, right, sub })}
+      ${navBar({ title: t('nav.tabTrain'), largeTitle: date, right, sub })}
       <div class="home">
         ${tabletColsHtml(`
         ${accessBannerHtml()}
@@ -486,12 +490,12 @@ async function sessionActions(cat) {
   const queue = isUserProg(data.activeProgramme), canReorder = queue && sessionKeys().length > 1;
   const choice = await dialog({ type: 'sheet', title: sessionTitle(cat),
     // Le temps restant d'abord, comme sur la carte (« Il reste 1 j 18 h de récupération (épaules antérieures) »)
-    ...(!st.ready ? { message: `${recoveryWarning(st).replace(/^Attention : i/, 'I')}.${st.by ? ` ${recoveryReason(st.by)}` : ''}` } : {}), actions: [
-    { label: 'Démarrer', value: 'start', style: 'preferred' },
-    ...(!st.ready && !queue ? [{ label: 'Ignorer le délai', value: 'skip' }] : []),
-    { label: 'Voir les exercices', value: 'see' },
-    ...(canReorder ? [{ label: 'Changer l\'ordre', value: 'order' }] : []),
-    { label: 'Annuler', style: 'cancel' },
+    ...(!st.ready ? { message: `${recoveryWarning(st, false)}.${st.by ? ` ${recoveryReason(st.by)}` : ''}` } : {}), actions: [
+    { label: t('home.start'), value: 'start', style: 'preferred' },
+    ...(!st.ready && !queue ? [{ label: t('home.skipDelay'), value: 'skip' }] : []),
+    { label: t('home.seeExercises'), value: 'see' },
+    ...(canReorder ? [{ label: t('home.reorder'), value: 'order' }] : []),
+    { label: t('common.cancel'), style: 'cancel' },
   ] });
   if (choice === 'start') return startSessionFlow(cat);
   if (choice === 'order') return openSessionOrder();
@@ -499,14 +503,14 @@ async function sessionActions(cat) {
     const p = prog();
     (p.skipped ||= {})[cat] = Date.now();
     save(); render();
-    showToast(`${rawLabel(cat)} est disponible`);
+    showToast(t('home.nowAvailable', { name: rawLabelShown(cat) }));
     return;
   }
   if (choice === 'see') {
     const list = (prog().exercises[cat] || []).map(ex => `
-      <li class="sheet-list__row"><span>${esc(ex.name)}</span><span class="sheet-list__meta num">${ex.sets} série${ex.sets > 1 ? 's' : ''}</span></li>`).join('');
-    await sheet({ title: rawLabel(cat), cancel: '', confirm: 'OK',
-      body: list ? `<ul class="sheet-list">${list}</ul>` : '<p class="sheet-empty">Aucun exercice</p>' });
+      <li class="sheet-list__row"><span>${esc(exName(ex.name))}</span><span class="sheet-list__meta num">${t('common.sets', { n: String(ex.sets) })}</span></li>`).join('');
+    await sheet({ title: rawLabelShown(cat), cancel: '', confirm: t('common.ok'),
+      body: list ? `<ul class="sheet-list">${list}</ul>` : `<p class="sheet-empty">${t('home.noExercise')}</p>` });
   }
 }
 
@@ -539,7 +543,7 @@ function startTicker() {
         || (($('#hero-wait') || $('#hero-warn')) && catStatus(nextSessionCat(keys)).ready)) { render(); return; }
     keys.forEach(k => { const s = statusEl(k); if (s) s.innerHTML = cellStatusHtml(k); });
     const hw = $('#hero-wait'), warn = $('#hero-warn');
-    if (hw) hw.textContent = `Prochaine séance prête dans ${fmtWait(catStatus(nextSessionCat(keys)).remaining)}`;
+    if (hw) hw.textContent = t('home.nextReadyIn', { wait: fmtWait(catStatus(nextSessionCat(keys)).remaining) });
     if (warn) warn.textContent = recoveryWarning(catStatus(nextSessionCat(keys)));   // programme créé : le décompte de l'avertissement
   };
   tick();
@@ -554,16 +558,16 @@ async function startSessionFlow(cat) {
   const free = cat === FREE;
   // La séance démarrée est toujours celle du programme actif (startSession), même si un autre programme est affiché
   if (!free && !(onActiveProgramme(prog).exercises[cat] || []).length) {
-    await dialog({ title: 'Aucun exercice', message: 'Ajoute un exercice pour démarrer cette séance.', actions: [{ label: 'OK', style: 'preferred' }] });
+    await dialog({ title: t('home.noExercisesTitle'), message: t('home.noExercisesMsg'), actions: [{ label: t('common.ok'), style: 'preferred' }] });
     return;
   }
   if (activeSession) {
-    const choice = await dialog({ type: 'sheet', title: 'Une séance est déjà en cours',
-      message: `${rawLabel(activeSession.category, activeSession.programme)} a commencé il y a ${fmtDuration(Date.now() - activeSession.startedAt)}.`,
+    const choice = await dialog({ type: 'sheet', title: t('home.alreadyLive'),
+      message: t('home.startedAgo', { name: rawLabelShown(activeSession.category, activeSession.programme), dur: fmtDuration(Date.now() - activeSession.startedAt) }),
       actions: [
-        { label: 'Reprendre', value: 'resume', style: 'preferred' },
-        { label: `Abandonner et démarrer ${free ? 'une séance libre' : rawLabel(cat, data.activeProgramme)}`, value: 'replace', style: 'destructive' },
-        { label: 'Annuler', style: 'cancel' },
+        { label: t('home.resume'), value: 'resume', style: 'preferred' },
+        { label: t('home.discardAndStart', { name: free ? t('home.aFreeSession') : rawLabelShown(cat, data.activeProgramme) }), value: 'replace', style: 'destructive' },
+        { label: t('common.cancel'), style: 'cancel' },
       ] });
     if (choice === 'resume') { navigate('session'); return; }
     if (choice !== 'replace') return;

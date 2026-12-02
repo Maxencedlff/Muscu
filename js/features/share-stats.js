@@ -33,7 +33,7 @@ function shareExerciseRow(ex, noted, index, bodyKg = null) {
   const rec  = set ? { label: notedLabel(top), rank: NOTED_RANK[top.kind] } : null;
   const best = set ? bestSet([set], ex) : bestSet(ex.sets, ex);
   return {
-    index, name: ex.name, exId: ex.exId || null,
+    index, name: exName(ex.name), exId: ex.exId || null,   // nom affiché sur l'image (exName)
     value:  best ? withSetCount(setTxt(best, ex), ex, best, !!rec) : '',
     detail: !!best && !rec && withSetCount(setTxt(best, ex), ex, best, false) !== setTxt(best, ex)
             && !withSetCount(setTxt(best, ex), ex, best, false).startsWith(`${workSets(ex.sets).filter(x => (parseInt(x.reps) || 0) > 0).length} × `),
@@ -117,28 +117,28 @@ function shareStoryStats(entry, { history = data.history, max = SHARE_MAX_HIGHLI
 function shareSupersets(xs) {
   const named = ex => {
     const sets = (ex.sets || []).length ? setsText(ex.sets, measureOf(ex), setKind(ex), { unitEach: true }) : '—';
-    return sets === '—' ? ex.name : `${ex.name} (${sets})`;
+    return sets === '—' ? exName(ex.name) : `${exName(ex.name)} (${sets})`;
   };
   return ssBlocks(xs).filter(b => b.length > 1).map(b => ({ kind: ssKind(b.length), names: b.map(i => named(xs[i])) }));
 }
 
 // « 2 records battus », « Nouveau record »
 function shareRecordsText(n) {
-  return n > 1 ? `${n} records battus` : 'Nouveau record';
+  return n > 1 ? t('share.recordsBeaten', { n }) : t('share.newRecord');
 }
 
 // « pectoraux, triceps et épaules antérieures » (Intl.ListFormat, voir MDN)
-const SHARE_LIST_FR = new Intl.ListFormat('fr-FR', { type: 'conjunction' });
+const SHARE_LIST = new Intl.ListFormat(LOCALE, { type: 'conjunction' });
 
 // Description de l'image pour VoiceOver : « Push, samedi 17 octobre. 52 min, 8,4 t, 18 séries,
 // 2 records battus. Superset : Curl biceps (12 kg × 10 · 10) et Extension triceps (20 kg × 12).
 // Muscles travaillés : pectoraux, triceps et épaules antérieures. »
 function shareStoryAlt(st) {
-  const parts = [st.duration, st.volume, plural(st.sets, 'série', 'séries')].filter(Boolean);
+  const parts = [st.duration, st.volume, t('common.sets', { n: st.sets })].filter(Boolean);
   if (st.records) parts.push(shareRecordsText(st.records));
-  const groups = (st.supersets || []).map(g => ` ${g.kind} : ${SHARE_LIST_FR.format(g.names)}.`).join('');
-  const muscles = (st.muscles || []).map(m => m.toLocaleLowerCase('fr-FR'));
-  const tail = muscles.length ? ` Muscles travaillés : ${SHARE_LIST_FR.format(muscles)}.` : '';
+  const groups = (st.supersets || []).map(g => ` ${t('share.altGroup', { kind: g.kind, list: SHARE_LIST.format(g.names) })}`).join('');
+  const muscles = (st.muscles || []).map(m => m.toLocaleLowerCase(LOCALE));
+  const tail = muscles.length ? ` ${t('share.altMuscles', { list: SHARE_LIST.format(muscles) })}` : '';
   return `${st.title}, ${st.day}. ${parts.join(', ')}.${groups}${tail}`;
 }
 

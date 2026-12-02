@@ -505,6 +505,16 @@ mêmes lectures une par une (séances par pages de 30 jusqu'au début de la fen�
 - **Design** (règles de Maxence) : SF Pro ou la pile système ; noir pur en sombre, clair selon le réglage du système ;
   un seul orange en accent, jamais en aplat sous un texte noir (boutons teintés : fond orange pâle, texte orange
   foncé) ; aucun dégradé, aucune lueur, aucun verre, aucune ombre de carte, pas de majuscules espacées.
+- **Langue** (02/12/2026, docs/ANGLAIS.md, vague 3) : français ou anglais, comme l'app (`js/core/i18n.js`). Le site
+  suit la langue du navigateur (`navigator.languages`) ; Réglages › Langue : Auto, Français ou English, gardé sur
+  l'ordinateur sous la clé de l'app (`mdlf_lang`), changer recharge la page. `coach-web/index.html` charge les mêmes
+  dictionnaires que l'app (`js/core/lang/fr/*.js` puis `en/*.js`, avec les noms d'exercices `en/exercices.js`), sauf les
+  fiches « Comment faire » (`en/howto-*.js`, lues par `js/data/exercise-howto.js`, que le site ne charge pas) ; textes du
+  site : domaine `site` (`js/core/lang/*/site.js`) et `sitediete` (plans diète). Embarqué dans l'app (mode grand écran
+  iPad) : la page suit la langue de l'APP, reçue avec la session (`mdlf-coach-session`, champ `lang`) et posée en
+  `data-lang-lock` par `coach-embed/bridge-start.js` avant le chargement d'i18n.js (le cadre isolé ne lit ni le stockage
+  de l'app ni `window.MDLF_LOCALE`) ; pas de réglage Langue dans la page embarquée. Les pages sans script
+  (`404.html`, `offline.html`) restent en français. Test : `tests/test_coach_web_anglais.py`.
 
 ## Installer sur cet appareil (30/11, branche coach-install)
 

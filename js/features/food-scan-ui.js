@@ -22,22 +22,22 @@ async function foodScanUserAgent() {
 // Bouton en tête de la feuille « Ajouter un aliment » : même icône et même sens, scanné ou tapé
 function foodScanButtonHtml() {
   // En second, sous la recherche : la base Ciqual suffit pour un plan, le scan sert aux produits de marque
-  return `<button class="diet-cand diet-cand--scan" data-pick="scan">${icon('barcode', 20)}<span class="diet-cand__name">Produit de marque\u00a0? <b>${Native.scanner.available ? 'Scanner' : 'Saisir le code-barres'}</b></span></button>`;
+  return `<button class="diet-cand diet-cand--scan" data-pick="scan">${icon('barcode', 20)}<span class="diet-cand__name">${t('nutri.scanBrand')} <b>${Native.scanner.available ? t('nutri.scanBtn') : t('nutri.scanTypeBtn')}</b></span></button>`;
 }
 
 // Chiffres tapés à la main : code normalisé (EAN-13 ou EAN-8) ou null (annulé)
-async function foodScanTypeCode(message = 'Tape les chiffres écrits sous les barres du paquet.') {
+async function foodScanTypeCode(message = t('nutri.scanTypeMsg')) {
   let value = '';
   for (;;) {
-    const raw = await dialog({ title: 'Code-barres', message, input: { value, placeholder: '3017620422003', digits: true }, actions: [
-      { label: 'Annuler', style: 'cancel' },
-      { label: 'Rechercher', style: 'preferred' },
+    const raw = await dialog({ title: t('nutri.barcode'), message, input: { value, placeholder: '3017620422003', digits: true }, actions: [
+      { label: t('common.cancel'), style: 'cancel' },
+      { label: t('nutri.search'), style: 'preferred' },
     ] });
     if (raw === null || !String(raw).trim()) return null;
     const code = normBarcode(raw);
     if (code) return code;
     value = String(raw).trim();
-    message = 'Ce code ne tient pas. Un code-barres a 13 chiffres, parfois 8 ou 12.';
+    message = t('nutri.scanBadCode');
   }
 }
 
@@ -49,33 +49,33 @@ async function foodScanReadCode() {
   if (r.code) {
     const code = normBarcode(r.code, r.type);
     if (code) return code;
-    return foodScanTypeCode('Ce code-barres n\'a pas pu être lu. Tape ses chiffres.');
+    return foodScanTypeCode(t('nutri.scanUnreadable'));
   }
   if (r.denied) {
-    const v = await dialog({ title: 'Appareil photo refusé', message: 'Pour scanner, autorise l\'appareil photo dans Réglages › MDLF Training. Tu peux aussi taper les chiffres du code-barres.', actions: [
-      { label: 'Annuler', style: 'cancel' },
-      { label: 'Taper le code', value: 'type', style: 'preferred' },
+    const v = await dialog({ title: t('nutri.camDeniedTitle'), message: t('nutri.camDeniedMsg'), actions: [
+      { label: t('common.cancel'), style: 'cancel' },
+      { label: t('nutri.typeCode'), value: 'type', style: 'preferred' },
     ] });
     return v === 'type' ? foodScanTypeCode() : null;
   }
-  return foodScanTypeCode('La caméra n\'est pas disponible. Tape les chiffres du code-barres.');
+  return foodScanTypeCode(t('nutri.camUnavailable'));
 }
 
 // ── Fiche du produit ────────────────────────────────────────
 
 const FSCAN_STATES = {
-  unknown: { title: 'Produit introuvable', text: 'Ce code-barres n\'est pas dans Open Food Facts. Crée l\'aliment avec les valeurs de l\'étiquette.' },
-  incomplete: { title: 'Valeurs incomplètes', text: 'Il manque des valeurs pour 100 g dans Open Food Facts. Recopie-les depuis l\'étiquette.' },
-  offline: { title: 'Pas de réseau', text: 'La recherche demande une connexion. Réessaie, ou crée l\'aliment avec l\'étiquette.', retry: true },
-  slow: { title: 'Open Food Facts est lent', text: 'Le site ne répond pas pour ce produit. Réessaie, ou crée l\'aliment avec l\'étiquette.', retry: true },
-  error: { title: 'Open Food Facts ne répond pas', text: 'Réessaie dans un moment, ou crée l\'aliment avec l\'étiquette.', retry: true },
+  unknown: { title: t('nutri.scanUnknownTitle'), text: t('nutri.scanUnknownText') },
+  incomplete: { title: t('nutri.scanIncompleteTitle'), text: t('nutri.scanIncompleteText') },
+  offline: { title: t('nutri.scanOfflineTitle'), text: t('nutri.scanOfflineText'), retry: true },
+  slow: { title: t('nutri.scanSlowTitle'), text: t('nutri.scanSlowText'), retry: true },
+  error: { title: t('nutri.scanErrorTitle'), text: t('nutri.scanErrorText'), retry: true },
 };
-const fscanCodeHtml = code => `<p class="fscan__code num">Code-barres ${dietSrPair(barcodeShown(code), barcodeSpoken(code))}</p>`;
-const fscanSrcHtml = () => '<p class="fscan__src">Source : Open Food Facts (openfoodfacts.org), © les contributeurs d\'Open Food Facts, base libre sous licence ODbL. Vérifie avec l\'étiquette.</p>';
+const fscanCodeHtml = code => `<p class="fscan__code num">${t('nutri.barcode')} ${dietSrPair(barcodeShown(code), barcodeSpoken(code))}</p>`;
+const fscanSrcHtml = () => `<p class="fscan__src">${t('nutri.scanSource')}</p>`;
 
 function fscanLoadingHtml(code) {
   return `<div class="fscan__state" role="status"><span class="fscan__spin" aria-hidden="true"></span>
-      <p class="fscan__title">Recherche du produit…</p>${fscanCodeHtml(code)}</div>`;
+      <p class="fscan__title">${t('nutri.scanLoading')}</p>${fscanCodeHtml(code)}</div>`;
 }
 function fscanStateHtml(kind, code) {
   const s = FSCAN_STATES[kind];
@@ -84,8 +84,8 @@ function fscanStateHtml(kind, code) {
       <h3 class="fscan__title" tabindex="-1">${esc(s.title)}</h3>
       ${fscanCodeHtml(code)}
       <p class="fscan__text">${esc(s.text)}</p>
-      ${s.retry ? '<button class="btn btn--primary btn--full" data-fscan="retry">Réessayer</button>' : ''}
-      <button class="btn ${s.retry ? 'btn--secondary' : 'btn--primary'} btn--full" data-fscan="create">Créer l'aliment</button>
+      ${s.retry ? `<button class="btn btn--primary btn--full" data-fscan="retry">${t('common.retry')}</button>` : ''}
+      <button class="btn ${s.retry ? 'btn--secondary' : 'btn--primary'} btn--full" data-fscan="create">${t('nutri.createFood')}</button>
       ${kind === 'unknown' || kind === 'incomplete' ? fscanSrcHtml() : ''}
     </div>`;
 }
@@ -99,43 +99,43 @@ function fscanFoundHtml(food, units = [], { kept = true } = {}) {
       <h3 class="fscan__name" tabindex="-1">${esc(foodName(food.name))}</h3>
       ${fscanCodeHtml(food.code)}
     </div>
-    <div class="fscan__vals-title" aria-hidden="true">Pour 100 g</div>
-    <div class="fscan__vals" role="list" aria-label="Pour 100 grammes">
-      ${row('Énergie', `${per.k} kcal${food.ecalc ? ' (calculée)' : ''}`, `${per.k} kilocalories${food.ecalc ? ' calculées' : ''}`)}
-      ${row('Protéines', `${g1(per.p)} g`, `${g1(per.p)} grammes`)}
-      ${row('Glucides', `${g1(per.c)} g`, `${g1(per.c)} grammes`)}
-      ${row('Lipides', `${g1(per.f)} g`, `${g1(per.f)} grammes`)}
-      ${food.salt != null ? row('Sel', `${fmtNum(food.salt, 2)} g`, `${fmtNum(food.salt, 2)} grammes`) : ''}
+    <div class="fscan__vals-title" aria-hidden="true">${t('nutri.per100')}</div>
+    <div class="fscan__vals" role="list" aria-label="${t('nutri.per100Spoken')}">
+      ${row(t('nutri.energy'), `${per.k} kcal${food.ecalc ? t('nutri.calculated') : ''}`, `${per.k} kilocalories${food.ecalc ? t('nutri.calculatedSpoken') : ''}`)}
+      ${row(t('nutri.protein'), `${g1(per.p)} g`, t('nutri.gramsSpoken', { v: g1(per.p) }))}
+      ${row(t('nutri.carbs'), `${g1(per.c)} g`, t('nutri.gramsSpoken', { v: g1(per.c) }))}
+      ${row(t('nutri.fat'), `${g1(per.f)} g`, t('nutri.gramsSpoken', { v: g1(per.f) }))}
+      ${food.salt != null ? row(t('nutri.salt'), `${fmtNum(food.salt, 2)} g`, t('nutri.gramsSpoken', { v: fmtNum(food.salt, 2) })) : ''}
     </div>
     ${units.length ? `<div class="fscan__qty">${dietQtyHtml(units, dietQtyInit(units, null))}</div>` : `
-    <label class="diet-field fscan__qty"><span class="diet-field__label">Quantité</span>
-      <input id="fscanG" class="diet-field__input num" type="text" inputmode="decimal" autocomplete="off" value="100" aria-label="Quantité en grammes, ${DIET_G_MAX} au plus">
+    <label class="diet-field fscan__qty"><span class="diet-field__label">${t('nutri.qty')}</span>
+      <input id="fscanG" class="diet-field__input num" type="text" inputmode="decimal" autocomplete="off" value="100" aria-label="${t('nutri.qtyAria', { max: String(DIET_G_MAX) })}">
       <span class="diet-field__unit">g</span></label>`}
     <p class="fscan__total num" id="fscanTotal" aria-live="polite"></p>
     ${units.length ? '' : dietMacroLegendHtml()}
     <p class="diet-form__err" id="fscanErr" role="alert"></p>
-    ${food.src === 'off' ? fscanSrcHtml() : '<p class="fscan__src">Ton aliment, avec tes valeurs.</p>'}
-    ${kept ? '<p class="fscan__src">Gardé dans Mes aliments, reconnu au prochain scan.</p>'
-      : `<div class="fscan__full" role="note"><p>Mes aliments est plein (${DIET_FOODS_MAX}). Ce produit s'ajoute au repas sans y être gardé.</p>
-      <button class="btn btn--secondary btn--full" data-fscan="foods">Gérer Mes aliments</button></div>`}`;
+    ${food.src === 'off' ? fscanSrcHtml() : `<p class="fscan__src">${t('nutri.scanOwn')}</p>`}
+    ${kept ? `<p class="fscan__src">${t('nutri.scanKept')}</p>`
+      : `<div class="fscan__full" role="note"><p>${t('nutri.scanFull', { max: String(DIET_FOODS_MAX) })}</p>
+      <button class="btn btn--secondary btn--full" data-fscan="foods">${t('nutri.manageFoods')}</button></div>`}`;
 }
 // Même notation que partout (« Prot. 5 · Gluc. 50 »), plus « P 5 · G 50 » : des lettres seules (juges du 26/11)
 function fscanTotalText(food, g) {
   if (g === null) return '';
   const m = dietItemMacros({ g, per: food.per });
-  return dietSrPair(`${fmtNum(g)} g : ${dietN(m.kcal)} kcal · ${dietMacroAbbr(m)}`,
-    `${fmtNum(g)} grammes : ${dietN(m.kcal)} kilocalories, ${dietMacroGramsSpoken(m)}`);
+  return dietSrPair(t('nutri.scanTotal', { g: fmtNum(g), kcal: dietN(m.kcal), macros: dietMacroAbbr(m) }),
+    t('nutri.scanTotalSpoken', { g: fmtNum(g), kcal: dietN(m.kcal), macros: dietMacroGramsSpoken(m) }));
 }
 
 // Fiche d'un code : { food, g, por } (Ajouter), { create: nom } (Créer l'aliment) ou null (Annuler)
 function foodScanSheet(code) {
   let food = null, busy = false, readQty = null;
   const body = `<div class="fscan" id="fscanBody">${fscanLoadingHtml(code)}</div>`;
-  const p = sheet({ title: 'Produit', confirm: 'Ajouter', body, onConfirm: panel => {
+  const p = sheet({ title: t('nutri.product'), confirm: t('nutrition.add'), body, onConfirm: panel => {
     if (!food) return false;
     if (readQty) { const q = readQty(); return q ? { food: dietOwnPick(food), g: q.g, por: q.por } : false; }
     const g = num($('#fscanG', panel).value, 1, DIET_G_MAX);
-    if (g === null) { $('#fscanErr', panel).textContent = `Quantité : de 1 à ${fmtNum(DIET_G_MAX)} g.`; return false; }
+    if (g === null) { $('#fscanErr', panel).textContent = t('nutri.errQty', { max: fmtNum(DIET_G_MAX) }); return false; }
     return { food: dietOwnPick(food), g: Math.round(g), por: null };
   } });
   const root = [...document.querySelectorAll('.sheet-root')].pop();
@@ -143,8 +143,8 @@ function foodScanSheet(code) {
   ok.style.visibility = 'hidden';
   const show = (html, focusSel) => {
     box.innerHTML = html;
-    const t = focusSel && $(focusSel, box);
-    if (t) t.focus({ preventScroll: true });
+    const el = focusSel && $(focusSel, box);
+    if (el) el.focus({ preventScroll: true });
   };
   const showFood = (f, { kept = true } = {}) => {
     food = f;
@@ -163,7 +163,7 @@ function foodScanSheet(code) {
     busy = true;
     show(fscanLoadingHtml(code));
     // Au-delà de 5 s : dire que c'est le site qui est lent (sinon on croit l'app bloquée)
-    const slowTimer = setTimeout(() => { const t = root.querySelector('.fscan__state[role="status"] .fscan__title'); if (t) t.textContent = 'Open Food Facts répond lentement…'; }, 5000);
+    const slowTimer = setTimeout(() => { const el = root.querySelector('.fscan__state[role="status"] .fscan__title'); if (el) el.textContent = t('nutri.scanSlowNow'); }, 5000);
     const r = await offLookup(code, { userAgent: await foodScanUserAgent() });
     clearTimeout(slowTimer);
     busy = false;
@@ -174,7 +174,7 @@ function foodScanSheet(code) {
       const kept = full ? null : dietSaveScanned(data, r.food);
       if (kept) save();
       const f = kept || (full ? r.food : null);
-      if (f) { showFood(f, { kept: !!kept }); announce(`${f.name} trouvé${full ? '. Mes aliments est plein : il n\'y est pas gardé' : ''}`); return; }
+      if (f) { showFood(f, { kept: !!kept }); announce(t(full ? 'nutri.scanFoundFull' : 'nutri.scanFound', { name: f.name })); return; }
     }
     const kind = FSCAN_STATES[r.status] ? r.status : 'error';
     show(fscanStateHtml(kind, code), '.fscan__title');

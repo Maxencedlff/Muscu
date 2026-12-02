@@ -20,7 +20,7 @@ const commentDrafts = {};   // brouillon par séance (clé owner/id), jusqu'à l
 function commentRowHtml(c, owner, id) {
   const name = personName(c);
   const menu = c.canDelete || !c.mine
-    ? `<button class="comment__more" data-action="comment-menu" data-owner="${esc(owner)}" data-id="${esc(id)}" data-cid="${c.id}" aria-label="${esc(`Options du commentaire de ${name}`)}">${icon('ellipsis', 18)}</button>`
+    ? `<button class="comment__more" data-action="comment-menu" data-owner="${esc(owner)}" data-id="${esc(id)}" data-cid="${c.id}" aria-label="${esc(t('comment.optionsAria', { name }))}">${icon('ellipsis', 18)}</button>`
     : '';
   return `
           <div class="cell comment${c.masked ? ' comment--masked' : ''}" data-cid="${c.id}">
@@ -28,7 +28,7 @@ function commentRowHtml(c, owner, id) {
             <div class="comment__main">
               <p class="comment__head"><b class="comment__name">${esc(name)}</b><span class="comment__at">${esc(fmtAgo(c.at))}</span></p>
               <p class="comment__body">${esc(c.body)}</p>
-              ${c.masked ? '<p class="comment__note">Masqué après des signalements : visible par toi uniquement.</p>' : ''}
+              ${c.masked ? `<p class="comment__note">${t('comment.masked')}</p>` : ''}
             </div>
             ${menu}
           </div>`;
@@ -36,56 +36,56 @@ function commentRowHtml(c, owner, id) {
 
 // Liste seule (redessinée sans toucher à la saisie)
 function commentsListHtml(owner, id) {
-  const t = commentsOf(owner, id), rows = commentsShown(owner, id);
+  const thread = commentsOf(owner, id), rows = commentsShown(owner, id);
   if (!rows.length) {
-    if (t.loading || (!t.loadedAt && !t.error)) return '<div class="cell"><span class="cell__sub">Chargement…</span></div>';
-    if (t.error) {
-      const msg = t.error === 'offline' ? 'Pas d\'Internet : les commentaires s\'afficheront quand le réseau reviendra.' : 'Commentaires indisponibles pour l\'instant.';
-      return `<div class="cell comments__error" role="status"><span class="cell__sub">${msg}</span><button class="social-note__btn" data-action="comments-retry" data-owner="${esc(owner)}" data-id="${esc(id)}">Réessayer</button></div>`;
+    if (thread.loading || (!thread.loadedAt && !thread.error)) return `<div class="cell"><span class="cell__sub">${t('social.loading')}</span></div>`;
+    if (thread.error) {
+      const msg = thread.error === 'offline' ? t('comment.offline') : t('comment.unavailable');
+      return `<div class="cell comments__error" role="status"><span class="cell__sub">${msg}</span><button class="social-note__btn" data-action="comments-retry" data-owner="${esc(owner)}" data-id="${esc(id)}">${t('common.retry')}</button></div>`;
     }
-    return '<div class="cell"><span class="cell__sub social-empty">Aucun commentaire pour l\'instant.</span></div>';
+    return `<div class="cell"><span class="cell__sub social-empty">${t('comment.none')}</span></div>`;
   }
-  const more = t.end ? '' : `<button class="cell cell--action comments__more" data-action="comments-more" data-owner="${esc(owner)}" data-id="${esc(id)}" ${t.loading ? 'disabled' : ''}>${t.loading ? 'Chargement…' : 'Afficher les commentaires précédents'}</button>`;
+  const more = thread.end ? '' : `<button class="cell cell--action comments__more" data-action="comments-more" data-owner="${esc(owner)}" data-id="${esc(id)}" ${thread.loading ? 'disabled' : ''}>${thread.loading ? t('social.loading') : t('comment.showEarlier')}</button>`;
   return more + rows.map(c => commentRowHtml(c, owner, id)).join('');
 }
 
 function commentCountHtml(text) {
   const n = commentLength(text);
   // Au-delà : ce qu'il faut retirer, pas seulement un compteur rouge (panel du 20/11)
-  return n > COMMENT_MAX ? `${plural(n - COMMENT_MAX, 'caractère', 'caractères')} en trop, enlève-${n - COMMENT_MAX > 1 ? 'les' : 'le'} pour envoyer` : n >= COMMENT_WARN ? `${n} / ${COMMENT_MAX}` : '';
+  return n > COMMENT_MAX ? t('comment.tooLong', { n: n - COMMENT_MAX }) : n >= COMMENT_WARN ? `${n} / ${COMMENT_MAX}` : '';
 }
 
 // Réponses rapides (séance d'un ami) : une rangée de boutons, un toucher = un commentaire envoyé.
 // Proposées une fois le fil lu (pour retirer celles que j'ai déjà laissées) ; vide sinon.
 function commentQuickHtml(owner, id, record) {
-  const t = commentsOf(owner, id);
-  const list = t.loadedAt ? quickComments(t.rows, { record }) : [];
+  const thread = commentsOf(owner, id);
+  const list = thread.loadedAt ? quickComments(thread.rows, { record }) : [];
   return list.map(text => `<button class="comment-quick__btn" data-action="comment-quick" data-owner="${esc(owner)}" data-id="${esc(id)}"
-            data-text="${esc(text)}" aria-label="${esc(`Envoyer : ${text}`)}" ${comments.busy ? 'disabled' : ''}>${esc(text)}</button>`).join('');
+            data-text="${esc(text)}" aria-label="${esc(t('comment.sendQuickAria', { text }))}" ${comments.busy ? 'disabled' : ''}>${esc(text)}</button>`).join('');
 }
 
 // Groupe complet : titre, liste, saisie (writable : séance visible, où l'on peut encore écrire)
 // quick : réponses rapides proposées (séance d'un ami) ; record : la séance bat un record
 function commentsGroupHtml(owner, id, { writable = true, quick = false, record = false } = {}) {
   const key = commentKey(owner, id), draft = commentDrafts[key] || '';
-  const n = commentsShown(owner, id).length, t = commentsOf(owner, id);
+  const n = commentsShown(owner, id).length, thread = commentsOf(owner, id);
   const busy = comments.busy;
   const quickRow = writable && quick ? `
-        <div class="comment-quick" id="commentQuick" role="group" aria-label="Réponses rapides" data-record="${record ? '1' : ''}">${commentQuickHtml(owner, id, record)}</div>` : '';
+        <div class="comment-quick" id="commentQuick" role="group" aria-label="${t('comment.quickAria')}" data-record="${record ? '1' : ''}">${commentQuickHtml(owner, id, record)}</div>` : '';
   const composer = writable ? `${quickRow}
         <div class="comment-compose">
           <textarea id="commentInput" class="comment-compose__input" data-owner="${esc(owner)}" data-id="${esc(id)}" rows="1"
-            aria-label="Ajouter un commentaire" placeholder="Ajouter un commentaire…" autocomplete="off" autocapitalize="sentences" aria-describedby="commentCount">${esc(draft)}</textarea>
+            aria-label="${t('comment.add')}" placeholder="${t('comment.addPh')}" autocomplete="off" autocapitalize="sentences" aria-describedby="commentCount">${esc(draft)}</textarea>
           <button class="comment-compose__send" data-action="comment-send" data-owner="${esc(owner)}" data-id="${esc(id)}"
-            aria-label="Envoyer le commentaire" aria-describedby="commentCount" ${busy || commentProblem(draft) ? 'disabled' : ''}>${icon('arrow.up', 18)}</button>
+            aria-label="${t('comment.sendAria')}" aria-describedby="commentCount" ${busy || commentProblem(draft) ? 'disabled' : ''}>${icon('arrow.up', 18)}</button>
         </div>
         <p class="comment-compose__count num" id="commentCount" aria-live="polite">${commentCountHtml(draft)}</p>` : '';
   return `
-        <div class="group-title">Commentaires${n && t.end ? ` (${n})` : ''}</div>
+        <div class="group-title">${t('comment.title')}${n && thread.end ? ` (${n})` : ''}</div>
         <div class="group comments" id="commentsList">${commentsListHtml(owner, id)}</div>
         ${composer}
-        <div class="group-foot">${writable ? 'Les insultes sont refusées. Un commentaire signalé plusieurs fois est masqué.'
-          : 'Séance masquée. Personne d\'autre ne voit ces commentaires et on ne peut plus en ajouter.'}</div>`;
+        <div class="group-foot">${writable ? t('comment.foot')
+          : t('comment.footHidden')}</div>`;
 }
 
 // Changement reçu pendant la saisie : la liste seule, le champ garde le focus et le clavier
@@ -135,7 +135,7 @@ async function sendComment(owner, id) {
   const count = $('#commentCount');
   if (count) count.textContent = rest ? commentCountHtml(rest) : '';
   document.querySelector('.comment-compose')?.classList.toggle('comment-compose--over', commentLength(rest || '') > COMMENT_MAX);
-  announce('Commentaire envoyé');
+  announce(t('comment.sent'));
   if (!refreshCommentsList()) render();
   $('#commentsList .comment:last-child')?.scrollIntoView({ block: 'nearest', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
 }
@@ -150,7 +150,7 @@ async function sendQuickComment(owner, id, text) {
     return;
   }
   haptic();
-  announce('Commentaire envoyé');
+  announce(t('comment.sent'));
   if (!refreshCommentsList()) render();
 }
 
@@ -159,30 +159,30 @@ async function commentMenu(owner, id, cid) {
   const c = commentsOf(owner, id).rows.find(x => x.id === cid);
   if (!c) return;
   const actions = [];
-  if (!c.mine) actions.push({ label: 'Signaler', value: 'report' });
-  if (c.canDelete) actions.push({ label: 'Supprimer', value: 'delete', style: 'destructive' });
-  actions.push({ label: 'Annuler', style: 'cancel' });
+  if (!c.mine) actions.push({ label: t('social.report'), value: 'report' });
+  if (c.canDelete) actions.push({ label: t('common.delete'), value: 'delete', style: 'destructive' });
+  actions.push({ label: t('common.cancel'), style: 'cancel' });
   const name = personName(c);
-  const choice = await dialog({ type: 'sheet', title: c.mine ? 'Ton commentaire' : `Commentaire de ${name}`, actions });
+  const choice = await dialog({ type: 'sheet', title: c.mine ? t('comment.yours') : t('comment.ofName', { name }), actions });
   if (choice === 'delete') {
-    if (!c.mine && !(await confirmSheet('Supprimer ce commentaire ?', `${name} ne sera pas prévenu.`, 'Supprimer'))) return;
+    if (!c.mine && !(await confirmSheet(t('comment.deleteTitle'), t('comment.deleteMsg', { name }), t('common.delete')))) return;
     const r = await commentsDelete(owner, id, cid);
-    if (socialToast(r, 'Commentaire supprimé')) haptic();
+    if (socialToast(r, t('comment.deleted'))) haptic();
     return;
   }
   if (choice !== 'report') return;
-  const reason = await dialog({ type: 'sheet', title: 'Signaler ce commentaire', message: `Pourquoi ? ${name} ne saura pas que c'est toi.`,
-    actions: [...REPORT_REASONS.map(x => ({ label: x.label, value: x.reason })), { label: 'Annuler', style: 'cancel' }] });
+  const reason = await dialog({ type: 'sheet', title: t('comment.report'), message: t('social.reportWhy', { name }),
+    actions: [...REPORT_REASONS.map(x => ({ label: x.label, value: x.reason })), { label: t('common.cancel'), style: 'cancel' }] });
   if (!reason) return;
   const r = await commentsReport(owner, id, cid, reason);
   if (!socialToast(r)) return;
   haptic();
-  const block = await dialog({ title: 'Commentaire signalé', message: `Il est masqué pour toi. Tu peux aussi bloquer ${name}.`,
-    actions: [{ label: 'Bloquer', value: true, style: 'destructive' }, { label: 'OK', style: 'preferred' }] });
+  const block = await dialog({ title: t('comment.reported'), message: t('comment.reportedMsg', { name }),
+    actions: [{ label: t('social.block'), value: true, style: 'destructive' }, { label: t('common.ok'), style: 'preferred' }] });
   if (block !== true) return;
   // Pas blockFlow : bloquer l'auteur d'un commentaire ne quitte pas la séance affichée (sauf si c'est la sienne)
   const rb = await socialBlock(c.user_id);
-  if (!socialToast(rb, `${name} bloqué`)) return;
+  if (!socialToast(rb, t('social.blockedName', { name }))) return;
   if (currentView() === 'social-session' && owner === c.user_id) goBack();
   else render();
 }

@@ -55,5 +55,5 @@ function meanRpe(sets) {
 function rirLine(sets) {
   const ws = workSets(sets);
   if (!ws.some(s => cleanRir(s.rir) !== null)) return '';
-  return `Reps en réserve : ${ws.map(s => rirTxt(s.rir) || '—').join(' · ')}`;
+  return t('session.rirLine', { values: ws.map(s => rirTxt(s.rir) || '—').join(' · ') });
 }

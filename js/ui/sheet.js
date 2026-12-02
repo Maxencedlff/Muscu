@@ -7,7 +7,7 @@
 // onConfirm(panel) peut renvoyer false pour garder la feuille ouverte.
 // focus : sélecteur du champ à activer tout de suite (dans le geste qui ouvre la feuille : sur iOS, le clavier
 // ne s'ouvre que si le focus est donné pendant le toucher), à la place du bouton OK
-function sheet({ title = '', cancel = 'Annuler', confirm = 'OK', body = '', onConfirm = null, onCancel = null, focus = null } = {}) {
+function sheet({ title = '', cancel = t('common.cancel'), confirm = t('common.ok'), body = '', onConfirm = null, onCancel = null, focus = null } = {}) {
   return new Promise(resolve => {
     const root = document.createElement('div');
     const id = 'sheet-' + uid();

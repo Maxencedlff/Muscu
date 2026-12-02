@@ -37,7 +37,7 @@ function coachDeskCardHtml() {
         <div class="group coach-desk-card">
           <button class="cell cell--nav" data-action="coach-desk-open">
             ${icon('arrow.up.left.and.arrow.down.right', 20)}
-            <span class="cell__body"><span class="cell__title">Mode grand écran</span></span>
+            <span class="cell__body"><span class="cell__title">${t('desk.title')}</span></span>
             ${icon('chevron.right', 16)}
           </button>
         </div>`;
@@ -47,12 +47,12 @@ function coachDeskCardHtml() {
         <div class="group coach-desk-card">
           <button class="cell cell--nav" data-action="coach-desk-open">
             ${icon('arrow.up.left.and.arrow.down.right', 20)}
-            <span class="cell__body"><span class="cell__title">Ouvrir le mode grand écran</span><span class="cell__sub">Tes élèves sur tout l'écran, comme sur coach.mdlf.app</span></span>
+            <span class="cell__body"><span class="cell__title">${t('desk.open')}</span><span class="cell__sub">${t('desk.openSub')}</span></span>
             ${icon('chevron.right', 16)}
           </button>
-          <button class="cell cell--action coach-desk-card__hide" data-action="coach-desk-hide"><span class="cell__title">Masquer</span></button>
+          <button class="cell cell--action coach-desk-card__hide" data-action="coach-desk-hide"><span class="cell__title">${t('desk.hide')}</span></button>
         </div>
-        <div class="group-foot">Il reste dans Réglages › Coach.</div>`;
+        <div class="group-foot">${t('desk.staysInSettings')}</div>`;
 }
 
 // Réglages › Coach (« Tu es coach ») : toujours là sur grand écran, même masqué de l'onglet
@@ -60,7 +60,7 @@ function coachDeskSettingsCell() {
   if (!coachDeskShown()) return '';
   return `
           <button class="cell cell--nav" data-action="coach-desk-open">
-            <span class="cell__body"><span class="cell__title">Mode grand écran</span><span class="cell__sub">Tes élèves sur tout l'écran</span></span>
+            <span class="cell__body"><span class="cell__title">${t('desk.title')}</span><span class="cell__sub">${t('desk.settingsSub')}</span></span>
             ${icon('chevron.right', 16)}
           </button>`;
 }
@@ -78,8 +78,8 @@ function coachDeskMessage(e) {
   if (!coachDesk.open || !coachDesk.frame || e.source !== coachDesk.frame.contentWindow) return;
   const d = e.data;
   if (!d || typeof d !== 'object') return;
-  if (d.type === 'mdlf-coach-ready') coachDeskPost({ type: 'mdlf-coach-session', session: { ...coachDesk.tokens } });
-  else if (d.type === 'mdlf-coach-exit') coachDeskClose(d.reason === 'session' ? 'Connexion perdue, réessaie.' : '');
+  if (d.type === 'mdlf-coach-ready') coachDeskPost({ type: 'mdlf-coach-session', session: { ...coachDesk.tokens }, lang: LANG });   // langue de l'app pour le cadre (coach-embed/bridge-start.js)
+  else if (d.type === 'mdlf-coach-exit') coachDeskClose(d.reason === 'session' ? t('desk.lost') : '');
   else if (d.type === 'mdlf-coach-exit-shown') coachDeskBar(d.shown !== true);
   else if (d.type === 'mdlf-coach-tokens') coachDeskFrameTokens(d.tokens);
   else if (d.type === 'mdlf-coach-foods') coachDeskFoods();
@@ -93,11 +93,11 @@ async function coachDeskFoods() {
 }
 // Jetons renouvelés dans le cadre : l'app les reprend (gardés dans le Trousseau par supabase-js) seulement s'ils sont
 // ceux du même compte (coachDeskSameAccount), et ne les retient que si supabase-js les a acceptés
-async function coachDeskFrameTokens(t) {
-  const next = coachDeskTokens(t);
+async function coachDeskFrameTokens(tokens) {
+  const next = coachDeskTokens(tokens);
   if (!next || !coachDesk.open || next.refresh_token === coachDesk.tokens?.refresh_token) return;
   // Autre compte que celui de l'app : jamais posé ; le cadre est fermé, rien ne change dans l'app
-  if (!coachDeskSameAccount(next, account.user?.id)) { coachDeskClose('Connexion perdue, réessaie.'); return; }
+  if (!coachDeskSameAccount(next, account.user?.id)) { coachDeskClose(t('desk.lost')); return; }
   try {
     const { error } = await sb.auth.setSession(next);
     if (!error && coachDesk.open) coachDesk.tokens = next;
@@ -106,14 +106,14 @@ async function coachDeskFrameTokens(t) {
 
 async function coachDeskOpen(opener = null) {
   if (coachDesk.open || !coachDeskShown() || !sb) return;
-  if (navigator.onLine === false) { showToast('Pas d\'Internet : le mode grand écran a besoin du réseau.'); return; }
+  if (navigator.onLine === false) { showToast(t('desk.offline')); return; }
   let tokens = null;
   try {
     // getSession renouvelle les jetons s'ils ont expiré (app restée longtemps en arrière-plan)
     const { data } = await sb.auth.getSession();
     tokens = coachDeskTokens(data?.session);
   } catch { tokens = null; }
-  if (!tokens) { showToast('Session à rouvrir : reconnecte-toi dans Réglages › Compte.'); return; }
+  if (!tokens) { showToast(t('desk.reauth')); return; }
   if (coachDesk.open) return;
   if (coachDeskPref() === '') coachDeskSetPref('used');
 
@@ -136,12 +136,12 @@ async function coachDeskOpen(opener = null) {
   root.className = 'coach-desk';
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
-  root.setAttribute('aria-label', 'MDLF Coach, mode grand écran');
+  root.setAttribute('aria-label', t('desk.aria'));
   // Cadre isolé (audit M1) : scripts et formulaires seulement, SANS allow-same-origin (origine opaque : ni la fenêtre
   // de l'app, ni Capacitor, ni le coffre des photos, ni son stockage) ; ni fenêtres surgissantes, ni navigation de l'app
   root.innerHTML = `
     <div class="coach-desk__bar" id="coachDeskBar">
-      <button type="button" class="coach-desk__back" data-action="coach-desk-close">${icon('chevron.left', 20)}<span>Revenir à l'appli</span></button>
+      <button type="button" class="coach-desk__back" data-action="coach-desk-close">${icon('chevron.left', 20)}<span>${t('desk.back')}</span></button>
     </div>
     <iframe class="coach-desk__frame" title="MDLF Coach" sandbox="allow-scripts allow-forms" src="${COACH_DESK_SRC}" referrerpolicy="no-referrer"></iframe>`;
   document.body.appendChild(root);
@@ -195,7 +195,7 @@ registerActions({
   'coach-desk-hide': () => {
     coachDeskSetPref('hidden');
     refreshCoachCell();
-    showToast('Masqué. Le mode grand écran reste dans Réglages › Coach.');
+    showToast(t('desk.hidden'));
   },
 });
 
@@ -203,7 +203,7 @@ registerActions({
 let coachDeskWide = null;
 window.addEventListener('resize', () => {
   // Slide Over, Split View au tiers : trop étroit pour l'appli web du coach, le mode se referme
-  if (coachDesk.open && (window.innerWidth || 0) < COACH_DESK_MIN_OPEN) coachDeskClose('Agrandis la fenêtre pour le mode grand écran.');
+  if (coachDesk.open && (window.innerWidth || 0) < COACH_DESK_MIN_OPEN) coachDeskClose(t('desk.tooNarrow'));
   const now = coachDeskShown();
   if (now === coachDeskWide) return;
   coachDeskWide = now;

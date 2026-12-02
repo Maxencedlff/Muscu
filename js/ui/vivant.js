@@ -16,7 +16,7 @@ const VV_REDUCED = () => { try { return matchMedia('(prefers-reduced-motion: red
 // Semaine sans séance : barre grise au plancher (une absence se lit, elle ne disparaît pas).
 const WKBARS_H = 28, WKBARS_MIN = 6;
 // rolling : tranches de 7 jours glissants (fiche d'un élève) plutôt que semaines du calendrier
-function weekBarsSvg(counts, caption = 'par semaine', { rolling = false } = {}) {
+function weekBarsSvg(counts, caption = t('card.weekBarsCaption'), { rolling = false } = {}) {
   if (!Array.isArray(counts) || counts.length < 2) return '';
   const max = Math.max(1, ...counts), n = counts.length;
   const cols = counts.map((c, i) => {
@@ -25,8 +25,7 @@ function weekBarsSvg(counts, caption = 'par semaine', { rolling = false } = {}) 
       + `<span class="wkbars__n num${i === n - 1 ? ' wkbars__n--now' : ''}">${c}</span></span>`;
   }).join('');
   const before = counts.slice(0, -1).join(', ');
-  const spoken = rolling ? `Séances par tranches de 7 jours, ${n} dernières tranches : ${before}, et ${counts[n - 1]} ces 7 derniers jours`
-    : `Séances par semaine, ${n} dernières semaines : ${before}, et ${counts[n - 1]} cette semaine`;
+  const spoken = t(rolling ? 'card.weekBarsRolling' : 'card.weekBarsSpoken', { n: String(n), before, now: String(counts[n - 1]) });
   return `<span class="wkbars" role="img" aria-label="${spoken}"><span class="wkbars__bars">${cols}</span>`
     + `${caption ? `<span class="wkbars__lbl">${caption}</span>` : ''}</span>`;
 }

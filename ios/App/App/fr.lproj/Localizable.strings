@@ -1,0 +1,6 @@
+/* Textes des raccourcis Siri (AppExtras/StartSessionIntent.swift) : titre et description des App Intents.
+   Clé = le texte français tel qu'écrit dans le Swift (LocalizedStringResource lit la table Localizable). */
+
+"Démarrer ma séance" = "Démarrer ma séance";
+
+"Ouvre MDLF Training sur la prochaine séance de ton programme, ou sur la séance en cours." = "Ouvre MDLF Training sur la prochaine séance de ton programme, ou sur la séance en cours.";

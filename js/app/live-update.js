@@ -186,33 +186,43 @@ async function otaSessionChanged() {
 
 function liveUpdateLabel() {
   const b = currentBuild();
-  return b ? `Contenu ${b.version}` : '';
+  return b ? t('update.content', { version: b.version }) : '';
 }
+
+// Raison montrée à la personne : les raisons restent des valeurs internes en français (tests, journal), traduites à
+// l'affichage ; une raison inconnue (numéro de version) s'affiche telle quelle
+const OTA_REASON_KEYS = {
+  'contenu sans informations de version': 'update.reasonNoBuild', 'manifeste invalide': 'update.reasonBadManifest',
+  'version déjà en échec': 'update.reasonFailedBefore', 'indisponible': 'update.reasonUnavailable',
+  'serveur de mise à jour injoignable': 'update.reasonUnreachable', 'téléchargement impossible': 'update.reasonDownload',
+  'mise à jour non programmée': 'update.reasonNotScheduled',
+};
+const otaReasonText = reason => (Object.hasOwn(OTA_REASON_KEYS, reason) ? t(OTA_REASON_KEYS[reason]) : reason);
 
 // Texte du toast quand rien n'est téléchargé
 async function liveUpdateNoneText(reason) {
-  if (reason === 'à jour') return 'Tu as la dernière version';
-  if (reason === 'pas encore publiée') return 'Pas de mise à jour pour l\'instant';
+  if (reason === 'à jour') return t('update.latest');
+  if (reason === 'pas encore publiée') return t('update.noneYet');
   if (reason === 'nouvelle build') {
     // « disponible » seulement si le serveur annonce une build minimale plus récente que celle installée
     // (app_config.min_build, js/data/min-build.js) : une OTA peut précéder sa build, ou un changement
     // natif être annulé. Sinon « arrive bientôt » (relecture de l'auditeur, 18/11/2026).
     let store = 'TestFlight', available = false;
-    try { if (!minBuildUpdateUrl(await accessStoreEnvironment()).includes('testflight')) store = 'l\'App Store'; } catch {}
+    try { if (!minBuildUpdateUrl(await accessStoreEnvironment()).includes('testflight')) store = t('update.appStore'); } catch {}
     try { const r = await minBuildFetch(); available = r.ok && minBuildBlocks(await Native.appBuild(), r.min); } catch {}
-    return `Une nouvelle version de l'app ${available ? 'est disponible' : 'arrive bientôt'} dans ${store}`;
+    return t(available ? 'update.nativeAvailable' : 'update.nativeSoon', { store });
   }
-  return `Pas de mise à jour : ${reason}`;
+  return t('update.none', { reason: otaReasonText(reason) });
 }
 
 registerActions({
   'live-update-check': async () => {
-    if (activeSession) { showToast('Termine ta séance avant de mettre à jour'); return; }
-    showToast('Recherche d\'une mise à jour…');
+    if (activeSession) { showToast(t('update.finishFirst')); return; }
+    showToast(t('update.searching'));
     const r = await checkLiveUpdate({ now: true });
     if (r.status === 'none') showToast(await liveUpdateNoneText(r.reason));
-    else if (r.status === 'ready') showToast('Mise à jour prête, appliquée au prochain lancement');
-    else if (r.status === 'error') showToast(`Mise à jour impossible : ${r.reason}`, { error: true });
+    else if (r.status === 'ready') showToast(t('update.ready'));
+    else if (r.status === 'error') showToast(t('update.failed', { reason: otaReasonText(r.reason) }), { error: true });
     // 'applied' : l'app se recharge sur le nouveau contenu
   },
 });

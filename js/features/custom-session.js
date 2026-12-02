@@ -13,20 +13,20 @@ function renderCsEdit() {
   const existing = isEdit ? (userSessions(csProg)?.[csEditId] || {}) : {};
   return `
     <div class="view cs-edit view--grouped">
-      ${navBar({ title: isEdit ? 'Modifier la séance' : 'Nouvelle séance',
-          left: `<button class="navbar__text" data-action="close-cs-modal">Annuler</button>`,
-          right: `<button class="navbar__text navbar__text--bold" data-action="save-cs-modal">OK</button>` })}
+      ${navBar({ title: isEdit ? t('session.csEditTitle') : t('session.csNewTitle'),
+          left: `<button class="navbar__text" data-action="close-cs-modal">${t('common.cancel')}</button>`,
+          right: `<button class="navbar__text navbar__text--bold" data-action="save-cs-modal">${t('common.ok')}</button>` })}
       <div class="scr">
-        <div class="group-title">Nom</div>
+        <div class="group-title">${t('session.csName')}</div>
         <div class="group">
           <div class="cell cell--field"><input type="text" id="csName" class="field" value="${esc(existing.label)}" maxlength="${SESSION_LABEL_MAX}"
-               placeholder="Ex : Séance A" autocomplete="off" aria-label="Nom de la séance"></div>
+               placeholder="${t('session.csNamePh')}" autocomplete="off" aria-label="${t('session.csNameAria')}"></div>
           <div class="cell cell--field"><input type="text" id="csDesc" class="field" value="${esc(existing.desc)}" maxlength="${SESSION_DESC_MAX}"
-               placeholder="Description (facultatif)" autocomplete="off" aria-label="Description"></div>
+               placeholder="${t('session.csDescPh')}" autocomplete="off" aria-label="${t('session.csDescAria')}"></div>
         </div>
         ${isEdit ? `
         <div class="group group--gap">
-          <button class="cell cell--destructive" data-action="delete-custom-session">Supprimer la séance</button>
+          <button class="cell cell--destructive" data-action="delete-custom-session">${t('session.csDelete')}</button>
         </div>` : ''}
       </div>
     </div>`;
@@ -62,7 +62,7 @@ registerActions({
     const kept = (v, old, max) => (v === String(old ?? '').trim() ? v : clipEdit(v, old, max).trim());   // retouché : borné, jamais sous l'ancien
     const name = kept($('#csName')?.value.trim() ?? '', prev?.label, SESSION_LABEL_MAX);
     const desc = kept($('#csDesc')?.value.trim() || '', prev?.desc, SESSION_DESC_MAX);
-    if (!name || !hasVisible(name)) { flagInvalid($('#csName'), 'Entre un nom'); return; }
+    if (!name || !hasVisible(name)) { flagInvalid($('#csName'), t('session.csNeedName')); return; }
     // L'icône n'est plus choisie ni affichée : celle d'une séance existante est gardée telle quelle
     store[id] = { label: name, icon: prev?.icon || '', desc, color: csColor };
 
@@ -78,7 +78,7 @@ registerActions({
     if (!addCat || !sessionKeys().includes(addCat)) addCat = firstSession();
 
     save();
-    showToast(wasEdit ? 'Séance modifiée' : 'Séance créée');
+    showToast(wasEdit ? t('session.csEdited') : t('session.csCreated'));
     if (wasEdit) { goBack(); return; }
     // Nouvelle séance : on enchaîne sur ses exercices, Bibliothèque ouverte en mode choix. L'écran du nom est
     // remplacé, le retour ramène donc à la liste des séances.
@@ -91,11 +91,11 @@ registerActions({
     if (el.dataset.id) { csEditId = el.dataset.id; csProg = isUserProg(progFocusId()) ? progFocusId() : 'custom'; }
     const id = csEditId, pid = csProg;
     const running = activeSession && activeSession.programme === pid && activeSession.category === id;
-    if (running && !(await confirmSheet('Cette séance est en cours', 'Elle sera abandonnée.', 'Supprimer'))) return;
+    if (running && !(await confirmSheet(t('session.csRunningTitle'), t('session.csRunningMsg'), t('common.delete')))) return;
     const n = (data.history || []).filter(h => h.category === id && h.programme === pid).length;
-    const msg = n ? `Ses exercices et ${n} séance${n > 1 ? 's' : ''} de l'historique seront supprimés.`
-                  : 'Ses exercices seront supprimés.';
-    if (!(await confirmSheet('Supprimer cette séance ?', msg, 'Supprimer'))) return;
+    const msg = n ? t('session.csDeleteHistory', { n })
+                  : t('session.csDeleteExercises');
+    if (!(await confirmSheet(t('session.csDeleteTitle'), msg, t('common.delete')))) return;
     if (running) endSession();
     const store = userSessions(pid);
     if (id && store) {

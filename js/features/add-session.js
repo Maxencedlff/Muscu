@@ -113,12 +113,12 @@ function addSetRow(key, si, s, prev, ex) {
       <div class="set-row set-row--active">
         <span class="set-num">S${si + 1}</span>
         <div class="input-group">
-          <input type="text" inputmode="decimal" autocomplete="off" class="set-input" placeholder="${firstPh}" aria-label="${cardio ? 'Distance' : 'Charge'} série ${si + 1}"
+          <input type="text" inputmode="decimal" autocomplete="off" class="set-input" placeholder="${firstPh}" aria-label="${t(cardio ? 'session.addDistAria' : 'session.addWeightAria', { n: String(si + 1) })}"
                  value="${firstVal}" data-action="${cardio ? 'add-dist' : 'add-weight'}" data-exid="${esc(key)}" data-si="${si}">
           <span class="input-unit">${firstUnit}</span>
         </div>
         <div class="input-group">
-          <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" class="set-input set-input--required" placeholder="${prev ? esc(prev.reps) : '0'}" aria-label="${m === 'reps' ? 'Répétitions' : `Durée en ${M.spoken}`} série ${si + 1}"
+          <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" class="set-input set-input--required" placeholder="${prev ? esc(prev.reps) : '0'}" aria-label="${m === 'reps' ? t('session.addRepsAria', { n: String(si + 1) }) : t('session.addTimeAria', { unit: M.spoken, n: String(si + 1) })}"
                  value="${esc(s.reps)}" data-action="add-reps" data-m="${m}" data-exid="${esc(key)}" data-si="${si}">
           <span class="input-unit">${M.unit}</span>
         </div>
@@ -133,10 +133,10 @@ function addExerciseBlock(key, name, prev, removable, ex = { name }) {
         <div class="exercise-header">
           <span class="exercise-name">${esc(name)}</span>
           <div style="display:flex;gap:6px">
-            <button class="sets-adj" data-action="add-set-row" data-exid="${esc(key)}" aria-label="Ajouter une série, ${esc(name)}">+</button>
-            <button class="sets-adj" data-action="rem-set-row" data-exid="${esc(key)}" aria-label="Retirer une série, ${esc(name)}"
+            <button class="sets-adj" data-action="add-set-row" data-exid="${esc(key)}" aria-label="${t('session.addSetAria', { name: esc(name) })}">+</button>
+            <button class="sets-adj" data-action="rem-set-row" data-exid="${esc(key)}" aria-label="${t('session.remSetAria', { name: esc(name) })}"
                     ${sets.length <= 1 ? 'disabled' : ''} style="opacity:${sets.length <= 1 ? .3 : 1}">−</button>
-            ${removable ? `<button class="sets-adj" data-action="rem-extra-ex" data-exid="${esc(key)}" title="Retirer" aria-label="Retirer l'exercice ${esc(name)}">${icon('xmark', 16)}</button>` : ''}
+            ${removable ? `<button class="sets-adj" data-action="rem-extra-ex" data-exid="${esc(key)}" title="${t('session.remove')}" aria-label="${t('session.remExerciseAria', { name: esc(name) })}">${icon('xmark', 16)}</button>` : ''}
           </div>
         </div>
         ${sets.map((s, si) => addSetRow(key, si, s, prev[si], ex)).join('')}
@@ -152,8 +152,8 @@ function renderAddSession() {
   const elsewhere = addProg !== data.activeProgramme;
   const progRow = elsewhere ? `
         <div class="add-prog-row">
-          <span class="add-prog-row__name">${addProg === FREE ? 'Séance libre' : `Programme ${esc(progMeta(addProg).name)}`}</span>
-          <button class="navbar__text" data-action="add-other">Changer</button>
+          <span class="add-prog-row__name">${addProg === FREE ? t('session.freeSession') : t('session.programName', { name: esc(progNameShown(addProg)) })}</span>
+          <button class="navbar__text" data-action="add-other">${t('session.change')}</button>
         </div>` : '';
   const catBtns = sessionKeys(addProg).map(c => {
     const meta     = sessionMeta(c, addProg);
@@ -168,31 +168,31 @@ function renderAddSession() {
 
   return `
     <div class="view add-session">
-      ${navBar({ title: editSessionId ? 'Modifier la séance' : 'Séance passée', large: false,
-        left: `<button class="navbar__text" data-action="cancel-add-session">Annuler</button>`,
-        right: `<button class="navbar__text navbar__text--bold" data-action="save-past-session" ${addHasReps() ? '' : 'disabled'}>${editSessionId ? 'OK' : 'Ajouter'}</button>` })}
+      ${navBar({ title: editSessionId ? t('session.csEditTitle') : t('session.pastTitle'), large: false,
+        left: `<button class="navbar__text" data-action="cancel-add-session">${t('common.cancel')}</button>`,
+        right: `<button class="navbar__text navbar__text--bold" data-action="save-past-session" ${addHasReps() ? '' : 'disabled'}>${editSessionId ? t('common.ok') : t('session.add')}</button>` })}
       <div class="add-session-meta">
         ${progRow}
         ${addProg === FREE ? '' : `<div class="cat-selector">${catBtns}${elsewhere ? '' : `
-          <button class="cat-sel-btn cat-sel-btn--other" data-action="add-other" aria-label="Autre programme ou séance libre">Autre…</button>`}</div>`}
+          <button class="cat-sel-btn cat-sel-btn--other" data-action="add-other" aria-label="${t('session.otherProgAria')}">${t('session.other')}</button>`}</div>`}
         <div class="date-row">
-          <label class="date-label" for="addDate">Date de la séance</label>
+          <label class="date-label" for="addDate">${t('session.pastDate')}</label>
           <input type="date" id="addDate" class="date-input"
                  value="${addDate}" max="${localISO()}" data-action="add-date">
         </div>
       </div>
       <div class="add-session-content">
-        ${hasPrev ? `<button class="btn btn--secondary btn--full add-copy-prev" data-action="add-copy-prev">Reprendre la dernière séance</button>` : ''}
+        ${hasPrev ? `<button class="btn btn--secondary btn--full add-copy-prev" data-action="add-copy-prev">${t('session.copyLast')}</button>` : ''}
         ${exercises.map(ex => addExerciseBlock(ex.id, addBlockTitle(ex, exercises), addPrev[ex.id] || [], false, ex)).join('')}
         ${addExtras.map(x => addExerciseBlock(x.key, addBlockTitle(x, [...exercises, ...addExtras]), [], true, x)).join('')}
-        ${addProg === FREE && !addExtras.length ? `<p class="add-free-hint">Ajoute les exercices faits. Ils comptent dans les progrès, le programme ne change pas.</p>` : ''}
+        ${addProg === FREE && !addExtras.length ? `<p class="add-free-hint">${t('session.pastFreeHint')}</p>` : ''}
         <button class="session-add-ex-btn" data-action="add-past-ex">
-          + Ajouter un exercice
+          ${t('session.addExercisePlus')}
         </button>
         <div class="session-notes-block">
-          <div class="session-notes-label">Notes</div>
+          <div class="session-notes-label">${t('session.notes')}</div>
           <textarea class="session-notes-input" data-action="add-notes-input" maxlength="${SESSION_NOTES_MAX}"
-                    placeholder="Comment s'est passée la séance ? (facultatif)">${esc(addNotes)}</textarea>
+                    placeholder="${t('session.pastNotesPh')}">${esc(addNotes)}</textarea>
         </div>
       </div>
     </div>`;
@@ -201,7 +201,7 @@ function renderAddSession() {
 // Date valide et passée, reps entre 1 et 100, charge vide ou entre 0 et 1000 ; sinon le champ fautif est signalé
 function addSessionInputsValid(dateEl) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(addDate || '') || addDate > localISO()) {
-    flagInvalid(dateEl, 'Choisis une date');
+    flagInvalid(dateEl, t('session.pickDate'));
     return false;
   }
   const bad = [...document.querySelectorAll('[data-action="add-reps"], [data-action="add-weight"], [data-action="add-dist"]')].find(inp => {
@@ -220,7 +220,7 @@ function addSessionInputsValid(dateEl) {
 
 // Titre d'un bloc de la séance passée : « Extension quadriceps (2e) », rôle en clair (« · Pré-fatigue », js/data/blocks.js)
 function addBlockTitle(ex, xs) {
-  return `${blockName(ex, xs)}${blockRole(ex) ? ` · ${blockRoleLabel(ex)}` : ''}`;
+  return `${blockNameShown(ex, xs)}${blockRole(ex) ? ` · ${blockRoleLabel(ex)}` : ''}`;
 }
 
 // Exercices saisis (séries avec des reps) : ceux du programme dans leur ordre, puis les ajouts. Bloc du même exercice
@@ -356,8 +356,8 @@ registerActions({
   'cancel-add-session': async () => {
     if (addDirty()) {
       const choice = await dialog({ type: 'sheet', actions: [
-        { label: 'Ignorer les modifications', value: 'discard', style: 'destructive' },
-        { label: 'Continuer la modification', style: 'cancel' },
+        { label: t('session.discardChanges'), value: 'discard', style: 'destructive' },
+        { label: t('session.keepEditing'), style: 'cancel' },
       ] });
       if (choice !== 'discard') return;
     }
@@ -373,11 +373,11 @@ registerActions({
   },
   'add-other': async () => {
     const choices = addProgChoices();
-    const choice = await dialog({ type: 'sheet', title: 'Séance passée',
-      message: 'Séance d\'un autre programme ou hors programme. Le programme actif ne change pas.', actions: [
-        ...(addProg !== FREE ? [{ label: 'Séance libre', value: FREE, style: 'preferred' }] : []),
-        ...choices.map(id => ({ label: id === data.activeProgramme ? `${progMeta(id).name} (actuel)` : progMeta(id).name, value: id })),
-        { label: 'Annuler', style: 'cancel' },
+    const choice = await dialog({ type: 'sheet', title: t('session.pastTitle'),
+      message: t('session.pastOtherMsg'), actions: [
+        ...(addProg !== FREE ? [{ label: t('session.freeSession'), value: FREE, style: 'preferred' }] : []),
+        ...choices.map(id => ({ label: id === data.activeProgramme ? t('session.progCurrent', { name: progNameShown(id) }) : progNameShown(id), value: id })),
+        { label: t('common.cancel'), style: 'cancel' },
       ] });
     if (choice) switchAddProg(choice);
   },
@@ -415,13 +415,13 @@ registerActions({
     if (!addSessionInputsValid(dateEl)) return;
 
     const exercises = pastSessionExercises();
-    if (!exercises.length) { showToast('Ajoute un exercice avec charge et reps'); return; }
+    if (!exercises.length) { showToast(t('session.pastNeedEx')); return; }
 
     const wasEdit = !!editSessionId;
     storePastSession(exercises);
     recomputePRFromHistory();
     save();
-    showToast(wasEdit ? 'Séance modifiée' : 'Séance ajoutée');
+    showToast(wasEdit ? t('session.csEdited') : t('session.pastAdded'));
     histFilter = 'all';   // une séance d'un autre programme ou libre resterait masquée par le filtre
     routeTo('history');
   },

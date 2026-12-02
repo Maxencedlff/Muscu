@@ -20,7 +20,7 @@ let meSessionsAll = false;     // idem pour Mes séances
 // Bouton de l'onglet Social (en haut à droite) : mon avatar, avec un point s'il y a du nouveau
 function meButtonHtml() {
   const n = socialActivityNew();
-  return `<button class="navbar__icon navbar__avatar me-btn" data-action="social-me" aria-label="${esc(n ? `Mon profil, ${plural(n, 'nouveauté', 'nouveautés')}` : 'Mon profil')}">
+  return `<button class="navbar__icon navbar__avatar me-btn" data-action="social-me" aria-label="${esc(n ? `${t('social.myProfile')}, ${t('social.newItems', { n })}` : t('social.myProfile'))}">
       ${avatarHtml('s')}${n ? '<span class="me-btn__dot" aria-hidden="true"></span>' : ''}
     </button>`;
 }
@@ -37,7 +37,7 @@ function myHistoryEntry(sessionId) {
 // Nom d'une de mes séances : celui de cet appareil s'il la connaît (le serveur n'a que son libellé)
 function mySessionLabel(sessionId) {
   const h = myHistoryEntry(sessionId);
-  return h ? rawLabel(h.category, entryProg(h)) : '';
+  return h ? rawLabelShown(h.category, entryProg(h)) : '';
 }
 
 // Ligne de l'activité : avatar, « pseudo a réagi 🔥 à ta séance Legs » (ou « a commenté ta séance Legs :
@@ -50,8 +50,8 @@ function activityRowHtml(a) {
   const local = (a.kind === 'reaction' || a.kind === 'comment') && !!myHistoryEntry(a.sessionId);
   const open = local ? `data-action="social-open-my-session" data-id="${esc(a.sessionId)}"` : `data-action="social-open-profile" data-uid="${esc(a.user_id)}"`;
   const trailing = a.kind === 'request' && socialRelation(a.user_id, social.state).pendingIn
-    ? pill('social-accept', a.user_id, 'Accepter', { fill: true, aria: `Accepter ${name}` })
-      + `<button class="social-x" data-action="social-refuse" data-uid="${esc(a.user_id)}" aria-label="${esc(`Refuser ${name}`)}">${icon('xmark', 14)}</button>`
+    ? pill('social-accept', a.user_id, t('social.accept'), { fill: true, aria: t('social.acceptName', { name }) })
+      + `<button class="social-x" data-action="social-refuse" data-uid="${esc(a.user_id)}" aria-label="${esc(t('social.refuseName', { name }))}">${icon('xmark', 14)}</button>`
     : '';
   return `
     <div class="cell social-row activity-row">
@@ -61,7 +61,7 @@ function activityRowHtml(a) {
           <span class="activity-row__text"><b>${esc(name)}</b> ${esc(text)}</span>
           <span class="cell__sub">${esc(fmtAgo(a.at))}</span>
         </span>
-        ${a.isNew ? '<span class="activity-row__new" role="img" aria-label="Nouveau"></span>' : ''}
+        ${a.isNew ? `<span class="activity-row__new" role="img" aria-label="${t('social.new')}"></span>` : ''}
       </button>
       ${trailing}
     </div>`;
@@ -88,7 +88,7 @@ function reactionsGroupHtml(g) {
           <span class="activity-row__text"><b>${esc(text)}</b></span>
           <span class="cell__sub">${esc(reactorsLine(g.rows.map(personName)))} · ${esc(fmtAgo(first.at))}</span>
         </span>
-        ${isNew ? '<span class="activity-row__new" role="img" aria-label="Nouveau"></span>' : ''}
+        ${isNew ? `<span class="activity-row__new" role="img" aria-label="${t('social.new')}"></span>` : ''}
       </button>
     </div>`;
 }
@@ -96,15 +96,15 @@ function reactionsGroupHtml(g) {
 function meActivityHtml() {
   const a = socialActivity();
   if (!a.rows.length) {
-    if (a.loading || (!a.loadedAt && !a.error)) return '<div class="group"><div class="cell"><span class="cell__sub">Chargement…</span></div></div>';
-    if (a.error) return offlineNote(a.error === 'offline' ? 'Pas d\'Internet : l\'activité s\'affichera quand le réseau reviendra.' : socialErrorText(a.error));
-    return '<div class="group"><div class="cell"><span class="cell__sub social-empty">Aucune activité. Les réactions, les commentaires et les nouvelles personnes qui te suivent s\'affichent ici.</span></div></div>';
+    if (a.loading || (!a.loadedAt && !a.error)) return `<div class="group"><div class="cell"><span class="cell__sub">${t('social.loading')}</span></div></div>`;
+    if (a.error) return offlineNote(a.error === 'offline' ? t('social.activityOffline') : socialErrorText(a.error));
+    return `<div class="group"><div class="cell"><span class="cell__sub social-empty">${t('social.activityEmpty')}</span></div></div>`;
   }
   const groups = groupActivity(a.rows);
   const shown = meActivityAll ? groups : groups.slice(0, ME_ACTIVITY_SHOWN);
   // Tout voir : des lignes masquées ici, ou d'autres encore sur le serveur (!a.end)
   const more = (meActivityAll ? !a.end : groups.length > ME_ACTIVITY_SHOWN || !a.end)
-    ? `<button class="see-all" data-action="social-activity-more" ${a.loading ? 'disabled' : ''}>${a.loading ? 'Chargement…' : meActivityAll ? 'Afficher plus<span class="sr-text"> d\'activité</span>' : 'Tout voir<span class="sr-text"> l\'activité</span>'}${icon('chevron.right', 12)}</button>` : '';
+    ? `<button class="see-all" data-action="social-activity-more" ${a.loading ? 'disabled' : ''}>${a.loading ? t('social.loading') : meActivityAll ? t('social.showMoreActivity') : t('social.seeAllActivity')}${icon('chevron.right', 12)}</button>` : '';
   return `<div class="group activity">${shown.map(g => (g.kind === 'single' ? activityRowHtml(g.row) : reactionsGroupHtml(g))).join('')}</div>${more}`;
 }
 
@@ -114,21 +114,21 @@ function regularityHtml() {
   const { weeks, avg, span } = regularity(12);
   if (!span) return '';
   const max = Math.max(1, ...weeks.map(w => w.n)), cur = weeks[weeks.length - 1].n;
-  const avgTxt = fmtNum(avg, 1), period = plural(span, 'semaine', 'semaines');
-  const unit = avg >= 2 ? 'séances' : 'séance';   // « 1,5 séance », « 2 séances » (pluriel français dès 2)
+  const avgTxt = fmtNum(avg, 1), period = t('common.weeks', { n: span });
+  const unit = t('social.regUnit', { n: avg });   // « 1,5 séance », « 2 séances » (pluriel français dès 2), « 1.5 workouts »
   const bars = weeks.map((w, i) => `<span class="reg__bar${i === weeks.length - 1 ? ' reg__bar--now' : ''}" style="height:${w.n ? Math.max(12, Math.round(w.n / max * 100)) : 6}%"></span>`).join('');
   // Aucune séance dans la fenêtre (historique plus ancien) : un constat neutre plutôt qu'un « 0 » en grand
-  const none = `Aucune séance ces ${span} dernières semaines`;
-  const spoken = avg ? `${avgTxt} ${unit} par semaine en moyenne sur ${period}, ${plural(cur, 'séance', 'séances')} cette semaine` : none;
+  const none = t('social.regNone', { n: span });
+  const spoken = avg ? t('social.regSpoken', { avg: avgTxt, unit, period, cur: t('common.sessions', { n: cur }) }) : none;
   const head = avg
-    ? `<p class="reg__head" aria-hidden="true"><span class="reg__val num">${avgTxt}</span><span class="reg__lbl">${unit} par semaine</span></p>
-      <p class="reg__period" aria-hidden="true">en moyenne sur ${period}</p>`
+    ? `<p class="reg__head" aria-hidden="true"><span class="reg__val num">${avgTxt}</span><span class="reg__lbl">${t('social.regPerWeek', { unit })}</span></p>
+      <p class="reg__period" aria-hidden="true">${t('social.regAvgOver', { period })}</p>`
     : `<p class="reg__period" aria-hidden="true">${none}</p>`;
   return `
     <div class="reg" role="img" aria-label="${esc(spoken)}">
       ${head}
       <div class="reg__bars" aria-hidden="true">${bars}</div>
-      <p class="reg__axis" aria-hidden="true"><span>${esc(fmtDate(weeks[0].start, 'short'))}</span><span>cette semaine</span></p>
+      <p class="reg__axis" aria-hidden="true"><span>${esc(fmtDate(weeks[0].start, 'short'))}</span><span>${t('social.thisWeek')}</span></p>
     </div>`;
 }
 
@@ -140,16 +140,16 @@ function lastSessionHtml(row) {
   // [libellé affiché, valeur, phrase lue par VoiceOver]
   // Durée, volume, séries : le même ordre, le même calcul que la carte du fil (feedStatsHtml, js/features/social-ui.js)
   const n = seriesCount(s), v = reviewVolume(s.exercises), vol = v > 0 ? fmtVolume(v) : '';
-  const facts = [s.duration ? ['Durée', fmtDuration(s.duration), `durée ${fmtDuration(s.duration)}`] : null,
-    vol ? ['Volume', vol, `volume ${vol}`] : null,
-    [n > 1 ? 'Séries' : 'Série', String(n), plural(n, 'série', 'séries')]].filter(Boolean);
+  const facts = [s.duration ? [t('social.statDuration'), fmtDuration(s.duration), t('social.spokenDuration', { v: fmtDuration(s.duration) })] : null,
+    vol ? [t('social.statVolume'), vol, t('social.spokenVolume', { v: vol })] : null,
+    [t('social.statSets', { n }), String(n), t('common.sets', { n })]].filter(Boolean);
   const who = reacts.length ? `${stackHtml(reacts)}<span class="last__who-text"><b>${esc(reactorsLine(reacts.map(personName), 1))}</b></span>`
-    : '<span class="last__who-text">Aucune réaction pour l\'instant</span>';
+    : `<span class="last__who-text">${t('reaction.noneYetShort')}</span>`;
   return `
     <article class="last">
       <button class="last__main" data-action="social-open-session" data-owner="${esc(row.owner)}" data-id="${esc(row.id)}">
-        <span class="last__eyebrow">Dernière séance · ${esc(fmtDate(row.doneAt))}</span>
-        <span class="last__title">${esc(s.label)}</span>
+        <span class="last__eyebrow">${esc(t('social.lastSession', { date: fmtDate(row.doneAt) }))}</span>
+        <span class="last__title">${esc(publicLabel(s))}</span>
         <span class="sr-text">${esc(`, ${facts.map(f => f[2]).join(', ')}.`)}</span>
         <span class="last__facts" aria-hidden="true">${facts.map(([l, v]) => `<span class="last__fact"><span class="last__fact-val num">${statUnitHtml(v)}</span><span class="last__fact-lbl">${l}</span></span>`).join('')}</span>
         ${s.exercises.length ? `<span class="last__sum">${esc(feedExercisesLine(s))}</span>` : ''}
@@ -168,8 +168,8 @@ function mySessionRowHtml(row) {
   const s = row.s, n = reactionTotal(row.reactions);
   return `
     <button class="cell cell--nav mysess" data-action="social-open-session" data-owner="${esc(row.owner)}" data-id="${esc(row.id)}">
-      <span class="cell__body"><span class="cell__title">${esc(s.label)}</span><span class="cell__sub num">${esc(fmtDate(row.doneAt))} · ${esc(publicMetaLine(s))}</span></span>
-      ${n ? `<span class="mysess__count num">${plural(n, 'réaction', 'réactions')}</span>` : ''}
+      <span class="cell__body"><span class="cell__title">${esc(publicLabel(s))}</span><span class="cell__sub num">${esc(fmtDate(row.doneAt))} · ${esc(publicMetaLine(s))}</span></span>
+      ${n ? `<span class="mysess__count num">${t('reaction.count', { n })}</span>` : ''}
       ${icon('chevron.right', 16)}
     </button>`;
 }
@@ -178,7 +178,7 @@ function mySessionRowHtml(row) {
 function meSessionsHtml(st) {
   const f = socialFeed(SOCIAL_ME);
   if (meSessionsAll || !f.rows.length) {
-    return feedListHtml(SOCIAL_ME, { owner: false, empty: 'Aucune séance visible. Allume « Visible sur mon profil » au bilan d\'une séance.' });
+    return feedListHtml(SOCIAL_ME, { owner: false, empty: t('social.meSessionsEmpty') });
   }
   const rest = f.rows.slice(1, 1 + ME_SESSIONS_SHOWN);
   const total = Math.max(st.shown_sessions ?? 0, f.rows.length);
@@ -186,7 +186,7 @@ function meSessionsHtml(st) {
   const err = feedErrorNote(f.error);
   // Tout voir : des séances masquées ici, ou d'autres encore sur le serveur (!f.end)
   const all = total > 1 + rest.length || !f.end
-    ? `<button class="see-all" data-action="social-me-sessions-all">Tout voir · ${plural(total, 'séance', 'séances')}${icon('chevron.right', 12)}</button>` : '';
+    ? `<button class="see-all" data-action="social-me-sessions-all">${t('social.seeAllSessions', { sessions: t('common.sessions', { n: total }) })}${icon('chevron.right', 12)}</button>` : '';
   return `${err}${lastSessionHtml(f.rows[0])}
     ${rest.length ? `<div class="group mysess-list">${rest.map(mySessionRowHtml).join('')}</div>` : ''}
     ${all}`;
@@ -196,12 +196,12 @@ function meSessionsHtml(st) {
 function meRecordsHtml() {
   const recs = recentRecords();
   if (!recs.length) return '';
-  return `<h2 class="group-title group-title--large">Records</h2><div class="group">${recordRowsHtml(recs)}</div>`;
+  return `<h2 class="group-title group-title--large">${t('social.recordsTitle')}</h2><div class="group">${recordRowsHtml(recs)}</div>`;
 }
 
 function renderSocialMe() {
   const st = social.state || cleanSocialState({});
-  const name = account.profile?.username || st.username || 'Mon profil';
+  const name = account.profile?.username || st.username || t('social.myProfile');
   const since = memberSince(account.user?.created_at);
   const stat = (n, one, many, action, extra = '') => `
           <button class="me-stat" data-action="${action}" ${extra}>
@@ -209,35 +209,35 @@ function renderSocialMe() {
           </button>`;
   return `
     <div class="view view--grouped social-me-view">
-      ${navBar({ title: 'Mon profil', large: false })}
+      ${navBar({ title: t('social.myProfile'), large: false })}
       <div class="scr">
         ${reactHintHtml()}
-        <section class="athlete" aria-label="Mon profil">
+        <section class="athlete" aria-label="${t('social.myProfile')}">
           <div class="athlete__id">
             ${avatarHtml('l')}
-            <span class="athlete__text"><h2 class="athlete__name">${esc(name)}</h2>${since ? `<span class="athlete__sub">Membre depuis ${esc(fmtDate(since, 'month'))}</span>` : ''}</span>
-            <button class="social-pill athlete__edit" data-action="social-edit-profile" aria-label="Modifier mon pseudo et mon avatar">Modifier</button>
+            <span class="athlete__text"><h2 class="athlete__name">${esc(name)}</h2>${since ? `<span class="athlete__sub">${esc(t('social.memberSince', { date: fmtDate(since, 'month') }))}</span>` : ''}</span>
+            <button class="social-pill athlete__edit" data-action="social-edit-profile" aria-label="${t('social.editProfileAria')}">${t('common.edit')}</button>
           </div>
           ${cardBadgeHtml(account.user?.id, 'card-badge--me')}
           <div class="me-stats">
-            ${stat(st.shown_sessions, 'séance visible', 'séances visibles', 'social-me-sessions')}
-            ${stat(st.followers.length, 'te suit', 'te suivent', 'social-people', 'data-list="followers"')}
-            ${stat(st.following.length, 'suivi', 'suivis', 'social-people', 'data-list="following"')}
+            ${stat(st.shown_sessions, t('social.statVisibleOne'), t('social.statVisibleMany'), 'social-me-sessions')}
+            ${stat(st.followers.length, t('social.statFollowerOne'), t('social.statFollowerMany'), 'social-people', 'data-list="followers"')}
+            ${stat(st.following.length, t('social.statFollowingOne'), t('social.statFollowingMany'), 'social-people', 'data-list="following"')}
           </div>
           ${regularityHtml()}
         </section>
-        <h2 class="group-title group-title--large" id="meSessions">Séances</h2>
+        <h2 class="group-title group-title--large" id="meSessions">${t('social.sessionsTitle')}</h2>
         ${meSessionsHtml(st)}
-        <p class="group-foot">Seules les personnes que tu acceptes voient tes séances.</p>
+        <p class="group-foot">${t('social.onlyAccepted')}</p>
         ${meRecordsHtml()}
-        <h2 class="group-title group-title--large">Activité</h2>
+        <h2 class="group-title group-title--large">${t('social.activityTitle')}</h2>
         ${meActivityHtml()}
         <div class="group group--gap">
-          <button class="cell cell--action" data-action="social-invite">${icon('square.and.arrow.up', 20)}<span>Inviter un ami</span></button>
+          <button class="cell cell--action" data-action="social-invite">${icon('square.and.arrow.up', 20)}<span>${t('social.inviteFriend')}</span></button>
         </div>
         <div class="group">
           <button class="cell cell--nav" data-action="social-manage">
-            <span class="cell__body"><span class="cell__title">Gérer</span><span class="cell__sub">Demandes envoyées, comptes bloqués, désactiver</span></span>
+            <span class="cell__body"><span class="cell__title">${t('social.manage')}</span><span class="cell__sub">${t('social.manageSub')}</span></span>
             ${icon('chevron.right', 16)}
           </button>
         </div>
@@ -265,14 +265,14 @@ function renderSocialPeople(list) {
   const people = followers ? st.followers : st.following;
   const chevron = `<span class="social-row__chev" aria-hidden="true">${icon('chevron.right', 16)}</span>`;
   const rows = people.map(p => personRowHtml(p, followers
-    ? pill('social-remove-follower', p.user_id, 'Retirer', { aria: `Retirer ${personName(p)} : ne plus te suivre` })
+    ? pill('social-remove-follower', p.user_id, t('social.remove'), { aria: t('social.removeFollowerAria', { name: personName(p) }) })
     : chevron)).join('');
   return `
     <div class="view view--grouped social-people-view">
-      ${navBar({ title: followers ? 'Te suivent' : 'Suivis', large: false })}
+      ${navBar({ title: followers ? t('social.followersTitle') : t('social.followingTitle'), large: false })}
       <div class="scr">
-        <div class="group social-people">${rows || `<div class="cell"><span class="cell__sub social-empty">${followers ? 'Personne ne te suit pour l\'instant.' : 'Tu ne suis personne pour l\'instant.'}</span></div>`}</div>
-        <div class="group-foot">${followers ? 'Les personnes qui te suivent voient tes séances visibles. En retirer une ne la prévient pas.' : 'Tu vois les séances visibles des personnes que tu suis.'}</div>
+        <div class="group social-people">${rows || `<div class="cell"><span class="cell__sub social-empty">${followers ? t('social.noFollowers') : t('social.noFollowing')}</span></div>`}</div>
+        <div class="group-foot">${followers ? t('social.followersFoot') : t('social.followingFoot')}</div>
       </div>
     </div>`;
 }

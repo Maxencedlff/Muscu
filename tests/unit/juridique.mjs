@@ -156,6 +156,11 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     const doc = read('docs/NEWSLETTER.md');
     assert.ok(doc.includes(text), 'texte de la version en cours absent de docs/NEWSLETTER.md');
     assert.ok(doc.includes(`| ${version} |`), 'version absente du tableau des versions');
+    // Texte anglais : sa propre version (le serveur ne garde que la version), consignée elle aussi
+    const en = JSON.parse(run('JSON.stringify(NEWSLETTER_CONSENT_EN)'));
+    assert.match(en.version, /^v\d{1,3}$/);
+    assert.notEqual(en.version, version, 'version distincte du texte français');
+    assert.ok(doc.includes(`| ${en.version} |`) && doc.includes(en.text), 'texte anglais absent de docs/NEWSLETTER.md');
   });
 
   test('lettre : mêmes RPC dans la migration, le faux serveur, l\'app et le contrat', () => {
@@ -302,7 +307,7 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     assert.ok(fr.includes('MDLF Training') && fr.includes('Maxence de La Fouchardière'), 'app et éditeur nommés (règle de Google)');
     // Chemin réel dans l'app : Réglages › Compte › « Supprimer mon compte »
     assert.ok(fr.includes('Réglages › Compte') && fr.includes('Supprimer mon compte') && en.includes('Réglages › Compte'), 'chemin dans l\'app');
-    assert.ok(read('js/features/account-ui.js').includes('Supprimer mon compte'), 'bouton toujours dans l\'app');
+    assert.ok(read('js/features/account-ui.js').includes("t('account.deleteAccount')") && read('js/core/lang/fr/compte.js').includes('\'account.deleteAccount\': \'Supprimer mon compte\''), 'bouton toujours dans l\'app');
     // Demande sans l'app : e-mail de contact (aucun formulaire : la page reste sans script, CSP du site)
     assert.ok(/href="mailto:contact@mdlf\.app\?subject=Suppression%20de%20mon%20compte%20MDLF%20Training"/.test(fr), 'FR : demande par e-mail');
     assert.ok(/href="mailto:contact@mdlf\.app\?subject=Delete%20my%20MDLF%20Training%20account"/.test(en), 'EN : demande par e-mail');

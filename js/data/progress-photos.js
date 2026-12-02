@@ -28,10 +28,10 @@
 
 const PHOTO_MAX_PX  = 1200;
 const PHOTO_QUALITY = 0.8;
-const PHOTO_POSES   = [['face', 'Face'], ['side', 'Profil'], ['back', 'Dos']];
+const PHOTO_POSES   = [['face', t('photos.poseFace')], ['side', t('photos.poseSide')], ['back', t('photos.poseBack')]];
 const PHOTO_POSE_KEYS = PHOTO_POSES.map(([k]) => k);
 
-function photoPoseLabel(pose) { return PHOTO_POSES.find(([k]) => k === pose)?.[1] || 'Photo'; }
+function photoPoseLabel(pose) { return PHOTO_POSES.find(([k]) => k === pose)?.[1] || t('photos.posePhoto'); }
 
 // Dimensions après réduction : le côté le plus long ramené à max, jamais agrandi, au moins 1 px
 function photoFitSize(w, h, max = PHOTO_MAX_PX) {
@@ -82,8 +82,8 @@ function photoComparePair(list) {
 function photoCompareHint(list) {
   const last = (list || []).slice().sort((a, b) => b.date - a.date)[0];
   if (!last) return '';
-  const pose = { face: 'de face', side: 'de profil', back: 'de dos' }[last.pose] || 'de face';
-  return `Reprends une photo ${pose} un autre jour pour comparer.`;
+  const pose = { face: 'Face', side: 'Side', back: 'Back' }[last.pose] || 'Face';
+  return t(`photos.compareHint${pose}`);
 }
 function photosTotalBytes(list) { return (list || []).reduce((a, p) => a + (p.bytes || 0), 0); }
 

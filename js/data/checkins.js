@@ -11,7 +11,8 @@
 //  - checkinPrefill : ce que l'app sait déjà (dernière pesée, mensurations, jours de diète cochés, séances, et
 //    pas, sommeil et cardio lus dans Santé, docs/SANTE_COACH.md).
 //  - Textes : checkinValueText (fiche du coach), checkinScheduleText (« Chaque semaine · dimanche 18 h »),
-//    checkinMinutes (« environ 3 minutes »).
+//    checkinMinutes (« environ 3 minutes »), et checkinLabelShown / checkinBoundShown / checkinNameShown : un texte
+//    par défaut enregistré (en français) affiché dans la langue de l'app (docs/ANGLAIS.md).
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
@@ -25,9 +26,10 @@ const CHECKIN_TEXT_MAX = 1000;      // réponse écrite
 const CHECKIN_REPLY_MAX = 2000;     // réponse du coach
 const CHECKIN_GROUP_NAME_MAX = 40;  // nom d'un groupe d'élèves
 const CHECKIN_POSES = ['face', 'side', 'back'];   // mêmes poses que les photos de bilan (PHOTO_POSE_KEYS)
-const CHECKIN_POSE_LABELS = { face: 'Face', side: 'Profil', back: 'Dos' };
+const CHECKIN_POSE_LABELS = { face: t('checkin.poseFace'), side: t('checkin.poseSide'), back: t('checkin.poseBack') };
 const CHECKIN_MEASURE_KEYS = ['chest', 'waist', 'hips', 'shoulders', 'neck', 'armL', 'armR', 'thighL', 'thighR', 'calf'];   // BODY_MEASURE_KEYS
-const CHECKIN_CYCLE_PHASES = [['menses', 'Règles'], ['follicular', 'Après les règles'], ['ovulation', 'Ovulation'], ['luteal', 'Avant les règles'], ['unknown', 'Je ne sais pas']];
+// Clé gardée (réponse du bilan), libellé affiché dans la langue de l'app
+const CHECKIN_CYCLE_PHASES = [['menses', t('checkin.phaseMenses')], ['follicular', t('checkin.phaseFollicular')], ['ovulation', t('checkin.phaseOvulation')], ['luteal', t('checkin.phaseLuteal')], ['unknown', t('checkin.phaseUnknown')]];
 const CHECKIN_KEY_RE = /^(?:[a-z_]{3,20}|q[a-z0-9]{8})$/;
 const CHECKIN_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -37,15 +39,17 @@ const CHECKIN_NUMBER_RANGE = { kg: [25, 300], cm: [10, 250], steps: [0, 100000],
 
 // Catalogue fermé. group : rubrique de l'éditeur et de l'écran de l'élève (Corps, Activité et plan, Ressenti).
 // types : types permis (le premier par défaut). sensitive : jamais obligatoire, « Passer » toujours possible.
+// label, lo, hi : textes par défaut GARDÉS dans les modèles (en français, comme le serveur) ; affichés par
+// checkinLabelShown / checkinBoundShown. help : texte affiché seulement (langue de l'app).
 const CHECKIN_KINDS = Object.freeze([
-  { kind: 'weight', group: 'body', label: 'Poids', types: ['number'], unit: 'kg', icon: 'weight', help: 'Prérempli avec sa dernière pesée' },
-  { kind: 'measures', group: 'body', label: 'Mensurations', types: ['number'], unit: 'cm', icon: 'tape', help: 'Mensurations choisies', options: { keys: ['waist', 'hips', 'thighL'] } },
-  { kind: 'photos', group: 'body', label: 'Photos', types: ['photo'], icon: 'photo', help: 'Chiffrées de bout en bout', options: { poses: ['face', 'side', 'back'] } },
-  { kind: 'diet_adherence', group: 'activity', label: 'Respect du plan diète', types: ['auto'], icon: 'diet', help: 'Jours suivis, d\'après les repas cochés' },
-  { kind: 'training_adherence', group: 'activity', label: 'Respect de l\'entraînement', types: ['auto'], icon: 'programmes', help: 'Séances faites sur les séances du programme' },
-  { kind: 'steps', group: 'activity', label: 'Pas par jour', types: ['number'], unit: 'steps', icon: 'steps', help: 'Moyenne de la période' },
-  { kind: 'cardio', group: 'activity', label: 'Cardio', types: ['number'], unit: 'min', icon: 'heart', help: 'Minutes sur la période' },
-  { kind: 'pain', group: 'activity', label: 'Douleurs ou blessures', types: ['yesno', 'text'], icon: 'bandage', help: 'Où, depuis quand', sensitive: true },
+  { kind: 'weight', group: 'body', label: 'Poids', types: ['number'], unit: 'kg', icon: 'weight', help: t('checkin.helpWeight') },
+  { kind: 'measures', group: 'body', label: 'Mensurations', types: ['number'], unit: 'cm', icon: 'tape', help: t('checkin.helpMeasures'), options: { keys: ['waist', 'hips', 'thighL'] } },
+  { kind: 'photos', group: 'body', label: 'Photos', types: ['photo'], icon: 'photo', help: t('checkin.helpPhotos'), options: { poses: ['face', 'side', 'back'] } },
+  { kind: 'diet_adherence', group: 'activity', label: 'Respect du plan diète', types: ['auto'], icon: 'diet', help: t('checkin.helpDiet') },
+  { kind: 'training_adherence', group: 'activity', label: 'Respect de l\'entraînement', types: ['auto'], icon: 'programmes', help: t('checkin.helpTraining') },
+  { kind: 'steps', group: 'activity', label: 'Pas par jour', types: ['number'], unit: 'steps', icon: 'steps', help: t('checkin.helpSteps') },
+  { kind: 'cardio', group: 'activity', label: 'Cardio', types: ['number'], unit: 'min', icon: 'heart', help: t('checkin.helpCardio') },
+  { kind: 'pain', group: 'activity', label: 'Douleurs ou blessures', types: ['yesno', 'text'], icon: 'bandage', help: t('checkin.helpPain'), sensitive: true },
   // Sommeil : ressenti (échelle, par défaut) ou heures par nuit en moyenne (nombre, prérempli depuis Santé ; migration
   // 20261127050000_sante_coach.sql, qui ouvre ce type côté serveur)
   { kind: 'sleep', group: 'feel', label: 'Sommeil', types: ['scale', 'number'], scale: 5, lo: 'Mal', hi: 'Très bien', unit: 'h', icon: 'moon' },
@@ -56,17 +60,52 @@ const CHECKIN_KINDS = Object.freeze([
   { kind: 'fatigue', group: 'feel', label: 'Fatigue', types: ['scale'], scale: 5, lo: 'Aucune', hi: 'Très forte', icon: 'battery' },
   { kind: 'mood', group: 'feel', label: 'Humeur', types: ['scale'], scale: 5, lo: 'Au plus bas', hi: 'Excellente', icon: 'smile' },
   { kind: 'libido', group: 'feel', label: 'Libido', types: ['scale'], scale: 5, lo: 'Très basse', hi: 'Très haute', icon: 'heart', sensitive: true },
-  { kind: 'cycle', group: 'feel', label: 'Cycle menstruel', types: ['choice'], icon: 'calendar', help: 'Proposé à l\'élève, jamais imposé', sensitive: true },
+  { kind: 'cycle', group: 'feel', label: 'Cycle menstruel', types: ['choice'], icon: 'calendar', help: t('checkin.helpCycle'), sensitive: true },
 ]);
 const CHECKIN_KIND_IDS = CHECKIN_KINDS.map(k => k.kind);
-const CHECKIN_GROUPS = [['body', 'Corps'], ['activity', 'Activité et plan'], ['feel', 'Ressenti'], ['custom', 'Tes questions']];
+const CHECKIN_GROUPS = [['body', t('checkin.groupBody')], ['activity', t('checkin.groupActivity')], ['feel', t('checkin.groupFeel')], ['custom', t('checkin.groupCustom')]];
 const CHECKIN_CUSTOM_TYPES = ['scale', 'yesno', 'number', 'text'];
-const CHECKIN_TYPE_LABELS = { scale: 'Échelle', yesno: 'Oui/non', number: 'Nombre', text: 'Texte', photo: 'Photo', auto: 'Auto', choice: 'Choix' };
-const CHECKIN_UNIT_LABELS = { kg: 'kg', cm: 'cm', steps: 'pas/jour', min: 'min', h: 'h/nuit' };
-const CHECKIN_FREQS = [['week', 'Chaque semaine'], ['2weeks', 'Toutes les 2 semaines'], ['month', 'Chaque mois'], ['manual', 'À la demande']];
-const CHECKIN_WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];   // 0 = dimanche (getDay, extract(dow))
+const CHECKIN_TYPE_LABELS = { scale: t('checkin.typeScaleName'), yesno: t('checkin.typeYesNo'), number: t('checkin.typeNumber'), text: t('checkin.typeText'), photo: t('checkin.typePhoto'), auto: t('checkin.typeAuto'), choice: t('checkin.typeChoice') };
+const CHECKIN_UNIT_LABELS = { kg: 'kg', cm: 'cm', steps: t('checkin.unitSteps'), min: 'min', h: t('checkin.unitSleep') };
+const CHECKIN_FREQS = [['week', t('checkin.freqWeek')], ['2weeks', t('checkin.freq2Weeks')], ['month', t('checkin.freqMonth')], ['manual', t('checkin.freqManual')]];
+const CHECKIN_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => t(`checkin.weekday${d}`));   // 0 = dimanche (getDay, extract(dow))
 
 const checkinKind = kind => CHECKIN_KINDS.find(k => k.kind === kind) || null;
+
+// ── Textes par défaut, affichés dans la langue de l'app ─────
+// Un modèle garde ses textes tels qu'enregistrés (intitulés et bornes du catalogue, questions et noms des modèles
+// fournis : en français). Un texte resté celui par défaut s'affiche traduit ; un texte écrit par le coach, tel quel.
+const CHECKIN_KIND_TEXT = {
+  weight: ['kindWeight'], measures: ['kindMeasures'], photos: ['kindPhotos'], diet_adherence: ['kindDiet'], training_adherence: ['kindTraining'],
+  steps: ['kindSteps'], cardio: ['kindCardio'], pain: ['kindPain'], sleep: ['kindSleep', 'loSleep', 'hiSleep'], energy: ['kindEnergy', 'loEnergy', 'hiEnergy'],
+  hunger: ['kindHunger', 'loHunger', 'hiHunger'], stress: ['kindStress', 'loStress', 'hiStress'], digestion: ['kindDigestion', 'loDigestion', 'hiDigestion'],
+  fatigue: ['kindFatigue', 'loFatigue', 'hiFatigue'], mood: ['kindMood', 'loMood', 'hiMood'], libido: ['kindLibido', 'loLibido', 'hiLibido'], cycle: ['kindCycle'],
+};
+// Questions et noms des modèles fournis (CHECKIN_STARTERS), et nom de repli « Bilan »
+const CHECKIN_DEFAULT_TEXT = new Map([
+  ['Ta plus grande difficulté cette semaine ?', 'starterQWeek'], ['Ce qui a le mieux marché ce mois-ci ?', 'starterQBest'],
+  ['Ce que tu veux changer le mois prochain ?', 'starterQChange'],
+]);
+const CHECKIN_DEFAULT_NAMES = new Map([['Bilan', 'nameDefault'], ['Hebdo', 'starterWeekly'], ['Complet du mois', 'starterMonthly'], ['Express', 'starterExpress']]);
+// Intitulé affiché d'un suivi
+function checkinLabelShown(it) {
+  const label = String(it?.label ?? '');
+  const def = checkinKind(it?.kind), k = def && CHECKIN_KIND_TEXT[def.kind];
+  if (k && label === def.label) return t(`checkin.${k[0]}`);
+  if (it?.kind === 'custom' && CHECKIN_DEFAULT_TEXT.has(label)) return t(`checkin.${CHECKIN_DEFAULT_TEXT.get(label)}`);
+  return label;
+}
+// Borne affichée d'une échelle (side : 'lo' ou 'hi')
+function checkinBoundShown(it, side) {
+  const v = String(it?.[side] ?? '');
+  const def = checkinKind(it?.kind), k = def && CHECKIN_KIND_TEXT[def.kind]?.[side === 'lo' ? 1 : 2];
+  return k && v === def[side] ? t(`checkin.${k}`) : v;
+}
+// Nom affiché d'un modèle ou d'une demande
+function checkinNameShown(name) {
+  const n = String(name ?? '');
+  return CHECKIN_DEFAULT_NAMES.has(n) ? t(`checkin.${CHECKIN_DEFAULT_NAMES.get(n)}`) : n;
+}
 
 // Texte brut, une ligne, sans caractère de contrôle, borné ; '' si vide
 function checkinLine(v, max) {
@@ -140,9 +179,11 @@ function checkinDefaultItem(kind) {
   return checkinItemClean({ kind, type: d.types[0], label: d.label, scale: d.scale, lo: d.lo, hi: d.hi, options: d.options });
 }
 
-// Un nombre dans les bornes de son unité, arrondi au centième ; null sinon
+// Un nombre dans les bornes de son unité, arrondi au centième ; null sinon. Virgule décimale (« 72,5 ») ; en anglais, une
+// virgule suivie de trois chiffres sépare les milliers (« 10,000 » pas), le point est décimal (« 72.5 »)
 function checkinNumber(v, unit) {
-  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v.replace(',', '.').replace(/\s/g, '')) : NaN;
+  const raw = typeof v === 'string' && isEn() ? v.replace(/,(?=\d{3}(?!\d))/g, '') : v;
+  const n = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() ? Number(raw.replace(',', '.').replace(/\s/g, '')) : NaN;
   const [lo, hi] = CHECKIN_NUMBER_RANGE[unit] || CHECKIN_NUMBER_RANGE.custom;
   if (!Number.isFinite(n) || n < lo || n > hi) return null;
   return unit === 'steps' || unit === 'min' ? Math.round(n) : Math.round(n * 100) / 100;
@@ -161,7 +202,7 @@ function checkinValueClean(item, v) {
     const note = v.yes ? checkinText(v.note) : '';
     return note ? { yes: v.yes, note } : { yes: v.yes };
   }
-  if (item.type === 'text') { const t = checkinText(v); return t || undefined; }
+  if (item.type === 'text') { const txt = checkinText(v); return txt || undefined; }
   if (item.type === 'number' && item.kind === 'measures') {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
     const out = {};
@@ -195,8 +236,8 @@ function checkinAnswersClean(items, answers) {
 
 // ── Textes ──────────────────────────────────────────────────
 
-const CHECKIN_NF = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
-const CHECKIN_NF1 = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const CHECKIN_NF = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 });
+const CHECKIN_NF1 = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 function checkinUnitText(item) {
   if (item.kind === 'custom') return item.unit || '';
   return CHECKIN_UNIT_LABELS[item.unit] || '';
@@ -204,26 +245,26 @@ function checkinUnitText(item) {
 // Réponse lisible (fiche du coach, récapitulatif de l'élève) ; '—' sans réponse
 function checkinValueText(item, v) {
   if (v === undefined || v === null) return '—';
-  if (item.type === 'scale') return `${v} sur ${item.scale}`;
-  if (item.type === 'yesno') return `${v.yes ? 'Oui' : 'Non'}${v.note ? ` : ${v.note}` : ''}`;
+  if (item.type === 'scale') return t('checkin.valOutOf', { v, of: item.scale });
+  if (item.type === 'yesno') { const yn = t(v.yes ? 'common.yes' : 'common.no'); return v.note ? t('checkin.valNote', { v: yn, note: v.note }) : yn; }
   if (item.type === 'text') return v;
   if (item.type === 'number' && item.kind === 'measures') {
     return Object.entries(v).map(([k, cm]) => `${CHECKIN_MEASURE_LABELS[k] || k} ${CHECKIN_NF1.format(cm)} cm`).join(', ');
   }
-  if (item.type === 'number' && item.unit === 'h' && item.kind !== 'custom') return `${checkinHoursText(v)} par nuit`;
+  if (item.type === 'number' && item.unit === 'h' && item.kind !== 'custom') return t('checkin.perNight', { h: checkinHoursText(v) });
   if (item.type === 'number') { const u = checkinUnitText(item); return `${item.unit === 'kg' ? CHECKIN_NF1.format(v) : CHECKIN_NF.format(v)}${u ? ` ${u}` : ''}`; }
-  if (item.type === 'photo') return v.ids.length === 1 ? '1 photo' : `${v.ids.length} photos`;
-  if (item.type === 'auto') return item.kind === 'diet_adherence' ? `${v.done} jours sur ${v.of}` : `${v.done} sur ${v.of}`;
+  if (item.type === 'photo') return t('checkin.photoCount', { n: v.ids.length });
+  if (item.type === 'auto') return item.kind === 'diet_adherence' ? t('checkin.valDays', { done: v.done, of: v.of }) : t('checkin.valOutOf', { v: v.done, of: v.of });
   if (item.type === 'choice') return CHECKIN_CYCLE_PHASES.find(([k]) => k === v)?.[1] || '—';
   return '—';
 }
 // Heures décimales → « 7 h 15 », « 8 h », « 45 min »
 function checkinHoursText(h) {
   const m = Math.round(h * 60), hh = Math.floor(m / 60), mm = m % 60;
-  if (!hh) return `${mm} min`;
-  return mm ? `${hh} h ${String(mm).padStart(2, '0')}` : `${hh} h`;
+  if (!hh) return t('checkin.durM', { m: mm });
+  return mm ? t('checkin.durHM', { h: hh, m: String(mm).padStart(2, '0') }) : t('checkin.durH', { h: hh });
 }
-const CHECKIN_MEASURE_LABELS = { chest: 'Poitrine', waist: 'Taille', hips: 'Hanches', shoulders: 'Épaules', neck: 'Cou', armL: 'Bras gauche', armR: 'Bras droit', thighL: 'Cuisse gauche', thighR: 'Cuisse droite', calf: 'Mollet' };
+const CHECKIN_MEASURE_LABELS = { chest: t('checkin.mChest'), waist: t('checkin.mWaist'), hips: t('checkin.mHips'), shoulders: t('checkin.mShoulders'), neck: t('checkin.mNeck'), armL: t('checkin.mArmL'), armR: t('checkin.mArmR'), thighL: t('checkin.mThighL'), thighR: t('checkin.mThighR'), calf: t('checkin.mCalf') };
 // Nombre comparable d'une réponse (colonnes de la fiche Semaines, écarts entre deux bilans) ; null sinon
 function checkinValueNumber(item, v) {
   if (v === undefined || v === null) return null;
@@ -233,9 +274,9 @@ function checkinValueNumber(item, v) {
 }
 // Type affiché dans l'éditeur (« 1 à 5 », « kg », « Oui/non », « Auto »)
 function checkinTypeText(item) {
-  if (item.type === 'scale') return `1 à ${item.scale}`;
-  if (item.type === 'number') return checkinUnitText(item) || 'Nombre';
-  if (item.kind === 'cycle') return 'En option';
+  if (item.type === 'scale') return t('checkin.typeScale', { n: item.scale });
+  if (item.type === 'number') return checkinUnitText(item) || CHECKIN_TYPE_LABELS.number;
+  if (item.kind === 'cycle') return t('checkin.typeOptional');
   return CHECKIN_TYPE_LABELS[item.type] || '';
 }
 // Durée estimée pour l'élève : 10 s par échelle ou oui/non, 15 s par nombre, 40 s par texte, 30 s par photo ;
@@ -247,11 +288,11 @@ function checkinMinutes(items) {
 }
 // « Chaque semaine · dimanche 18 h », « Chaque mois · le 1er, 9 h », « À la demande »
 function checkinScheduleText(s) {
-  if (!s || s.freq === 'manual') return 'À la demande';
+  if (!s || s.freq === 'manual') return t('checkin.freqManual');
   const f = CHECKIN_FREQS.find(([k]) => k === s.freq)?.[1] || '';
-  const h = Number.isInteger(s.send_hour) ? `${s.send_hour} h` : '';
-  if (s.freq === 'month') return `${f} · le ${s.monthday === 1 ? '1er' : s.monthday}${h ? `, ${h}` : ''}`;
-  return `${f} · ${CHECKIN_WEEKDAYS[s.weekday] || ''}${h ? ` ${h}` : ''}`;
+  const h = Number.isInteger(s.send_hour) ? t('checkin.sendHour', { h: s.send_hour }) : '';
+  if (s.freq === 'month') return t('checkin.scheduleMonth', { f, d: s.monthday, h });
+  return t('checkin.scheduleWeek', { f, day: CHECKIN_WEEKDAYS[s.weekday] || '', h });
 }
 
 // ── Préremplissage (app de l'élève) ────────────────────────
@@ -290,7 +331,7 @@ function checkinPrefill(items, ctx = {}) {
 
 // ── Nettoyage de ce que rend le serveur ────────────────────
 
-const checkinTs = v => { const t = typeof v === 'string' ? Date.parse(v) : NaN; return Number.isFinite(t) ? t : null; };
+const checkinTs = v => { const ms = typeof v === 'string' ? Date.parse(v) : NaN; return Number.isFinite(ms) ? ms : null; };
 // Une demande (élève ou coach) : items figés au moment de l'envoi, réponses, retour du coach
 function cleanCheckinRequest(raw) {
   if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !CHECKIN_UUID_RE.test(raw.id)) return null;

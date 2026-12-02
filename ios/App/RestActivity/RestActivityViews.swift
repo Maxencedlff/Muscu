@@ -71,7 +71,7 @@ struct RestNextLine: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Text(isStale ? "Maintenant :" : "Ensuite :")
+            Text(isStale ? L("Maintenant :", "Now:") : L("Ensuite :", "Next:"))
                 .fontWeight(.semibold)
                 .foregroundStyle(tint)
                 .layoutPriority(1)
@@ -136,14 +136,14 @@ struct RestLockScreenView: View {
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(.secondary)
                     if isStale {
-                        Text(state.isEffort ? "Repos" : "C'est reparti")
+                        Text(state.isEffort ? L("Repos", "Rest") : L("C'est reparti", "Back to it"))
                             .font(.system(size: 30, weight: .bold, design: .rounded))
                             .foregroundStyle(tint)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                         // Reste vrai même affiché longtemps (app tuée par le système pendant le repos) :
                         // le système fait avancer cette durée seul (WidgetKit, « Displaying dynamic dates »)
-                        Text("Fini depuis \(state.endDate, style: .relative)")
+                        (Text(L("Fini depuis ", "Finished ")) + Text(state.endDate, style: .relative) + Text(L("", " ago")))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
@@ -158,7 +158,7 @@ struct RestLockScreenView: View {
 
                 if !isStale {
                     VStack(alignment: .trailing, spacing: 1) {
-                        Text(state.isEffort ? "Fin" : "Reprise")
+                        Text(state.isEffort ? L("Fin", "End") : L("Reprise", "Resume"))
                             .font(.caption.weight(.medium))
                             .foregroundStyle(.secondary)
                         Text(state.endDate, style: .time)

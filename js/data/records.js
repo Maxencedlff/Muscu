@@ -447,7 +447,7 @@ function recordGainTxt(r) {
   const d = round3(r.after - r.before);
   switch (r.kind) {
     case 'charge': case 'lest': return `${fmtW(d)} ${unitLbl()}`;
-    case 'reps':     return plural(d, 'rep', 'reps');
+    case 'reps':     return t('common.reps', { n: d });
     case 'temps':    return fmtSeconds(d);
     case 'duree':    return `${fmtNum(d)} min`;
     case 'distance': return `${fmtNum(d)} km`;
@@ -477,7 +477,7 @@ function liveExerciseBadges(ex, prior) {
   });
   top.forEach((r, s) => out.set(recordSource(s), notedLabel(r)));
   const e1s = !noted.length && e1rmRecordSet(ex, prior, done);
-  if (e1s) out.set(recordSource(e1s), 'Record 1RM est.');
+  if (e1s) out.set(recordSource(e1s), t('record.e1rm'));
   return out;
 }
 // Badge d'une série validée de l'exercice (liveExerciseBadges) : « Record charge », « Record 5 km »,
@@ -532,9 +532,10 @@ function pickRecordSet(sets, r) {
 function recordDistTxt(d) { return ROW_RECORD_KM.includes(d) ? `${fmtNum(d * 1000)} m` : `${fmtNum(d)} km`; }
 // Libellé : « Record charge », « Record 5 km »…
 function notedLabel(r, d = r.d) {
-  if (r.kind === 'allure') return `Record ${recordDistTxt(d)}`;
-  return { charge: 'Record charge', lest: 'Record lest', reps: 'Record reps', aide: 'Record aide', temps: 'Record temps',
-    duree: 'Record durée', distance: 'Record distance' }[r.kind] || 'Record';
+  if (r.kind === 'allure') return t('record.dist', { dist: recordDistTxt(d) });
+  const key = { charge: 'record.charge', lest: 'record.lest', reps: 'record.reps', aide: 'record.aide', temps: 'record.temps',
+    duree: 'record.duree', distance: 'record.distance' }[r.kind];
+  return t(key || 'record.generic');
 }
 // Valeur d'un record (after, ou before avec which = 'before') : « 100 kg », « +20 kg », « aide 10 kg »,
 // « 80 kg × 10 », « 1 min 15 · +10 kg », « 45 min », « 12,5 km », « 4:50 /km »
@@ -542,12 +543,13 @@ function notedValueTxt(r, which = 'after') {
   const v = r[which], u = unitLbl(), ex = { name: r.ex };
   switch (r.kind) {
     case 'charge':   return `${fmtW(v)} ${u}`;
-    case 'lest':     return v > 0 ? `+${fmtW(v)} ${u}` : 'sans lest';
-    case 'aide':     return v > 0 ? `aide ${fmtW(v)} ${u}` : 'sans aide';
+    case 'lest':     return v > 0 ? `+${fmtW(v)} ${u}` : t('record.noLest');
+    case 'aide':     return v > 0 ? t('record.aideVal', { w: fmtW(v), u }) : t('record.noAide');
     case 'reps': {
-      if (!(r.w > 0)) return `${v} reps`;
+      const reps = t('record.repsVal', { n: v });
+      if (!(r.w > 0)) return reps;
       const k = loadKind(ex);
-      return k === 'lest' ? `${v} reps · +${fmtW(r.w)} ${u}` : k === 'aide' ? `${v} reps · aide ${fmtW(r.w)} ${u}` : `${fmtW(r.w)} ${u} × ${v}`;
+      return k === 'lest' ? `${reps} · +${fmtW(r.w)} ${u}` : k === 'aide' ? `${reps} · ${t('record.aideVal', { w: fmtW(r.w), u })}` : `${fmtW(r.w)} ${u} × ${v}`;
     }
     case 'temps':    return `${fmtSeconds(v)}${r.w > 0 ? ` · +${fmtW(r.w)} ${u}` : ''}`;
     case 'duree':    return `${fmtNum(v)} min`;
@@ -558,5 +560,5 @@ function notedValueTxt(r, which = 'after') {
 }
 // Ligne du fil des amis : « Squat 100 kg », « Course 5 km en 4:50 /km »
 function notedFeedTxt(r) {
-  return r.kind === 'allure' ? `${r.ex} ${recordDistTxt(r.d)} à ${notedValueTxt(r)}` : `${r.ex} ${notedValueTxt(r)}`;
+  return r.kind === 'allure' ? t('record.feedPace', { ex: exName(r.ex), dist: recordDistTxt(r.d), val: notedValueTxt(r) }) : `${exName(r.ex)} ${notedValueTxt(r)}`;
 }

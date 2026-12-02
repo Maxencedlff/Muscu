@@ -16,23 +16,25 @@
 // Motifs propres à une photo (même fonction report que pour un profil : kind 'profile', ref 'photo:<id>').
 // « Ce n'est pas cette personne » : la photo de quelqu'un d'autre (droit à l'image).
 const PPH_REPORT_REASONS = [
-  { key: 'sexuel', reason: 'sexuel', label: 'Nudité ou contenu sexuel' },
-  { key: 'violence', reason: 'violence', label: 'Violence ou image choquante' },
-  { key: 'haine', reason: 'haine', label: 'Symbole ou propos haineux' },
-  { key: 'usurpation', reason: 'autre', label: 'Ce n\'est pas cette personne', details: 'Photo de profil : ce n\'est pas cette personne' },
-  { key: 'autre', reason: 'autre', label: 'Autre chose' },
+// details : envoyé à l'équipe de modération, toujours en français
+  { key: 'sexuel', reason: 'sexuel', get label() { return t('social.pphReportSexual'); } },
+  { key: 'violence', reason: 'violence', get label() { return t('social.pphReportViolence'); } },
+  { key: 'haine', reason: 'haine', get label() { return t('social.pphReportHate'); } },
+  { key: 'usurpation', reason: 'autre', get label() { return t('social.pphReportNotThem'); }, details: 'Photo de profil : ce n\'est pas cette personne' },
+  { key: 'autre', reason: 'autre', get label() { return t('social.reportOther'); } },
 ];
+// Clé du dictionnaire (js/core/lang/*/social.js) de chaque erreur
 const PPH_ERROR_TEXT = {
-  offline: 'Pas d\'Internet : réessaie avec du réseau.',
-  disabled: 'Les photos de profil sont indisponibles pour le moment.',
-  not_allowed: 'La photo de profil fait partie de MDLF Pro.',
-  banned: 'Ta photo de profil a été retirée après des signalements. Écris à contact@mdlf.app si c\'est une erreur.',
-  rate_limited: 'Tu as changé de photo plusieurs fois aujourd\'hui. Réessaie demain.',
-  unreadable: 'Cette image ne peut pas être lue. Choisis-en une autre.',
-  too_big: 'Cette image est trop lourde, même réduite. Choisis-en une autre.',
-  busy: 'Envoi déjà en cours.',
+  offline: 'social.errOffline',
+  disabled: 'social.pphErrDisabled',
+  not_allowed: 'social.pphErrNotAllowed',
+  banned: 'social.pphErrBanned',
+  rate_limited: 'social.pphErrRate',
+  unreadable: 'social.pphErrUnreadable',
+  too_big: 'social.pphErrTooBig',
+  busy: 'social.errBusy',
 };
-const pphErrorText = k => PPH_ERROR_TEXT[k] || 'L\'envoi n\'a pas abouti. Réessaie.';
+const pphErrorText = k => t(Object.hasOwn(PPH_ERROR_TEXT, k) ? PPH_ERROR_TEXT[k] : 'social.pphErrFailed');
 
 // Feuille ouverte : étape ('choose' | 'preview' | 'sending'), image préparée et son URL d'aperçu
 let pphView = { stage: 'choose', enc: null, url: null };
@@ -44,8 +46,8 @@ function pphFree() {
   const cover = accessStatus() === 'coach_team' ? accessCoachCover() : null;
   return cover && ['active', 'grace'].includes(cover.state) ? 'team' : null;
 }
-const PPH_FREE_TEXT = { coach: 'Offerte aux coachs.', get team() { return `Offerte par ${myCoachWord('ton')}.`; } };
-function pphProTag() { return pphFree() ? '' : '<span class="pro-tag" aria-label="fonction Pro">Pro</span>'; }
+const PPH_FREE_TEXT = { get coach() { return t('social.pphFreeCoach'); }, get team() { return t('social.pphFreeTeam', { coach: myCoachWord('ton') }); } };
+function pphProTag() { return pphFree() ? '' : `<span class="pro-tag" aria-label="${t('social.pphProAria')}">Pro</span>`; }
 
 // ── Réglages › Compte ───────────────────────────────────────
 function profilePhotoCellHtml() {
@@ -53,12 +55,13 @@ function profilePhotoCellHtml() {
   if (!profilePhotoOn()) return '';
   // Une seule ligne pour la photo et l'avatar (6e panel) : la valeur dit ce qui est montré aux autres
   const p = myProfilePhoto(), av = validAvatar(account.profile?.avatar);
-  const value = p && !p.hidden && proFeatureAllowed() ? 'Photo' : p?.hidden ? 'Masquée' : av ? 'Avatar' : 'Aucune';
+  const value = p && !p.hidden && proFeatureAllowed() ? 'photo' : p?.hidden ? 'hidden' : av ? 'avatar' : 'none';
+  const shown = t({ photo: 'social.pphPhoto', hidden: 'social.pphHidden', avatar: 'social.pphAvatar', none: 'social.noneF' }[value]);
   return `
           <button class="cell cell--nav" data-action="pph-open">
-            <span class="cell__body"><span class="cell__title">Photo de profil ${pphProTag()}</span></span>
-            <span class="cell__value pph-cell__value">${value === 'Photo' ? `<span class="visually-hidden">Photo</span>${avatarHtml('m')}`
-              : `${value}${value === 'Avatar' ? ` <span class="account-emoji" aria-hidden="true">${esc(av)}</span>` : ''}`}</span>
+            <span class="cell__body"><span class="cell__title">${t('social.pphTitle')} ${pphProTag()}</span></span>
+            <span class="cell__value pph-cell__value">${value === 'photo' ? `<span class="visually-hidden">${shown}</span>${avatarHtml('m')}`
+              : `${shown}${value === 'avatar' ? ` <span class="account-emoji" aria-hidden="true">${esc(av)}</span>` : ''}`}</span>
             ${icon('chevron.right', 16)}
           </button>`;
 }
@@ -68,32 +71,32 @@ function pphSheetBody() {
   const v = pphView, p = myProfilePhoto();
   const free = pphFree(), allowed = proFeatureAllowed();
   // Coach : son affiche de coach (qu'il partage lui-même) peut aussi la montrer
-  const poster = coachRole().isCoach === true ? ' Ton affiche de coach montre aussi cette photo.' : '';
+  const poster = coachRole().isCoach === true ? t('social.pphPoster') : '';
   // En très grand texte (5e panel), une phrase courte, la règle dans un détail repliable : les boutons restent hauts
-  const who = `Visible seulement de tes amis et de ${myCoachWord('ton')}.`, rule = `${poster.trim()} Pas de nudité ni d'image choquante : une photo signalée est masquée.`.trim();
+  const who = t('social.pphWho', { coach: myCoachWord('ton') }), rule = `${poster.trim()} ${t('social.pphRule')}`.trim();
   const scope = `<span class="pph-scope-full">${who} ${rule}</span><span class="pph-scope-short">${who}</span>`;
-  const rules = `<details class="pph-rules"><summary>Ce qui est permis</summary><p>${rule}</p></details>`;
+  const rules = `<details class="pph-rules"><summary>${t('social.pphAllowed')}</summary><p>${rule}</p></details>`;
   if (v.stage !== 'choose' && v.url) {
     const sending = v.stage === 'sending';
     return `
-      <div class="pph-preview"><img class="pph-preview__img" src="${esc(v.url)}" alt="Aperçu de ta photo de profil, recadrée en carré" draggable="false"></div>
-      <p class="pph-lead">Ta photo, recadrée en carré. ${scope}</p>${rules}
+      <div class="pph-preview"><img class="pph-preview__img" src="${esc(v.url)}" alt="${t('social.pphPreviewAlt')}" draggable="false"></div>
+      <p class="pph-lead">${t('social.pphPreviewLead')} ${scope}</p>${rules}
       <div class="pph-actionbar">
-        <button class="btn btn--primary btn--full" data-action="pph-use" ${sending ? 'disabled aria-busy="true"' : ''}>${sending ? 'Envoi…' : 'Utiliser cette photo'}</button>
-        <button class="btn btn--secondary btn--full pph-gap" data-action="pph-pick" ${sending ? 'disabled' : ''}>Choisir une autre photo</button>
+        <button class="btn btn--primary btn--full" data-action="pph-use" ${sending ? 'disabled aria-busy="true"' : ''}>${sending ? t('social.pphSending') : t('social.pphUse')}</button>
+        <button class="btn btn--secondary btn--full pph-gap" data-action="pph-pick" ${sending ? 'disabled' : ''}>${t('social.pphPickOther')}</button>
       </div>`;
   }
-  const notice = p?.hidden ? '<p class="pph-note" role="status">Ta photo est masquée après un signalement, le temps que nous la vérifions (24 heures au plus).</p>'
-    : p && !allowed ? '<p class="pph-note" role="status">Ta photo n\'est plus montrée : elle fait partie de MDLF Pro. Ton avatar la remplace.</p>' : '';
+  const notice = p?.hidden ? `<p class="pph-note" role="status">${t('social.pphNoteHidden')}</p>`
+    : p && !allowed ? `<p class="pph-note" role="status">${t('social.pphNoteNotAllowed')}</p>` : '';
   return `
       <div class="pph-preview">${avatarHtml('xl')}</div>
       <p class="pph-lead">${scope}</p>${rules}
       ${notice}
-      <div class="pph-actionbar pph-actionbar--mid">${allowed ? `<button class="btn btn--primary btn--full" data-action="pph-pick">${p ? 'Changer de photo' : 'Choisir une photo'}</button>`
-        : `<button class="btn btn--primary btn--full" data-action="pph-offer">Choisir une photo ${pphProTag()}</button>`}</div>
-      <button class="btn btn--secondary btn--full pph-gap" data-action="pph-avatar">${validAvatar(account.profile?.avatar) ? 'Changer l\'avatar' : 'Choisir un avatar'}</button>
-      ${p ? `<button class="btn btn--danger btn--full pph-gap" data-action="pph-remove">Retirer la photo</button>` : ''}
-      <p class="pph-foot">${PPH_FREE_TEXT[free] || 'Comprise dans MDLF Pro.'} Recadrée en carré et envoyée sans la localisation ni aucune autre donnée de la photo. Si elle ne s'affiche pas, ton avatar la remplace.</p>`;
+      <div class="pph-actionbar pph-actionbar--mid">${allowed ? `<button class="btn btn--primary btn--full" data-action="pph-pick">${p ? t('social.pphChange') : t('social.pphChoose')}</button>`
+        : `<button class="btn btn--primary btn--full" data-action="pph-offer">${t('social.pphChoose')} ${pphProTag()}</button>`}</div>
+      <button class="btn btn--secondary btn--full pph-gap" data-action="pph-avatar">${validAvatar(account.profile?.avatar) ? t('social.pphChangeAvatar') : t('social.pphChooseAvatar')}</button>
+      ${p ? `<button class="btn btn--danger btn--full pph-gap" data-action="pph-remove">${t('social.pphRemove')}</button>` : ''}
+      <p class="pph-foot">${PPH_FREE_TEXT[free] || t('social.pphIncluded')}${t('social.pphFoot')}</p>`;
 }
 function pphSheetPaint() {
   const el = document.querySelector('.pph-sheet');
@@ -103,7 +106,7 @@ async function pphOpenSheet() {
   if (!profilePhotoOn()) return;
   if (pph.state?.banned) { showToast(pphErrorText('banned'), { error: true }); return; }
   pphView = { stage: 'choose', enc: null, url: null };
-  await sheet({ title: 'Photo de profil', cancel: 'Fermer', confirm: '', body: `<div class="pph-sheet">${pphSheetBody()}</div>` });
+  await sheet({ title: t('social.pphTitle'), cancel: t('common.close'), confirm: '', body: `<div class="pph-sheet">${pphSheetBody()}</div>` });
   pphClearPreview();
 }
 function pphClearPreview() {
@@ -151,31 +154,31 @@ async function pphUse(el) {
   // Coach : l'image d'origine reste sur l'iPhone pour son affiche (plus nette que les 512 px envoyés)
   if (pphView.file && typeof coachPosterKeepOriginal === 'function') coachPosterKeepOriginal(pphView.file);
   document.querySelector('.pph-sheet')?.closest('.sheet-root')?._close?.(null);
-  showToast('Photo de profil enregistrée', { screen: true });   // 7e panel : ne suit pas sur l'écran suivant
+  showToast(t('social.pphSaved'), { screen: true });   // 7e panel : ne suit pas sur l'écran suivant
   if (currentView() === 'account') render();
 }
 
 async function pphRemoveFlow() {
-  if (!(await confirmSheet('Retirer ta photo ?', `Elle est effacée du serveur. Ton avatar la remplace auprès de tes amis et de ${myCoachWord('ton')}.`, 'Retirer'))) return;
+  if (!(await confirmSheet(t('social.pphRemoveTitle'), t('social.pphRemoveMsg', { coach: myCoachWord('ton') }), t('social.remove')))) return;
   const r = await profilePhotoRemove();
   if (!r.ok) { showToast(pphErrorText(r.kind), { error: true }); return; }
   if (typeof posterPhotoClear === 'function') posterPhotoClear(account.user?.id);   // et sa copie pour l'affiche
   document.querySelector('.pph-sheet')?.closest('.sheet-root')?._close?.(null);
-  showToast('Photo retirée');
+  showToast(t('social.pphRemoved'));
   if (currentView() === 'account') render();
 }
 
 // ── Profil d'un ami : signaler sa photo ─────────────────────
 function profilePhotoReportCellHtml(uid) {
   pphShownKey = pphKey(uid);
-  return profilePhotoIdOf(uid) ? `<button class="cell cell--destructive" data-action="pph-report" data-uid="${esc(uid)}">Signaler la photo</button>` : '';
+  return profilePhotoIdOf(uid) ? `<button class="cell cell--destructive" data-action="pph-report" data-uid="${esc(uid)}">${t('social.pphReport')}</button>` : '';
 }
 async function pphReportFlow(uid) {
   const id = profilePhotoIdOf(uid);
   if (!id) return;
   const name = personName(socialPerson(uid) || {});
-  const key = await dialog({ type: 'sheet', title: 'Signaler la photo', message: `Pourquoi ? ${name} ne saura pas que c'est toi.`,
-    actions: [...PPH_REPORT_REASONS.map(r => ({ label: r.label, value: r.key })), { label: 'Annuler', style: 'cancel' }] });
+  const key = await dialog({ type: 'sheet', title: t('social.pphReport'), message: t('social.reportWhy', { name }),
+    actions: [...PPH_REPORT_REASONS.map(r => ({ label: r.label, value: r.key })), { label: t('common.cancel'), style: 'cancel' }] });
   const why = PPH_REPORT_REASONS.find(r => r.key === key);
   if (!why) return;
   const r = await socialReport({ target: uid, kind: 'profile', ref: `photo:${id}`, reason: why.reason, details: why.details || '' });
@@ -183,8 +186,8 @@ async function pphReportFlow(uid) {
   profilePhotoHide(uid, id);   // plus montrée ici, sans attendre
   haptic();
   render();
-  const block = await dialog({ title: 'Signalement envoyé', message: `Merci. La photo n'est plus affichée chez toi, et nous la vérifions sous 24 heures. Tu peux aussi bloquer ${name}.`,
-    actions: [{ label: 'Bloquer', value: true, style: 'destructive' }, { label: 'OK', style: 'preferred' }] });
+  const block = await dialog({ title: t('social.reportSent'), message: t('social.pphReportedMsg', { name }),
+    actions: [{ label: t('social.block'), value: true, style: 'destructive' }, { label: t('common.ok'), style: 'preferred' }] });
   if (block === true) await blockFlow(uid, { confirm: false });
 }
 

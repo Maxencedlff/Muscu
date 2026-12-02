@@ -67,6 +67,59 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     assert.ok(!FORM_KINDS.includes('checkin') && !FORM_KINDS.includes('checkin_reminder'), 'pas de forme demandée pour un bilan');
   });
 
+  test('push : chaque type en français (langue absente ou autre) et en anglais (lang en, posée par langs_for_push)', async () => {
+    const { pushMessage, withLangs, PUSH_KINDS, PUSH_KINDS_EN } = await load();
+    const uid = '11111111-2222-4333-8444-555555555555';
+    // [ligne, français attendu, anglais attendu] : tous les types de PUSH_KINDS, plus le plan de nutrition
+    const cases = [
+      [{ reaction: 'like', label: 'Push' }, ['Nouvelle réaction', 'max.dlf a réagi ❤️ à ta séance Push'], ['New Reaction', 'max.dlf reacted ❤️ to your workout Push']],
+      [{}, ['Nouvelle réaction', 'max.dlf a aimé ta séance'], ['New Reaction', 'max.dlf liked your workout']],
+      [{ kind: 'follow_request', ref: '' }, ['Nouvelle demande', 'max.dlf veut suivre tes séances'], ['New Follow Request', 'max.dlf wants to follow your workouts']],
+      [{ kind: 'coach_note' }, ['Commentaire du coach', 'max.dlf a commenté ta séance'], ['Comment from Your Coach', 'max.dlf commented on your workout']],
+      [{ kind: 'coach_note', actor_form: 'elle' }, ['Commentaire de la coach', 'max.dlf a commenté ta séance'], ['Comment from Your Coach', 'max.dlf commented on your workout']],
+      [{ kind: 'coach_programme', ref: 'prog1' }, ['Nouveau programme', 'max.dlf t’a envoyé un programme'], ['New Program', 'max.dlf sent you a program']],
+      [{ kind: 'coach_programme', ref: 'diet_1' }, ['Plan de nutrition', 'max.dlf t’a envoyé un plan de nutrition'], ['Meal Plan', 'max.dlf sent you a meal plan']],
+      [{ kind: 'comment', ref: 's-2' }, ['Nouveau commentaire', 'max.dlf a commenté ta séance'], ['New Comment', 'max.dlf commented on your workout']],
+      [{ kind: 'chat_message', ref: uid }, ['Nouveau message', 'max.dlf t’a envoyé un message'], ['New Message', 'max.dlf sent you a message']],
+      [{ kind: 'student_session', ref: `${uid}/s-1`, label: 'Push', minutes: 52 }, ['Séance terminée', 'max.dlf a terminé Push · 52 min'], ['Workout Finished', 'max.dlf finished Push · 52 min']],
+      [{ kind: 'student_session', ref: `${uid}/s-1` }, ['Séance terminée', 'max.dlf a terminé une séance'], ['Workout Finished', 'max.dlf finished a workout']],
+      [{ kind: 'student_digest', ref: '', count: 12 }, ['Séances terminées', '12 élèves ont terminé leur séance'], ['Workouts Finished', '12 clients finished their workouts']],
+      [{ kind: 'student_digest', ref: '', count: 1 }, ['Séances terminées', '1 élève a terminé sa séance'], ['Workouts Finished', '1 client finished their workout']],
+      [{ kind: 'checkin', ref: uid }, ['Bilan à remplir', 'max.dlf t’a demandé ton bilan'], ['Check-In Due', 'max.dlf asked for your check-in']],
+      [{ kind: 'checkin_reminder', ref: uid }, ['Rappel : ton bilan', 'max.dlf attend ton bilan'], ['Reminder: Your Check-In', 'max.dlf is waiting for your check-in']],
+      [{ kind: 'chat_message', ref: uid, actor_name: null }, ['Nouveau message', 'Quelqu’un t’a envoyé un message'], ['New Message', 'Someone sent you a message']],
+    ];
+    const seen = new Set();
+    for (const [o, [frT, frB], [enT, enB]] of cases) {
+      seen.add(o.kind || 'reaction');
+      for (const lang of [undefined, 'fr', 'de', 'EN']) {
+        const m = pushMessage(row({ ...o, lang }));
+        sameJSON([m.title, m.body], [frT, frB], `français (${lang}) : ${o.kind || 'reaction'}`);
+      }
+      const en = pushMessage(row({ ...o, lang: 'en' }));
+      sameJSON([en.title, en.body], [enT, enB], `anglais : ${o.kind || 'reaction'}`);
+      assert.equal(en.kind, pushMessage(row(o)).kind);
+      assert.equal(en.ref, pushMessage(row(o)).ref, 'même écran au toucher');
+      assert.ok(!/[àâçéèêëîïôûù«»]/i.test(en.title + en.body), `aucun texte français en anglais : ${en.body}`);
+    }
+    sameJSON([...seen].sort(), Object.keys(PUSH_KINDS).sort(), 'chaque type vérifié');
+    sameJSON(Object.keys(PUSH_KINDS_EN).sort(), Object.keys(PUSH_KINDS).sort(), 'mêmes types en anglais');
+    // Mêmes règles de contenu en anglais : nom borné, jamais une charge ni le texte reçu
+    assert.ok(!/140|Squat|texte privé/.test(JSON.stringify([
+      pushMessage(row({ kind: 'student_session', label: 'Push', weight: '140', exercises: [{ name: 'Squat' }], lang: 'en' })),
+      pushMessage(row({ kind: 'chat_message', ref: uid, body: 'texte privé', lang: 'en' }))])));
+    assert.equal(pushMessage(row({ reaction: '<b>x</b>', lang: 'en' })).body, 'max.dlf liked your workout', 'sorte inconnue : générique');
+    sameJSON(pushMessage(row({ kind: 'toString', lang: 'en' })), { skip: 'unknown_kind' }, 'clé héritée : aucun type');
+    sameJSON(pushMessage(row({ kind: 'student_digest', ref: '', count: 0, lang: 'en' })), { skip: 'invalid_count' });
+    // Réponse de langs_for_push posée sur les lignes : 'en' seulement, rien d'autre ne change
+    const rows = [row({ id: 1 }), row({ id: 2 }), row({ id: 3 })];
+    sameJSON(withLangs(rows, { 1: 'en', 2: 'de', 9: 'en' }).map(r => r.lang ?? null), ['en', null, null]);
+    sameJSON(withLangs(rows, null), rows, 'réponse absente');
+    sameJSON(withLangs(rows, ['en']), rows, 'réponse en liste');
+    sameJSON(withLangs(rows, { toString: 'en' }), rows, 'clé héritée');
+    assert.equal(rows[0].lang, undefined, 'lignes d\'origine intactes');
+  });
+
   test('push : rien sans accord, sans appareil ni type connu', async () => {
     const { pushMessage } = await load();
     sameJSON(pushMessage(row({ wanted: false })), { skip: 'unwanted' });

@@ -36,11 +36,11 @@ function libPickHas(name) {
 
 // Sections de la liste, dans l'ordre du corps : rangement par le premier muscle principal (MUSCLE_GROUPS)
 function libSection(e) {
-  if (e.equip === 'cardio') return 'Cardio';
+  if (e.equip === 'cardio') return t('library.sectionCardio');
   // Exercice créé (prog-ajout) : ses muscles ; muscle profond seul (vacuum) : avec son groupe (abdominaux)
   const m = e.primary ? e : exerciseMuscles({ name: e.name });
   const deepGroup = !m.primary?.length && DEEP_MUSCLES[m.deep?.[0]]?.group;
-  return MUSCLE_GROUPS.find(g => (deepGroup ? g.id === deepGroup : g.muscles.includes(m.primary?.[0])))?.label || 'Autres';
+  return MUSCLE_GROUPS.find(g => (deepGroup ? g.id === deepGroup : g.muscles.includes(m.primary?.[0])))?.label || t('library.sectionOther');
 }
 
 // Une ligne par exercice, même mise en page que les groupes : nom et détails à gauche, personnage 3D à
@@ -83,8 +83,8 @@ window.addEventListener('resize', () => fitLibSubsNow(document));
 // Noms voisins qui ne diffèrent que d'une lettre : le geste en sous-titre, à la place des muscles (les noms, données
 // partagées, ne changent pas ; panel finitions : « Abducteurs » et « Adducteurs » se suivent dans la liste)
 const LIB_HINTS = {
-  'Abducteurs machine': 'Écarter les cuisses (fessiers)',
-  'Adducteurs machine': 'Serrer les cuisses',
+  'Abducteurs machine': t('library.hintAbductors'),
+  'Adducteurs machine': t('library.hintAdductors'),
 };
 function libRowHtml(e) {
   const q = EQUIPMENT.find(x => x.id === e.equip);
@@ -95,7 +95,7 @@ function libRowHtml(e) {
   if (libPickOn) return libPickRowHtml(e, sub, id);
   // Intitulé VoiceOver = le texte affiché (WCAG 2.5.3, panel du 19/11) : nom, puis muscles et matériel
   return `<button class="cell mgc mgc--ex" data-action="open-library-ex" data-name="${esc(e.name)}">
-      <span class="mgc__text"><span class="mgc__title">${esc(e.name)}</span>
+      <span class="mgc__text"><span class="mgc__title">${esc(exName(e.name))}</span>
         <span class="mgc__sub">${sub}</span></span>
       ${isMuscleId(id) ? muscleImgHtml(id, true) : ''}
     </button>`;
@@ -108,15 +108,15 @@ function libPickRowHtml(e, sub, id) {
   // Intitulé VoiceOver = le texte affiché (WCAG 2.5.3, panel du 19/11) : nom, puis muscles et matériel ou « Déjà dans la séance »
   return `<button class="cell mgc mgc--ex${libPick.multi ? ' mgc--pick' : ''}" data-action="lib-pick" data-name="${esc(e.name)}"${state}>
       ${libPick.multi ? `<span class="mgc__check" aria-hidden="true">${icon('checkmark', 14)}</span>` : ''}
-      <span class="mgc__text"><span class="mgc__title">${esc(e.name)}</span>
-        <span class="mgc__sub">${has ? '<span class="mgc__mus">Déjà dans la séance</span>' : sub}</span></span>
+      <span class="mgc__text"><span class="mgc__title">${esc(exName(e.name))}</span>
+        <span class="mgc__sub">${has ? `<span class="mgc__mus">${t('library.alreadyInSession')}</span>` : sub}</span></span>
       ${isMuscleId(id) ? muscleImgHtml(id, true) : ''}
     </button>`;
 }
 // « Créer un exercice » (liste) ou « Créer « nom tapé » » (recherche sans le nom exact) : nom, muscles, matériel
 // et réglage sur un seul écran (Programme › Exercice)
 function libCreateHtml(name = '') {
-  const label = name ? `Créer « ${esc(name)} »` : 'Créer un exercice';
+  const label = name ? t('library.createNamed', { name: esc(name) }) : t('library.createExercise');
   return `<div class="group lib-create"><button class="cell cell--action" data-action="lib-pick-create" data-name="${esc(name)}">${icon('plus', 20)}<span>${label}</span></button></div>`;
 }
 
@@ -134,7 +134,7 @@ function libMainMatch(e, f) {
   const m = exerciseMuscles({ name: e.name }), t = muscleFilterTargets(f), first = m.primary?.[0];
   return !t || t.includes(first) || (!first && deepInGroup(m, f));
 }
-function exercisesCountLabel(n) { return n ? `${n} exercice${n > 1 ? 's' : ''}` : 'Aucun exercice'; }
+function exercisesCountLabel(n) { return n ? t('common.exercises', { n }) : t('library.noExercise'); }
 
 // Image décorative (alt vide) : VoiceOver lit le libellé de la ligne ; sans fichier, la ligne garde son texte
 function muscleImgHtml(id, lazy = false) {
@@ -149,13 +149,13 @@ function muscleGroupsHtml(action) {
         ${muscleImgHtml(g.id)}
       </button>`;
   }).join('');
-  return `<div class="mf mgcs group" data-mf="${action}" role="group" aria-label="Groupes de muscles"${libQuery.trim() ? ' hidden' : ''}>${rows}</div>`;
+  return `<div class="mf mgcs group" data-mf="${action}" role="group" aria-label="${t('library.muscleGroups')}"${libQuery.trim() ? ' hidden' : ''}>${rows}</div>`;
 }
 // Groupe choisi : la rangée du matériel se replie en une pastille « Matériel : Tout » en tête des groupes
 // (trois rangées de pastilles mangeaient un tiers de l'écran, panel du 13/11) ; elle ouvre une feuille d'actions
-function libEquipLabel() { return libEquip === 'all' ? 'Tout' : EQUIPMENT.find(q => q.id === libEquip)?.label || 'Tout'; }
+function libEquipLabel() { return libEquip === 'all' ? t('library.all') : EQUIPMENT.find(q => q.id === libEquip)?.label || t('library.all'); }
 function libEquipMenuChip() {
-  return `<button class="ax__chip lib__equip-menu${libEquip === 'all' ? '' : ' is-on'}" data-action="lib-equip-menu" aria-haspopup="dialog">Matériel : ${esc(libEquipLabel())}${icon('chevron.down', 12)}</button>`;
+  return `<button class="ax__chip lib__equip-menu${libEquip === 'all' ? '' : ' is-on'}" data-action="lib-equip-menu" aria-haspopup="dialog">${t('library.equipChip', { equip: esc(libEquipLabel()) })}${icon('chevron.down', 12)}</button>`;
 }
 function libMuscleBoxHtml() {
   return libMuscle.group ? muscleFilterHtml('lib-muscle', libMuscle, libEquipMenuChip()) : muscleGroupsHtml('lib-muscle');
@@ -182,12 +182,12 @@ function libListHtml() {
   const create = !libPickOn ? '' : !q ? libCreateHtml()
     : libEntries().some(e => normName(e.name) === normName(q)) ? '' : libCreateHtml(q);
   if (!items.length) {
-    const why = q ? ` pour « ${esc(q)} »` : muscleFilterTargets(libMuscle) ? ' pour ce muscle avec ce matériel' : '';
-    return `<div class="empty-note">Aucun exercice${why}.${libPickOn ? '' : ' Tu peux le créer depuis une séance.'}</div>${create}`;
+    const why = q ? t('library.forQuery', { q: esc(q) }) : muscleFilterTargets(libMuscle) ? t('library.forMuscleEquip') : '';
+    return `<div class="empty-note">${t('library.noneFound', { why })}${libPickOn ? '' : t('library.createFromSession')}</div>${create}`;
   }
   // Recherche : liste à plat, les meilleurs d'abord ; sinon par grande zone du corps, dans l'ordre alphabétique
   if (q) {
-    items.sort((a, b) => b.score - a.score || a.e.name.localeCompare(b.e.name, 'fr'));
+    items.sort((a, b) => b.score - a.score || exName(a.e.name).localeCompare(exName(b.e.name), LOCALE));
     return `<div class="group">${items.map(x => libRowHtml(x.e)).join('')}</div>${create}`;
   }
   return create + libGroupedHtml(items);
@@ -200,14 +200,14 @@ function libGroupedHtml(items) {
   if (muscleFilterTargets(libMuscle)) {
     const g = MUSCLE_GROUP_BY_ID.get(libMuscle.group);
     const name = libMuscle.muscle ? muscleLabel(libMuscle.muscle) : g.label;
-    const all = items.map(x => x.e).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    const all = items.map(x => x.e).sort((a, b) => exName(a.name).localeCompare(exName(b.name), LOCALE));
     const main = all.filter(e => libMainMatch(e, libMuscle)), also = all.filter(e => !libMainMatch(e, libMuscle));
     const sec = (title, list) => list.length ? `<div class="group-title">${title} · ${list.length}</div><div class="group">${list.map(libRowHtml).join('')}</div>` : '';
-    return sec(esc(name), main) + sec(`${esc(name)} en second`, also);
+    return sec(esc(name), main) + sec(t('library.secondary', { name: esc(name) }), also);
   }
-  const order = [...MUSCLE_GROUPS.map(g => g.label), 'Cardio', 'Autres'];
+  const order = [...MUSCLE_GROUPS.map(g => g.label), t('library.sectionCardio'), t('library.sectionOther')];
   return order.map(title => {
-    const list = items.filter(x => libSection(x.e) === title).map(x => x.e).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    const list = items.filter(x => libSection(x.e) === title).map(x => x.e).sort((a, b) => exName(a.name).localeCompare(exName(b.name), LOCALE));
     return list.length ? `<div class="group-title">${title} · ${list.length}</div><div class="group">${list.map(libRowHtml).join('')}</div>` : '';
   }).join('');
 }
@@ -216,11 +216,11 @@ function libGroupedHtml(items) {
 // et sortait de la Bibliothèque) : titre du groupe, retour « ‹ Bibliothèque » qui remet le filtre à zéro
 function libNavBar() {
   const g = MUSCLE_GROUP_BY_ID.get(libMuscle.group);
-  const root = libPickOn ? 'Groupes' : 'Bibliothèque';
+  const root = libPickOn ? t('library.groups') : t('library.title');
   const right = libPickOn ? libPickRightHtml(!!g) : '';
   // Choix : titre court « Exercices » (« Ajouter un exercice » était coupé sur iPhone SE entre Annuler et Sélectionner)
-  if (!g) return navBar({ title: libPickOn ? 'Exercices' : 'Bibliothèque', right, ...(libPickOn ? { left: libPickLeftHtml() } : {}) });
-  const back = `<button class="navbar__back" data-action="lib-muscle" data-group="" aria-label="Retour : ${root}">
+  if (!g) return navBar({ title: libPickOn ? t('library.exercises') : t('library.title'), right, ...(libPickOn ? { left: libPickLeftHtml() } : {}) });
+  const back = `<button class="navbar__back" data-action="lib-muscle" data-group="" aria-label="${t('library.backTo', { root })}">
       ${icon('chevron.left', 22)}<span class="navbar__back-label" data-full="${root}">${root}</span>
     </button>`;
   return navBar({ title: esc(g.label), large: false, left: back, right });
@@ -230,21 +230,21 @@ function libNavBar() {
 // « Annuler » de la sélection passe alors à droite, avant « Ajouter (n) » (sinon on ne pouvait plus en sortir)
 function libPickLeftHtml() {
   return libPick.multi
-    ? '<button class="navbar__text" data-action="lib-pick-multi" aria-label="Annuler la sélection">Annuler</button>'
-    : '<button class="navbar__text" data-action="back">Annuler</button>';
+    ? `<button class="navbar__text" data-action="lib-pick-multi" aria-label="${t('library.cancelSelection')}">${t('common.cancel')}</button>`
+    : `<button class="navbar__text" data-action="back">${t('common.cancel')}</button>`;
 }
 function libPickRightHtml(inGroup = !!libMuscle.group) {
-  if (!libPick.multi) return '<button class="navbar__text" data-action="lib-pick-multi">Sélectionner</button>';
+  if (!libPick.multi) return `<button class="navbar__text" data-action="lib-pick-multi">${t('library.select')}</button>`;
   const n = libPick.sel.length;
-  const cancel = inGroup ? '<button class="navbar__text lib-pick-cancel" data-action="lib-pick-multi" aria-label="Annuler la sélection">Annuler</button>' : '';
+  const cancel = inGroup ? `<button class="navbar__text lib-pick-cancel" data-action="lib-pick-multi" aria-label="${t('library.cancelSelection')}">${t('common.cancel')}</button>` : '';
   return `${cancel}<button class="navbar__text navbar__text--bold lib-pick-add" data-action="lib-pick-add"${n ? '' : ' disabled'}
-      aria-label="${n ? `Ajouter ${plural(n, 'exercice', 'exercices')}` : 'Ajouter, aucun exercice coché'}">Ajouter${n ? ` (${n})` : ''}</button>`;
+      aria-label="${n ? t('library.addCount', { count: t('common.exercises', { n }) }) : t('library.addNone')}">${t('library.add')}${n ? ` (${n})` : ''}</button>`;
 }
 
 function renderLibrary(pickCat = null) {
   libPickOn = pickCat !== null;
   if (libPickOn && !sessionKeys().includes(pickCat)) {
-    return `<div class="view library view--grouped">${navBar({ title: 'Exercices' })}<div class="scr"><div class="empty-note">Cette séance n'existe plus.</div></div></div>`;
+    return `<div class="view library view--grouped">${navBar({ title: t('library.exercises') })}<div class="scr"><div class="empty-note">${t('library.sessionGone')}</div></div></div>`;
   }
   if (libPickOn && libPick.cat !== pickCat) libPick = { cat: pickCat, multi: false, sel: [] };
   return `
@@ -252,10 +252,10 @@ function renderLibrary(pickCat = null) {
       ${libNavBar()}
       <div class="scr">
         <div class="hist-tools">
-          <input type="search" id="libSearch" maxlength="${SEARCH_MAX}" class="search" placeholder="${document.documentElement.classList.contains('type-xl') ? 'Rechercher' : 'Nom, muscle ou matériel'}" value="${esc(libQuery)}"
-                 autocomplete="off" enterkeyhint="search" aria-label="Rechercher un exercice par nom, muscle ou matériel">
-          <div class="ax__equip lib__equip" role="group" aria-label="Matériel"${libMuscle.group ? ' hidden' : ''}>
-            ${[{ id: 'all', label: 'Tout' }, ...EQUIPMENT].map(({ id, label }) =>
+          <input type="search" id="libSearch" maxlength="${SEARCH_MAX}" class="search" placeholder="${document.documentElement.classList.contains('type-xl') ? t('library.searchShort') : t('library.searchPlaceholder')}" value="${esc(libQuery)}"
+                 autocomplete="off" enterkeyhint="search" aria-label="${t('library.searchLabel')}">
+          <div class="ax__equip lib__equip" role="group" aria-label="${t('library.equipment')}"${libMuscle.group ? ' hidden' : ''}>
+            ${[{ id: 'all', label: t('library.all') }, ...EQUIPMENT].map(({ id, label }) =>
               `<button class="ax__chip" aria-pressed="${libEquip === id}" data-action="lib-equip" data-equip="${id}">${label}</button>`).join('')}
           </div>
           ${libMuscleBoxHtml()}
@@ -272,7 +272,7 @@ function renderLibrary(pickCat = null) {
 // progress-chart.js : mêmes calculs). Onglet gardé pendant la session, À propos pour un autre exercice.
 // name : nom de la bibliothèque ou nom tapé par la personne (« Comment faire » d'un alias) : les muscles
 // sont ceux qu'elle a choisis pour ce nom, sinon les muscles vérifiés
-const LIB_EX_TABS = [['about', 'À propos'], ['history', 'Historique'], ['chart', 'Courbe'], ['records', 'Records']];
+const LIB_EX_TABS = [['about', t('library.tabAbout')], ['history', t('library.tabHistory')], ['chart', t('library.tabChart')], ['records', t('library.tabRecords')]];
 let libExTab = 'about';
 let libExTabOf = null;   // exercice de l'onglet gardé
 
@@ -284,7 +284,7 @@ function libExHeroHtml(name) {
   // Muscle profond seul (vacuum) : le personnage sans rouge et la raison, jamais un faux rouge sur les abdominaux
   if (!id && m.deep?.length) {
     return `<figure class="exhero exhero--deep">${bodyMapHtml({}, { view: 'front', className: 'exhero__body' })}
-      <figcaption class="exhero__cap">${esc(deepMuscleLabel(m.deep[0]))}, muscle profond, invisible en surface</figcaption></figure>`;
+      <figcaption class="exhero__cap">${esc(t('library.deepCaption', { name: deepMuscleLabel(m.deep[0]) }))}</figcaption></figure>`;
   }
   if (!isMuscleId(id)) return '';
   // L'image d'un muscle le montre entier en rouge plein : seulement si aucun de ses sous-muscles n'est en rouge atténué
@@ -294,7 +294,7 @@ function libExHeroHtml(name) {
   if (hero) return `<div class="exhero"><img class="exhero__img" src="img/muscles/${hero}.webp" alt="" width="600" height="400" decoding="async"></div>`;
   // Personnage détaillé : mêmes couleurs que la carte « Muscles » plus bas, et la même légende (panel affichage-e t7)
   const lv = exercisePartLevels(name, m).levels, roles = new Set(Object.values(lv));
-  const key = [[2, 'main', 'Ciblé'], [1, 'help', 'Qui aide']].filter(([l]) => roles.has(l))
+  const key = [[2, 'main', t('library.keyTarget')], [1, 'help', t('library.keyHelp')]].filter(([l]) => roles.has(l))
     .map(([, k, w]) => `<span class="exhero__key"><span class="mline2__dot mline2__dot--${k}" aria-hidden="true"></span>${w}</span>`).join('');
   return `<figure class="exhero exhero--deep exhero--atlas">${bodyAtlasHtml(lv, { className: 'exhero__body' })}
     ${key ? `<figcaption class="exhero__cap exhero__legend" aria-hidden="true">${key}</figcaption>` : ''}</figure>`;
@@ -309,16 +309,18 @@ function libExHeroMuscle(name, m) {
 // Historique, Courbe ou Records d'un exercice jamais fait : un état vide qui dit quoi faire
 function libExEmptyHtml(what) {
   return `<div class="exempty">${icon(what === 'chart' ? 'chart' : 'clock.history', 28)}
-      <p class="exempty__title">Pas encore fait</p>
-      <p class="exempty__sub">${what === 'records' ? 'Tes records' : what === 'chart' ? 'Ta courbe' : 'Tes séances'} de cet exercice ${what === 'chart' ? 's\'affichera' : 's\'afficheront'} ici après ta première séance.</p>
+      <p class="exempty__title">${t('library.notDoneYet')}</p>
+      <p class="exempty__sub">${what === 'records' ? t('library.emptyRecords') : what === 'chart' ? t('library.emptyChart') : t('library.emptyHistory')}</p>
     </div>`;
 }
 
 function libExAboutHtml(e, name) {
   const { easier, harder } = progressionOf(e.name);
   const link = (n, lbl) => n ? `<button class="cell cell--nav" data-action="open-library-ex" data-name="${esc(n)}">
-      <span class="cell__body"><span class="cell__sub">${lbl}</span><span class="cell__title">${esc(n)}</span></span>${icon('chevron.right', 16)}</button>` : '';
+      <span class="cell__body"><span class="cell__sub">${lbl}</span><span class="cell__title">${esc(exName(n))}</span></span>${icon('chevron.right', 16)}</button>` : '';
   const share = bodyShare(e);
+  // Autres noms de la fiche, sans celui déjà affiché en titre (le nom anglais est souvent un alias)
+  const aliases = isEn() ? e.aliases.filter(a => normName(a) !== normName(exName(e.name))) : e.aliases;
   // « Comment faire » en tête, juste sous l'illustration et les onglets, puis l'erreur fréquente et la dernière note
   // (panel « yeux neufs » du 16/11 : sous « Erreur fréquente », les consignes tombaient sous le pli)
   return `${howToHtml(e.name)}
@@ -326,26 +328,26 @@ function libExAboutHtml(e, name) {
         ${libExNotesHtml(e.name, 1)}
         ${exMusclesGroupHtml({ name }, 'Muscles', { textOnly: !exerciseVideoHtml(name), atlas: true })}
         <div class="group">
-          <div class="cell"><span class="cell__body"><span class="cell__title">Matériel</span></span>
+          <div class="cell"><span class="cell__body"><span class="cell__title">${t('library.equipment')}</span></span>
             <span class="cell__value">${esc(EQUIPMENT.find(q => q.id === e.equip)?.label || '—')}</span></div>
-          <div class="cell"><span class="cell__body"><span class="cell__title">Mesure</span></span>
+          <div class="cell"><span class="cell__body"><span class="cell__title">${t('library.measure')}</span></span>
             <span class="cell__value">${MEASURES[measureOf(e)].label}</span></div>
-          ${share ? `<div class="cell"><span class="cell__body"><span class="cell__title">Poids du corps soulevé</span></span>
+          ${share ? `<div class="cell"><span class="cell__body"><span class="cell__title">${t('library.bodyweightLifted')}</span></span>
             <span class="cell__value num">≈ ${Math.round(share * 100)} %</span></div>` : ''}
         </div>
-        ${easier || harder ? `<div class="group-title">Progression</div><div class="group">${link(easier, 'Plus facile')}${link(harder, 'Plus dur')}</div>` : ''}
+        ${easier || harder ? `<div class="group-title">${t('library.progression')}</div><div class="group">${link(easier, t('library.easier'))}${link(harder, t('library.harder'))}</div>` : ''}
         ${strengthGroupHtml(e.name)}
-        ${e.aliases.length ? `<div class="group-foot">Aussi appelé : ${esc(e.aliases.join(', '))}</div>` : ''}`;
+        ${aliases.length ? `<div class="group-foot">${t('library.alsoCalled', { names: esc(aliases.join(', ')) })}</div>` : ''}`;
 }
 
 function renderLibraryEx(name) {
   const e = catalogueEntry(name);
-  if (!e) return `<div class="view library-ex view--grouped">${navBar({ title: 'Exercice' })}<div class="scr"><div class="empty-note">Exercice introuvable.</div></div></div>`;
+  if (!e) return `<div class="view library-ex view--grouped">${navBar({ title: t('library.exercise') })}<div class="scr"><div class="empty-note">${t('library.notFound')}</div></div></div>`;
   if (libExTabOf !== e.name) { libExTab = 'about'; libExTabOf = e.name; statsMode = 'charge'; }
   const done = [...exerciseIndex().values()].find(it => catalogueEntry(it.name)?.name === e.name);
   const st = done ? exStatsParts(done, { fiche: true }) : null;
   const more = done ? `<div class="group"><button class="cell cell--nav" data-action="open-stats-ex" data-ex="${esc(done.exId)}">
-            <span class="cell__body"><span class="cell__title">Voir les progrès</span></span>${icon('chevron.right', 16)}</button></div>` : '';
+            <span class="cell__body"><span class="cell__title">${t('library.seeProgress')}</span></span>${icon('chevron.right', 16)}</button></div>` : '';
   const panels = {
     about: libExAboutHtml(e, name),
     history: st ? `${libExNotesHtml(e.name, 5)}<div class="group">${st.sessions}</div>${more}` : libExEmptyHtml('history'),
@@ -363,8 +365,8 @@ function renderLibraryEx(name) {
   const sub = [[...new Set([...(mMain.length ? mMain : mSub.primary.map(muscleLabel)), ...(mSub.deep || []).map(id => deepMuscleLabel(id, true))])].join('\u00a0· '), q?.label].filter(Boolean).join('\u00a0· ');   // « · » collé au mot d'avant : le matériel ne se lit pas comme un muscle
   // « Aide : Grand fessier » sous le sous-titre (panel t12 : sans défiler, on ne voyait que le ciblé) ; 3 noms au plus
   const help = pills.filter(p => p.level === 1).map(p => p.label);
-  const helpTxt = help.length ? `Aide : ${help.slice(0, 3).join(', ')}${help.length > 3 ? ` et ${help.length - 3} autre${help.length > 4 ? 's' : ''}` : ''}` : '';
-  const title = catalogueAliasOf(name) ? name : e.name;
+  const helpTxt = help.length ? `${t('library.helpLine', { names: help.slice(0, 3).join(', ') })}${help.length > 3 ? t('library.andMore', { n: help.length - 3 }) : ''}` : '';
+  const title = exName(catalogueAliasOf(name) ? name : e.name);
   return `
     <div class="view library-ex view--grouped">
       ${navBar({ title: '' })}
@@ -374,7 +376,7 @@ function renderLibraryEx(name) {
         ${sub ? `<p class="exhead__sub">${esc(sub)}</p>` : ''}
         ${sub && helpTxt ? `<p class="exhead__help">${esc(helpTxt)}</p>` : ''}
         ${aliasNoteHtml(name, 'scr-sub ex-alias library-ex__alias')}
-        <div class="segmented seg-full extabs" role="tablist" aria-label="Fiche de l'exercice">
+        <div class="segmented seg-full extabs" role="tablist" aria-label="${t('library.exSheet')}">
           ${LIB_EX_TABS.map(([k, l]) => `<button class="segmented__btn${libExTab === k ? ' segmented__btn--active' : ''}" role="tab" id="extab-${k}"
             aria-selected="${libExTab === k}" aria-controls="expanel-${k}" data-action="lib-ex-tab" data-tab="${k}">${l}</button>`).join('')}
         </div>
@@ -476,9 +478,9 @@ registerActions({
   'lib-pick-create': (e, el) => openExEditNew(libPick.cat, el.dataset.name || ''),
   // Feuille d'actions iOS (comme les autres choix de l'app) : le choix en cours en gras
   'lib-equip-menu': async () => {
-    const choice = await dialog({ type: 'sheet', title: 'Matériel', actions: [
-      ...[{ id: 'all', label: 'Tout' }, ...EQUIPMENT].map(({ id, label }) => ({ label, value: id, style: libEquip === id ? 'preferred' : '' })),
-      { label: 'Annuler', style: 'cancel' },
+    const choice = await dialog({ type: 'sheet', title: t('library.equipment'), actions: [
+      ...[{ id: 'all', label: t('library.all') }, ...EQUIPMENT].map(({ id, label }) => ({ label, value: id, style: libEquip === id ? 'preferred' : '' })),
+      { label: t('common.cancel'), style: 'cancel' },
     ] });
     if (!choice || !$('.library')) return;
     setLibEquip(choice);

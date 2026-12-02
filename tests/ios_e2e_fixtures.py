@@ -96,6 +96,21 @@ MAIN = r"""(() => {
     __sb.link(me, l, Date.now() - 20 * day);
     __sb.link(me, t);
     await coachRefresh();
+    // Les questions du premier lancement se décident APRÈS la première synchro du compte (js/app/init.js,
+    // whenAccountSettled) : la connexion ci-dessus peut les ouvrir après coup, et leur calque rend l'app inerte (un
+    // toucher sur un onglet ou sur « Ouvrir le mode grand écran » ne fait alors rien). Attendre la synchro, puis
+    // fermer ce qui s'est ouvert (questions, visite) avant de se dire prêt ; une ouverture plus tardive est refermée
+    // aussi (garde ci-dessous)
+    if (typeof whenAccountSettled === 'function') await whenAccountSettled();
+    await new Promise(r => setTimeout(r, 500));
+    const calm = () => {
+      if (!data.onboarded) { data.onboarded = true; save(); }
+      if (typeof closeOnboarding === 'function') closeOnboarding();
+      if (typeof tourClose === 'function' && document.querySelector('.tour')) { data.tour = 'seen'; save(); tourClose(); }
+    };
+    calm();
+    setInterval(calm, 400);
+    for (let i = 0; i < 25 && document.querySelector('.onb, .tour, .auth'); i++) await new Promise(r => setTimeout(r, 200));
     render();
     st.ready = 1;
   };

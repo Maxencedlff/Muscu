@@ -260,7 +260,7 @@ function recapBlocks(ctx, page, st, c, f, assets, maxW) {
       const x = SIDE + m * (bw + gap), hh = Math.max(v ? 18 : 8, v / max * bh);
       ctx.globalAlpha = m === page.bars.top ? 1 : .35; ctx.fillStyle = c.fg;
       roundRect(ctx, x, y + bh - hh, bw, hh, 10); ctx.fill(); ctx.globalAlpha = 1;
-      ctx.textAlign = 'center'; text(RECAP_MONTH_NAME(m).charAt(0).toLocaleUpperCase('fr-FR'), f(700, R.SMALL), .75, y + bh + lh - 8, x + bw / 2, bw + gap); ctx.textAlign = 'left';
+      ctx.textAlign = 'center'; text(RECAP_MONTH_NAME(m).charAt(0).toLocaleUpperCase(LOCALE), f(700, R.SMALL), .75, y + bh + lh - 8, x + bw / 2, bw + gap); ctx.textAlign = 'left';
     }) }));
   }
 
@@ -324,7 +324,7 @@ function recapBlocks(ctx, page, st, c, f, assets, maxW) {
     } };
     };
     const list = listBlock(all);
-    if (page.listTitle) blocks.push(para(page.listTitle.toLocaleUpperCase('fr-FR'), R.SMALL, 800, .8, maxW, 1, { optional: 1, needs: 'list' }));
+    if (page.listTitle) blocks.push(para(page.listTitle.toLocaleUpperCase(LOCALE), R.SMALL, 800, .8, maxW, 1, { optional: 1, needs: 'list' }));
     blocks.push({ ...list, role: 'list' });
   }
   // Lignes du résumé : le libellé en petit, la valeur dessous en gras (jamais coupée par la valeur d'à côté).
@@ -382,7 +382,7 @@ function drawRecapStory(canvas, page, st, palette, assets = {}) {
   const mine = page.id === 'summary' ? st.period.label : `${RECAP_MINE[st.period.kind]} · ${st.period.label}`;
   ctx.fillStyle = c.fg; ctx.font = f(800, R.HEAD);
   ctx.fillText(fitText(ctx, mine, maxW), SIDE, y + R.HEAD * .8); y += R.HEAD + 18;
-  const own = page.id !== 'summary' && page.kicker !== st.period.title.toLocaleUpperCase('fr-FR');
+  const own = page.id !== 'summary' && page.kicker !== recapUpper(st.period.title);
   if (own) { ctx.globalAlpha = .7; ctx.font = f(700, R.SMALL); ctx.fillText(fitText(ctx, recapKickerText(page.kicker), maxW), SIDE, y + R.SMALL * .8); ctx.globalAlpha = 1; y += R.SMALL + 18; }
   setTracking(ctx, 0);
   const top = y + 36, sigY = H - BOTTOM - R.SIG, bottom = sigY - 56;

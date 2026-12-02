@@ -63,6 +63,6 @@ function setThemePref(theme) {
   try { told = localStorage.getItem('ppl_statusbar_hint') === '1'; } catch {}
   if (bar && bar.content !== before && !told) {
     try { localStorage.setItem('ppl_statusbar_hint', '1'); } catch {}
-    showToast('La barre d\'état s\'adaptera au prochain lancement', { duration: 3500 });
+    showToast(t('settings.statusBarNextLaunch'), { duration: 3500 });
   }
 }

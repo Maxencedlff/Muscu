@@ -149,6 +149,9 @@ messages : réglages, salve, lu, masqué, signalé, bloqué, lien rompu, écran 
 - Règles pures dans `push-policy.js` (testées par `tests/unit/push.mjs`) : textes, requête APNs
   (HTTP/2, `apns-push-type: alert`, `apns-topic`, priorité 10, expiration 24 h), suite donnée à chaque
   réponse (envoyée, jeton mort, nouvel essai, abandon).
+- Langue : textes du tableau ci-dessus en français ; en anglais (`PUSH_KINDS_EN`) quand le destinataire a l'app
+  en anglais (`langs_for_push`, migration `20261203060000_langue.sql`, `docs/ANGLAIS.md` section Serveur). Fonction
+  absente ou en erreur : français, l'envoi continue.
 - Jeton du fournisseur ES256 (`providerTokenCache`) : Apple refuse plus d'un nouveau jeton toutes les 20 min
   (429 `TooManyProviderTokenUpdates`). Une seule signature partagée par les 10 envois simultanés (promesse
   gardée), et par les instances de la fonction (qui vivent peu) : ligne `private.push_apns_auth`, renouvelée

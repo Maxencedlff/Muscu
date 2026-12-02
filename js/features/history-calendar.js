@@ -28,6 +28,11 @@ function histCalEntries() {
   return [...(data.history || []), ...healthEntries()].filter(h => historyFilterHit(h, name));
 }
 
+// « 12 novembre 2026 », « November 12, 2026 » : un jour lu par VoiceOver
+function histCalDayTxt(d) { return dateFmt('jour+mois+an', { day: 'numeric', month: 'long', year: 'numeric' }).format(d); }
+// Initiales des jours, du lundi au dimanche (« L M M J V S D », « M T W T F S S ») : 1er janvier 2024 = un lundi
+function histCalWeekdays() { return Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(LOCALE, { weekday: 'narrow' })); }
+
 function histCalHtml() {
   if (!histCalOpen()) return '<div id="histCalBox" hidden></div>';
   const now = new Date();
@@ -53,17 +58,17 @@ function histCalHtml() {
     const key = localISO(new Date(y, m, d));
     const names = hs.map(h => (isHealthEntry(h) ? h.health.title : historyEntryLabel(h))).join(', ');
     cells += `<button class="${cls} cal__d--has" data-action="hcal-day" data-day="${key}" aria-pressed="${histCalDay === key}"
-      aria-label="${d} ${esc(fmtDate(new Date(y, m, d), 'month'))}, ${plural(hs.length, 'séance', 'séances')} : ${esc(names)}"><span class="num">${d}</span>${dots}</button>`;
+      aria-label="${esc(t('history.calDaySr', { date: histCalDayTxt(new Date(y, m, d)), sessions: t('common.sessions', { n: hs.length }), names }))}"><span class="num">${d}</span>${dots}</button>`;
   }
   return `<div id="histCalBox">
-      <section class="group group--pad cal hcal" id="histCal" aria-label="Calendrier">
+      <section class="group group--pad cal hcal" id="histCal" aria-label="${t('history.calendar')}">
         <div class="cal__head">
-          <button class="cal__nav" data-action="hcal-month" data-d="-1" aria-label="Mois précédent">${icon('chevron.left', 20)}</button>
-          <h2 class="cal__title">${month}<span class="cal__count num">${plural(count, 'séance', 'séances')}</span></h2>
-          <button class="cal__nav" data-action="hcal-month" data-d="1" ${isCur ? 'disabled' : ''} aria-label="Mois suivant">${icon('chevron.right', 20)}</button>
+          <button class="cal__nav" data-action="hcal-month" data-d="-1" aria-label="${t('history.prevMonth')}">${icon('chevron.left', 20)}</button>
+          <h2 class="cal__title">${month}<span class="cal__count num">${t('common.sessions', { n: count })}</span></h2>
+          <button class="cal__nav" data-action="hcal-month" data-d="1" ${isCur ? 'disabled' : ''} aria-label="${t('history.nextMonth')}">${icon('chevron.right', 20)}</button>
         </div>
         <div class="cal__grid" id="histCalGrid">
-          ${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(d => `<span class="cal__wd" aria-hidden="true">${d}</span>`).join('')}
+          ${histCalWeekdays().map(d => `<span class="cal__wd" aria-hidden="true">${d}</span>`).join('')}
           ${cells}
         </div>
       </section>
@@ -77,7 +82,7 @@ function histCalDayHtml(byDay) {
   const [y, m, d] = histCalDay.split('-').map(Number);
   if (y !== histCalMonth.y || m - 1 !== histCalMonth.m || !byDay[d]?.length) return '';
   const index = chosenMusclesIndex(), labels = historyNameLabels();
-  return `<section class="hmonth hcal-day" aria-label="Séances du ${d} ${esc(fmtDate(new Date(y, m - 1, d), 'month'))}">
+  return `<section class="hmonth hcal-day" aria-label="${esc(t('history.calDaySection', { date: histCalDayTxt(new Date(y, m - 1, d)) }))}">
       <h2 class="hmonth__title">${capitalize(fmtDate(new Date(y, m - 1, d), 'long'))}</h2>
       <div class="group">${byDay[d].map(h => historyCell(h, index, labels)).join('')}</div>
     </section>`;
@@ -87,7 +92,7 @@ function histCalDayHtml(byDay) {
 // (la liste garde ses trois cartes entières à l'écran sur iPhone SE)
 function histCalBtnHtml() {
   const open = histCalOpen();
-  return `<button class="navbar__icon hcal-btn${open ? ' hcal-btn--on' : ''}" data-action="hcal-toggle" aria-expanded="${open}" aria-label="Calendrier">${icon('calendar', 22)}</button>`;
+  return `<button class="navbar__icon hcal-btn${open ? ' hcal-btn--on' : ''}" data-action="hcal-toggle" aria-expanded="${open}" aria-label="${t('history.calendar')}">${icon('calendar', 22)}</button>`;
 }
 
 // Redessiné sur place (filtre, suppression, mois, jour) ; focus rendu au bouton touché pour VoiceOver
