@@ -213,8 +213,15 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     const doc = read('docs/JURIDIQUE.md');
     const todos = new Set();
     for (const f of PAGES) for (const [, t] of read(f).matchAll(/<span class="a-completer">\[([^\]]+)\]<\/span>/g)) todos.add(t);
-    assert.ok(todos.size >= 4, 'emplacements attendus (SIRET, téléphone, médiateur, date)');
     for (const t of todos) assert.ok(doc.includes(t), `emplacement non listé : ${t}`);
+    // 1.0 sans paiement (02/12/2026) : tout est rempli, SIRET et code APE publiés, médiateur annoncé avant l'ouverture des abonnements
+    assert.equal(todos.size, 0, 'aucun emplacement restant');
+    const ml = read('mentions-legales.html'), cgv = read('cgv.html'), cgu = read('cgu.html');
+    assert.ok(ml.includes('104 499 660 00025') && ml.includes('6201Z') && !/RCS/.test(ml), 'SIRET et APE, sans numéro RCS');
+    assert.ok(cgv.includes('pas encore en vigueur') && cgv.includes('not yet in force') && !/en vigueur le \d/.test(cgv), 'CGV pas encore en vigueur, sans date');
+    assert.ok(cgu.includes('en vigueur le 2 décembre 2026') && cgu.includes('in force from December 2, 2026'), 'CGU datées');
+    for (const [p, t] of [[ml, 'sera désigné avant leur ouverture'], [cgu, 'il le sera avant leur ouverture'], [cgv, 'Il le sera avant leur ouverture']]) assert.ok(p.includes(t), `médiateur annoncé : ${t}`);
+    assert.ok(doc.includes('adhérer à la CM2C (48 € pour 3 ans)'), 'note de l\'ouverture des abonnements');
   });
 
   test('pages juridiques : la publication refuse toute page avec un emplacement à compléter', async () => {

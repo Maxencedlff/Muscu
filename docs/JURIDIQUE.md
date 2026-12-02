@@ -58,17 +58,25 @@ se mettent à jour par OTA. Elles redeviennent bloquantes :
 Avant de soumettre ou d'allumer le verrou : `gh variable set MDLF_SORTIE -R Maxencedlff/Muscu -b true`,
 puis la build avec `-f testflight=true -f sortie=true`.
 
-| Emplacement | Pages | Quoi mettre |
-|---|---|---|
-| À COMPLÉTER : nouveau SIRET en cours d'attribution | mentions-legales.html | Le SIRET (14 chiffres) dès qu'il est attribué. |
-| TO COMPLETE: new SIRET being assigned | mentions-legales.html (EN) | Même SIRET. |
-| À VÉRIFIER : numéro RCS si l'activité y est inscrite | mentions-legales.html | Voir `docs/juridique/MICRO_ENTREPRISE_APPS.md` : l'activité déclarée (APE 62.01Z) ne couvre pas l'édition ; après la déclaration de modification, mettre le numéro du Kbis (« RCS Versailles … ») si le guichet classe l'activité en commerciale, sinon retirer la mention. |
-| À COMPLÉTER : numéro de téléphone | mentions-legales.html | Un numéro joignable (exigé pour un professionnel : LCEN et article L221-5 du Code de la consommation). Une ligne dédiée (seconde ligne, numéro virtuel) évite de publier le numéro personnel. |
-| TO COMPLETE: phone number | mentions-legales.html (EN) | Même numéro. |
-| À COMPLÉTER : téléphone de l'hébergeur | mentions-legales.html | Téléphone de Cloudflare, Inc. (hébergeur principal des sites depuis le 25/11/2026) tel que Cloudflare le publie (non vérifié ici). |
-| À COMPLÉTER : nom du médiateur, adresse postale, site internet et adresse de saisie en ligne | cgv.html, mentions-legales.html | Voir `docs/MEDIATEUR.md` (recommandation : CM2C). |
-| TO COMPLETE: chosen mediator | cgv.html et mentions-legales.html (EN) | Même médiateur. |
-| À COMPLÉTER : date de mise en ligne | cgu.html, cgv.html | Date d'entrée en vigueur, le jour où les pages et le payant sont publiés. |
+**Remplis le 02/12/2026 (1.0 sans paiement).** La 1.0 sort sans abonnement, pour passer l'examen d'Apple
+tôt ; le paiement viendra en 1.1. Le contrôle trouve 0 emplacement :
+- **SIRET** 104 499 660 00025 et **code APE** 6201Z (FR et EN) ; **immatriculation** : entrepreneur
+  individuel immatriculé au RNE, aucun numéro RCS.
+- **Cloudflare** (hébergeur, LCEN art. 6) : l'adresse déjà publiée (101 Townsend St, San Francisco) et le
+  téléphone que Cloudflare, Inc. déclare à la SEC (+1 888 993 5273, couverture de ses rapports 10-K/10-Q).
+- **Médiateur** : aucune vente dans la 1.0, donc pas encore de médiateur (l'obligation de l'art. L612-1 vise
+  les litiges de consommation nés d'un contrat de vente ou de service). Mentions légales, CGU et CGV le
+  disent et annoncent sa désignation avant l'ouverture des abonnements ; la réclamation reste à
+  contact@mdlf.app.
+- **CGU** : en vigueur le 2 décembre 2026 (date certaine plutôt qu'un événement futur : elles s'appliquent
+  déjà aux comptes existants, TestFlight compris).
+- **CGV** : gardées dans la build et en ligne (liens de l'app, garde `check-legal-online.mjs` sur
+  `#remboursement`), marquées « pas encore en vigueur : les abonnements ne sont pas proposés dans cette
+  version », sans date d'entrée en vigueur.
+
+**À l'ouverture des abonnements : adhérer à la CM2C (48 € pour 3 ans), puis renseigner le médiateur et dater
+les CGV.** (Coordonnées du médiateur dans `cgv.html` article 11 FR et 6 EN, `mentions-legales.html`
+« Médiation » FR et EN, et la phrase du médiateur dans `cgu.html` articles 10 et 6 EN.)
 
 ## Choix faits (les plus sûrs et les plus simples)
 - **EULA** : on garde le **contrat standard d'Apple** (pas de contrat personnalisé dans App Store Connect),
@@ -87,7 +95,7 @@ puis la build avec `-f testflight=true -f sortie=true`.
 - Statut de **commerçant (trader) au titre du DSA** dans App Store Connect (Business › statut de
   commerçant) : adresse, téléphone et e-mail affichés sur la fiche de l'App Store dans l'UE ; les mêmes
   que dans les mentions légales.
-- Adhésion au médiateur (`docs/MEDIATEUR.md`).
+- Adhésion au médiateur (`docs/MEDIATEUR.md`), à l'ouverture des abonnements (1.1).
 - Remplir les emplacements (tableau ci-dessus), relire les quatre pages, vérifier
   `node scripts/check-legal-pages.mjs privacy.html mentions-legales.html cgu.html cgv.html`, puis fusion et
   publication (le job `deploy` les met en ligne avec le site).
