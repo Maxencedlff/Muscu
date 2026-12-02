@@ -20,9 +20,11 @@
 'use strict';
 
 const COACH_REQUEST_INTRO = 'Le rôle coach est réservé aux éducateurs sportifs diplômés, titulaires d\'une carte professionnelle. L\'équipe vérifie la carte sur le site du ministère des Sports, sous 48 h.';
+// Statut vu par le coach (docs/COACHS_V2.md, « 1. Vérification ») : trois mots, une icône chacun
 const COACH_REQUEST_STATUS_TEXT = {
-  pending: 'En vérification', approved: 'Validée', rejected: 'Refusée', revoked: 'Rôle retiré',
+  pending: 'En cours de vérification', approved: 'Vérifié', rejected: 'Refusé', revoked: 'Rôle retiré',
 };
+const COACH_REQUEST_STATUS_ICON = { pending: 'clock.history', approved: 'checkmark.seal', rejected: 'xmark', revoked: 'xmark' };
 let coachRequestEditing = false;   // demande en attente ou refusée : formulaire rouvert pour la corriger
 let coachRequestBusy = false;
 
@@ -56,7 +58,7 @@ function renderCoachProGroup() {
   if (!account.user) return '';
   if (!coachRole().isCoach) {
     const st = coachPro.request?.status;
-    const value = COACH_REQUEST_STATUS_TEXT[st] && st !== 'approved' ? COACH_REQUEST_STATUS_TEXT[st] : '';
+    const value = st === 'pending' ? 'En vérification' : st === 'rejected' ? 'Refusé' : st === 'revoked' ? 'Rôle retiré' : '';
     return `
         <div class="group-title">Tu es coach&nbsp;?</div>
         <div class="group">
@@ -80,6 +82,7 @@ function renderCoachProGroup() {
           ${coachPosterCellHtml()}` : `<div class="cell"><span class="cell__sub">${coachPro.error ? esc(coachProErrorText(coachPro.error)) : 'Chargement…'}</span></div>`}
         </div>
         <div class="group-foot">Tes élèves le saisissent dans Social › Rejoindre ${coachWord('un')}.${paywallOn() ? ' Ils n\'ont rien à payer : ton abonnement coach couvre leur accès, dans la limite d\'élèves de ton palier.' : ''}</div>
+        ${coachDirSettingsHtml()}
         ${coachFormGroupHtml()}
         ${coachCardGroupHtml()}${payUiHidden() ? '' : `
         <div class="group-title">Abonnement coach</div>
@@ -89,7 +92,8 @@ function renderCoachProGroup() {
             <span class="cell__value">${esc(tierValue)}</span>
             ${icon('chevron.right', 16)}
           </button>
-        </div>`}`;
+        </div>`}
+        ${coachStopCellHtml()}`;
 }
 
 // ── Accord du mot « coach » (docs/COACH_FORME.md) ───────────
@@ -240,6 +244,14 @@ function coachRequestFormHtml(req) {
         <div class="group-foot coach-req-foot">Ces informations servent seulement à vérifier la carte. Seul l'administrateur de MDLF Training les voit.</div>`;
 }
 
+// Statut de la demande : icône, mot, explication (lu « Statut : En cours de vérification »)
+function coachRequestStatusCell(st, sub = '') {
+  return `<div class="cell coach-req-status coach-req-status--${st}" role="status">
+          <span class="coach-req-status__ico" aria-hidden="true">${icon(COACH_REQUEST_STATUS_ICON[st] || 'info.circle', 20)}</span>
+          <span class="cell__body"><span class="cell__title"><span class="visually-hidden">Statut : </span>${esc(COACH_REQUEST_STATUS_TEXT[st] || '')}</span>${sub ? `<span class="cell__sub">${esc(sub)}</span>` : ''}</span>
+        </div>`;
+}
+
 function renderCoachRequest() {
   const head = navBar({ title: '' });   // un seul titre : celui du contenu, repris par la barre au défilement (panel t5)
   if (!account.user) {
@@ -257,21 +269,23 @@ function renderCoachRequest() {
   if (!req && coachPro.error) {
     return `<div class="view view--grouped coach-req-view">${head}<div class="scr">${hero}${coachOfflineNote(coachPro.error, 'Pas d\'Internet. La demande se fait avec du réseau.')}</div></div>`;
   }
-  if (coachRole().isCoach || req?.is_coach || req?.status === 'approved') {
+  if (coachRole().isCoach || req?.is_coach) {
     return `<div class="view view--grouped coach-req-view">${head}<div class="scr">${hero}
-        <div class="group"><div class="cell"><span class="cell__body"><span class="cell__title">Demande</span></span><span class="cell__value">Validée</span></div></div>
-        <div class="group-foot">Rôle coach validé. Pour inviter tes élèves : onglet Coach, rubrique Invitations. Ton abonnement coach : Réglages › Coach.</div>
+        <div class="group">${coachRequestStatusCell('approved', 'Ta carte a été vérifiée : ton compte coach est validé.')}</div>
+        <div class="group-foot">Pour inviter tes élèves : onglet Coach, rubrique Invitations. Ton abonnement coach et ta fiche de l'annuaire : Réglages › Coach.</div>
         <button class="btn btn--primary btn--full" data-action="coach-open-settings">Voir mon espace coach</button>
       </div></div>`;
   }
-  const st = req?.status || 'none';
+  // Demande validée puis rôle quitté (coach_step_down efface la demande) : comme sans demande
+  const st = req?.status === 'approved' ? 'none' : req?.status || 'none';
+  const sub = { pending: `L'équipe vérifie ta carte sur le site du ministère des Sports. Réponse sous 48 h, ici et par e-mail.`,
+    rejected: 'Corrige ta demande ci-dessous : elle repart en vérification.', revoked: 'Pour en parler, écris à contact@mdlf.app.' }[st];
   const status = st !== 'none' ? `
         <div class="group">
-          <div class="cell"><span class="cell__body"><span class="cell__title">Demande</span></span><span class="cell__value">${esc(COACH_REQUEST_STATUS_TEXT[st] || '')}</span></div>
+          ${coachRequestStatusCell(st, sub)}
+          ${(st === 'rejected' || st === 'revoked') && req.reason ? `<div class="cell coach-req-reason"><span class="cell__body"><span class="cell__title">Pourquoi</span><span class="cell__sub">${esc(req.reason)}</span></span></div>` : ''}
           ${req.created_at ? `<div class="cell"><span class="cell__body"><span class="cell__title">Envoyée le</span></span><span class="cell__value">${esc(fmtDate(req.created_at))}</span></div>` : ''}
-        </div>
-        ${(st === 'rejected' || st === 'revoked') && req.reason ? `<div class="group-foot coach-req-reason">Motif : ${esc(req.reason)}</div>` : ''}
-        ${st === 'pending' ? '<div class="group-foot">Tu verras la réponse ici.</div>' : ''}` : '';
+        </div>` : coachTransitionHtml();
   const form = st === 'none' || coachRequestEditing ? coachRequestFormHtml(req)
     : `<div class="group"><button class="cell cell--action" data-action="coach-request-edit"><span class="cell__title">${st === 'pending' ? 'Corriger ma demande' : 'Faire une nouvelle demande'}</span></button></div>`;
   return `

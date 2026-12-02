@@ -1,0 +1,59 @@
+/* ═══════════════════════════════════════════════
+   Annuaire des coachs, demandes, statut de la vérification, arrêt du rôle (docs/COACHS_V2.md ;
+   js/features/coach-dir-ui.js, coach-step-ui.js, coach-pro-ui.js). Jetons du thème seulement : clair et sombre suivent.
+   Orange : les boutons pleins seulement (btn--primary, social-pill--fill, pastille choisie).
+   ═══════════════════════════════════════════════ */
+
+/* Recherche : titre, champs, pastilles des spécialités sur une ligne qui défile (à la ligne en très grand texte) */
+.cdir-title { margin: 4px 4px 12px; font-size: var(--fs-title1, 1.75rem); line-height: 1.2; font-weight: 700; }
+.cdir-tools { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.cdir-tools .social-search { margin: 0; }
+.cdir-tools .group { margin: 0; }
+.cdir-chips { display: flex; gap: 8px; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+.cdir-chips::-webkit-scrollbar { display: none; }
+.cdir-chips .ax__chip { flex-shrink: 0; white-space: nowrap; }
+html.type-xl .cdir-chips { flex-wrap: wrap; overflow-x: visible; }
+
+/* Champ dans une cellule, façon Réglages d'iOS : libellé à gauche, saisie à droite (ville) */
+.view--grouped .cell.cdir-field { gap: 12px; }
+.cdir-field .cell__title { flex: none; }
+.cdir-field__input {
+  flex: 1; min-width: 0; min-height: 44px; border: 0; background: transparent; color: var(--label);
+  font: inherit; font-size: var(--fs-body); text-align: right;
+}
+.cdir-field__input::placeholder { color: var(--label3); }
+.cdir-field__input:focus { outline: none; }
+.cdir-field:focus-within { box-shadow: inset 0 0 0 2px var(--label3); }
+html.type-xl .view--grouped .cell.cdir-field { flex-wrap: wrap; }
+html.type-xl .cdir-field__input { flex-basis: 100%; text-align: left; }
+
+/* Ligne d'un coach : pseudo, badge sur sa ligne, lieu et spécialités dessous */
+.view--grouped .cell.cdir-row { min-height: 64px; padding-top: 8px; padding-bottom: 8px; }
+.cdir-row .social-row__text { min-width: 0; }
+.cdir-row__badge {
+  display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; margin: 2px 0;
+  color: var(--label2); font-size: var(--fs-footnote); font-weight: 600;
+}
+.cdir-row__badge .icon { flex: none; }
+.cdir-row .cell__value { flex: none; margin-left: 8px; }
+.cdir-preview .cdir-row:disabled { opacity: 1; cursor: default; }
+
+/* Demande reçue : avatar et pseudo, puis Refuser, Accepter et ⋯ ; sous le pseudo en très grand texte ou écran étroit */
+.view--grouped .cell.cdir-ask { flex-wrap: wrap; gap: 6px 8px; padding-top: 8px; padding-bottom: 8px; }
+.cdir-ask .social-row__main { flex: 1 1 160px; min-width: 0; }
+.cdir-ask__acts { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+html.type-xl .cdir-ask__acts { width: 100%; justify-content: flex-end; }
+
+/* Statut de la demande du rôle coach : icône dans une pastille neutre, la couleur dit seulement l'état final */
+.view--grouped .cell.coach-req-status { gap: 12px; align-items: flex-start; padding-top: 12px; padding-bottom: 12px; }
+.coach-req-status__ico {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  background: var(--fill); color: var(--label2);
+}
+.coach-req-status--approved .coach-req-status__ico { color: var(--green-text); }
+.coach-req-status--rejected .coach-req-status__ico, .coach-req-status--revoked .coach-req-status__ico { color: var(--red-text); }
+.coach-req-status .cell__title { font-weight: 600; }
+.coach-req-reason .cell__sub { color: var(--label); }
+
+/* Bouton plein sous un groupe (âge, Enregistrer, Arrêter) : un souffle entre les deux */
+.cdir-view .group + .btn, .cdir-card-view .group + .btn, .cdir-me-view .btn--full, .coach-stop-view .btn--full { margin-top: 12px; }

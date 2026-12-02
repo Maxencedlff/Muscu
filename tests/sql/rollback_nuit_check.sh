@@ -159,7 +159,7 @@ for pair in "20261130020000:bilans_media_test.sql" \
             "20261117050000:messages_coach_test.sql reaction_jaime_test.sql bilans_coach_test.sql bilans_accord_majeur_test.sql" \
             "20261117020000:charge_coach_test.sql par_bras_test.sql seance_publique_blocs_test.sql" \
             "20261106100000:intensif_prise_test.sql charge_coach_test.sql par_bras_test.sql seance_publique_blocs_test.sql" \
-            "20261117090000:badge_carte_pro_test.sql rgpd_durees_test.sql" \
+            "20261117090000:badge_carte_pro_test.sql rgpd_durees_test.sql annuaire_coachs_test.sql passage_coach_test.sql" \
             "20261116020000:push_seances_test.sql push_test.sql messages_coach_test.sql bilans_coach_test.sql bilans_accord_majeur_test.sql" \
             "20261031620000:strava_test.sql" \
             "20261031230000:newsletter_test.sql" \

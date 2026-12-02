@@ -20,7 +20,8 @@
 'use strict';
 
 const COACH_VIEWS = ['coach', 'coach-join', 'coach-mine', 'coach-students', 'coach-student', 'coach-session', 'coach-send', 'coach-share', 'coach-chat', 'coach-request',
-  'coach-plan', 'coach-planning', 'coach-measures', 'coach-measure', 'coach-photos', 'coach-photos-mine', 'coach-send-many', 'coach-media', 'ckm-mine'];
+  'coach-plan', 'coach-planning', 'coach-measures', 'coach-measure', 'coach-photos', 'coach-photos-mine', 'coach-send-many', 'coach-media', 'ckm-mine',
+  'coach-stop'];
 const COACH_SEND_DRAFT_KEY = 'mdlf_coach_send_draft';   // brouillon de l'écran Envoyer (retour arrière, relance)
 const coachTipClosed = new Set();   // séance en cours : consignes repliées (identifiant d'exercice, '' : programme)
 const coachProgOpen = new Set();    // Mon coach : programmes reçus dont les exercices sont dépliés
@@ -74,7 +75,8 @@ function coachRouteTitle(route) {
   if (name === 'coach-student') return coachStudent(routeParams(route)[0])?.username || 'Élève';
   return { coach: 'Coach', 'coach-join': 'Coach', 'coach-mine': myCoachWord('Mon'), 'coach-students': 'Mes élèves', 'coach-session': 'Séance', 'coach-send': 'Envoyer', 'coach-send-many': 'Plusieurs élèves', 'coach-presc': 'Charge et reps', 'coach-share': 'Partager', 'coach-chat': 'Messages', 'coach-request': 'Devenir coach',
     'coach-plan': 'Planning', 'coach-planning': 'Planning', 'coach-measures': 'Mensurations', 'coach-measure': 'Mesure', 'coach-photos': 'Photos de bilan',
-    'coach-photos-mine': 'Photos de bilan', 'coach-media': 'Vidéos et vocaux', 'ckm-mine': 'Vidéos et vocaux' }[name] || null;
+    'coach-photos-mine': 'Photos de bilan', 'coach-media': 'Vidéos et vocaux', 'ckm-mine': 'Vidéos et vocaux',
+    'coach-find': 'Coachs', 'coach-card': 'Coach', 'coach-dir': 'Annuaire', 'coach-asks': 'Demandes', 'coach-stop': 'Arrêter' }[name] || null;
 }
 
 // ── Cellules : Réglages et onglet Social ──────────────────────
@@ -106,7 +108,10 @@ function coachCellHtml() {
   if (!accountAvailable()) return '';
   const { isCoach, hasCoach } = account.user ? coachRole() : { isCoach: false, hasCoach: false };
   const rows = [];
-  const lost = account.user && !hasCoach ? coachLost() : null;
+  // Coach qui a arrêté le coaching (docs/COACHS_V2.md) : son adieu remplace « Tu ne suis plus … »
+  const farewell = account.user && !hasCoach && typeof coachFarewellRowHtml === 'function' ? coachFarewellRowHtml() : '';
+  const lost = account.user && !hasCoach && !farewell ? coachLost() : null;
+  if (farewell) rows.push(farewell);
   if (lost) {
     rows.push(`<div class="cell coach-lost" role="status">
         <span class="cell__body"><span class="cell__title">Tu ne suis plus ${esc(lost)}</span><span class="cell__sub">Ses commentaires et vos messages sont supprimés. Les programmes ajoutés restent chez toi.</span></span>
@@ -129,7 +134,7 @@ function coachCellHtml() {
         <span class="coach-cell__icon" aria-hidden="true">${icon('coach', 20)}</span>
         <span class="cell__body"><span class="cell__title">Rejoindre ${coachWord('un')}</span><span class="cell__sub">Tu as un code de ${coachWord('ton')}&nbsp;?</span></span>
         ${icon('chevron.right', 16)}
-      </button>`);
+      </button>${coachFindCellHtml()}`);
   }
   return rows.length ? `<div class="group coach-head">${rows.join('')}</div>` : '';
 }
@@ -194,7 +199,7 @@ function renderCoachSettings() {
           <p class="social-hero__sub">Entre le code donné par ${coachWord('ton')}. Avant d'accepter, tu verras ce qu'${coachWord('il')} pourra voir et faire.</p>
         </div>
         <div class="group">
-          <button class="cell cell--action" data-action="coach-join"><span class="cell__title">Rejoindre ${coachWord('un')}</span></button>
+          <button class="cell cell--action" data-action="coach-join"><span class="cell__title">Rejoindre ${coachWord('un')}</span></button>${coachFindCellHtml()}
         </div>
         <div class="group-foot">Tu peux quitter ${coachWord('ton')} à tout moment.</div>`;
   const students = isCoach ? `
@@ -281,12 +286,7 @@ function renderCoachJoin(code) {
   if (coachJoinHiddenByAge()) return `<div class="view view--grouped coach-join-view">${head}<div class="scr">${coachJoinAgeHtml()}</div></div>`;
   if (!pv) return `<div class="view view--grouped coach-join-view">${head}<div class="scr"><div class="empty-note">Saisis de nouveau le code dans l'onglet Social.</div></div></div>`;
   const name = esc(personName(pv)), pf = coachFormOf(pv.user_id);
-  const list = items => `<div class="group">${items.map(([t, d]) => `
-          <div class="cell coach-join__item"><span class="cell__body"><span class="cell__title">${t}</span><span class="cell__sub">${d}</span></span></div>`).join('')}</div>`;
   const ok = socialAgeOk;
-  // Photos de bilan (docs/PHOTOS_BILAN.md) : dites seulement là où l'envoi existe (coffre de l'app iPhone, tranche
-  // d'âge d'Apple qui ne l'interdit pas) ; ailleurs, aucune photo ne peut partir
-  const photos = vaultAvailable() && !cphAgeBlocked();
   return `
     <div class="view view--grouped coach-join-view">
       ${head}
@@ -295,17 +295,7 @@ function renderCoachJoin(code) {
           ${personAvatar(pv, 'l')}
           <span><span class="coach-join__name">${name}</span><span class="coach-join__sub">veut être ${coachWord('ton', pf)}</span>${cardBadgeHtml(pv.user_id, 'card-badge--who')}</span>
         </div>
-        ${coachTitle(`Ce ${elide('que', name)} verra`)}
-        ${list([['Toutes tes séances', 'Anciennes et nouvelles, avec exercices, séries et notes. Même celles masquées à ceux qui te suivent.']])}
-        ${coachTitle(`Ce ${elide('que', name)} pourra faire`)}
-        ${list([['Des programmes pour toi', 'Avec ses consignes. Tu choisis de les ajouter.'], ['Ses commentaires', 'Sous tes séances, dans l\'historique.'],
-          ['Des messages', 'Texte seul, entre vous deux. Supprimés si le suivi s\'arrête. Tu peux en signaler un.'],
-          ['Des plans de nutrition', 'Si tu les acceptes. Tu choisis de les suivre.']])}
-        ${coachTitle('Seulement si tu le choisis')}
-        ${list([['Poids et mensurations', `Rien au départ. Tu choisis dans Réglages › Social et coach › Partager avec ${coachWord('mon', pf)}.`],
-          ...(photos ? [['Des photos de bilan', `Celles que tu envoies depuis ton coffre, chiffrées pour ${coachWord('ton', pf)} seul${coachWord('e', pf)}. Tu peux les retirer.`]] : [])])}
-        ${coachTitle('Jamais visible')}
-        ${list([['Le reste', `Ni tes données Santé, ni ${photos ? 'les autres photos du coffre' : 'tes photos'}, ni tes programmes perso. Tu ne vois pas ses autres élèves, et eux ne te voient pas.`]])}
+        ${coachConsentHtml(name, pf)}
         <div class="coach-join__foot">
           <button class="cell coach-join__age" data-action="coach-age" role="switch" aria-checked="${ok}">
             <span class="cell__body"><span class="cell__title" id="coachAgeHint">J'ai 15 ans ou plus</span></span>
@@ -317,6 +307,28 @@ function renderCoachJoin(code) {
     </div>`;
 }
 SCREENS.set('coach-join', { render: code => renderCoachJoin(code), enter: () => { coachBadgeLoad(coach.preview?.person?.user_id); } });
+
+// Ce que le coach verra et pourra faire (aperçu « Rejoindre » par code, fiche d'un coach de l'annuaire) : le même
+// consentement, quel que soit le chemin. name : déjà échappé ; pf : forme du coach (docs/COACH_FORME.md)
+function coachConsentHtml(name, pf) {
+  const list = items => `<div class="group">${items.map(([t, d]) => `
+          <div class="cell coach-join__item"><span class="cell__body"><span class="cell__title">${t}</span><span class="cell__sub">${d}</span></span></div>`).join('')}</div>`;
+  // Photos de bilan (docs/PHOTOS_BILAN.md) : dites seulement là où l'envoi existe (coffre de l'app iPhone, tranche
+  // d'âge d'Apple qui ne l'interdit pas) ; ailleurs, aucune photo ne peut partir
+  const photos = vaultAvailable() && !cphAgeBlocked();
+  return `
+        ${coachTitle(`Ce ${elide('que', name)} verra`)}
+        ${list([['Toutes tes séances', 'Anciennes et nouvelles, avec exercices, séries et notes. Même celles masquées à ceux qui te suivent.']])}
+        ${coachTitle(`Ce ${elide('que', name)} pourra faire`)}
+        ${list([['Des programmes pour toi', 'Avec ses consignes. Tu choisis de les ajouter.'], ['Ses commentaires', 'Sous tes séances, dans l\'historique.'],
+          ['Des messages', 'Texte seul, entre vous deux. Supprimés si le suivi s\'arrête. Tu peux en signaler un.'],
+          ['Des plans de nutrition', 'Si tu les acceptes. Tu choisis de les suivre.']])}
+        ${coachTitle('Seulement si tu le choisis')}
+        ${list([['Poids et mensurations', `Rien au départ. Tu choisis dans Réglages › Social et coach › Partager avec ${coachWord('mon', pf)}.`],
+          ...(photos ? [['Des photos de bilan', `Celles que tu envoies depuis ton coffre, chiffrées pour ${coachWord('ton', pf)} seul${coachWord('e', pf)}. Tu peux les retirer.`]] : [])])}
+        ${coachTitle('Jamais visible')}
+        ${list([['Le reste', `Ni tes données Santé, ni ${photos ? 'les autres photos du coffre' : 'tes photos'}, ni tes programmes perso. Tu ne vois pas ses autres élèves, et eux ne te voient pas.`]])}`;
+}
 
 // ── Élève : Mon coach ───────────────────────────────────────
 
@@ -776,6 +788,7 @@ function coachTeamHtml() {
   return `
         ${coach.error ? `<p class="social-inline-error" role="status">${esc(coach.error === 'offline' ? 'Pas d\'Internet : liste pas à jour.' : coachErrorText(coach.error))}</p>` : ''}
         ${coachTierBannerHtml()}
+        ${coachAsksBannerHtml()}
         ${coachTeamWeekHtml(st.students)}
         ${compact ? '' : coachPlanningCellHtml()}
         <div class="group-title">Élèves${st.students.length ? ` (${st.students.length})` : ''}</div>

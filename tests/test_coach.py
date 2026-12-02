@@ -1016,7 +1016,7 @@ def t_demande_coach(bench, eng, dev, theme):
         settle(page)
         txt = page.inner_text('.coach-req-view')
         req = page.evaluate("__sb.co.requests[__sb.meId()]")
-        R.check(req and req['card_number'] == '04912ED0123' and req['diploma'] == 'BPJEPS' and 'En vérification' in txt,
+        R.check(req and req['card_number'] == '04912ED0123' and req['diploma'] == 'BPJEPS' and 'En cours de vérification' in txt,
                 f'{t} demande envoyée : en vérification ({req})')
         # Panel du 06/11 (iPhone SE) : « Demande » et le statut se chevauchaient (« DemandEn cours de vérification »)
         ov = page.evaluate("""(() => { const c = [...document.querySelectorAll('.coach-req-view .cell')].find(e => e.querySelector('.cell__value')), t = c.querySelector('.cell__title'), v = c.querySelector('.cell__value');
@@ -1025,16 +1025,16 @@ def t_demande_coach(bench, eng, dev, theme):
         R.check(page.evaluate('__sb.co.alerts') == 1, f'{t} administrateur prévenu (coach-request-alert)')
         R.check(not page.evaluate('coachRole().isCoach'), f'{t} demande en attente : pas encore coach')
         shot(page, LOT, f'31-demande-en-cours-{t}')
-        # Refusée, avec le motif
+        # Refusé, avec le motif (« Pourquoi », docs/COACHS_V2.md)
         page.evaluate("async () => { __sb.rejectCoach(__sb.meId(), 'Carte introuvable sur le site du ministère.'); coachPro.loadedAt = 0; await coachProRefresh(); }")
         settle(page)
         txt = page.inner_text('.coach-req-view')
-        R.check('Refusée' in txt and 'Motif : Carte introuvable sur le site du ministère.' in txt and 'Faire une nouvelle demande' in txt,
+        R.check('Refusé' in txt and 'Pourquoi' in txt and 'Carte introuvable sur le site du ministère.' in txt and 'Faire une nouvelle demande' in txt,
                 f'{t} demande refusée : motif affiché')
         # Validée : rôle coach, code permanent, abonnement coach
         page.evaluate("async () => { __sb.makeCoach(__sb.meId()); await coachRefresh(); coachPro.loadedAt = 0; await coachProRefresh(); }")
         settle(page)
-        R.check('Validée' in page.inner_text('.coach-req-view'), f'{t} demande validée')
+        R.check('Vérifié' in page.inner_text('.coach-req-view'), f'{t} demande validée')
         page.evaluate("navigate('coach')")
         settle(page)
         txt = page.inner_text('.coach-view')

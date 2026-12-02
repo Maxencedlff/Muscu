@@ -114,6 +114,8 @@ jobs:
         run: bash tests/sql/testeurs_verrou_rollback_test.sh
       - name: Retour arrière des durées de conservation RGPD (préparé, pas appliqué)
         run: bash tests/sql/rgpd_durees_rollback_test.sh
+      - name: Retours arrière des coachs du 04/12 (vérification, annuaire, passage)
+        run: bash tests/sql/coachs_v2_rollback_test.sh
       - name: Contenu web de l'app iOS
         run: npm ci && npm run web:build
       - name: Lint (ESLint, erreurs réelles)
@@ -240,6 +242,12 @@ jobs:
           PPL_ENGINES: ${{ matrix.engine }}
           HOME: /root
         run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_sante.py
+      # Vérification des coachs (docs/COACHS_V2.md) : administrateurs seulement, Valider, Refuser avec motif, e-mail au coach
+      - name: Vérification des coachs, ${{ matrix.engine }}
+        env:
+          PPL_ENGINES: ${{ matrix.engine }}
+          HOME: /root
+        run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_verification.py
       - name: Identifiant Google ou Apple inconnu (aucun compte laissé), erreurs du retour de Google, renvoi de mdlf.app, ${{ matrix.engine }}
         # ~30 s ; chaque test a de plus son propre délai de 120 s (coach_web_fixtures.deadline)
         timeout-minutes: 5

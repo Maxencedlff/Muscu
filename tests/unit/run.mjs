@@ -78,6 +78,7 @@ const SCRIPTS = [
   'js/data/min-build.js',
   'js/data/access.js',
   'js/data/coach-pro.js',
+  'js/data/coach-dir.js',
   'js/data/coach-poster.js',
   'js/data/newsletter.js',
   'js/data/legal-links.js',
@@ -2318,6 +2319,8 @@ test('Diagnostic du son : verdict, action courte, cause, aide, « Joué » ou «
 (await import('./coach-request.mjs')).default({ test, assert, ROOT });
 // ── Badge « Carte pro déclarée » des coachs (tests dans coach-card.mjs) ──
 (await import('./coach-card.mjs')).default({ test, run, assert, sameJSON, ROOT });
+// ── Coachs du 04/12 : vérification, annuaire, passage coach / pratiquant (tests dans coachs-v2.mjs) ──
+(await import('./coachs-v2.mjs')).default({ test, run, assert, sameJSON, ROOT });
 // ── Juridique : lettre d'information, pages juridiques, prix des CGV (tests dans juridique.mjs) ──
 (await import('./juridique.mjs')).default({ test, run, assert, sameJSON, ROOT });
 

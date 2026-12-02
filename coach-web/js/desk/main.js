@@ -4,7 +4,8 @@
 //  Routes (hash, aucune configuration de serveur) : #/ tableau de bord, #/eleve/<id> fiche Semaines,
 //  #/eleve/<id>/bilans[/<bilan>] onglet Bilans, #/eleve/<id>/programme[/<séance>], #/eleve/<id>/nutrition,
 //  #/eleve/<id>/messages, #/messages[/<élève>] Messages, #/bilans Mes bilans, #/bilans-recus Bilans reçus, #/reglages,
-//  #/plans-diete[/<plan>] Plans diète, #/eleve/<id>/nutrition/<edit | new | plan> éditeur d'un plan diète.
+//  #/plans-diete[/<plan>] Plans diète, #/eleve/<id>/nutrition/<edit | new | plan> éditeur d'un plan diète,
+//  #/verification Vérification des coachs (administrateurs seulement, js/desk/verify.js).
 //  Quitter un écran avec des changements pas enregistrés (bilan en cours d'édition, réponse en cours, programme
 //  modifié pas envoyé, plan diète pas enregistré) demande confirmation : le lien revient en arrière tant que le coach n'a pas dit oui.
 //  Connexion avec Apple (js/desk/apple.js), Google (js/desk/google.js) ou par code e-mail ; seul un compte coach validé (coach_state().is_coach) entre, et chaque RPC le revérifie
@@ -61,6 +62,7 @@ function deskRoute() {
   const dd = /^#\/plans-diete(?:\/([A-Za-z0-9_-]{1,64}))?$/.exec(h);
   if (dd) return { name: 'diets', id: dd[1] || null };
   if (h === '#/reglages') return { name: 'settings' };
+  if (h === '#/verification') return { name: 'verify' };
   if (h === '#/bilans') return { name: 'bilans' };
   if (h === '#/bilans-recus') return { name: 'received' };
   return { name: 'dash' };
@@ -164,13 +166,18 @@ function deskSettingsHtml() {
     ? 'Sur cet ordinateur, la session reste ouverte : elle se ferme après 90 jours sans visite, ou avec « Se déconnecter ». Rien de tes élèves n\'y est gardé.'
     : 'Sur cet ordinateur, la session se ferme aussi après 30 minutes sans activité, et rien de tes élèves n\'y est gardé.'}</div></section>
     ${deskInstallSettingsHtml()}
-    ${deskPhSettingsHtml()}` });
+    ${deskPhSettingsHtml()}
+    ${deskVerifySettingsHtml()}` });
 }
 
 function deskRender(opts = {}) {
   if (!desk.user) { deskPaint(deskLoginHtml(), opts); return; }
-  if (view.notCoach) { deskPaint(deskNotCoachHtml(), opts); return; }
   const route = deskRoute();
+  // Vérification des coachs (js/desk/verify.js) : un administrateur y entre même sans être coach lui-même
+  if (route.name === 'verify' && (vf.admin !== false || !view.notCoach)) {
+    deskPaint(deskFrame({ active: 'verify', students: view.dash?.rows.length ?? null, counts: view.dash ? deskCounts() : null, main: deskVerifyHtml() }), opts); return;
+  }
+  if (view.notCoach) { deskPaint(deskNotCoachHtml(), opts); return; }
   if (route.name === 'settings') { deskPaint(deskSettingsHtml(), opts); return; }
   if (!view.dash) {
     const body = view.dashError ? `<div class="empty" role="alert">${esc(deskErrorText(view.dashError))}<br><button type="button" class="btn tint" data-action="reload">Réessayer</button></div>`
@@ -197,6 +204,7 @@ function deskRender(opts = {}) {
 async function deskRefresh({ force = false, quiet = false } = {}) {
   if (!desk.user || (!force && Date.now() - view.dashAt < DESK_REFRESH_MS)) return;
   view.dashAt = Date.now();
+  deskVerifyProbe();   // administrateur : entrée « Vérification » (une lecture par session)
   const r = await deskLoadDashboard(Date.now());
   if (!r.ok) {
     if (r.kind === 'signed_out') return deskEndSession();
@@ -269,6 +277,7 @@ async function deskEndSession({ expired = false, forget = false } = {}) {
 // « Quitter le site ? » du navigateur (changements pas enregistrés ailleurs que dans la réponse)
 function deskWipe() {
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  deskVerifyReset();
   deskIdleBanner(false);
   deskInstallHintClose();
   const t = document.getElementById('toast'); if (t) { t.hidden = true; t.textContent = ''; }
@@ -502,6 +511,7 @@ async function deskLeaveAllOk() {
 }
 // Onglets de la vague 4 : Messages (relecture régulière), Programme et Nutrition (lectures propres)
 function deskOpenTab(route) {
+  if (route.name === 'verify' && vf.probed) deskVerifyLoad().then(() => deskRender());
   if (!view.dash) return;
   const chatId = deskChatKey(route);
   if (route.name === 'messages' || chatId) { deskChatStart(); if (chatId) deskChatOpen(chatId); else deskChatTick({ now: true }); }

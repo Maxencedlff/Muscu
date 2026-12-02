@@ -1,0 +1,12 @@
+/* Vérification des coachs (#/verification, js/desk/verify.js) : une carte par demande, ses pièces, le lien de la fiche
+   officielle et les deux décisions. Jetons de desk.css : clair et sombre suivent. Orange : « Valider » (bouton plein). */
+.vf-list { display: flex; flex-direction: column; gap: 14px; margin: 0 0 8px; padding: 0; list-style: none; }
+.vf-card .vf-av { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--fill); font-size: 21px; flex: none; }
+.vf-card .vf-val { white-space: normal; overflow-wrap: anywhere; max-width: 60%; color: var(--label); }
+.vf-card .num { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.vf-acts { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.vf-acts .btn { min-width: 120px; }
+.vf-reject .grow { display: flex; flex-direction: column; gap: 10px; }
+.vf-chips .chip { text-align: left; white-space: normal; padding: 8px 14px; }
+.vf-text { width: 100%; min-height: 64px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--sep); background: var(--bg); color: var(--label); font: inherit; resize: vertical; }
+@media (max-width: 520px) { .vf-acts .btn { flex: 1; } .vf-card .vf-val { max-width: 55%; } }

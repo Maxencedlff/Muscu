@@ -574,7 +574,11 @@ async function coachRefresh({ minAge = 0 } = {}) {
     const before = myCoach();
     coach.state = cleanCoachState(r.data);
     // Plus de coach sans l'avoir quitté ici (retiré par le coach, ou quitté sur un autre appareil) : dit une fois
-    if (before && !coach.state.coach && !coach.selfLeft) coachSetLost(personName(before));
+    if (before && !coach.state.coach && !coach.selfLeft) {
+      coachSetLost(personName(before));
+      // Coach qui a arrêté le coaching (js/data/coach-dir.js) : son adieu, lu tout de suite, remplace « Tu ne suis plus »
+      if (typeof coachFarewellLoad === 'function') coachFarewellLoad();
+    }
     if (coach.state.coach) coachSetLost(null);
     coach.selfLeft = false;
     coach.error = null;

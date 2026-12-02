@@ -20,6 +20,8 @@ const DESK_ICONS = {
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/>',
   search: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  // Lien qui sort du site (nouvel onglet) : flèche en diagonale, jamais le chevron (qui reste dans le site)
+  ext: '<path d="M14 5h5v5"/><path d="M19 5l-8 8"/><path d="M18 14v4a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 5 18V8a1.5 1.5 0 0 1 1.5-1.5H10"/>',
   chevron: '<path d="m9.5 5 7 7-7 7"/>',
   back: '<path d="m14.5 5-7 7 7 7"/>',
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5v1.5A3 3 0 0 0 8 10.5M16 6h3v1.5a3 3 0 0 1-3 3M12 13v4M8.5 20h7M9.5 17h5"/>',
@@ -79,7 +81,9 @@ function deskNavItem(n, on, { badge = 0, count = null } = {}) {
 function deskFrame({ active, main, students = null, counts = null }) {
   const cnt = { students, checkins: counts?.checkins ?? null, templates: counts?.templates ?? null, diet: counts?.diets ?? null };
   const badges = { messages: counts?.unread || 0 };
-  const items = DESK_NAV.map(n => deskNavItem(n, n.id === active, { count: cnt[n.id] ?? null, badge: badges[n.id] || 0 })).join('');
+  // Vérification des coachs : administrateurs seulement (js/desk/verify.js, deskVerifyNav vide sinon) ; dans la barre
+  // latérale seulement : la barre d'onglets du téléphone n'a pas la place d'un 7e onglet, l'entrée y est dans Réglages
+  const items = DESK_NAV.map(n => deskNavItem(n, n.id === active, { count: cnt[n.id] ?? null, badge: badges[n.id] || 0 })).join('') + deskVerifyNav(active);
   const barItems = (deskHost?.exit ? `<button type="button" class="nav-i" data-action="host-exit">${deskIcon('back')}<span class="lbl">L'appli</span></button>` : '')
     + DESK_NAV.map(n => deskNavItem(n, n.id === active, { badge: badges[n.id] || 0 })).join('')
     + `<a class="nav-i${active === 'settings' ? ' on' : ''}" href="#/reglages"${active === 'settings' ? ' aria-current="page"' : ''}>${deskIcon('settings')}<span class="lbl">Réglages</span></a>`;

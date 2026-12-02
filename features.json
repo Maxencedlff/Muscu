@@ -20,6 +20,18 @@
    ]
   },
   {
+   "id": "ecran.coach-asks",
+   "screens": [
+    "coach-asks"
+   ]
+  },
+  {
+   "id": "ecran.coach-card",
+   "screens": [
+    "coach-card"
+   ]
+  },
+  {
    "id": "ecran.coach-chat",
    "screens": [
     "coach-chat"
@@ -32,9 +44,21 @@
    ]
   },
   {
+   "id": "ecran.coach-dir",
+   "screens": [
+    "coach-dir"
+   ]
+  },
+  {
    "id": "ecran.coach-ex-progress",
    "screens": [
     "coach-ex-progress"
+   ]
+  },
+  {
+   "id": "ecran.coach-find",
+   "screens": [
+    "coach-find"
    ]
   },
   {
@@ -119,6 +143,12 @@
    "id": "ecran.coach-share",
    "screens": [
     "coach-share"
+   ]
+  },
+  {
+   "id": "ecran.coach-stop",
+   "screens": [
+    "coach-stop"
    ]
   },
   {
@@ -422,6 +452,52 @@
     "ckm-coach-hide"
    ],
    "desc": "Bilan : vidéo d'une exécution (60 s) et message vocal (2 min) joints par l'élève, chiffrés de bout en bout pour son coach (clé des photos de bilan), retrait à tout moment ; coach : lecture dans l'app avec Face ID et sur coach.mdlf.app (module natif MdlfCheckinMedia, build)"
+  },
+  {
+   "id": "coach.verification-admin",
+   "desc": "Site du coach, écran « Vérification des coachs » (coach.mdlf.app/#/verification, administrateurs seulement : private.admins) : demandes en attente avec nom sur la carte, numéro, diplôme et lien de la fiche officielle EAPS (aucune lecture automatique du site du ministère), Valider ou Refuser en un geste avec le motif, e-mail de la décision au coach (fonction serveur coach-request-alert, Resend), décisions des 30 derniers jours et « Renvoyer l’e-mail ». Migration 20261204010000_verification_coachs.sql"
+  },
+  {
+   "id": "coach.verification-statut",
+   "actions": [
+    "coach-request-open"
+   ],
+   "desc": "Devenir coach : statut clair de la demande (En cours de vérification, Vérifié, Refusé avec « Pourquoi »), e-mail de la réponse, et « Ce qui change » pour un élève ou un pratiquant qui devient coach (données et propre coach gardés, avec ou sans abonnement selon le verrou)"
+  },
+  {
+   "id": "coach.annuaire",
+   "actions": [
+    "coach-find-open",
+    "coach-card-open",
+    "cdir-start",
+    "cdir-specialty",
+    "cdir-online",
+    "cdir-more",
+    "cdir-ask",
+    "cdir-ask-cancel",
+    "cdir-report",
+    "cdir-block",
+    "coach-dir-open",
+    "cdir-listed",
+    "cdir-me-online",
+    "cdir-me-sp",
+    "cdir-me-limit",
+    "cdir-me-save",
+    "coach-asks-open",
+    "cdir-accept",
+    "cdir-decline",
+    "cdir-ask-more"
+   ],
+   "desc": "Annuaire facultatif des coachs : le coach choisit d’y figurer (pseudo, ville ou en ligne, 4 spécialités, limite d’élèves bornée par son palier) ; l’élève cherche par nom, spécialité, ville, demande à rejoindre (consentement de l’aperçu, 15 ans déclarés, caché selon la tranche d’âge d’Apple), le coach accepte ou refuse ; Signaler et Bloquer (règle 1.2). Migration 20261204020000_annuaire_coachs.sql"
+  },
+  {
+   "id": "coach.arreter",
+   "actions": [
+    "coach-stop-open",
+    "coach-stop",
+    "coach-farewell-ok"
+   ],
+   "desc": "Réglages › Coach › « Arrêter d’être coach » : élèves prévenus (message dans leur app) et détachés proprement, 7 jours d’accès offert s’il les couvrait (verrou allumé), séances, programmes et propre coach gardés, abonnement coach à gérer chez Apple. Migration 20261204030000_passage_coach.sql"
   }
  ]
 }
