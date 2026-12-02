@@ -80,7 +80,11 @@ MAIN = r"""(() => {
   // Connexion du coach et de ses élèves, une fois l'app démarrée
   const setup = async () => {
     // Premier lancement : questions passées (comme « Plus tard », sans la visite de l'accueil)
-    data.onboarded = true; save();
+    // Mini-visites des parties (TIPS, js/data/tour.js) notées vues, comme seed() de tests/fixtures.py : sinon celle
+    // de « Mes élèves » couvre l'onglet Coach de son voile et cache la carte du mode grand écran
+    data.onboarded = true; data.tour = 'seen';
+    if (typeof TIP_IDS !== 'undefined') data.tips = Object.fromEntries(TIP_IDS.map(id => [id, 'seen']));
+    save();
     if (typeof closeOnboarding === 'function') closeOnboarding();
     await accountSignInWith('apple', async () => 'add');
     await accountSaveProfile({ username: 'max' });
