@@ -138,6 +138,36 @@ Relevé cumulé après la vague 3, site du coach compris (11 506 textes relevés
 - Libellés de l'app cités dans les pages anglaises : ceux des dictionnaires anglais ; quelques écrans pas encore
   traduits (import IA, accord des bilans) sont cités en français avec leur traduction entre parenthèses.
 
+## Vague 4 (02/12/2026) : import, Bibliothèque, écrans restants — état final
+
+Traduits : import de programme (texte, photo, scan, PDF, aide de l'IA, « Vérifier l'import », corrections retenues)
+et import CSV Strong / Hevy ; le moteur comprend aussi un programme écrit en anglais (« 3 sets of 10 », « to failure »,
+« AMRAP », « no rest », « rest 3-5 min », « 3 rounds of 12 » ; corpus `tests/fixtures/plans/55-anglais-libre.json`,
+score français inchangé) ; reste de la Bibliothèque (alias anglais seuls en anglais, `exAliasesShown`), vidéos et vue
+agrandie du personnage, mini-visites du tutoriel (titres = libellés anglais des écrans), diagnostic du son,
+notifications, Santé, Strava, export CSV, montre (refaite après main), messages du son natif ; balayage de tous les
+fichiers ; accord Santé des bilans en version anglaise distincte (version 2, `20261203070000_accord_sante_anglais.sql`).
+Dictionnaires de la vague : `import`, `divers`, `restes`, `restes2` (`siterestes` vide : rien à ajouter au site).
+
+**Mesure finale** : `tests/test_anglais_tout.py` ouvre CHAQUE route du routeur et des écrans (80 routes) téléphone en
+anglais : **0 écran avec du français**. `tests/test_anglais.py` (33 parcours, sombre et clair) et
+`tests/test_coach_web_anglais.py` (17 écrans du site) : verts. Le relevé `tools/i18n/inventaire.mjs` garde 4 166
+morceaux, tous voulus : textes français de référence doublés par une table anglaise (« Comment faire » 958,
+`PLATFORM_TEXTS` 129, programmes intégrés), mots de reconnaissance (alias de la bibliothèque, moteur d'import, import
+CSV, bibliothèque de l'IA), valeurs enregistrées affichées traduites, journaux et alertes du serveur, erreurs natives
+rendues au JS sous forme de codes, fragments d'attributs HTML.
+
+**Reste en français, voulu** :
+- les données des personnes (noms d'exercices, de séances, de plans, d'aliments tapés ; messages, notes, pseudos) ;
+- les valeurs enregistrées par défaut (« Séance », « Plan de nutrition », « Séance libre »…), affichées traduites ;
+- le texte français de référence des consentements (lettre d'information v1, accord Santé v1) ;
+- les journaux internes et alertes à Maxence (serveur, son natif), le signalement envoyé à la modération ;
+- la description du manifeste du site du coach (un manifeste n'a qu'une langue) ;
+- la dictée d'un programme : masquée en anglais (le module natif ne reconnaît que le français ; une build qui lui
+  passe la langue l'ouvrirait) ;
+- la bibliothèque envoyée à l'IA de l'import : 137 fiches sur 191 sans leur nom anglais dans les alias (à ajouter
+  dans `tools/plan-import-ia/bibliotheque.mjs` si les imports anglais par l'IA se trompent).
+
 ## Plan des vagues suivantes
 
 1. **Vague 2, écrans du pratiquant** (faite, voir plus haut) :
@@ -156,10 +186,9 @@ Relevé cumulé après la vague 3, site du coach compris (11 506 textes relevés
    - notifications push dans la langue de l'appareil (langue envoyée avec le jeton) ;
    - e-mail du code de connexion en anglais ;
    - import de programme : messages, et reconnaissance des en-têtes anglais (déjà en partie en alias).
-3. **Vague 4, publication** :
-   - fiche App Store en anglais (textes, captures en-US via `store/captures.py`, note d'examen) ;
-   - pages juridiques en anglais ;
-   - relecture par un anglophone ;
+3. **Vague 4** (faite, voir plus haut). Reste avant la sortie en anglais :
+   - relecture par un anglophone (app, pages juridiques, fiche App Store) ;
+   - captures App Store en en-US (`store/captures_store.py` avec l'app en anglais) ;
    - panel de pratiquants américains.
 
 Chaque vague : inventaire avant et après (`tools/i18n/inventaire.mjs`), écrans ajoutés à `tests/test_anglais.py`.
@@ -223,5 +252,12 @@ métadonnées `lang` des comptes peuvent rester (rien ne les lit plus).
 
 ## Publication
 
-- **JS** : peut partir en mise à jour à chaud. Une langue n'est pas une fonction : `features.json` ne change pas. `scripts/check-features-ota.mjs` refuse pourtant aujourd'hui, à cause de deux fonctions déjà présentes sur main (`programme.import-dictee-libre`, `coach.visio-sonnerie-appli-fermee`) et absentes de `store/derniere-build.json`. La langue n'y est pour rien.
+Ordre conseillé : 1) migrations `20261203060000_langue.sql` puis `20261203070000_accord_sante_anglais.sql` (éditeur
+SQL ; la seconde AVANT toute OTA anglaise, sinon un élève en anglais ne peut plus envoyer ses bilans) ;
+2) `supabase functions deploy push-send` ; 3) modèles d'e-mail de Supabase Auth (`supabase/templates/`) ;
+4) pages juridiques sur mdlf.app (push sur main, job `deploy`) avant l'OTA ; 5) OTA du JS ou nouvelle build ;
+6) fiche en-US dans App Store Connect (`store/FICHE_APP_STORE_EN.md`), à la main.
+
+
+- **JS** : peut partir en mise à jour à chaud. Une langue n'est pas une fonction : `features.json` ne change pas, et `scripts/check-features-ota.mjs` l'accepte (« Aucune fonction nouvelle », vérifié après le rebase sur main du 02/12).
 - **Natif** : il faut une nouvelle build pour InfoPlist.strings, `CFBundleLocalizations`, la langue d'iOS passée à la page (`MDLF_LOCALE`), le widget, la Live Activity, la montre, le lecteur et le coffre. Avec l'ancienne build, l'app suit `navigator.language` de la vue web. Une app déclarée en français seul peut y répondre « fr » : l'anglais n'est alors garanti que par le réglage Langue › English.
