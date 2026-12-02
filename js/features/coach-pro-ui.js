@@ -77,6 +77,7 @@ function renderCoachProGroup() {
         <div class="group-title">Ton code coach</div>
         <div class="group">
           ${code ? `${coachCodeCellHtml(code)}
+          ${coachQrCellHtml()}
           ${coachPosterCellHtml()}` : `<div class="cell"><span class="cell__sub">${coachPro.error ? esc(coachProErrorText(coachPro.error)) : 'Chargement…'}</span></div>`}
         </div>
         <div class="group-foot">Tes élèves le saisissent dans Social › Rejoindre ${coachWord('un')}.${paywallOn() ? ' Ils n\'ont rien à payer : ton abonnement coach couvre leur accès, dans la limite d\'élèves de ton palier.' : ''}</div>

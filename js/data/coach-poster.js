@@ -69,7 +69,7 @@ function coachPosterModel({ name = '', specialty = '', username = '', code = '',
 function coachPosterAlt(m, style = 'hero') {
   const title = m.title.charAt(0) + m.title.slice(1).toLocaleLowerCase('fr-FR');   // « Nouvelle coach », « Coach »
   const how = posterStyle(style) === 'photo' ? ` sans le personnage, ${m.photo ? 'ta photo' : 'tes initiales'} en grand` : '';
-  return [`Affiche « ${title} »${how}${m.name ? ` : ${m.name}` : ''}`, m.specialty, 'sur MDLF Training', `code ${m.code}`].filter(Boolean).join(', ');
+  return [`Affiche « ${title} »${how}${m.name ? ` : ${m.name}` : ''}`, m.specialty, 'sur MDLF Training', `code ${m.code}`, 'avec le QR code de l\'invitation'].filter(Boolean).join(', ');   // QR : carte du code (coach-poster-art.js)
 }
 
 // Nom du fichier partagé (sans le pseudo : le fichier peut être renvoyé ailleurs)

@@ -22,7 +22,8 @@ coach-web/js/desk/model.js  logique pure : lignes du tableau de bord, semaines, 
 coach-web/js/desk/api.js    connexion (code e-mail), appels RPC, lectures du tableau de bord et de la fiche
 coach-web/js/desk/apple.js  Se connecter avec Apple (Sign in with Apple JS, nonce, bouton)
 coach-web/js/desk/google.js Se connecter avec Google (flux OAuth de Supabase avec PKCE, par redirection, bouton)
-coach-web/js/desk/qr.js, photo-device.js, photos.js   vague 5 : photos de bilan sur ordinateur (docs/PHOTOS_WEB.md)
+coach-web/js/desk/photo-device.js, photos.js   vague 5 : photos de bilan sur ordinateur (docs/PHOTOS_WEB.md) ; QR code par js/core/qr.js, partagé avec l'app
+coach-web/js/desk/invite-qr.js    QR code de l'invitation (Imprimer, Enregistrer l'image ; css/desk-qr.css), docs/PARRAINAGE.md
 coach-web/js/desk/media.js        vidéo et message vocal d'un bilan, déchiffrés avec la session des photos (docs/BILANS_MEDIA.md)
 coach-web/js/desk/shell.js  cadre : barre latérale, barre d'onglets en bas, icônes, annonces
 coach-web/js/desk/dashboard.js, student.js   les deux écrans (gabarits HTML, tout texte reçu passe par esc())

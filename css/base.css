@@ -22,6 +22,7 @@
   --tint-fill: #0A6CDB;         /* fond des boutons pleins : texte blanc à 5:1 */
   --tint-on-fill: #64AFFF;      /* texte bleu sur --fill (bouton secondaire) : 4,7:1 sur cellule, 6:1 sur fond */
   --on-tint: #FFFFFF;
+  --qr-paper: #FFFFFF; --qr-ink: #000000;   /* QR codes (js/core/qr.js) : noir sur blanc dans les deux thèmes, jamais redéfinis */
   --green:  #30D158; --red: #FF453A; --orange: #FF9F0A;
   --medal: #FFD60A;              /* médaille d'un record : or ; en clair assombri pour tenir 3:1 (1.4.11, panel t6) */
   --yellow: #FFD60A; --indigo: #5E5CE6; --teal: #40C8E0; --purple: #BF5AF2; --brown: #AC8E68;

@@ -1,0 +1,14 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["NMK739Z59B.com.mdlf.training"],
+        "components": [
+          { "/": "/c/*", "comment": "Rejoindre un coach : QR code et lien du coach (js/data/invite-links.js)" },
+          { "/": "/p/*", "comment": "Ajouter un ami : QR code d'un élève" },
+          { "/": "/r/*", "comment": "Code de parrainage d'un partenaire, prérempli" }
+        ]
+      }
+    ]
+  }
+}

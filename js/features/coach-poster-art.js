@@ -412,11 +412,17 @@ function cplIdentity(ctx, m, { x, top, maxW, name: [nMax, nMin], spec, gap, draw
 // k : tailles relatives à la hauteur de la carte (carré : carte moins haute, textes plus grands en proportion)
 // s3 : où entrer le code, la seule consigne pour l'élève ; agrandie (juges du 26/11 : illisible en story sur un téléphone)
 const CPL_CARD = { s1: 0.15, sc: 0.32, s3: 0.155, gap: 0.075 };
-function cplCodeCard(ctx, m, icon, x, y, w, h, k = CPL_CARD) {
+// a.qr (matrice de js/core/qr.js, lien https://mdlf.app/c/<code>) : le QR à gauche, carré blanc à la hauteur de la carte,
+// l'icône de l'app au centre du QR ; sans QR, l'icône seule comme avant
+function cplCodeCard(ctx, m, a, x, y, w, h, k = CPL_CARD) {
   cpaRound(ctx, x, y, w, h, Math.min(40, h * 0.2)); ctx.fillStyle = CPL.cell; ctx.fill();
-  const pad = 32, is = Math.min(h * 0.46, 110);
+  const pad = 32, is = Math.min(h * 0.46, 110), icon = a?.icon;
   let tx = x + pad;
-  if (icon?.width) {
+  if (a?.qr) {
+    const inset = Math.round(h * 0.07), ts = h - 2 * inset;
+    qrDraw(ctx, a.qr, x + inset, y + inset, ts, { quiet: 3, logo: icon, radius: Math.min(28, ts * 0.12) });
+    tx = x + inset + ts + 26;
+  } else if (icon?.width) {
     const iy = y + (h - is) / 2;
     ctx.save(); cpaRound(ctx, tx, iy, is, is, is * 0.225); ctx.clip(); ctx.drawImage(icon, tx, iy, is, is); ctx.restore();
     tx += is + 26;
@@ -493,7 +499,7 @@ function cplDrawHero(ctx, m, a, W, H, sq) {
   const tBottom = cplTitle(ctx, m, { x: W / 2, top: f.top + dy, maxW: W - 2 * f.side, size: p.tS, oneLine: p.lines === 1, accent: CPA.white });   // blanc : plus le rouge des muscles (juges du 26/11), et plus aucun texte en orange (27/11)
   cplIdentity(ctx, m, { ...p.idOpts, top: tBottom + f.gap * 4 });
   cplPhotoRound(ctx, m, a, W / 2, p.photoTop + dy + f.ring, p.d, f.ring);
-  cplCodeCard(ctx, m, a.icon, f.side, p.cardY, W - 2 * f.side, f.cardH);
+  cplCodeCard(ctx, m, a, f.side, p.cardY, W - 2 * f.side, f.cardH);
 }
 function cplDrawHeroSquare(ctx, m, a, W, H) {
   const f = CPL_SQUARE, cardY = H - 40 - f.cardH;
@@ -510,7 +516,7 @@ function cplDrawHeroSquare(ctx, m, a, W, H) {
   const idOpts = { x: colX + colW / 2, maxW: colW, name: f.name, spec: f.spec, gap: f.gap };
   const idH = cplIdentity(ctx, m, { ...idOpts, top: 0, draw: false });
   cplIdentity(ctx, m, { ...idOpts, top: (top + cardY) / 2 - idH / 2 });
-  cplCodeCard(ctx, m, a.icon, f.pad, cardY, W - 2 * f.pad, f.cardH, f.card);
+  cplCodeCard(ctx, m, a, f.pad, cardY, W - 2 * f.pad, f.cardH, f.card);
 }
 // ═══════════════════════════════════════════════════════════
 //  Style « Photo seule » (24/11) : un coach partenaire trouvait que « le mannequin derrière vient un peu gâcher
@@ -574,7 +580,7 @@ function cplDrawPhoto(ctx, m, a, W, H, sq) {
   const pY = y0 + tH + f.gT;
   cplPhotoHero(ctx, m, a, f.side, pY, w, ph, f.r);
   cplIdentity(ctx, m, { ...idOpts, top: pY + ph + f.gP });
-  cplCodeCard(ctx, m, a.icon, f.side, pY + ph + f.gP + idH + f.gC, w, f.cardH);
+  cplCodeCard(ctx, m, a, f.side, pY + ph + f.gP + idH + f.gC, w, f.cardH);
 }
 
 // Carré : la photo à gauche sur toute la hauteur libre ; à droite, sur le noir, le titre puis le nom très gros et la
@@ -589,6 +595,6 @@ function cplDrawPhotoSquare(ctx, m, a, W, H) {
   const y0 = f.pad + Math.max(0, (ph - tH - gT - idH) / 2);
   cplPlainTitle(ctx, m, cx, y0, colW, tS);
   cplIdentity(ctx, m, { ...idOpts, top: y0 + tH + gT });
-  cplCodeCard(ctx, m, a.icon, f.pad, cardY, W - 2 * f.pad, f.cardH, f.card);
+  cplCodeCard(ctx, m, a, f.pad, cardY, W - 2 * f.pad, f.cardH, f.card);
 }
 const CPL_LAYOUTS = { hero: cplDrawHero, photo: cplDrawPhoto };

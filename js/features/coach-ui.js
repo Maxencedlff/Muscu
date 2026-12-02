@@ -272,6 +272,20 @@ async function coachJoinFlow() {
   navigate(makeRoute('coach-join', res.code));
 }
 
+// Lien d'un coach reçu (https://mdlf.app/c/<code>, son QR code : js/features/invite-open.js) : le parcours de la saisie
+// (pseudo, âge), le code déjà rempli, puis l'aperçu et « Accepter » ; code révoqué ou expiré : refusé par coach_preview
+async function coachJoinFromLink(code) {
+  if (!account.user || coachJoinHiddenByAge()) { navigate('coach'); return; }   // l'écran dit pourquoi
+  if (!(await coachEnsureUsername())) return;
+  let r = await coachPreview(code);
+  if (!r.ok && r.kind === 'username_required') {
+    if (!(await coachEnsureUsername(true))) return;
+    r = await coachPreview(code);
+  }
+  if (!coachToast(r)) return;
+  navigate(makeRoute('coach-join', code));
+}
+
 // Aperçu du coach avant d'accepter : qui, ce qui sera visible, ce que le coach pourra faire, ce qui ne l'est
 // jamais. Interrupteur « J'ai 15 ans ou plus » (même déclaration que pour les amis : socialAgeOk) et
 // « Accepter » collés en bas, toujours visibles : l'interrupteur sous la liste passait sous la barre (panel du 07/11)
@@ -790,7 +804,7 @@ function coachTeamHtml() {
         <div class="group-title">Invitations</div>
         <div class="group">
           ${coachPermanentCodeHtml()}
-          ${coachPro.code ? coachPosterCellHtml() : ''}
+          ${coachPro.code ? coachQrCellHtml() + coachPosterCellHtml() : ''}
           ${invites}
           <button class="cell cell--action" data-action="coach-invite" ${coachInviteBusy ? 'disabled' : ''}>${icon('plus', 20)}<span>${coachPro.code ? (coachReusableInvite() ? 'Partager le code de 7 jours' : 'Créer un code de 7 jours') : 'Inviter un élève'}</span></button>
         </div>

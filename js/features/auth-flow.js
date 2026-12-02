@@ -41,10 +41,11 @@ function referralLinkHtml() {
 // context : 'coach' quand le pseudo est demandé pour rejoindre un coach (texte du pseudo adapté) ;
 // 'paywall' quand le verrou est allumé et qu'il faut un compte pour enregistrer (texte de Bienvenue
 // adapté, sans « Commencer sans compte » : on ferme avec « Annuler »)
-function openAuthFlow({ step = 'welcome', mode = 'signin', closable = true, email = '', sentAt = 0, resume = null, context = null } = {}) {
+// referralCode : code de parrainage prérempli (lien https://mdlf.app/r/<CODE>, js/features/invite-open.js), jamais validé seul
+function openAuthFlow({ step = 'welcome', mode = 'signin', closable = true, email = '', sentAt = 0, resume = null, context = null, referralCode = '' } = {}) {
   if (flow.root) closeAuthFlow(null);
   if (resume) ({ email, sentAt } = resume);
-  Object.assign(flow, { steps: [], mode, context, closable, email, sentAt, busy: false, first: false, notice: '', cancelExpired: false, resent: false, badCode: '', referralCode: '',
+  Object.assign(flow, { steps: [], mode, context, closable, email, sentAt, busy: false, first: false, notice: '', cancelExpired: false, resent: false, badCode: '', referralCode: String(referralCode || ''),
     username: account.profile?.username || '', avatar: validAvatar(account.profile?.avatar) });
   const root = document.createElement('div');
   root.className = 'auth';

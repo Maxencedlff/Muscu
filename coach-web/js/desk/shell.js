@@ -54,6 +54,9 @@ const DESK_ICONS = {
   // Installer sur cet appareil (js/desk/install.js) : flèche qui descend dans un plateau ; fermer : croix
   install: '<path d="M12 4v10M7.5 9.5 12 14l4.5-4.5M5 15.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2.5"/>',
   close: '<path d="m7 7 10 10M17 7 7 17"/>',
+  // QR code de l'invitation (js/desk/invite-qr.js) : trois repères et des modules ; flèche vers le bas d'Enregistrer l'image
+  qrcode: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18v2M18 14h2"/>',
+  download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>',
   bandage: '<rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-45 12 12)"/><path d="M11 11h.01M13 13h.01M13 11h.01M11 13h.01"/>',
 };
 function deskIcon(name, cls = '') { return `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${DESK_ICONS[name] || ''}</svg>`; }

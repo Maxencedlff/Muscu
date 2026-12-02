@@ -61,7 +61,8 @@ function deskInviteHtml(d) {
   if (!d.code) return `<div class="group"><div class="row"><div class="grow">Pas de code disponible</div><button type="button" class="btn tint" data-action="new-invite">Créer un code</button></div></div>`;
   const valid = d.codeExpires ? `Code valable jusqu'au ${fmtDate(d.codeExpires, 'short')}` : 'Ton code permanent : il ne change pas';
   return `<div class="group"><div class="row"><div class="grow"><span class="big tnum" id="invite-code">${esc(deskCodeText(d.code))}</span><div class="t2">${esc(valid)}</div></div>
-    <button type="button" class="btn tint" data-action="copy-code" data-code="${esc(d.code)}">${deskIcon('copy', 'sm')}Copier</button></div></div>
+    <button type="button" class="btn tint" data-action="copy-code" data-code="${esc(d.code)}">${deskIcon('copy', 'sm')}Copier</button></div>
+    <div class="row"><div class="grow t2">À montrer, imprimer ou enregistrer</div><button type="button" class="btn tint" data-action="invite-qr" data-code="${esc(d.code)}">${deskIcon('qrcode', 'sm')}QR code</button></div></div>
     <div class="gfoot">Ton élève le saisit dans l'app : Réglages › Coach › Rejoindre ${esc(coachWord('un', d.form))}.${d.tier && d.tier.limit !== null ? ` ${esc(plural(d.tier.limit, 'élève offert', 'élèves offerts'))} par ton abonnement, ${esc(plural(d.tier.free, 'place libre', 'places libres'))}.` : ''}</div>`;
 }
 

@@ -70,7 +70,7 @@ export default function ({ test, app, run, assert, sameJSON, ROOT }) {
     assert.equal(model({ name: '' }).handle, '@lea.coach', 'le pseudo reste, une fois');
     assert.equal(model({ name: '  Léa   Martin  ' }).name, 'Léa Martin', 'espaces resserrés');
     assert.equal(model({ name: 'x'.repeat(60) }).name.length, 40, '40 caractères au plus');
-    assert.match(app.coachPosterAlt(model()), /^Affiche « Nouvelle coach » : Léa Martin, sur MDLF Training, code K7M2-QX9P-R4TD$/);
+    assert.match(app.coachPosterAlt(model()), /^Affiche « Nouvelle coach » : Léa Martin, sur MDLF Training, code K7M2-QX9P-R4TD, avec le QR code de l'invitation$/);
     assert.match(app.coachPosterAlt(model({ neutral: true })), /^Affiche « Coach » : /);
   });
 
@@ -381,7 +381,7 @@ export default function ({ test, app, run, assert, sameJSON, ROOT }) {
     sameJSON(got, GOLD);
     const ui = read('js/features/coach-poster-ui.js'), data = read('js/data/coach-poster.js');
     assert.ok(/style: posterStyle\(prefs\?\.style\)/.test(ui), 'sans réglage gardé : hero');
-    assert.match(app.coachPosterAlt(model()), /^Affiche « Nouvelle coach » : Léa Martin, sur MDLF Training, code K7M2-QX9P-R4TD$/, 'texte VoiceOver d\'avant');
+    assert.match(app.coachPosterAlt(model()), /^Affiche « Nouvelle coach » : Léa Martin, sur MDLF Training, code K7M2-QX9P-R4TD, avec le QR code de l'invitation$/, 'texte VoiceOver d\'avant');
     assert.ok(/CPOSTER_STYLES = \[\{ key: 'hero', label: 'Avec le bonhomme' \}, \{ key: 'photo', label: 'Photo seule' \}\]/.test(data), 'libellés du choix');
   });
 
@@ -431,7 +431,7 @@ export default function ({ test, app, run, assert, sameJSON, ROOT }) {
         }
       }
     }
-    assert.match(app.coachPosterAlt(model(), 'photo'), /^Affiche « Nouvelle coach » sans le personnage, ta photo en grand : Léa Martin, sur MDLF Training, code K7M2-QX9P-R4TD$/, 'VoiceOver : photo seule');
+    assert.match(app.coachPosterAlt(model(), 'photo'), /^Affiche « Nouvelle coach » sans le personnage, ta photo en grand : Léa Martin, sur MDLF Training, code K7M2-QX9P-R4TD, avec le QR code de l'invitation$/, 'VoiceOver : photo seule');
     assert.match(app.coachPosterAlt(model({ hasPhoto: false }), 'photo'), /sans le personnage, tes initiales en grand : /, 'VoiceOver : initiales');
     // Réglage gardé avec les autres, par compte ; valeur inconnue : hero
     app.coachPosterSavePrefs('u1', { name: 'Léa', specialty: '', silhouette: 'female', neutral: false, style: 'photo' });

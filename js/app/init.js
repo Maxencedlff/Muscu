@@ -170,6 +170,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   prefetchBodyMass(); // app iOS : dernière pesée de Santé, pour le volume au poids du corps
   if (noteAppVersion(data, currentBuild()?.version)) save(true);   // version du contenu notée dans le profil (js/data/sync.js)
   accountInit().catch(() => {}); // app iOS : compte (session du Trousseau, synchro) ; sans compte, rien
+  Native.onLinkOpen(openInviteLink);   // app iOS : lien universel d'invitation (QR code d'un coach ou d'un ami, js/features/invite-open.js)
   maybeShowNativeUpdate();   // app iOS : nouvelle build dans TestFlight
   siriBoot().catch(() => {});   // app iOS : « Démarrer ma séance » demandé à Siri avant le lancement (js/features/siri.js)
   liveUpdateBoot();   // app iOS : confirme ce contenu (sinon retour au précédent) et cherche une mise à jour

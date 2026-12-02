@@ -842,6 +842,10 @@ const Native = (() => {
     onActiveChange(cb) {
       if (isNative && AppInfo) quiet(AppInfo.addListener('appStateChange', s => { try { cb(!!s?.isActive); } catch { /* écran redessiné ensuite */ } }));
     },
+    // Lien universel (https://mdlf.app/c/…, docs/PARRAINAGE.md) : appUrlOpen, gardé jusqu'au 1er écouteur (lancement à froid)
+    onLinkOpen(cb) {
+      if (isNative && AppInfo) quiet(AppInfo.addListener('appUrlOpen', e => { try { cb(String(e?.url || '')); } catch { /* lien ignoré */ } }));
+    },
 
     appIcon: {
       async get() {

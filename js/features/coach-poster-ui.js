@@ -166,7 +166,8 @@ async function openCoachPoster() {
   let opened;
   try {
     const [photo, iconImg, body] = await Promise.all([coachPosterPhoto(), loadImage('icon-192.png'), cposterBody(mine), cpaFontsReady()]);
-    Object.assign(mine, { photo, icon: iconImg, body });
+    // QR de l'invitation sur la carte du code (js/features/qr-ui.js, même lien que l'écran « QR code »)
+    Object.assign(mine, { photo, icon: iconImg, body, qr: qrMatrix(coachInviteLink(coachPro.code), 'H') });
     opened = coachPosterShow(me, mine);
   } catch {
     showToast('Affiche impossible à préparer. Réessaie.', { error: true });
@@ -201,7 +202,7 @@ function coachPosterShow(me, mine) {
   const opened = openStoryPreview(state, (canvas, format) => {
     const m = coachPosterModelNow();
     canvas.setAttribute('aria-label', coachPosterAlt(m, mine.style));
-    drawCoachPosterArt(canvas, m, { photo: mine.photo, icon: mine.icon, body: mine.body }, { format, layout: posterStyle(mine.style) });
+    drawCoachPosterArt(canvas, m, { photo: mine.photo, icon: mine.icon, body: mine.body, qr: mine.qr }, { format, layout: posterStyle(mine.style) });
   });
   // Nom et spécialité : l'aperçu se redessine après la frappe ; sans nom, « Partager » reste grisé (canSend)
   // Spécialité (6e panel : coupée en « Force · Perte de poi… ») : sous son libellé, sur autant de lignes qu'il faut ;

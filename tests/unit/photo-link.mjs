@@ -2,7 +2,7 @@
 //  « Relier un ordinateur » (js/data/photo-link.js, docs/PHOTOS_WEB.md) : QR code, dérivation, code de vérification,
 //  enveloppe de la clé du coach, et les attaques du modèle de menace : QR volé, serveur qui remplace une clé (homme du
 //  milieu sur le canal de la RPC), enveloppe rejouée vers un autre appareil ou un autre coach, clé du coach glissée par
-//  le serveur, clés extractibles. Puis le QR code lui-même (coach-web/js/desk/qr.js) : structure de la norme.
+//  le serveur, clés extractibles. Puis le QR code lui-même (js/core/qr.js, partagé avec l'app) : structure de la norme.
 //  Toutes les clés sont tirées au hasard par le test (jamais une vraie clé).
 // ═══════════════════════════════════════════════════════════
 import fs from 'node:fs';
@@ -228,15 +228,15 @@ export default function ({ test, app, assert, ROOT }) {
     assert.equal(await r('deskPhEntry()'), null, 'IndexedDB jamais touchée');
   });
 
-  // ── QR code (coach-web/js/desk/qr.js) ──
+  // ── QR code (js/core/qr.js, chargé par coach-web/index.html) ──
   const qctx = vm.createContext({ TextEncoder, esc: s => String(s) });
-  vm.runInContext(fs.readFileSync(path.join(ROOT, 'coach-web/js/desk/qr.js'), 'utf8'), qctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/core/qr.js'), 'utf8'), qctx);
   const q = code => vm.runInContext(code, qctx);
   const bch = (bits, n, poly, deg) => { let r = bits >>> deg; for (let i = 0; i < deg; i++) r = (r << 1) ^ ((r >>> (deg - 1)) * poly); return ((bits >>> deg) << deg) | (r & ((1 << deg) - 1)); };
 
   test('photos sur ordinateur : QR code conforme (taille, repères, format, version)', () => {
     for (const [len, version] of [[5, 1], [60, 4], [120, 7], [162, 9], [200, 10]]) {
-      const m = q(`deskQrMatrix(${JSON.stringify('x'.repeat(len))})`);
+      const m = q(`qrMatrix(${JSON.stringify('x'.repeat(len))})`);
       const n = m.length;
       assert.equal(n, version * 4 + 17, `${len} caractères : version ${version}`);
       // Trois repères 7×7 : bord sombre, anneau clair, cœur 3×3 sombre ; séparateur clair
@@ -264,8 +264,8 @@ export default function ({ test, app, assert, ROOT }) {
         assert.equal(bch(v, 18, 0x1F25, 12), v, 'BCH de la version');
       }
     }
-    assert.equal(q(`deskQrMatrix(${JSON.stringify('x'.repeat(300))})`), null, 'trop long : refusé');
-    const svg = q(`deskQrSvg('MDLF1.test', 'QR code')`);
+    assert.equal(q(`qrMatrix(${JSON.stringify('x'.repeat(300))})`), null, 'trop long : refusé');
+    const svg = q(`qrSvg('MDLF1.test', 'QR code')`);
     assert.match(svg, /^<svg class="qr" viewBox="0 0 29 29" role="img" aria-label="QR code"/);
     assert.match(svg, /class="qr-bg"/);
     assert.doesNotMatch(svg, /style=/, 'aucun style en ligne (CSP)');

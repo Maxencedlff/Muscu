@@ -1,8 +1,9 @@
 // Traduit un vercel.json en fichiers _headers et _redirects de Cloudflare Pages (docs/HEBERGEMENT.md).
 //   node scripts/pages-headers.mjs <vercel.json> <dossier publié>
 // Le vercel.json reste la seule source des en-têtes : Vercel (filet de secours) et Pages servent donc les mêmes.
-// Ne traduit que ce que nos sites utilisent ; tout le reste (rewrites, motifs autres que « /chemin » ou
-// « /dossier/(.*) », en-tête posé par deux règles qui se recouvrent) arrête la construction au lieu d'être deviné.
+// Ne traduit que ce que nos sites utilisent ; tout le reste (réécritures autres que « /dossier/:valeur » vers une page fixe,
+// motifs autres que « /chemin » ou « /dossier/(.*) », en-tête posé par deux règles qui se recouvrent) arrête la construction
+// au lieu d'être deviné.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,11 +39,21 @@ export function htmlRewrites(htmlFiles) {
   });
 }
 
+/** Réécriture Vercel « /c/:code » → « /lien.html » (liens d'invitation de mdlf.app, docs/PARRAINAGE.md) en ligne de
+ *  _redirects « /c/* /lien 200 » : un seul segment variable en dernier, destination fixe (Pages sert /lien pour lien.html
+ *  et redirigerait /lien.html en 308) ; toute autre forme : erreur. */
+export function pagesRewrite(r) {
+  const src = String(r?.source || ''), dest = String(r?.destination || '');
+  const m = src.match(/^(\/[\w.-]+(?:\/[\w.-]+)*)\/:[a-z]\w*$/i);
+  if (!m || !/^\/[\w.-]+(?:\/[\w.-]+)*$/.test(dest) || r.has || r.missing) throw new Error(`Réécriture non traduite : ${src} → ${dest}`);
+  return `${m[1]}/* ${dest.replace(/\.html$/, '')} 200`;
+}
+
 /** { headers, redirects } : contenu des deux fichiers (redirects vide s'il n'y en a pas).
  *  htmlFiles : pages du dossier publié, pour les réécritures quand cleanUrls n'est pas activé. */
 export function vercelToPages(config, htmlFiles = []) {
   for (const key of Object.keys(config)) {
-    if (!IGNORED.has(key) && !NATIVE.has(key) && key !== 'headers' && key !== 'redirects') {
+    if (!IGNORED.has(key) && !NATIVE.has(key) && key !== 'headers' && key !== 'redirects' && key !== 'rewrites') {
       throw new Error(`Clé vercel.json non traduite pour Pages : ${key}`);
     }
   }
@@ -72,6 +83,7 @@ export function vercelToPages(config, htmlFiles = []) {
     return `${r.source} ${r.destination} ${code}`;
   });
   // Les redirections d'abord : Pages applique la première règle qui correspond
+  redirects.push(...(config.rewrites || []).map(pagesRewrite));
   if (!config.cleanUrls) redirects.push(...htmlRewrites(htmlFiles));
   return { headers, redirects: redirects.length ? redirects.join('\n') + '\n' : '' };
 }

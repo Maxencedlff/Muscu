@@ -21,6 +21,7 @@ const SCRIPTS = [
   'js/platform/native.js',
   'js/platform/checkin-media-native.js',
   'js/core/util.js',
+  'js/core/qr.js',
   'js/data/platform-texts.js',
   'js/data/programmes.js',
   'js/data/tempo.js',
@@ -59,6 +60,7 @@ const SCRIPTS = [
   'js/data/social.js',
   'js/data/comments.js',
   'js/data/coach.js',
+  'js/data/invite-links.js',
   'js/data/coach-form.js',
   'js/data/coach-share.js',
   'js/data/coach-chat.js',
@@ -185,6 +187,7 @@ const sandbox = {
   setInterval: () => 0,   // passage de minuit de Nutrition (js/features/nutrition-ui.js) : jamais lancé ici
   atob,                                        // lecture des jetons du compte (jwtPayload)
   btoa, TextEncoder, TextDecoder, Blob, crypto: globalThis.crypto,   // coffre à photos (js/data/photo-vault.js)
+  URL,                                         // liens d'invitation relus (js/data/invite-links.js)
   localStorage: new MemoryStorage(),
   navigator: {},
   document: { querySelector: () => null, getElementById: () => null },
@@ -2255,6 +2258,7 @@ test('Diagnostic du son : verdict, action courte, cause, aide, « Joué » ou «
 // ── Partage de séance (tests dans share.mjs) ────────────────
 
 (await import('./share.mjs')).default({ test, app, run, reset, sameJSON, nativeContext });
+(await import('./qr.mjs')).default({ test, run, assert, ROOT });
 
 // ── Icône de l'app (tests dans app-icons.mjs) ──────────────
 

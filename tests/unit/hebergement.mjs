@@ -28,7 +28,13 @@ export default function ({ test, assert, ROOT }) {
   });
 
   test('Pages : clé vercel.json inconnue ou redirection à motif refusées, git et crons ignorés', () => {
-    assert.throws(() => vercelToPages({ rewrites: [] }), /non traduite/);
+    assert.throws(() => vercelToPages({ trailingSlash: true }), /non traduite/);
+    // Réécritures des liens d'invitation (/c/:code → lien.html) : un seul segment variable, destination fixe
+    assert.equal(vercelToPages({ cleanUrls: true, rewrites: [{ source: '/c/:code', destination: '/lien.html' }] }).redirects, '/c/* /lien 200\n');
+    for (const bad of [{ source: '/c/:code*', destination: '/lien.html' }, { source: '/c/:a/:b', destination: '/lien.html' },
+      { source: '/c/:code', destination: '/:code' }, { source: '/c/:code', destination: 'https://x.com/' }, { source: '/c/:code', destination: '/lien.html', has: [{ type: 'host', value: 'x' }] }]) {
+      assert.throws(() => vercelToPages({ cleanUrls: true, rewrites: [bad] }), /non traduite/, JSON.stringify(bad));
+    }
     assert.throws(() => vercelToPages({ redirects: [{ source: '/a/:x', destination: '/b/:x' }] }), /à motif/);
     assert.equal(vercelToPages({ git: { deploymentEnabled: false }, crons: [], cleanUrls: true }).redirects, '');
     // Redirection liée à l'hôte *.vercel.app : utile seulement chez Vercel, ignorée pour Pages (même à motif)
@@ -68,6 +74,17 @@ export default function ({ test, assert, ROOT }) {
     for (const f of ['vercel.json', 'README.md']) assert.ok(!web.includes(f), `dist-web/${f} ne doit pas être servi`);
     const redirects = fs.readFileSync(path.join(ROOT, 'dist-web/_redirects'), 'utf8');
     assert.ok(redirects.includes('/privacy.html /privacy 200'), 'adresse déclarée à l\'App Store gardée');
+    // Liens d'invitation (QR codes, docs/PARRAINAGE.md) : /c, /p, /r servent lien.html ; fichier des liens universels servi
+    // en JSON, sans redirection, avec l'identifiant de l'app (équipe + com.mdlf.training) et les trois chemins de l'app
+    for (const k of ['c', 'p', 'r']) assert.ok(redirects.includes(`/${k}/* /lien 200\n`), `/${k}/* réécrit vers lien.html`);
+    assert.ok(redirects.indexOf('/c/* /lien 200') < redirects.indexOf('/lien.html /lien 200'), 'réécritures avant celles des .html');
+    assert.ok(web.includes('lien.html') && web.includes('lien.js'), 'page des liens');
+    const aasa = JSON.parse(fs.readFileSync(path.join(ROOT, 'dist-web/.well-known/apple-app-site-association'), 'utf8'));
+    const team = fs.readFileSync(path.join(ROOT, 'ios/App/App.xcodeproj/project.pbxproj'), 'utf8').match(/DEVELOPMENT_TEAM = (\w+);/)[1];
+    assert.deepEqual(aasa.applinks.details.map(d => d.appIDs), [[`${team}.com.mdlf.training`]]);
+    assert.deepEqual(aasa.applinks.details[0].components.map(c => c['/']), ['/c/*', '/p/*', '/r/*']);
+    assert.match(fs.readFileSync(path.join(ROOT, 'dist-web/_headers'), 'utf8'), /\/\.well-known\/apple-app-site-association\n {2}Content-Type: application\/json\n/);
+    assert.match(fs.readFileSync(path.join(ROOT, 'ios/App/App/App.entitlements'), 'utf8'), /<key>com\.apple\.developer\.associated-domains<\/key>\s*<array>\s*<string>applinks:mdlf\.app<\/string>/);
   });
 
   test('Pages : publications de la CI après les gardes, version de wrangler figée, OTA aux deux adresses', () => {

@@ -2,6 +2,20 @@
   "git": {
     "deploymentEnabled": false
   },
+  "rewrites": [
+    {
+      "source": "/c/:code",
+      "destination": "/lien.html"
+    },
+    {
+      "source": "/p/:pseudo",
+      "destination": "/lien.html"
+    },
+    {
+      "source": "/r/:code",
+      "destination": "/lien.html"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -33,6 +47,15 @@
         {
           "key": "Cache-Control",
           "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/.well-known/apple-app-site-association",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
         }
       ]
     }

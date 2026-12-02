@@ -31,7 +31,7 @@ trousseau : il ne peut pas ouvrir les photos. Il faut que l'iPhone confie la cl�
 
 Code : `js/data/photo-link.js` (protocole, partagé par l'app et le site), `js/data/photo-link-phone.js` et
 `js/features/photo-link-ui.js` (iPhone), `coach-web/js/desk/photo-device.js` et `photos.js` (navigateur),
-`coach-web/js/desk/qr.js` (QR code). Lecture et déchiffrement d'une photo : `cphFetchWith` de `js/data/coach-photos.js`,
+`js/core/qr.js` (QR code, partagé avec l'app depuis les QR d'invitation du 02/12/2026). Lecture et déchiffrement d'une photo : `cphFetchWith` de `js/data/coach-photos.js`,
 le même code que l'app.
 
 ## Choix et pourquoi

@@ -102,6 +102,13 @@ pas la capacité push.
    `AgeRangePlugin.swift`), puis profil « MDLF Training App Store » régénéré et secret `APPSTORE_PROFILE`
    remplacé : **à faire avant la première build qui contient le module** (IOS.md, « Tranche d'âge »).
 
+5. Capacité **Associated Domains** sur `com.mdlf.training` (entitlement `com.apple.developer.associated-domains`,
+   `applinks:mdlf.app` : QR codes et liens d'invitation, docs/PARRAINAGE.md), puis profil « MDLF Training App Store »
+   régénéré et secret `APPSTORE_PROFILE` remplacé : **à faire avant la première build qui contient les QR codes**.
+   Avant cette build, `https://mdlf.app/.well-known/apple-app-site-association` doit répondre 200 en
+   `application/json`, sans redirection (job deploy de tests.yml) : iOS le lit à l'installation de l'app, par le CDN
+   d'Apple (`curl -s https://app-site-association.cdn-apple.com/a/v1/mdlf.app` le montre tel qu'Apple l'a vu).
+
 ### 3. Serveur (après le feu vert n° 2)
 
 ```bash

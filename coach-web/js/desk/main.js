@@ -365,6 +365,9 @@ document.addEventListener('click', async e => {
   if (a === 'filter') { ui.filter = el.dataset.filter; deskRender(); }
   else if (a === 'copy-code') deskCopy(el.dataset.code);
   else if (a === 'invite') document.getElementById('invite-dialog')?.showModal();
+  else if (a === 'invite-qr') { document.getElementById('invite-dialog')?.close(); deskQrOpen(el.dataset.code); }
+  else if (a === 'qr-print') deskQrPrint();
+  else if (a === 'qr-save') deskQrSave(el.dataset.code);
   else if (a === 'new-invite') { const r = await deskNewInvite(); if (r.ok) { view.dash.code = r.code; view.dash.codeExpires = Date.now() + 7 * 86_400_000; deskRender(); } else deskToast(deskErrorText(r.kind)); }
   else if (a === 'more-weeks') { ui.weeks = DESK_WEEKS_MAX; deskRender(); }
   else if (a === 'reload') { if (deskRoute().name === 'student') deskOpenStudent(deskRoute().id, { force: true }); else deskRefresh({ force: true }); }

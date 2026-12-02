@@ -422,6 +422,16 @@
     "ckm-coach-hide"
    ],
    "desc": "Bilan : vidéo d'une exécution (60 s) et message vocal (2 min) joints par l'élève, chiffrés de bout en bout pour son coach (clé des photos de bilan), retrait à tout moment ; coach : lecture dans l'app avec Face ID et sur coach.mdlf.app (module natif MdlfCheckinMedia, build)"
+  },
+  {
+   "id": "partage.qr-codes",
+   "actions": [
+    "qr-open-coach",
+    "qr-open-friend",
+    "qr-share",
+    "qr-save"
+   ],
+   "desc": "QR codes partageables : « QR code » du coach (Réglages › Coach, Mes élèves › Invitations ; aussi sur son affiche et sur coach.mdlf.app, avec Imprimer), « Mon QR code » de l'élève (Social › Mon profil, fil vide) ; écran plein, Partager et Enregistrer l'image ; QR calculé sur l'appareil, noir sur blanc, logo au centre. Liens https://mdlf.app/c/<code>, /p/<pseudo>, /r/<code> ouverts dans l'app par lien universel (rejoindre ce coach, chercher cet ami, code de parrainage prérempli ; toujours un toucher pour valider), sinon page mdlf.app vers l'App Store. Demande une build (Associated Domains applinks:mdlf.app dans App.entitlements)"
   }
  ]
 }

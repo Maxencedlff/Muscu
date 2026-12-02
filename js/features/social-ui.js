@@ -204,6 +204,15 @@ function renderFriends() {
 // Social pour une demande d'abonnement reçue en notification
 function setSocialSeg(seg) { socialSeg = SOCIAL_SEGS.includes(seg) ? seg : 'students'; }
 function routeToStudents() { setSocialSeg('students'); routeTo('friends'); }
+// Lien d'ami reçu (https://mdlf.app/p/<pseudo>, QR code d'un ami : js/features/invite-open.js) : onglet Social, le pseudo
+// cherché ; « Suivre » reste un toucher de la personne (rien n'est demandé tout seul)
+function socialFindFromLink(username) {
+  if (coachTabOn()) setSocialSeg('friends');
+  socialQuery = username;
+  socialResults = null;
+  routeTo('friends');
+  runSocialSearch();
+}
 function searchHtml() {
   return `
         <div class="social-search">
@@ -323,7 +332,8 @@ function feedEmptyHtml() {
             ? 'Les séances des personnes que tu suis s\'afficheront ici, avec leurs records.'
             : `Invite un ami. Il te trouve avec ton pseudo${name ? ` <b>${esc(name)}</b>` : ''}.`}</p>
         </div>
-        <button class="btn btn--primary btn--full" data-action="social-invite">${icon('square.and.arrow.up', 20)}<span>Inviter un ami</span></button>`;
+        <button class="btn btn--primary btn--full" data-action="social-invite">${icon('square.and.arrow.up', 20)}<span>Inviter un ami</span></button>
+        ${name ? `<button class="btn btn--secondary btn--full social-qr-btn" data-action="qr-open-friend">${icon('qrcode', 20)}<span>Montrer mon QR code</span></button>` : ''}`;
 }
 
 function searchResultsHtml(q) {

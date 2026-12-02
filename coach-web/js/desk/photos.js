@@ -109,7 +109,7 @@ function deskPhPairHtml() {
     <p class="dlg-p">Ne relie pas un ordinateur partagé. Tu pourras le retirer à tout moment, ici ou depuis l'iPhone.</p>
     <div class="dlg-f"><button type="button" class="btn" data-phl="close">Annuler</button><button type="button" class="btn tint" data-phl="start">Afficher le QR code</button></div>`;
   if (p.state === 'waiting') return `<h2 class="dlg-t" id="phl-t">Vise ce QR code avec ton iPhone</h2>
-    <div class="phl-qr">${deskQrSvg(p.qr, 'QR code à viser avec l\'app MDLF Training')}</div>
+    <div class="phl-qr">${qrSvg(p.qr, 'QR code à viser avec l\'app MDLF Training')}</div>
     <ol class="phl-steps"><li>Dans l'app : Coach › Mes élèves › Ordinateurs reliés.</li><li>« Relier un ordinateur », puis vise le code.</li></ol>
     <p class="dlg-p muted" id="phl-exp" aria-live="off">Valable 2 minutes.</p>
     <div class="dlg-f"><button type="button" class="btn" data-phl="close">Annuler</button></div>`;

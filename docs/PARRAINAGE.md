@@ -194,12 +194,42 @@ Règles du calcul :
 - Vérifié par `tests/sql/parrainage_payant_test.sql` (et `tests/sql/prod_order_test.sh` pour l'ordre de
   mise en production).
 
-## Lien profond (plus tard)
+## Liens d'invitation et QR codes (02/12/2026)
 
-`mdlf.app/r/CODE` n'est pas fait : l'app n'a pas de liens universels (Associated Domains dans
-`App.entitlements`, fichier `apple-app-site-association` sur mdlf.app, écoute de `appUrlOpen`), ce qui
-demande une nouvelle version sur l'App Store. Le jour venu : garder le code reçu sur l'appareil et le
-proposer prérempli dans l'étape du code ; sans l'app, la page renvoie vers l'App Store.
+Un QR code partageable pour le coach et pour l'élève. Code : `js/data/invite-links.js` (liens, logique pure),
+`js/core/qr.js` (QR calculé sur l'appareil, sans service externe), `js/features/qr-ui.js` (écran plein, partage),
+`js/features/invite-open.js` (liens reçus), `coach-web/js/desk/invite-qr.js` (site du coach : Imprimer, Enregistrer
+l'image), `web-public/lien.html` et `.well-known/apple-app-site-association` (mdlf.app). Tests : `tests/unit/qr.mjs`
+(chaque QR relu par le décodeur jsQR, logo compris), `tests/unit/hebergement.mjs` (site construit),
+`tests/test_qr_codes.py` (écrans en sombre et en clair, QR de la capture relu par OpenCV).
+
+| Lien | Qui le montre | Dans l'app (installée) | Sans l'app |
+| --- | --- | --- | --- |
+| `https://mdlf.app/c/<code>` | coach : Réglages › Coach et Mes élèves › Invitations › « QR code », son affiche (carte du code), coach.mdlf.app (« QR code », Imprimer) | Rejoindre : pseudo et âge comme à la saisie, code rempli, aperçu, « Accepter » à toucher | page « Invitation coach » : App Store, code à copier, où le saisir |
+| `https://mdlf.app/p/<pseudo>` | élève : Social › Mon profil › « Mon QR code », fil vide | onglet Social, pseudo cherché, « Suivre » à toucher | page « Invitation d'un ami » |
+| `https://mdlf.app/r/<CODE>` | personne dans l'app (partenaires : lien donné à la main) | Réglages › Compte › code de parrainage prérempli, « Valider » à toucher | page « Code de parrainage » |
+
+- **Rien de privé dans le lien** : le code coach est tiré au hasard par le serveur (`coach_invites`), le pseudo est
+  celui que « Inviter un ami » donne déjà et que Social laisse chercher. Jamais l'identifiant du compte ni un nom.
+- **Invitation révoquée ou expirée refusée** : l'app ne fait que préremplir ; `coach_preview` (puis `coach_join`)
+  vérifie le code au serveur (`private.coach_check_code`) et refuse un code retiré. Un lien n'adhère, ne suit ni ne
+  parraine jamais seul : un toucher de la personne, toujours.
+- **Élève et parrainage** : un élève n'a pas de code de parrainage à lui (seuls les coachs et les partenaires en ont,
+  ci-dessus) ; son QR est donc l'invitation d'ami. Le lien `/r/` sert aux partenaires.
+- **Après l'installation** : pas de reprise automatique du code (il faudrait relever une empreinte de l'appareil
+  ou lire le presse-papiers sans geste, deux pratiques refusées ici). La page dit de rescanner le QR ou de retoucher
+  le lien une fois l'app ouverte, et propose « Copier le code » (le champ « Rejoindre » accepte un collage).
+- **Couleurs** : QR toujours noir sur blanc (tokens `--qr-paper` et `--qr-ink`, jamais redéfinis en clair), logo
+  au centre en correction H (carré de 22 % du côté, moins de 6 % des modules ; H en rattrape 30 %).
+- **Build** : l'entitlement `com.apple.developer.associated-domains` (`applinks:mdlf.app`) change l'empreinte native
+  (`scripts/runtime-version.mjs`) ; capacité à activer et profil à régénérer avant la build (docs/BUILD.md, point 5).
+  La fonction est déclarée dans `features.json` (`partage.qr-codes`) : la garde des mises à jour à chaud la refuse
+  tant qu'une build qui la contient n'a pas été examinée.
+- **Site** : `apple-app-site-association` servi en `application/json` (règle de `web-public/vercel.json`), réécritures
+  `/c/*`, `/p/*`, `/r/*` vers `lien.html` (`scripts/pages-headers.mjs` les traduit pour Cloudflare Pages). À vérifier
+  après la publication : `curl -sI https://mdlf.app/.well-known/apple-app-site-association` (200, sans redirection).
+- **Android (plus tard)** : `assetlinks.json` avec l'empreinte du certificat de Play et un `intent-filter`
+  `autoVerify` ; d'ici là, le lien ouvre la page de mdlf.app.
 
 ## Obligations légales (France)
 

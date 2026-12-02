@@ -234,6 +234,7 @@ function renderSocialMe() {
         ${meActivityHtml()}
         <div class="group group--gap">
           <button class="cell cell--action" data-action="social-invite">${icon('square.and.arrow.up', 20)}<span>Inviter un ami</span></button>
+          ${friendQrCellHtml()}
         </div>
         <div class="group">
           <button class="cell cell--nav" data-action="social-manage">

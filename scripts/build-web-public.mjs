@@ -18,7 +18,8 @@ const NOT_SERVED = new Set(['README.md', 'vercel.json']);
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT);
 for (const f of fs.readdirSync(SRC)) {
-  if (NOT_SERVED.has(f) || f.startsWith('.')) continue;
+  // .well-known : apple-app-site-association (liens universels de l'app, docs/PARRAINAGE.md), le seul dossier caché servi
+  if (NOT_SERVED.has(f) || (f.startsWith('.') && f !== '.well-known')) continue;
   fs.cpSync(path.join(SRC, f), path.join(OUT, f), { recursive: true });
 }
 for (const f of LEGAL) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));

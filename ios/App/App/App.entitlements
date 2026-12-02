@@ -32,5 +32,14 @@
 	     la build (docs/BUILD.md), sinon la signature échoue. -->
 	<key>com.apple.developer.declared-age-range</key>
 	<true/>
+	<!-- Liens universels (QR codes et liens d'invitation https://mdlf.app/c|p|r/…, docs/PARRAINAGE.md) : iOS ouvre l'app
+	     au lieu de Safari, appUrlOpen de @capacitor/app (js/features/invite-open.js). Fichier servi par mdlf.app :
+	     web-public/.well-known/apple-app-site-association. La capacité « Associated Domains » doit être activée sur
+	     l'identifiant com.mdlf.training et le profil App Store régénéré avant la build (docs/BUILD.md), sinon la signature
+	     échoue. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:mdlf.app</string>
+	</array>
 </dict>
 </plist>
