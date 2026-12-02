@@ -100,10 +100,16 @@ private struct SetView: View {
                         .font(.system(.title3, design: .rounded).weight(.semibold).monospacedDigit())
                 }
                 if state.canValidate == true {
+                    // Icône et texte à la main plutôt qu'un Label, et largeur pleine sur le bouton lui-même :
+                    // le Label gardait le bouton à ~85 % de la largeur sur watchOS 26 (décentré)
                     Button(action: model.validate) {
-                        Label(model.pending ? "Envoi…" : "Valider", systemImage: "checkmark")
-                            .frame(maxWidth: .infinity)
+                        HStack(spacing: 6) {
+                            Image(systemName: "checkmark").accessibilityHidden(true)
+                            Text(model.pending ? "Envoi…" : "Valider").lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        .frame(maxWidth: .infinity)
                     }
+                    .frame(maxWidth: .infinity)
                     .buttonStyle(.borderedProminent)
                     .tint(WatchTint.fill)
                     .disabled(model.pending || !model.reachable)
