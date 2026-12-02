@@ -142,6 +142,7 @@ def t_parcours(bench, eng, dev, theme):
         R.check(page.locator('.onb').count() == 0, f'{t} questions jamais deux fois')
         R.check(page.evaluate('trainingLevel()') == 'debutant', f'{t} niveau gardé (repère de la bulle des muscles)')
         # Panel « yeux neufs » du 16/11 : première séance, aucune charge proposée ; une ligne grise dit laquelle prendre
+        no_tour(page)   # mini-visite de la séance vérifiée par tests/test_tuto.py
         page.evaluate("startSession(sessionKeys(data.activeProgramme)[0])")
         page.wait_for_selector('.view.session .ex-card')
         first = page.locator('.ex-card[data-ei="0"] .ex-first')

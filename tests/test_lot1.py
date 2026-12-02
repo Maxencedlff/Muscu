@@ -72,7 +72,7 @@ def pr_of(page, cat, eid):
 def t_migration(bench, eng, dev, theme):
     with bench.page(eng, dev, theme) as page:
         raw = ppl_v2_today_json()
-        seed(page, theme, raw)
+        seed(page, theme, raw, tips=True)   # octet pour octet : donnée injectée telle quelle
         t = tag(dev, theme)
         R.check(page.locator('.view.dashboard').count() == 1, f'{t} migration : accueil affiché')
         info = page.evaluate("""() => ({ schema: data.schema, n: data.history.length,
@@ -288,7 +288,7 @@ def t_rename(bench, eng, dev, theme):
 def t_import_bad(bench, eng, dev, theme):
     with bench.page(eng, dev, theme) as page:
         raw = ppl_v2_today_json()
-        seed(page, theme, raw)
+        seed(page, theme, raw, tips=True)   # octet pour octet : donnée injectée telle quelle
         t = tag(dev, theme)
         before = ls(page, 'ppl_v2')
         bad = '{"activeProgramme":"ppl","programmes":{},"history":[{"id":"x","date":1,"category":"push"}]}'
