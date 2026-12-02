@@ -25,11 +25,55 @@ final class WatchSessionModel: NSObject, ObservableObject {
 
     override init() {
         super.init()
+        #if DEBUG
+        // Captures App Store (workflow captures-montre.yml) : état factice, sans iPhone ni WatchConnectivity
+        if let demo = Self.demoState() {
+            state = demo
+            reachable = true
+            return
+        }
+        #endif
         guard WCSession.isSupported() else { return }
         let session = WCSession.default
         session.delegate = self
         session.activate()
     }
+
+    #if DEBUG
+    /// `-MDLFWatchDemo serie|repos|accueil` au lancement (xcrun simctl launch … -MDLFWatchDemo serie) :
+    /// séance de démonstration (Push, développé couché du compte de démo nina.fit, aucune vraie
+    /// donnée) pour photographier la montre sur le simulateur, qui n'a pas d'iPhone apparié.
+    private static func demoState() -> WatchSessionState? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-MDLFWatchDemo"), i + 1 < args.count else { return nil }
+        var s = WatchSessionState(v: Companion.watchStateVersion, active: true)
+        s.title = "Push"
+        s.tint = "#FF7A1A"
+        s.startedAt = (Date().timeIntervalSince1970 - 25 * 60) * 1000
+        s.done = 9
+        s.total = 18
+        s.cur = .init(ei: 0, si: 2)
+        s.exercise = "Développé couché"
+        s.setNo = 3
+        s.setCount = 4
+        s.load = "80 kg × 8"
+        s.canValidate = true
+        switch args[i + 1] {
+        case "serie":
+            return s
+        case "repos":
+            s.done = 8
+            s.rest = .init(endTime: (Date().timeIntervalSince1970 + 75) * 1000, total: 90)
+            return s
+        case "accueil":
+            var idle = WatchSessionState.idle
+            idle.next = .init(title: "Pull", tint: "#FF7A1A")
+            return idle
+        default:
+            return nil
+        }
+    }
+    #endif
 
     // MARK: - Gestes
 

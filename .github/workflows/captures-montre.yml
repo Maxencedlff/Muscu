@@ -1,0 +1,115 @@
+name: Captures Apple Watch
+
+# Captures App Store de l'app montre (exigées par App Store Connect dès que l'app embarque une app
+# Apple Watch, erreur SCREENSHOT_REQUIRED.APPLE_WATCH du 02/12/2026). Compile l'app en Debug pour le
+# simulateur (même commande que le mode contrôle d'ios.yml), installe l'app montre seule sur une
+# Apple Watch virtuelle et la lance avec « -MDLFWatchDemo serie|repos|accueil » : séance factice
+# (WatchSessionModel.demoState, Debug seulement), car le simulateur n'a pas d'iPhone apparié pour
+# envoyer l'état. Aucun secret, aucune vraie donnée. Captures en artefact « captures-montre ».
+# Lancement : gh workflow run captures-montre.yml (ou envoi sur une branche captures-montre*).
+permissions: {}
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['captures-montre*']
+
+concurrency:
+  group: captures-montre-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SCHEME: App
+  PROJECT: ios/App/App.xcodeproj
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  captures:
+    runs-on: macos-26
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Dépendances
+        run: npm ci
+
+      - name: Contenu web et synchronisation iOS
+        run: npm run web:build && npx cap sync ios
+
+      - name: Xcode 26
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$X" ]; then echo "Xcode 26 absent de l'image :"; ls /Applications | grep -i xcode; exit 1; fi
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+
+      - name: Compilation pour le simulateur
+        run: |
+          RESOLVED="$PROJECT/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+          FLAGS=""; [ -f "$RESOLVED" ] && FLAGS="-onlyUsePackageVersionsFromResolvedFile"
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build $FLAGS CODE_SIGNING_ALLOWED=NO build > xcodebuild.log 2>&1 || {
+              grep -E -A4 'error:|BUILD FAILED' xcodebuild.log | head -120; exit 1; }
+          tail -3 xcodebuild.log
+
+      # Taille App Store visée : 416 × 496 (Series 10/11 46 mm, type APP_WATCH_SERIES_10), sinon
+      # 422 × 514 / 410 × 502 (Ultra). Runtime watchOS téléchargé s'il manque à l'image.
+      - name: Apple Watch virtuelle et captures
+        run: |
+          set -e
+          APP=$(find build/Build/Products/Debug-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
+          WAPP="$APP/Watch/MDLFWatch.app"
+          test -d "$WAPP" || { echo "App Apple Watch absente de l'app"; exit 1; }
+          if ! xcrun simctl list runtimes | grep -q watchOS; then
+            xcodebuild -downloadPlatform watchOS
+          fi
+          xcrun simctl list runtimes | grep watchOS
+          RUNTIME=$(xcrun simctl list runtimes | grep watchOS | tail -1 | sed -E 's/.* - (com\.apple\.CoreSimulator\.SimRuntime\.[^ ]+).*/\1/')
+          xcrun simctl list devicetypes | grep -i 'apple watch' || true
+          TYPE=$(xcrun simctl list devicetypes | grep -m1 -E 'Apple Watch Series 1[01] \(46mm\)' | sed -E 's/.*\((com\.apple[^)]+)\).*/\1/')
+          [ -n "$TYPE" ] || TYPE=$(xcrun simctl list devicetypes | grep -m1 -E 'Apple Watch Ultra' | sed -E 's/.*\((com\.apple[^)]+)\).*/\1/')
+          echo "Montre : $TYPE ($RUNTIME)"
+          WATCH=$(xcrun simctl create "Montre captures" "$TYPE" "$RUNTIME")
+          xcrun simctl boot "$WATCH"
+          xcrun simctl bootstatus "$WATCH" -b
+          # Heure de la barre d'état à 9:41, comme les captures Apple (ignoré si non pris en charge)
+          xcrun simctl status_bar "$WATCH" override --time "9:41" || true
+          # Compilée sans signature : signature ad hoc d'une copie pour le simulateur
+          SIGNED="$RUNNER_TEMP/signed"; rm -rf "$SIGNED"; mkdir -p "$SIGNED"; cp -R "$WAPP" "$SIGNED/"
+          codesign --force --sign - --timestamp=none "$SIGNED/MDLFWatch.app" || echo "Signature ad hoc impossible"
+          xcrun simctl install "$WATCH" "$SIGNED/MDLFWatch.app"
+          BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$WAPP/Info.plist")
+          mkdir -p shots
+          i=0
+          for mode in serie repos accueil; do
+            i=$((i + 1))
+            xcrun simctl terminate "$WATCH" "$BUNDLE" > /dev/null 2>&1 || true
+            xcrun simctl launch "$WATCH" "$BUNDLE" -MDLFWatchDemo "$mode"
+            sleep 8
+            xcrun simctl io "$WATCH" screenshot "shots/$i-$mode.png"
+          done
+          sips -g pixelWidth -g pixelHeight shots/*.png
+          xcrun simctl spawn "$WATCH" log show --last 3m --style compact \
+            --predicate 'process == "MDLFWatch"' > shots/journal-montre.txt 2>&1 || true
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: captures-montre
+          path: |
+            shots/
+            xcodebuild.log
