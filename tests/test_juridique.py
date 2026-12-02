@@ -230,7 +230,7 @@ def t_confidentialite(bench, eng, dev, theme):
         page.goto(BASE_URL + 'privacy.html')
         page.wait_for_selector('h1')
         body = page.inner_text('body')
-        R.check('mise à jour le 1er décembre 2026' in body and 'updated December 1, 2026' in body, f'{t} date du 01/12 (FR et EN)')
+        R.check('mise à jour le 2 décembre 2026' in body and 'updated December 2, 2026' in body, f'{t} date du 02/12 (FR et EN)')
         fr, en = body.split('Data stored on your device')[0], body.split('Data stored on your device')[-1]
         R.check('Jamais d\'extraction en clair' in fr and 'Never an export in clear' in en, f'{t} jamais d\'export en clair (FR et EN)')
         R.check(page.locator('#journaux').is_visible() and page.locator('#logs-en').count() == 1 and page.locator('#bases-legales').count() == 1,

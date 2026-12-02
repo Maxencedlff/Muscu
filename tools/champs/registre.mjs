@@ -243,6 +243,14 @@ export const REGISTRE = [
   { cle: 'features/coach-chat-ui.js#chatInput', nom: 'Message au coach ou à l\'élève', genre: 'texte-long', longueur: { max: 'CHAT_MAX' },
     preuve: ['chatLength(', 'CHAT_MAX', 'chatClean('], preuveDans: ['features/coach-chat-ui.js', 'data/coach-chat.js'], vide: 'refuse', serveur: [{ fonction: 'public.chat_send', variable: 't' }],
     exemption: { longueur: 'compté en caractères comme le serveur (chatLength), avec compteur' } },
+  { cle: 'features/contact-dev-ui.js#contactMessage', nom: 'Question aux développeurs : message', genre: 'texte-long', longueur: { min: 'CONTACT_MESSAGE_MIN', max: 'CONTACT_MESSAGE_MAX' },
+    preuve: ['contactMessageLength(', 'CONTACT_MESSAGE_MAX', 'contactMissing('], preuveDans: ['features/contact-dev-ui.js', 'data/contact-dev.js'], vide: 'refuse',
+    serveur: [{ table: 'public.dev_questions', colonne: 'message' }] },
+  { cle: 'features/contact-dev-ui.js#contactEmail', nom: 'Question aux développeurs : adresse pour répondre', genre: 'email', longueur: { min: 5, max: 'CONTACT_EMAIL_MAX' },
+    preuve: ['contactEmailOk(', 'CONTACT_EMAIL_RE'], preuveDans: ['features/contact-dev-ui.js', 'data/contact-dev.js'], vide: 'permis',
+    serveur: [{ table: 'public.dev_questions', colonne: 'reply_email' }],
+    avertir: 'Vide : aucune adresse (null), sinon le même motif que le serveur (CONTACT_EMAIL_RE, 5 caractères au moins)' },
+  { cle: 'features/contact-dev-ui.js:createElement:file', nom: 'Question aux développeurs : capture d\'écran', genre: 'fichier' },
   { cle: 'features/coach-chat-ui.js#chatSearch', nom: 'Messages : recherche d\'un élève', genre: 'recherche', serveur: null },
 
   // ── Coach ──────────────────────────────────────────────────

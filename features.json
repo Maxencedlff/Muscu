@@ -422,6 +422,29 @@
     "ckm-coach-hide"
    ],
    "desc": "Bilan : vidéo d'une exécution (60 s) et message vocal (2 min) joints par l'élève, chiffrés de bout en bout pour son coach (clé des photos de bilan), retrait à tout moment ; coach : lecture dans l'app avec Face ID et sur coach.mdlf.app (module natif MdlfCheckinMedia, build)"
+  },
+  {
+   "id": "reglages.question-developpeurs",
+   "screens": [
+    "dev-contact"
+   ],
+   "actions": [
+    "go-dev-contact",
+    "contact-send",
+    "contact-shot-pick"
+   ],
+   "desc": "Réglages › Aide › Poser une question aux développeurs : sujet, message, adresse où répondre, capture facultative, version de l'app jointe d'office ; fonction serveur contact-dev (e-mail par Resend), 3 questions par 24 h, table public.dev_questions (12 mois), migration 20261204010000_questions_dev.sql. Demande une build (fonction nouvelle)"
+  },
+  {
+   "id": "reglages.suivre-mdlf",
+   "screens": [
+    "follow-mdlf"
+   ],
+   "actions": [
+    "go-follow-mdlf",
+    "follow-open"
+   ],
+   "desc": "Réglages › Aide › Suivre MDLF : comptes de MDLF sur Instagram, TikTok, YouTube, Facebook, X et Reddit, liens lus dans app_config.social_links (ajoutés sans mise à jour), réseau sans lien masqué, page absente sans aucun lien. Demande une build (fonction nouvelle)"
   }
  ]
 }

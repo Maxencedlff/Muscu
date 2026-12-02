@@ -96,7 +96,7 @@ const GUIDE_SECTION_DONNEES = {
       get steps() { return [
         'Les sauvegardes chiffrées du serveur s\'effacent au plus tard 90 jours après.',
         `Pas, sommeil et diète partagés avec ${myCoachWord('ton')} : les 90 derniers jours seulement.`,
-        'Bilans : 24 mois. Appels vidéo : 30 jours. Signalements : 12 mois.',
+        'Bilans : 24 mois. Appels vidéo : 30 jours. Signalements et questions aux développeurs : 12 mois.',
         'Le détail de chaque donnée est sur la page Confidentialité.',
       ]; },
       go: { action: 'open-legal', data: { page: 'privacy' }, label: 'Lire la page Confidentialité' },

@@ -81,6 +81,8 @@ const SCRIPTS = [
   'js/data/coach-poster.js',
   'js/data/newsletter.js',
   'js/data/legal-links.js',
+  'js/data/contact-dev.js',
+  'js/data/social-links.js',
   'js/data/strava.js',
   'js/data/push.js',
   'js/data/prog-share.js',
@@ -2315,6 +2317,7 @@ test('Diagnostic du son : verdict, action courte, cause, aide, « Joué » ou «
 (await import('./strava.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
 // ── Social : fonction serveur report (tests dans report.mjs) ──
 (await import('./report.mjs')).default({ test, assert, sameJSON, ROOT });
+(await import('./contact-dev.mjs')).default({ test, assert, sameJSON, ROOT });
 // ── Tarifs du 30/10 : demande du rôle coach (tests dans coach-request.mjs) ──
 (await import('./coach-request.mjs')).default({ test, assert, ROOT });
 // ── Badge « Carte pro déclarée » des coachs (tests dans coach-card.mjs) ──

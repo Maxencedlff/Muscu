@@ -137,6 +137,7 @@ def t_aide(bench, eng, dev, theme):
         open_app(page, theme)
         signin(page)
         page.evaluate("navigate('settings')"); settle(page)
+        R.check(page.locator('[data-action="go-follow-mdlf"]').count() == 0, f'{t} sans lien configuré : pas de « Suivre MDLF »')
         # Questions sur l'app et tes données
         page.click('[data-action="go-guide-data"]')
         page.wait_for_selector('.guide-view .guide-row')
@@ -155,7 +156,57 @@ def t_aide(bench, eng, dev, theme):
         # Section Social du guide
         page.evaluate("navigate('guide')"); settle(page)
         R.check(page.locator('.guide-row[data-id="social-suivre"]').count() == 1, f'{t} guide : section Social')
+        # Poser une question
+        page.evaluate("navigate('settings')"); settle(page)
+        page.click('[data-action="go-dev-contact"]')
+        page.wait_for_selector('.dev-contact-view .contact-send')
+        R.check(page.is_disabled('.contact-send') and 'Choisis un sujet' in page.inner_text('#contactMissing'), f'{t} Envoyer grisé, ce qui manque dit')
+        page.click('[data-action="contact-subject"][data-key="bug"]')
+        page.fill('#contactMessage', 'Le chrono ne sonne pas en fin de repos.')
+        page.fill('#contactEmail', 'testeur@exemple.fr')
+        settle(page)
+        R.check(not page.is_disabled('.contact-send'), f'{t} prêt : Envoyer actif')
+        R.check('version de l\'app' in page.inner_text('.dev-contact-view'), f'{t} la version jointe est dite')
+        layout(page, t, 'question')
+        shot(page, LOT, f'6-question-{t}')
+        page.click('.contact-send')
+        page.wait_for_selector('.dev-contact-view .social-hero[role="status"]')
+        q = page.evaluate('__sb.questions')
+        R.check(len(q) == 1 and q[0]['subject'] == 'bug' and q[0]['reply_email'] == 'testeur@exemple.fr' and q[0]['platform'] in ('ios', 'web')
+                and set(q[0]) <= {'subject', 'message', 'reply_email', 'platform', 'app_version', 'by', 'id'}, f'{t} envoyée : sujet, message, adresse, version, rien d\'autre ({q})')
+        R.check('7 jours ouvrés' in page.inner_text('.dev-contact-view'), f'{t} réponse sous 7 jours ouvrés')
+        shot(page, LOT, f'7-envoyee-{t}')
+        page.click('[data-action="contact-new"]')
+        page.click('[data-action="contact-subject"][data-key="idee"]')
+        page.fill('#contactMessage', 'Une autre idée tout de suite après.')
+        settle(page)
+        page.click('.contact-send')
+        page.wait_for_selector('.dev-contact-view [role="alert"]')
+        R.check('une minute' in page.inner_text('.dev-contact-view [role="alert"]') and len(page.evaluate('__sb.questions')) == 1, f'{t} deuxième envoi aussitôt : pause d\'une minute')
+        # Suivre MDLF : seuls les liens valables, dans l'ordre
+        page.evaluate("""async () => { __sb.appConfig = { social_links: { x: 'https://x.com/mdlf_training', tiktok: 'http://tiktok.com/@mdlf', instagram: 'https://www.instagram.com/mdlf.training',
+            reddit: 'https://evil.example/reddit.com', youtube: 'https://www.youtube.com/@mdlf' } }; await socialLinksRefresh({ force: true }); navigate('settings'); }""")
+        settle(page)
+        R.check(page.locator('[data-action="go-follow-mdlf"]').count() == 1, f'{t} un lien configuré : « Suivre MDLF » dans l\'Aide')
+        page.click('[data-action="go-follow-mdlf"]')
+        page.wait_for_selector('.follow-row')
+        names = [x.split('\n')[0].strip() for x in page.locator('.follow-row .cell__title').all_inner_texts()]
+        R.check(names == ['Instagram', 'YouTube', 'X'], f'{t} réseaux valables seulement, dans l\'ordre ({names})')
+        R.check(page.locator('.follow-row svg, .follow-row img').count() == len(names), f'{t} pas de logo : une lettre et le chevron')
+        layout(page, t, 'Suivre MDLF')
+        shot(page, LOT, f'8-suivre-{t}')
+        page.click('.follow-row[data-key="instagram"]')
+        R.check(page.evaluate('window.__opened') == ['https://www.instagram.com/mdlf.training'], f'{t} Instagram ouvert ({page.evaluate("window.__opened")})')
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
 
-run_main(R, [t_fil, t_aide])
+def o_sans_compte(bench):
+    with bench.frozen_page(NOW, 'webkit', 'iPhone 13', 'light') as page:
+        open_app(page, 'light')
+        page.evaluate("navigate('dev-contact')"); settle(page)
+        R.check(page.locator('.dev-contact-view [data-action="social-sign-in"]').count() == 1 and 'contact@mdlf.app' in page.inner_text('.dev-contact-view'),
+                'sans compte : se connecter, ou contact@mdlf.app')
+        R.check(not page.errors, f'aucune erreur JS {page.errors}')
+
+
+run_main(R, [t_fil, t_aide], once=[o_sans_compte])

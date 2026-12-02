@@ -41,8 +41,8 @@ do $$
 begin
   if (select value from public.app_config where key = 'paywall_on') is distinct from 'false'::jsonb then raise 'paywall_on livré allumé'; end if;
   -- Modèle B : l'essai est l'offre de lancement d'Apple, plus aucun réglage d'essai côté serveur
-  -- (coach_photos_on, profile_photos_on, checkin_media_on : interrupteurs des photos de bilan, de profil et des vidéos et vocaux de bilan, testés par photos_bilan_test.sql, photo_profil_test.sql et bilans_media_test.sql ; review_login_on : comptes de démo de l'examen d'Apple, revue_apple_test.sql)
-  if (select array_agg(key order by key) from public.app_config where key not in ('coach_photos_on', 'profile_photos_on', 'checkin_media_on', 'review_login_on')) is distinct from array['min_build', 'paywall_on'] then raise 'clés de app_config : %', (select array_agg(key) from public.app_config); end if;
+  -- (coach_photos_on, profile_photos_on, checkin_media_on : interrupteurs des photos de bilan, de profil et des vidéos et vocaux de bilan, testés par photos_bilan_test.sql, photo_profil_test.sql et bilans_media_test.sql ; review_login_on : comptes de démo de l'examen d'Apple, revue_apple_test.sql ; social_links : réseaux de MDLF, questions_dev_test.sql)
+  if (select array_agg(key order by key) from public.app_config where key not in ('coach_photos_on', 'profile_photos_on', 'checkin_media_on', 'review_login_on', 'social_links')) is distinct from array['min_build', 'paywall_on'] then raise 'clés de app_config : %', (select array_agg(key) from public.app_config); end if;
   if (select value from public.app_config where key = 'min_build') is distinct from '0'::jsonb then raise 'min_build livré non nul'; end if;
   if exists (select 1 from information_schema.columns where table_name = 'entitlements' and column_name = 'trial_started_at') then raise 'trial_started_at encore là'; end if;
   if exists (select 1 from pg_proc where proname in ('access_trial_days', 'access_unproven_days')) then raise 'fonction d''essai maison restée'; end if;
@@ -983,7 +983,7 @@ set role authenticated;
 do $$ begin
   perform pg_temp.pqlogin('a');
   if pg_temp.perr($q$ update public.entitlement_claims set intro_offer = true $q$) not like 'permission denied%' then raise 'intro_offer modifiable'; end if;
-  if (select count(*) from public.app_config where key not in ('coach_photos_on', 'profile_photos_on', 'checkin_media_on', 'review_login_on')) is distinct from 2 then raise 'app_config pour authenticated'; end if;
+  if (select count(*) from public.app_config where key not in ('coach_photos_on', 'profile_photos_on', 'checkin_media_on', 'review_login_on', 'social_links')) is distinct from 2 then raise 'app_config pour authenticated'; end if;
 end $$;
 reset role;
 
@@ -994,7 +994,8 @@ declare k text[];
 begin
   perform set_config('request.jwt.claim.sub', '', false);
   select array_agg(key order by key) into k from public.app_config;
-  if k is distinct from array['min_build', 'paywall_on'] then raise 'anon lit : %', k; end if;
+  -- social_links (20261204010000_questions_dev.sql) : les réseaux de MDLF, réglage public lui aussi
+  if k is distinct from array['min_build', 'paywall_on', 'social_links'] then raise 'anon lit : %', k; end if;
   -- anon ne modifie pas min_build non plus
   if pg_temp.perr($q$ update public.app_config set value = '9999'::jsonb where key = 'min_build' $q$) not like 'permission denied%' then raise 'anon modifie min_build'; end if;
   if pg_temp.perr($q$ select updated_at from public.app_config $q$) not like 'permission denied%' then raise 'anon lit updated_at'; end if;
@@ -1003,7 +1004,7 @@ begin
 end $$;
 reset role;
 do $$ begin
-  if (select count(*) from pg_policies where tablename = 'app_config' and 'anon' = any(roles)) is distinct from 1
+  if (select count(*) from pg_policies where tablename = 'app_config' and 'anon' = any(roles) and policyname <> 'app_config_anon_social_links') is distinct from 1
      or not exists (select 1 from pg_policies where tablename = 'app_config' and 'anon' = any(roles) and cmd = 'SELECT' and qual like '%paywall_on%')
      then raise 'politique anon de app_config'; end if;
   if has_column_privilege('anon', 'public.app_config', 'updated_at', 'select') or has_table_privilege('anon', 'public.app_config', 'update')

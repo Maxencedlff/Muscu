@@ -316,6 +316,11 @@ FAKE_ACCOUNT = r"""
   };
   const execute = q => {
     log('db', q.table, q.op);
+    // Réglages publics (app_config) : lisibles sans compte ; __sb.appConfig = { social_links: { instagram: 'https://…' } }
+    if (q.table === 'app_config' && q.op === 'select') {
+      const v = sb.appConfig?.[q.eqs.key];
+      return { data: v === undefined ? null : { value: JSON.parse(JSON.stringify(v)) }, error: null };
+    }
     if (!sb.session) return { data: null, error: { code: '42501', message: 'permission denied' } };
     const id = sb.session.user.id;
     if (q.table === 'sessions') {
@@ -1571,6 +1576,20 @@ FAKE_ACCOUNT = r"""
             const id = String(st.nextId++);
             st.exports[b.session_id] = id;
             return { data: { ok: true, activity_id: id }, error: null };
+          }
+          // contact-dev (questions aux développeurs, docs/QUESTIONS_DEV.md) : mêmes refus que contact-policy.js en bref,
+          // 3 questions par 24 h ; questions reçues dans __sb.questions. sb.fail.contact : 'offline' ou 'missing'
+          if (fn === 'contact-dev') {
+            if (sb.fail.contact === 'offline') throw new TypeError('Failed to fetch');
+            if (sb.fail.contact === 'missing') return fail(404, { code: 'NOT_FOUND', message: 'Requested function was not found' });
+            if (!sb.session) return fail(401, { error: 'auth' });
+            const b = body || {}, msg = String(b.message || '').trim();
+            if (!['question', 'bug', 'idee', 'donnees', 'autre'].includes(b.subject) || [...msg].length < 10 || [...msg].length > 2000) return fail(400, { error: 'invalid' });
+            if (b.screenshot != null && !String(b.screenshot).startsWith('/9j/')) return fail(400, { error: 'invalid', field: 'screenshot' });
+            sb.questions ||= [];
+            if (sb.questions.filter(x => x.by === sb.meId()).length >= 3) return fail(429, { error: 'rate_limited' });
+            sb.questions.push({ ...b, by: sb.meId(), id: sb.questions.length + 1 });
+            return { data: { ok: true, id: sb.questions.length }, error: null };
           }
           if (fn === 'report') {
             if (sb.fail.social === 'offline') throw new TypeError('Failed to fetch');
