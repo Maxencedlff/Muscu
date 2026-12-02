@@ -66,7 +66,22 @@ STATE = """() => {
     labelled: q('#' + tour.getAttribute('aria-labelledby'))?.textContent,
     overflow: [...tour.querySelectorAll('.tour__title, .tour__text, .tour__count, button')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent),
     seen: data.tour ?? null,
+    hit: hitTarget(step),
   };
+  // Le cadre montre bien la cible : au centre de la partie découpée de l'élément, sous le voile, c'est lui (ou un de ses
+  // enfants) qu'on toucherait, pas un voisin de la liste
+  function hitTarget(el) {
+    if (!el) return null;
+    const b = el.getBoundingClientRect(), h = q('.tour__hole').getBoundingClientRect();
+    const top = Math.max(b.top, h.top), bottom = Math.min(b.bottom, h.bottom), left = Math.max(b.left, h.left), right = Math.min(b.right, h.right);
+    if (bottom - top < 4 || right - left < 4) return false;
+    // Le reste de la page est inerte sous la visite (hors du test de toucher) : levé le temps de la mesure, synchrone
+    const inert = [...document.querySelectorAll('[inert]')];
+    inert.forEach(e => { e.inert = false; });
+    const under = document.elementsFromPoint((left + right) / 2, (top + bottom) / 2).filter(e => !tour.contains(e));
+    inert.forEach(e => { e.inert = true; });
+    return !!under[0] && (under[0] === el || el.contains(under[0]));
+  }
   function tour__steps() { const s = tour_cur(); return s ? document.querySelector(s.sel) : null; }
   function tour_cur() { return window.tourCurrent ? tourCurrent() : null; }
 }"""
@@ -99,6 +114,7 @@ def check_step(t, st, i, n, title):
     tgt = st['target']
     vis = {**tgt, 'bottom': min(tgt['bottom'], st['hole']['bottom'])}
     R.check(inside(vis, st['hole'], 2) and st['hole']['height'] >= 40, f'{t} étape {i} : trou sur l\'élément')
+    R.check(st['hit'] is True, f'{t} étape {i} : la cible « {st["title"]} » est bien sous le cadre')
     R.check(inside(st['bubble'], view) and not overlaps(st['bubble'], st['hole']), f'{t} étape {i} : bulle dans l\'écran, à côté du trou')
     keys = ('skip', 'nextBox') if n > 1 else ('nextBox',)
     for k in keys:
@@ -396,4 +412,86 @@ def t_coach_eleve(bench, eng, dev, theme):
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
 
-run_main(R, [t_parcours, t_passer_et_existant, t_ax33, t_mini_visites, t_ancien, t_coach_eleve])
+def coach_with_students(page, theme, n):
+    """Compte coach factice (Apple) et n élèves reliés, avec des séances ; mini-visites à faire."""
+    from fake_account import FAKE_ACCOUNT
+    page.add_init_script(FAKE_ACCOUNT)
+    seed(page, theme, ppl_v2_today_json(), tips=True, extra={'ppl_welcome_seen': '1'})
+    page.evaluate("async () => { await accountSignInWith('apple', async () => 'add'); await accountSaveProfile({ username: 'max' }); }")
+    page.evaluate("""n => { const me = __sb.meId(); __sb.makeCoach(me);
+        const names = ['thomas', 'lea', 'karim', 'ines', 'gerard', 'sophie', 'yanis', 'clara', 'hugo', 'nina', 'paul', 'emma'];
+        for (let i = 0; i < n; i++) { const day = 86400000, sessions = Array.from({ length: 6 + i }, (_, k) => ({ id: `s${i}-${k}`, date: Date.now() - (k * 2 + 1) * day,
+          category: 'push', program: 'ppl', exercises: [{ exId: 'bench_press', name: 'Développé couché', sets: [{ weight: 60, reps: 8, done: true }] }] }));
+          __sb.link(me, __sb.addPerson({ username: names[i], social: false, sessions }), Date.now() - (20 + i) * day); } }""", n)
+    page.evaluate('async () => { await coachRefresh(); await coachProRefresh({ minAge: 0 }); render(); }')
+    page.wait_for_function('() => coachRole().isCoach', timeout=10_000)
+    settle(page)
+
+
+def t_coach_pro(bench, eng, dev, theme):
+    """Mes élèves (onglet Coach) : cadre et flèche sur la vraie cible avec 10 élèves comme avec 2, même quand la liste
+    grandit sous la bulle ouverte (progression et diète des élèves relues en fond : bug du 02/12, cadre resté sur thomas)."""
+    if dev not in SHOT_DEVICES:
+        return
+    t = tag(dev, theme)
+    for n in (10, 2):
+        with bench.page(eng, dev, theme) as page:
+            coach_with_students(page, theme, n)
+            page.evaluate("switchTab('friends', { reset: true })")
+            page.wait_for_selector('#coachRows', timeout=10_000)
+            page.wait_for_selector('.tour .tour__head', timeout=8000)
+            settle(page)
+            page.wait_for_timeout(300)
+            st = state(page)
+            check_step(f'{t} {n} élèves', st, 1, 2, 'Élèves')
+            tshot(page, dev, f'mini-coachpro-{n}-1-{t}')
+            page.click('.tour [data-action="tour-next"]')
+            settle(page)
+            page.wait_for_function("document.querySelector('.tour__count')?.textContent === 'Étape 2 sur 2'")
+            page.wait_for_timeout(300)
+            st = state(page)
+            check_step(f'{t} {n} élèves', st, 2, 2, page.evaluate("document.querySelector('[data-action=\"coach-invite\"]').innerText.trim()"))
+            tshot(page, dev, f'mini-coachpro-{n}-2-{t}')
+            # La liste grandit au-dessus de l'invitation, bulle ouverte (lignes enrichies après coup) : le cadre suit
+            page.evaluate("""() => { const rows = document.querySelector('#coachRows');
+                for (let k = 0; k < 3; k++) { const d = document.createElement('div'); d.className = 'cell'; d.style.height = '120px'; d.textContent = 'ligne ajoutée'; rows.prepend(d); } }""")
+            page.wait_for_timeout(400)
+            st = state(page)
+            check_step(f'{t} {n} élèves, liste grandie', st, 2, 2, None)
+            tshot(page, dev, f'mini-coachpro-{n}-2-grandie-{t}')
+            page.click('.tour [data-action="tour-next"]')
+            settle(page)
+            R.check(page.locator('.tour').count() == 0 and page.evaluate('data.tips.coachPro') == 'seen', f'{t} {n} élèves : fermée, vue')
+            R.check(not page.errors, f'{t} {n} élèves : aucune erreur JS {page.errors}')
+
+
+def t_listes_longues(bench, eng, dev, theme):
+    """Pages longues (beaucoup de séances, beaucoup d'aliments) : chaque étape défile jusqu'à sa cible avant d'être
+    dessinée, puis la retrouve ; cadre toujours sur la cible."""
+    if dev not in SHOT_DEVICES:
+        return
+    t = tag(dev, theme)
+    d = ppl_v2_today(weeks=30)
+    meals = [{'id': f'm{k}', 'name': nm, 'items': [{'id': f'i{k}{j}', 'name': 'Riz blanc, cuit', 'food': 9104, 'fam': 'f', 'g': 100 + j * 10,
+              'per': {'k': 145, 'p': 3, 'c': 31, 'f': 0.4}} for j in range(6)]}
+             for k, nm in enumerate(['Petit-déjeuner', 'Collation', 'Déjeuner', 'Goûter', 'Dîner', 'Avant de dormir'])]
+    d['dietPlans'] = {'d_long01': {'name': 'Prise de masse', 'targets': {'kcal': 3200, 'p': 180}, 'meals': meals}}
+    d['dietEmptyDays'] = False
+    d['dietActive'] = 'd_long01'
+    d['tips'] = {'seance': 'due', 'partage': 'due'}
+    with bench.page(eng, dev, theme) as page:
+        seed(page, theme, json.dumps(d, ensure_ascii=False), tips=True)
+        page.evaluate("navigate('nutrition')")
+        walk(page, t, dev, 'long-nutrition', ['Repas', 'Liste de courses', 'Suivre l\'eau'])
+        page.evaluate("switchTab('train', { reset: true })")
+        settle(page)
+        page.click('.hero [data-action="start-session"]')
+        page.wait_for_selector('.ex-card', timeout=8000)
+        page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")   # bas de la séance : la cible est loin au-dessus
+        walk(page, t, dev, 'long-seance', SEANCE)
+        open_defi(page)
+        walk(page, t, dev, 'long-defi', DEFI)
+        R.check(not page.errors, f'{t} pages longues : aucune erreur JS {page.errors}')
+
+
+run_main(R, [t_parcours, t_passer_et_existant, t_ax33, t_mini_visites, t_ancien, t_coach_eleve, t_coach_pro, t_listes_longues])

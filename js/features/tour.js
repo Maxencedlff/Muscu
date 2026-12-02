@@ -19,7 +19,8 @@
 'use strict';
 
 // kind : 'home' (visite de l'accueil) ou l'id d'une mini-visite ; screen : écran où elle se montre
-const tour = { root: null, steps: [], i: 0, replay: false, timer: 0, watch: null, kind: 'home', screen: 'dashboard', pending: null };
+const tour = { root: null, steps: [], i: 0, replay: false, timer: 0, watch: null, kind: 'home', screen: 'dashboard', pending: null,
+  pageWatch: null, sizeWatch: null, frame: 0 };   // pageWatch, sizeWatch, frame : la page suivie sous la bulle (tourWatchPage)
 const TOUR_DELAY_MS = 450;   // après la transition d'écran et la fermeture animée des questions (240 ms)
 
 // Appelé après chaque dessin de l'accueil (SCREENS, js/ui/router.js) : visite à faire ou demandée, sinon replacement
@@ -134,6 +135,7 @@ function tourOpen({ kind = 'home', screen = 'dashboard' } = {}) {
   document.body.appendChild(root);
   window.addEventListener('resize', tourLayout);
   window.visualViewport?.addEventListener('resize', tourLayout);
+  tourWatchPage();
   tourShow(0);
   // Mouvements d'une étape à l'autre seulement : la première se pose d'un coup, sans partir d'un coin
   requestAnimationFrame(() => requestAnimationFrame(() => tour.root?.classList.add('tour--ready')));
@@ -148,8 +150,36 @@ function tourClose() {
   tour.root = null;
   window.removeEventListener('resize', tourLayout);
   window.visualViewport?.removeEventListener('resize', tourLayout);
+  tourUnwatchPage();
   if (root.contains(document.activeElement)) document.activeElement.blur();
   root.remove();   // le focus revient à l'élément d'avant (syncModal)
+}
+
+// Page changée sous la bulle ouverte, sans redessin complet (paint) : lignes de Mes élèves enrichies après coup par la
+// progression et la diète relues en fond, pages suivantes d'une liste, images chargées, défilement rendu par un redessin.
+// Bug du 02/12 sur iPhone (5 élèves) : l'invitation descendait, le cadre restait sur la carte de thomas. Toute mutation
+// de l'app, tout changement de taille et tout défilement replacent le trou et la bulle à l'image suivante (une seule
+// fois par image) ; tourLayout ne touche qu'à la visite, hors de #app : aucune boucle.
+function tourWatchPage() {
+  tourUnwatchPage();
+  const app = $('#app');
+  if (!app) return;
+  tour.pageWatch = new MutationObserver(tourLayoutSoon);
+  tour.pageWatch.observe(app, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+  if (typeof ResizeObserver === 'function') { tour.sizeWatch = new ResizeObserver(tourLayoutSoon); tour.sizeWatch.observe(app); }
+  window.addEventListener('scroll', tourLayoutSoon, { passive: true });
+}
+function tourUnwatchPage() {
+  tour.pageWatch?.disconnect();
+  tour.sizeWatch?.disconnect();
+  tour.pageWatch = tour.sizeWatch = null;
+  window.removeEventListener('scroll', tourLayoutSoon);
+  cancelAnimationFrame(tour.frame || 0);
+  tour.frame = 0;
+}
+function tourLayoutSoon() {
+  if (!tour.root || tour.frame) return;
+  tour.frame = requestAnimationFrame(() => { tour.frame = 0; tourLayout(); });
 }
 
 // Étape i : saute celles dont l'élément a disparu entre-temps (accueil redessiné), ferme après la dernière
@@ -204,7 +234,9 @@ function tourLayout() {
   if (!s.fixed) {
     const want = tourScrollTarget(el.getBoundingClientRect(), tourContentView(), bh, window.scrollY,
       document.documentElement.scrollHeight - innerHeight);
-    if (want !== null) window.scrollTo({ top: want, behavior: 'instant' });   // d'un coup : l'élément est en place avant le découpage
+    // D'un coup : l'élément est en place avant le découpage, mesuré de nouveau juste dessous. Ce défilement peut faire
+    // apparaître du contenu (page suivante d'une liste) : l'image suivante revérifie (tourLayoutSoon, défilement)
+    if (want !== null) window.scrollTo({ top: want, behavior: 'instant' });
   }
   const p = tourPlace(el.getBoundingClientRect(), { width: innerWidth, height: innerHeight, top: safe.top, bottom: safe.bottom },
     { width: bubble.offsetWidth, height: bh }, 6, [...el.querySelectorAll('li')].map(li => li.getBoundingClientRect().bottom));
