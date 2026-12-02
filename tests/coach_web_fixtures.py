@@ -155,10 +155,12 @@ FAKE_GOOGLE = r"""
 """
 
 
-# Faux Audio (open_desk(sounds=False)) : les sons de la visio (js/ui/visio-sound.js) sont préparés au premier clic de la
-# page, deux <audio> sur un WAV en blob: lus muets. En WebKit Linux (GStreamer, conteneur de la CI), quitter la page
-# pendant que ces lecteurs démarrent la fige : navigation répondue mais jamais affichée, page.evaluate et captures sans
-# réponse (tests/test_coach_web_google.py, 01/12/2026). Même interface que ce qu'utilise visio-sound.js, aucun son.
+# Faux Audio (défaut de open_desk ; sounds=True seulement pour tests/test_visio.py, qui lit les vrais sons) : les sons
+# de la visio (js/ui/visio-sound.js) sont préparés au premier clic de la page, deux <audio> sur un WAV en blob: lus
+# muets. En WebKit Linux (GStreamer, conteneur de la CI), quitter la page pendant que ces lecteurs démarrent la fige :
+# navigation répondue mais jamais affichée, page.evaluate et captures sans réponse (tests/test_coach_web_google.py le
+# 01/12/2026, puis google_journey de tests/test_photos_web.py le 02/12). Même interface que ce qu'utilise
+# visio-sound.js, aucun son.
 NO_SOUNDS_JS = r"""
 window.Audio = class {
   constructor(src) { Object.assign(this, { src, loop: false, preload: '', muted: false, currentTime: 0, paused: true }); }
@@ -366,12 +368,13 @@ def launch(pw, engine):
     return getattr(pw, engine).launch(headless=True, args=args)
 
 
-def open_desk(browser, url, *, width, height=900, theme='dark', touch=False, seed=True, login=True, fake_opts=None, apple='fake', checkins=False, v4=False, diete=False, health=False, host=False, pre=None, install=False, ctx_opts=None, sounds=True):
+def open_desk(browser, url, *, width, height=900, theme='dark', touch=False, seed=True, login=True, fake_opts=None, apple='fake', checkins=False, v4=False, diete=False, health=False, host=False, pre=None, install=False, ctx_opts=None, sounds=False):
     """Page de l'appli web du coach, horloge figée, faux serveur injecté, coach connecté (sauf login=False).
     install=False (défaut) : service worker bloqué et rappel « Installer sur cet appareil » déjà vu (clé
     mdlf_coach_install_seen posée), pour que les autres tests voient l'écran d'avant ; install=True : tels qu'un
     coach les découvre (tests/test_coach_web_installer.py). ctx_opts : options de plus du contexte (user_agent…).
-    sounds=False : faux Audio (NO_SOUNDS_JS) à la place des sons de la visio."""
+    sounds=False (défaut) : faux Audio (NO_SOUNDS_JS) à la place des sons de la visio ; sounds=True : vrais sons
+    (tests/test_visio.py seulement)."""
     copts = dict(viewport={'width': width, 'height': height}, color_scheme=theme, locale='fr-FR', timezone_id='Europe/Paris',
                  has_touch=touch, device_scale_factor=1, service_workers='allow' if install else 'block')
     ctx = browser.new_context(**{**copts, **(ctx_opts or {})})

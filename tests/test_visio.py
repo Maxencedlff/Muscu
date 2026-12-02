@@ -120,7 +120,7 @@ def run_pair(theme, base, desk_url, pw, hangups):
     desk_browser = pw.chromium.launch(headless=True, args=ARGS + video_args('PPL_VISIO_VIDEO_DESK'))
     try:
         actx, app, app_coach = open_app(app_browser, base, theme)
-        dctx, desk = open_desk(desk_browser, desk_url, width=1440, height=900, theme=theme, pre=FAKE_VISIO)
+        dctx, desk = open_desk(desk_browser, desk_url, width=1440, height=900, theme=theme, pre=FAKE_VISIO, sounds=True)
         lea = desk.evaluate('window.__lea')
         relay = VisioRelay(app, desk, {app.evaluate('__sb.meId()'): lea, app_coach: desk.evaluate('window.__coachId')})
         for pg in (app, desk):

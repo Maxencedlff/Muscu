@@ -155,6 +155,13 @@ def until(page, expr, timeout=15000):
     raise AssertionError(f'jamais vrai : {expr} ({state})')
 
 
+def photos_shown(page, n, timeout=15000):
+    """Attend n photos affichées ET chargées. Un <img src="blob:…"> se charge après son insertion : WebKit met parfois
+    plus longtemps que la lecture de naturalWidth qui suivait (« images déchiffrées », 02/12/2026), et « Masquer » juste
+    après libérait un blob encore en chargement (« Failed to load resource » en console, attaques)."""
+    until(page, f"(() => {{ const a = [...document.querySelectorAll('.ph-sec img')]; return a.length === {n} && a.every(i => i.complete && i.naturalWidth > 0); }})()", timeout=timeout)
+
+
 def decode_qr(page):
     """Texte du QR affiché, relu par OpenCV sur une capture (None si OpenCV est absent)."""
     if cv2 is None:
@@ -253,7 +260,7 @@ def web_journey(browser, url, engine):
             run_poll(page)
             page.wait_for_selector('dialog.phl [data-phl="close"]:has-text("Voir les photos")')
             click('dialog.phl [data-phl="close"]')
-            until(page, "document.querySelectorAll('.ph-sec img').length === 6", timeout=15000)
+            photos_shown(page, 6)
             imgs = page.evaluate("[...document.querySelectorAll('.ph-sec img')].map(i => [i.src.slice(0, 5), i.naturalWidth > 0, i.alt])")
             check(all(s == 'blob:' and ok for s, ok, _ in imgs), f'{tag} : images déchiffrées en blob: {imgs}')
             check(page.locator('.ph-h [role=columnheader]').count() == 3, f'{tag} : deux bilans côte à côte')
@@ -303,14 +310,14 @@ def web_journey(browser, url, engine):
             page.wait_for_selector('.ph-sec [data-ph="show"]')
             check(page.locator('.ph-sec img').count() == 0, f'{tag} : rien d\'affiché tout seul après le rechargement')
             click('[data-ph="show"]')
-            until(page, "document.querySelectorAll('.ph-sec img').length === 6", timeout=15000)
+            photos_shown(page, 6)
             # 5 minutes sans geste : masquées
             page.clock.run_for(5 * 60_000 + 1000)
             page.wait_for_selector('[data-ph="show"]')
             check('5 minutes' in page.locator('.ph-sec').inner_text(), f'{tag} : masquées après 5 minutes')
             # Quitter l'onglet Bilans : rien ne reste ouvert
             click('[data-ph="show"]')
-            until(page, "document.querySelectorAll('.ph-sec img').length === 6", timeout=15000)
+            photos_shown(page, 6)
             page.evaluate("location.hash = location.hash.replace('/bilans', '')")
             page.wait_for_selector('table.wk')
             check(page.evaluate('ph.session') is None and page.evaluate('ph.urls.size') == 0, f'{tag} : onglet quitté, photos refermées')
@@ -441,7 +448,7 @@ def web_attacks(browser, url, engine):
         page.evaluate('__phone.finish()')
         run_poll(page)
         page.locator('dialog.phl [data-phl="close"]').first.click()
-        until(page, "document.querySelectorAll('.ph-sec img').length === 6", timeout=15000)
+        photos_shown(page, 6)
         page.locator('[data-ph="hide"]').click()
         page.evaluate("__sb.co.pkeys[window.__coachId] = { ...__sb.co.pkeys[window.__coachId], key_id: 'cd'.repeat(16) }")
         page.locator('[data-ph="show"]').click()
@@ -600,7 +607,7 @@ def app_journey(browser, url, engine):
         run_poll(web)
         web.wait_for_selector('dialog.phl [data-phl="close"]:has-text("Voir les photos")')
         web.locator('dialog.phl [data-phl="close"]').click()
-        until(web, "document.querySelectorAll('.ph-sec img').length === 3", timeout=15000)
+        photos_shown(web, 3)
         shot(web, f'9-site-photos-{engine}')
         # L'app liste l'ordinateur, puis le retire
         app.evaluate("navigate('coach-devices')")
