@@ -66,7 +66,7 @@ i18nAdd('fr', {
   'tour.programTitle': 'Programme',
   'tour.programText': "Tes séances. Change de programme, ou importe le tien en photo, en fichier ou à la voix.",
   'tour.socialTitle': 'Social',
-  'tour.socialStudentText': v => `Touche « ${v.my} » en haut : messages, appel vidéo et bilans.`,
+  'tour.socialStudentText': v => `Touche «\u00a0${v.my}\u00a0» en haut : messages, appel vidéo et bilans.`,
   'tour.coachTitle': 'Coach',
   'tour.coachText': "Tes élèves : leurs séances, leurs bilans, tes messages et l'appel vidéo.",
   'tour.count': 'Étape {n} sur {total}',

@@ -76,7 +76,9 @@ export default function ({ test, run, app, assert, ROOT }) {
     // Titres fixes : écrits tels quels dans le code de leur écran
     const src = ['js/features/session.js', 'js/features/share.js', 'js/features/nutrition-ui.js', 'js/features/shopping-ui.js', 'js/features/diet-editor.js',
       'js/features/water-ui.js', 'js/features/defis-ui.js', 'js/features/coach-ui.js', 'js/features/chat-ui.js', 'js/features/coach-chat-ui.js', 'js/features/visio-ui.js',
-      'js/features/checkin-ui.js', 'js/features/plan-import-ui.js']
+      'js/features/checkin-ui.js', 'js/features/plan-import-ui.js',
+      // textes des écrans passés dans les dictionnaires français (docs/ANGLAIS.md)
+      ...fs.readdirSync(path.join(ROOT, 'js/core/lang/fr')).map(f => `js/core/lang/fr/${f}`)]
       .filter(f => fs.existsSync(path.join(ROOT, f))).map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n').replace(/\\'/g, '\'');
     for (const s of tipSteps()) if (s.title && s.title !== 'Valider une série' && s.title !== 'Options') assert.ok(src.includes(s.title), `${s.tip} : « ${s.title} »`);
   });
