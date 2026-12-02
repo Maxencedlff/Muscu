@@ -231,7 +231,9 @@ def t_confidentialite(bench, eng, dev, theme):
         page.wait_for_selector('h1')
         body = page.inner_text('body')
         R.check('mise à jour le 1er décembre 2026' in body and 'updated December 1, 2026' in body, f'{t} date du 01/12 (FR et EN)')
-        fr, en = body.split('Data stored on your device')[0], body.split('Data stored on your device')[-1]
+        # Partie anglaise complète depuis la vague 4 de l'anglais (docs/ANGLAIS.md) : elle commence par sa phrase d'avertissement
+        cut = 'This English translation is provided for convenience'
+        fr, en = body.split(cut)[0], body.split(cut)[-1]
         R.check('Jamais d\'extraction en clair' in fr and 'Never an export in clear' in en, f'{t} jamais d\'export en clair (FR et EN)')
         R.check(page.locator('#journaux').is_visible() and page.locator('#journaux-en').count() == 1 and page.locator('#bases-legales').count() == 1,
                 f'{t} journaux techniques et bases légales')
