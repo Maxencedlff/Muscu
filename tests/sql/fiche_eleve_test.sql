@@ -241,7 +241,10 @@ end $$;
 reset role;
 delete from public.blocks where blocker_id = pg_temp.fu('s');
 do $$ begin
-  if exists (select 1 from public.coach_student_profiles p where p.student_id = pg_temp.fu('s')) then raise 'fiche gardée après le blocage'; end if;
+  -- Le blocage coupe le lien (20261127010000, s'il est en place) : la fiche part avec lui
+  if exists (select 1 from public.coach_student_profiles p where p.student_id = pg_temp.fu('s'))
+     <> exists (select 1 from public.coach_links l where l.student_id = pg_temp.fu('s')) then raise 'fiche et lien de S'; end if;
+  delete from public.coach_links where student_id = pg_temp.fu('s');
   if not exists (select 1 from public.coach_student_profiles p where p.student_id = pg_temp.fu('u')) then raise 'fiche de U absente avant le départ'; end if;
 end $$;
 delete from public.coach_links where student_id = pg_temp.fu('u');
