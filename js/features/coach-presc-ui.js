@@ -5,11 +5,12 @@
 //  - Reps : Fourchette ou Fixe, comme Programme › Exercice (repris du programme, changeables pour cet élève).
 //  - Charge : une pour toutes les séries, puis série par série si besoin (top set, back-off) ; « Reprendre sa
 //    dernière fois » quand ses séances sont chargées. Clavier numérique, de 0 à 500 kg par demi-kilo.
+//  - Effort visé (facultatif) : Aucun, RPE (6 à 10, demi-points) ou RIR (0 à 5), et % du 1RM (30 à 100).
 //  Rien n'est envoyé ici : « OK » range la prescription dans le brouillon de l'écran Envoyer (coachSendDraft).
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
-let coachPrescDraft = null;   // { route, load, loads: [texte], fixed, min, max } : textes saisis, unité affichée
+let coachPrescDraft = null;   // { route, load, loads: [texte], fixed, min, max, effort, effortVal, pct } : textes saisis, unité affichée
 
 // Exercice de mon programme visé par la route, et ses repères
 function coachPrescCtx(route) {
@@ -30,10 +31,19 @@ function coachPrescDraftFor(route) {
     loads: Array.from({ length: n }, (_, i) => prescKgTxt(Array.isArray(p.loads) ? cleanPrescKg(p.loads[i]) : null)),
     // Bas de la fourchette écrit en vrai chiffre, jamais en texte d'exemple gris (retours de Sophie du 26/11 : « 8 » gris
     // à côté de « 12 » blanc) : sans bas réglé, celui que l'app applique (4 sous le haut, repSpanOf)
-    fixed: reps.fixed === true, max: String(reps.max ?? 12), min: reps.min ? String(reps.min) : prescLowText(reps.max ?? 12) };
+    fixed: reps.fixed === true, max: String(reps.max ?? 12), min: reps.min ? String(reps.min) : prescLowText(reps.max ?? 12),
+    // Effort : celui prescrit à cet élève, sinon celui du programme
+    ...coachPrescEffortDraft(p.effort === 'none' || prescEffortFields(p).rpe !== undefined || prescEffortFields(p).rir !== undefined ? p : e, prescEffortFields(p).pct ?? prescEffortFields(e).pct) };
   return coachPrescDraft;
 }
 
+
+// Effort du brouillon : { effort: 'none' | 'rpe' | 'rir', effortVal, pct } (textes)
+function coachPrescEffortDraft(src, pct) {
+  const f = prescEffortFields(src);
+  const effort = f.rpe !== undefined ? 'rpe' : f.rir !== undefined ? 'rir' : 'none';
+  return { effort, effortVal: effort === 'rpe' ? fmtNum(f.rpe) : effort === 'rir' ? String(f.rir) : '', pct: pct !== undefined ? String(pct) : '' };
+}
 
 // Bas de fourchette appliqué quand rien n'est réglé (4 sous le haut, comme repSpanOf), en texte ; '' si aucun
 function prescLowText(max) {
@@ -82,6 +92,15 @@ function renderCoachPresc(uid) {
         }).join('')}
         </div>
         <div class="group-foot">Laisse vide pour la même charge sur toutes les séries. Utile pour un top set plus lourd suivi de back-off allégés.</div>` : '';
+  const efforts = [['none', 'Aucun'], ['rpe', 'RPE'], ['rir', 'RIR']].map(([k, label]) =>
+    `<button class="segmented__btn ${d.effort === k ? 'segmented__btn--active' : ''}" aria-pressed="${d.effort === k}" data-action="coach-presc-effort" data-effort="${k}">${label}</button>`).join('');
+  const effortField = d.effort === 'none' ? '' : `
+          <label class="cell cell--ctl"><span class="cell__body"><span class="cell__title">${d.effort === 'rpe' ? 'RPE visé' : 'Reps en réserve'}</span></span>
+            <span class="field-suffix">
+              <input type="text" inputmode="${d.effort === 'rpe' ? 'decimal' : 'numeric'}" enterkeyhint="done" autocomplete="off" class="field field--num presc-in" id="cpEffort"
+                     value="${esc(d.effortVal)}" placeholder="${d.effort === 'rpe' ? '8' : '2'}" aria-label="${d.effort === 'rpe' ? `RPE visé, de ${PRESC_RPE_MIN} à ${PRESC_RPE_MAX}` : `Reps en réserve, de 0 à ${PRESC_RIR_MAX}`}">
+              <span aria-hidden="true">${d.effort === 'rpe' ? 'RPE' : 'RIR'}</span>
+            </span></label>`;
   return `
     <div class="view view--grouped coach-presc-view">
       ${navBar({ title: 'Charge et reps', large: false,
@@ -101,6 +120,17 @@ function renderCoachPresc(uid) {
         </div>
         <div class="group-foot">Facultatif. Sans charge, ${who} reprend celle de la dernière fois. De 0 à ${prescUnitMax()} ${u}, ${u === 'kg' ? 'demi-kilos' : 'demi-livres'} acceptés. Si ${who} soulève autre chose, tu verras l'écart dans ses séances.</div>
         ${perSet}
+        <div class="group-title">Effort visé</div>
+        <div class="group">
+          <div class="cell cell--ctl cell--wrap"><div class="segmented seg-full" role="group" aria-label="Effort visé">${efforts}</div></div>${effortField}
+          <label class="cell cell--ctl"><span class="cell__body"><span class="cell__title">% du 1RM</span></span>
+            <span class="field-suffix">
+              <input type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" class="field field--num presc-in" id="cpPct"
+                     value="${esc(d.pct)}" placeholder="—" aria-label="Pourcentage du 1RM, de ${PRESC_PCT_MIN} à ${PRESC_PCT_MAX}">
+              <span aria-hidden="true">%</span>
+            </span></label>
+        </div>
+        <div class="group-foot">Facultatif. ${who} le voit sous la fourchette, en séance${d.pct ? ', avec la charge tirée de son 1RM estimé' : ''}. RPE de ${PRESC_RPE_MIN} à ${PRESC_RPE_MAX}, RIR de 0 à ${PRESC_RIR_MAX} reps en réserve.</div>
       </div>
     </div>`;
 }
@@ -123,6 +153,8 @@ document.addEventListener('input', ev => {
   if (t.id === 'cpLoad') coachPrescDraft.load = t.value;
   else if (t.id === 'cpMin') coachPrescDraft.min = t.value;
   else if (t.id === 'cpMax') coachPrescDraft.max = t.value;
+  else if (t.id === 'cpEffort') coachPrescDraft.effortVal = t.value;
+  else if (t.id === 'cpPct') coachPrescDraft.pct = t.value;
   else if (t.dataset.i !== undefined) {
     coachPrescDraft.loads[+t.dataset.i] = t.value;
   }
@@ -142,6 +174,15 @@ registerActions({
     coachPrescDraft.fixed = fixed;
     haptic();
     render();
+  },
+  'coach-presc-effort': (e, el) => {
+    const k = el.dataset.effort;
+    if (!coachPrescDraft || coachPrescDraft.effort === k || !['none', 'rpe', 'rir'].includes(k)) return;
+    coachPrescDraft.effort = k;
+    coachPrescDraft.effortVal = '';
+    haptic();
+    render();
+    $('#cpEffort')?.focus();
   },
   'coach-presc-last': () => {
     const { uid, e } = coachPrescCtx(currentRoute());
@@ -175,9 +216,28 @@ registerActions({
       min = num(d.min, 1, 99, true);
       if (min === null || min >= max) { flagInvalid($('#cpMin'), 'Le bas doit être sous le haut'); return; }
     }
+    // Effort visé : vide = aucun
+    const effort = {};
+    const ev = String(d.effortVal ?? '').trim();
+    if (d.effort === 'rpe' && ev) {
+      const v = cleanPrescRpe(ev);
+      if (v === null) { flagInvalid($('#cpEffort'), `RPE de ${PRESC_RPE_MIN} à ${PRESC_RPE_MAX}, par demi-point`); return; }
+      effort.rpe = v;
+    } else if (d.effort === 'rir' && ev) {
+      const v = cleanPrescRir(ev);
+      if (v === null) { flagInvalid($('#cpEffort'), `Reps en réserve de 0 à ${PRESC_RIR_MAX}`); return; }
+      effort.rir = v;
+    }
+    // « Aucun » alors que le programme porte un effort : retiré pour cet élève
+    if (d.effort === 'none' && (e.rpe !== undefined || e.rir !== undefined)) effort.effort = 'none';
+    if (String(d.pct ?? '').trim()) {
+      const v = cleanPrescPct(d.pct);
+      if (v === null) { flagInvalid($('#cpPct'), `De ${PRESC_PCT_MIN} à ${PRESC_PCT_MAX} %`); return; }
+      effort.pct = v;
+    }
     // Reps : gardées seulement si elles changent celles du programme (le programme modifié ensuite fait foi sinon)
     const same = d.fixed ? fixedReps(e) === max : !fixedReps(e) && (e.repMax ?? 12) === max && (repSpanOf(e)?.[0] ?? null) === (min ?? repSpanOf({ ...e, repMax: max, repMin: null })?.[0] ?? null);
-    const p = cleanCoachPresc({ load, loads, ...(same ? {} : { reps: { fixed: d.fixed, max, ...(min ? { min } : {}) } }) }, e.sets);
+    const p = cleanCoachPresc({ load, loads, ...effort, ...(same ? {} : { reps: { fixed: d.fixed, max, ...(min ? { min } : {}) } }) }, e.sets);
     const all = (coachSendDraft.presc ||= {});
     if (p) (all[cat] ||= {})[exId] = p; else if (all[cat]) delete all[cat][exId];
     coachSaveSendDraft();

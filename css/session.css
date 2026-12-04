@@ -119,6 +119,9 @@ html.type-xl .ss-thumbs { display: none; }
 /* Exercice jamais fait (exFirstTimeHtml) : à la place de l'objectif, en gris, sur plusieurs lignes s'il le faut */
 .ex-first { margin: -2px 0 4px; font-size: 0.765rem; line-height: 1.059rem; color: var(--label2); }
 .ex-first.ex-goal--member { margin: -8px 0 4px calc(28px + 8px); }
+/* Effort visé par le programme (exEffortHtml) : « RPE 8 · 75 % 1RM ≈ 82,5 kg », en gris sous la fourchette */
+.ex-effort { margin: -6px 0 8px; font-size: 0.765rem; line-height: 1.059rem; color: var(--label2); }
+.ex-effort.ex-goal--member { margin: -6px 0 4px calc(28px + 8px); }
 /* « À battre : 42,5 kg × 8 » (exBeatHtml) : l'objectif de l'accueil sous le nom, sa raison en gris, et « Mettre 42,5 kg »
    quand la charge monte (action : couleur d'action, comme l'ancienne puce ↑) */
 .ex-beat { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: -2px 0 6px; }

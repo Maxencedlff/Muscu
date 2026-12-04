@@ -422,6 +422,13 @@
     "ckm-coach-hide"
    ],
    "desc": "Bilan : vidéo d'une exécution (60 s) et message vocal (2 min) joints par l'élève, chiffrés de bout en bout pour son coach (clé des photos de bilan), retrait à tout moment ; coach : lecture dans l'app avec Face ID et sur coach.mdlf.app (module natif MdlfCheckinMedia, build)"
+  },
+  {
+   "id": "coach.effort-vise",
+   "actions": [
+    "coach-presc-effort"
+   ],
+   "desc": "Effort visé prescrit par le coach, par exercice : RPE (6 à 10) ou RIR (0 à 5) et % du 1RM (30 à 100), réglés sur l'écran Charge et reps de l'app et dans les Réglages d'un exercice du site ; l'élève les voit sous le nom en séance avec la charge tirée de son 1RM estimé (« ≈ 82,5 kg », jamais écrite dans les cases) ; l'import de programme les remplit quand c'est sans ambiguïté"
   }
  ]
 }

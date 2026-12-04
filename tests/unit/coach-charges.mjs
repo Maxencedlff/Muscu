@@ -38,8 +38,8 @@ export default function ({ test, run, reset, assert, sameJSON }) {
     sameJSON(clean({ load: 600, loads: [-1, 'abc'] }), { name: 'Squat barre', sets: 3 }, 'hors bornes : écartées');
     sameJSON(clean({ loads: [null, null] }), { name: 'Squat barre', sets: 3 }, 'que des vides : rien');
     sameJSON(clean({}), { name: 'Squat barre', sets: 3 }, 'sans charge : comme avant');
-    // Champ inconnu d'une version future (pourcentage de 1RM) : écarté sans rien casser
-    sameJSON(clean({ load: 60, pct: 80 }), { name: 'Squat barre', sets: 3, load: 60 });
+    // Champ inconnu d'une version future : écarté sans rien casser (le % du 1RM est connu depuis la vague B : coach-effort.mjs)
+    sameJSON(clean({ load: 60, tempoMax: 80 }), { name: 'Squat barre', sets: 3, load: 60 });
     // Programme local : mêmes bornes au chargement (sanitizeData)
     run(`data.programmes.ppl.exercises.push[0].load = 'x'; data.programmes.ppl.exercises.push[0].loads = [70, 9999]; sanitizeData(data)`);
     assert.equal(run(`data.programmes.ppl.exercises.push[0].load`), undefined);

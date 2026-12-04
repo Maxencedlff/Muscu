@@ -569,13 +569,24 @@ function planGrade(it) {
 }
 
 // ── Programme ───────────────────────────────────────────────
-// Consigne écrite pour ce que le programme ne porte pas en champ (pourcentage, RPE, RIR, max, par bras, pyramide, durée)
+// Effort visé lu sans ambiguïté (js/data/coach-presc.js) : RPE seul de 6 à 10 par demi-point, ou RIR seul de 0 à 5, et
+// % du max entier de 30 à 100. RPE et RIR ensemble, ou une valeur hors de ces bornes : rien, la consigne l'écrit
+function planEffort(p) {
+  const out = {};
+  const both = p.rpe !== undefined && p.rir !== undefined;
+  if (!both && p.rpe !== undefined && cleanPrescRpe(p.rpe) !== null) out.rpe = cleanPrescRpe(p.rpe);
+  if (!both && p.rir !== undefined && cleanPrescRir(p.rir) !== null) out.rir = cleanPrescRir(p.rir);
+  if (p.pct !== undefined && cleanPrescPct(p.pct) !== null) out.pct = cleanPrescPct(p.pct);
+  return out;
+}
+// Consigne écrite pour ce que le programme ne porte pas en champ (pourcentage, RPE, RIR hors champs, max, par bras,
+// pyramide, durée)
 function planConsigne(p) {
-  const bits = [];
+  const bits = [], f = planEffort(p);
   if (p.weighted) bits.push('Lesté');
-  if (p.pct) bits.push(`${fmtNum(p.pct)} % du max`);
-  if (p.rpe) bits.push(`RPE ${fmtNum(p.rpe)}`);
-  if (p.rir !== undefined) bits.push(`RIR ${p.rir}`);
+  if (p.pct && f.pct === undefined) bits.push(`${fmtNum(p.pct)} % du max`);
+  if (p.rpe && f.rpe === undefined) bits.push(`RPE ${fmtNum(p.rpe)}`);
+  if (p.rir !== undefined && f.rir === undefined) bits.push(`RIR ${p.rir}`);
   if (p.amrap) bits.push('Max de reps');
   if (p.seconds) bits.push(`${fmtNum(p.seconds)} s par série`);
   if (p.pyramid) bits.push(`Reps ${p.pyramid}`);
@@ -598,6 +609,7 @@ function planExercise(it) {
   if (p.rest > 0) ex.rest = Math.min(PARSE_REST_MAX, Math.max(PARSE_REST_MIN, p.rest));
   if (p.tempo) { const t = parseTempo(p.tempo); if (t) ex.tempo = formatTempo(t); }
   if (p.load) ex.load = p.load;
+  Object.assign(ex, planEffort(p));   // RPE ou RIR, % du max : en champs, montrés à l'élève en séance
   if (p.tech) Object.assign(ex, intensFieldsFor(p.tech === 'topback' ? 'topback' : p.tech, p.techWhere === 'all' ? 'all' : 'last', ex.sets));
   const c = planConsigne(p);
   if (c) ex.consigne = c;

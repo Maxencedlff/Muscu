@@ -133,7 +133,7 @@ export default function ({ test, run, reset, assert, sameJSON, ROOT }) {
     assert.equal(ex[0].sets, 4); assert.equal(ex[0].repMin, 8); assert.equal(ex[0].repMax, 10); assert.equal(ex[0].rest, 120);
     assert.equal(ex[1].intens, 'drop-last');
     assert.equal(ex[2].name, 'Truc bizarre', 'pas compris : gardé sous son nom');
-    assert.ok(ex[3].ss && ex[3].ss === ex[4].ss); assert.equal(ex[3].tempo, '3-1-1-0'); assert.equal(ex[4].consigne, '70 % du max');
+    assert.ok(ex[3].ss && ex[3].ss === ex[4].ss); assert.equal(ex[3].tempo, '3-1-1-0'); assert.equal(ex[4].pct, 70, '% du max en champ (effort visé, vague B)'); assert.equal(ex[4].consigne, undefined);
     run(`data.userProgrammes.u_imp = ${JSON.stringify(up)}; data.programmes.u_imp = ${JSON.stringify(pd)}; data = sanitizeData(data);`);
     const after = JSON.parse(JSON.stringify(run('data.programmes.u_imp.exercises')));
     sameJSON(after, pd.exercises, 'sanitizeData ne retire rien');

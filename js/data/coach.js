@@ -148,6 +148,7 @@ function cleanSentProgramme(raw) {
           if (e.repFixed === true && o.repMin === undefined) o.repFixed = true;
           // Charge prescrite (js/data/coach-presc.js) : kg pour toutes les séries, et série par série
           Object.assign(o, prescLoadFields(e, o.sets));
+          Object.assign(o, prescEffortFields(e));   // effort visé : RPE ou RIR, % du 1RM
           if (ssId(e)) o.ss = e.ss;
           const it = cleanIntens(e.intens);   // technique prescrite (js/data/intensif.js)
           if (it) o.intens = it;
@@ -350,6 +351,7 @@ function programmeToSent(d, progId, over = null) {
         if (e.repMin) o.repMin = e.repMin;
         if (e.repFixed === true) o.repFixed = true;
         Object.assign(o, prescLoadFields(e, e.sets));   // programme reçu : sa charge prescrite (empreinte)
+        Object.assign(o, prescEffortFields(e));         // effort visé (RPE ou RIR, % du 1RM)
         applyCoachPresc(o, over?.presc?.[s.key]?.[e.id]);
         if (cleanIntens(e.intens)) o.intens = e.intens;
         if (cleanIntensOn(e.intensOn, e.intens, e.sets)) o.intensOn = cleanIntensOn(e.intensOn, e.intens, e.sets);
@@ -423,7 +425,7 @@ function importCoachProgramme(d, item, coachPerson) {
     if (hit) used.add(hit.ex);
     return hit?.ex || null;
   };
-  const COACH_FIELDS = ['rest', 'measure', 'tempo', 'repMax', 'repMin', 'repFixed', 'load', 'loads', 'intens', 'intensOn', 'ss', 'grip', 'consigne', 'role'];
+  const COACH_FIELDS = ['rest', 'measure', 'tempo', 'repMax', 'repMin', 'repFixed', 'load', 'loads', 'rpe', 'rir', 'pct', 'intens', 'intensOn', 'ss', 'grip', 'consigne', 'role'];
   const sessions = {}, exercises = {};
   sent.sessions.forEach(s => {
     sessions[s.key] = { label: s.label, icon: '', desc: prevUp?.sessions?.[s.key]?.desc || '', color: s.color };

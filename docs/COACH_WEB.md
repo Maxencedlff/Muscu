@@ -32,6 +32,7 @@ coach-web/js/desk/templates.js       vague 2 : écran « Mes bilans » (#/bilans
 coach-web/js/desk/review.js          vague 2 : onglet Bilans de la fiche, liste « Bilans reçus » (#/bilans-recus)
 coach-web/js/desk/chat-model.js, messages.js   vague 4 : Messages (#/messages, onglet Messages de la fiche)
 coach-web/js/desk/prog-model.js, programme.js  vague 4 : onglet Programme (éditeur des séances, envoi à un ou plusieurs)
+coach-web/css/desk-effort.css       onglet Programme : effort visé d'un exercice (RPE ou RIR, % du 1RM) dans ses Réglages
 coach-web/js/desk/diet-model.js, nutrition.js  vague 4 : onglet Nutrition (plan envoyé, semaine cochée, envoi d'un plan)
 coach-web/js/desk/diet-edit-model.js, diet-editor.js  plans diète : logique pure, éditeur et envoi
 coach-web/js/desk/diet-lib.js, diet-pick.js           plans diète : liste (#/plans-diete) et Mes aliments ; dialogues (recherche Ciqual, code-barres, équivalents)
@@ -749,7 +750,7 @@ puis se modifie comme tout programme envoyé. Fonction nouvelle : déclarée dan
   l'app (`deskPgPatch`) : séries 1 à 10, fourchette (le bas reste écrit, sinon un haut seul hors 12 se lirait en reps
   fixes) ou reps fixes (`repFixed`), charge prescrite pour toutes les séries (`load`) ou série par série (`loads` : série
   lourde et séries allégées, étiquetées « Lourde » et « Allégée » par `prescSetTag` ; la charge commune reste en repli, comme `prescKgAt` de l'app : une série
-  ajoutée la reprend), repos 10 à 600 s ou celui de l'élève, technique et « sur quelle série »
+  ajoutée la reprend), effort visé (RPE ou RIR, % du 1RM : docs/COACH_V1.md, « Effort visé »), repos 10 à 600 s ou celui de l'élève, technique et « sur quelle série »
   (`intensFieldsFor` : Dernière, Toutes, ou des numéros, publiée le 24/11 ; une seule série visée garde la forme
   d'avant), consigne 500 caractères. Envoi par `coachSentPayload` (extrait de `coachSendProgramme` de l'app : même
   nettoyage, même limite de 200 Ko) et `coach_send_programme`. Test unitaire : brouillon inchangé = exactement ce que

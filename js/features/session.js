@@ -529,6 +529,17 @@ function exGoalHtml(ex, cls = '') {
   if (!t?.coach) return exBeatHtml(ex, cls);
   return `<div class="ex-goal ex-goal--coach num ${cls}"><span aria-hidden="true">Coach : ${esc(t.text)}</span><span class="visually-hidden">Prescrit par ${myCoachWord('ton')} : ${esc(t.spoken)}</span></div>`;
 }
+// Effort visé du programme (js/data/coach-presc.js) : « RPE 8 · 75 % 1RM ≈ 82,5 kg » sous la fourchette, la charge d'après
+// son 1RM estimé (proposée, jamais écrite dans les cases). Rien une fois l'exercice fini
+function exEffortHtml(ex, cls = '') {
+  const d = sessExData(ex);
+  if (!d || measureOf(ex) !== 'reps' || ex.sets.every(s => s.done)) return '';
+  const parts = prescEffortParts(d);
+  if (!parts.length) return '';
+  const kg = hasPrescLoad(d) ? null : prescPctKg(d, d.est1RM, loadStepKg(d));
+  const est = kg ? ` ≈ ${fmtW(kg)} ${unitLbl()}` : '';
+  return `<div class="ex-effort num ${cls}"><span aria-hidden="true">${esc(parts.join(' · ') + est)}</span><span class="visually-hidden">Visé : ${esc(prescEffortSpoken(d))}${kg ? `, environ ${esc(fmtW(kg))} ${unitLbl() === 'kg' ? 'kilos' : 'livres'}` : ''}</span></div>`;
+}
 
 // « À battre : 42,5 kg × 8 » : l'objectif de l'accueil (exerciseGoal, même calcul), sous le nom, avec sa raison en une
 // phrase (retour d'Inès du 26/11 : l'accueil disait 42,5 × 8, la séance 40 × 12, elle ne savait pas quoi taper). Les cases
@@ -624,7 +635,7 @@ function renderExerciseCard(ex, ei, cur) {
       ${exGoalHtml(ex)}${exFirstTimeHtml(ex)}
       ${gripLineHtml(ex, ei)}
       ${exNoteLineHtml(ex, ei)}
-      <div class="ex-card__sub">${exSubHtml(ex, ei, allDone)}</div>
+      <div class="ex-card__sub">${exSubHtml(ex, ei, allDone)}</div>${exEffortHtml(ex)}
       </div>
       </div>
       ${bandPickerHtml(ex, ei)}
@@ -687,7 +698,7 @@ function renderGroupCard(members, cur, tags) {
             : `<span class="ss-member__name">${esc(exLabel(ex))}</span>`}
           <span class="ex-card__count num"><span aria-hidden="true">${n}/${ex.sets.length}</span><span class="visually-hidden">${n} sur ${plural(ex.sets.length, 'série validée', 'séries validées')}</span></span>
           <button class="ex-card__more" data-action="ex-menu" data-ei="${ei}" aria-label="Options de ${esc(exLabel(ex))}">${icon('ellipsis', 22)}</button>
-        </div>${exGoalHtml(ex, 'ex-goal--member')}${exFirstTimeHtml(ex, 'ex-goal--member')}`;
+        </div>${exGoalHtml(ex, 'ex-goal--member')}${exEffortHtml(ex, 'ex-goal--member')}${exFirstTimeHtml(ex, 'ex-goal--member')}`;
   }).join('');
 
   const rounds = ssRounds(xs, members).map((round, t) => `
