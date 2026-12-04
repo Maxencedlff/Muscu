@@ -246,6 +246,38 @@ puis ceux qui ont battu un record ces 7 derniers jours, puis les autres. »
   séances) ; au-delà, « stable depuis » est une borne basse, toujours vraie.
 - Pas de notification au coach : le signal se lit à l'ouverture de Mes élèves.
 
+## Fiche profil de l'élève et bilan « Accueil » (04/12/2026, migration 20261206010000_fiche_eleve.sql, pas appliquée)
+
+Audit « coach pressé » (manques n° 1 et n° 13) : le coach gardait objectifs, blessures, matériel et ses notes dans un
+carnet à côté, et aucun questionnaire d'accueil ne remplissait de fiche.
+
+**Données.** `public.coach_student_profiles` : une ligne par élève, sous son lien coach (clé (student_id, coach_id) vers
+`coach_links`, on delete cascade : quitter, être retiré, un blocage qui coupe le lien ou un compte supprimé efface la
+fiche, notes comprises). `data` est la forme canonique de `cleanCoachProfile` (`js/data/coach-profile.js`) :
+`goals`, `injuries`, `food`, `gearNote` (texte, 1 000 caractères), `gear` (Salle, Maison, Haltères, Barre, Machines,
+Élastiques, Barre de traction, Kettlebell, ordre fixe), `days` (1 = lundi … 7), `minutes` (15 à 240), `level`
+(beginner, intermediate, advanced). `notes` : notes privées du coach (4 000 caractères). Le serveur ne corrige rien :
+une forme que le client aurait corrigée est refusée (`invalid_profile`).
+
+**Accès.** RLS fermée, aucun GRANT ; RPC `security definer` : `coach_student_profile(student)` et
+`coach_student_profile_save(student, data, notes)` pour le coach lié, encore coach, sans blocage (120 enregistrements
+par heure) ; `student_profile()` rend à l'élève sa fiche **sans les notes**.
+
+**Bilan Accueil.** Chaque coach a au plus un modèle « envoyé d'office » (`private.coach_welcome`). Le modèle
+« Accueil » (Poids, puis questions aux clés réservées `qprofgoal`, `qprofhurt`, `qprofgear`, `qprofdays`,
+`qproftime`, `qproflevl`, `qproffood`) est créé une fois : par la migration pour les coachs déjà là, sinon au premier
+`coach_welcome()` (l'app et le site l'appellent à l'ouverture de l'espace coach). Supprimé, il n'est jamais recréé ;
+`coach_welcome_set(template)` donne le rôle à un autre modèle du coach, ou à aucun. À la création d'un lien, la
+demande part comme un envoi à la demande (notification « checkin », 7 jours pour répondre, rappel à 48 h) ; une
+erreur de cet envoi n'empêche jamais l'élève d'arriver. Quand un bilan contenant des questions `qprof…` est répondu,
+le serveur remplit les champs **vides** de la fiche (jours cités, matériel reconnu par mots-clés, niveau de l'échelle 1-2
+débutant, 3 intermédiaire, 4-5 confirmé, durée bornée de 15 à 240 min ; « non », « aucune », « RAS » ignorés) ; ce
+que le coach a écrit n'est jamais écrasé.
+
+**Tests.** `tests/sql/fiche_eleve_test.sql` (droits, notes jamais rendues à l'élève, forme canonique, blocage,
+Accueil, remplissage, effacement, limite) ; retour arrière `supabase/rollback/20261206010000_fiche_eleve_down.sql`,
+vérifié par `tests/sql/fiche_eleve_rollback_test.sh`.
+
 ## Mise en production (à faire par Maxence, rien n'a été appliqué)
 
 1. `supabase/migrations/20261105000000_coach_planning.sql`
