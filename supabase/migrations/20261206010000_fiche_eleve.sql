@@ -54,6 +54,7 @@ revoke all on public.coach_student_profiles from public, anon, authenticated, se
 create table private.coach_welcome (
   coach_id    uuid primary key references auth.users(id) on delete cascade,
   template_id uuid,   -- modèle du coach ; pas de clé étrangère (retour arrière des bilans seul possible) : déclencheur
+  seeded_template uuid,   -- modèle Accueil créé ici (le retour arrière le retire s'il n'a pas été modifié)
   seeded_at   timestamptz not null default now()
 );
 revoke all on private.coach_welcome from public, anon, authenticated, service_role;
@@ -228,7 +229,7 @@ begin
     insert into public.coach_checkin_templates (coach_id, name, items) values (coach, 'Accueil', private.welcome_items())
       returning id into tpl;
   end if;
-  insert into private.coach_welcome (coach_id, template_id) values (coach, tpl);
+  insert into private.coach_welcome (coach_id, template_id, seeded_template) values (coach, tpl, tpl);
   return tpl;
 end
 $$;

@@ -139,7 +139,8 @@ def case(browser, url, engine, w, h, touch, theme):
         page.wait_for_selector('dialog.ph-dlg', state='detached')
         last = calls(page, 'coach_plan_save')[-1]
         check(last['weeks'] == 8 and last['phase_id'], f'{tag} modification {last}')
-        page.wait_for_function("document.querySelector('.st-head .sub')?.textContent.includes('sur 8')")
+        # wait_for_function passe par eval, refusé par la CSP du site construit (CI) : attentes par sélecteur
+        page.locator('.st-head .sub', has_text='sur 8').wait_for()
 
         # Supprimer : confirmation, puis plus aucune phase
         tap(page, '#h-plan + ul .ph-row', touch)
@@ -147,7 +148,7 @@ def case(browser, url, engine, w, h, touch, theme):
         tap(page, 'dialog.ph-dlg [data-cf="del"]', touch)
         page.wait_for_selector('dialog.confirm:not(.ph-dlg)[open]')
         tap(page, 'dialog.confirm [data-cf="yes"]', touch)
-        page.wait_for_function("!document.querySelector('#h-plan + ul .ph-row')")
+        page.wait_for_selector('#h-plan + ul .ph-row', state='detached')
         check(len(calls(page, 'coach_plan_delete')) == 1, f'{tag} coach_plan_delete')
         # Tableau de bord recalculé : Hugo n'a plus de phase
         page.evaluate("location.hash = '#/'")

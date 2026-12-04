@@ -39,4 +39,6 @@ psql apres -f "$here/fiche_eleve_test.sql" >/dev/null
 # Ce qui reste après le retour arrière : le modèle Accueil et le bilan envoyé, comme des bilans ordinaires
 psql apres -f "$down"
 test "$(command psql -X -At -h "$tmp" -p "$port" -U postgres -d apres -c "select count(*) from public.coach_checkin_requests where student_id = '00000000-0000-0000-0000-00000000fb02'")" = 1
+# Le modèle Accueil jamais modifié est retiré (le bilan envoyé garde sa copie)
+test "$(command psql -X -At -h "$tmp" -p "$port" -U postgres -d apres -c "select count(*) from public.coach_checkin_templates where coach_id = '00000000-0000-0000-0000-00000000fb01'")" = 0
 echo "OK : retour arrière de la fiche profil de l'élève"
