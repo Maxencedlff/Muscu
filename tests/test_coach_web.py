@@ -200,6 +200,8 @@ def loads_journey(browser, url, engine):
             label = page.locator('.ldc svg').get_attribute('aria-label')
             check(label.startswith(names[0] + ', série la plus lourde'), f'{tag} : texte alternatif {label!r}')
             # Survol : bulle sur le point le plus proche, dans le cadre
+            # Le bloc Planning passe au-dessus du graphique : le faire venir à l'écran avant de survoler
+            page.locator('.ldc').scroll_into_view_if_needed()
             box = page.locator('.ldc circle.last').bounding_box()
             page.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
             tip = page.locator('.ld-tip')
