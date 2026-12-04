@@ -247,6 +247,11 @@ jobs:
           PPL_ENGINES: ${{ matrix.engine }}
           HOME: /root
         run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_sante.py
+      - name: Fiche profil de l'élève et bilan Accueil (vague B), ${{ matrix.engine }}
+        env:
+          PPL_ENGINES: ${{ matrix.engine }}
+          HOME: /root
+        run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_profil.py
       - name: Identifiant Google ou Apple inconnu (aucun compte laissé), erreurs du retour de Google, renvoi de mdlf.app, ${{ matrix.engine }}
         # ~30 s ; chaque test a de plus son propre délai de 120 s (coach_web_fixtures.deadline)
         timeout-minutes: 5

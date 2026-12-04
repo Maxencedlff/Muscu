@@ -68,6 +68,7 @@ const SCRIPTS = [
   'js/data/coach-diet.js',
   'js/data/diet-share.js',
   'js/data/checkins.js',
+  'js/data/coach-profile.js',
   'js/data/checkin-student.js',
   'js/data/coach-plan.js',
   'js/data/coach-progress.js',
@@ -2314,6 +2315,7 @@ test('Diagnostic du son : verdict, action courte, cause, aide, « Joué » ou «
 (await import('./strava.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
 // ── Social : fonction serveur report (tests dans report.mjs) ──
 (await import('./report.mjs')).default({ test, assert, sameJSON, ROOT });
+(await import('./coach-profile.mjs')).default({ test, run, assert, sameJSON });   // fiche profil de l'élève (js/data/coach-profile.js)
 // ── Tarifs du 30/10 : demande du rôle coach (tests dans coach-request.mjs) ──
 (await import('./coach-request.mjs')).default({ test, assert, ROOT });
 // ── Badge « Carte pro déclarée » des coachs (tests dans coach-card.mjs) ──

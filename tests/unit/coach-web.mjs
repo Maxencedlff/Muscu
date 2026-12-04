@@ -420,8 +420,8 @@ export default function ({ test, assert, ROOT }) {
     assert.doesNotMatch(q, /<b>x/);
     assert.match(h, /Rejoindre une coach/, 'accord de la forme du coach (coachWord)');
     const s = run(`deskStudentHtml({ row: ${J(rows[0])}, loading: true }, { weeks: 8 })`);
-    assert.equal((s.match(/aria-disabled="true"/g) || []).length, 0, 'vague 4 : les cinq onglets sont ouverts');
-    assert.equal((s.match(/role="tab"/g) || []).length, 5);
+    assert.equal((s.match(/aria-disabled="true"/g) || []).length, 0, 'vague 4 : tous les onglets sont ouverts');
+    assert.equal((s.match(/role="tab"/g) || []).length, 6, 'Semaines, Profil (vague B), Bilans, Programme, Nutrition, Messages');
     assert.doesNotMatch(s, /bientôt/);
     assert.match(s, /role="status"/);
   });

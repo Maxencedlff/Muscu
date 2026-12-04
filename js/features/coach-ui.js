@@ -477,6 +477,7 @@ function renderCoachMine() {
         ${chatCellHtml(CHAT_COACH)}
         ${visioCellHtml(CHAT_COACH)}
         ${studentPlanHtml()}
+        ${studentProfileHtml()}
         ${typeof checkinMineCellHtml === 'function' ? checkinMineCellHtml() : ''}
         ${cphMineCellHtml()}
         ${typeof ckmMineCellHtml === 'function' ? ckmMineCellHtml() : ''}
@@ -498,7 +499,7 @@ SCREENS.set('coach-mine', {
   enter: async () => {
     coachBadgeLoad(myCoach()?.user_id);
     coachPosterNameLoad(myCoach()?.user_id, () => { if (currentView() === 'coach-mine') render(); });
-    await coachRefresh(); cphRefresh({ minAge: 30_000 });
+    await coachRefresh(); cphRefresh({ minAge: 30_000 }); studentProfileLoad();   // Ma fiche (js/features/coach-profile-ui.js)
     const fresh = (coach.inbox?.notes || []).filter(n => !n.seen);
     coachMineFresh = new Set(fresh.map(n => n.session_id));
     fresh.forEach(n => coachMarkInboxSeen('note', n.session_id));
@@ -841,7 +842,7 @@ onCoachChange(() => {
   coachAskHere = null;
   pushAskInContext('coach', here);
 });
-SCREENS.set('coach-students', { render: () => renderCoachStudents(), mount: () => coachWatchMore(), enter: () => { coachTeamEnter(); } });
+SCREENS.set('coach-students', { render: () => renderCoachStudents(), mount: () => coachWatchMore(), enter: () => { coachTeamEnter(); coachWelcomeEnsure(); } });
 
 // ── Coach : un élève et ses séances ─────────────────────────
 
@@ -983,6 +984,7 @@ function renderCoachStudent(uid) {
           <span><span class="coach-join__name" role="heading" aria-level="1" data-echo-title>${nameBreakHtml(personName(p))}</span><span class="coach-join__sub">${sinceText(p) ? `Élève depuis le ${esc(sinceText(p))}` : 'Élève'}</span></span>
         </div>
         ${coachStudentHeroHtml(uid)}
+        ${coachProfileGroupHtml(uid)}
         ${coachWeekSummaryHtml(uid)}
         ${coachExProgressCellHtml(uid)}
         ${chatCellHtml(uid)}
@@ -1021,6 +1023,7 @@ SCREENS.set('coach-student', {
     if (!plan.coach && plan.available !== false) coachPlanRefresh();   // planning (serveur sans planification : rien)
     coachProgressRefresh();   // résumé « 7 derniers jours » (5 min au plus entre deux lectures)
     coachCheckinSendEnter(uid);   // « Envoyer un bilan » et sa dernière demande (serveur sans les bilans : rien)
+    coachProfileLoad(uid);   // fiche profil (js/features/coach-profile-ui.js ; serveur sans la fiche : rien)
     coachMarkSeen(uid);
   },
 });

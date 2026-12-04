@@ -1,0 +1,16 @@
+/* Fiche profil d'un élève (js/features/coach-profile-ui.js) : feuille du coach et « Ma fiche » de l'élève.
+   Puces sans couleur propre (une puce = un choix, l'orange reste aux boutons pleins) ; jetons seulement, clair et sombre. */
+.cprof-form { display: flex; flex-direction: column; gap: 16px; padding: 4px 0 8px; }
+.cprof-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.cprof-label { display: block; margin-bottom: 8px; font-size: var(--fs-subhead); color: var(--label2); }
+.cprof-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cprof-chip {
+  display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-content: center; padding: 0 14px; border: 0;
+  border-radius: var(--r-pill); background: var(--fill2); color: var(--label); font: inherit; font-size: var(--fs-callout); font-weight: 500; cursor: pointer;
+}
+.cprof-chip[aria-pressed="true"] { background: var(--label); color: var(--cell); font-weight: 600; }
+.cprof-chip:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+.cprof-lock { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: var(--fs-footnote); color: var(--label2); }
+.cprof-lock .icon { flex: none; }
+.cprof-row .cell__sub { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--label); font-size: var(--fs-subhead); line-height: 1.4; }
+.cprof-row .cell__title { font-size: var(--fs-footnote); color: var(--label2); }

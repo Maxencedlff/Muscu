@@ -433,6 +433,13 @@
     "coach-ck-reply"
    ],
    "desc": "Mode coach de l'app : « Bilans reçus » dans la fiche d'un élève (3 derniers remplis, À répondre ou Répondu), écran d'un bilan rempli (réponses lisibles, photos et vidéos par leurs écrans Face ID), réponse du coach envoyée dans le bilan et dans les messages, sans passer par coach.mdlf.app"
+  },
+  {
+   "id": "coach.fiche-profil",
+   "actions": [
+    "coach-profile-edit"
+   ],
+   "desc": "Fiche profil de l'élève tenue par son coach : objectifs, niveau, jours et durée, matériel, blessures, allergies, notes privées jamais vues par l'élève (cellule Profil de la fiche et feuille d'édition dans l'app, onglet Profil sur le site) ; l'élève voit « Ma fiche » en lecture seule dans Mon coach. Bilan « Accueil » envoyé d'office à un nouvel élève, ses réponses remplissent les champs vides de la fiche. Migration 20261206010000_fiche_eleve.sql"
   }
  ]
 }

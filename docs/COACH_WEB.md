@@ -28,7 +28,8 @@ coach-web/js/desk/shell.js  cadre : barre latérale, barre d'onglets en bas, ic�
 coach-web/js/desk/dashboard.js, student.js   les deux écrans (gabarits HTML, tout texte reçu passe par esc())
 coach-web/js/desk/loads.js  bloc « Charges par exercice » de la fiche Semaines (courbe, bulle, liste des exercices)
 coach-web/js/desk/checkins-model.js  vague 2 : logique pure des bilans (éditeur, comparaison, colonnes, signal)
-coach-web/js/desk/templates.js       vague 2 : écran « Mes bilans » (#/bilans), éditeur, glisser-déposer
+coach-web/js/desk/templates.js       vague 2 : écran « Mes bilans » (#/bilans), éditeur, glisser-déposer ; interrupteur « Envoyé à chaque nouvel élève » (bilan Accueil)
+coach-web/js/desk/profile.js         vague B : onglet Profil de la fiche (#/eleve/<id>/profil), enregistrement automatique, notes privées ; css/desk-profil.css
 coach-web/js/desk/review.js          vague 2 : onglet Bilans de la fiche, liste « Bilans reçus » (#/bilans-recus)
 coach-web/js/desk/chat-model.js, messages.js   vague 4 : Messages (#/messages, onglet Messages de la fiche)
 coach-web/js/desk/prog-model.js, programme.js  vague 4 : onglet Programme (éditeur des séances, envoi à un ou plusieurs)
@@ -1044,3 +1045,22 @@ dans l'app (fichiers livrés avec l'app, pas le site distant), avec un bouton «
   session du compte, recevoir `exit()` par un pont natif, revoir la CSP (`connect-src` vers Supabase seulement, schéma
   `capacitor://` ou fichier local), et la build iOS (TARGETED_DEVICE_FAMILY passe à iPhone + iPad) soumise à Apple.
 
+## Vague B (04/12/2026) : fiche profil de l'élève et bilan Accueil
+
+Audit « coach pressé » (n° 1 et 13) : le coach gardait objectifs, blessures et matériel de ses élèves dans un carnet à côté.
+
+- **Onglet « Profil »** (`#/eleve/<id>/profil`, `js/desk/profile.js`) : objectifs, niveau (3 choix), jours disponibles
+  (7 puces), durée d'une séance (puces de 30 à 120 min), matériel (8 puces + précision), blessures et douleurs, allergies,
+  et **notes privées** (cadenas, « Jamais vues par l'élève »). Tout sur une page, **enregistrement automatique** : une
+  puce part tout de suite, un texte une seconde après la dernière touche, à la sortie du champ et au changement d'onglet
+  (rien n'est perdu) ; « Annuler mes changements » rend la fiche de l'ouverture. Un échec le dit en haut et garde le
+  brouillon. Forme des données et règles : `js/data/coach-profile.js` (même fichier que l'app).
+- **Bilan « Accueil »** : modèle créé par le serveur (au premier `coach_welcome()`, appelé une fois par session au
+  démarrage du tableau de bord), envoyé d'office à chaque nouvel élève ; ses réponses (questions aux clés `qprof…`)
+  remplissent les champs **vides** de la fiche. L'onglet Profil dit « envoyé le …, en attente » ou « rempli le … » ; pour
+  un élève arrivé avant : « Envoyer le bilan Accueil ». Dans Mes bilans, l'interrupteur « Envoyé à chaque nouvel élève »
+  donne ce rôle à un autre modèle ou l'arrête (`coach_welcome_set`).
+- Serveur : `supabase/migrations/20261206010000_fiche_eleve.sql` (table `coach_student_profiles`, effacée avec le lien ou
+  un des comptes ; RPC `coach_student_profile`, `coach_student_profile_save`, `student_profile`, `coach_welcome`,
+  `coach_welcome_set`). Serveur d'avant : l'onglet dit que la fiche arrive bientôt, Mes bilans n'a pas l'interrupteur.
+- Faux serveur des tests : `tests/fake_profile.py` ; tests : `tests/test_coach_web_profil.py` (site), `tests/test_coach_profil.py` (app).

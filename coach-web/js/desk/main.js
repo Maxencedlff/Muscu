@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════════════════
 //  MDLF Coach sur ordinateur : démarrage, routes, connexion, gestes (docs/COACH_WEB.md)
 //
-//  Routes (hash, aucune configuration de serveur) : #/ tableau de bord, #/eleve/<id> fiche Semaines,
+//  Routes (hash, aucune configuration de serveur) : #/ tableau de bord, #/eleve/<id> fiche Semaines, #/eleve/<id>/profil,
 //  #/eleve/<id>/bilans[/<bilan>] onglet Bilans, #/eleve/<id>/programme[/<séance>], #/eleve/<id>/nutrition,
 //  #/eleve/<id>/messages, #/messages[/<élève>] Messages, #/bilans Mes bilans, #/bilans-recus Bilans reçus, #/reglages,
 //  #/plans-diete[/<plan>] Plans diète, #/eleve/<id>/nutrition/<edit | new | plan> éditeur d'un plan diète.
@@ -51,9 +51,9 @@ function deskAuthText(kind) {
 
 function deskRoute() {
   const h = location.hash || '#/';
-  const m = /^#\/eleve\/([0-9a-f-]{1,64})(?:\/(bilans|programme|nutrition|messages)(?:\/([0-9a-z_-]{1,64}))?)?$/i.exec(h);
+  const m = /^#\/eleve\/([0-9a-f-]{1,64})(?:\/(profil|bilans|programme|nutrition|messages)(?:\/([0-9a-z_-]{1,64}))?)?$/i.exec(h);
   if (m) {
-    const tab = { bilans: 'checkins', programme: 'programme', nutrition: 'nutrition', messages: 'messages' }[m[2]] || 'weeks';
+    const tab = { profil: 'profile', bilans: 'checkins', programme: 'programme', nutrition: 'nutrition', messages: 'messages' }[m[2]] || 'weeks';
     return { name: 'student', id: decodeURIComponent(m[1]), tab, request: tab === 'checkins' ? m[3] || null : null, part: tab === 'programme' || tab === 'nutrition' ? m[3] || null : null };
   }
   const mm = /^#\/messages(?:\/([0-9a-f-]{1,64}))?$/i.exec(h);
@@ -205,6 +205,9 @@ async function deskRefresh({ force = false, quiet = false } = {}) {
   if (!r.data.state.is_coach) { view.notCoach = true; deskRender(); return; }
   view.dashError = null;
   view.dash = { ...r.data, rows: deskStudentRows(r.data) };
+  // Modèle « Accueil » du coach créé une fois par session (sans lui, le serveur n'envoie rien d'office à un nouvel
+  // élève) ; en silence, serveur d'avant compris (js/desk/profile.js)
+  if (!view.welcomed) { view.welcomed = true; deskRpc('coach_welcome'); }
   // Résumés des conversations partagés avec js/data/coach-chat.js (non-lus remis à zéro par chatMarkRead)
   chat.threads = view.dash.threads;
   if (view.dash.threads) chat.available = true;
@@ -506,6 +509,7 @@ function deskOpenTab(route) {
   const chatId = deskChatKey(route);
   if (route.name === 'messages' || chatId) { deskChatStart(); if (chatId) deskChatOpen(chatId); else deskChatTick({ now: true }); }
   else deskChatStop();
+  if (route.name === 'student' && route.tab === 'profile') deskPfOpen(route.id);
   if (route.name === 'student' && route.tab === 'programme') deskPgOpen(route.id);
   if (route.name === 'student' && route.tab === 'nutrition') { if (route.part) deskDtOpenStudent(route.id, route.part); else deskNtOpen(route.id); }
   if (route.name === 'diets') deskDtOpenLib(route);
