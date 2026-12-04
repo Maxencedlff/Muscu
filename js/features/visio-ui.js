@@ -75,8 +75,12 @@ function visioOpen(row, { instant }) {
   const live = visioLive = { id: row.id, key, other, name, el, call: null, view: null, kind: row.kind, openedAt: Date.now(), caller: instant };
   visioHoldSounds();
   live.view = visioViewMount(el, { name, asCoach: row.asCoach, canFlip: !!Native.isNative, canBlock: true,
-    onHangup: () => visioHangupFlow(live), onReport: () => visioReportFlow(), onBlock: () => visioBlockFlow() });
+    onHangup: () => visioHangupFlow(live), onReport: () => visioReportFlow(), onBlock: () => visioBlockFlow(),
+    // Réduit : l'app redevient utilisable, l'appel continue (barre « Revenir » en haut) ; rouvert : l'app passe dessous
+    onMinimize: mini => { const app = $('#app'); if (app && visioLive === live) app.inert = !mini || !!visioRinging; } });
   live.call = visioCallOpen({ callId: row.id, asCoach: row.asCoach, instant, transport: visioRealtimeTransport(sb), fetchIce: visioFetchIce,
+    // Écran d'iOS (CallKit) encore en cours : fermé avant la caméra et le micro, sinon ni micro ni son (voipHandOff)
+    beforeMedia: () => voipHandOff(row.id, { end: id => visioNativeEnded(id, 'answeredElsewhere'), doc: document }),
     onChange: st => { visioRingbackFor(live, st); live.view.update(st); if (st.phase === 'ended') visioClosing(live, st); } });
   live.view.attach(live.call);
   live.view.update(live.call.state());
@@ -211,9 +215,10 @@ async function visioRingAnswer(row, accept) {
     visioDeclineSoon(row.id);
     return;
   }
-  // L'écran d'iOS sonne aussi (arrivé après celui de l'app) : il passe en cours, et son « Répondre » n'est pas rejoué
+  // L'écran d'iOS sonne aussi (arrivé après celui de l'app) : il se ferme (« décroché ailleurs ») au lieu de passer en
+  // cours, sinon CallKit prendrait la session audio et la vue web n'aurait ni micro ni son (voipHandOff)
   visioAnswering.add(row.id);
-  if (voipNativeKnows(row.id)?.state === 'ringing') { voipNativeSet(row.id, 'answered'); Native.visioCall.answer(row.id); }
+  if (voipNativeKnows(row.id)?.state === 'ringing') visioNativeEnded(row.id, 'answeredElsewhere');
   const r = await visioAnswer(row.id, true).finally(() => visioAnswering.delete(row.id));
   visioRingHide();
   if (!r.ok) { visioMarkEnded(row.id); visioNativeEnded(row.id, 'failed'); showToast(r.kind === 'not_found' ? 'L\'appel est terminé.' : visioErrorText(r.kind), { error: true }); return; }
@@ -261,7 +266,8 @@ function visioNativeEvent(raw) {
   if (!e) return;
   if (!account.user || !sb) { visioNativeQueue = [...visioNativeQueue.slice(-9), e]; return; }
   if (e.type === 'reset') { voip.native.clear(); visioHoldSounds(); return; }
-  if (e.type === 'audio') return;   // session audio de l'appel prise ou rendue par iOS : rien à faire (bips retenus)
+  // Session audio rendue par CallKit : la vue web peut prendre le micro (voipHandOff)
+  if (e.type === 'audio') { if (!e.active) voipAudioReleased(); return; }
   const id = e.call;
   if (e.type === 'incoming') {
     voipNativeSet(id, 'ringing');

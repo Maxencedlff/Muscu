@@ -96,6 +96,32 @@ def remote_playing(page):
     return page.evaluate("() => { const v = document.querySelector('.vcall__remote'); return !!v && v.videoWidth > 0 && v.readyState >= 2; }")
 
 
+# Son et image qui passent pour de vrai (getStats) : octets audio envoyés ET reçus, dans chaque page. Sans ce contrôle,
+# un appel « relié, image des deux côtés » passait même sans aucun son (bug du 04/12/2026 : personne ne s'entend).
+AUDIO_STATS = """async call => { const r = call && await call.stats(); if (!r) return null; const o = { in: 0, out: 0, inPk: 0, level: null };
+    r.forEach(x => { if (x.kind !== 'audio' && x.mediaType !== 'audio') return;
+      if (x.type === 'inbound-rtp') { o.in += x.bytesReceived || 0; o.inPk += x.packetsReceived || 0; }
+      if (x.type === 'outbound-rtp') o.out += x.bytesSent || 0; });
+    const tr = call.remoteStream()?.getAudioTracks?.() || [];
+    o.remoteTracks = tr.length; o.remoteLive = tr.filter(t => t.readyState === 'live' && t.enabled).length;
+    o.localTracks = (call.localStream()?.getAudioTracks?.() || []).filter(t => t.readyState === 'live' && t.enabled).length;
+    const v = document.querySelector('.vcall__remote'); o.muted = v ? v.muted : null; o.volume = v ? v.volume : null; o.paused = v ? v.paused : null;
+    return o; }"""
+
+
+def audio_flow(page, call_expr):
+    """Octets audio reçus et envoyés, pistes de son, état de la vidéo distante (muted, volume, en pause)."""
+    return page.evaluate(f'() => ({AUDIO_STATS})({call_expr})')
+
+
+def audio_ok(page, call_expr, before=None):
+    a = audio_flow(page, call_expr)
+    if not a:
+        return False
+    grew = before is None or (a['in'] > before['in'] and a['out'] > before['out'])
+    return a['in'] > 0 and a['out'] > 0 and grew and a['remoteLive'] >= 1 and a['localTracks'] >= 1 and a['muted'] is False and a['volume'] > 0 and a['paused'] is False
+
+
 def phase(page):
     return page.evaluate("() => document.querySelector('.vcall')?.dataset.phase || null")
 
@@ -152,6 +178,10 @@ def run_pair(theme, base, desk_url, pw, hangups):
         app.click('.vring [data-r="yes"]')
         check(relay.wait(lambda: phase(app) == 'live' and phase(desk) == 'live', 25), f'{t} appel relié des deux côtés (app {phase(app)}, site {phase(desk)})')
         check(relay.wait(lambda: remote_playing(app) and remote_playing(desk), 15), f'{t} image de l\'autre reçue des deux côtés')
+        a0, d0 = audio_flow(app, 'visioLive.call'), audio_flow(desk, 'deskVs.live.call')
+        check(relay.wait(lambda: audio_ok(app, 'visioLive.call', a0) and audio_ok(desk, 'deskVs.live.call', d0), 10),
+              f'{t} son dans les deux sens (getStats : octets audio envoyés et reçus qui augmentent, vidéo distante ni muette ni en pause) '
+              f'app {audio_flow(app, "visioLive.call")} site {audio_flow(desk, "deskVs.live.call")}')
         check(app.locator('.vcall__live-txt').inner_text() == 'En appel' and app.locator('.vcall__top .vcall__dot').count() == 1, f'{t} bandeau « En appel » (règle 2.5.14)')
         check(app.evaluate('visio.calls.length') >= 1 and desk.evaluate('__sb.vi.turn') >= 1 and app.evaluate('__sb.vi.turn') >= 1, f'{t} identifiants TURN demandés à visio-turn par les deux')
         relay.wait(lambda: False, 1.5)   # durée affichée
@@ -177,6 +207,31 @@ def run_pair(theme, base, desk_url, pw, hangups):
         check(relay.wait(lambda: desk.locator('.vcall__veil').inner_text() == '' and app.locator('.vcall__note:not([hidden])').count() == 1, 8),
               f'{t} retour au premier plan : image revenue, message « caméra a repris » dans l\'app')
         shot(app, f'5-retour-app-{t}')
+        # Réduire l'appel (04/12) : l'app redevient utilisable, barre « Appel en cours · m:ss  Revenir » en haut, l'appel
+        # continue avec le son (octets audio qui augmentent toujours) et la caméra ; un toucher rouvre l'appel. Pareil sur le site.
+        for pg, where, expr in ((app, 'app', 'visioLive.call'), (desk, 'site', 'deskVs.live.call')):
+            pg.click('.vcall [data-v="min"]')
+            ok = pg.locator('.vcall-return').count() == 1 and pg.locator('.vcall--mini').count() == 1 and pg.evaluate("document.getElementById('app').inert") is False
+            check(ok, f'{t} {where} : appel réduit, barre « Revenir », écran utilisable')
+            txt = pg.locator('.vcall-return').inner_text()
+            check('Appel en cours · ' in txt and 'Revenir' in txt, f'{t} {where} : barre « {txt} »')
+            if where == 'app':
+                pg.click('.tabbar [data-tab="train"]')
+                check(pg.locator('.vcall-return').count() == 1, f'{t} app : barre toujours là sur un autre onglet')
+                navbar_top = pg.evaluate("() => { const n = document.querySelector('.view:not([hidden]) .navbar, .navbar'); const b = document.querySelector('.vcall-return'); return n && b ? n.getBoundingClientRect().top - b.getBoundingClientRect().bottom : null; }")
+                check(navbar_top is None or navbar_top >= -1, f'{t} app : la barre ne recouvre pas la barre de navigation ({navbar_top})')
+            b0 = audio_flow(pg, expr)
+            check(relay.wait(lambda: audio_ok(pg, expr, b0), 8), f'{t} {where} : appel réduit, le son passe toujours dans les deux sens {audio_flow(pg, expr)}')
+            check(pg.evaluate(f'() => {expr}.localStream().getVideoTracks().every(x => x.readyState === "live" && x.enabled)'), f'{t} {where} : caméra pas coupée pendant l\'appel réduit')
+            shot(pg, f'5b-appel-reduit-{where}-{t}')
+            if where == 'app':
+                pg.click('.tabbar [data-tab="friends"]')
+                pg.wait_for_selector('.visio-call-cell')
+            pg.click('.vcall-return button')
+            check(pg.locator('.vcall-return').count() == 0 and pg.locator('.vcall--mini').count() == 0 and pg.evaluate("document.getElementById('app').inert") is True,
+                  f'{t} {where} : un toucher sur « Revenir » rouvre l\'appel')
+            check(phase(pg) == 'live', f'{t} {where} : toujours en appel ({phase(pg)})')
+        # Menu Plus : Signaler, Bloquer
         # Menu Plus : Signaler, Bloquer
         desk.click('.vcall [data-v="more"]')
         check(desk.locator('.vcall__menu:not([hidden]) [data-v="report"]').count() == 1 and desk.locator('.vcall__menu [data-v="block"]').count() == 1, f'{t} menu : Signaler et Bloquer')

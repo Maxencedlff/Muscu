@@ -151,3 +151,39 @@ function voipNativeBusy(now = Date.now()) {
   for (const id of [...voip.native.keys()]) voipNativeKnows(id, now);
   return voip.native.size > 0;
 }
+
+// ── Son de l'appel : l'écran d'iOS rend la session audio avant la caméra et le micro ──
+//
+// Cause du bug du 04/12/2026 (« en visio personne ne s'entend, dans les deux sens », builds 209 et 230) : tant que
+// l'appel de l'écran d'iOS (CallKit) est en cours, CallKit tient la session audio de l'app (lecture et enregistrement).
+// La vue web joue et enregistre le son dans un autre processus, avec sa propre session, que WebKit ne peut pas activer
+// pendant un appel CallKit : micro muet ET son de l'autre muet (forums Apple 767949, « CallKit breaks web based
+// MediaStreams », et 685268). Avant de prendre la caméra et le micro, l'appel d'iOS est donc fermé (end(id) :
+// « décroché ailleurs », rien n'est renvoyé au serveur), une fois l'app au premier plan (iOS l'y amène après le
+// déverrouillage ; fermé plus tôt, l'app ne s'ouvrirait pas), puis on attend que CallKit ait rendu la session
+// (didDeactivate, événement « audio » : voipAudioReleased) ou 1,5 s au plus. L'appel continue dans l'écran de l'app.
+const VOIP_HANDOFF_VISIBLE_MS = 60_000;   // comme VISIO_ANSWERED_WAIT_MS : l'appelant attend 60 s après le décroché
+const VOIP_HANDOFF_AUDIO_MS = 1_500;
+let voipAudioWaiters = [];
+function voipAudioReleased() { const w = voipAudioWaiters; voipAudioWaiters = []; for (const f of w) f(); }
+// doc : la page (document), passée par l'écran (js/features/visio-ui.js) ; ici, aucune dépendance au DOM
+function voipWhenVisible(maxMs, doc) {
+  if (doc.visibilityState === 'visible') return Promise.resolve();
+  return new Promise(res => {
+    let t = null;
+    const on = () => { if (doc.visibilityState === 'visible') done(); };
+    const done = () => { doc.removeEventListener('visibilitychange', on); clearTimeout(t); res(); };
+    t = setTimeout(done, maxMs);
+    doc.addEventListener('visibilitychange', on);
+  });
+}
+// true si l'appel d'iOS a été fermé pour rendre la session ; false s'il n'y en avait pas (rien à attendre)
+async function voipHandOff(id, { end, doc, visibleMs = VOIP_HANDOFF_VISIBLE_MS, audioMs = VOIP_HANDOFF_AUDIO_MS }) {
+  if (!voipNativeKnows(id)) return false;
+  await voipWhenVisible(visibleMs, doc);
+  if (!voipNativeKnows(id)) return false;
+  const released = new Promise(res => { voipAudioWaiters.push(res); setTimeout(res, audioMs); });
+  end(id);
+  await released;
+  return true;
+}

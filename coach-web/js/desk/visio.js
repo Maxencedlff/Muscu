@@ -109,7 +109,9 @@ function deskVisioOpen(row, { instant }) {
   const name = deskVisioName(row.with);
   const live = deskVs.live = { id: row.id, other: row.with, name, el: deskVisioLayer(), call: null, view: null, kind: row.kind, openedAt: Date.now(), caller: instant };
   live.view = visioViewMount(live.el, { name, asCoach: row.asCoach, canFlip: false, canBlock: true,
-    onHangup: () => { if (!live.closing) live.call.hangup(); }, onReport: () => deskVisioReport(), onBlock: () => deskVisioBlock() });
+    onHangup: () => { if (!live.closing) live.call.hangup(); }, onReport: () => deskVisioReport(), onBlock: () => deskVisioBlock(),
+    // Réduit : le site redevient utilisable, l'appel continue (barre « Revenir » en haut) ; rouvert : le site passe dessous
+    onMinimize: mini => { if (deskVs.live === live) document.getElementById('app').inert = !mini || !!deskVs.ring; } });
   live.call = visioCallOpen({ callId: row.id, asCoach: row.asCoach, instant, transport: visioRealtimeTransport(deskClient()), fetchIce: deskVisioIce,
     onChange: st => { visioRingbackFor(live, st); live.view.update(st); if (st.phase === 'ended') deskVisioClosing(live, st); } });
   live.view.attach(live.call);

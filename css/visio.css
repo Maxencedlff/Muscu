@@ -18,7 +18,7 @@
 /* Bandeau « En appel » : toujours visible pendant la captation (règle 2.5.14). Une seule pastille opaque : point rouge,
    nom, puis « En appel · 3:07 » ; alignée en haut avec la vignette */
 .vcall__top {
-  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 16px; max-width: calc(100% - 152px);
+  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 68px; max-width: calc(100% - 204px);
   display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 16px 8px 14px;
   border-radius: 16px; background: var(--visio-scrim);
 }
@@ -34,10 +34,38 @@
 /* Grand écran (site du coach) : vignette plus grande, à la taille d'un visage lisible */
 @media (min-width: 900px) {
   .vcall__self { width: 224px; height: 140px; top: 20px; right: 24px; }
-  .vcall__top { top: 20px; left: 24px; min-height: 60px; padding: 10px 20px 10px 16px; }
+  .vcall__top { top: 20px; left: 80px; min-height: 60px; padding: 10px 20px 10px 16px; }
   .vcall__name { font-size: 1.125rem; }
   .vcall__status { font-size: .9rem; }
 }
+/* Réduire : rond opaque à gauche du bandeau ; l'appel continue, la barre « Revenir » le rouvre */
+.vcall__min {
+  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 16px); left: 16px; width: 44px; height: 44px; padding: 0;
+  display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--visio-scrim); color: var(--visio-fg); cursor: pointer;
+}
+.vcall__min .vcall__ico { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.vcall__min:focus-visible { outline: 3px solid var(--visio-fg); outline-offset: 3px; }
+@media (min-width: 900px) { .vcall__min { top: 28px; left: 24px; } }
+/* Appel réduit : l'écran reste dans la page (la vidéo et le son de l'autre continuent), invisible et intouchable */
+.vcall--mini { visibility: hidden; pointer-events: none; }
+/* Barre « Appel en cours · 2:14  Revenir » : en haut de tous les écrans, verte comme celle d'iOS, opaque */
+.vcall-return {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 950; padding-top: env(safe-area-inset-top, 0px);
+  background: var(--visio-yes); color: #FFFFFF;
+}
+.vcall-return__btn {
+  display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 16px;
+  border: 0; background: none; color: inherit; font: inherit; font-size: .941rem; font-weight: 600; cursor: pointer;
+  font-family: var(--font, -apple-system, system-ui, sans-serif);
+}
+.vcall-return__btn .vcall__dot { background: #FFFFFF; }
+.vcall-return__txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vcall-return__go { flex: none; padding: 4px 12px; border-radius: 999px; background: #FFFFFF; color: var(--visio-yes); }
+.vcall-return__btn:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -4px; }
+/* La barre prend sa place en haut : la page descend d'autant, la barre de navigation de l'app reste dessous */
+html.vcall-away body { padding-top: calc(env(safe-area-inset-top, 0px) + 44px); }
+html.vcall-away .navbar { top: calc(env(safe-area-inset-top, 0px) + 44px); padding-top: 0; }
+
 /* Vidéo de l'autre dans le mauvais sens (portrait sur un écran en paysage) : entière, bords noirs */
 .vcall--fit .vcall__remote { object-fit: contain; }
 .vcall--front .vcall__self { transform: scaleX(-1); }   /* caméra avant : comme un miroir, comme FaceTime */

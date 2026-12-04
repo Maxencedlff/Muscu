@@ -259,14 +259,18 @@ en mode jeton) : **aucun nouveau secret, aucune nouvelle clé, aucun certificat 
   tourne, elle double le refus (`visioDeclineSoon`, sans effet de plus).
 - **Annulé, refusé ou décroché ailleurs** : push « fin » ; ou, app ouverte, la liste relue (`voipStaleRinging`) et le
   « ça sonne » `cancel` ferment l'écran d'iOS (`Native.visioCall.ended`). Sans réponse en 45 s : fermé « sans réponse ».
-- **Raccrocher et Silence** sur l'écran d'iOS pendant l'appel : `visioHangupFlow`, `setMic`.
-- **Session audio** : activée et rendue par CallKit (`didActivate`, `didDeactivate`) ; au décroché, catégorie
-  `playAndRecord` en mode `videoChat` (haut-parleur, Bluetooth), celle que WebKit veut pour WebRTC dans la vue web. Les
-  bips de l'app restent retenus : `holdSounds` côté JS (aussi tant que l'écran d'iOS sonne) et, côté natif,
-  `SoundPlugin.play` ne touche à rien tant qu'un appel est connu de CallKit (`holdsAudio`).
+- **L'appel d'iOS ne dure pas** (04/12/2026, section 5 quater) : une fois l'app au premier plan, il est fermé
+  (« décroché ailleurs ») AVANT que la vue web ne prenne la caméra et le micro (`voipHandOff`), et l'appel continue
+  dans l'écran de l'app. Donc plus de Raccrocher ni de Silence sur l'écran d'iOS pendant l'appel (le code qui les
+  traite reste, pour une build qui garderait CallKit).
+- **Session audio** : activée par CallKit au décroché (`didActivate`, catégorie `playAndRecord` en mode `videoChat`
+  posée dans `CXAnswerCallAction`), puis rendue quand l'appel d'iOS est fermé (`didDeactivate`, événement `audio`
+  attendu par `voipHandOff`, 1,5 s au plus). Les bips de l'app restent retenus : `holdSounds` côté JS (aussi tant que
+  l'écran d'iOS sonne) et, côté natif, `SoundPlugin.play` ne touche à rien tant qu'un appel est connu de CallKit (`holdsAudio`).
 - **App ouverte** : l'écran d'iOS sonne aussi (bannière d'appel) ; celui de l'app attend 3 s (`visioRingDeferred`) et
   ne sonne que si l'écran d'iOS n'arrive pas (push en retard, refusé par APNs). Décroché dans l'app alors que l'écran
-  d'iOS sonne : il passe en cours (`answerFromApp`), sans second décroché.
+  d'iOS sonne : il est fermé (« décroché ailleurs »), jamais passé en cours (`answerFromApp` n'est plus appelé : CallKit
+  prendrait la session audio).
 - **Chine** : magasin chinois (`Storefront.countryCode == "CHN"`, gardé pour le lancement suivant) : aucun registre
   PushKit, `status()` rend `region`, le JS retire le jeton. Et l'app doit être retirée de la Chine (encadré en tête).
 - Mode de fond **`voip`** (`UIBackgroundModes`). Entitlements : `aps-environment` suffit (PushKit n'a pas d'entitlement à
@@ -276,6 +280,48 @@ en mode jeton) : **aucun nouveau secret, aucune nouvelle clé, aucun certificat 
 écran verrouillé (Face ID, l'app s'ouvre sur l'appel, micro et caméra) ; Refuser (l'appelant voit « Appel refusé ») ;
 l'appelant raccroche pendant que ça sonne (l'écran d'iOS se ferme) ; mode silencieux et Ne pas déranger ; app ouverte
 (une seule sonnerie) ; rien dans Téléphone › Récents ; son pendant l'appel décroché depuis l'écran verrouillé.
+
+### 5 quater. Son de l'appel et appel réduit (04/12/2026)
+
+**Bug** (Maxence, vrais appareils, builds 209 et 230) : en visio, personne ne s'entend, dans les deux sens.
+
+**Ce qui est prouvé** : le chemin du son du code commun est bon. `tests/test_visio.py` relie l'app et le site dans deux
+Chromium (WebRTC réel) et lit `getStats()` des deux côtés : octets audio `outbound-rtp` ET `inbound-rtp` > 0 et qui
+augmentent, piste du micro vivante, piste distante reçue, vidéo distante ni muette, ni à volume nul, ni en pause. Ce
+contrôle manquait : un appel « relié, image des deux côtés » passait même sans aucun son.
+
+**Cause probable (iPhone seulement, non mesurable sans l'appareil)** : les deux builds ont l'écran d'appel d'iOS
+(CallKit, 5 ter). Tout appel reçu sur un iPhone inscrit passe par lui, même app ouverte (bannière, puis
+`answerFromApp`), et l'appel CallKit restait en cours pendant toute la visio. CallKit tient alors la session audio de
+l'app ; or la vue web (WKWebView) joue et enregistre le son dans un autre processus, avec sa propre session, que WebKit
+ne peut pas activer pendant un appel CallKit : micro muet ET son de l'autre muet sur cet iPhone, donc personne ne
+s'entend dans les deux sens (forums Apple [767949 « CallKit breaks web based MediaStreams »](https://developer.apple.com/forums/thread/767949),
+[685268](https://developer.apple.com/forums/thread/685268) ; WebKit [167788](https://bugs.webkit.org/show_bug.cgi?id=167788) :
+la vue web ignore la session de l'app).
+
+**Correction (OTA, aucune build)** : `voipHandOff` (js/data/visio-voip.js), passé à `visioCallOpen` en `beforeMedia` :
+appel d'iOS connu → on attend l'app au premier plan (60 s au plus ; fermé plus tôt, iOS n'ouvrirait pas l'app après le
+déverrouillage), on le ferme (`Native.visioCall.ended(id, 'answeredElsewhere')`, rien n'est renvoyé au serveur), on
+attend que CallKit ait rendu la session (`didDeactivate`, 1,5 s au plus), puis seulement caméra et micro. Décroché dans
+l'app pendant que l'écran d'iOS sonne : fermé, plus jamais passé en cours. En plus : `play()` explicite sur la vidéo de
+l'autre (relancé au toucher suivant si refusé), `muted = false`.
+
+**À vérifier sur iPhone** (TestFlight 230 ou plus, OTA appliquée) :
+1. le site appelle, l'iPhone app ouverte décroche sur la bannière d'iOS : les deux s'entendent ; idem en décrochant
+   l'écran de l'app ; 2. app tuée, écran verrouillé, Répondre puis Face ID : l'app s'ouvre, l'écran d'iOS disparaît,
+   les deux s'entendent ; 3. iPhone ↔ iPhone dans les deux sens ; 4. l'iPhone appelle le site (sans CallKit) : son
+   des deux côtés ; 5. avec des AirPods ; 6. mode silencieux : l'appel s'entend quand même ; 7. une série validée (bip)
+   juste avant l'appel puis 2 minutes d'appel : le son tient ; 8. réduire l'appel 1 minute : le son tient.
+Si le son manque encore au cas 4 (sans CallKit), la cause est ailleurs : relever `Capacitor.Plugins.MdlfSound.diagnostics()`
+(catégorie, session) depuis l'inspecteur web de Safari pendant l'appel.
+
+**Appel réduit** (« compliqué de revenir sur l'appel si on quitte l'écran d'appel ») : bouton Réduire (chevron, en haut
+à gauche de l'écran d'appel ; Échap sur le site). L'écran d'appel reste dans la page, invisible (`.vcall--mini`) :
+caméra, micro, liaison et son de l'autre continuent (vérifié par `getStats` dans le test). L'app ou le site redevient
+utilisable, et une barre verte opaque « Appel en cours · 2:14 · Revenir » (`visioReturnText`) reste en haut de tous
+les écrans, la page et la barre de navigation descendues d'autant (`html.vcall-away`). Un toucher (au clic, jamais au
+pointerdown) rouvre l'appel. Fin d'appel pendant qu'il est réduit : la barre dit « Appel terminé » puis disparaît.
+App en arrière-plan : iOS coupe toujours la caméra (reprise au retour, section 6).
 
 Machine d'états (`visioReduce`, pure, testée) : `media → joining → waiting → connecting → live ⇄ reconnecting → ended`
 (raison : hangup, remote, declined, no-answer, denied, nomedia, failed, gone, signal).
@@ -352,7 +398,8 @@ En-têtes (`coach-web/vercel.json`, seule source, traduits en `_headers` pour Cl
   rompu, blocage), `tests/sql/visio_voip_rollback_test.sh` ; `tests/deno/push_voip.test.ts` (passe VoIP de push-send :
   en-têtes, contenu, jetons morts, serveur d'avant) ; `tests/unit/visio-voip.mjs` (jeton, Chine, événements, pont natif,
   module Swift).
-- E2E : `tests/test_visio.py` : raccrocher dans chaque phase des deux côtés (appel sortant qui sonne, annulé par l'app
+- E2E : `tests/test_visio.py` : son dans les deux sens par `getStats` (5 quater), appel réduit puis rouvert (app et
+  site, son et caméra qui continuent) ; raccrocher dans chaque phase des deux côtés (appel sortant qui sonne, annulé par l'app
   puis par le site ; serveur en panne puis revenu ; serveur lent de 10 s pendant un appel en cours ; rien ne rouvre),
   sonnerie et retour d'appel lancés puis arrêtés ; puis l'app et le site dans deux Chromium (`--use-fake-device-for-media-stream
   --use-fake-ui-for-media-stream --mute-audio`), WebRTC réel, image reçue des deux côtés, sombre et clair.

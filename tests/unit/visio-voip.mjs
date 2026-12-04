@@ -179,6 +179,36 @@ export default function ({ test, run, assert, sameJSON, nativeContext, ROOT }) {
     sameJSON(seen, [{ type: 'incoming', call: CALL }]);
   });
 
+  test('visio VoIP : l\'écran d\'iOS (CallKit) est fermé et rend la session audio AVANT la caméra et le micro, app au premier plan', async () => {
+    const CALL = '0f0e0d0c-0b0a-4908-8706-050403020100';
+    const doc = () => { const ls = new Set(); return { visibilityState: 'hidden', addEventListener: (k, f) => ls.add(f), removeEventListener: (k, f) => ls.delete(f),
+      show() { this.visibilityState = 'visible'; for (const f of [...ls]) f(); }, get n() { return ls.size; } }; };
+    // Aucun appel d'iOS connu : rien à attendre, rien de fermé
+    const ended = [];
+    assert.equal(await run('voipHandOff')(CALL, { end: id => ended.push(id), doc: doc() }), false);
+    // Décroché sur l'écran d'iOS, app encore en arrière-plan : rien n'est fermé avant le premier plan
+    run(`voipNativeSet('${CALL}', 'answered')`);
+    const d = doc();
+    let done = false;
+    const p = run('voipHandOff')(CALL, { end: id => { ended.push(id); run(`voipNativeForget('${CALL}')`); }, doc: d, audioMs: 5000 }).then(v => { done = v; });
+    await new Promise(r => setImmediate(r));
+    assert.equal(ended.length, 0, 'app en arrière-plan : l\'écran d\'iOS reste (sinon l\'app ne s\'ouvrirait pas)');
+    d.show();
+    await new Promise(r => setImmediate(r));
+    sameJSON(ended, [CALL]);
+    assert.equal(done, false, 'on attend que CallKit ait rendu la session');
+    run('voipAudioReleased()');
+    await p;
+    assert.equal(done, true);
+    assert.equal(d.n, 0, 'écoute de visibilitychange retirée');
+    // Session jamais rendue (événement perdu) : 1,5 s au plus, puis on continue
+    run(`voipNativeSet('${CALL}', 'answered')`);
+    const t = Date.now();
+    assert.equal(await run('voipHandOff')(CALL, { end: () => {}, doc: { visibilityState: 'visible' }, audioMs: 30 }), true);
+    assert.ok(Date.now() - t >= 25);
+    run(`voipNativeForget('${CALL}')`);
+  });
+
   test('visio VoIP, iOS : module Swift (PushKit, CallKit, Chine), mode de fond voip, icône, bips retenus', () => {
     const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
     const swift = read('ios/App/App/VisioCallPlugin.swift');

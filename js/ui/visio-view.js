@@ -15,6 +15,7 @@ const VISIO_ICONS = {
   camOff: '<path d="M9 7h4a2 2 0 0 1 2 2v2l6-3v8M15 15v0a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2M3 3l18 18"/>',
   flip: '<path d="M4 9h3l2-3h6l2 3h3v10H4Z"/><path d="M9.5 13.5a2.5 2.5 0 0 1 4.6-1.4M14.5 13.5a2.5 2.5 0 0 1-4.6 1.4M14 10.5v2h-2M10 16.5v-2h2"/>',
   end: '<path d="M3 14.5c5-4.7 13-4.7 18 0l-2.4 2.6-3.6-1.7v-2.6a12 12 0 0 0-6 0v2.6l-3.6 1.7Z"/>',
+  min: '<path d="m6 9 6 6 6-6"/>',
   more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
 };
 function visioIcon(name) {
@@ -34,7 +35,13 @@ function visioVeilText(st, name, asCoach = false) {
   return '';
 }
 
-// Monte l'écran dans root. opts : { name, asCoach, canFlip, onHangup, onReport, onBlock, canBlock }. Renvoie { update(st, streams), destroy() }.
+// Monte l'écran dans root. opts : { name, asCoach, canFlip, onHangup, onReport, onBlock, canBlock, onMinimize }.
+// Renvoie { attach(call), update(st), note(text), minimize(on), minimized(), destroy() }.
+//
+// Réduire (04/12/2026, « compliqué de revenir sur l'appel si on quitte l'écran d'appel ») : l'écran d'appel se cache
+// sans rien couper (caméra, micro, liaison et son de l'autre continuent : l'élément vidéo reste dans la page, seulement
+// invisible), l'app ou le site redevient utilisable, et une barre verte « Appel en cours · 2:14  Revenir » reste en haut
+// de tous les écrans. Un toucher (au clic, jamais au pointerdown) rouvre l'appel.
 function visioViewMount(root, opts) {
   const name = opts.name || 'l\'autre';
   root.classList.add('vcall');
@@ -44,6 +51,7 @@ function visioViewMount(root, opts) {
   root.innerHTML = `
     <video class="vcall__remote" autoplay playsinline aria-label="Vidéo de ${esc(name)}"></video>
     <div class="vcall__veil" role="status" aria-live="polite"></div>
+    <button class="vcall__min" data-v="min" aria-label="Réduire l'appel (il continue)">${visioIcon('min')}</button>
     <div class="vcall__top">
       <span class="vcall__dot" aria-hidden="true"></span>
       <span class="vcall__who"><span class="vcall__name">${esc(name)}</span><span class="vcall__status"><span class="vcall__live-txt">En appel</span><span class="vcall__clock num" aria-hidden="true"></span></span></span>
@@ -64,7 +72,7 @@ function visioViewMount(root, opts) {
     </div>`;
   const q = s => root.querySelector(s);
   const remoteV = q('.vcall__remote'), selfV = q('.vcall__self'), veil = q('.vcall__veil'), menu = q('.vcall__menu');
-  let last = null, call = null, clockTimer = null, noteTimer = null;
+  let last = null, call = null, clockTimer = null, noteTimer = null, back = null;
   const warned = {};
 
   const setMenu = open => { menu.hidden = !open; q('[data-v="more"]').setAttribute('aria-expanded', String(open)); if (open) menu.querySelector('button')?.focus(); };
@@ -78,12 +86,28 @@ function visioViewMount(root, opts) {
     else if (v === 'more') setMenu(menu.hidden);
     else if (v === 'menu-close') setMenu(false);
     else if (v === 'end') opts.onHangup?.();
+    else if (v === 'min') { setMenu(false); api.minimize(true); }
     else if (v === 'report') { setMenu(false); opts.onReport?.(); }
     else if (v === 'block') { setMenu(false); opts.onBlock?.(); }
   });
-  root.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !menu.hidden) { ev.stopPropagation(); setMenu(false); } });
+  root.addEventListener('keydown', ev => {
+    if (ev.key !== 'Escape') return;
+    ev.stopPropagation();
+    if (!menu.hidden) setMenu(false); else if (last?.phase !== 'ended') api.minimize(true);
+  });
 
-  const tick = () => { if (last) q('.vcall__clock').textContent = visioClock(last); };
+  // Son de l'autre : lecture demandée explicitement (autoplay seul ne suffit pas toujours dans la vue web d'iOS) ; refusée
+  // faute de geste (règle d'autolecture), elle est relancée au toucher suivant dans l'écran d'appel, jamais au pointerdown
+  function playRemote() {
+    remoteV.muted = false;
+    const p = remoteV.play?.();
+    if (p?.catch) p.catch(() => { root.addEventListener('click', () => { if (remoteV.paused) remoteV.play?.().catch(() => {}); }, { once: true }); });
+  }
+  const tick = () => {
+    if (!last) return;
+    q('.vcall__clock').textContent = visioClock(last);
+    if (back) back.querySelector('.vcall-return__txt').textContent = visioReturnText(last);
+  };
   // Taille de la vidéo de l'autre connue (ou changée : caméra retournée) : cadrage revu
   remoteV.addEventListener('resize', () => { if (last) api.update(last); });
   remoteV.addEventListener('loadedmetadata', () => { if (last) api.update(last); });
@@ -97,7 +121,7 @@ function visioViewMount(root, opts) {
       if (call) {
         const ls = call.localStream(), rs = call.remoteStream();
         if (ls && selfV.srcObject !== ls) selfV.srcObject = ls;
-        if (rs && remoteV.srcObject !== rs) remoteV.srcObject = rs;
+        if (rs && remoteV.srcObject !== rs) { remoteV.srcObject = rs; playRemote(); }
       }
       root.dataset.phase = st.phase;
       // Vidéo en portrait (téléphone) sur un écran en paysage (ordinateur) : entière, sur fond noir, comme FaceTime sur
@@ -131,8 +155,35 @@ function visioViewMount(root, opts) {
       clearTimeout(noteTimer);
       if (text) noteTimer = setTimeout(() => { n.hidden = true; }, ms);
     },
+    // Réduire (true) ou rouvrir (false) l'écran d'appel ; rien de l'appel n'est touché
+    minimize(on) {
+      if (!!on === !!back) return;
+      if (on) {
+        back = document.createElement('div');
+        back.className = 'vcall-return';
+        back.innerHTML = `<button class="vcall-return__btn" type="button" aria-label="Revenir à l'appel avec ${esc(name)}">
+          <span class="vcall__dot" aria-hidden="true"></span><span class="vcall-return__txt num"></span><span class="vcall-return__go">Revenir</span></button>`;
+        back.querySelector('button').addEventListener('click', () => api.minimize(false));
+        document.body.appendChild(back);
+        document.documentElement.classList.add('vcall-away');
+        root.classList.add('vcall--mini');
+        root.setAttribute('aria-hidden', 'true');
+        tick();
+      } else {
+        back.remove();
+        back = null;
+        document.documentElement.classList.remove('vcall-away');
+        root.classList.remove('vcall--mini');
+        root.removeAttribute('aria-hidden');
+        if (last) api.update(last);
+        q('[data-v="end"]')?.focus();
+      }
+      opts.onMinimize?.(!!on);
+    },
+    minimized() { return !!back; },
     destroy() {
       clearInterval(clockTimer); clearTimeout(noteTimer);
+      if (back) { back.remove(); back = null; document.documentElement.classList.remove('vcall-away'); }
       for (const v of [remoteV, selfV]) { try { v.srcObject = null; } catch { /* déjà vide */ } }
       root.remove();
     },

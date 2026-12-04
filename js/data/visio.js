@@ -161,6 +161,14 @@ function visioClock(s, now = Date.now()) {
   const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = String(t % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 }
+// Texte de la barre « Revenir » (appel réduit) : « Appel en cours · 2:14 » une fois relié
+function visioReturnText(st, now = Date.now()) {
+  if (st.phase === 'ended') return visioEndText(st.reason);
+  if (st.phase === 'live') return `Appel en cours · ${visioClock(st, now)}`;
+  if (st.phase === 'reconnecting') return 'Appel en cours · reconnexion…';
+  return 'Appel vidéo en cours';
+}
+
 const VISIO_END_TEXT = {
   hangup: 'Appel terminé', remote: 'Appel terminé', declined: 'Appel refusé', 'no-answer': 'Pas de réponse',
   denied: 'Caméra ou micro refusés', nomedia: 'Aucune caméra ni aucun micro trouvés', failed: 'Connexion perdue',

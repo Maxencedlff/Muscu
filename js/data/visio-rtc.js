@@ -126,6 +126,8 @@ function visioRingListen(client, me, onRing) {
 //   transport : visioRealtimeTransport(sb) en vrai ; fetchIce(callId) → { iceServers, policy } ou lève
 //   media     : navigator.mediaDevices ; makePc(config) → RTCPeerConnection ; onChange(instantané) à chaque changement
 //   instant   : appel immédiat (personne au bout de 45 s : « Pas de réponse ») ; une visio planifiée attend l'autre
+//   beforeMedia : promesse attendue avant de prendre la caméra et le micro (iPhone : l'écran d'appel d'iOS rend la
+//               session audio avant, voir voipHandOff dans js/data/visio-voip.js)
 // Renvoie { state(), localStream(), remoteStream(), setMic(on), setCam(on), switchCamera(), suspend(), resume(),
 //   hangup(), end(reason), ready } ; hangup() et end() ferment l'appel tout de suite (rien n'est attendu) ; `ready` se résout quand le canal est ouvert (ou l'appel fini).
 function visioCallOpen(opts) {
@@ -315,7 +317,8 @@ function visioCallOpen(opts) {
   }
 
   const ready = (async () => {
-    if (!(await getLocal()) || closed) return;
+    if (opts.beforeMedia) { try { await opts.beforeMedia(); } catch { /* on prend le micro quand même */ } }
+    if (closed || !(await getLocal()) || closed) return;
     try { ice = visioIceConfig(await fetchIce(callId)); }
     catch (e) {
       if (e?.kind === 'not_found') { dispatch({ type: 'gone' }); return; }
@@ -338,6 +341,8 @@ function visioCallOpen(opts) {
     state: snapshot,
     localStream: () => local,
     remoteStream: () => remote,
+    // Statistiques de la liaison (RTCStatsReport), null sans liaison : paquets de son et d'image envoyés et reçus
+    stats: () => (pc && !closed && pc.getStats ? pc.getStats() : Promise.resolve(null)),
     setMic(on) { for (const t of local?.getAudioTracks?.() || []) t.enabled = !!on; dispatch({ type: 'mic', on }); sendMedia(); },
     setCam(on) { for (const t of local?.getVideoTracks?.() || []) t.enabled = !!on && s.hasCam; dispatch({ type: 'cam', on }); sendMedia(); },
     // Caméra avant ou arrière (iPhone, tablette) : nouvelle piste envoyée à la place de l'ancienne, sans renégocier

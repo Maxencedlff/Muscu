@@ -238,6 +238,46 @@ export default function ({ test, run, assert, sameJSON }) {
     assert.ok(coach.localStream().getTracks().every(t => t.readyState === 'ended'), 'caméra et micro arrêtés');
   });
 
+  test('visio : le son part et arrive (piste du micro ajoutée à la liaison, contrainte audio, rien attendu avant beforeMedia)', async () => {
+    const h = run(`${harness}`);
+    const ice = async () => null;
+    const md = h.media();
+    let go;
+    const gate = new Promise(r => { go = r; });
+    const c = run('visioCallOpen')({ callId: OTHER, asCoach: true, transport: h.transport([]), fetchIce: ice, media: md,
+      makePc: cfg => new h.FakePc(cfg), timers: h.timers(), beforeMedia: () => gate });
+    await h.settle();
+    assert.equal(md.asked.length, 0, 'ni caméra ni micro avant que l\'écran d\'iOS ait rendu la session');
+    go();
+    await c.ready;
+    assert.equal(md.asked.length, 1);
+    assert.equal(md.asked[0].audio.echoCancellation, true, 'micro demandé, annulation d\'écho');
+    assert.equal(c.localStream().getAudioTracks().length, 1);
+    const s = run(`${harness}`);
+    const st = run('visioCallOpen')({ callId: ID, asCoach: false, transport: s.transport([]), fetchIce: ice, media: s.media(), makePc: cfg => new s.FakePc(cfg), timers: s.timers() });
+    const co = run('visioCallOpen')({ callId: ID, asCoach: true, transport: s.transport([]), fetchIce: ice, media: s.media(), makePc: cfg => new s.FakePc(cfg), timers: s.timers() });
+    await st.ready; await co.ready; await s.settle();
+    assert.equal(co.state().phase, 'live');
+    for (const pc of s.pcs) assert.ok(pc.senders.some(x => x.track.kind === 'audio' && x.track.enabled), 'piste du micro envoyée des deux côtés');
+    assert.equal(await run('visioCallOpen')({ callId: OTHER, asCoach: true, transport: h.transport([]), fetchIce: ice, media: h.media(), makePc: cfg => new h.FakePc(cfg), timers: h.timers() }).stats(), null, 'stats() sans liaison : null');
+    // Raccroché pendant beforeMedia : ni caméra ni micro pris ensuite
+    let go2;
+    const md2 = h.media();
+    const c2 = run('visioCallOpen')({ callId: OTHER, asCoach: true, transport: h.transport([]), fetchIce: ice, media: md2, makePc: cfg => new h.FakePc(cfg), timers: h.timers(), beforeMedia: () => new Promise(r => { go2 = r; }) });
+    await c2.hangup();
+    go2();
+    await c2.ready;
+    assert.equal(md2.asked.length, 0);
+  });
+
+  test('visio : barre « Revenir » de l\'appel réduit', () => {
+    const t0 = Date.parse('2026-12-04T10:00:00Z');
+    assert.equal(run(`visioReturnText({ phase: 'live', startedAt: ${t0} }, ${t0 + 134_000})`), 'Appel en cours · 2:14');
+    assert.equal(run(`visioReturnText({ phase: 'waiting', startedAt: null })`), 'Appel vidéo en cours');
+    assert.equal(run(`visioReturnText({ phase: 'reconnecting', startedAt: ${t0} })`), 'Appel en cours · reconnexion…');
+    assert.equal(run(`visioReturnText({ phase: 'ended', reason: 'remote' })`), 'Appel terminé');
+  });
+
   test('visio : personne au bout de 45 s → « Pas de réponse » ; caméra refusée ; sans caméra : le son seul', async () => {
     const h = run(`${harness}`);
     const ice = async () => null;
