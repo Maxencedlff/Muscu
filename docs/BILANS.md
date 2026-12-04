@@ -282,6 +282,16 @@ sont effacées avec les données de l'appareil (`accountForgetDevice`).
 - Tests : `tests/sql/bilans_accord_majeur_test.sql`, `tests/sql/bilans_accord_majeur_rollback_test.sh`,
   `tests/test_bilans_eleve.py` (`t_majeur_accord`), faux serveur `tests/fake_checkins.py`.
 
+### Coach dans l'app : lire et répondre (04/12/2026, audit « coach pressé », n° 15)
+
+Plus de renvoi vers coach.mdlf.app pour lire un bilan. Fiche de l'élève : « Bilans reçus » (3 derniers remplis, « À
+répondre » ou « Répondu »), au-dessus d'« Envoyer un bilan ». Écran `coach-checkin:UID:REQUEST`
+(`js/features/coach-review-ui.js`) : réponses lisibles (`checkinValueText`), photos et vidéos par leurs écrans chiffrés
+(Face ID), « Ta réponse » et « Envoyer à <élève> » : `coach_checkin_review` (send vrai, note sur 10 posée sur le site
+gardée) puis `chat_send`, comme le site (`coachCkReply`, `js/data/coach-checkin-send.js`, qui lit désormais 10 demandes
+avec leurs réponses). Une réponse déjà envoyée s'affiche seule. Aucun changement serveur ; fonction nouvelle de l'app
+(features.json `coach.bilan-lire-repondre`), donc dans une build. Test : `tests/test_coach_bilan_lire.py`.
+
 ### Natif
 
 - Pas, cardio et sommeil (en heures) de Santé : docs/SANTE_COACH.md (`checkinReadHealth`, build du 25/11/2026) ; sans

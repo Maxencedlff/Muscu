@@ -422,6 +422,17 @@
     "ckm-coach-hide"
    ],
    "desc": "Bilan : vidéo d'une exécution (60 s) et message vocal (2 min) joints par l'élève, chiffrés de bout en bout pour son coach (clé des photos de bilan), retrait à tout moment ; coach : lecture dans l'app avec Face ID et sur coach.mdlf.app (module natif MdlfCheckinMedia, build)"
+  },
+  {
+   "id": "coach.bilan-lire-repondre",
+   "screens": [
+    "coach-checkin"
+   ],
+   "actions": [
+    "coach-ck-open",
+    "coach-ck-reply"
+   ],
+   "desc": "Mode coach de l'app : « Bilans reçus » dans la fiche d'un élève (3 derniers remplis, À répondre ou Répondu), écran d'un bilan rempli (réponses lisibles, photos et vidéos par leurs écrans Face ID), réponse du coach envoyée dans le bilan et dans les messages, sans passer par coach.mdlf.app"
   }
  ]
 }
