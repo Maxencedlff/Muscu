@@ -7,11 +7,14 @@
 //  - Mes modèles : ceux créés sur coach.mdlf.app ; sans modèle, les modèles fournis (CHECKIN_STARTERS, js/data/checkins.js)
 //    sont enregistrés à la volée (coach_template_save) au moment de l'envoi, avec les suivis par défaut.
 //  - Serveur sans les bilans (PGRST202) : available = false, l'action n'apparaît pas.
-//  - Dernière demande de l'élève (coach_student_checkins, 3 au plus) : « Demandé le 24 nov., pas encore rempli ».
+//  - Demandes de l'élève (coach_student_checkins, 10 au plus) : la dernière sous l'action (« Demandé le 24 nov., pas
+//    encore rempli ») ; les bilans remplis se lisent et reçoivent la réponse du coach dans l'app (coachCkReply,
+//    écran js/features/coach-review-ui.js), comme sur coach.mdlf.app : coach_checkin_review puis chat_send.
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
 const COACH_CK_MAX_AGE_MS = 60_000;
+const COACH_CK_LIST_MAX = 10;   // demandes lues par élève (fiche : bilans reçus et dernière demande)
 // available : null tant que rien n'est lu, false sans la migration des bilans
 const coachCk = { userId: null, available: null, templates: null, loadedAt: 0, loading: false, students: {} };
 let coachCkSeq = 0;
@@ -52,9 +55,13 @@ async function coachCkSetupLoad({ minAge = COACH_CK_MAX_AGE_MS } = {}) {
 async function coachCkStudentLoad(uid) {
   if (!account.user || coachCk.available === false) return false;
   const seq = coachCkSeq;
-  const r = await coachRpc('coach_student_checkins', { student: uid, lim: 3 });
+  const r = await coachRpc('coach_student_checkins', { student: uid, lim: COACH_CK_LIST_MAX });
   if (seq !== coachCkSeq) return false;
-  if (r.ok) coachCk.students[uid] = { list: cleanCkRequests(r.data), loadedAt: Date.now() };
+  if (r.ok) {
+    const raw = Array.isArray(r.data) ? r.data : [];
+    // full : demandes complètes (suivis, réponses, retour du coach), pour lire un bilan dans l'app
+    coachCk.students[uid] = { list: cleanCkRequests(raw), full: raw.map(cleanCheckinRequest).filter(Boolean), loadedAt: Date.now() };
+  }
   else if (r.kind === 'missing') coachCk.available = false;
   notifyCoach();
   return r.ok;
@@ -78,6 +85,33 @@ async function coachCkSend(uid, choice) {
   if (!r.ok) return r;
   await coachCkStudentLoad(uid);
   return { ok: true, sent: Number(r.data?.sent) || 0 };
+}
+
+// Bilans remplis d'un élève, du plus récent : demandes complètes (cleanCheckinRequest)
+function coachCkAnswered(uid) {
+  return (coachCk.students[uid]?.full || []).filter(r => r.answeredAt).sort((a, b) => b.answeredAt - a.answeredAt);
+}
+function coachCkRequest(uid, rid) { return (coachCk.students[uid]?.full || []).find(r => r.id === rid) || null; }
+// Bilan rempli sans réponse envoyée du coach
+const coachCkToAnswer = r => !!r?.answeredAt && !r.review?.sent;
+
+// Réponse du coach à un bilan rempli : enregistrée dans le bilan (coach_checkin_review, note gardée), puis envoyée aussi
+// dans la conversation (chat_send), comme sur coach.mdlf.app. → { ok, chatOk } ou { ok: false, kind }
+async function coachCkReply(uid, rid, text) {
+  const cur = coachCkRequest(uid, rid);
+  if (!cur) return { ok: false, kind: 'not_found' };
+  const reply = checkinText(text, CHECKIN_REPLY_MAX + 1);
+  if (!reply) return { ok: false, kind: 'empty_reply' };
+  if (Array.from(reply).length > CHECKIN_REPLY_MAX) return { ok: false, kind: 'too_long' };
+  const seq = coachCkSeq;
+  const r = await coachRpc('coach_checkin_review', { request: rid, reply, score: cur.review?.score ?? null, send: true });
+  if (seq !== coachCkSeq) return { ok: false, kind: 'signed_out' };
+  if (!r.ok) return r;
+  cur.review = { reply, score: cur.review?.score ?? null, at: Date.now(), sent: true };
+  const chat = await coachRpc('chat_send', { body: reply, student: uid });
+  if (seq !== coachCkSeq) return { ok: false, kind: 'signed_out' };
+  notifyCoach();
+  return { ok: true, chatOk: chat.ok };
 }
 
 onAccountChange(() => {

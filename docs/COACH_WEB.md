@@ -39,6 +39,7 @@ coach-web/js/desk/install-model.js, install.js   installer le site sur cet appar
 coach-web/manifest.webmanifest, sw.js, offline.html, css/offline.css, icons/   site installable (même section) ; css/desk-install.css : son rappel et sa feuille Safari
 coach-web/js/desk/diet-shop.js       plans diète : aperçu de la liste de courses d'un plan (règles de js/data/shopping.js, lecture seule)
 coach-web/js/desk/visio.js  visio : boutons « Appel vidéo » et « Proposer une visio » de la fiche, visios prévues, appel qui sonne, écran d'appel commun avec l'app (docs/VISIO.md)
+coach-web/js/desk/phases.js planning de l'élève modifiable (onglet Semaines : phases, ajouter, modifier, supprimer ; coach_plan_save, coach_plan_delete) ; css/desk-phases.css : ses couleurs
 coach-web/js/desk/main.js   routes, gestes, clavier, inactivité, confirmation avant de quitter, démarrage (deskStart)
 coach-web/vercel.json       seule source des en-têtes : traduits en _headers (Cloudflare Pages) par la construction ;
                             garde aussi la redirection 308 de mdlf-coach.vercel.app vers coach.mdlf.app (copie de secours)

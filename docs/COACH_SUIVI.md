@@ -78,6 +78,17 @@ le lien existe.
   l'a donné) pour l'afficher hors ligne.
 - Relu après chaque `coachRefresh`, à l'ouverture du planning et de la vue d'ensemble.
 
+### Site du coach (04/12/2026, audit « coach pressé », n° 15)
+
+Le planning n'est plus en lecture seule sur coach.mdlf.app : onglet Semaines de la fiche, bloc « Planning » en tête du
+panneau de droite (`coach-web/js/desk/phases.js`) : phases en cours et à venir, les 3 dernières terminées, « Ajouter une
+phase ». Une phase s'ouvre dans un dialogue : objectif, nom (l'objectif par défaut), début (lendemain de la dernière
+phase, sinon aujourd'hui), durée en semaines avec la fin calculée, programme, note (jamais vue par l'élève),
+« Supprimer la phase » (confirmation). Mêmes RPC et mêmes règles que l'app (`planSaveArgs`, `planOverlap`,
+`planNextStart`, `cleanPlanPhases` de `js/data/coach-plan.js`) : un chevauchement est refusé avant l'envoi. En-tête,
+tableau de bord et semaines recalculés après chaque changement. Aucun changement serveur. Test :
+`tests/test_coach_web_phases.py` (Chromium, WebKit, sombre et clair).
+
 ### Note du coach et RGPD
 
 La note porte sur l'élève : c'est une donnée personnelle le concernant, même si l'app ne la lui montre pas. Elle

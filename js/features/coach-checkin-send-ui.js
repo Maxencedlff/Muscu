@@ -1,15 +1,15 @@
 // ═══════════════════════════════════════════════════════════
 //  Fiche d'un élève : « Envoyer un bilan » (retours de Sophie, coach, 26/11/2026). Un toucher ouvre le choix du bilan
 //  (mes modèles, sinon les modèles fournis), un second l'envoie ; l'élève est prévenu et le remplit dans son app. Sous
-//  l'action : la dernière demande et son état (« Demandé le 24 nov., pas encore rempli »). Les réponses se lisent sur
-//  coach.mdlf.app (Bilans). Données : js/data/coach-checkin-send.js. Rien au pointerdown.
+//  l'action : la dernière demande et son état (« Demandé le 24 nov., pas encore rempli »). Les bilans remplis se lisent
+//  et se répondent dans l'app (js/features/coach-review-ui.js). Données : js/data/coach-checkin-send.js. Rien au pointerdown.
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
 function coachCkStateText(r) {
   if (!r) return '';
   return r.answeredAt
-    ? `« ${r.name} » rempli le ${fmtDate(r.answeredAt, 'short')}. Réponses sur coach.mdlf.app, rubrique Bilans.`
+    ? `Dernier : « ${r.name} », rempli le ${fmtDate(r.answeredAt, 'short')}`
     : `« ${r.name} » demandé le ${fmtDate(r.sentAt, 'short')}, pas encore rempli.`;
 }
 
@@ -17,7 +17,7 @@ function coachCkStateText(r) {
 function coachCheckinSendHtml(uid) {
   if (coachCk.available !== true) return '';
   const last = coachCkLatest(uid);
-  return `
+  return `${coachCkReceivedHtml(uid)}
         <div class="group">
           <button class="cell cell--action" data-action="coach-ck-send" data-uid="${esc(uid)}">${icon('doc.text', 20)}<span>Envoyer un bilan</span></button>
         </div>
