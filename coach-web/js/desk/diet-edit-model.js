@@ -171,6 +171,7 @@ function deskDtSetQty(it, units, mode, raw) {
   if (q.err) return q;
   it.g = q.g;
   if (q.por) it.por = q.por; else delete it.por;
+  dietRescaleAlts(it);   // remplacements choisis : toujours à kcal égales (js/data/diet-extras.js)
   return { ok: true };
 }
 function deskDtRemoveItem(day, mealId, itemId) {
@@ -195,6 +196,63 @@ function deskDtSwap(day, mealId, itemId, cand) {
   if (!nu) return null;
   m.items[j] = nu;
   return nu;
+}
+
+// ── Remplacements, heure, compléments, liste collée (js/data/diet-extras.js) ──
+
+// Remplacement choisi par le coach (« riz OU pâtes ») → { ok, alt } ou { ok: false, kind: 'alts_full' | 'alt_same' | 'server' }
+function deskDtAddAlt(day, mealId, itemId, food) { return dietAddAlt(deskDtItem(day, mealId, itemId), food); }
+function deskDtRemoveAlt(day, mealId, itemId, i) { return dietRemoveAlt(deskDtItem(day, mealId, itemId), i); }
+// Heure du repas (« 12:30 », vide : aucune)
+function deskDtSetMealTime(day, mealId, v) {
+  const m = deskDtMeal(day, mealId), t = cleanDietTime(v);
+  if (!m) return;
+  if (t) m.time = t; else delete m.time;
+}
+// Compléments du plan (même liste pour tous les jours) : ajouter, modifier un champ, retirer
+function deskDtAddSupp(plan, name = '') {
+  const list = plan.supps || [];
+  if (list.length >= DIET_SUPP_MAX) return { kind: 'supps_full' };
+  const id = uid(), n = dietText(name, DIET_SUPP_NAME_MAX) || 'Complément';
+  let label = n, k = 2;
+  while (list.some(x => dietNameKey(x.name) === dietNameKey(label))) label = `${n} ${k++}`;
+  plan.supps = [...list, { id, name: label }];
+  return { ok: true, id };
+}
+function deskDtSetSupp(plan, id, field, v) {
+  const s = plan.supps?.find(x => x.id === id);
+  if (!s || !['name', 'dose', 'when'].includes(field)) return false;
+  const t = dietText(v, field === 'name' ? DIET_SUPP_NAME_MAX : DIET_SUPP_TEXT_MAX);
+  if (field === 'name') {
+    if (!t || plan.supps.some(x => x.id !== id && dietNameKey(x.name) === dietNameKey(t))) return false;
+    s.name = t;
+  } else if (t) s[field] = t; else delete s[field];
+  return true;
+}
+function deskDtRemoveSupp(plan, id) {
+  const i = plan.supps?.findIndex(x => x.id === id) ?? -1;
+  if (i < 0) return false;
+  plan.supps.splice(i, 1);
+  if (!plan.supps.length) delete plan.supps;
+  return true;
+}
+// Lignes collées vérifiées (dietResolvePaste, chaque ligne avec son aliment choisi) ajoutées au repas mealId, ou aux repas
+// nommés par les titres de la liste (créés s'il manque) → { added, skipped, full }
+function deskDtApplyPaste(day, mealId, rows) {
+  let target = deskDtMeal(day, mealId), added = 0, skipped = 0, full = 0;
+  for (const r of rows) {
+    if (r.name) {
+      const k = dietNameKey(r.name);
+      let m = day.meals.find(x => dietNameKey(x.name) === k);
+      if (!m) { const a = deskDtAddMeal(day, r.name); m = a.ok ? deskDtMeal(day, a.id) : null; }
+      if (m) { delete m.hidden; target = m; }
+      continue;
+    }
+    if (!r.food || r.skip) { skipped++; continue; }
+    const a = target ? deskDtAddItem(day, target.id, r.food, r.g, r.por || null) : { kind: 'server' };
+    if (a.ok) added++; else full++;
+  }
+  return { added, skipped, full };
 }
 
 // ── Jours et objectifs ──
@@ -320,4 +378,7 @@ const DESK_DT_ERRORS = {
   empty: 'Entre un nom.',
   taken: 'Un repas porte déjà ce nom.',
   full: `${DIET_ITEM_MAX} aliments au plus par repas.`,
+  alts_full: `${DIET_ALT_MAX} remplacements au plus par aliment.`,
+  alt_same: 'Ce remplacement est déjà proposé.',
+  supps_full: `${DIET_SUPP_MAX} compléments au plus.`,
 };

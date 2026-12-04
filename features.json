@@ -422,6 +422,25 @@
     "ckm-coach-hide"
    ],
    "desc": "Bilan : vidéo d'une exécution (60 s) et message vocal (2 min) joints par l'élève, chiffrés de bout en bout pour son coach (clé des photos de bilan), retrait à tout moment ; coach : lecture dans l'app avec Face ID et sur coach.mdlf.app (module natif MdlfCheckinMedia, build)"
+  },
+  {
+   "id": "nutrition.aliments-au-choix",
+   "actions": [
+    "diet-alt"
+   ],
+   "desc": "Plan de nutrition : le coach propose 1 à 3 aliments au choix à la place d'un aliment (« riz OU pâtes OU patate douce »), quantités calculées à calories égales (site du coach et éditeur de l'app : « Ajouter un aliment au choix ») ; l'élève en prend un d'un toucher dans Nutrition pour la journée, compté dans ses totaux, un toucher de plus remet l'aliment prévu"
+  },
+  {
+   "id": "nutrition.complements",
+   "actions": [
+    "diet-supp-add",
+    "diet-supp-menu"
+   ],
+   "desc": "Plan de nutrition : section Compléments (nom libre ou proposé, dose, moment ; sans calories), écrite par le coach (site et app) ou par la personne pour son plan, affichée sous les repas dans Nutrition"
+  },
+  {
+   "id": "nutrition.heure-repas",
+   "desc": "Plan de nutrition : heure facultative d'un repas (« 12 h 30 »), réglée par le coach (site, menu du repas de l'app), affichée devant le nom du repas dans Nutrition et dans le plan"
   }
  ]
 }

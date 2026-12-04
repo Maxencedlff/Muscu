@@ -83,6 +83,7 @@ function renderDietWeek(id, plan) {
         ${dietMacroLegendHtml()}
         <div class="group">${days.map(row).join('')}</div>
         <div class="group-foot">${foot}</div>
+        ${dietSuppsGroupHtml(id, plan, ro)}
         ${dietPlanActsHtml(id, plan, ro)}
         ${dietSourceFoot()}
       </div>

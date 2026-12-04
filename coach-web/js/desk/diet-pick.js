@@ -86,22 +86,33 @@ async function deskDtSwapDialog(mealId, itemId) {
 
 // Ajouter un aliment à un repas : recherche (Ciqual et Mes aliments), quantité, création d'un aliment perso, code-barres
 // saisi (Open Food Facts). « Ajouter et continuer » garde le dialogue ouvert pour l'aliment suivant.
-function deskDtPick(mealId) {
+// En 2 gestes (audit du 04/12) : « 60 avoine » (ou « 2 oeufs », « riz 150 g ») puis Entrée ajoute aussitôt et laisse la
+// recherche ouverte ; sans quantité, Entrée ouvre la quantité proposée, Entrée de nouveau l'ajoute. Plusieurs lignes
+// collées : « Coller une liste » (js/desk/diet-more.js).
+// altFor : identifiant d'un aliment du repas : l'aliment choisi s'ajoute « au choix » (kcal égales), sans quantité
+function deskDtPick(mealId, { altFor = null } = {}) {
   const meal = deskDtMeal(deskDtDayObj(), mealId);
   if (!meal) return;
+  const base = altFor ? deskDtItem(deskDtDayObj(), mealId, altFor) : null;
+  if (altFor && !base) return;
   deskDtFoods();
-  const dlg = deskDtDialog('dt-dlg dt-pick', `Ajouter un aliment à ${meal.name}`);
-  const st = { step: 'search', q: '', results: [], active: 0, food: null, units: [], mode: -1, query: '', code: '', off: null, kept: true };
+  const dlg = deskDtDialog('dt-dlg dt-pick', altFor ? `Au choix avec ${foodName(base.name)}` : `Ajouter un aliment à ${meal.name}`);
+  const st = { step: 'search', q: '', results: [], active: 0, food: null, units: [], mode: -1, query: '', code: '', off: null, kept: true, iq: null };
   const own = () => dt.acc?.dietFoods || [];
   const foot = btns => `<div class="dlg-f">${btns}</div>`;
-  const header = `<h2 class="dlg-t">${esc(`Ajouter à ${meal.name}`)}</h2>`;
+  const header = altFor ? `<h2 class="dlg-t">Au choix</h2><p class="dlg-p">${esc(`L'élève pourra prendre un de ces aliments à la place de ${foodName(base.name)} (${dietQtyText(base)}), quantité calculée pour les mêmes calories.`)}</p>`
+    : `<h2 class="dlg-t">${esc(`Ajouter à ${meal.name}`)}</h2>`;
+  const altsNow = () => (altFor ? deskDtItem(deskDtDayObj(), mealId, altFor)?.alts || [] : []);
+  const search = () => searchFoods(st.iq ? st.iq.query : st.q, { own: own(), limit: 40 });
   const go = (step, focus) => { st.step = step; paint(); const f = focus && dlg.querySelector(focus); if (f) { f.focus(); f.select?.(); } };
   const list = () => {
     if (dt.foods !== 'ready' && !own().length) return `<p class="dlg-p">${dt.foods === 'error' ? 'Base d\'aliments indisponible. Tu peux créer ton aliment.' : 'Chargement de la table Ciqual…'}</p>`;
-    if (!st.q.trim()) return `<p class="dlg-p">${esc(`Tape un aliment : « riz », « poulet », « crème de riz ».${foodDb ? ` ${fmtNum(foodDb.byCode.size)} aliments de la table Ciqual, accents et majuscules ignorés.` : ''}`)}</p>`;
+    if (!st.q.trim()) return `<p class="dlg-p">${esc(altFor ? 'Tape un aliment : « pâtes », « patate douce ». Entrée l\'ajoute au choix.' : `Tape un aliment : « riz », « poulet », « crème de riz ». Avec la quantité (« 60 avoine », « 2 oeufs »), Entrée l'ajoute tout de suite.${foodDb ? ` ${fmtNum(foodDb.byCode.size)} aliments de la table Ciqual, accents et majuscules ignorés.` : ''}`)}</p>`;
     const create = foodSearchExact(st.q, st.results) ? '' : `<li role="option" id="dtp-create" class="row ch-o dt-cand" data-p="create-typed" aria-selected="false">${deskIcon('plus', 'sm')}<span class="grow"><b>${esc(`Créer « ${dietCutName(st.q)} »`)}</b><span class="t2 blk">Valeurs de l'étiquette pour 100 g</span></span></li>`;
     if (!st.results.length) return `<ul class="group dt-list" role="listbox" id="dtp-list" aria-label="Résultats">${create}</ul><p class="dlg-p">${esc(`Rien pour « ${st.q} » dans la table Ciqual.`)}</p>`;
-    return `<ul class="group dt-list" role="listbox" id="dtp-list" aria-label="Résultats">${st.results.map((x, i) => {
+    const hit = st.results[st.active], q = st.iq && hit && !altFor ? dietPasteQty(st.iq, hit.food) : null;
+    const tip = q ? `<p class="dlg-p dt-tip" id="dtp-tip">${esc(`Entrée : ajouter ${q.por ? `${portionText(q.por.n, q.por)} (${q.g} g)` : `${q.g} g`} de ${foodName(hit.food.name)}`)}</p>` : '';
+    return `${tip}<ul class="group dt-list" role="listbox" id="dtp-list" aria-label="Résultats">${st.results.map((x, i) => {
       const tag = foodCookTag(x.food);
       return `<li role="option" id="dtp-o-${i}" class="row ch-o dt-cand${i === st.active ? ' on' : ''}" data-p="pick" data-i="${i}" aria-selected="${i === st.active}"><span class="grow"><b>${esc(foodName(x.food.name))}</b>
         <span class="t2 blk num">${esc([tag, x.own ? 'Mon aliment' : '', x.food.of ? `Valeurs Ciqual : ${foodName(x.food.of)}` : '', `100 g · ${x.food.per.k} kcal${x.food.ecalc ? ' (calculées)' : ''} · ${dtMacros(x.food.per)}`].filter(Boolean).join(' · '))}</span></span></li>`;
@@ -151,6 +162,7 @@ function deskDtPick(mealId) {
         <div class="dt-res" id="dtp-res">${list()}</div>
         <p class="sr" id="dtp-count" aria-live="polite"></p>
         <div class="ck-acts dt-pick-alt"><button type="button" class="btn link" data-p="barcode">Produit de marque ? Saisir le code-barres</button><button type="button" class="btn link" data-p="create">${deskIcon('plus', 'sm')}Créer un aliment</button></div>
+        ${altFor ? `<p class="gfoot">${esc(altsNow().length ? `Au choix : ${altsNow().map(a => `${foodName(a.name)} ${a.g} g`).join(', ')}` : 'Aucun aliment au choix pour l\'instant.')}</p>` : ''}
         ${foot('<button type="button" class="btn" data-p="close">Fermer</button>')}`;
     } else if (st.step === 'qty') dlg.innerHTML = qtyHtml();
     else if (st.step === 'create') dlg.innerHTML = createHtml();
@@ -167,7 +179,29 @@ function deskDtPick(mealId) {
     if (st.results.length) q.setAttribute('aria-activedescendant', `dtp-o-${st.active}`); else q.removeAttribute('aria-activedescendant');
     dlg.querySelector(`#dtp-o-${st.active}`)?.scrollIntoView({ block: 'nearest' });
   };
+  // Au choix : ajouté tout de suite à kcal égales, le dialogue reste ouvert jusqu'à 3
+  const addAlt = food => {
+    const r = deskDtChange(() => deskDtAddAlt(deskDtDayObj(), mealId, altFor, food), { render: false });
+    if (r && !r.ok) { deskToast(DESK_DT_ERRORS[r.kind] || deskErrorText(r.kind)); return; }
+    deskRender();
+    if (r?.alt) { deskAnnounce(`Au choix : ${foodName(r.alt.name)}, ${r.alt.g} grammes`); deskToast(`Au choix : ${foodName(r.alt.name)}, ${r.alt.g} g`); }
+    if (altsNow().length >= DIET_ALT_MAX) { dlg.close(); document.getElementById(`dt-alt-${dtIdPart(mealId)}-${dtIdPart(altFor)}`)?.focus(); return; }
+    st.q = ''; st.iq = null; st.results = []; go('search', '#dtp-q');
+  };
+  // Quantité tapée dans la recherche : ajouté aussitôt, la recherche reste ouverte pour l'aliment suivant
+  const addInline = food => {
+    const q = dietPasteQty(st.iq, food);
+    const r = deskDtChange(() => deskDtAddItem(deskDtDayObj(), mealId, food, q.g, q.por), { render: false });
+    if (r && !r.ok) { deskToast(DESK_DT_ERRORS[r.kind] || deskErrorText(r.kind)); return; }
+    deskRender();
+    deskAnnounce(`Ajouté à ${meal.name} : ${foodName(food.name)}, ${q.g} grammes`);
+    deskToast(`Ajouté : ${foodName(food.name)}, ${q.por ? portionText(q.por.n, q.por) : `${q.g} g`}`);
+    if (deskDtMeal(deskDtDayObj(), mealId)?.items.length >= DIET_ITEM_MAX) { dlg.close(); return; }
+    st.q = ''; st.iq = null; st.results = []; go('search', '#dtp-q');
+  };
   const choose = (food, query = '', { twin = true } = {}) => {
+    if (altFor) { addAlt(food); return; }
+    if (st.iq && st.step === 'search') { addInline(food); return; }
     st.food = food; st.units = dietQtyUnits(food); st.mode = st.units.length ? 0 : -1; st.g = 100; st.n = 1; st.query = query;
     st.twin = twin && !foodQuerySaysCook(query) && food.code ? foodCookTwin(food) : null;
     go('qty', '#dtp-qty');
@@ -222,7 +256,8 @@ function deskDtPick(mealId) {
   dlg.addEventListener('input', e => {
     if (e.target.id === 'dtp-q') {
       st.q = e.target.value; st.active = 0;
-      st.results = searchFoods(st.q, { own: own(), limit: 40 });
+      st.iq = altFor ? null : dietInlineQty(st.q);
+      st.results = search();
       repaintList();
       clearTimeout(st.countT);
       st.countT = setTimeout(() => { const c = dlg.querySelector('#dtp-count'); if (c) c.textContent = !st.q.trim() ? '' : st.results.length ? plural(st.results.length, 'résultat', 'résultats') : 'Aucun résultat'; }, 400);
@@ -251,6 +286,14 @@ function deskDtPick(mealId) {
     else if (e.key === 'Enter' && st.step === 'create' && e.target.tagName === 'INPUT') { e.preventDefault(); dlg.querySelector('[data-p="create-ok"]').click(); }
   });
   dlg.addEventListener('submit', e => { if (e.target.closest('[data-p-form="code"]')) { e.preventDefault(); lookup(); } });
+  // Plusieurs lignes collées dans la recherche : la vérification de « Coller une liste », avec ce texte
+  dlg.addEventListener('paste', e => {
+    const txt = e.clipboardData?.getData('text') || '';
+    if (altFor || e.target.id !== 'dtp-q' || !/\n/.test(txt.trim())) return;
+    e.preventDefault();
+    dlg.close();
+    deskDtPasteDialog(mealId, txt);
+  });
   dlg.addEventListener('click', async e => {
     const b = e.target.closest('[data-p]');
     if (!b) return;
@@ -294,7 +337,7 @@ function deskDtPick(mealId) {
   paint();
   dlg.showModal();
   dlg.querySelector('#dtp-q')?.focus();
-  if (dt.foods !== 'ready') deskDtLoadFoods().then(() => { if (dlg.isConnected && st.step === 'search') { st.results = searchFoods(st.q, { own: own(), limit: 40 }); repaintList(); } });
+  if (dt.foods !== 'ready') deskDtLoadFoods().then(() => { if (dlg.isConnected && st.step === 'search') { st.results = search(); repaintList(); } });
 }
 
 // Trois choix (brouillon périmé) : rend 'reload', 'keep' ou null (Échap, Annuler : rien ne change)

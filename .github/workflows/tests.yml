@@ -230,6 +230,12 @@ jobs:
           PPL_ENGINES: ${{ matrix.engine }}
           HOME: /root
         run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_diete.py
+      - name: Plans diète, ajouts du 04/12 (au choix, compléments, heure, g/kg, liste collée), ${{ matrix.engine }}
+        if: matrix.engine != 'firefox'
+        env:
+          PPL_ENGINES: ${{ matrix.engine }}
+          HOME: /root
+        run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_diete_plus.py
       - name: Liste de courses d'un plan (aperçu, copie), ${{ matrix.engine }}
         env:
           PPL_ENGINES: ${{ matrix.engine }}

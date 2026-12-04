@@ -22,10 +22,11 @@ const dt = { acc: null, accAt: 0, accKind: null, accLoading: false,
   key: null, ctx: null, id: null, draft: null, saved: '', fresh: false, src: null, sentAt: 0, baseAt: null, copyId: null,
   day: 0, hist: deskDtHistory(), open: null, busy: false, foods: 'idle', err: null };
 
-const deskDtDirty = () => !!dt.draft && (dt.fresh || deskDtSnap(dt.draft) !== dt.saved);
+// Plan neuf jamais touché : rien à perdre, aucune confirmation en le quittant (audit du 04/12, site-16)
+const deskDtDirty = () => !!dt.draft && deskDtSnap(dt.draft) !== dt.saved;
 const deskDtDayObj = () => dietDayObj(dt.draft, dt.day);
 const deskDtErr = kind => DESK_DT_ERRORS[kind] || (COACH_ERROR_TEXT[kind] ? coachErrorText(kind) : deskErrorText(kind));
-function deskDtReset() { Object.assign(dt, { key: null, ctx: null, id: null, draft: null, saved: '', fresh: false, src: null, sentAt: 0, baseAt: null, copyId: null, day: 0, hist: deskDtHistory(), open: null, err: null, tgErr: '', newMeal: '' }); }
+function deskDtReset() { Object.assign(dt, { key: null, ctx: null, id: null, draft: null, saved: '', fresh: false, src: null, sentAt: 0, baseAt: null, copyId: null, day: 0, hist: deskDtHistory(), open: null, err: null, tgErr: '', newMeal: '', perKg: false, perKgErr: '', perKgVals: null }); }
 async function deskDtLeaveOk() {
   if (!deskDtDirty()) return true;
   if (dt.src === 'sent') return deskConfirm({ title: 'Quitter sans envoyer ?', text: 'Tes changements pour cet élève seront perdus. Touche « Envoyer » pour qu\'il les reçoive.', ok: 'Quitter sans envoyer', danger: true });
@@ -74,7 +75,8 @@ function deskDtFoods() {
 function deskDtUse({ key, ctx, id, plan, fresh = false, src, sentAt = 0 }) {
   Object.assign(dt, { key, ctx, id, draft: deskDtDraft(plan), fresh, src, sentAt, day: 0, hist: deskDtHistory(), open: null, err: null, tgErr: '', copyId: null,
     baseAt: src === 'account' ? Number(plan.updatedAt) || 0 : null });
-  dt.saved = fresh ? '' : deskDtSnap(dt.draft);
+  dt.saved = deskDtSnap(dt.draft);
+  dt.perKg = false; dt.perKgErr = ''; dt.perKgVals = null;
 }
 
 // #/plans-diete[/<plan>] : la liste, ou un de mes plans dans l'éditeur
@@ -193,7 +195,7 @@ function deskDtEditorHtml(r) {
         ${hidden.length ? `<h3 class="gh gap">Repas masqués</h3><div class="group">${hidden.map(m => `<button type="button" class="row act" data-dt="show-meal" data-meal="${esc(m.id)}">${esc(`Réafficher ${m.name}`)}</button>`).join('')}</div>
           <div class="gfoot">Un repas masqué n'est pas envoyé à l'élève ; ses aliments sont gardés.</div>` : ''}
       </div>
-      <aside class="dt-side" aria-label="Bilan et objectifs">${deskDtSummaryHtml(s, dayName)}${deskDtTargetsHtml(day, dayName)}
+      <aside class="dt-side" aria-label="Bilan et objectifs">${deskDtSummaryHtml(s, dayName)}${deskDtTargetsHtml(day, dayName)}${deskDtSuppsHtml(plan)}
         <section class="gblock"><h3 class="gh"><label for="dt-consigne">Consigne du plan</label></h3>
           <textarea id="dt-consigne" class="dt-ta" data-dt-f="consigne" rows="3" maxlength="${CONSIGNE_MAX}" placeholder="Par exemple : bois un grand verre d'eau à chaque repas">${esc(plan.consigne || '')}</textarea>
           <div class="gfoot">${esc(`Lue par l'élève sous le nom du plan. ${CONSIGNE_MAX} caractères au plus.`)}</div></section>
@@ -218,6 +220,7 @@ function deskDtMealHtml(day, m, i, n, plan) {
   const items = m.items.map(it => deskDtItemHtml(m, it, others)).join('');
   const opts = open ? `<div class="dt-opts" id="dt-opts-${id}" role="group" aria-label="${esc(`Options de ${m.name}`)}">
       <div class="fld sm"><label for="dt-mn-${id}">Nom du repas</label><input id="dt-mn-${id}" data-dt-f="mealname" data-meal="${esc(m.id)}" maxlength="${DIET_NAME_MAX}" autocomplete="off" value="${esc(m.name)}"></div>
+      <div class="fld sm"><label for="dt-time-${id}">Heure (facultative)</label><input type="time" id="dt-time-${id}" class="in w dt-timein" data-dt-f="mealtime" data-meal="${esc(m.id)}" value="${esc(m.time || '')}"></div>
       <div class="fld sm"><label for="dt-note-${id}">Consigne du repas</label><textarea id="dt-note-${id}" class="dt-ta" data-dt-f="mealnote" data-meal="${esc(m.id)}" rows="2" maxlength="${DIET_NOTE_MAX}" placeholder="Par exemple : 1 h avant la séance">${esc(m.note || '')}</textarea></div>
       <div class="ck-acts">
         <button type="button" class="btn" data-dt="meal-up" data-meal="${esc(m.id)}" ${i === 0 ? 'aria-disabled="true"' : ''}>${deskIcon('up', 'sm')}Monter</button>
@@ -229,13 +232,14 @@ function deskDtMealHtml(day, m, i, n, plan) {
   return `<li class="dt-meal" data-meal="${esc(m.id)}">
     <div class="dt-mh">
       <button type="button" class="ck-grip dt-grip" id="dt-grip-${id}" data-dt-grip="${esc(m.id)}" aria-label="${esc(`Déplacer ${m.name}, position ${i + 1} sur ${n}`)}" aria-describedby="dt-grip-help">${deskIcon('grip', 'sm')}</button>
-      <div class="grow"><h3 class="dt-mt">${esc(m.name)}</h3><span class="t2 num">${m.items.length ? dtPair(esc(`${dtN(t.kcal)} kcal · ${dtMacros(t)}`), esc(`${dtN(t.kcal)} kilocalories, ${dtMacrosSpoken(t)}`)) : 'Aucun aliment'}</span>
+      <div class="grow"><h3 class="dt-mt">${deskDtTimeHtml(m)}${esc(m.name)}</h3><span class="t2 num">${m.items.length ? dtPair(esc(`${dtN(t.kcal)} kcal · ${dtMacros(t)}`), esc(`${dtN(t.kcal)} kilocalories, ${dtMacrosSpoken(t)}`)) : 'Aucun aliment'}</span>
         ${m.note && !open ? `<span class="cons">${esc(`« ${m.note} »`)}</span>` : ''}</div>
       <button type="button" class="btn link" data-dt="opts" data-meal="${esc(m.id)}" id="dt-ob-${id}" aria-expanded="${open}" aria-controls="dt-opts-${id}">Options<span class="sr">${esc(`, ${m.name}`)}</span></button>
     </div>
     ${opts}
     <ul class="group dt-items" aria-label="${esc(`Aliments de ${m.name}`)}">${items}
-      <li><button type="button" class="row act dt-add" data-dt="add" data-meal="${esc(m.id)}" id="dt-add-${id}" ${m.items.length >= DIET_ITEM_MAX ? 'aria-disabled="true"' : ''}>${deskIcon('plus', 'sm')}<span class="grow">${esc(m.items.length >= DIET_ITEM_MAX ? `${DIET_ITEM_MAX} aliments au plus` : 'Ajouter un aliment')}</span></button></li>
+      <li class="dt-addrow"><button type="button" class="row act dt-add" data-dt="add" data-meal="${esc(m.id)}" id="dt-add-${id}" ${m.items.length >= DIET_ITEM_MAX ? 'aria-disabled="true"' : ''}>${deskIcon('plus', 'sm')}<span class="grow">${esc(m.items.length >= DIET_ITEM_MAX ? `${DIET_ITEM_MAX} aliments au plus` : 'Ajouter un aliment')}</span></button>
+        ${m.items.length < DIET_ITEM_MAX ? `<button type="button" class="btn link dt-paste" data-dt="paste" data-meal="${esc(m.id)}">Coller une liste<span class="sr">${esc(` dans ${m.name}`)}</span></button>` : ''}</li>
     </ul></li>`;
 }
 
@@ -253,8 +257,10 @@ function deskDtItemHtml(m, it, others) {
     <div class="dt-in"><b>${esc(name)}</b><small>${esc(`${src}${it.ecalc ? ' · kcal calculées' : ''}${it.por ? ` · ${dietQtyText(it)}` : ''}`)}</small></div>
     <div class="dt-q"><input class="in w" id="dt-q-${id}" data-dt-f="qty" data-meal="${esc(m.id)}" data-item="${esc(it.id)}" inputmode="decimal" autocomplete="off" value="${esc(dtQtyField(it))}" aria-label="${esc(`Quantité de ${name}, en ${it.por ? it.por.pl : 'grammes'}`)}">${unitSel}</div>
     <div class="dt-k num"><b>${dtPair(esc(`${dtN(mac.kcal)} kcal`), esc(`${dtN(mac.kcal)} kilocalories`))}</b><small>${dtPair(esc(dtMacros(mac)), esc(dtMacrosSpoken(mac)))}</small></div>
-    <div class="dt-a"><button type="button" class="btn link" data-dt="swap" data-meal="${esc(m.id)}" data-item="${esc(it.id)}">Équivalents<span class="sr">${esc(` de ${name}`)}</span></button>${move}
+    <div class="dt-a"><button type="button" class="btn link" data-dt="swap" data-meal="${esc(m.id)}" data-item="${esc(it.id)}">Équivalents<span class="sr">${esc(` de ${name}`)}</span></button>
+      <button type="button" class="btn link" id="dt-alt-${id}" data-dt="alts" data-meal="${esc(m.id)}" data-item="${esc(it.id)}" ${(it.alts?.length || 0) >= DIET_ALT_MAX ? 'aria-disabled="true"' : ''}>Au choix<span class="sr">${esc(` : proposer d'autres aliments à la place de ${name}`)}</span></button>${move}
       <button type="button" class="btn link danger ic" data-dt="rm" data-meal="${esc(m.id)}" data-item="${esc(it.id)}" aria-label="${esc(`Retirer ${name}`)}">${deskIcon('trash', 'sm')}</button></div>
+    ${deskDtAltsHtml(m, it)}
   </li>`;
 }
 
@@ -279,6 +285,7 @@ function deskDtTargetsHtml(day, dayName) {
       <input class="in w" id="dt-t-${k}Max" data-dt-f="tg" data-k="${k}Max" inputmode="decimal" autocomplete="off" value="${hi == null ? '' : esc(fmtNum(hi, 2))}" placeholder="Aucun" aria-label="${esc(`${label}, au plus, en ${unit === 'L' ? 'litres' : 'grammes'}. Vide : aucun objectif`)}"><span class="muted">${unit}</span></div>`;
   const salt = t.saltMax ?? t.saltMin;
   return `<section class="gblock" aria-labelledby="h-dt-tg"><h3 class="gh" id="h-dt-tg">${esc(`Objectifs · ${dayName}`)}</h3>
+    ${deskDtPerKgHtml()}
     <div class="group dt-tg">${f('kcal', 'Calories', 'kcal', t.kcal)}${f('p', 'Protéines', 'g', t.p, 'decimal')}${f('c', 'Glucides', 'g', t.c, 'decimal')}${f('f', 'Lipides', 'g', t.f, 'decimal')}
       ${pair('water', 'Eau', 'L', t.waterMin, t.water)}${pair('salt', 'Sel', 'g', t.saltMin, t.saltMax)}</div>
     <p class="err" id="dt-tg-err" role="alert">${esc(dt.tgErr || '')}</p>
@@ -474,7 +481,7 @@ function deskDtField(t, commit = false) {
     if (err) err.textContent = '';
     deskDtChange(() => deskDtSetTargets(deskDtDayObj(), raw));
     deskPgRenderSafe();
-  }
+  } else deskDtMoreField(t, commit);   // heure du repas, compléments (js/desk/diet-more.js)
 }
 
 document.addEventListener('input', e => {
@@ -599,6 +606,7 @@ document.addEventListener('click', async e => {
     dt.tgErr = '';
     return;
   }
+  if (deskDtMoreClick(a, el)) return;   // compléments, au choix, g/kg, liste collée (js/desk/diet-more.js)
   if (a === 'add') { deskDtPick(mealId); return; }
   if (a === 'swap') { deskDtSwapDialog(mealId, itemId); }
 });
