@@ -32,6 +32,7 @@ coach-web/js/desk/templates.js       vague 2 : écran « Mes bilans » (#/bilans
 coach-web/js/desk/review.js          vague 2 : onglet Bilans de la fiche, liste « Bilans reçus » (#/bilans-recus)
 coach-web/js/desk/chat-model.js, messages.js   vague 4 : Messages (#/messages, onglet Messages de la fiche)
 coach-web/js/desk/prog-model.js, programme.js  vague 4 : onglet Programme (éditeur des séances, envoi à un ou plusieurs)
+coach-web/js/desk/reorder.js, prog-order.js    ordre des exercices et des séances du Programme (glisser-déposer à la poignée, Monter / Descendre, clavier) ; css/desk-ordre.css
 coach-web/js/desk/diet-model.js, nutrition.js  vague 4 : onglet Nutrition (plan envoyé, semaine cochée, envoi d'un plan)
 coach-web/js/desk/diet-edit-model.js, diet-editor.js  plans diète : logique pure, éditeur et envoi
 coach-web/js/desk/diet-lib.js, diet-pick.js           plans diète : liste (#/plans-diete) et Mes aliments ; dialogues (recherche Ciqual, code-barres, équivalents)
@@ -756,6 +757,28 @@ puis se modifie comme tout programme envoyé. Fonction nouvelle : déclarée dan
   l'élève a reçu ; programme de mon compte = `programmeToSent` de l'app.
 - **Ajouter un exercice** (liste du catalogue, `catalogueNames`) : 3 séries de 8 à 12 reps, comme l'app ; Monter,
   Descendre, Retirer (confirmation), réglages d'un exercice dépliés sur place (« Réglages »).
+- **Ordre des exercices et des séances** (04/12/2026, « sur PC on peut pas changer l'ordre des exercices ? », Maxence ;
+  avant : Monter et Descendre seulement au fond des réglages, un superset coupé en deux, aucun ordre des séances) :
+  - poignée ⋮⋮ à gauche de chaque exercice (`js/desk/reorder.js`, Pointer Events, sans bibliothèque) : à la souris le
+    geste part au premier mouvement ; les lignes suivent le pointeur, un trait dans la couleur du texte montre où elles
+    tombent, la page défile seule près des bords, Échap annule. **Au doigt** (iPad, mode grand écran de l'app qui
+    embarque coach-web) : appui long court (180 ms) puis glisser ; un doigt qui bouge avant fait défiler la page
+    (`touch-action: pan-y` sur la poignée), une fois le geste parti le défilement est retenu (`touchmove` annulé) ;
+    vérifié dans Chromium avec de vrais événements tactiles (CDP) ;
+  - toucher ou cliquer la poignée sans glisser ouvre les réglages de l'exercice, focus sur **Monter** (comme la poignée
+    de l'app, `js/ui/reorder.js`) ; au clavier : **Alt + flèche haut / bas** depuis n'importe quel champ de la ligne (la
+    saisie en cours est gardée ; pas sur une liste déroulante, où Alt + flèche l'ouvre), flèches seules, Début et Fin
+    sur la poignée ; chaque déplacement est annoncé (`#live`, « Squat, position 2 sur 5. Pas encore envoyé. ») ;
+  - **superset déplacé en entier** (`deskPgMoveTo`, `deskPgMove` : blocs de `ssBlocks`, comme « Plus tard » de la
+    séance, `js/data/session-order.js`) : jamais un exercice au milieu d'un groupe ; un filet gris tient ses lignes ;
+    deux groupes de même `ss` qui deviendraient voisins ne fusionnent pas (le déplacé prend un identifiant libre) ;
+  - **« Ordre des séances »** (dès 2 séances) : fenêtre avec la même poignée, Monter et Descendre sur chaque séance,
+    « OK » applique, « Annuler » oublie ; la séance regardée reste affichée ;
+  - même modèle que l'app : l'ordre des tableaux `sessions` et `exercises`, rien d'autre. Il part avec « Envoyer la
+    mise à jour » ; l'app de l'élève l'importe tel quel (`importCoachProgramme` : `order` des séances, `orderAt` remis
+    à jour si l'ordre change). Tests : `tests/unit/coach-web-v4.mjs` (blocs, bornes, séances, envoi) et
+    `tests/test_coach_web_ordre.py` (Chromium et WebKit, sombre et clair : glisser, Échap, Monter / Descendre, clavier,
+    superset, séances, envoi, puis l'app de l'élève ; iPad au doigt).
 - **La dernière fois** : `studentLastLoads` de l'app sur les séances reçues (12 semaines), « 45 × 7 · 40 × 9, 9, 8 »,
   puis « Dans la fourchette », « Sous la fourchette » ou « Haut de fourchette : monter » (reps fixes : « Reps atteintes :
   monter »), avec la date.

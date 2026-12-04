@@ -189,13 +189,49 @@ function deskPgNewExercise(name) {
   if (measureOf(e) !== 'reps') { delete e.repMin; delete e.repMax; }
   return e;
 }
-// Déplace l'exercice k de la séance s de delta (−1, +1) ; rend sa nouvelle position (1 = la première), null sinon
+// ── Ordre des exercices et des séances (même modèle que l'app : l'ordre des tableaux, rien d'autre) ──
+// Un superset = des exercices CONSÉCUTIFS de même `ss` (js/data/supersets.js, ssBlocks) : on déplace toujours un BLOC
+// entier (un exercice seul, ou tout son superset, comme « Plus tard » de la séance, js/data/session-order.js), jamais un
+// exercice au milieu d'un groupe : le superset arrive intact chez l'élève.
+const deskPgBlocks = s => ssBlocks(s.exercises).map(b => b.map(i => s.exercises[i]));
+// Bloc de l'exercice k : { blocks, bi } (bi = -1 si k n'est pas dans la séance)
+function deskPgBlockOf(s, k) {
+  const blocks = deskPgBlocks(s);
+  return { blocks, bi: blocks.findIndex(b => b.some(e => e._k === k)) };
+}
+// Nom lu d'un bloc : « Squat », « Superset Développé couché + Rowing barre »
+function deskPgBlockName(b) { return b.length > 1 ? `${ssKind(b.length)} ${b.map(e => e.name).join(' + ')}` : b[0]?.name || ''; }
+// Place le bloc de l'exercice k au rang `to` parmi les blocs (0 = en tête). Rend { pos, n } (pos 1 = le premier) ou null
+// si rien ne bouge (rang hors bornes, ou le même). Deux groupes qui finiraient côte à côte avec le même `ss` se
+// fondraient en un seul : le bloc déplacé prend alors un identifiant libre.
+function deskPgMoveTo(s, k, to) {
+  const { blocks, bi } = deskPgBlockOf(s, k);
+  if (bi < 0 || !Number.isInteger(to) || to < 0 || to >= blocks.length || to === bi) return null;
+  const [b] = blocks.splice(bi, 1);
+  blocks.splice(to, 0, b);
+  const id = ssId(b[0]);
+  if (b.length > 1 && [blocks[to - 1], blocks[to + 1]].some(x => x && ssId(x[0]) === id)) {
+    const used = new Set(s.exercises.map(ssId));
+    let n = 1;
+    while (used.has(`g${n}`)) n++;
+    b.forEach(e => { e.ss = `g${n}`; });
+  }
+  s.exercises = blocks.flat();
+  return { pos: to + 1, n: blocks.length };
+}
+// Monter (−1) ou Descendre (+1) d'un cran : le bloc passe par-dessus le bloc voisin
 function deskPgMove(s, k, delta) {
-  const i = s.exercises.findIndex(e => e._k === k), j = i + delta;
-  if (i < 0 || j < 0 || j >= s.exercises.length) return null;
-  const [e] = s.exercises.splice(i, 1);
-  s.exercises.splice(j, 0, e);
-  return j + 1;
+  const { bi } = deskPgBlockOf(s, k);
+  return bi < 0 ? null : deskPgMoveTo(s, k, bi + delta);
+}
+// Ordre des séances : la séance `from` passe au rang `to` (l'élève reçoit les séances dans l'ordre du tableau, comme
+// depuis l'app : importCoachProgramme, js/data/coach.js). Rend { pos, n } ou null.
+function deskPgMoveSession(draft, from, to) {
+  const list = draft?.sessions || [];
+  if (!(from >= 0 && from < list.length && to >= 0 && to < list.length) || from === to) return null;
+  const [x] = list.splice(from, 1);
+  list.splice(to, 0, x);
+  return { pos: to + 1, n: list.length };
 }
 
 // « La dernière fois » : séries de travail de la dernière séance qui a cet exercice, en texte (« 45 × 7 · 40 × 9, 9, 8 »)

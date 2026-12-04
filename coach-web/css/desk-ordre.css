@@ -1,0 +1,41 @@
+/* MDLF Coach sur ordinateur : ordre des exercices et des séances de l'onglet Programme (js/desk/prog-order.js,
+   js/desk/reorder.js ; docs/COACH_WEB.md). Poignée ⋮⋮ grise (pas d'orange : réservé aux boutons pleins), trait de
+   dépôt dans la couleur du texte, superset tenu par un filet à gauche. */
+
+/* Poignée : 44 × 44 ; au doigt, la page défile depuis la poignée tant que l'appui long n'a pas lancé le geste */
+.pg-grip { width: 44px; height: 44px; display: grid; place-items: center; flex: none; color: var(--label3); border-radius: 10px;
+  touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+button.pg-grip:hover { color: var(--label); background: var(--fill); }
+.pg-hdr > span:first-child { width: 44px; }
+
+/* Superset : ses lignes se suivent, un filet les tient ensemble à gauche */
+.pg-row.ss::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--label3); }
+.pg-row.ss.ss-a::after { top: 10px; border-radius: 2px 2px 0 0; }
+.pg-row.ss.ss-z::after { bottom: 10px; border-radius: 0 0 2px 2px; }
+
+/* Pendant le geste : lignes glissées au-dessus, rien de sélectionné, rien de coupé par l'arrondi de la liste */
+html.dragging, html.dragging * { -webkit-user-select: none; user-select: none; cursor: grabbing; }
+html.dragging .pg-list, html.dragging .pg-so-list { overflow: visible; }
+.pg-row.drag, .pg-so.drag { background: var(--cell3); z-index: 4; position: relative; }
+.pg-row.drag .pg-grip, .pg-so.drag .pg-grip { color: var(--label); }
+/* Trait : là où le bloc glissé va tomber (dessiné par le premier bloc d'après, ou sous le dernier) */
+.pg-list > li.drop-before > .pg-grip::before, .pg-list > li.drop-after > .pg-grip::before,
+.pg-so-list > li.drop-before::before, .pg-so-list > li.drop-after::before {
+  content: ""; position: absolute; left: 8px; right: 8px; height: 3px; border-radius: 2px; background: var(--accent); z-index: 5; }
+.pg-list > li.drop-before > .pg-grip::before, .pg-so-list > li.drop-before::before { top: -1.5px; }
+.pg-list > li.drop-after > .pg-grip::before, .pg-so-list > li.drop-after::before { bottom: -1.5px; }
+
+/* Grand écran étroit (tablette) : la poignée reste à gauche du nom */
+@media (max-width: 1239px) {
+  .pg-grip { order: 0; margin: -4px -6px 0 -6px; }
+  .pg-ex { flex-basis: calc(100% - 200px); }
+}
+
+/* Fenêtre « Ordre des séances » */
+.pg-order { width: min(440px, calc(100vw - 32px)); }
+.pg-so-list { margin-top: 12px; }
+.pg-so { position: relative; display: flex; align-items: center; gap: 6px; min-height: 52px; padding: 4px 8px 4px 4px; }
+.pg-so .grow { min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-so .btn.ic { background: none; color: var(--label); }
+.pg-so .btn.ic[aria-disabled="true"] { color: var(--label3); cursor: default; }
+.pg-so + .pg-so::after { content: ""; position: absolute; top: 0; left: 52px; right: 0; border-top: .5px solid var(--sep); }

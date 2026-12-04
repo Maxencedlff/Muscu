@@ -161,12 +161,46 @@ export default function ({ test, assert, ROOT }) {
     run(`deskPgPatch(__l, 'consigne', '   ' + 'x'.repeat(600))`);
     assert.equal(run('__l.consigne.length'), 500, 'consigne : 500 caractères (cleanConsigne)');
     run(`deskPgPatch(__l, 'sets', '1')`);
-    assert.equal(run('deskPgMove(__d.sessions[0], __l._k, -1)'), 1);
+    assert.equal(J(run('deskPgMove(__d.sessions[0], __l._k, -1)')), J({ pos: 1, n: 2 }));
     assert.equal(run('__d.sessions[0].exercises[0].name'), 'Élévations latérales');
     assert.equal(run('deskPgMove(__d.sessions[0], __l._k, -1)'), null);
     const nx = run(`deskPgNewExercise('  Squat ')`);
     assert.equal(J([nx.name, nx.sets, nx.repMin, nx.repMax]), J(['Squat', 3, 8, 12]), 'valeurs de l\'app à l\'ajout');
     assert.equal(run(`deskPgNewExercise('   ')`), null);
+  });
+
+  // Ordre (demande de Maxence du 04/12) : un superset se déplace toujours en entier, l'ordre part tel quel à l'élève
+  test('coach web : ordre des exercices (superset entier) et des séances, envoyé au format de l\'app', () => {
+    run(`__o = deskPgDraft({ name: 'P', sessions: [
+      { key: 'a', label: 'A', color: '#8E8E93', exercises: [{ name: 'Squat', sets: 3 }, { name: 'Développé couché', sets: 3, ss: 'x' }, { name: 'Rowing barre', sets: 3, ss: 'x' }, { name: 'Curl barre', sets: 3 }] },
+      { key: 'b', label: 'B', color: '#8E8E93', exercises: [{ name: 'Dips', sets: 3 }] } ] })`);
+    const names = () => run('__o.sessions[0].exercises.map(e => e.name)');
+    const k = i => run(`__o.sessions[0].exercises[${i}]._k`);
+    assert.equal(J(run('deskPgBlocks(__o.sessions[0]).map(b => b.length)')), J([1, 2, 1]));
+    assert.equal(run('deskPgBlockName(deskPgBlocks(__o.sessions[0])[1])'), 'Superset Développé couché + Rowing barre');
+    // Monter le 2e du superset : tout le superset passe devant Squat
+    assert.equal(J(run(`deskPgMove(__o.sessions[0], '${k(2)}', -1)`)), J({ pos: 1, n: 3 }));
+    assert.equal(J(names()), J(['Développé couché', 'Rowing barre', 'Squat', 'Curl barre']));
+    assert.equal(run(`deskPgMove(__o.sessions[0], '${k(0)}', -1)`), null, 'déjà en tête');
+    // Curl glissé au rang 1 (entre le superset et Squat), puis Squat en tête : le superset n'est jamais coupé
+    assert.equal(J(run(`deskPgMoveTo(__o.sessions[0], '${k(3)}', 1)`)), J({ pos: 2, n: 3 }));
+    assert.equal(J(names()), J(['Développé couché', 'Rowing barre', 'Curl barre', 'Squat']));
+    assert.equal(run(`deskPgMoveTo(__o.sessions[0], '${k(3)}', 3)`), null, 'rang hors bornes');
+    assert.equal(run(`deskPgMoveTo(__o.sessions[0], '${k(3)}', 2)`), null, 'même rang : rien ne bouge');
+    // Deux groupes de même ss qui deviendraient voisins : le déplacé prend un identifiant libre (pas de fusion)
+    run(`__m = deskPgDraft({ name: 'M', sessions: [{ key: 'm', label: 'M', color: '#8E8E93', exercises: ['A', 'B', 'C', 'D', 'E'].map((name, i) => ({ name, sets: 3, ...(i === 2 ? {} : { ss: 'x' }) })) }] })`);
+    assert.equal(J(run('deskPgBlocks(__m.sessions[0]).map(b => b.length)')), J([2, 1, 2]));
+    run(`deskPgMoveTo(__m.sessions[0], __m.sessions[0].exercises[4]._k, 0)`);
+    assert.equal(J(run('deskPgBlocks(__m.sessions[0]).map(b => b.map(e => e.name).join(""))')), J(['DE', 'AB', 'C']), 'deux supersets restent deux');
+    // Séances
+    assert.equal(J(run('deskPgMoveSession(__o, 1, 0)')), J({ pos: 1, n: 2 }));
+    assert.equal(run('deskPgMoveSession(__o, 0, 0)'), null);
+    assert.equal(run('deskPgMoveSession(__o, 0, 5)'), null);
+    // Ce qui part : l'ordre des tableaux, ss compris, que l'app de l'élève importe dans cet ordre
+    const sent = run(`deskPgPayload(__o, 'w_test1').data`);
+    assert.equal(J(sent.sessions.map(s => s.key)), J(['b', 'a']));
+    assert.equal(J(sent.sessions[1].exercises.map(e => [e.name, e.ss || null])),
+      J([['Développé couché', 'x'], ['Rowing barre', 'x'], ['Curl barre', null], ['Squat', null]]));
   });
 
   test('coach web v4 : programme envoyé au format exact de l\'app (sans divergence)', () => {
