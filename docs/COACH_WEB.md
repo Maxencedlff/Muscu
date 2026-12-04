@@ -33,6 +33,7 @@ coach-web/js/desk/review.js          vague 2 : onglet Bilans de la fiche, liste 
 coach-web/js/desk/chat-model.js, messages.js   vague 4 : Messages (#/messages, onglet Messages de la fiche)
 coach-web/js/desk/prog-model.js, programme.js  vague 4 : onglet Programme (éditeur des séances, envoi à un ou plusieurs)
 coach-web/js/desk/reorder.js, prog-order.js    ordre des exercices et des séances du Programme (glisser-déposer à la poignée, Monter / Descendre, clavier) ; css/desk-ordre.css
+coach-web/js/desk/programme.js (fin)            « Ajouter un exercice » : suggestions de la bibliothèque (deskPgSuggest, prog-model.js : nom, alias, une faute) et « = Pec deck » sous le champ ; css/desk-ajout.css
 coach-web/js/desk/diet-model.js, nutrition.js  vague 4 : onglet Nutrition (plan envoyé, semaine cochée, envoi d'un plan)
 coach-web/js/desk/diet-edit-model.js, diet-editor.js  plans diète : logique pure, éditeur et envoi
 coach-web/js/desk/diet-lib.js, diet-pick.js           plans diète : liste (#/plans-diete) et Mes aliments ; dialogues (recherche Ciqual, code-barres, équivalents)

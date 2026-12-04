@@ -189,6 +189,18 @@ function deskPgNewExercise(name) {
   if (measureOf(e) !== 'reps') { delete e.repMin; delete e.repMax; }
   return e;
 }
+// « Ajouter un exercice » : fiches de la bibliothèque qui répondent au texte tapé, avec la recherche de l'app
+// (exerciseMatchScore, js/data/muscles.js : nom, alias, une faute), les meilleures d'abord, l'ordre de la bibliothèque à
+// égalité. « Butterfly » trouve Pec deck : la liste du navigateur (datalist) ne lisait que les noms des fiches.
+const DESK_PG_SUGG_MAX = 8;
+function deskPgSuggest(query, max = DESK_PG_SUGG_MAX) {
+  const q = String(query || '').trim();
+  if (!q) return [];
+  return catalogueNames().map((name, i) => ({ name, i, score: exerciseMatchScore(name, q) })).filter(x => x.score > 0)
+    .sort((a, b) => b.score - a.score || a.i - b.i).slice(0, max).map(x => x.name);
+}
+// Nom de la fiche quand le texte tapé en est un alias (« Butterfly » → « Pec deck »), '' sinon
+function deskPgAliasOf(query) { return catalogueAliasOf(String(query || '').trim()) || ''; }
 // ── Ordre des exercices et des séances (même modèle que l'app : l'ordre des tableaux, rien d'autre) ──
 // Un superset = des exercices CONSÉCUTIFS de même `ss` (js/data/supersets.js, ssBlocks) : on déplace toujours un BLOC
 // entier (un exercice seul, ou tout son superset, comme « Plus tard » de la séance, js/data/session-order.js), jamais un

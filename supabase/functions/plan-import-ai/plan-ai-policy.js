@@ -10,7 +10,7 @@
 // 2. Consigne stable (SYSTEM_RULES, puis la bibliothèque) : la partie mise en cache par Anthropic. La question
 //    (userPrompt) vient après, seule partie qui change d'un appel à l'autre.
 // 3. Sortie structurée (schemaFor) : l'exercice est le NUMÉRO d'une fiche de la bibliothèque (exercise_id) ou null ;
-//    chaque champ est requis. Un numéro plutôt qu'une énumération des 191 noms : le schéma passe de 4 400 à quelques
+//    chaque champ est requis. Un numéro plutôt qu'une énumération des 193 noms : le schéma passe de 4 400 à quelques
 //    centaines de tokens (mesuré avec count_tokens, docs/IMPORT_IA.md).
 // 4. Validation serveur (checkAnswer) : nom hors bibliothèque → inconnu ; nombre hors bornes → refusé ; nombre
 //    absent du texte de la ligne (en chiffres, en lettres ou en durée) → refusé et ligne à vérifier ; ligne incertaine

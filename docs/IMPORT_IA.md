@@ -48,7 +48,7 @@ Objectif : **le moins de crédits possible, au plus près de 100 % de lignes jus
      `@anthropic-ai/sdk` 1.8.0, clé `ANTHROPIC_API_KEY` (Deno.env), adresse et journal du SDK fixés dans le code ;
    - `core.ts` : le déroulé (taille, validation, cache, réservation, appel, règlement), testé sans réseau ;
    - `plan-ai-policy.js` : entrée, consigne, schéma, contrôle des nombres, brouillon, coût (logique pure) ;
-   - `library.js` : les 191 fiches de la bibliothèque, générées par `node tools/plan-import-ia/bibliotheque.mjs`
+   - `library.js` : les 193 fiches de la bibliothèque, générées par `node tools/plan-import-ia/bibliotheque.mjs`
      (un test unitaire refuse une copie périmée).
 4. **Le résultat** revient dans le même écran « Vérifier » (`planAiApplyLines`, `planAiAdopt`), mêmes niveaux
    (sûr, à vérifier, pas compris) ; « Lu avec l'aide de l'IA » sous une ligne relue. **Tout ce qui vient d'une photo
@@ -66,7 +66,7 @@ l'IA… ») : un message clair (rien pour Annuler), et le résultat du moteur re
 ## Justesse : ce que le serveur refuse
 
 - **L'exercice est un numéro de fiche** (`exercise_id`) de la bibliothèque ou null. Un numéro plutôt qu'une
-  énumération des 191 noms : le schéma passe de 4 358 tokens à quelques centaines (mesuré avec `count_tokens`).
+  énumération des 193 noms : le schéma passe de 4 358 tokens à quelques centaines (mesuré avec `count_tokens`).
   Numéro inexistant : inconnu.
 - **Chaque nombre doit être écrit dans la ligne**, en chiffres, en lettres (« vingt-cinq », « dix-huit ») ou en
   durée (« 1'30 », « 2 min », « une minute trente », « 1:30 ») ; sinon il est retiré et la ligne passe « à vérifier ».

@@ -2297,6 +2297,8 @@ test('Diagnostic du son : verdict, action courte, cause, aide, « Joué » ou «
 (await import('./cardio.mjs')).default({ test, run, reset, assert, sameJSON, nativeContext });
 // ── Machines de cardio : réglage noté au chrono, bilan, rameur, alias affiché (tests dans machines.mjs) ──
 (await import('./machines.mjs')).default({ test, run, reset, assert, sameJSON });
+// ── Fiches demandées par le coach Elkoue : convergent, sissy squat, Butterfly (tests dans exos-elkoue.mjs) ──
+(await import('./exos-elkoue.mjs')).default({ test, run, reset, assert, ROOT });
 
 // ── Mensurations et photos de progression (tests dans body-measures.mjs) ──
 (await import('./body-measures.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });

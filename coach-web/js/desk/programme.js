@@ -181,9 +181,10 @@ function deskPgHtml(r) {
       <div class="grow sub pg-info">${esc(info)}</div></div>${note}${nameFld}
     ${list}
     <form class="pg-add" data-pg-form="add"><label class="sr" for="pg-add">Ajouter un exercice à ${esc(s?.label || 'la séance')}</label>
-      <input id="pg-add" class="in wide" list="pg-names" placeholder="Ajouter un exercice" autocomplete="off" maxlength="80" ${s && s.exercises.length >= DESK_PG_EX_MAX ? 'disabled' : ''}>
-      <datalist id="pg-names">${catalogueNames().map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist>
+      <input id="pg-add" class="in wide" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pg-sugg" aria-describedby="pg-alias" placeholder="Ajouter un exercice" autocomplete="off" maxlength="80" ${s && s.exercises.length >= DESK_PG_EX_MAX ? 'disabled' : ''}>
       <button class="btn link">${deskIcon('plus', 'sm')}Ajouter</button></form>
+    <p id="pg-alias" class="gfoot pg-alias" aria-live="polite"></p>
+    <ul id="pg-sugg" class="group pg-sugg" role="listbox" aria-label="Exercices de la bibliothèque" hidden></ul>
     <div class="savebar${dirty ? ' stick' : ''}" role="region" aria-label="Envoi du programme">
       <span class="grow muted">${dirty ? `${deskIcon('pen', 'sm')}${esc(pg.fresh ? `Pas encore envoyé à ${name}.` : `Changements pas encore envoyés à ${name}.`)}` : esc(`Charges prescrites par toi ; ${name} les voit dans sa séance avec la fourchette.`)}</span>
       ${dirty && !pg.fresh ? '<button type="button" class="btn" data-pg="reset">Annuler les changements</button>' : ''}
@@ -426,12 +427,59 @@ function deskPgRenderSafe() {
 document.addEventListener('pointerdown', () => { deskPgPtrAt = Date.now(); }, true);
 document.addEventListener('mousedown', () => { deskPgPtrAt = Date.now(); }, true);
 document.addEventListener('click', () => { if (deskPgLater) setTimeout(deskPgFlush, 0); }, true);
+// ── « Ajouter un exercice » : suggestions de la bibliothèque sous le champ (deskPgSuggest, prog-model.js) ──
+// Liste de choix ARIA (combobox) : flèches pour parcourir, Entrée pour prendre la ligne choisie (sinon le texte tapé),
+// Échap pour fermer ; un clic ajoute la ligne. Seules la liste et la mention « = Pec deck » sont redessinées : le
+// champ garde le focus et la frappe.
+const pgSugg = { names: [], active: -1 };
+function deskPgSuggPaint() {
+  const input = document.getElementById('pg-add'), list = document.getElementById('pg-sugg'), alias = document.getElementById('pg-alias');
+  if (!input || !list) return;
+  const own = deskPgAliasOf(input.value);
+  if (alias) alias.innerHTML = own ? `<span class="sr">Même exercice que </span><span aria-hidden="true">= </span>${esc(own)}` : '';
+  list.innerHTML = pgSugg.names.map((n, i) => {
+    const muscles = (catalogueEntry(n)?.primary || []).slice(0, 3).map(muscleLabel).filter(Boolean).join(', ');
+    return `<li role="option" id="pg-sugg-${i}" class="row pg-sugg__o${i === pgSugg.active ? ' on' : ''}" data-pg="sugg" data-v="${esc(n)}" aria-selected="${i === pgSugg.active}">
+      <span class="grow"><b>${esc(n)}</b>${muscles ? `<span class="t2 blk">${esc(muscles)}</span>` : ''}</span></li>`;
+  }).join('');
+  list.hidden = !pgSugg.names.length;
+  input.setAttribute('aria-expanded', String(!!pgSugg.names.length));
+  if (pgSugg.active >= 0) { input.setAttribute('aria-activedescendant', `pg-sugg-${pgSugg.active}`); document.getElementById(`pg-sugg-${pgSugg.active}`)?.scrollIntoView({ block: 'nearest' }); }
+  else input.removeAttribute('aria-activedescendant');
+}
+function deskPgSuggClose() { pgSugg.names = []; pgSugg.active = -1; deskPgSuggPaint(); }
+document.addEventListener('input', e => {
+  if (e.target.id !== 'pg-add') return;
+  pgSugg.names = deskPgSuggest(e.target.value); pgSugg.active = -1;
+  deskPgSuggPaint();
+});
+document.addEventListener('keydown', e => {
+  if (e.target.id !== 'pg-add') return;
+  const n = pgSugg.names.length;
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && n) {
+    e.preventDefault();
+    pgSugg.active = e.key === 'ArrowDown' ? (pgSugg.active + 1) % n : (pgSugg.active <= 0 ? n - 1 : pgSugg.active - 1);
+    deskPgSuggPaint();
+  } else if (e.key === 'Enter' && pgSugg.active >= 0 && n) {
+    e.target.value = pgSugg.names[pgSugg.active];
+  } else if (e.key === 'Escape' && n) { e.preventDefault(); deskPgSuggClose(); }
+});
+// Un appui sur une ligne ne fait pas quitter le champ (la liste resterait sinon ouverte sans focus)
+document.addEventListener('mousedown', e => { if (e.target.closest('#pg-sugg')) e.preventDefault(); });
+document.addEventListener('focusout', e => { if (e.target.id === 'pg-add' && pgSugg.names.length) deskPgSuggClose(); });
+document.addEventListener('click', e => {
+  const o = e.target.closest('[data-pg="sugg"]'), input = document.getElementById('pg-add');
+  if (!o || !input) return;
+  input.value = o.dataset.v;
+  input.form?.requestSubmit();
+});
 document.addEventListener('submit', e => {
   const f = e.target.closest('form[data-pg-form="add"]');
   if (!f) return;
   e.preventDefault();
   const input = document.getElementById('pg-add'), s = pg.draft?.sessions[pg.sel];
   const ex = deskPgNewExercise(input?.value);
+  pgSugg.names = []; pgSugg.active = -1;
   if (!s || !ex) { input?.focus(); return; }
   if (s.exercises.length >= DESK_PG_EX_MAX) { deskToast(`${DESK_PG_EX_MAX} exercices au plus par séance.`); return; }
   s.exercises.push(ex);

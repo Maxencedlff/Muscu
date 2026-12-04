@@ -72,6 +72,9 @@ const EXERCISE_CATALOGUE = [
   ['Développé incliné haltères',       'chest front_delts',      'triceps', 'halteres', 'incline dumbbell press|incline dumbbell bench press|incline db press'],
   ['Développé décliné',                'chest',                  'front_delts triceps', 'salle', 'decline bench press|decline press'],
   ['Développé couché machine',         'chest',                  'front_delts triceps', 'salle', 'chest press|chest press machine|machine chest press|chest press assis|presse pectorale|presse à pectoraux'],
+  // Machine convergente (Hammer Strength, iso-latérale) : les poignées se rapprochent en fin de poussée, chaque bras
+  // pousse seul ; mêmes muscles que le développé couché machine (demandé par le coach Elkoue, 04/12/2026)
+  ['Développé convergent',             'chest',                  'front_delts triceps', 'salle', 'développé convergent machine|converging chest press|iso-lateral chest press|iso lateral chest press|hammer strength bench|hammer strength chest press|chest press convergente'],
   ['Écarté haltères plat',             'chest',                  'front_delts', 'halteres', 'écarté haltères|écarté couché|dumbbell fly|dumbbell flyes|dumbbell flies'],
   ['Écarté poulie vis-à-vis',          'chest',                  'front_delts', 'salle', 'cable fly|crossover|écarté poulie|cable crossover|cable flyes|cable flies|écarté câble|écarté câbles'],
   ['Pec deck',                         'chest',                  'front_delts', 'salle', 'écarté machine|butterfly|peck deck|pec fly|pec dec|pec deck machine|machine fly|pec flyes'],
@@ -196,6 +199,9 @@ const EXERCISE_CATALOGUE = [
   ['Pistol squat assisté',             'quads glutes',           'adductors',   'aucun'],
   ['Pistol squat',                     'quads glutes',           'adductors abs', 'aucun', 'squat une jambe|pistol'],
   ['Shrimp squat',                     'quads glutes',           'hamstrings',  'aucun'],
+  // Genoux qui avancent, talons levés, hanches tendues : le droit fémoral, bi-articulaire, travaille étiré (demandé par
+  // le coach Elkoue, 04/12/2026) ; au poids du corps, avec un appui ou sur la machine
+  ['Sissy squat',                      'quads',                  '',            'aucun', 'sissy squat machine|sissy squats|sissy squat assisté|sissy'],
   ['Rowing sous une table',            'lats traps',             'rear_delts biceps', 'aucun'],
   ['Dead bug',                         'abs',                    'obliques',            'aucun'],
   ['Bird dog',                         'lower_back glutes',      'obliques front_delts', 'aucun', 'chien d\'arrêt'],
@@ -360,11 +366,13 @@ const PROGRESSIONS = [
   ['Pompes contre le mur', 'Pompes inclinées', 'Pompes sur les genoux', 'Pompes', 'Pompes déclinées', 'Pompes archer'],
   ['Suspension passive', 'Tractions australiennes', 'Tractions négatives', 'Tractions avec élastique', 'Tractions pronation', 'Tractions archer', 'Muscle-up'],
   ['Dips sur chaise', 'Dips négatifs', 'Dips'],
-  ['Squat sur chaise', 'Squat poids du corps', 'Pistol squat assisté', 'Pistol squat'],
+  ['Squat sur chaise', 'Squat poids du corps', 'Sissy squat', 'Pistol squat assisté', 'Pistol squat'],
   ['Pont fessier', 'Pont fessier unilatéral'],
   ['Dead bug', 'Gainage (planche)', 'Gainage creux', 'L-sit'],
   ['Relevés de jambes', 'Relevés de genoux suspendu', 'Toes to bar'],
   ['Pompes pike (épaules)', 'Pompes en équilibre (épaules)'],
+  // Machine guidée à deux mains, puis bras indépendants (convergente), puis haltères libres
+  ['Développé couché machine', 'Développé convergent', 'Développé couché haltères'],
 ];
 // { easier, harder } : noms voisins dans sa progression (null aux extrémités ou hors progression)
 function progressionOf(name) {
