@@ -49,6 +49,8 @@ const WIDTH_IN_NAME_RE = /serre|large|close grip|wide grip|narrow/;
 const ONE_HAND_RE      = /halter|dumbbell|\bdb\b|kettlebell|unilateral|un bras|une main|single arm|elastique|\bband\b/;
 const BAR_RE           = /barre|barbell|smith|\bez\b/;
 const CABLE_RE         = /poulie|cable|vis a vis/;
+// Développé à la machine (convergente comprise) : poignées fixes, mains en pronation ou neutres selon les poignées prises
+const MACHINE_PRESS_RE = /machine|chest press|convergent/;
 
 // Réglages proposés pour un exercice : { family, hand?: [...], width?: [...], tool?: [...] }, ou null
 // (répétitions seulement : ni maintien, ni cardio)
@@ -70,8 +72,8 @@ function gripOptionsFor(exLike) {
     else if (BAR_RE.test(k)) { o.tool = ['barre', 'ez']; if (o.hand) o.hand = ['supination', 'pronation']; }
     else { delete o.tool; delete o.width; }
   }
-  if (f.id === 'press' && !ONE_HAND_RE.test(k) && !/machine|chest press/.test(k)) delete o.hand;
-  if (f.id === 'press' && /machine|chest press/.test(k)) delete o.width;   // poignées fixes de la machine
+  if (f.id === 'press' && !ONE_HAND_RE.test(k) && !MACHINE_PRESS_RE.test(k)) delete o.hand;
+  if (f.id === 'press' && MACHINE_PRESS_RE.test(k)) delete o.width;   // poignées fixes de la machine
   if (f.id === 'deadlift' && ONE_HAND_RE.test(k)) delete o.hand;
   if (f.id === 'triceps' && /corde|rope/.test(k)) delete o.hand;
   // Rien qui contredise le nom (panel du 07/11 : « Tirage vertical prise large » + « Prise neutre · Deux

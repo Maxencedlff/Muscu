@@ -41,7 +41,7 @@ Programs
 • Tell the app what equipment you have at home (dumbbells, bands, kettlebell, bench…) and it suggests exercises that match.
 • Build your own programs and workouts, or let the program builder make one from your days and goals.
 • Import a program you already have: paste it, open a PDF, take a photo or dictate it. Moving from Strong or Hevy? Import their CSV export and keep your history.
-• The library has 191 exercises, each with its muscles, equipment and step-by-step instructions.
+• The library has 193 exercises, each with its muscles, equipment and step-by-step instructions.
 • Home takes each muscle's recovery into account to suggest today's workout.
 • Send a program to a friend in a message.
 

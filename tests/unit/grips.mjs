@@ -59,6 +59,7 @@ export default function ({ test, run, reset, sameJSON, assert }) {
     "Développé incliné haltères": 'press:hand',
     "Développé décliné": 'press:width',
     "Développé couché machine": 'press:hand',
+    "Développé convergent": 'press:hand',
     "Soulevé de terre": 'deadlift:hand',
     "Tractions pronation": 'pullup:width',
     "Tractions prise serrée": 'pullup:hand',

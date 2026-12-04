@@ -222,6 +222,7 @@ const BODYWEIGHT_SHARE = {
   'Tractions assistées (machine)': 0.95, 'Dips assistés (machine)': 0.95, 'Tractions avec élastique': 0.95,
   'Pompes': 0.65, 'Pompes diamant': 0.65, 'Pompes sur les genoux': 0.5, 'Pompes inclinées': 0.45, 'Pompes déclinées': 0.72,
   'Squat poids du corps': 0.88, 'Squat sauté': 0.88, 'Squat sur chaise': 0.88, 'Pistol squat': 0.94, 'Shrimp squat': 0.94,
+  'Sissy squat': 0.88,   // comme le squat : tout le corps au-dessus des chevilles monte et descend (de Leva 1996)
   'Fentes': 0.85, 'Fentes sautées': 0.85, 'Tractions australiennes': 0.6, 'Rowing sous une table': 0.6,
 };
 // Noms saisis librement (« Tractions lestées », « Dips lestés ») : mêmes familles reconnues par le nom

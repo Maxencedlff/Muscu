@@ -34,7 +34,7 @@ Programmes
 • PPL, Upper / Lower, Full Body, Bro Split et Arnold Split sont inclus, ainsi que deux programmes pour la maison, au poids du corps ou avec haltères.
 • Indique le matériel que tu as chez toi (haltères, élastiques, kettlebell, banc…) et l'app te propose les exercices qui vont avec.
 • Tu peux créer tes propres programmes et tes propres séances.
-• La bibliothèque compte 174 exercices, chacun avec ses muscles, son matériel et des consignes d'exécution.
+• La bibliothèque compte 193 exercices, chacun avec ses muscles, son matériel et des consignes d'exécution.
 • L'accueil tient compte de la récupération de chaque muscle pour te proposer la séance du jour.
 • Un programme s'envoie à un ami par message.
 
