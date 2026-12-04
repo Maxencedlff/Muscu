@@ -275,7 +275,7 @@ function dietItemRowHtml(it, pr, day) {
                 <span class="diet-item__sub num">${note ? `<span class="diet-item__swapped">${esc(note)}</span>` : ''}${esc(dietQtyText(eat))}${nums}</span>
               </span>
               <span class="diet-item__swap diet-item__swap--txt" aria-hidden="true">${icon('arrow.left.arrow.right', 16)}<span>Remplacer</span></span>
-            </button>`;
+            </button>${dietAltRowHtml(it, pr, day)}`;
 }
 
 // Aliment ajouté pour la journée, hors plan : « Ajouté aujourd'hui » en couleur d'action ; ⋯ : quantité ou retirer
@@ -348,7 +348,7 @@ function dietMealHtml(x, pr, day) {
   const emptyText = x.off ? `Retiré pour ${when}` : x.copyable ? 'Ajoute ce que tu manges' : 'Rien de prévu : ajoute ce que tu manges';
   // Titre : un repas coché se déplie au toucher ; pas coché, il est déjà ouvert (simple texte)
   const title = `${isNext ? '<span class="diet-meal__eyebrow">Ensuite</span>' : ''}
-              <span class="diet-meal__nameline"><span class="diet-meal__name">${esc(meal.name)}</span>${done ? `<span class="diet-meal__more" aria-hidden="true">${icon('chevron.down', 14)}</span>` : ''}</span>
+              <span class="diet-meal__nameline">${dietMealTimeHtml(meal)}<span class="diet-meal__name">${esc(meal.name)}</span>${done ? `<span class="diet-meal__more" aria-hidden="true">${icon('chevron.down', 14)}</span>` : ''}</span>
               ${(cleared || !meal.items.length) && !extras.length ? `<span class="diet-meal__macros">${emptyText}</span>`
                 : data.dietHideNumbers ? '' : `<span class="diet-meal__macros num"><span aria-hidden="true">${dietMacroLine(macros)}</span><span class="sr-text">${dietMacroSpoken(macros)}</span></span>`}`;
   // ⋯ : menu du repas (« Retirer ce repas pour aujourd'hui »), pour tout repas du plan pas encore retiré (jour vide
@@ -567,6 +567,7 @@ function renderNutrition(dayParam) {
         <h2 class="group-title">Repas</h2>
         ${pr.meals.length ? dietMacroLegendHtml() : ''}
         <div class="diet-meals">${meals}</div>
+        ${dietSuppsDayHtml(plan0)}
         ${waterNutritionHtml(day, { past })}
         ${shopEntryHtml(plan0)}
         ${dietSettingsCellHtml()}

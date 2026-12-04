@@ -360,4 +360,99 @@ def t_eleve_semaine(bench):
             R.check(not page.errors, f'{t} aucune erreur JS {page.errors[:2]}')
 
 
-run_main(R, [], once=[t_editeur, t_eleve, t_eleve_semaine])
+def plan_ajouts():
+    """Plan du coach avec les ajouts du 04/12 : heure du déjeuner, riz OU pâtes OU semoule (kcal égales), compléments."""
+    p = plan_coach()
+    p['fromCoach'] = {'coachId': 'c1', 'name': 'max', 'sentAt': 1}
+    p['meals'][0]['time'] = '12:30'
+    p['meals'][1]['items'][1]['alts'] = [
+        {'name': 'Pâtes sèches, standard, cuites, sans sel ajouté', 'food': 9811, 'fam': 'f', 'g': 255, 'per': {'k': 152, 'p': 5.3, 'c': 30, 'f': 0.8, 's': 0.01}},
+        {'name': 'Semoule ou graine de couscous, cuite, sans sel ajouté', 'food': 9683, 'fam': 'f', 'g': 255, 'per': {'k': 152, 'p': 4.8, 'c': 30.7, 'f': 0.4, 's': 0.01}}]
+    p['supps'] = [{'id': 's1', 'name': 'Créatine', 'dose': '5 g', 'when': 'Après la séance'}, {'id': 's2', 'name': 'Vitamine D', 'dose': '1 000 UI', 'when': 'Matin'}]
+    return p
+
+
+def t_ajouts(bench):
+    """Ajouts du 04/12 (audit coach) : aliments au choix d'un toucher, heure du repas, compléments ; éditeur de l'app."""
+    for dev in ('iPhone 13', 'Pixel 7'):
+        for theme in ('light', 'dark'):
+            t = tag(dev, theme)
+            with bench.frozen_page(NOW, ENG[dev], dev, theme) as page:
+                d = ppl_v2_today(now_ms=NOW)
+                own = json.loads(json.dumps(plan_coach()))
+                own['name'] = 'Mon plan'
+                d['dietPlans'] = {'dc_c1_aj': plan_ajouts(), 'd_mien0001': own}
+                d['dietActive'] = 'dc_c1_aj'
+                d['dietEmptyDays'] = False
+                open_app(page, theme, d)
+                page.evaluate("navigate('nutrition')")
+                page.wait_for_selector('.diet-alts')
+                R.check(nb(page.locator('.diet-meal[data-meal="m1"] .diet-meal__time').inner_text()) == '12 h 30', f'{t} heure devant le déjeuner')
+                chips = page.locator('.diet-item[data-item="i5"] + .diet-alts .diet-alt')
+                R.check(chips.count() == 2, f'{t} riz : 2 aliments au choix ({chips.count()})')
+                page.locator('.diet-meal[data-meal="m2"]').scroll_into_view_if_needed()
+                layout(page, t, 'au choix', '.diet-meals')
+                shot(page, LOT, f'20-au-choix-{t}')
+                kcal0 = page.evaluate("Math.round(dietDayProgress(data, data.dietActive).meals.find(x => x.meal.id === 'm2').macros.kcal)")
+                chips.first.click()
+                settle(page)
+                R.check(page.evaluate("dietDay(data, data.dietActive, localISO()).swaps.i5.food") == 9811, f'{t} pâtes prises d\'un toucher')
+                R.check(page.locator('.diet-item[data-item="i5"]').inner_text().find('Remplace') >= 0, f'{t} « Remplace Riz » dit sur la ligne')
+                on = page.locator('.diet-item[data-item="i5"] + .diet-alts .diet-alt[aria-pressed="true"]')
+                R.check(on.count() == 1 and 'Pâtes' in on.inner_text(), f'{t} choix en cours marqué')
+                shot(page, LOT, f'21-au-choix-pris-{t}')
+                on.click()
+                settle(page)
+                R.check(not page.evaluate("dietDay(data, data.dietActive, localISO()).swaps.i5"), f'{t} un toucher de plus remet le riz')
+                R.check(page.evaluate("Math.round(dietDayProgress(data, data.dietActive).meals.find(x => x.meal.id === 'm2').macros.kcal)") == kcal0, f'{t} totaux revenus')
+                supp = nb(page.inner_text('.nutrition-view .scr'))
+                R.check('Compléments' in supp and 'Créatine' in supp and '5 g · Après la séance' in supp, f'{t} compléments sous les repas')
+                page.locator('.nutrition-view .group-title:has-text("Compléments")').scroll_into_view_if_needed()
+                layout(page, t, 'compléments', '.nutrition-view .scr')
+                shot(page, LOT, f'22-complements-{t}')
+                # Plan du coach lu seul : choix et compléments dits
+                page.evaluate("navigate(makeRoute('diet-plan', 'dc_c1_aj'))")
+                page.wait_for_selector('.diet-alts-sub')
+                R.check('Au choix : Pâtes' in nb(page.inner_text('.diet-alts-sub')), f'{t} plan : « Au choix : … » sous le riz')
+                R.check(page.locator('[data-action="diet-supp-add"]').count() == 0, f'{t} plan du coach : compléments en lecture seule')
+                # Mon plan (éditeur) : heure, aliment au choix, complément
+                page.evaluate("navigate(makeRoute('diet-plan', 'd_mien0001'))")
+                page.wait_for_selector('[data-action="diet-meal-menu"]')
+                settle(page)
+                page.locator('[data-action="diet-meal-menu"]').first.click()
+                page.wait_for_selector('.ios-dialog__btn')
+                tap_dialog(page, 'Ajouter une heure')
+                page.wait_for_selector('.ios-dialog__input')
+                page.fill('.ios-dialog__input', '12h')
+                tap_dialog(page, 'OK')
+                settle(page)
+                R.check(page.evaluate("data.dietPlans.d_mien0001.meals[0].time") == '12:00', f'{t} heure tapée « 12h »')
+                page.locator('[data-action="diet-item-menu"][data-item="i5"]').click()
+                page.wait_for_selector('.ios-dialog__btn')
+                tap_dialog(page, 'Ajouter un aliment au choix')
+                page.wait_for_selector('#dietFoodSearch')
+                page.fill('#dietFoodSearch', 'pâtes')
+                settle(page)
+                page.locator('.sheet .diet-pick__list .diet-cand').first.click()
+                settle(page)
+                alts = page.evaluate("data.dietPlans.d_mien0001.meals[1].items.find(i => i.id === 'i5').alts")
+                same = page.evaluate("(() => { const it = data.dietPlans.d_mien0001.meals[1].items.find(i => i.id === 'i5'); return Math.abs(dietItemMacros(it).kcal - dietItemMacros(it.alts[0]).kcal); })()")
+                R.check(alts and alts[0]['food'] == 9811 and same <= 12, f'{t} pâtes au choix à kcal égales ({alts and alts[0]["g"]} g, écart {same:.0f} kcal)')
+                page.locator('[data-action="diet-supp-add"]').scroll_into_view_if_needed()
+                page.click('[data-action="diet-supp-add"]')
+                page.wait_for_selector('.ios-dialog__btn')
+                tap_dialog(page, 'Magnésium')
+                page.wait_for_selector('.ios-dialog__input')
+                page.fill('.ios-dialog__input', '300 mg')
+                tap_dialog(page, 'OK')
+                page.wait_for_selector('.ios-dialog__btn')
+                tap_dialog(page, 'Au coucher')
+                settle(page)
+                R.check(page.evaluate("data.dietPlans.d_mien0001.supps") == [{'id': page.evaluate("data.dietPlans.d_mien0001.supps[0].id"), 'name': 'Magnésium', 'dose': '300 mg', 'when': 'Au coucher'}],
+                        f'{t} complément ajouté en 3 touchers')
+                layout(page, t, 'éditeur', '.diet-plan-view .scr')
+                shot(page, LOT, f'23-editeur-{t}')
+                R.check(not page.errors, f'{t} aucune erreur JS {page.errors[:2]}')
+
+
+run_main(R, [], once=[t_editeur, t_eleve, t_eleve_semaine, t_ajouts])

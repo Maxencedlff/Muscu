@@ -447,6 +447,25 @@
     "coach-presc-effort"
    ],
    "desc": "Effort visé prescrit par le coach, par exercice : RPE (6 à 10) ou RIR (0 à 5) et % du 1RM (30 à 100), réglés sur l'écran Charge et reps de l'app et dans les Réglages d'un exercice du site ; l'élève les voit sous le nom en séance avec la charge tirée de son 1RM estimé (« ≈ 82,5 kg », jamais écrite dans les cases) ; l'import de programme les remplit quand c'est sans ambiguïté"
+  },
+  {
+   "id": "nutrition.aliments-au-choix",
+   "actions": [
+    "diet-alt"
+   ],
+   "desc": "Plan de nutrition : le coach propose 1 à 3 aliments au choix à la place d'un aliment (« riz OU pâtes OU patate douce »), quantités calculées à calories égales (site du coach et éditeur de l'app : « Ajouter un aliment au choix ») ; l'élève en prend un d'un toucher dans Nutrition pour la journée, compté dans ses totaux, un toucher de plus remet l'aliment prévu"
+  },
+  {
+   "id": "nutrition.complements",
+   "actions": [
+    "diet-supp-add",
+    "diet-supp-menu"
+   ],
+   "desc": "Plan de nutrition : section Compléments (nom libre ou proposé, dose, moment ; sans calories), écrite par le coach (site et app) ou par la personne pour son plan, affichée sous les repas dans Nutrition"
+  },
+  {
+   "id": "nutrition.heure-repas",
+   "desc": "Plan de nutrition : heure facultative d'un repas (« 12 h 30 »), réglée par le coach (site, menu du repas de l'app), affichée devant le nom du repas dans Nutrition et dans le plan"
   }
  ]
 }

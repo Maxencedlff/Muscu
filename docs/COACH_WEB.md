@@ -40,6 +40,7 @@ coach-web/js/desk/diet-lib.js, diet-pick.js           plans diète : liste (#/pl
 coach-web/js/desk/install-model.js, install.js   installer le site sur cet appareil (section « Installer sur cet appareil »)
 coach-web/manifest.webmanifest, sw.js, offline.html, css/offline.css, icons/   site installable (même section) ; css/desk-install.css : son rappel et sa feuille Safari
 coach-web/js/desk/diet-shop.js       plans diète : aperçu de la liste de courses d'un plan (règles de js/data/shopping.js, lecture seule)
+coach-web/js/desk/diet-more.js       plans diète : compléments, aliments « au choix », heure du repas, objectifs en g/kg, « Coller une liste » (css/desk-diete.css)
 coach-web/js/desk/visio.js  visio : boutons « Appel vidéo » et « Proposer une visio » de la fiche, visios prévues, appel qui sonne, écran d'appel commun avec l'app (docs/VISIO.md)
 coach-web/js/desk/phases.js planning de l'élève modifiable (onglet Semaines : phases, ajouter, modifier, supprimer ; coach_plan_save, coach_plan_delete) ; css/desk-phases.css : ses couleurs
 coach-web/js/desk/main.js   routes, gestes, clavier, inactivité, confirmation avant de quitter, démarrage (deskStart)
@@ -901,6 +902,20 @@ d'un plan existant seulement ; l'éditeur n'existait que dans l'app). Rien n'est
   `js/data/shopping.js`, docs/NUTRITION_V1.md « Liste de courses ») ; plan entraînement / repos : séances par semaine
   (− et +, 4 d'office) ; « Copier la liste » (même texte que le partage de l'app). Lecture seule, rien de gardé ni
   d'envoyé ; le brouillon affiché compte, enregistré ou non.
+- **Ajouts de l'audit coach du 04/12/2026** (`js/desk/diet-more.js`, `css/desk-diete.css`, logique `js/data/diet-extras.js`) :
+  « Au choix » sur un aliment (1 à 3 aliments que l'élève peut prendre à la place, quantité à kcal égales, recalculée
+  quand la quantité change ; une puce par choix, × pour le retirer) ; heure facultative du repas (Options du repas,
+  affichée devant son nom) ; **Compléments** du plan (nom proposé ou libre, dose, moment ; sans calories) ; « Calculer en
+  g/kg » dans les objectifs (poids de l'élève pris de sa dernière pesée partagée, sinon à taper ; protéines, glucides,
+  lipides → grammes, calories des trois) ; **« Coller une liste »** par repas (lignes « 60 g flocons d'avoine », « 2
+  oeufs », colonnes d'Excel, titres « Déjeuner : » qui rangent la suite dans ce repas, créé s'il manque ; chaque ligne
+  lue en direct, une ligne douteuse corrigée dans sa liste ou ignorée ; plusieurs lignes collées dans la recherche
+  ouvrent ce dialogue). Recherche : « 60 avoine » ou « riz 150 g » puis Entrée ajoute aussitôt et garde la recherche
+  ouverte (2 gestes par aliment) ; les mots courants seuls (« banane », « pomme », « lait ») donnent l'aliment simple en
+  tête (`SEARCH_PICKS` de `js/data/food-swap.js`), le pluriel tapé trouve le singulier. Un plan neuf jamais touché se
+  quitte sans « Quitter sans enregistrer ? ». Limite connue : un iPhone du coach resté sur une version d'avant ces champs
+  les retire des plans de son compte à la prochaine synchro (il ne les connaît pas) ; ce qui est envoyé aux élèves n'est
+  pas touché. Tests : `tests/test_coach_web_diete_plus.py` (Chromium et WebKit, sombre et clair), `tests/unit/diet-extras.mjs`.
 - **Annuler / Rétablir** (boutons, Ctrl ou ⌘ + Z, Maj + Z ou Ctrl + Y, aussi dans un champ de l'éditeur : chaque frappe
   change déjà le plan) : 80 gestes, la frappe dans un même champ n'en fait qu'un. Ctrl ou ⌘ + S enregistre. Raccourcis
   actifs seulement sur l'écran de l'éditeur ; le brouillon est oublié dès qu'on quitte l'éditeur.

@@ -98,7 +98,7 @@ function dietPlanItemCell(plan, meal, it, ro) {
   const m = dietItemMacros(it);
   const inner = `${dietFoodIconHtml(it)}<span class="cell__body"><span class="cell__title">${esc(foodName(it.name))}</span>
       <span class="cell__sub num">${dietSrPair(`${esc(dietQtyText(it))} · ${dietN(m.kcal)} kcal${it.ecalc ? ' (calculées)' : ''} · ${dietMacroAbbr(m)}`,
-        `${esc(dietQtySpoken(it))}, ${dietN(m.kcal)} kilocalories${it.ecalc ? ' calculées' : ''}, ${dietMacroGramsSpoken(m)}`)}</span></span>`;
+        `${esc(dietQtySpoken(it))}, ${dietN(m.kcal)} kilocalories${it.ecalc ? ' calculées' : ''}, ${dietMacroGramsSpoken(m)}`)}</span>${dietAltsSubHtml(it)}</span>`;
   return ro ? `<div class="cell">${inner}</div>`
     : `<button class="cell cell--nav" data-action="diet-item-menu" data-swipe-del="diet-plan-item-del" data-meal="${esc(meal.id)}" data-item="${esc(it.id)}">${inner}${icon('chevron.right', 16)}</button>`;
 }
@@ -117,7 +117,7 @@ function renderDietPlan(id, dayParam) {
   const right = ro || dayScreen ? '' : `<button class="navbar__text" data-action="diet-rename" data-id="${esc(id)}">Renommer</button>`;
   const meals = dietShownMeals(plan).map(meal => `
         <div class="group-title group-title--row diet-meal-title">
-          <span>${esc(meal.name)}</span>
+          <span>${dietMealTimeHtml(meal)}${esc(meal.name)}</span>
           ${ro ? '' : `<button class="group-title__btn diet-meal-edit" data-action="diet-meal-menu" data-meal="${esc(meal.id)}" aria-label="Modifier le repas ${esc(meal.name)}">Modifier</button>`}
         </div>
         <div class="group">
@@ -157,7 +157,7 @@ function renderDietPlan(id, dayParam) {
         ${personal && filled ? `<div class="group group--gap"><button class="cell cell--action" data-action="diet-clear-meals" data-id="${esc(id)}">${icon('trash', 20)}<span>Vider les repas types</span></button></div>` : ''}
         ${!ro && personal ? dietHiddenMealsHtml(plan) : ''}
         ${ro || !showMeals || plan.meals.length >= DIET_MEAL_MAX ? '' : `<div class="group group--gap"><button class="cell cell--action" data-action="diet-add-meal" data-id="${esc(id)}">${icon('plus', 20)}<span>Ajouter un repas</span></button></div>`}
-        ${dayScreen ? dietDayFootHtml(id, root, di, ro) : dietPlanActsHtml(id, root, ro)}
+        ${dayScreen ? dietDayFootHtml(id, root, di, ro) : dietSuppsGroupHtml(id, root, ro) + dietPlanActsHtml(id, root, ro)}
         ${dietSourceFoot()}
       </div>
     </div>`;
@@ -771,6 +771,7 @@ registerActions({
       ...(ed.plan.meals.length < DIET_MEAL_MAX ? [{ label: 'Dupliquer ce repas', value: 'copy' }] : []),
       ...(ed.root.days ? [{ label: 'Copier vers d\'autres jours…', value: 'days' }] : []),
       { label: meal.note ? 'Modifier la consigne' : 'Ajouter une consigne', value: 'note' },
+      { label: meal.time ? 'Changer l\'heure' : 'Ajouter une heure', value: 'time' },
       ...(i > 0 ? [{ label: 'Monter', value: 'up' }] : []),
       ...(i < ed.plan.meals.length - 1 ? [{ label: 'Descendre', value: 'down' }] : []),
       // Repas de base : masqué, jamais supprimé (« supprimer le dîner n'a aucun sens », 16/11) ; repas ajouté : supprimé
@@ -792,6 +793,8 @@ registerActions({
       if (r == null) return;
       const note = dietText(r, DIET_NOTE_MAX);
       if (note) meal.note = note; else delete meal.note;
+    } else if (choice === 'time') {
+      if (!(await dietAskMealTime(meal))) return;   // js/features/diet-extras-ui.js
     } else if (choice === 'up' || choice === 'down') {
       moveItem(ed.plan.meals, i, choice === 'up' ? i - 1 : i + 1);
     } else if (choice === 'hide') {
@@ -848,6 +851,8 @@ registerActions({
     const choice = await dialog({ type: 'sheet', title: foodName(it.name), message: `${dietQtyText(it)} : ${dietN(dietItemMacros(it).kcal)} kcal, ${dietMacroWords(dietItemMacros(it))}${it.of ? `. Valeurs Ciqual : ${foodName(it.of)}` : ''}`, actions: [
       { label: 'Remplacer par un équivalent', value: 'swap' },
       { label: 'Changer la quantité', value: 'qty' },
+      ...((it.alts?.length || 0) < DIET_ALT_MAX ? [{ label: 'Ajouter un aliment au choix', value: 'alt' }] : []),
+      ...(it.alts?.length ? [{ label: 'Retirer les aliments au choix', value: 'alt-clear' }] : []),
       ...(dietShownMeals(ed.plan).length > 1 ? [{ label: 'Déplacer vers…', value: 'move' }] : []),
       { label: 'Retirer du repas', value: 'remove', style: 'destructive' },
       { label: 'Annuler', style: 'cancel' },
@@ -873,6 +878,11 @@ registerActions({
       if (!q) return;
       it.g = q.g;
       if (q.por) it.por = q.por; else delete it.por;
+      dietRescaleAlts(it);   // aliments au choix : toujours à kcal égales
+    } else if (choice === 'alt') {
+      if (!(await dietAddAltFlow(it))) return;
+    } else if (choice === 'alt-clear') {
+      delete it.alts;
     } else if (choice === 'move') {
       dietMovePlanItem(ed, meal, it);
       return;

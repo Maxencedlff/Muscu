@@ -113,14 +113,31 @@ function foodMatchScore(key, words) {
   const parts = key.split(' ');
   let score = 0;
   for (const w of words) {
-    const i = parts.findIndex(p => p.startsWith(w));
+    let i = parts.findIndex(p => p.startsWith(w));
+    // Pluriel tapé (« 2 oeufs », « bananes ») : le nom au singulier compte aussi
+    const sg = i < 0 && w.length > 3 && /[sx]$/.test(w) ? w.slice(0, -1) : null;
+    if (sg) i = parts.findIndex(p => p === sg);
     if (i < 0) return 0;
-    score += (parts[i] === w ? 3 : 2) + (i === 0 ? 4 : 0);
+    score += (parts[i] === w || parts[i] === sg ? 3 : 2) + (i === 0 ? 4 : 0);
   }
   return score * 100 - key.length;
 }
 const SEARCH_COOKED_BONUS = 40;
 const SEARCH_STAPLE_BONUS = 20;
+// Mot courant tapé seul (« banane », « pomme », « lait ») : l'aliment qu'on veut dire 9 fois sur 10 passe en tête, et
+// Entrée le prend (audit coach du 04/12 : « banane » donnait la banane plantain cuite, « pomme » la pomme de terre)
+const SEARCH_PICKS = new Map(Object.entries({ banane: 13005, pomme: 13039, poire: 13037, orange: 13034, tomate: 20385, lait: 19041,
+  beurre: 16400, amande: 15000, amandes: 15000, pain: 7001, yaourt: 19593, 'fromage blanc': 19646, carotte: 20009, jambon: 28902,
+  noisette: 15004, noisettes: 15004, cacahuete: 15001, cacahuetes: 15001, raisin: 13395, avoine: 32140, citron: 13009, melon: 13026,
+  saumon: 26036, oeuf: 22010, oeufs: 22010, riz: 9104, pates: 9811, poulet: 36018, dinde: 36306, thon: 26039, 'patate douce': 4102,
+  'pomme de terre': 4003, 'pommes de terre': 4003, semoule: 9683, quinoa: 9341, lentilles: 20587, lentille: 20587, kiwi: 13021,
+  fraise: 13014, fraises: 13014, ananas: 13002, mangue: 13025, avocat: 13004, courgette: 20020, brocoli: 20304, concombre: 20019,
+  oignon: 20034, champignon: 20056, champignons: 20056, poivron: 20041, 'haricots verts': 20030, 'haricot vert': 20030, miel: 31008,
+  sucre: 31016, cafe: 18004, the: 18020, emmental: 12115, mozzarella: 19590, comte: 12110, parmesan: 12120, gruyere: 12114 }));
+const SEARCH_PICK_BONUS = 1000;
+// Nom dont la première partie (avant la virgule) est exactement le mot tapé (« Banane, chair… » face à « Banane plantain ») :
+// le produit simple avant ses variantes
+const SEARCH_HEAD_BONUS = 30;
 // [{ food, own }] : mes aliments perso (own) puis ceux de la base, les meilleurs d'abord
 function searchFoods(query, { limit = 40, own = [] } = {}) {
   const words = foodKey(query).split(' ').filter(Boolean);
@@ -134,7 +151,11 @@ function searchFoods(query, { limit = 40, own = [] } = {}) {
   const cookAsked = foodQuerySaysCook(query);
   const tie = f => (cookAsked ? 0 : foodCookTag(f) === 'cuit' ? SEARCH_COOKED_BONUS : 0) + (SWAP_STAPLES.has(f.code) ? SEARCH_STAPLE_BONUS : 0)
     - (SWAP_VARIANT.test(f.key) ? SWAP_VARIANT_PENALTY : 0) - (SWAP_RARE.test(f.key) ? SWAP_RARE_PENALTY : 0);
-  const base = (foodDb?.foods || []).map(f => { const m = foodMatchScore(f.key, words); return { food: f, own: false, score: m > 0 ? m + tie(f) : 0 }; });
+  // Mot pas fini (« bana », 3 lettres au moins) : le mot courant le plus court qui commence ainsi
+  const typed = words.join(' ');
+  const pick = SEARCH_PICKS.get(typed) ?? SEARCH_PICKS.get(typed.replace(/(?<=\w{3})[sx]$/, '')) ?? (typed.length >= 3 ? [...SEARCH_PICKS.keys()].filter(k => k.startsWith(typed)).sort((a, b) => a.length - b.length).map(k => SEARCH_PICKS.get(k))[0] : undefined);
+  const head = f => (foodKey(f.name.split(',')[0]) === typed ? SEARCH_HEAD_BONUS : 0) + (pick && f.code === pick && !f.alias ? SEARCH_PICK_BONUS : 0);
+  const base = (foodDb?.foods || []).map(f => { const m = foodMatchScore(f.key, words); return { food: f, own: false, score: m > 0 ? m + tie(f) + head(f) : 0 }; });
   return [...mine, ...base].filter(x => x.score > 0).sort((a, b) => b.score - a.score || a.food.name.localeCompare(b.food.name, 'fr')).slice(0, limit);
 }
 // Aliment choisi → aliment du plan (valeurs pour 100 g recopiées)

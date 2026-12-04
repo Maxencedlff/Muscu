@@ -1,0 +1,30 @@
+/* Plans diète, ajouts du 04/12/2026 (js/desk/diet-more.js) : « Au choix », heure du repas, compléments, g/kg, liste collée.
+   Mêmes jetons que desk.css (clair et sombre) ; orange seulement sur les boutons pleins. */
+.dt-it { grid-template-columns: minmax(150px, 1fr) 156px 104px auto; }
+.dt-alts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; color: var(--label2); padding: 0 0 2px; }
+.dt-alt { display: inline-flex; align-items: center; gap: 0; background: var(--fill); color: var(--label); border-radius: 999px; padding: 0 0 0 14px; min-height: 44px; }
+.dt-alt .btn.ic { min-width: 44px; min-height: 44px; padding: 0; border-radius: 999px; }
+.dt-time { color: var(--label2); font-weight: 500; margin-right: 8px; }
+.dt-timein { width: 128px; }
+.dt-addrow { display: flex; align-items: center; }
+.dt-addrow .dt-add { flex: 1; }
+.dt-addrow .dt-paste { flex: none; padding: 10px 14px; }
+.dt-supps { list-style: none; margin: 0; padding: 0; }
+.dt-supp { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 6px; align-items: center; padding: 8px 6px 8px 14px; }
+.dt-supp .in[data-k="name"] { grid-column: 1 / 3; font-weight: 600; }
+.dt-supp + .dt-supp::before { content: ""; position: absolute; top: 0; right: 0; left: 14px; border-top: .5px solid var(--sep); }
+.dt-supp .in { width: 100%; min-width: 0; }
+.dt-addsupp { margin-top: 8px; }
+.dt-pkg { margin: 0 0 12px; }
+.dt-pkg .ck-acts { justify-content: flex-end; }
+.dt-tip { color: var(--label); font-weight: 600; margin: 0 0 8px; }
+.dt-paste .dt-ta, .dt-dlg #dtl-text { width: 100%; font: inherit; }
+.dt-pr { gap: 12px; min-height: 52px; --inset: 14px; }
+.dt-pq { flex: none; min-width: 84px; color: var(--label2); }
+.dt-pr .sel select { width: 100%; }
+.dt-pr.warn .t2 { color: var(--label); font-weight: 600; }
+.dt-pr.bad .t2 { color: var(--badge); }
+.dt-ph { min-height: 40px; background: var(--cell2); }
+@media (max-width: 899px) {
+  .dt-it { grid-template-columns: minmax(0, 1fr) auto; }
+}

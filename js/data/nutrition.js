@@ -95,9 +95,11 @@ function cleanDietItem(it) {
   const por = cleanDietPortion(it.por, Math.round(g));
   // of : aliment Ciqual dont un alias tient ses valeurs (« Crème de riz » : « Farine de riz »), dit sous son nom
   const of = food ? dietCutName(it.of) : '';
+  // Remplacements choisis par le coach (« riz OU pâtes ») : js/data/diet-extras.js
+  const alts = it.alts !== undefined ? cleanDietAlts(it.alts, { name }) : null;
   return { id: typeof it.id === 'string' && DIET_PART_RE.test(it.id) ? it.id : uid(), name, food,
     fam: DIET_FAMS.includes(it.fam) ? it.fam : dietFamOf(per), g: Math.round(g), per, src, ...(it.ecalc === true ? { ecalc: true } : {}),
-    ...(por ? { por } : {}), ...(of && of !== name ? { of } : {}) };
+    ...(por ? { por } : {}), ...(of && of !== name ? { of } : {}), ...(alts ? { alts } : {}) };
 }
 // Unité choisie pour afficher la quantité (« 2 œufs ») : { n, u, pl, g } (n unités de g grammes, js/data/food-portions.js).
 // Gardée seulement si elle redonne la quantité en grammes (à 1 g près) : it.g fait toujours foi
@@ -115,6 +117,8 @@ function cleanDietMeal(m) {
   const out = { id: typeof m.id === 'string' && DIET_PART_RE.test(m.id) ? m.id : uid(), name: dietText(m.name, DIET_NAME_MAX) || 'Repas', items };
   const note = dietText(m.note, DIET_NOTE_MAX);
   if (note) out.note = note;
+  const time = cleanDietTime(m.time);   // heure du repas, facultative (js/data/diet-extras.js)
+  if (time) out.time = time;
   if (DIET_BASE_KEYS.includes(m.base)) out.base = m.base;
   if (m.hidden === true) out.hidden = true;
   return out;
@@ -228,6 +232,8 @@ function cleanDietPlan(p) {
   if (days) out.days = days;
   const consigne = cleanConsigne(p.consigne);   // store.js (résolu à l'appel)
   if (consigne) out.consigne = consigne;
+  const supps = cleanDietSupps(p.supps);   // compléments (js/data/diet-extras.js)
+  if (supps) out.supps = supps;
   if (p.archived === true) out.archived = true;
   if (Number.isFinite(p.updatedAt) && p.updatedAt > 0) out.updatedAt = p.updatedAt;
   const fc = p.fromCoach;
@@ -830,7 +836,7 @@ function dietSetSwap(d, planId, itemId, newItem, day = dietDayKey()) {
   dietShareGesture();   // suivi de la diète partagé : envoi 5 s après le dernier geste (js/data/diet-share.js)
   const e = dietDay(d, planId, day);
   const swaps = { ...e.swaps };
-  const c = newItem ? cleanDietItem({ ...newItem, id: itemId }) : null;
+  const c = newItem ? cleanDietItem({ ...newItem, alts: undefined, id: itemId }) : null;
   if (c) swaps[itemId] = c; else delete swaps[itemId];
   dietWriteDay(d, day, { ...e, swaps });
   return !!c;
@@ -1094,7 +1100,7 @@ function dietCopyMeal(plan, mealId) {
   const i = plan?.meals.findIndex(m => m.id === mealId) ?? -1;
   if (i < 0 || plan.meals.length >= DIET_MEAL_MAX) return null;
   const m = plan.meals[i];
-  const copy = { ...m, id: uid(), name: dietText(`${m.name} (copie)`, DIET_NAME_MAX), items: m.items.map(it => ({ ...it, id: uid() })) };
+  const copy = { ...m, id: uid(), name: dietText(`${m.name} (copie)`, DIET_NAME_MAX), items: m.items.map(it => ({ ...JSON.parse(JSON.stringify(it)), id: uid() })) };
   plan.meals.splice(i + 1, 0, copy);
   return copy.id;
 }
@@ -1131,8 +1137,10 @@ function dietToSent(plan) {
   const c = cleanDietPlan(plan);
   if (!c) return null;
   const diet = { name: c.name, meals: c.meals.filter(m => !m.hidden).map(m => ({ id: m.id, name: m.name, ...(m.note ? { note: m.note } : {}),
+    ...(m.time ? { time: m.time } : {}),
     items: m.items.map(it => ({ id: it.id, name: it.name, food: it.food, fam: it.fam, g: it.g, per: it.per, src: it.src, ...(it.ecalc ? { ecalc: true } : {}),
-      ...(it.por ? { por: it.por } : {}) })) })) };
+      ...(it.por ? { por: it.por } : {}), ...(it.alts ? { alts: it.alts } : {}) })) })) };
+  if (c.supps) diet.supps = c.supps;
   if (c.targets) diet.targets = c.targets;
   if (c.consigne) diet.consigne = c.consigne;
   // Jours (entraînement / repos, semaine) : en plus, format v1 gardé ; une app d'avant affiche le jour 1 chaque jour
