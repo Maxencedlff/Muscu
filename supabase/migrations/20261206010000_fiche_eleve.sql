@@ -53,10 +53,22 @@ revoke all on public.coach_student_profiles from public, anon, authenticated, se
 -- créé une fois pour ce coach (jamais recréé, même supprimé).
 create table private.coach_welcome (
   coach_id    uuid primary key references auth.users(id) on delete cascade,
-  template_id uuid references public.coach_checkin_templates (id) on delete set null,
+  template_id uuid,   -- modèle du coach ; pas de clé étrangère (retour arrière des bilans seul possible) : déclencheur
   seeded_at   timestamptz not null default now()
 );
 revoke all on private.coach_welcome from public, anon, authenticated, service_role;
+
+-- Modèle supprimé : plus rien d'envoyé d'office (comme on delete set null, sans lier les tables des bilans à celle-ci)
+create function private.coach_checkin_templates_welcome_gone() returns trigger
+  language plpgsql security definer set search_path = '' as
+$$
+begin
+  update private.coach_welcome w set template_id = null where w.coach_id = old.coach_id and w.template_id = old.id;
+  return null;
+end
+$$;
+create trigger coach_checkin_templates_welcome_gone after delete on public.coach_checkin_templates
+  for each row execute function private.coach_checkin_templates_welcome_gone();
 
 -- ── Forme canonique (mêmes règles que cleanCoachProfile, js/data/coach-profile.js) ──
 
@@ -367,6 +379,7 @@ create trigger coach_checkin_requests_profile after update of answered_at on pub
 
 -- ── Droits ───────────────────────────────────────────────
 
+revoke all on function private.coach_checkin_templates_welcome_gone() from public, anon, authenticated, service_role;
 revoke all on function private.profile_gear() from public, anon, authenticated, service_role;
 revoke all on function private.profile_text_ok(jsonb, int) from public, anon, authenticated, service_role;
 revoke all on function private.profile_data_ok(jsonb) from public, anon, authenticated, service_role;

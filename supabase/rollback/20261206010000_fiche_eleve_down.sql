@@ -6,6 +6,7 @@
 -- site gardent leur repli (fiche indisponible). Rejouable.
 drop trigger if exists coach_checkin_requests_profile on public.coach_checkin_requests;
 drop trigger if exists coach_links_welcome on public.coach_links;
+drop trigger if exists coach_checkin_templates_welcome_gone on public.coach_checkin_templates;
 drop function if exists public.coach_student_profile(uuid);
 drop function if exists public.coach_student_profile_save(uuid, jsonb, text);
 drop function if exists public.student_profile();
@@ -24,5 +25,6 @@ drop function if exists private.profile_notes_ok(text);
 drop function if exists private.profile_data_ok(jsonb);
 drop function if exists private.profile_text_ok(jsonb, int);
 drop function if exists private.profile_gear();
+drop function if exists private.coach_checkin_templates_welcome_gone();
 drop table if exists public.coach_student_profiles;
 drop table if exists private.coach_welcome;
