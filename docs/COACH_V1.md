@@ -271,3 +271,21 @@ Parcours réel d'une coach peu à l'aise avec la technique, sur iPhone SE, puis 
   au lieu d'en créer un autre (`coachReusableInvite`).
 - **Charge prescrite** : bas de la fourchette écrit en vrai chiffre (plus un texte d'exemple gris) ; « Lourde » et
   « Allégée » au lieu de « Top set » et « Back-off » (TECHS, js/data/intensif.js).
+
+## Fiche profil (vague B, 04/12/2026)
+
+Fiche de l'élève tenue par son coach : objectifs, niveau, jours disponibles et durée d'une séance, matériel, blessures et
+douleurs, allergies, plus des **notes privées** que l'élève ne voit jamais. Serveur :
+`supabase/migrations/20261206010000_fiche_eleve.sql` (table `coach_student_profiles`, clé vers le lien : effacée en
+quittant le coach, en étant retiré ou avec un des comptes). Forme des données : `cleanCoachProfile` de
+`js/data/coach-profile.js`, la seule acceptée (`invalid_profile` sinon) ; 120 enregistrements par heure.
+
+- App, coach : cellule « Profil » de la fiche d'un élève (résumé « Intermédiaire · 3 j/sem · 60 min · Salle »), feuille
+  d'édition (puces d'un toucher, textes, notes avec cadenas), « Enregistrer ».
+- App, élève : « Ma fiche » dans Mon coach, en lecture seule, sans les notes ; rien si la fiche est vide.
+- Bilan « Accueil » : modèle créé une fois par coach (`coach_welcome`, appelé à l'ouverture de Mes élèves et au démarrage
+  du site), envoyé d'office à chaque nouvel élève ; ses réponses (questions `qprof…`) remplissent les champs vides de la
+  fiche, jamais ce que le coach a écrit (`coachProfileFromWelcome`, mêmes règles que `private.profile_fill`).
+- Serveur sans la migration (PGRST202) : rien ne s'affiche dans l'app, le site dit que la fiche arrive bientôt.
+- Tests : `tests/unit/coach-profile.mjs`, `tests/test_coach_profil.py` (app), `tests/test_coach_web_profil.py` (site),
+  faux serveur `tests/fake_profile.py`.

@@ -54,6 +54,7 @@ const DESK_ICONS = {
   // Installer sur cet appareil (js/desk/install.js) : flèche qui descend dans un plateau ; fermer : croix
   install: '<path d="M12 4v10M7.5 9.5 12 14l4.5-4.5M5 15.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2.5"/>',
   close: '<path d="m7 7 10 10M17 7 7 17"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.25"/><path d="M8 10.5V7.75a4 4 0 0 1 8 0v2.75"/>',
   bandage: '<rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-45 12 12)"/><path d="M11 11h.01M13 13h.01M13 11h.01M11 13h.01"/>',
 };
 function deskIcon(name, cls = '') { return `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${DESK_ICONS[name] || ''}</svg>`; }

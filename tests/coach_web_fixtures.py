@@ -26,6 +26,7 @@ from zoneinfo import ZoneInfo
 
 from fake_account import FAKE_ACCOUNT
 from fake_checkins import FAKE_CHECKINS
+from fake_profile import FAKE_PROFILE
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TZ = ZoneInfo('Europe/Paris')
@@ -394,6 +395,7 @@ def open_desk(browser, url, *, width, height=900, theme='dark', touch=False, see
     page.add_init_script(FAKE_ACCOUNT)
     page.add_init_script(FAKE_GOOGLE)
     page.add_init_script(FAKE_CHECKINS)
+    page.add_init_script(FAKE_PROFILE)
     if seed:
         page.add_init_script(COACH_WEB_SEED)
     if seed and checkins:

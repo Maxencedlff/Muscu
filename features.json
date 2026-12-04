@@ -422,6 +422,13 @@
     "ckm-coach-hide"
    ],
    "desc": "Bilan : vidéo d'une exécution (60 s) et message vocal (2 min) joints par l'élève, chiffrés de bout en bout pour son coach (clé des photos de bilan), retrait à tout moment ; coach : lecture dans l'app avec Face ID et sur coach.mdlf.app (module natif MdlfCheckinMedia, build)"
+  },
+  {
+   "id": "coach.fiche-profil",
+   "actions": [
+    "coach-profile-edit"
+   ],
+   "desc": "Fiche profil de l'élève tenue par son coach : objectifs, niveau, jours et durée, matériel, blessures, allergies, notes privées jamais vues par l'élève (cellule Profil de la fiche et feuille d'édition dans l'app, onglet Profil sur le site) ; l'élève voit « Ma fiche » en lecture seule dans Mon coach. Bilan « Accueil » envoyé d'office à un nouvel élève, ses réponses remplissent les champs vides de la fiche. Migration 20261206010000_fiche_eleve.sql"
   }
  ]
 }

@@ -16,7 +16,8 @@
 'use strict';
 
 const bl = { setup: null, kind: null, loading: false, at: 0, sel: null, mode: 'edit', draft: null, saved: '', open: null,
-  recip: false, group: null, own: null, list: false, busy: false, tried: false, addQ: false, focus: null };
+  recip: false, group: null, own: null, list: false, busy: false, tried: false, addQ: false, focus: null,
+  welcome: undefined };   // welcome : modèle envoyé à chaque nouvel élève (null : aucun ; undefined : serveur sans la fiche profil)
 
 const DESK_CK_GROUP_LABEL = Object.fromEntries(CHECKIN_GROUPS);
 const DESK_CK_ERRORS = {
@@ -47,6 +48,9 @@ async function deskOpenBilans({ force = false, keep = false, quiet = false } = {
   if (!force && bl.setup && Date.now() - bl.at < DESK_REFRESH_MS) return;
   bl.loading = !bl.setup;
   if (bl.loading) deskRender();
+  // Modèle « Accueil » (envoyé d'office à chaque nouvel élève) : lu d'abord, le serveur le crée au premier appel
+  const w = await deskRpc('coach_welcome');
+  bl.welcome = w.ok ? (typeof w.data?.template === 'string' ? w.data.template : null) : undefined;
   const r = await deskLoadSetup();
   bl.loading = false;
   bl.at = Date.now();
@@ -214,8 +218,17 @@ function deskCkSendHtml() {
     <button type="button" class="btn tint" id="ck-send-now" data-ck="send-now" ${canSend ? '' : 'aria-disabled="true"'}>${deskIcon('send', 'sm')}Envoyer</button></div></div>` : '';
   return `<section class="gblock" aria-labelledby="h-freq"><h2 class="gh" id="h-freq">Fréquence</h2>
     <div class="seg grid2" role="radiogroup" aria-labelledby="h-freq">${freqs}</div>
-    <div class="group gap-t">${day}${remind}${due}</div>${sendNow}</section>
+    <div class="group gap-t">${day}${remind}${due}</div>${sendNow}${deskCkWelcomeHtml(d)}</section>
     <section class="gblock" aria-labelledby="h-to">${bl.group ? deskCkGroupEditHtml() : bl.recip ? deskCkRecipHtml() : deskCkTargetsHtml()}</section>`;
+}
+
+// « Envoyé à chaque nouvel élève » : un seul modèle à la fois (coach_welcome_set), le bilan Accueil par défaut ; ses
+// réponses remplissent la fiche Profil de l'élève (questions aux clés réservées, js/data/coach-profile.js)
+function deskCkWelcomeHtml(d) {
+  if (bl.welcome === undefined || !d.id) return '';
+  const on = bl.welcome === d.id;
+  return `<div class="group gap-t"><div class="row"><span class="grow" id="ck-wel-l">Envoyé à chaque nouvel élève<span class="t2 blk" id="ck-wel-d">${on ? 'Dès qu\'il rejoint ton équipe' : bl.welcome ? 'Un autre bilan part déjà aux nouveaux élèves' : 'Aucun bilan ne part d\'office'}</span></span>
+    ${deskCkSwitch('ck-welcome', on, 'Envoyé à chaque nouvel élève', 'welcome', ' aria-describedby="ck-wel-d"')}</div></div>`;
 }
 
 function deskCkTargetsHtml() {
@@ -287,7 +300,7 @@ function deskBilansHtml() {
     <button type="button" class="btn tint" id="ck-new" data-ck="new">${deskIcon('plus', 'sm')}Nouveau bilan</button></div>`;
   const list = bl.setup.templates.map(t => {
     const l = deskCkTemplateLine(t, bl.setup), on = t.id === bl.draft?.id && bl.mode !== 'new';
-    return `<li><button type="button" class="row tpl${on ? ' on' : ''}" data-ck="pick" data-id="${esc(t.id)}"${on ? ' aria-current="true"' : ''}><span class="grow"><b>${esc(t.name)}</b><span class="t2 blk">${esc(l.when)}</span><span class="t2 blk">${esc(l.text)}</span></span>${deskIcon('chevron', 'sm')}</button></li>`;
+    return `<li><button type="button" class="row tpl${on ? ' on' : ''}" data-ck="pick" data-id="${esc(t.id)}"${on ? ' aria-current="true"' : ''}><span class="grow"><b>${esc(t.name)}</b><span class="t2 blk">${esc(t.id === bl.welcome ? 'Envoyé à chaque nouvel élève' : l.when)}</span><span class="t2 blk">${esc(l.text)}</span></span>${deskIcon('chevron', 'sm')}</button></li>`;
   }).join('');
   const draftNew = bl.draft && !bl.draft.id && bl.mode !== 'new' ? `<li><button type="button" class="row tpl on" aria-current="true" data-ck="noop"><span class="grow"><b>${esc(checkinLine(bl.draft.name, CHECKIN_NAME_MAX) || 'Nouveau bilan')}</b><span class="t2 blk">Pas encore enregistré</span></span></button></li>` : '';
   const listHtml = `<nav class="bl-list${bl.list ? ' show' : ''}" id="bl-list" aria-labelledby="h-tpl"><h2 class="gh" id="h-tpl">Modèles</h2>
@@ -414,6 +427,17 @@ document.addEventListener('click', async e => {
     return;
   }
   if (!d) return;
+  if (a === 'welcome') {
+    if (bl.busy || !d.id) return;
+    bl.busy = true;
+    const r = await deskRpc('coach_welcome_set', { template: bl.welcome === d.id ? null : d.id });
+    bl.busy = false;
+    if (!r.ok) { if (r.kind === 'signed_out') return deskEndSession(); deskToast(deskCkErrText(r.kind)); return; }
+    bl.welcome = typeof r.data?.template === 'string' ? r.data.template : null;
+    deskToast(bl.welcome ? `« ${d.name} » part à chaque nouvel élève` : 'Plus aucun bilan n\'est envoyé d\'office');
+    deskRender(); document.getElementById('ck-welcome')?.focus();
+    return;
+  }
   if (a === 'preview') { bl.mode = bl.mode === 'preview' ? 'edit' : 'preview'; deskRender(); document.getElementById(bl.mode === 'preview' ? 'pv-close' : 'ck-preview')?.focus(); return; }
   if (a === 'toggle') { const r = deskCkRow(key); r.on = !r.on; deskRender(); return; }
   if (a === 'open') {

@@ -9,12 +9,12 @@
 //  la valeur du bilan dont la période tombe dans la semaine (deskCkWeekColumns, deskCkWeekValues).
 //  Pas, sommeil et cardio (vague 3) : trois colonnes seulement si l'élève les partage (health.shared), moyennes de la
 //  semaine sur les jours relevés (deskHealthWeek) ; sinon une phrase dans le pied du tableau ; serveur d'avant : rien.
-//  Onglet « Bilans » : js/desk/review.js ; vague 4 : « Programme » (js/desk/programme.js), « Nutrition »
+//  Onglet « Profil » (fiche profil de l'élève, notes privées) : js/desk/profile.js ; « Bilans » : js/desk/review.js ; vague 4 : « Programme » (js/desk/programme.js), « Nutrition »
 //  (js/desk/nutrition.js), « Messages » (js/desk/messages.js).
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
-const DESK_TABS = [['weeks', 'Semaines'], ['checkins', 'Bilans'], ['programme', 'Programme'], ['nutrition', 'Nutrition'], ['messages', 'Messages']];
+const DESK_TABS = [['weeks', 'Semaines'], ['profile', 'Profil'], ['checkins', 'Bilans'], ['programme', 'Programme'], ['nutrition', 'Nutrition'], ['messages', 'Messages']];
 
 // Une décimale toujours (« 62,0 », « 71,0 ») : les colonnes s'alignent
 const DESK_NF1 = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -55,9 +55,9 @@ function deskChartHtml(chart, weights) {
   </svg></figure><div class="gfoot">${esc(plural(chart.n, 'pesée', 'pesées'))} · ${esc(deskSigned(chart.delta, ' kg'))} depuis le ${esc(fmtDate(chart.first.date, 'short'))}</div>`;
 }
 
-const DESK_TAB_PATH = { weeks: '', checkins: '/bilans', programme: '/programme', nutrition: '/nutrition', messages: '/messages' };
+const DESK_TAB_PATH = { weeks: '', profile: '/profil', checkins: '/bilans', programme: '/programme', nutrition: '/nutrition', messages: '/messages' };
 
-// tab : 'weeks' (Semaines), 'checkins' (Bilans), 'programme', 'nutrition' ou 'messages'
+// tab : 'weeks' (Semaines), 'profile' (Profil, js/desk/profile.js), 'checkins' (Bilans), 'programme', 'nutrition' ou 'messages'
 function deskStudentHtml(d, ui, tab = 'weeks') {
   const r = d.row;
   if (!r) return `<div class="crumb"><a href="#/">${deskIcon('back', 'xs')}Élèves</a></div><div class="empty">Cet élève ne te suit plus, ou le lien est faux.</div>`;
@@ -73,6 +73,7 @@ function deskStudentHtml(d, ui, tab = 'weeks') {
       ${deskVisioBtnHtml(r)}<button type="button" class="btn tint" data-pg="send-mine">${deskIcon('send', 'sm')}Envoyer un programme</button></div></div>
   ${deskVisioPlanHtml(r)}<div class="tabs"><div class="seg" role="tablist" aria-label="Fiche de ${esc(r.name)}">${tabs}</div></div>`;
   if (tab === 'messages') return `${head}<div role="tabpanel" id="panel-messages" aria-labelledby="tab-messages">${deskStudentMessagesHtml(r.id)}</div>`;
+  if (tab === 'profile') return `${head}<div role="tabpanel" id="panel-profile" aria-labelledby="tab-profile">${deskPfHtml(r)}</div>`;
   if (tab === 'programme') return `${head}<div role="tabpanel" id="panel-programme" aria-labelledby="tab-programme">${deskPgHtml(r)}</div>`;
   if (tab === 'nutrition') return `${head}<div role="tabpanel" id="panel-nutrition" aria-labelledby="tab-nutrition">${deskNtHtml(r, d)}</div>`;
   if (tab === 'checkins') {
