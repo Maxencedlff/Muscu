@@ -611,6 +611,22 @@ seul. Fonction nouvelle : publiée par une build, jamais par une mise à jour à
   vraie base, état, nettoyage, texte partagé, synchro) ; tests/test_courses.py (lot `courses` : parcours complet sur
   iPhone SE, iPhone 13 et Pixel 7, clair et sombre, texte agrandi ; aperçu du site du coach).
 
+## Ajouts de l'audit coach (04/12/2026, branche coach-b, PAS EN PRODUCTION)
+
+Demande de Maxence : que les coachs puissent tout remplir, vite. Logique pure : `js/data/diet-extras.js` ; écrans de l'app :
+`js/features/diet-extras-ui.js` ; site du coach : docs/COACH_WEB.md, « Plans diète ». Aucun changement serveur : le plan
+voyage toujours dans `coach_programmes.data` (format v1 gardé, champs facultatifs en plus).
+
+- `plan.supps` : compléments `[{ id, name, dose?, when? }]`, 12 au plus, sans macros. Nutrition les liste sous les repas.
+- `item.alts` : 1 à 3 aliments « au choix » (aliments du plan sans identifiant), à kcal égales de l'aliment prévu. L'élève en
+  prend un d'un toucher (puce sous l'aliment) : c'est un remplacement de la journée (`dietSetSwap`), compté dans ses
+  totaux ; un toucher sur le choix en cours remet l'aliment prévu.
+- `meal.time` : « HH:MM » facultatif, affiché devant le nom du repas.
+- Une app d'avant ces champs les écarte au nettoyage (`cleanDietPlan` ne garde que ce qu'il connaît) : le plan reste lisible,
+  sans compléments, choix ni heures. Fonctions visibles nouvelles : features.json (`nutrition.aliments-au-choix`,
+  `nutrition.complements`, `nutrition.heure-repas`), donc une build.
+- Tests : `tests/unit/diet-extras.mjs`, `tests/test_nutri_coachs.py` (`t_ajouts`, iPhone 13 et Pixel 7, clair et sombre).
+
 ## Où ça vit dans l'app, et pourquoi
 
 - **Entraînement › Nutrition** (écran du jour) et une **carte sur l'accueil** quand un plan est suivi.
