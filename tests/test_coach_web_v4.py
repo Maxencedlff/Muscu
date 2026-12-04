@@ -218,7 +218,7 @@ def journeys(browser, url, engine):
         wait_js(page, f"window.__sb.co.progs.some(p => p.student === '{hugo}' && p.id.startsWith('w_'))")
         sent = page.evaluate(f"window.__sb.co.progs.find(p => p.student === '{hugo}' && p.id.startsWith('w_')).data")
         check(sent['name'] == 'Force Hugo' and [x['label'] for x in sent['sessions']] == ['Séance A', 'Séance B'], f'programme créé envoyé {sent}')
-        check(page.locator('#pg-name').count() == 0, 'après l\'envoi : programme envoyé, comme les autres')
+        check(page.input_value('#pg-name') == 'Force Hugo', 'après l\'envoi : nom toujours modifiable (vague A, n° 4)')
         page.click('.head-btns [data-pg=send-mine]')
         check(page.locator('dialog .ch-o:has-text("Nouveau programme pour hugo")').count() == 1, 'en-tête : « Nouveau programme » en tête des choix')
         page.click('dialog .ch-o:has-text("Force 3 jours")')

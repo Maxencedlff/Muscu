@@ -257,6 +257,8 @@ function sanitizeData(d) {
         if (ex.grip !== undefined) { const g = cleanGrip(ex.grip); if (g) ex.grip = g; else delete ex.grip; }
         // Consigne du coach (js/data/coach.js) : texte court, retirée si vide
         if (ex.consigne !== undefined) { const c = cleanConsigne(ex.consigne); if (c) ex.consigne = c; else delete ex.consigne; }
+        // Lien vidéo de démonstration du coach : https seulement, retiré sinon
+        if (ex.demo !== undefined) { const u = cleanDemoUrl(ex.demo); if (u) ex.demo = u; else delete ex.demo; }
         // Bloc de plus du même exercice (js/data/blocks.js) : suivi, rang et rôle valides ou absents
         cleanBlockFields(ex, true);
         if (ex.musclesSecondary != null) {
@@ -516,6 +518,18 @@ function cleanConsigne(v) {
   if (typeof v !== 'string') return null;
   const t = v.trim().slice(0, CONSIGNE_MAX).trim();
   return t || null;
+}
+// Lien vidéo de démonstration d'un exercice, posé par le coach (YouTube, Instagram, Drive ou tout autre lien) : adresse
+// https complète, avec un hôte, 300 caractères au plus, sans espace, guillemet, chevron ni barre oblique inversée ; jamais
+// http:, javascript:, data: ni un chemin relatif. Ouverte hors de l'app (lien externe, aucun lecteur intégré). Sinon null.
+const DEMO_URL_MAX = 300;
+function cleanDemoUrl(v) {
+  if (typeof v !== 'string') return null;
+  const u = v.trim();
+  if (!u || u.length > DEMO_URL_MAX || /[\s"'<>\\`]/.test(u)) return null;
+  const m = /^https:\/\/([^/?#@:]+)(?::\d{1,5})?(?:[/?#]|$)/i.exec(u);
+  if (!m || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(m[1])) return null;
+  return `https://${u.slice(8)}`;   // « HTTPS:// » ramené en minuscules : Native.openOutside n'ouvre que « https:// »
 }
 function cleanFromCoach(up) {
   if (up.consigne !== undefined) { const c = cleanConsigne(up.consigne); if (c) up.consigne = c; else delete up.consigne; }

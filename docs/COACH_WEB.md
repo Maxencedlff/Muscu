@@ -33,6 +33,7 @@ coach-web/js/desk/review.js          vague 2 : onglet Bilans de la fiche, liste 
 coach-web/js/desk/chat-model.js, messages.js   vague 4 : Messages (#/messages, onglet Messages de la fiche)
 coach-web/js/desk/prog-model.js, programme.js  vague 4 : onglet Programme (éditeur des séances, envoi à un ou plusieurs)
 coach-web/js/desk/reorder.js, prog-order.js    ordre des exercices et des séances du Programme (glisser-déposer à la poignée, Monter / Descendre, clavier) ; css/desk-ordre.css
+coach-web/js/desk/prog-edit-model.js, prog-tools.js   vague A « tout remplir vite » : superset, séances (nom, ajout, suppression, copie), copie du programme, tempo, lien de démo, défauts du coach, même repos, liste collée ; css/desk-prog.css
 coach-web/js/desk/diet-model.js, nutrition.js  vague 4 : onglet Nutrition (plan envoyé, semaine cochée, envoi d'un plan)
 coach-web/js/desk/diet-edit-model.js, diet-editor.js  plans diète : logique pure, éditeur et envoi
 coach-web/js/desk/diet-lib.js, diet-pick.js           plans diète : liste (#/plans-diete) et Mes aliments ; dialogues (recherche Ciqual, code-barres, équivalents)
@@ -755,8 +756,45 @@ puis se modifie comme tout programme envoyé. Fonction nouvelle : déclarée dan
   d'avant), consigne 500 caractères. Envoi par `coachSentPayload` (extrait de `coachSendProgramme` de l'app : même
   nettoyage, même limite de 200 Ko) et `coach_send_programme`. Test unitaire : brouillon inchangé = exactement ce que
   l'élève a reçu ; programme de mon compte = `programmeToSent` de l'app.
-- **Ajouter un exercice** (liste du catalogue, `catalogueNames`) : 3 séries de 8 à 12 reps, comme l'app ; Monter,
-  Descendre, Retirer (confirmation), réglages d'un exercice dépliés sur place (« Réglages »).
+- **Ajouter un exercice** (liste du catalogue, `catalogueNames`) : les valeurs par défaut du coach (Réglages › Nouvel
+  exercice ; sinon 3 séries de 8 à 12 reps, comme l'app), le champ reste prêt pour l'exercice suivant ; Retirer
+  (confirmation), réglages d'un exercice dépliés sur place (« Réglages »).
+- **Vague A « tout remplir vite »** (04/12/2026, audit « coach pressé », n° 3, 4, 5, 8, 11, 12, 14 ; logique pure
+  `js/desk/prog-edit-model.js`, gestes `js/desk/prog-tools.js`, styles `css/desk-prog.css`) :
+  - **Monter / Descendre toujours visibles** sur la ligne (flèches à gauche de « Réglages », sur la 1re ligne d'un
+    superset), plus dans les réglages ; la poignée ⋮⋮ est plus lisible ; la toucher donne le focus à Monter ;
+  - **Superset** : Réglages › « Enchaîner avec <suivant> » (interrupteur) pose un même `ss`, toujours neuf, sur les deux
+    blocs (`deskPgToggleLink`) ; l'éteindre coupe le groupe après cet exercice (`ssNormalize` retire un `ss` resté
+    seul) ; 5 exercices au plus (`SS_MAX`). Même modèle que l'app : des exercices consécutifs de même `ss` ;
+  - **Séances** : nom de la séance affichée (40 caractères, jamais vide) et nom du programme toujours modifiables,
+    « + Séance » et « Supprimer la séance » (confirmation si elle a des exercices) même après le premier envoi, au plus
+    `DESK_PG_SESS_MAX` (7). Une séance vide n'est jamais envoyée. Chez l'élève, une séance retirée est gardée en retrait
+    par `importCoachProgramme` (son historique reste) ;
+  - **Dupliquer la séance** (juste après elle, « Nom (copie) », clé et clés d'écran neuves, supersets compris) et
+    **Dupliquer le programme** (identifiant `w_…` neuf, « Nom (copie) », pas encore envoyé ; les changements pas envoyés
+    passent dans la copie, l'original reste tel que l'élève l'a reçu) ;
+  - **Tempo** (Réglages) : préréglages de l'app (`TEMPO_PRESETS`) ou tapé (« 3-1-1-0 », « 31X0 », `parseTempo`), illisible
+    refusé avec l'aide sous le champ ; **Consigne du programme** (`consigne` du programme, déjà au format : l'app la montre
+    en tête de chaque séance) ;
+  - **Lien vidéo de démonstration** (Réglages, champ `demo` de l'exercice) : YouTube, Instagram, Drive ou tout lien
+    **https** (`cleanDemoUrl`, `js/data/store.js` : hôte obligatoire, 300 caractères, sans espace, guillemet, chevron,
+    identifiants ; jamais http:, javascript:, data:) ; « youtu.be/… » collé sans https:// est complété (`demoUrlInput`, la règle de l'app). Sur la ligne :
+    « Démo », lien `target="_blank" rel="noopener noreferrer"` ; aucun lecteur intégré, donc rien à ouvrir dans la CSP
+    (`frame-src 'none'` reste, une navigation n'est pas une ressource chargée). Chez l'élève : lien externe dans sa
+    séance (partie app, `docs/COACH_V1.md`) ; une version précédente de l'app l'ignore ;
+  - **Même repos pour toute la séance** (liste sous la séance) ; **valeurs par défaut du coach** (Réglages › Nouvel
+    exercice : séries, fourchette ou reps fixes, repos) gardées sur cet ordinateur (`localStorage`,
+    `mdlf_coach_web_ex_def` : une préférence, aucune donnée d'élève ; écrite seulement quand le coach la règle) ;
+  - **Coller une liste** (n° 8) : Excel, Google Sheets, PDF copié ou texte, lus par le moteur d'import de l'app
+    (`planParse`, `planExercise`, `js/data/plan-*.js` et `import-csv.js`, chargés tels quels dans l'ordre de l'app) :
+    séries, reps, repos, tempo, charge, techniques, supersets A1 / A2 ; ce que la ligne ne dit pas prend les valeurs par
+    défaut ; nom inconnu gardé tel quel (« Nom gardé tel quel »). Aperçu avant d'ajouter ; une liste à plusieurs séances
+    (« Push », « Lundi ») en crée autant (la séance affichée, vide, prend la première) ; sinon tout va en fin de séance
+    (40 au plus), groupes renumérotés pour ne jamais fondre avec un superset voisin ;
+  - **parcours mesuré** (Chromium, `tests/test_coach_web_vague_a.py`) : programme neuf, séance « Push » de 5 exercices
+    en 4 × 6 à 10, repos 2:00, un superset, puis la même séance copiée en « Pull » : **62 gestes avant** (et le nom,
+    le superset, la copie impossibles), **16 après à la main** (valeurs par défaut réglées une fois en 4 gestes),
+    **7 en collant la liste**.
 - **Ordre des exercices et des séances** (04/12/2026, « sur PC on peut pas changer l'ordre des exercices ? », Maxence ;
   avant : Monter et Descendre seulement au fond des réglages, un superset coupé en deux, aucun ordre des séances) :
   - poignée ⋮⋮ à gauche de chaque exercice (`js/desk/reorder.js`, Pointer Events, sans bibliothèque) : à la souris le
@@ -765,8 +803,7 @@ puis se modifie comme tout programme envoyé. Fonction nouvelle : déclarée dan
     embarque coach-web) : appui long court (180 ms) puis glisser ; un doigt qui bouge avant fait défiler la page
     (`touch-action: pan-y` sur la poignée), une fois le geste parti le défilement est retenu (`touchmove` annulé) ;
     vérifié dans Chromium avec de vrais événements tactiles (CDP) ;
-  - toucher ou cliquer la poignée sans glisser ouvre les réglages de l'exercice, focus sur **Monter** (comme la poignée
-    de l'app, `js/ui/reorder.js`) ; au clavier : **Alt + flèche haut / bas** depuis n'importe quel champ de la ligne (la
+  - toucher ou cliquer la poignée sans glisser donne le focus à **Monter**, sur la ligne (vague A) ; au clavier : **Alt + flèche haut / bas** depuis n'importe quel champ de la ligne (la
     saisie en cours est gardée ; pas sur une liste déroulante, où Alt + flèche l'ouvre), flèches seules, Début et Fin
     sur la poignée ; chaque déplacement est annoncé (`#live`, « Squat, position 2 sur 5. Pas encore envoyé. ») ;
   - **superset déplacé en entier** (`deskPgMoveTo`, `deskPgMove` : blocs de `ssBlocks`, comme « Plus tard » de la

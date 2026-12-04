@@ -163,6 +163,7 @@ function deskSettingsHtml() {
     </div><div class="gfoot">Ton iPhone reste connecté. ${deskKeep()
     ? 'Sur cet ordinateur, la session reste ouverte : elle se ferme après 90 jours sans visite, ou avec « Se déconnecter ». Rien de tes élèves n\'y est gardé.'
     : 'Sur cet ordinateur, la session se ferme aussi après 30 minutes sans activité, et rien de tes élèves n\'y est gardé.'}</div></section>
+    ${deskPgDefaultsSettingsHtml()}
     ${deskInstallSettingsHtml()}
     ${deskPhSettingsHtml()}` });
 }

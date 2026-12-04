@@ -132,6 +132,16 @@ function deskPgPatch(e, field, value) {
   } else if (field === 'consigne') {
     const c = cleanConsigne(value);
     if (c) e.consigne = c; else delete e.consigne;
+  } else if (field === 'tempo') {
+    // Tempo (js/data/tempo.js) : préréglage ou saisie libre (« 3-1-1-0 », « 31X0 ») ; illisible : refusé, vide : retiré
+    const t = String(value ?? '').trim();
+    if (!t) delete e.tempo;
+    else { const v = parseTempo(t); if (!v) return false; e.tempo = formatTempo(v); }
+  } else if (field === 'demo') {
+    // Lien vidéo de démonstration : https seulement (cleanDemoUrl, js/data/store.js) ; refusé sinon, vide : retiré
+    const t = String(value ?? '').trim();
+    if (!t) delete e.demo;
+    else { const u = cleanDemoUrl(t); if (!u) return false; e.demo = u; }
   } else if (field === 'role') {
     // Normal, Pré-fatigue, Échauffement (js/data/blocks.js) : le même exercice peut revenir dans la séance
     if (Object.hasOwn(BLOCK_ROLES, value)) e.role = value; else delete e.role;
@@ -169,24 +179,17 @@ function deskPgNewSession(i) {
   const k = DESK_PG_SESS_KEYS[i] || String(i + 1);
   return { key: `s${k}`, label: `Séance ${k}`, color: '#8E8E93', exercises: [] };
 }
-// Séance ajoutée au programme créé ici : la lettre suivante libre ; null au-delà de DESK_PG_SESS_MAX
-function deskPgAddSession(draft) {
-  if (!draft || draft.sessions.length >= DESK_PG_SESS_MAX) return null;
-  const used = new Set(draft.sessions.map(s => s.key));
-  const i = [...DESK_PG_SESS_KEYS].findIndex((_, j) => !used.has(deskPgNewSession(j).key));
-  const s = deskPgNewSession(i < 0 ? draft.sessions.length : i);
-  draft.sessions.push(s);
-  return s;
-}
 // Envoi d'un programme créé ici : chaque séance a au moins un exercice (une séance vide arriverait vide chez l'élève)
 function deskPgEmptySession(draft) { return draft?.sessions.find(s => !s.exercises.length) || null; }
 
-// Nouvel exercice : valeurs de l'app (3 séries, 8 à 12 reps, repos de l'élève)
-function deskPgNewExercise(name) {
+// Nouvel exercice : les valeurs par défaut du coach (Réglages ; sinon celles de l'app : 3 séries, 8 à 12 reps, repos de
+// l'élève : DESK_PG_DEF, prog-edit-model.js)
+function deskPgNewExercise(name, def = DESK_PG_DEF) {
   const n = String(name || '').trim().slice(0, 80);
   if (!n) return null;
-  const e = { name: currentExerciseName(n), sets: 3, repMin: 8, repMax: 12, _k: `x${++deskPgSeq}` };
-  if (measureOf(e) !== 'reps') { delete e.repMin; delete e.repMax; }
+  const e = { name: currentExerciseName(n), sets: 3, _k: `x${++deskPgSeq}` };
+  deskPgApplyDefaults(e, def);
+  if (measureOf(e) !== 'reps') { delete e.repMin; delete e.repMax; delete e.repFixed; }
   return e;
 }
 // ── Ordre des exercices et des séances (même modèle que l'app : l'ordre des tableaux, rien d'autre) ──

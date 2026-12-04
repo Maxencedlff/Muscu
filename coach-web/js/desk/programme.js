@@ -12,7 +12,8 @@
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
-const pg = { id: null, loading: false, kind: null, via: null, list: [], progId: null, fresh: false, blank: false, draft: null, saved: '', sel: 0, open: null, busy: false, at: 0 };
+// bad / badVal : champ refusé (lien qui n'est pas en https, tempo illisible) et le texte tapé, gardé à l'écran avec l'aide
+const pg = { id: null, loading: false, kind: null, via: null, list: [], progId: null, fresh: false, blank: false, draft: null, saved: '', sel: 0, open: null, busy: false, at: 0, bad: null, badVal: '', badMsg: '' };
 const deskDocCache = { data: undefined, kind: null, at: 0 };
 
 const deskPgDirty = () => !!pg.draft && (pg.fresh || deskPgSnapshot(pg.draft, pg.progId) !== pg.saved);
@@ -62,7 +63,7 @@ function deskPgUse(p, { fresh = false, blank = false } = {}) {
   pg.saved = p && !fresh ? deskPgSnapshot(pg.draft, p.id) : '';
   pg.fresh = fresh;
   pg.blank = blank;   // créé ici, vide (deskPgBlank) : nom et séances modifiables
-  pg.open = null;
+  pg.open = null; pg.bad = null;
   deskPgSyncSel();
 }
 // Séance choisie : celle de la route (#/eleve/<id>/programme/<clé>), sinon la première
@@ -88,14 +89,27 @@ function deskPgRestSel(e, id) {
   return deskCkSelectHtml(id, `Repos, ${e.name}`, opts, e.rest ? String(e.rest) : '', `data-pg-f="rest" data-k="${e._k}"`);
 }
 
+// Monter et Descendre, toujours visibles sur la ligne (n° 12 de l'audit du 04/12 : cachés dans Réglages, on ne les
+// trouvait pas) : une flèche = un cran, tout le bloc (superset compris) ; seulement sur la 1re ligne d'un superset
+function deskPgMoveBtns(e, at) {
+  if (at.nb < 2 || at.block[0] !== e) return '<span class="pg-mv" aria-hidden="true"></span>';
+  const bn = deskPgBlockName(at.block), k = e._k;
+  const b = (act, ic, label, off) => `<button type="button" class="btn ic pg-mvb" data-pg="${act}" data-k="${k}" id="pg-${act}-${k}" title="${label}"${off ? ' aria-disabled="true"' : ''} aria-label="${esc(`${label}, ${bn}`)}">${deskIcon(ic, 'sm')}</button>`;
+  return `<span class="pg-mv">${b('up', 'up', 'Monter', at.bi === 0)}${b('down', 'down', 'Descendre', at.bi === at.nb - 1)}</span>`;
+}
+
 // at : place de l'exercice dans l'ordre des blocs (deskPgAt) ; la poignée ⋮⋮ déplace tout le bloc (superset compris)
-function deskPgRowHtml(e, at, rows, name, xs = [e]) {
+function deskPgRowHtml(e, at, rows, name, xs = [e], sess = { exercises: xs }) {
   const k = e._k, reps = measureOf(e) === 'reps', rp = deskPgReps(e), ld = deskPgLoads(e);
   const tag = intensText(e, { short: true });
   const role = blockRole(e) ? ` <span class="tag">${esc(blockRoleLabel(e))}</span>` : '';   // js/data/blocks.js
   const muscles = (catalogueEntry(e.name)?.primary || []).slice(0, 3).map(muscleLabel).filter(Boolean).join(', ');
-  const exCell = `<div class="pg-ex"><b>${esc(blockName(e, xs))}</b>${role}${tag ? ` <span class="tag">${esc(tag.charAt(0).toUpperCase() + tag.slice(1))}</span>` : ''}${e.ss ? ' <span class="tag">Superset</span>' : ''}
-    ${muscles ? `<small>${esc(muscles)}</small>` : ''}${e.consigne ? `<span class="cons">${esc(`« ${e.consigne} »`)}</span>` : ''}</div>`;
+  const ssTag = at.block.length > 1 ? ` <span class="tag">${esc(ssKind(at.block.length))}</span>` : '';
+  const tempo = e.tempo ? ` <span class="tag">${esc(`Tempo ${e.tempo}`)}</span>` : '';
+  // Lien de démonstration : ouvert dans un nouvel onglet, sans lecteur intégré (le coach vérifie ce que l'élève verra)
+  const demo = e.demo ? `<a class="pg-demo" href="${esc(e.demo)}" target="_blank" rel="noopener noreferrer">${deskIcon('play', 'xs')}Démo<span class="sr">${esc(` de ${e.name}, nouvel onglet`)}</span></a>` : '';
+  const exCell = `<div class="pg-ex"><b>${esc(blockName(e, xs))}</b>${role}${tag ? ` <span class="tag">${esc(tag.charAt(0).toUpperCase() + tag.slice(1))}</span>` : ''}${ssTag}${tempo}
+    ${muscles ? `<small>${esc(muscles)}</small>` : ''}${e.consigne ? `<span class="cons">${esc(`« ${e.consigne} »`)}</span>` : ''}${demo}</div>`;
   const repsCell = !reps ? `<span class="muted">${esc(measureOf(e) === 'time' ? 'Maintien' : 'Cardio')}</span>`
     : rp.fixed ? `${deskPgIn(`pg-hi-${k}`, 'repMax', k, rp.hi, `Reps fixes, ${e.name}`)}<span class="muted">reps</span>`
       : `${deskPgIn(`pg-lo-${k}`, 'repMin', k, rp.lo ?? '', `Reps, bas de la fourchette, ${e.name}`)}<span class="muted">à</span>${deskPgIn(`pg-hi-${k}`, 'repMax', k, rp.hi, `Reps, haut de la fourchette, ${e.name}`)}`;
@@ -119,12 +133,32 @@ function deskPgRowHtml(e, at, rows, name, xs = [e]) {
     <div class="pg-c pg-load"><span class="pg-l" aria-hidden="true">Charge (kg)</span><span class="pg-v">${loadCell}</span></div>
     <div class="pg-c pg-rest"><span class="pg-l" aria-hidden="true">Repos</span><span class="pg-v">${deskPgRestSel(e, `pg-rest-${k}`)}</span></div>
     <div class="pg-c pg-last"><span class="pg-l" aria-hidden="true">La dernière fois</span><span class="pg-v blk">${lastCell}</span></div>
-    <div class="pg-act"><button type="button" class="btn link" data-pg="open" data-k="${k}" aria-expanded="${open}" aria-controls="pg-set-${k}" id="pg-open-${k}">Réglages<span class="sr">${esc(`, ${e.name}`)}</span></button></div>
-    ${open ? deskPgSettingsHtml(e, at, name) : ''}
+    <div class="pg-act">${deskPgMoveBtns(e, at)}<button type="button" class="btn link" data-pg="open" data-k="${k}" aria-expanded="${open}" aria-controls="pg-set-${k}" id="pg-open-${k}">Réglages<span class="sr">${esc(`, ${e.name}`)}</span></button></div>
+    ${open ? deskPgSettingsHtml(e, at, name, sess) : ''}
   </li>`;
 }
 
-function deskPgSettingsHtml(e, at, name) {
+// Tempo (mêmes préréglages que l'app, TEMPO_PRESETS de js/data/tempo.js), ou un tempo tapé (« 3-1-1-0 », « 31X0 »)
+function deskPgTempoHtml(e) {
+  const k = e._k, cur = e.tempo || '', preset = TEMPO_PRESETS.some(p => p.tempo === cur);
+  const chip = (v, label) => `<button type="button" class="chip" role="radio" aria-checked="${cur === v}" data-pg="tempo" data-k="${k}" data-v="${v}">${esc(label)}</button>`;
+  const bad = pg.bad === `tempo-${k}`;
+  return `<div class="fld sm"><span id="pg-tp-${k}">Tempo</span><div class="chips" role="radiogroup" aria-labelledby="pg-tp-${k}">${chip('', 'Aucun')}${TEMPO_PRESETS.map(p => chip(p.tempo, `${p.label} ${p.tempo}`)).join('')}</div>
+    <input id="pg-tempo-${k}" class="in pg-tempo" data-pg-f="tempo" data-k="${k}" maxlength="${TEMPO_INPUT_MAX}" autocomplete="off" placeholder="Autre : 3-1-1-0" value="${esc(bad ? pg.badVal : cur && !preset ? cur : '')}"
+      aria-label="${esc(`Autre tempo, ${e.name}`)}" aria-describedby="pg-tp-h-${k}"${bad ? ' aria-invalid="true"' : ''}>
+    <span class="t2${bad ? ' warn' : ''}" id="pg-tp-h-${k}">${esc(bad ? pg.badMsg : 'Descente, pause en bas, montée, pause en haut (secondes).')}</span></div>`;
+}
+// « Enchaîner avec le suivant » : superset (interrupteur) ; dernier exercice ou groupe plein : rien à enchaîner
+function deskPgLinkHtml(e, s) {
+  const k = e._k, i = s.exercises.indexOf(e), next = s.exercises[i + 1];
+  if (!next) return '';
+  const on = deskPgLinked(s, k), ok = deskPgCanLink(s, k);
+  return `<div class="fld sm"><span id="pg-ss-${k}">Superset</span><div class="pg-link">${deskIcon('link', 'sm')}<span class="grow" id="pg-ss-l-${k}">${esc(`Enchaîner avec ${next.name}`)}</span>
+      <button type="button" class="switch" role="switch" id="pg-link-${k}" aria-checked="${on}" data-pg="link" data-k="${k}" aria-labelledby="pg-ss-l-${k}" aria-describedby="pg-ss-h-${k}"${ok ? '' : ' aria-disabled="true"'}><span></span></button></div>
+    <span class="t2" id="pg-ss-h-${k}">${esc(ok ? 'Sans repos entre les deux, tour par tour ; le repos vient après le dernier.' : `${SS_MAX} exercices au plus dans un circuit.`)}</span></div>`;
+}
+
+function deskPgSettingsHtml(e, at, name, s) {
   const k = e._k, reps = measureOf(e) === 'reps', rp = deskPgReps(e), ld = deskPgLoads(e), tc = deskPgTech(e);
   const radio = (act, v, on, label) => `<button type="button" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" data-pg="${act}" data-k="${k}" data-v="${v}">${esc(label)}</button>`;
   const sub = !!TECHS[tc.tech]?.sub;
@@ -142,10 +176,13 @@ function deskPgSettingsHtml(e, at, name) {
       <span class="t2">${esc(`${name} la voit dans sa séance, avec la fourchette. Vide : pas de charge prescrite.`)}</span></div>
     <div class="fld sm"><span aria-hidden="true">Technique d'intensification</span>${deskCkSelectHtml(`pg-tech-${k}`, `Technique d'intensification, ${e.name}`, DESK_PG_TECHS, tc.tech, `data-pg-f="tech" data-k="${k}"`)}</div>
     ${chips}` : ''}
+    ${reps ? deskPgTempoHtml(e) : ''}
+    ${deskPgLinkHtml(e, s)}
     <div class="fld sm pg-cons"><label for="pg-cons-${k}">Consigne pour ${esc(name)}</label><textarea id="pg-cons-${k}" data-pg-f="consigne" data-k="${k}" rows="2" maxlength="${CONSIGNE_MAX}" placeholder="Ex : 2 reps en réserve sur la série lourde">${esc(e.consigne || '')}</textarea></div>
-    <div class="ck-acts"><button type="button" class="btn" data-pg="up" data-k="${k}" ${at.bi === 0 ? 'aria-disabled="true"' : ''}>${deskIcon('up', 'sm')}Monter<span class="sr">${esc(`, ${deskPgBlockName(at.block)}`)}</span></button>
-      <button type="button" class="btn" data-pg="down" data-k="${k}" ${at.bi === at.nb - 1 ? 'aria-disabled="true"' : ''}>${deskIcon('down', 'sm')}Descendre<span class="sr">${esc(`, ${deskPgBlockName(at.block)}`)}</span></button>
-      <button type="button" class="btn danger" data-pg="remove" data-k="${k}">${deskIcon('trash', 'sm')}Retirer l'exercice</button></div>
+    <div class="fld sm pg-cons"><label for="pg-demo-${k}">Lien vidéo de démonstration</label><input id="pg-demo-${k}" class="in wide" type="url" inputmode="url" data-pg-f="demo" data-k="${k}" maxlength="${DEMO_URL_MAX}" autocomplete="off" spellcheck="false"
+      placeholder="https://… (YouTube, Instagram ou autre lien)" value="${esc(pg.bad === `demo-${k}` ? pg.badVal : e.demo || '')}" aria-describedby="pg-demo-h-${k}"${pg.bad === `demo-${k}` ? ' aria-invalid="true"' : ''}>
+      <span class="t2${pg.bad === `demo-${k}` ? ' warn' : ''}" id="pg-demo-h-${k}">${esc(pg.bad === `demo-${k}` ? pg.badMsg : `${name} l'ouvre depuis sa séance, dans son navigateur.`)}</span></div>
+    <div class="ck-acts"><button type="button" class="btn danger" data-pg="remove" data-k="${k}">${deskIcon('trash', 'sm')}Retirer l'exercice</button></div>
   </div>`;
 }
 
@@ -169,26 +206,39 @@ function deskPgHtml(r) {
   const note = deskPgReadOnly() ? `<p class="gfoot pg-note">${esc(`Version de ce programme gardée sur ton compte, en lecture seule : le serveur ne rend pas encore la version reçue par ${name} (mise à jour à venir). Les charges prescrites depuis l'iPhone n'y sont pas ; pour modifier ce programme, passe par l'app en attendant.`)}</p>` : '';
   const list = s && s.exercises.length ? `<ul class="group pg-list" aria-label="${esc(`Exercices de la séance ${s.label}`)}">
       <li class="pg-row pg-hdr" aria-hidden="true"><span></span><span>Exercice</span><span>Séries</span><span>Reps</span><span>Charge (kg)</span><span class="pg-rest">Repos</span><span>La dernière fois</span><span></span></li>
-      ${s.exercises.map(e => deskPgRowHtml(e, deskPgAt(s, e), rows, name, s.exercises)).join('')}</ul>
+      ${s.exercises.map(e => deskPgRowHtml(e, deskPgAt(s, e), rows, name, s.exercises, s)).join('')}</ul>
     <p id="pg-grip-help" class="sr">Glisse la poignée pour changer l'ordre, ou utilise Alt et les flèches haut et bas. Un superset se déplace en entier.</p>`
     : `<div class="empty">Aucun exercice dans cette séance.</div>`;
-  const dirty = deskPgDirty();
-  // Programme créé ici : séances ajoutées une à une, nom modifiable
-  const addSess = pg.blank && d.sessions.length < DESK_PG_SESS_MAX ? `<button type="button" class="btn link" data-pg="add-session">${deskIcon('plus', 'sm')}Séance</button>` : '';
-  const nameFld = pg.blank ? `<div class="fld sm pg-name"><label for="pg-name">Nom du programme</label><input id="pg-name" class="in wide" data-pg-f="name" maxlength="40" autocomplete="off" value="${esc(d.name)}"></div>` : '';
+  const dirty = deskPgDirty(), ro = deskPgReadOnly();
+  const addSess = !ro && d.sessions.length < DESK_PG_SESS_MAX ? `<button type="button" class="btn link" data-pg="add-session">${deskIcon('plus', 'sm')}Séance</button>` : '';
   const order = d.sessions.length > 1 ? `<button type="button" class="btn link" data-pg="order-sessions">${deskIcon('grip', 'sm')}Ordre des séances</button>` : '';
+  // Nom du programme, nom de la séance, Dupliquer, Supprimer : toujours là (n° 4 et 5 de l'audit du 04/12), même après
+  // le premier envoi ; l'élève reçoit les changements avec « Envoyer la mise à jour »
+  const meta = ro || !s ? '' : `<div class="pg-meta">
+      <div class="fld sm pg-name"><label for="pg-name">Nom du programme</label><input id="pg-name" class="in wide" data-pg-f="name" maxlength="40" autocomplete="off" value="${esc(d.name)}"></div>
+      <div class="fld sm pg-name"><label for="pg-sname">Nom de la séance</label><input id="pg-sname" class="in wide" data-pg-f="sname" maxlength="40" autocomplete="off" value="${esc(s.label)}" placeholder="Ex : Push, Jambes"></div>
+      <div class="pg-tools">${d.sessions.length < DESK_PG_SESS_MAX ? `<button type="button" class="btn link" data-pg="copy-session">${deskIcon('copy', 'sm')}Dupliquer la séance</button>` : ''}
+        ${d.sessions.length > 1 ? `<button type="button" class="btn link danger" data-pg="remove-session">${deskIcon('trash', 'sm')}Supprimer la séance</button>` : ''}
+        ${pg.fresh ? '' : `<button type="button" class="btn link" data-pg="copy-prog">${deskIcon('copy', 'sm')}Dupliquer le programme</button>`}</div>
+    </div>
+    <div class="fld sm pg-cons pg-pcons"><label for="pg-pcons">Consigne du programme</label><textarea id="pg-pcons" data-pg-f="pconsigne" rows="2" maxlength="${CONSIGNE_MAX}"
+      placeholder="Ex : échauffe-toi 10 minutes, 2 reps en réserve partout" aria-describedby="pg-pcons-h">${esc(d.consigne || '')}</textarea><span class="t2" id="pg-pcons-h">${esc(`En tête de chaque séance du programme, dans l'app de ${name}.`)}</span></div>`;
+  const restAll = !ro && s && s.exercises.length > 1 ? `<span class="pg-restall">${deskCkSelectHtml('pg-restall', 'Même repos pour toute la séance', [['-', 'Même repos pour toute la séance…'], ['', 'Par défaut (celui de l\'élève)'], ...DESK_PG_RESTS.map(x => [String(x), fmtRest(x)])], '-', 'data-pg-f="restall"')}</span>` : '';
+  const full = s && s.exercises.length >= DESK_PG_EX_MAX;
   return `<div class="head pg-head"><div class="seg" role="radiogroup" aria-label="Séance">${sessTabs}</div>${addSess}${order}${progSel}
-      <div class="grow sub pg-info">${esc(info)}</div></div>${note}${nameFld}
+      <div class="grow sub pg-info">${esc(info)}</div></div>${note}${meta}
     ${list}
     <form class="pg-add" data-pg-form="add"><label class="sr" for="pg-add">Ajouter un exercice à ${esc(s?.label || 'la séance')}</label>
-      <input id="pg-add" class="in wide" list="pg-names" placeholder="Ajouter un exercice" autocomplete="off" maxlength="80" ${s && s.exercises.length >= DESK_PG_EX_MAX ? 'disabled' : ''}>
+      <input id="pg-add" class="in wide" list="pg-names" placeholder="Ajouter un exercice" autocomplete="off" maxlength="80" aria-describedby="pg-def" ${full ? 'disabled' : ''}>
       <datalist id="pg-names">${catalogueNames().map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist>
-      <button class="btn link">${deskIcon('plus', 'sm')}Ajouter</button></form>
+      <button class="btn link">${deskIcon('plus', 'sm')}Ajouter</button>
+      ${ro ? '' : `<button type="button" class="btn link" data-pg="paste" ${full ? 'disabled' : ''}>${deskIcon('paste', 'sm')}Coller une liste</button>`}${restAll}</form>
+    <p class="gfoot pg-def" id="pg-def">${esc(`Chaque nouvel exercice : ${deskPgDefaultsText(deskPgDefs())}.`)} <a href="#/reglages" class="pg-def-a">Changer</a></p>
     <div class="savebar${dirty ? ' stick' : ''}" role="region" aria-label="Envoi du programme">
       <span class="grow muted">${dirty ? `${deskIcon('pen', 'sm')}${esc(pg.fresh ? `Pas encore envoyé à ${name}.` : `Changements pas encore envoyés à ${name}.`)}` : esc(`Charges prescrites par toi ; ${name} les voit dans sa séance avec la fourchette.`)}</span>
       ${dirty && !pg.fresh ? '<button type="button" class="btn" data-pg="reset">Annuler les changements</button>' : ''}
       <button type="button" class="btn" data-pg="send-many" ${pg.busy || pg.via === 'doc' ? 'disabled' : ''}>Envoyer à plusieurs élèves</button>
-      <button type="button" class="btn tint" data-pg="send" ${pg.busy ? 'disabled aria-busy="true"' : deskPgReadOnly() ? 'disabled' : ''}>${deskIcon('send', 'sm')}${esc(pg.fresh ? `Envoyer à ${name}` : 'Envoyer la mise à jour')}</button>
+      <button type="button" class="btn tint" data-pg="send" ${pg.busy ? 'disabled aria-busy="true"' : ro ? 'disabled' : ''}>${deskIcon('send', 'sm')}${esc(pg.fresh ? `Envoyer à ${name}` : 'Envoyer la mise à jour')}</button>
     </div>`;
 }
 
@@ -198,17 +248,33 @@ function deskPgHtml(r) {
 // en compte avant l'envoi, comme si le coach l'avait quitté
 function deskPgCommitFocused() {
   const t = document.activeElement, f = t?.dataset?.pgF;
-  if (f === 'name' && pg.blank && pg.draft) { pg.draft.name = t.value.trim().slice(0, 40) || pg.draft.name; return; }
-  if (!f || f === 'prog' || !t.dataset.k) return;
+  if (!pg.draft || !f || f === 'prog' || f === 'restall') return;
+  if (f === 'name' || f === 'sname' || f === 'pconsigne') { deskPgMetaPatch(f, t.value); return; }
+  if (!t.dataset.k) return;
   const x = deskPgEx(t.dataset.k);
-  if (x) deskPgPatch(x.e, f, t.value);
+  if (!x) return;
+  const v = deskPgCheckField(x.e, f, t.value);   // même contrôle qu'en quittant le champ (lien, tempo)
+  if (v !== null) deskPgPatch(x.e, f, v);
 }
-// Programme créé ici : une séance sans exercice n'est pas envoyée (elle arriverait vide chez l'élève)
+// Nom du programme, nom de la séance affichée, consigne du programme (lue en tête de chaque séance, comme dans l'app)
+function deskPgMetaPatch(f, value) {
+  const d = pg.draft;
+  if (f === 'name') d.name = String(value).trim().slice(0, 40).trim() || d.name;
+  else if (f === 'sname') deskPgRenameSession(d.sessions[pg.sel], value);
+  else if (f === 'pconsigne') { const c = cleanConsigne(value); if (c) d.consigne = c; else delete d.consigne; }
+}
+// Une séance sans exercice n'est pas envoyée (elle arriverait vide chez l'élève)
 function deskPgBlankOk() {
-  const empty = pg.blank && deskPgEmptySession(pg.draft);
+  // Champ refusé (lien sans https, tempo illisible) : rien ne part, le champ et son aide sont remontrés
+  if (pg.bad) {
+    const [f, k] = [pg.bad.slice(0, pg.bad.indexOf('-')), pg.bad.slice(pg.bad.indexOf('-') + 1)], x = deskPgEx(k);
+    if (x) { pg.sel = pg.draft.sessions.indexOf(x.s); pg.open = k; deskRender(); document.getElementById(`pg-${f}-${k}`)?.focus(); deskToast(`${pg.badMsg.replace(/[.\s]*$/, '.')} Corrige-le ou efface-le avant d'envoyer.`); return false; }
+    pg.bad = null;
+  }
+  const empty = deskPgEmptySession(pg.draft);
   if (!empty) return true;
   pg.sel = pg.draft.sessions.indexOf(empty); deskRender();
-  deskToast(`Ajoute au moins un exercice à « ${empty.label} » avant d'envoyer.`);
+  deskToast(`« ${empty.label} » est vide : ajoute-lui un exercice, ou supprime-la, avant d'envoyer.`);
   document.getElementById('pg-add')?.focus();
   return false;
 }
@@ -354,13 +420,14 @@ document.addEventListener('click', async e => {
   const x = el.dataset.k ? deskPgEx(el.dataset.k) : null;
   const say = t => deskAnnounce(t);
   if (a === 'retry') { deskPgOpen(route.id, { force: true }); return; }
-  if (a === 'add-session' && pg.blank) {
-    const s = deskPgAddSession(pg.draft);
+  if (a === 'add-session') {
+    const s = deskPgAddSession(pg.draft, pg.fresh);
     if (!s) return;
-    pg.sel = pg.draft.sessions.length - 1; pg.open = null; deskRender();
-    say(`${s.label} ajoutée : ajoute ses exercices`); document.getElementById('pg-add')?.focus(); return;
+    deskPgShow(route.id, pg.draft.sessions.length - 1);
+    say(`${s.label} ajoutée : nomme-la, puis ajoute ses exercices`); document.getElementById('pg-sname')?.focus(); return;
   }
-  if (a === 'session') { pg.sel = Number(el.dataset.v) || 0; pg.open = null; history.replaceState(null, '', `#/eleve/${encodeURIComponent(route.id)}/programme/${encodeURIComponent(pg.draft.sessions[pg.sel].key)}`); deskRender(); document.querySelector(`[data-pg="session"][data-v="${pg.sel}"]`)?.focus(); return; }
+  if (deskPgToolClick(a, el, x, route)) return;
+  if (a === 'session') { deskPgShow(route.id, Number(el.dataset.v) || 0); document.querySelector(`[data-pg="session"][data-v="${pg.sel}"]`)?.focus(); return; }
   if (a === 'open' && x) { pg.open = pg.open === x.e._k ? null : x.e._k; deskRender(); document.getElementById(`pg-open-${x.e._k}`)?.focus(); return; }
   if ((a === 'reps-mode' || a === 'load-mode' || a === 'where' || a === 'role') && x) {
     deskPgPatch(x.e, { 'reps-mode': 'repsMode', 'load-mode': 'loadMode', where: 'where', role: 'role' }[a], el.dataset.v);
@@ -375,10 +442,10 @@ document.addEventListener('click', async e => {
     deskPgStep(x, a === 'up' ? -1 : 1, () => document.querySelector(`[data-pg="${a}"][data-k="${x.e._k}"]:not([aria-disabled="true"])`) || document.querySelector(`[data-pg="${a === 'up' ? 'down' : 'up'}"][data-k="${x.e._k}"]`));
     return;
   }
-  // Poignée touchée ou cliquée sans glisser : Monter et Descendre, dans les réglages de l'exercice (comme la poignée de l'app)
+  // Poignée touchée ou cliquée sans glisser : le focus va sur Monter (ou Descendre), juste à droite sur la ligne
   if (a === 'grip' && x) {
-    pg.open = x.e._k; deskRender();
-    (document.querySelector(`[data-pg="up"][data-k="${x.e._k}"]:not([aria-disabled="true"])`) || document.querySelector(`[data-pg="down"][data-k="${x.e._k}"]`))?.focus();
+    const k0 = deskPgAt(x.s, x.e).block[0]._k;
+    (document.querySelector(`[data-pg="up"][data-k="${k0}"]:not([aria-disabled="true"])`) || document.querySelector(`[data-pg="down"][data-k="${k0}"]`))?.focus();
     return;
   }
   if (a === 'order-sessions') { deskPgOrderSessions(); return; }
@@ -398,11 +465,9 @@ document.addEventListener('click', async e => {
 document.addEventListener('change', e => {
   const t = e.target, f = t.dataset?.pgF;
   if (!f || deskRoute().tab !== 'programme') return;
-  if (f === 'name') {
-    if (pg.blank && pg.draft) pg.draft.name = t.value.trim().slice(0, 40) || pg.draft.name;
-    deskPgRenderSafe();
-    return;
-  }
+  if (!pg.draft) return;
+  if (f === 'name' || f === 'sname' || f === 'pconsigne') { deskPgMetaPatch(f, t.value); deskPgRenderSafe(); return; }
+  if (f === 'restall') { deskPgRestAllPick(t.value); return; }
   if (f === 'prog') {
     const p = pg.list.find(x => x.id === t.value);
     (async () => { if (!p || (deskPgDirty() && !(await deskPgLeaveOk()))) { deskRender(); return; } deskPgUse(p); deskRender(); document.getElementById('pg-prog')?.focus(); })();
@@ -410,7 +475,8 @@ document.addEventListener('change', e => {
   }
   const x = deskPgEx(t.dataset.k);
   if (!x) return;
-  deskPgPatch(x.e, f, t.value);
+  const v = deskPgCheckField(x.e, f, t.value);   // lien sans https, tempo illisible : refusés, l'aide le dit
+  if (v !== null) deskPgPatch(x.e, f, v);
   deskPgRenderSafe();
 });
 // Un champ quitté par un clic ou un toucher (taper une charge puis toucher « Envoyer ») : le rendu attend la fin du clic,
@@ -426,18 +492,32 @@ function deskPgRenderSafe() {
 document.addEventListener('pointerdown', () => { deskPgPtrAt = Date.now(); }, true);
 document.addEventListener('mousedown', () => { deskPgPtrAt = Date.now(); }, true);
 document.addEventListener('click', () => { if (deskPgLater) setTimeout(deskPgFlush, 0); }, true);
+// Entrée dans « Ajouter un exercice » : Safari (WebKit) ne soumet pas un champ relié à une liste de suggestions
+// (datalist), Chrome et Firefox si. Après l'action par défaut (suggestion choisie, ou envoi), le formulaire part s'il
+// n'est pas déjà parti : une seule Entrée ajoute l'exercice partout.
+let deskPgAddAt = 0;
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.isComposing || e.target.id !== 'pg-add') return;
+  const at = Date.now();
+  setTimeout(() => {
+    if (deskPgAddAt >= at) return;
+    const input = document.getElementById('pg-add');
+    if (input?.value.trim()) input.form?.requestSubmit();
+  }, 0);
+});
 document.addEventListener('submit', e => {
   const f = e.target.closest('form[data-pg-form="add"]');
   if (!f) return;
   e.preventDefault();
+  deskPgAddAt = Date.now();
   const input = document.getElementById('pg-add'), s = pg.draft?.sessions[pg.sel];
-  const ex = deskPgNewExercise(input?.value);
+  const ex = deskPgNewExercise(input?.value, deskPgDefs());
   if (!s || !ex) { input?.focus(); return; }
   if (s.exercises.length >= DESK_PG_EX_MAX) { deskToast(`${DESK_PG_EX_MAX} exercices au plus par séance.`); return; }
   s.exercises.push(ex);
-  pg.open = ex._k;
   deskRender();
-  deskAnnounce(`${ex.name} ajouté à ${s.label} : 3 séries de 8 à 12 reps`);
-  document.getElementById(`pg-sets-${ex._k}`)?.focus();
+  deskAnnounce(`${ex.name} ajouté à ${s.label} : ${deskPgDefaultsText(deskPgDefs())}`);
+  // Exercice suivant tout de suite (valeurs par défaut du coach : rien d'autre à taper le plus souvent)
+  document.getElementById('pg-add')?.focus();
 });
 window.addEventListener('beforeunload', e => { if (deskPgDirty()) { e.preventDefault(); e.returnValue = ''; } });

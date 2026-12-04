@@ -146,15 +146,19 @@ function renderProgrammes() {
       </div>
       ${editing ? `<div class="group-foot">Fais glisser ≡, ou touche-le pour Monter ou Descendre. L'accueil reprend cet ordre depuis le haut ; une séance faite repart à la fin.</div>` : ''}
       ${user ? '' : `<div class="group-foot">Les séances de ce programme sont fixes. Leurs exercices se modifient. Pour composer tes séances, crée un programme.</div>`}`;
+  // « Dupliquer le programme » (audit coach du 04/12, n° 5) : tout programme sauf l'ancien « Perso »
+  const dup = pid !== 'custom' ? `<button class="cell cell--action" data-action="dup-programme" data-id="${esc(pid)}">${icon('doc.on.doc', 20)}<span>Dupliquer le programme</span></button>` : '';
   const manage = pid.startsWith('u_') ? `
       <div class="group group--gap">
         ${active ? '' : `<button class="cell cell--action" data-action="prog-use-me" data-id="${esc(pid)}">${icon('checkmark', 20)}<span>Utiliser pour mes séances</span></button>`}
+        ${dup}
         <button class="cell cell--nav" data-action="rename-programme">
           <span class="cell__body"><span class="cell__title">Renommer le programme</span></span>
           ${icon('chevron.right', 16)}
         </button>
         <button class="cell cell--destructive" data-action="delete-programme">Supprimer le programme</button>
-      </div>` : '';
+      </div>` : dup ? `
+      <div class="group group--gap">${dup}</div>` : '';
 
   return `
     <div class="view programmes view--grouped">
@@ -628,6 +632,15 @@ registerActions({
     navReplaceQuiet('programmes');   // même page, désormais celle du programme actif
     render();
     showToast(`Programme : ${progMeta(id).name}`);
+  },
+  // Copie perso, jamais activée : sa page s'ouvre, le programme actif ne change pas (js/data/programme-copy.js)
+  'dup-programme': (e, el) => {
+    const id = duplicateProgramme(data, el.dataset.id || progFocusId());
+    if (!id) return;
+    save();
+    haptic();
+    openProgrammePage(id);
+    showToast(`« ${data.userProgrammes[id].name} » créé. Tes séances ne changent pas.`);
   },
   'rename-programme': async () => {
     const id = progFocusId(), up = data.userProgrammes[id];

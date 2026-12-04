@@ -422,6 +422,25 @@
     "ckm-coach-hide"
    ],
    "desc": "Bilan : vidéo d'une exécution (60 s) et message vocal (2 min) joints par l'élève, chiffrés de bout en bout pour son coach (clé des photos de bilan), retrait à tout moment ; coach : lecture dans l'app avec Face ID et sur coach.mdlf.app (module natif MdlfCheckinMedia, build)"
+  },
+  {
+   "id": "programme.dupliquer",
+   "actions": [
+    "dup-programme",
+    "dup-session"
+   ],
+   "desc": "Dupliquer une séance (Programme › Séance, copie juste après l'original) et un programme (page du programme, copie en fin de Mes programmes, jamais activée) : réglages gardés, suivi neuf (js/data/programme-copy.js) ; aussi sur le site du coach"
+  },
+  {
+   "id": "coach.lien-demo",
+   "actions": [
+    "coach-demo"
+   ],
+   "desc": "Lien vidéo de démonstration posé par le coach sur un exercice (YouTube, Instagram ou autre lien https, champ demo du programme envoyé) : « Voir la démo de <coach> » dans la séance de l'élève et l'aperçu du programme reçu, ouvert hors de l'app, sans lecteur intégré ; saisi dans l'éditeur de l'app et sur le site"
+  },
+  {
+   "id": "coach.programme-saisie-rapide",
+   "desc": "Appli web du coach (site et mode coach grand écran de l'app) : superset créé et défait (« Enchaîner avec … »), séances renommées, ajoutées, supprimées et dupliquées même après l'envoi, programme dupliqué, tempo et consigne du programme, Monter / Descendre visibles, valeurs par défaut du coach, même repos pour la séance, « Coller une liste » (moteur d'import de l'app)"
   }
  ]
 }

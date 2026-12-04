@@ -230,6 +230,11 @@ jobs:
           PPL_ENGINES: ${{ matrix.engine }}
           HOME: /root
         run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_ordre.py
+      - name: Vague A, tout remplir vite (superset, séances, copies, tempo, lien de démo, défauts, liste collée, gestes, élève), ${{ matrix.engine }}
+        env:
+          PPL_ENGINES: ${{ matrix.engine }}
+          HOME: /root
+        run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_vague_a.py
       - name: Plans diète (éditeur, recherche Ciqual, envoi), ${{ matrix.engine }}
         env:
           PPL_ENGINES: ${{ matrix.engine }}

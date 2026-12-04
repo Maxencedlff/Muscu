@@ -115,8 +115,20 @@ function cleanCoachSessionRow(r) {
   return { id: r.id, doneAt, s, note: coachStr(r.note, COACH_NOTE_MAX) };
 }
 
+// Lien de démonstration tapé par le coach (app et site) : vide → { ok: true, url: null } (lien retiré) ; sans adresse
+// complète (« youtu.be/abc », « www.instagram.com/reel/… ») : https:// ajouté ; http:// et tout autre protocole refusés.
+// → { ok: true, url } | { ok: false, msg }
+function demoUrlInput(raw) {
+  const t = String(raw ?? '').trim();
+  if (!t) return { ok: true, url: null };
+  if (/^http:\/\//i.test(t)) return { ok: false, msg: 'Lien non sécurisé : seuls les liens https:// sont acceptés' };
+  const full = /^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t.replace(/^\/+/, '')}`;
+  const url = cleanDemoUrl(full);
+  return url ? { ok: true, url } : { ok: false, msg: 'Lien invalide : colle l\'adresse https:// de la vidéo' };
+}
+
 // Programme envoyé, tel que l'app l'accepte : { name, consigne?, sessions: [{ key, label, color,
-// exercises: [{ name, sets, rest?, measure?, tempo?, repMax?, repMin?, repFixed?, load?, loads?, intens?, intensOn?, ss?, grip?, consigne?, role? }] }] }, null s'il est
+// exercises: [{ name, sets, rest?, measure?, tempo?, repMax?, repMin?, repFixed?, load?, loads?, intens?, intensOn?, ss?, grip?, consigne?, demo?, role? }] }] }, null s'il est
 // inutilisable. Mêmes bornes que la saisie (sanitizeData) ; clés de séance de SESSION_CAT_RE, uniques. Le même nom peut
 // revenir dans une séance (blocs, js/data/blocks.js : pré-fatigue au début, vraies séries à la fin) ; role : 'prefat' ou
 // 'warmup', ignoré par une version précédente de l'élève (bloc normal).
@@ -159,6 +171,8 @@ function cleanSentProgramme(raw) {
           if (g) o.grip = g;
           const c = cleanConsigne(e.consigne);
           if (c) o.consigne = c;
+          const demo = cleanDemoUrl(e.demo);   // lien vidéo de démonstration (https seulement, js/data/store.js)
+          if (demo) o.demo = demo;
           if (blockRole(e)) o.role = blockRole(e);   // Pré-fatigue, Échauffement (js/data/blocks.js)
           return o;
         });
@@ -357,6 +371,7 @@ function programmeToSent(d, progId, over = null) {
         if (cleanGrip(e.grip)) o.grip = cleanGrip(e.grip);
         const c = cleanConsigne(over?.ex?.[s.key]?.[e.id] !== undefined ? over.ex[s.key][e.id] : e.consigne);
         if (c) o.consigne = c;
+        if (cleanDemoUrl(e.demo)) o.demo = cleanDemoUrl(e.demo);   // lien vidéo de démonstration du coach
         if (blockRole(e)) o.role = blockRole(e);   // rôle du bloc (js/data/blocks.js)
         return o;
       }) })),
@@ -423,7 +438,7 @@ function importCoachProgramme(d, item, coachPerson) {
     if (hit) used.add(hit.ex);
     return hit?.ex || null;
   };
-  const COACH_FIELDS = ['rest', 'measure', 'tempo', 'repMax', 'repMin', 'repFixed', 'load', 'loads', 'intens', 'intensOn', 'ss', 'grip', 'consigne', 'role'];
+  const COACH_FIELDS = ['rest', 'measure', 'tempo', 'repMax', 'repMin', 'repFixed', 'load', 'loads', 'intens', 'intensOn', 'ss', 'grip', 'consigne', 'demo', 'role'];
   const sessions = {}, exercises = {};
   sent.sessions.forEach(s => {
     sessions[s.key] = { label: s.label, icon: '', desc: prevUp?.sessions?.[s.key]?.desc || '', color: s.color };

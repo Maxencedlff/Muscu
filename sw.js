@@ -1,4 +1,4 @@
-const CACHE = 'ppl-v273';
+const CACHE = 'ppl-v274';
 const ASSETS = [
   '/', '/index.html', '/manifest.json', '/data/exercise-videos.json', '/data/foods.json', '/icon.svg', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png',
   '/css/base.css', '/css/training.css', '/css/views.css', '/css/components.css',
@@ -14,7 +14,7 @@ const ASSETS = [
   '/js/data/health-workouts.js', '/js/data/health-export.js', '/js/data/health-sleep.js', '/js/data/health-days.js', '/js/data/push.js', '/js/data/effort-clock.js', '/js/data/machine-track.js', '/js/data/body-measures.js',
   '/js/data/progress-photos.js', '/js/data/photo-vault.js', '/js/data/coach-photos.js', '/js/data/checkin-media.js', '/js/data/photo-link.js', '/js/data/photo-link-phone.js', '/js/data/coach-desk.js', '/js/data/profile-photo.js', '/js/data/plates.js', '/js/data/warmup.js', '/js/data/blocks.js', '/js/data/intensif.js', '/js/data/unilateral.js', '/js/data/coach-presc.js', '/js/data/rir.js', '/js/data/notes.js', '/js/data/strength-standards.js', '/js/data/strength-levels.js',
   '/js/data/tempo.js', '/js/data/grips.js', '/js/data/session-order.js', '/js/data/supersets.js', '/js/data/exercise-moves.js', '/js/data/exercise-howto.js', '/js/data/muscle-load.js', '/js/data/recap.js', '/js/data/app-icons.js',
-  '/js/data/guide.js', '/js/data/onboarding.js', '/js/data/tour.js', '/js/data/my-programmes.js', '/js/data/program-generator.js',
+  '/js/data/guide.js', '/js/data/onboarding.js', '/js/data/tour.js', '/js/data/my-programmes.js', '/js/data/programme-copy.js', '/js/data/program-generator.js',
   '/js/data/import-measures.js',
   '/js/data/exercise-videos.js', '/js/data/exercise-anims.js',
   '/js/data/food-portions.js', '/js/data/nutrition.js', '/js/data/diet-estimate.js', '/js/data/shopping.js', '/js/data/water.js', '/js/data/defis.js', '/js/data/design.js', '/js/data/food-swap.js', '/js/data/food-scan.js', '/js/data/coach-diet.js', '/js/data/diet-share.js', '/js/data/checkins.js', '/js/data/checkin-student.js',

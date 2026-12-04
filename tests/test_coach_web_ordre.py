@@ -70,7 +70,7 @@ def drag(page, grip_sel, target_sel, *, above=True, escape=False):
 
 def case(browser, url, engine, theme):
     tag = f'{engine} {theme}'
-    ctx, page = open_desk(browser, url, width=1440, height=900, theme=theme, v4=True, checkins=True)
+    ctx, page = open_desk(browser, url, width=1440, height=1300, theme=theme, v4=True, checkins=True)   # la liste entière à l'écran (glisser)
     try:
         page.evaluate(SUPERSET)
         go(page, '#/eleve/LEA/programme', '.pg-row[data-k]')
@@ -101,10 +101,9 @@ def case(browser, url, engine, theme):
         n = names(page)
         check(abs(n.index('Développé militaire haltères') - n.index('Élévations latérales')) == 1, f'{tag} : superset jamais coupé {n}')
 
-        # 2. Poignée cliquée : Monter / Descendre (focus sur Monter), annonce
+        # 2. Poignée cliquée : focus sur Monter, toujours visible sur la ligne (vague A, n° 12 : plus caché dans Réglages)
         page.click('.pg-row:has-text("Rowing") [data-pg-grip]')
-        page.wait_for_selector('.pg-set')
-        check(page.evaluate("document.activeElement.dataset.pg") in ('up', 'down'), f'{tag} : clic sur la poignée, focus sur Monter')
+        check(page.evaluate("document.activeElement.dataset.pg") in ('up', 'down') and page.locator('.pg-set').count() == 0, f'{tag} : clic sur la poignée, focus sur Monter')
         i0 = names(page).index('Rowing barre')
         page.keyboard.press('Enter')
         check(names(page).index('Rowing barre') == i0 - 1, f'{tag} : Monter {names(page)}')
@@ -266,11 +265,11 @@ def ipad_touch(browser, url):
         page.wait_for_timeout(200)
         check(names(page) == ['Développé couché', 'Rowing barre', 'Curl incliné haltères', 'Développé militaire haltères', 'Élévations latérales'],
               f'{tag} : appui long puis glisser {names(page)}')
-        # Toucher court sur la poignée : Monter et Descendre s'ouvrent
+        # Toucher court sur la poignée : le focus va sur Monter, visible sur la ligne
         g = page.locator('.pg-row:has-text("Rowing") [data-pg-grip]')
         g.tap()
-        page.wait_for_selector('.pg-set [data-pg=up]')
-        check(page.locator('.pg-set').count() == 1, f'{tag} : toucher la poignée ouvre Monter / Descendre')
+        wait_js(page, "['up', 'down'].includes(document.activeElement.dataset.pg)")
+        check(page.locator('.pg-row:has-text("Rowing") [data-pg=up]').is_visible(), f'{tag} : toucher la poignée, Monter / Descendre sur la ligne')
         check(not page.errors, f'{tag} : erreurs {page.errors}')
     except Exception:
         os.makedirs(FAILS, exist_ok=True)

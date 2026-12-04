@@ -629,6 +629,7 @@ function renderExerciseCard(ex, ei, cur) {
       </div>
       ${bandPickerHtml(ex, ei)}
       ${coachSessionTipHtml(ex)}
+      ${coachSessionDemoHtml(ex)}
       ${sideFirstLinkHtml(ex, ei)}
       <div class="sets${ex.sets.some(st => warmLook(ex, st)) ? ' sets--warm' : ''}${exBySide(ex) ? ' sets--sides' : ex.sets.some(st => TECHS[setTech(st)]?.sub) ? ' sets--tech' : ''}${holdGuide(ex) ? ' sets--noload' : ''}" role="group" aria-label="${holdGuide(ex) ? 'Maintiens' : 'Séries'} de ${esc(exLabel(ex))}${blockRole(ex) ? `, ${blockRoleLabel(ex).toLowerCase()}` : ''}">
         <div class="sets__head" aria-hidden="true">
@@ -715,6 +716,7 @@ function renderGroupCard(members, cur, tags) {
       ${members.map(ei => gripLineHtml(xs[ei], ei, tags[ei])).join('')}
       ${members.map(ei => exNoteLineHtml(xs[ei], ei, tags[ei])).join('')}
       ${members.map(ei => coachSessionTipHtml(xs[ei], tags[ei])).join('')}
+      ${members.map(ei => coachSessionDemoHtml(xs[ei], tags[ei])).join('')}
       <div class="sets${exs.some(ex => ex.sets.some(st => warmLook(ex, st))) ? ' sets--warm' : ''}" role="group" aria-label="Séries du ${kind.toLowerCase()}">
         <div class="sets__head" aria-hidden="true">
           <span>Exo</span><span>Avant</span>

@@ -125,6 +125,7 @@ const SCRIPTS = [
   'js/data/onboarding.js',
   'js/data/tour.js',
   'js/data/my-programmes.js',
+  'js/data/programme-copy.js',
   'js/data/program-generator.js',
   'js/data/food-swap.js',
   'js/data/food-scan.js',
@@ -2267,6 +2268,7 @@ test('Diagnostic du son : verdict, action courte, cause, aide, « Joué » ou «
 // ── Séance libre (tests dans free-session.mjs) ─────────────
 
 (await import('./free-session.mjs')).default({ test, app, run, reset, assert });
+(await import('./coach-vague-a.mjs')).default({ test, run, reset, assert, sameJSON });   // lien de démo, dupliquer séance et programme
 // ── Regard neuf du 16/11, mots et accès : noms en clair, export CSV, carte de sauvegarde (tests dans mots-yn2.mjs) ──
 (await import('./mots-yn2.mjs')).default({ test, run, reset, assert, sameJSON });
 
@@ -2494,6 +2496,7 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 (await import('./coach-web.mjs')).default({ test, assert, ROOT });
 (await import('./coach-web-bilans.mjs')).default({ test, assert, ROOT });
 (await import('./coach-web-v4.mjs')).default({ test, assert, ROOT });
+(await import('./coach-web-vague-a.mjs')).default({ test, assert, ROOT });   // site : superset, séances, copies, tempo, lien de démo, défauts, liste collée
 (await import('./coach-web-diete.mjs')).default({ test, assert, ROOT });
 (await import('./coach-web-diete-sync.mjs')).default({ test, assert, ROOT });
 (await import('./coach-web-sante.mjs')).default({ test, assert, ROOT });

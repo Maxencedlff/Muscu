@@ -25,8 +25,8 @@ function exDraftFor(route) {
   const i  = editExIdxOf(route);
   const ex = i === null ? null : (prog().exercises[editorCatOf(route)] || [])[i];
   exDraft = ex
-    ? { route, name: ex.name, sets: ex.sets, rest: ex.rest ?? null, target: ex.target ?? null, repMax: ex.repMax ?? 12, repMin: ex.repMin ?? null, repFixed: fixedReps(ex) !== null, ...intensDraftOf(ex), measure: ex.measure ?? null, tempo: ex.tempo ?? null, tempoGuide: ex.tempoGuide === true, tempoPrep: tempoPrepOf(ex), muscles: draftMuscles(ex), musclesSecondary: draftSecondary(ex), musclesReset: false, ssLeave: false, grip: cleanGrip(ex.grip), equip: customEquipOf(ex.name), role: blockRole(ex) }
-    : { route, name: '', sets: 3, rest: null, target: null, repMax: 12, repMin: null, repFixed: false, ...intensDraftOf(null), measure: null, tempo: null, tempoGuide: false, tempoPrep: TEMPO_PREP_DEFAULT, muscles: null, musclesSecondary: null, musclesReset: false, grip: null, equip: null, role: null };
+    ? { route, name: ex.name, sets: ex.sets, rest: ex.rest ?? null, target: ex.target ?? null, repMax: ex.repMax ?? 12, repMin: ex.repMin ?? null, repFixed: fixedReps(ex) !== null, ...intensDraftOf(ex), measure: ex.measure ?? null, tempo: ex.tempo ?? null, tempoGuide: ex.tempoGuide === true, tempoPrep: tempoPrepOf(ex), muscles: draftMuscles(ex), musclesSecondary: draftSecondary(ex), musclesReset: false, ssLeave: false, grip: cleanGrip(ex.grip), equip: customEquipOf(ex.name), role: blockRole(ex), demo: ex.demo || null }
+    : { route, name: '', sets: 3, rest: null, target: null, repMax: 12, repMin: null, repFixed: false, ...intensDraftOf(null), measure: null, tempo: null, tempoGuide: false, tempoPrep: TEMPO_PREP_DEFAULT, muscles: null, musclesSecondary: null, musclesReset: false, grip: null, equip: null, role: null, demo: null };
   exDraft._init = exDraftSnapshot(exDraft);
   return exDraft;
 }
@@ -187,6 +187,7 @@ function renderEditor() {
             <span class="cell__body"><span class="cell__title">Nom et description</span></span>
             ${icon('chevron.right', 16)}
           </button>` : ''}
+          ${editorCanDupSession() ? `<button class="cell cell--action" data-action="dup-session" data-id="${esc(cat)}">${icon('doc.on.doc', 20)}<span>Dupliquer la séance</span></button>` : ''}
         </div>
         <div class="group-foot">Récupération : délai avant que la séance soit de nouveau prête.</div>
         ${isUserProg(progFocusId()) ? `
@@ -234,6 +235,26 @@ function exTempoHtml(d) {
           </div>` : ''}
         </div>
         <div class="group-foot">${t ? `${esc(tempoSentence(t, d.name))}. Plus lent, c'est plus dur : baisse la charge.` : 'En secondes : descente, arrêt en bas, montée. X = explosif.'}</div>`;
+}
+// Lien vidéo de démonstration (audit coach du 04/12, n° 11) : pour un compte coach, sur ses propres programmes (un
+// programme reçu d'un coach garde celui du coach). Adresse https seulement (demoUrlInput, js/data/coach.js) ; l'élève
+// l'ouvre hors de l'app, dans la fiche de l'exercice en séance.
+function exDemoShown(d) {
+  const pid = progFocusId();
+  return !!d.demo || (typeof coachRole === 'function' && coachRole().isCoach && !(typeof coachProgOf === 'function' && coachProgOf(pid)));
+}
+function exDemoHtml(d) {
+  if (!exDemoShown(d)) return '';
+  return `
+        <div class="group-title">Vidéo de démonstration</div>
+        <div class="group">
+          <div class="cell cell--field">
+            <input type="url" id="exDemoIn" class="field" value="${esc(d.demo || '')}" maxlength="${DEMO_URL_MAX}" inputmode="url"
+                   autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"
+                   placeholder="https://… YouTube, Instagram…" aria-label="Lien vidéo de démonstration">
+          </div>
+        </div>
+        <div class="group-foot">Ton élève l'ouvre depuis sa séance, hors de l'app. Liens https seulement. Vide : pas de vidéo.</div>`;
 }
 function refreshExTempo() { const box = $('#exTempo'); if (box && exDraft) box.innerHTML = exTempoHtml(exDraft); }
 
@@ -410,6 +431,7 @@ function renderExEdit() {
         <div class="group-foot">Durée pour le gainage ou la chaise, cardio pour la distance. Par défaut, choisie d'après le nom.</div>
         <div id="exGrip">${exGripHtml(d)}</div>
         <div id="exTempo">${exTempoHtml(d)}</div>
+        ${exDemoHtml(d)}
         <div id="exProg">${exProgressionHtml(d)}</div>
         <div id="exIntens">${exIntensHtml(d)}</div>
         ${isEdit ? exSupersetHtml(editExIdx, d) : ''}
@@ -420,6 +442,19 @@ function renderExEdit() {
         <div class="group-foot">L'historique de cet exercice est conservé.</div>` : ''}
       </div>
     </div>`;
+}
+
+// « Dupliquer la séance » (audit coach du 04/12, n° 5) : programme créé, pas un programme reçu d'un coach (sa prochaine
+// mise à jour retirerait la copie)
+function editorCanDupSession(pid = progFocusId()) {
+  return isUserProg(pid) && !(typeof coachProgOf === 'function' && coachProgOf(pid));
+}
+
+// Lien de démonstration du brouillon gardé sur l'exercice (retiré s'il est vide)
+function applyDraftDemo(ex, d) {
+  if (!d || d.demo === undefined) return;
+  const u = cleanDemoUrl(d.demo);
+  if (u) ex.demo = u; else delete ex.demo;
 }
 
 // Glisser pour réordonner les exercices (poignée ≡ du mode Modifier, js/ui/reorder.js)
@@ -454,6 +489,8 @@ makeReorderable({
 // Nom saisi dans Programme › Exercice : gardé dans le brouillon, puis les muscles reconnus
 // suivent la frappe (muscles.js), dans cet ordre explicite
 document.addEventListener('input', e => {
+  // Lien de démonstration : gardé tel que tapé (un rendu de l'écran ne l'efface pas), vérifié à « OK »
+  if (e.target.id === 'exDemoIn' && exDraft) { exDraft.demo = e.target.value; return; }
   if (e.target.id !== 'exName' || !exDraft) return;
   exDraft.name = e.target.value;
   const alias = $('#exAlias');
@@ -567,6 +604,19 @@ registerActions({
     haptic();
   },
   'ed-superset': () => editorSupersetCreate(editorCatOf()),
+  // Copie juste après l'original, réglages gardés, suivi neuf (js/data/programme-copy.js) ; on arrive sur la copie
+  'dup-session': (e, el) => {
+    const pid = progFocusId(), cat = el.dataset.id || editorCatOf();
+    if (!editorCanDupSession(pid)) return;
+    const k = duplicateSession(data, pid, cat);
+    if (!k) return;
+    save();
+    haptic();
+    editorEditing = false;
+    navigate(makeRoute('editor', k), { replace: true });
+    const label = (data.userProgrammes[pid]?.sessions?.[k] || data.customSessions?.[k])?.label || 'Séance';   // texte brut : showToast l'écrit en textContent
+    showToast(`« ${label} » créée`);
+  },
   'ex-ss-leave': () => {
     if (!exDraft) return;
     exDraft.ssLeave = !exDraft.ssLeave;
@@ -612,7 +662,7 @@ registerActions({
   },
   // Annuler la fiche : confirmation seulement si quelque chose a changé
   'cancel-ex': async () => {
-    const fieldsChanged = ['#exName', '#exTarget', '#exRepMax', '#exTempoIn'].some(sel => { const f = $(sel); return f && f.value !== f.defaultValue; });
+    const fieldsChanged = ['#exName', '#exTarget', '#exRepMax', '#exTempoIn', '#exDemoIn'].some(sel => { const f = $(sel); return f && f.value !== f.defaultValue; });
     const draftChanged = exDraft && exDraft._init !== exDraftSnapshot(exDraft);
     if ((fieldsChanged || draftChanged) && !(await confirmSheet('Abandonner les modifications ?', 'Les réglages de cet exercice ne seront pas enregistrés.', 'Abandonner'))) return;
     // Ajout multiple : les exercices restants gardent leurs valeurs par défaut
@@ -659,6 +709,12 @@ registerActions({
       if (raw && !t) { flagInvalid(tempoIn, 'Tempo : 3 ou 4 chiffres, ex. 3-1-1'); return; }
       exDraft.tempo = t ? formatTempo(t) : null;
     }
+    const demoIn = $('#exDemoIn');
+    if (demoIn && exDraft) {
+      const v = demoUrlInput(demoIn.value);
+      if (!v.ok) { flagInvalid(demoIn, v.msg); return; }
+      exDraft.demo = v.url;
+    }
     const list = prog().exercises[editorCat] || (prog().exercises[editorCat] = []);
     if (editExIdx !== null && list[editExIdx]) {
       const ex = list[editExIdx];
@@ -691,6 +747,7 @@ registerActions({
       applyDraftMuscles(ex, exDraft);
       applyDraftGrip(ex, exDraft);
       applyDraftRole(ex, exDraft);   // Normal, Pré-fatigue, Échauffement (js/features/blocks-ui.js)
+      applyDraftDemo(ex, exDraft);
       if (exDraft?.ssLeave) editorSupersetLeave(editorCat, editExIdx);
     } else {
       const ex = makeExercise(name, sets);
@@ -710,6 +767,7 @@ registerActions({
       applyDraftMuscles(ex, exDraft);
       applyDraftGrip(ex, exDraft);
       applyDraftRole(ex, exDraft);
+      applyDraftDemo(ex, exDraft);
       list.push(ex);
       recomputePRFromHistory();
     }

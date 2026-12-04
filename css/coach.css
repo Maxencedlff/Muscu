@@ -91,6 +91,12 @@
 .coach-tip__head > span { flex: 1; min-width: 0; }
 .coach-tip__text { font-size: var(--fs-subhead); line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
 .coach-tip--closed .coach-tip__text { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
+/* Lien vidéo de démonstration du coach (séance en cours) : lien externe, texte teinté, cible de 44 px */
+.coach-demo {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: -4px 0 4px; padding: 0 4px;
+  border: 0; background: transparent; color: var(--tint); font: inherit; font-size: var(--fs-footnote); font-weight: 600; cursor: pointer;
+}
+.coach-demo:active { opacity: .5; }
 
 /* ── Séances d'un élève ── */
 .coach-sess-list .hcell { width: 100%; }

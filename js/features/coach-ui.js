@@ -349,7 +349,7 @@ function coachProgPreviewHtml(item) {
   return `<div class="coach-prog__preview">${item.data.sessions.map(s => `
           <div class="coach-prog__sess">
             <div class="coach-prog__sess-name"><span class="hcell__dot" style="background:${esc(s.color)}" aria-hidden="true"></span>${esc(s.label)}</div>
-            <ul class="coach-prog__ex">${s.exercises.map(e => `<li><span class="coach-prog__ex-name">${esc(e.name)}</span>&nbsp;<span class="num">· ${setsRepsHtml(e)}</span>${coachExPlanParts(e).map(x => `&nbsp;<span class="coach-prog__ex-plan num">· ${esc(x)}</span>`).join('')}${gripText(e.grip, e) ? `&nbsp;<span class="coach-prog__ex-grip">· ${gripText(e.grip, e)}</span>` : ''}${exerciseVideo(e.name) ? coachExVideoBtn(e.name) : ''}${e.consigne ? `<span class="coach-prog__ex-tip">${esc(e.consigne)}</span>` : ''}</li>`).join('') || '<li>Aucun exercice</li>'}</ul>
+            <ul class="coach-prog__ex">${s.exercises.map(e => `<li><span class="coach-prog__ex-name">${esc(e.name)}</span>&nbsp;<span class="num">· ${setsRepsHtml(e)}</span>${coachExPlanParts(e).map(x => `&nbsp;<span class="coach-prog__ex-plan num">· ${esc(x)}</span>`).join('')}${gripText(e.grip, e) ? `&nbsp;<span class="coach-prog__ex-grip">· ${gripText(e.grip, e)}</span>` : ''}${exerciseVideo(e.name) ? coachExVideoBtn(e.name) : ''}${e.demo ? coachDemoLinkHtml(e.demo, coachName(), e.name, 'coach-prog__video') : ''}${e.consigne ? `<span class="coach-prog__ex-tip">${esc(e.consigne)}</span>` : ''}</li>`).join('') || '<li>Aucun exercice</li>'}</ul>
           </div>`).join('')}</div>`;
 }
 
@@ -647,6 +647,24 @@ function coachSessionTipHtml(ex, label = '') {
   const tip = coachTipOf(ex);
   if (!tip) return '';
   return coachTipHtml(ex.exId, `${label ? `${esc(label)} · ` : ''}Consigne ${elide('de', esc(coachAuthor(coachProgOf(activeSession.programme))))}`, tip);
+}
+// Lien vidéo de démonstration du coach (audit du 04/12, n° 11) : un lien externe, ouvert hors de l'app (Safari, ou l'app
+// YouTube / Instagram), jamais un lecteur intégré. Adresse relue et revérifiée au toucher (cleanDemoUrl).
+function coachDemoOf(ex) {
+  const s = activeSession;
+  if (!s || !coachProgOf(s.programme)) return null;
+  const pe = (data.programmes[s.programme]?.exercises?.[s.category] || []).find(e => exIdOf(e) === ex.exId && occOf(e) === occOf(ex));
+  return cleanDemoUrl(pe?.demo);
+}
+function coachDemoLinkHtml(url, who, name, cls = 'coach-demo') {
+  if (!cleanDemoUrl(url)) return '';
+  return `<button class="${cls}" data-action="coach-demo" data-url="${esc(url)}" aria-label="${esc(`Voir la démo ${elide('de', who)} pour ${name}, s'ouvre hors de l'app`)}">${icon('play', 12)}<span>Voir la démo ${esc(elide('de', who))}</span></button>`;
+}
+function coachSessionDemoHtml(ex, label = '') {
+  const url = coachDemoOf(ex);
+  if (!url) return '';
+  const who = coachAuthor(coachProgOf(activeSession.programme));
+  return coachDemoLinkHtml(url, who, `${label ? `${label} · ` : ''}${exLabel(ex)}`);
 }
 function coachSessionProgTipHtml() {
   const up = activeSession && coachProgOf(activeSession.programme);
@@ -1409,6 +1427,10 @@ registerActions({
   'coach-dismiss-prog': (e, el) => { coachMarkInboxSeen('programme', el.dataset.id); render(); showToast(`Il reste dans Social › ${myCoachWord('Mon')}`); },
   'coach-dismiss-note': (e, el) => { coachMarkInboxSeen('note', el.dataset.id); render(); showToast(`Il reste dans Social › ${myCoachWord('Mon')}`); },
   'coach-open-history': (e, el) => navigate(makeRoute('history-detail', el.dataset.id)),
+  'coach-demo': (e, el) => {
+    const url = cleanDemoUrl(el.dataset.url);
+    if (url) Native.openOutside(url);
+  },
   'coach-tip': (e, el) => {
     const id = el.dataset.ex;
     if (coachTipClosed.has(id)) coachTipClosed.delete(id); else coachTipClosed.add(id);
