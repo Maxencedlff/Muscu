@@ -29,7 +29,7 @@ Mercredi : repos
 Jeudi - Legs
 Squat 5x5 à 100 kg, 3 min de repos
 RDL 4x8
-Sissy squat 3x15
+Box jump 3x5
 Mollets 4x15-20"""
 
 
@@ -91,7 +91,7 @@ def t_import_texte(bench, eng, dev, theme):
         R.check(labels == ['Lundi - Push', 'Jeudi - Legs'], f'{t} séances {labels} (repos ignoré)')
         rows = page.locator('.pimp-row .cell__title').all_inner_texts()
         R.check(rows[0] == 'Développé couché barre' and any('Soulevé de terre roumain' in r for r in rows), f'{t} exercices {rows}')
-        R.check(page.locator('.pimp-row--unknown').count() >= 1, f'{t} « Sissy squat » pas compris : surligné')
+        R.check(page.locator('.pimp-row--unknown').count() >= 1, f'{t} « Box jump » pas compris : surligné')
         # Surlignage sobre : aucune couleur orange sur les lignes (réservée aux boutons)
         bg = page.evaluate("getComputedStyle(document.querySelector('.pimp-row--unknown')).backgroundColor")
         orange = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--orange').trim()")

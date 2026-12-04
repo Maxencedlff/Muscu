@@ -1,7 +1,7 @@
 {
   "id": "40-hors-bibliotheque",
   "category": "libre",
-  "description": "Plan athlétique avec beaucoup d'exercices absents de la bibliothèque (box jump, sissy squat, traîneau, Copenhagen, landmine, seal row, Zercher, Cossack) : name null + raw, sans les forcer vers un exercice voisin.",
+  "description": "Plan athlétique avec beaucoup d'exercices absents de la bibliothèque (box jump, traîneau, Copenhagen, landmine, seal row, Zercher, Cossack) : name null + raw, sans les forcer vers un exercice voisin.",
   "text": "Prog athlé / force – 2 séances\n\nSéance 1\n- Box jump 4x5\n- Squat barre 4x6\n- Sissy squat 3x12\n- Nordic curl 3x6\n- Poussée de traîneau 6x20 m\n- Copenhagen plank 3x20 s par côté\n\nSéance 2\n- Landmine press 4x8 par bras\n- Tractions pronation 4x6\n- Seal row 3x10\n- Développé couché barre 4x5\n- Zercher squat 3x6\n- Pallof press 3x12\n- Cossack squat 3x8 par jambe",
   "expected": {
     "title": "Prog athlé / force – 2 séances",
@@ -26,8 +26,7 @@
           },
           {
             "line": "- Sissy squat 3x12",
-            "name": null,
-            "raw": "Sissy squat",
+            "name": "Sissy squat",
             "sets": 3,
             "repMin": 12,
             "repMax": 12
