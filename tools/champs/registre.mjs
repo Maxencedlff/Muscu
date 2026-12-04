@@ -277,4 +277,9 @@ export const REGISTRE = [
     exemption: { longueur: 'valeur bornée par prescParseKg (0 à 500 kg, par demi)' } },
   { cle: 'features/coach-presc-ui.js#field~2', nom: 'Reps prescrites par le coach', genre: 'reps', bornes: { min: 1, max: 100 },
     preuve: ['num(d.max, 1, 100, true)'], vide: 'permis', serveur: null, exemption: { longueur: 'valeur bornée par num(…, 1, 100)' } },
+  { cle: 'features/coach-presc-ui.js#cpEffort', nom: 'Effort visé prescrit par le coach (RPE 6 à 10 ou RIR 0 à 5)', genre: 'nombre', virgule: true,
+    bornes: { min: 0, max: 'PRESC_RPE_MAX' }, preuve: ['cleanPrescRpe(', 'cleanPrescRir('], vide: 'permis', serveur: null,
+    exemption: { longueur: 'valeur bornée par cleanPrescRpe (demi-points) ou cleanPrescRir (entier)' } },
+  { cle: 'features/coach-presc-ui.js#cpPct', nom: '% du 1RM prescrit par le coach', genre: 'entier', bornes: { min: 'PRESC_PCT_MIN', max: 'PRESC_PCT_MAX' },
+    preuve: ['cleanPrescPct('], vide: 'permis', serveur: null, exemption: { longueur: 'valeur bornée par cleanPrescPct (30 à 100)' } },
 ];

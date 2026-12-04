@@ -337,6 +337,7 @@ function coachExPlanParts(e) {
   if (span) out.push(`${span[0]} à ${span[1]} reps`);
   const it = intensText(e, { short: true });   // « 1re en cluster », « dernière en drop set »
   if (it) out.push(it);
+  out.push(...prescEffortParts(e));   // « RPE 8 », « 2 RIR », « 75 % 1RM » (js/data/coach-presc.js)
   return out;
 }
 
@@ -1322,9 +1323,12 @@ async function coachSendMany(uids, progId, dr, origin) {
 // Modifier », sinon « Prescrire une charge » ; lien en orange, comme les autres actions
 function coachPrescBtnHtml(uid, progId, cat, e) {
   if (measureOf(e) !== 'reps') return '';
-  const txt = prescText(e);
+  // Effort visé seul (« RPE 8 », déjà lu dans la ligne du dessus) : « Modifier la prescription »
+  const txt = prescText(e), eff = prescEffortSpoken(e);
+  const label = txt ? `Charge prescrite à ${e.name} : ${[prescSpoken(e), eff].filter(Boolean).join(', ')}. Modifier`
+    : eff ? `Effort prescrit à ${e.name} : ${eff}. Modifier` : `Prescrire une charge, des reps ou un effort pour ${e.name}`;
   return `<button class="coach-presc-btn num" data-action="coach-presc-open" data-uid="${esc(uid)}" data-prog="${esc(progId)}" data-cat="${esc(cat)}" data-ex="${esc(e.id)}"
-    aria-label="${txt ? `Charge prescrite à ${esc(e.name)} : ${esc(prescSpoken(e))}. Modifier` : `Prescrire une charge et des reps pour ${esc(e.name)}`}">${txt ? `<span class="coach-presc-btn__val">Charge : ${esc(txt)}</span><span class="coach-presc-btn__act" aria-hidden="true">Modifier</span>` : 'Prescrire une charge'}</button>`;
+    aria-label="${esc(label)}">${txt ? `<span class="coach-presc-btn__val">Charge : ${esc(txt)}</span><span class="coach-presc-btn__act" aria-hidden="true">Modifier</span>` : eff ? 'Modifier la prescription' : 'Prescrire une charge'}</button>`;
 }
 
 

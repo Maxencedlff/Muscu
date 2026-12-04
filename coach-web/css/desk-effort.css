@@ -1,0 +1,5 @@
+/* Onglet Programme : effort visé d'un exercice (RPE ou RIR, % du 1RM), dans ses Réglages (deskPgEffortHtml) */
+.pg-eff-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pg-pct { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.fld.sm .pg-eff-row input.in { width: 64px; flex: none; padding: 0 6px; text-align: center; }
+.pg-eff-val { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }

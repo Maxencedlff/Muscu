@@ -2471,6 +2471,8 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 
 // ── Charge prescrite par le coach, 16/11 (tests dans coach-charges.mjs) ──
 (await import('./coach-charges.mjs')).default({ test, run, reset, assert, sameJSON });
+// ── Effort visé prescrit par le coach (RPE ou RIR, % du 1RM), vague B du 04/12 (tests dans coach-effort.mjs) ──
+(await import('./coach-effort.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
 
 // ── Saisie en séance, regard neuf du 16/11 (tests dans seance-saisie.mjs) ──
 (await import('./seance-saisie.mjs')).default({ test, run, reset, assert, sameJSON });

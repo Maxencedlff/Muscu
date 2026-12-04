@@ -14,6 +14,12 @@
 //  Séance de l'élève : chaque série de travail prescrite garde pk (kg prescrits, texte) ; l'entrée
 //  d'historique porte presc = { kg: [kg | null, aligné sur ses séries], lo, hi } pour que le coach
 //  voie l'écart entre prescrit et fait (serveur : supabase/migrations/20261116010000_charge_prescrite.sql).
+//
+//  Effort visé (vague B coach, n° 7 de l'audit du 04/12/2026), trois champs facultatifs de plus :
+//    rpe : 6 à 10 par demi-point (« RPE 8 ») OU rir : 0 à 5 reps en réserve (« 2 RIR ») : une seule cible d'effort ;
+//    pct : % du 1RM, 30 à 100 (« 75 % 1RM »), avec la charge correspondante proposée à l'élève si son 1RM estimé
+//          est connu (« ≈ 82,5 kg »), jamais écrite à la place d'une charge prescrite en kg.
+//  Une app d'avant ces champs les écarte aussi (cleanSentProgramme) : l'élève a son programme sans la cible.
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
@@ -40,12 +46,62 @@ function prescLoadFields(e, sets) {
   }
   return out;
 }
-// Programme local (sanitizeData) : les deux champs remis en forme, retirés s'ils ne disent rien
+// Programme local (sanitizeData) : les champs remis en forme, retirés s'ils ne disent rien
 function cleanPrescInPlace(ex) {
-  if (ex.load === undefined && ex.loads === undefined) return;
-  const f = prescLoadFields(ex, ex.sets);
-  delete ex.load; delete ex.loads;
-  Object.assign(ex, f);
+  if (ex.load !== undefined || ex.loads !== undefined) {
+    const f = prescLoadFields(ex, ex.sets);
+    delete ex.load; delete ex.loads;
+    Object.assign(ex, f);
+  }
+  if (ex.rpe !== undefined || ex.rir !== undefined || ex.pct !== undefined) {
+    const f = prescEffortFields(ex);
+    for (const k of ['rpe', 'rir', 'pct']) { if (f[k] === undefined) delete ex[k]; else ex[k] = f[k]; }   // place des clés gardée
+  }
+}
+
+// ── Effort visé : RPE ou RIR, et % du 1RM ────────────────────
+const PRESC_RPE_MIN = 6, PRESC_RPE_MAX = 10, PRESC_RIR_MAX = 5, PRESC_PCT_MIN = 30, PRESC_PCT_MAX = 100;
+// RPE de 6 à 10 par demi-point (« 8,5 » accepté), sinon null
+function cleanPrescRpe(v) {
+  const n = num(v, PRESC_RPE_MIN, PRESC_RPE_MAX);
+  return n !== null && Math.round(n * 2) === n * 2 ? n : null;
+}
+const cleanPrescRir = v => num(v, 0, PRESC_RIR_MAX, true);
+const cleanPrescPct = v => num(v, PRESC_PCT_MIN, PRESC_PCT_MAX, true);
+// Champs rpe, rir, pct nettoyés : une seule cible d'effort (le RPE passe avant le RIR) ; {} sans rien
+function prescEffortFields(e) {
+  const out = {};
+  if (!e || typeof e !== 'object') return out;
+  const rpe = cleanPrescRpe(e.rpe), rir = rpe === null ? cleanPrescRir(e.rir) : null, pct = cleanPrescPct(e.pct);
+  if (rpe !== null) out.rpe = rpe;
+  if (rir !== null) out.rir = rir;
+  if (pct !== null) out.pct = pct;
+  return out;
+}
+// Morceaux lisibles : [« RPE 8 » | « 2 RIR », « 75 % 1RM »] ; [] sans cible
+function prescEffortParts(e) {
+  const f = prescEffortFields(e), out = [];
+  if (f.rpe !== undefined) out.push(`RPE ${fmtNum(f.rpe)}`);
+  if (f.rir !== undefined) out.push(`${f.rir} RIR`);
+  if (f.pct !== undefined) out.push(`${f.pct} % 1RM`);
+  return out;
+}
+// Même chose pour VoiceOver : « effort 8 sur 10, 2 reps en réserve, 75 % du max »
+function prescEffortSpoken(e) {
+  const f = prescEffortFields(e), out = [];
+  if (f.rpe !== undefined) out.push(`effort ${fmtNum(f.rpe)} sur 10`);
+  if (f.rir !== undefined) out.push(f.rir ? `${plural(f.rir, 'rep', 'reps')} en réserve` : 'aucune rep en réserve');
+  if (f.pct !== undefined) out.push(`${f.pct} % du max`);
+  return out.join(', ');
+}
+// Charge correspondant au % prescrit, d'après le 1RM estimé (kg), arrondie au cran de l'exercice (2,5 kg par défaut) ;
+// null sans % ou sans 1RM connu
+function prescPctKg(e, oneRm, step = 2.5) {
+  const pct = cleanPrescPct(e?.pct), rm = Number(oneRm);
+  if (pct === null || !(rm > 0)) return null;
+  const s = step > 0 ? step : 2.5;
+  const kg = Math.round((rm * pct / 100) / s) * s;
+  return kg > 0 ? Math.round(kg * 1000) / 1000 : null;
 }
 
 function hasPrescLoad(ex) {
@@ -179,12 +235,15 @@ function prescGapText(e) {
   return `${head} · ${gaps.length ? gaps.join(' ; ') : 'fait comme prévu'}`;
 }
 
-// Prescription saisie par le coach pour un élève et un exercice : { load, loads, reps? } où reps =
-// { fixed, min, max } remplace les reps du programme. Nettoyée, null si vide
+// Prescription saisie par le coach pour un élève et un exercice : { load, loads, reps?, rpe?, rir?, pct?, effort? } où
+// reps = { fixed, min, max } remplace les reps du programme, rpe ou rir et pct l'effort visé (effort: 'none' : aucun,
+// même si le programme en porte un). Nettoyée, null si vide
 function cleanCoachPresc(p, sets) {
   if (!p || typeof p !== 'object') return null;
   const f = prescLoadFields(p, sets);
-  const out = { ...f };
+  const out = { ...f, ...prescEffortFields(p) };
+  // « Aucun » effort pour cet élève alors que le programme en porte un : le retire à l'envoi
+  if (p.effort === 'none' && out.rpe === undefined && out.rir === undefined) out.effort = 'none';
   const rp = p.reps;
   if (rp && typeof rp === 'object') {
     const max = num(rp.max, 1, 100, true), min = num(rp.min, 1, 99, true);
@@ -198,6 +257,12 @@ function applyCoachPresc(o, p) {
   if (!c) return o;
   if (c.load !== undefined) o.load = c.load;
   if (c.loads) o.loads = c.loads;
+  // Effort visé pour cet élève : remplace celui du programme (une seule cible, RPE ou RIR)
+  if (c.rpe !== undefined || c.rir !== undefined || c.effort === 'none') {
+    delete o.rpe; delete o.rir;
+    if (c.rpe !== undefined) o.rpe = c.rpe; else if (c.rir !== undefined) o.rir = c.rir;
+  }
+  if (c.pct !== undefined) o.pct = c.pct;
   if (c.reps) {
     delete o.repMin; delete o.repFixed;
     o.repMax = c.reps.max;

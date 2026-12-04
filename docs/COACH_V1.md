@@ -181,9 +181,10 @@ Points que le tableau ne disait pas, tranchés côté serveur ; l'app doit les c
 
 ## Programme envoyé (`data`)
 Format de js/data/prog-share.js étendu, validé par l'app à la réception :
-`{ name, consigne?, sessions: [{ key, label, color, exercises: [{ name, sets, rest?, measure?, tempo?, repMax?, repMin?, repFixed?, load?, loads?, intens?, intensOn?, ss?, grip?, consigne?, role? }] }] }`.
+`{ name, consigne?, sessions: [{ key, label, color, exercises: [{ name, sets, rest?, measure?, tempo?, repMax?, repMin?, repFixed?, load?, loads?, rpe?, rir?, pct?, intens?, intensOn?, ss?, grip?, consigne?, role? }] }] }`.
 - Le même exercice peut revenir dans une séance (26/11/2026, js/data/blocks.js) : pré-fatigue au début, vraies séries à la fin. Chez l'élève, les blocs d'un même nom se reprennent dans l'ordre à chaque envoi (même `id`, même rang) ; un bloc de plus rejoint le suivi du premier (un seul historique, mêmes records). `role` : `'prefat'` (Pré-fatigue) ou `'warmup'` (Échauffement), absent = Normal ; ses séries sont marquées échauffement (hors records, volume, séries par muscle). Une appli d'avant voit deux fois l'exercice et ignore `role`.
 - Charge prescrite (16/11/2026) : `load` (kg pour toutes les séries) et `loads` (série par série), voir « Charge prescrite » plus bas.
+- Effort visé (04/12/2026, vague B coach) : `rpe` (6 à 10 par demi-point) OU `rir` (0 à 5, entier), et `pct` (% du 1RM, entier de 30 à 100), voir « Effort visé » plus bas.
 - Reps : fourchette `repMin` à `repMax` (« 8 à 12 »), toujours écrite en entier à l'envoi depuis le 26/11/2026 (`sentRangesExplicit`, app et appli web : un bas non réglé part comme le bas appliqué, 4 sous le haut ; avant, seul le haut partait), ou reps fixes `repFixed: true` avec le nombre dans `repMax` (« 4 × 12 », jamais avec `repMin`). Une appli d'avant `repFixed` ignore le champ et lit le seul haut : même hausse de charge quand toutes les séries l'atteignent ; seul l'objectif après la hausse diffère (4 sous le haut au lieu du même nombre).
 - `consigne` (programme ou exercice) : texte du coach, 500 caractères au plus.
 - À l'import, l'élève reçoit un programme perso (`userProgrammes`, id `u_c<8 premiers caractères alphanumériques de l'id du coach>_<prog_id>`, choix du 27/10 : deux coachs qui envoient le même `prog_id` ne s'écrasent jamais, et le coach reconnaît ses programmes ; un import plus ancien `u_c<prog_id>` du même coach garde sa place), marqué `fromCoach: { coachId, name, sentAt, hash, keptAt? }`. Un nouvel envoi du même `prog_id` met à jour le programme importé (exercices et consignes), en gardant les `id` d'exercices dont le nom ne change pas dans la même séance, pour garder l'historique et les records.
@@ -239,6 +240,26 @@ sur l'exercice ; série en cours : `pk` (kg prescrits). Le coach le reçoit par 
 (migration `20261116010000_charge_prescrite.sql` : tableau `presc` au premier niveau, aligné sur `exercises`, coach
 seulement, jamais les amis) et lit sous l'exercice : « Prescrit 60 kg × 8 · série 1 à 62,5 kg » ou « · fait comme
 prévu ». Sans la migration, l'écart ne lui parvient pas ; rien d'autre ne change.
+
+## Effort visé (04/12/2026, vague B coach, n° 7 de l'audit « coach pressé »)
+
+Trois champs facultatifs d'un exercice, nettoyés par `prescEffortFields` (js/data/coach-presc.js) partout où passe un
+programme (`cleanSentProgramme`, `programmeToSent`, `sanitizeData`, `importCoachProgramme`) : `rpe` (6 à 10, demi-points)
+**ou** `rir` (0 à 5) — une seule cible d'effort, le RPE l'emporte si les deux arrivent — et `pct` (% du 1RM, 30 à 100).
+- **Coach, app** : écran « Charge et reps » (Envoyer › Prescrire), groupe « Effort visé » : Aucun / RPE / RIR, sa valeur,
+  et « % du 1RM ». Rangé dans la prescription de l'élève (`cleanCoachPresc`, `applyCoachPresc`) : il remplace l'effort du
+  programme ; « Aucun » alors que le programme en porte un l'enlève pour cet élève (`effort: 'none'`). L'écran Envoyer
+  et l'aperçu de l'élève le lisent (« RPE 8 », « 2 RIR », « 75 % 1RM », `coachExPlanParts`).
+- **Coach, site** : Réglages de l'exercice › « Effort visé » (Aucun, RPE proposé à 8, RIR proposé à 2) et « % 1RM »
+  (`deskPgPatch` : `effortMode`, `effortVal`, `pct`) ; étiquettes sur la ligne de l'exercice.
+- **Élève, séance** : sous le nom (`exEffortHtml`), en gris : « RPE 8 · 75 % 1RM ≈ 82,5 kg », la charge calculée sur son
+  1RM estimé de l'exercice (`est1RM`, arrondi au cran `loadStepKg`) quand aucune charge n'est prescrite en kg. Proposée
+  seulement : les cases gardent « Avant » ou la charge prescrite. Rien une fois l'exercice fini.
+- **Import** : RPE seul, RIR seul et % du max dans ces bornes vont dans les champs (`planEffort`, js/data/plan-parser.js) ;
+  RPE et RIR ensemble, ou une valeur hors bornes, restent écrits dans la consigne.
+- **Rétrocompatibilité** : une app d'avant écarte les trois champs (son `cleanSentProgramme` ne les connaît pas). Aucune
+  migration serveur : le programme voyage dans `coach_programmes.data` (200 Ko, validé par l'app). Nouveau dans l'app :
+  `coach.effort-vise` de features.json (build).
 
 ## App
 - **Réglages › Coach** (tout le monde) : « Rejoindre un coach » (saisie du code, puis aperçu du coach et de ce qu'il verra, puis « Accepter ») ; si suivi : le coach, « Quitter mon coach ».

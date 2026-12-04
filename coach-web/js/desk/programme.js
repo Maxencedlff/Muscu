@@ -88,7 +88,7 @@ function deskPgRowHtml(e, i, n, rows, name, xs = [e]) {
   const tag = intensText(e, { short: true });
   const role = blockRole(e) ? ` <span class="tag">${esc(blockRoleLabel(e))}</span>` : '';   // js/data/blocks.js
   const muscles = (catalogueEntry(e.name)?.primary || []).slice(0, 3).map(muscleLabel).filter(Boolean).join(', ');
-  const exCell = `<div class="pg-ex"><b>${esc(blockName(e, xs))}</b>${role}${tag ? ` <span class="tag">${esc(tag.charAt(0).toUpperCase() + tag.slice(1))}</span>` : ''}${e.ss ? ' <span class="tag">Superset</span>' : ''}
+  const exCell = `<div class="pg-ex"><b>${esc(blockName(e, xs))}</b>${role}${tag ? ` <span class="tag">${esc(tag.charAt(0).toUpperCase() + tag.slice(1))}</span>` : ''}${e.ss ? ' <span class="tag">Superset</span>' : ''}${prescEffortParts(e).map(t => ` <span class="tag">${esc(t)}</span>`).join('')}
     ${muscles ? `<small>${esc(muscles)}</small>` : ''}${e.consigne ? `<span class="cons">${esc(`« ${e.consigne} »`)}</span>` : ''}</div>`;
   const repsCell = !reps ? `<span class="muted">${esc(measureOf(e) === 'time' ? 'Maintien' : 'Cardio')}</span>`
     : rp.fixed ? `${deskPgIn(`pg-hi-${k}`, 'repMax', k, rp.hi, `Reps fixes, ${e.name}`)}<span class="muted">reps</span>`
@@ -115,6 +115,17 @@ function deskPgRowHtml(e, i, n, rows, name, xs = [e]) {
   </li>`;
 }
 
+// Effort visé (n° 7 de l'audit du 04/12) : Aucun, RPE ou RIR, sa valeur, et % du 1RM ; l'élève le voit en séance
+function deskPgEffortHtml(e, name) {
+  const k = e._k, ef = deskPgEffort(e);
+  const radio = (v, label) => `<button type="button" role="radio" aria-checked="${ef.mode === v}" class="${ef.mode === v ? 'on' : ''}" data-pg="effort-mode" data-k="${k}" data-v="${v}">${esc(label)}</button>`;
+  const val = ef.mode ? deskPgIn(`pg-ev-${k}`, 'effortVal', k, ef.val === null ? '' : fmtNum(ef.val), `${ef.mode === 'rpe' ? 'RPE visé' : 'Reps en réserve'}, ${e.name}`, { mode: ef.mode === 'rpe' ? 'decimal' : 'numeric' }) : '';
+  const valHtml = val ? `<span class="pg-eff-val">${val}<span class="muted">${ef.mode === 'rpe' ? 'RPE' : 'RIR'}</span></span>` : '';
+  return `<div class="fld sm pg-eff"><span id="pg-ef-${k}">Effort visé</span><div class="pg-eff-row"><div class="seg" role="radiogroup" aria-labelledby="pg-ef-${k}">${radio('', 'Aucun')}${radio('rpe', 'RPE')}${radio('rir', 'RIR')}</div>${valHtml}
+      <span class="pg-pct">${deskPgIn(`pg-pct-${k}`, 'pct', k, ef.pct ?? '', `Pourcentage du 1RM, ${e.name}`, { mode: 'numeric' })}<span class="muted">% 1RM</span></span></div>
+      <span class="t2">${esc(`${name} le voit sous la fourchette, en séance. RPE de 6 à 10, RIR de 0 à 5 reps en réserve, % du 1RM de 30 à 100 (sa charge est calculée d'après son 1RM estimé).`)}</span></div>`;
+}
+
 function deskPgSettingsHtml(e, i, n, name) {
   const k = e._k, reps = measureOf(e) === 'reps', rp = deskPgReps(e), ld = deskPgLoads(e), tc = deskPgTech(e);
   const radio = (act, v, on, label) => `<button type="button" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" data-pg="${act}" data-k="${k}" data-v="${v}">${esc(label)}</button>`;
@@ -131,6 +142,7 @@ function deskPgSettingsHtml(e, i, n, name) {
     ${reps ? `<div class="fld sm"><span id="pg-rm-${k}">Reps</span><div class="seg" role="radiogroup" aria-labelledby="pg-rm-${k}">${radio('reps-mode', 'range', !rp.fixed, 'Fourchette')}${radio('reps-mode', 'fixed', rp.fixed, 'Fixes')}</div></div>
     <div class="fld sm"><span id="pg-lm-${k}">Charge prescrite</span><div class="seg" role="radiogroup" aria-labelledby="pg-lm-${k}">${radio('load-mode', 'one', ld.mode === 'one', 'Même charge')}${radio('load-mode', 'sets', ld.mode === 'sets', 'Série par série')}</div>
       <span class="t2">${esc(`${name} la voit dans sa séance, avec la fourchette. Vide : pas de charge prescrite.`)}</span></div>
+    ${deskPgEffortHtml(e, name)}
     <div class="fld sm"><span aria-hidden="true">Technique d'intensification</span>${deskCkSelectHtml(`pg-tech-${k}`, `Technique d'intensification, ${e.name}`, DESK_PG_TECHS, tc.tech, `data-pg-f="tech" data-k="${k}"`)}</div>
     ${chips}` : ''}
     <div class="fld sm pg-cons"><label for="pg-cons-${k}">Consigne pour ${esc(name)}</label><textarea id="pg-cons-${k}" data-pg-f="consigne" data-k="${k}" rows="2" maxlength="${CONSIGNE_MAX}" placeholder="Ex : 2 reps en réserve sur la série lourde">${esc(e.consigne || '')}</textarea></div>
@@ -351,8 +363,8 @@ document.addEventListener('click', async e => {
   }
   if (a === 'session') { pg.sel = Number(el.dataset.v) || 0; pg.open = null; history.replaceState(null, '', `#/eleve/${encodeURIComponent(route.id)}/programme/${encodeURIComponent(pg.draft.sessions[pg.sel].key)}`); deskRender(); document.querySelector(`[data-pg="session"][data-v="${pg.sel}"]`)?.focus(); return; }
   if (a === 'open' && x) { pg.open = pg.open === x.e._k ? null : x.e._k; deskRender(); document.getElementById(`pg-open-${x.e._k}`)?.focus(); return; }
-  if ((a === 'reps-mode' || a === 'load-mode' || a === 'where' || a === 'role') && x) {
-    deskPgPatch(x.e, { 'reps-mode': 'repsMode', 'load-mode': 'loadMode', where: 'where', role: 'role' }[a], el.dataset.v);
+  if ((a === 'reps-mode' || a === 'load-mode' || a === 'where' || a === 'role' || a === 'effort-mode') && x) {
+    deskPgPatch(x.e, { 'reps-mode': 'repsMode', 'load-mode': 'loadMode', where: 'where', role: 'role', 'effort-mode': 'effortMode' }[a], el.dataset.v);
     deskRender(); document.querySelector(`[data-pg="${a}"][data-k="${x.e._k}"][data-v="${el.dataset.v}"]`)?.focus(); return;
   }
   if (a === 'set-n' && x) {

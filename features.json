@@ -440,6 +440,13 @@
     "coach-profile-edit"
    ],
    "desc": "Fiche profil de l'élève tenue par son coach : objectifs, niveau, jours et durée, matériel, blessures, allergies, notes privées jamais vues par l'élève (cellule Profil de la fiche et feuille d'édition dans l'app, onglet Profil sur le site) ; l'élève voit « Ma fiche » en lecture seule dans Mon coach. Bilan « Accueil » envoyé d'office à un nouvel élève, ses réponses remplissent les champs vides de la fiche. Migration 20261206010000_fiche_eleve.sql"
+  },
+  {
+   "id": "coach.effort-vise",
+   "actions": [
+    "coach-presc-effort"
+   ],
+   "desc": "Effort visé prescrit par le coach, par exercice : RPE (6 à 10) ou RIR (0 à 5) et % du 1RM (30 à 100), réglés sur l'écran Charge et reps de l'app et dans les Réglages d'un exercice du site ; l'élève les voit sous le nom en séance avec la charge tirée de son 1RM estimé (« ≈ 82,5 kg », jamais écrite dans les cases) ; l'import de programme les remplit quand c'est sans ambiguïté"
   }
  ]
 }

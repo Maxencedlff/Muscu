@@ -69,6 +69,11 @@ function deskPgLoads(e) {
   const perSet = Array.isArray(f.loads) && f.loads.length > 0;
   return { mode: perSet ? 'sets' : 'one', load: f.load ?? null, loads: Array.from({ length: n }, (_, i) => prescKgAt(f, i)) };
 }
+// Effort visé pour l'écran : { mode: '' | 'rpe' | 'rir', val, pct } (js/data/coach-presc.js)
+function deskPgEffort(e) {
+  const f = prescEffortFields(e);
+  return { mode: f.rpe !== undefined ? 'rpe' : f.rir !== undefined ? 'rir' : '', val: f.rpe ?? f.rir ?? null, pct: f.pct ?? null };
+}
 // Technique pour l'écran : { tech: '' | drop | rp | cluster | topback, where: 'last' | 'all' | [n] }
 function deskPgTech(e) {
   return { tech: canTech(e) ? intensTechOf(e) || '' : '', where: intensWhereOf(e) || 'last' };
@@ -122,6 +127,23 @@ function deskPgPatch(e, field, value) {
       Object.assign(e, prescLoadFields({ load: common, loads: loads.loads }, e.sets || 3));
       if (!Array.isArray(e.loads) && common !== null) e.loads = Array.from({ length: e.sets || 3 }, () => common);
     } else deskPgSetLoads(e, 'one', common, []);
+  } else if (field === 'effortMode') {
+    // Effort visé (js/data/coach-presc.js) : Aucun, RPE ou RIR ; la valeur reprend une valeur par défaut parlante
+    delete e.rpe; delete e.rir;
+    if (value === 'rpe') e.rpe = 8; else if (value === 'rir') e.rir = 2;
+  } else if (field === 'effortVal') {
+    const t = String(value).trim().replace(',', '.');
+    const mode = e.rpe !== undefined ? 'rpe' : e.rir !== undefined ? 'rir' : null;
+    if (!mode) return false;
+    const v = t === '' ? null : mode === 'rpe' ? cleanPrescRpe(t) : cleanPrescRir(t);
+    if (t !== '' && v === null) return false;
+    delete e.rpe; delete e.rir;
+    if (v !== null) e[mode] = v;
+  } else if (field === 'pct') {
+    const t = String(value).trim();
+    const v = t === '' ? null : cleanPrescPct(t);
+    if (t !== '' && v === null) return false;
+    if (v === null) delete e.pct; else e.pct = v;
   } else if (field === 'rest') {
     const v = String(value) === '' ? null : deskPgInt(value, 10, 600);
     if (v === null) delete e.rest; else e.rest = v;
