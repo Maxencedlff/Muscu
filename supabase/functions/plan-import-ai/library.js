@@ -1,6 +1,6 @@
 // FICHIER GÉNÉRÉ par tools/plan-import-ia/bibliotheque.mjs depuis js/data/exercise-catalogue.js : ne pas modifier à la main.
 // [nom, alias] de chaque exercice de la bibliothèque de l'app ; LIBRARY_VERSION change avec la liste (clés du cache).
-export const LIBRARY_VERSION = '534d8f1d84582198';
+export const LIBRARY_VERSION = '3508f2f2fdfefa85';
 /** @type {Array<[string, string[]]>} */
 export const LIBRARY = [
   ["Développé couché barre",["bench press","dc","bp","développé couché","bench","barbell bench press","flat bench press"]],
@@ -9,7 +9,7 @@ export const LIBRARY = [
   ["Développé incliné haltères",["incline dumbbell press","incline dumbbell bench press","incline db press"]],
   ["Développé décliné",["decline bench press","decline press"]],
   ["Développé couché machine",["chest press","chest press machine","machine chest press","chest press assis","presse pectorale","presse à pectoraux"]],
-  ["Développé convergent",["développé convergent machine","converging chest press","iso-lateral chest press","iso lateral chest press","hammer strength bench","hammer strength chest press","chest press convergente"]],
+  ["Développé convergent",["développé convergent machine","converging chest press","iso-lateral chest press","iso-lateral chest press machine","iso lateral chest press","hammer strength bench","hammer strength chest press","chest press convergente"]],
   ["Écarté haltères plat",["écarté haltères","écarté couché","dumbbell fly","dumbbell flyes","dumbbell flies"]],
   ["Écarté poulie vis-à-vis",["cable fly","crossover","écarté poulie","cable crossover","cable flyes","cable flies","écarté câble","écarté câbles"]],
   ["Pec deck",["écarté machine","butterfly","peck deck","pec fly","pec dec","pec deck machine","machine fly","pec flyes"]],

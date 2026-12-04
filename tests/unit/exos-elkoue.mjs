@@ -31,7 +31,7 @@ export default function ({ test, run, reset, assert, ROOT }) {
   test('Elkoue : alias, progressions, poids du corps, prise', () => {
     reset();
     const own = n => run(`catalogueEntry(${J(n)})?.name ?? null`);
-    for (const a of ['développé convergent machine', 'Converging chest press', 'Iso-lateral chest press', 'hammer strength bench'])
+    for (const a of ['développé convergent machine', 'Converging chest press', 'Iso-lateral chest press', 'iso-lateral chest press machine', 'hammer strength bench'])
       assert.equal(own(a), 'Développé convergent', a);
     assert.equal(own('Sissy squat machine'), 'Sissy squat');
     assert.equal(own('sissy squats'), 'Sissy squat', 'pluriel');

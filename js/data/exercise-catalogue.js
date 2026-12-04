@@ -74,7 +74,7 @@ const EXERCISE_CATALOGUE = [
   ['Développé couché machine',         'chest',                  'front_delts triceps', 'salle', 'chest press|chest press machine|machine chest press|chest press assis|presse pectorale|presse à pectoraux'],
   // Machine convergente (Hammer Strength, iso-latérale) : les poignées se rapprochent en fin de poussée, chaque bras
   // pousse seul ; mêmes muscles que le développé couché machine (demandé par le coach Elkoue, 04/12/2026)
-  ['Développé convergent',             'chest',                  'front_delts triceps', 'salle', 'développé convergent machine|converging chest press|iso-lateral chest press|iso lateral chest press|hammer strength bench|hammer strength chest press|chest press convergente'],
+  ['Développé convergent',             'chest',                  'front_delts triceps', 'salle', 'développé convergent machine|converging chest press|iso-lateral chest press|iso-lateral chest press machine|iso lateral chest press|hammer strength bench|hammer strength chest press|chest press convergente'],
   ['Écarté haltères plat',             'chest',                  'front_delts', 'halteres', 'écarté haltères|écarté couché|dumbbell fly|dumbbell flyes|dumbbell flies'],
   ['Écarté poulie vis-à-vis',          'chest',                  'front_delts', 'salle', 'cable fly|crossover|écarté poulie|cable crossover|cable flyes|cable flies|écarté câble|écarté câbles'],
   ['Pec deck',                         'chest',                  'front_delts', 'salle', 'écarté machine|butterfly|peck deck|pec fly|pec dec|pec deck machine|machine fly|pec flyes'],
