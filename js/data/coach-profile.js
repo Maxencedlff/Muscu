@@ -99,8 +99,13 @@ const PROFILE_DAY_RES = [/\blun(di)?\b/, /\bmar(di)?\b/, /\bmer(credi)?\b/, /\bj
 function profileDaysFromText(text) {
   const s = profileFold(text);
   if (/(tous les jours|7 ?j(ours)? ?(\/|sur) ?7|chaque jour)/.test(s)) return [1, 2, 3, 4, 5, 6, 7];
-  const we = /(week-?end|\bwe\b)/.test(s);
-  return [1, 2, 3, 4, 5, 6, 7].filter(n => (we && n >= 6) || PROFILE_DAY_RES[n - 1].test(s));
+  const we = /(week-?end|\bwe\b)/.test(s), wk = /\ben semaine\b/.test(s);
+  // « du lundi au vendredi », « sam-lun » (l'intervalle peut passer par le dimanche)
+  const keys = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'];
+  const ranges = [...s.matchAll(/\b(lun|mar|mer|jeu|ven|sam|dim)[a-z]*\s*(?:au|a|-|–)\s*(lun|mar|mer|jeu|ven|sam|dim)/g)]
+    .map(m => [keys.indexOf(m[1]) + 1, keys.indexOf(m[2]) + 1]);
+  const inRange = n => ranges.some(([a, b]) => (a <= b ? n >= a && n <= b : n >= a || n <= b));
+  return [1, 2, 3, 4, 5, 6, 7].filter(n => (we && n >= 6) || (wk && n <= 5) || inRange(n) || PROFILE_DAY_RES[n - 1].test(s));
 }
 const PROFILE_GEAR_RES = { gym: /(salle|club|\bgym|fitness)/, home: /(maison|domicile|chez moi|appart|garage)/, dumbbells: /haltere/,
   barbell: /\bbarres?\b(?! (de|a) traction)/, machines: /(machine|poulie)/, bands: /(elastique|\bbandes?\b)/, pullup: /(traction|pull ?-?up)/, kettlebell: /kettle/ };

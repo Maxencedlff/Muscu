@@ -283,14 +283,20 @@ create trigger coach_links_welcome after insert on public.coach_links
 do $$ begin perform private.welcome_seed(p.user_id) from public.user_profiles p where p.coach_at is not null; end $$;
 
 -- Réponses d'un bilan → champs de la fiche encore vides
--- Jours cités (« lundi, mercredi », « mar jeu », « week-end », « tous les jours ») → [1..7]
+-- Jours cités (« lundi, mercredi », « mar jeu », « du lundi au vendredi », « en semaine », « week-end »,
+-- « tous les jours ») → [1..7]. Un intervalle peut passer par le dimanche (« du samedi au lundi »).
 create function private.profile_days_from(t text) returns jsonb
   language sql immutable set search_path = '' as
 $$
-  with s as (select lower(coalesce(t, '')) as v)
+  with s as (select lower(coalesce(t, '')) as v),
+  d as (select array['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'] as k),
+  r as (select array_position(d.k, m[1]) as a, array_position(d.k, m[2]) as b
+        from s, d, regexp_matches(s.v, '\m(lun|mar|mer|jeu|ven|sam|dim)[a-z]*\s*(?:au|à|-|–)\s*(lun|mar|mer|jeu|ven|sam|dim)', 'g') m)
   select jsonb_agg(n order by n) from s, generate_series(1, 7) n
   where s.v ~ '(tous les jours|7 ?j(ours)? ?(/|sur) ?7|chaque jour)'
      or (n in (6, 7) and s.v ~ '(week-?end|\mwe\M)')
+     or (n <= 5 and s.v ~ '\men semaine\M')
+     or exists (select 1 from r where (r.a <= r.b and n between r.a and r.b) or (r.a > r.b and (n >= r.a or n <= r.b)))
      or s.v ~ (array['\mlun(di)?\M', '\mmar(di)?\M', '\mmer(credi)?\M', '\mjeu(di)?\M', '\mven(dredi)?\M', '\msam(edi)?\M', '\mdim(anche)?\M'])[n]
 $$;
 

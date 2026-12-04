@@ -177,6 +177,9 @@ do $$ begin
   if not (select private.profile_data_ok(p.data) from public.coach_student_profiles p where p.student_id = pg_temp.fu('t')) then
     raise 'fiche remplie non canonique'; end if;
   if private.profile_days_from('mar et jeu, pas le samedi') <> '[2, 4, 6]'::jsonb then raise 'jours : mar jeu'; end if;
+  if private.profile_days_from('du lundi au vendredi') <> '[1, 2, 3, 4, 5]'::jsonb then raise 'jours : lundi au vendredi'; end if;
+  if private.profile_days_from('en semaine, le soir') <> '[1, 2, 3, 4, 5]'::jsonb then raise 'jours : en semaine'; end if;
+  if private.profile_days_from('sam-lun') <> '[1, 6, 7]'::jsonb then raise 'jours : samedi au lundi'; end if;
   if private.profile_days_from('je ne sais pas') is not null then raise 'jours : aucun'; end if;
   if private.profile_days_from('7j/7') <> '[1, 2, 3, 4, 5, 6, 7]'::jsonb then raise 'jours : 7j/7'; end if;
   if private.profile_gear_from('barre de traction et élastiques') <> '["bands", "pullup"]'::jsonb then raise 'matériel : traction'; end if;

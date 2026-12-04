@@ -64,6 +64,9 @@ export default function ({ test, run, assert, sameJSON }) {
       { gearNote: 'Barre de traction et haltères au garage', gear: ['home', 'dumbbells', 'pullup'], days: [6, 7] });
     sameJSON(f({ qprofgear: 'Pas de matériel', qprofgoal: 'non' }), {});
     sameJSON(f({ qprofdays: 'je marche beaucoup, merci' }), {});
+    sameJSON(f({ qprofdays: 'Du lundi au vendredi' }), { days: [1, 2, 3, 4, 5] });
+    sameJSON(f({ qprofdays: 'En semaine, le soir' }), { days: [1, 2, 3, 4, 5] });
+    sameJSON(f({ qprofdays: 'sam-lun' }), { days: [1, 6, 7] });
     sameJSON(f({ qprofhurt: 'aucune', qproffood: 'rien' }), {});
     sameJSON(f(null), {});
   });
