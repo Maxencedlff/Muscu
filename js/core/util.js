@@ -359,30 +359,3 @@ function describedRemove(el, id) {
   if (ids.length) el.setAttribute('aria-describedby', ids.join(' ')); else el.removeAttribute('aria-describedby');
 }
 
-// ── Brouillons de texte gardés sur l'appareil ───────────────
-// Objet { [clé]: texte } écrit dans localStorage à chaque changement, au nom du compte connecté (un autre compte
-// ne le relit pas) : un message en cours d'écriture survit à la fermeture de l'app par iOS en arrière-plan.
-// S'utilise comme un objet ordinaire (drafts[k] = v, delete drafts[k]). 30 brouillons au plus, les plus récents.
-function deviceDrafts(storageKey, max = 30) {
-  const who = () => (typeof account === 'object' && account?.user?.id) || '';
-  const read = () => {
-    try { const c = JSON.parse(localStorage.getItem(storageKey)); return c && c.userId === who() && c.drafts && typeof c.drafts === 'object' ? c.drafts : {}; }
-    catch { return {}; }
-  };
-  const write = drafts => {
-    try {
-      const keys = Object.keys(drafts);
-      if (!keys.length) { localStorage.removeItem(storageKey); return; }
-      const kept = Object.fromEntries(keys.slice(-max).map(k => [k, drafts[k]]));
-      localStorage.setItem(storageKey, JSON.stringify({ userId: who(), drafts: kept }));
-    } catch { /* stockage plein ou bloqué : le brouillon reste à l'écran */ }
-  };
-  return new Proxy({}, {
-    get: (_, k) => (typeof k === 'string' && Object.hasOwn(read(), k) ? read()[k] : undefined),
-    set: (_, k, v) => { const d = read(); delete d[k]; if (String(v ?? '') !== '') d[k] = String(v); write(d); return true; },
-    deleteProperty: (_, k) => { const d = read(); delete d[k]; write(d); return true; },
-    has: (_, k) => Object.hasOwn(read(), k),
-    ownKeys: () => Object.keys(read()),
-    getOwnPropertyDescriptor: (_, k) => (Object.hasOwn(read(), k) ? { value: read()[k], enumerable: true, configurable: true, writable: true } : undefined),
-  });
-}

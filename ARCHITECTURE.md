@@ -526,6 +526,8 @@ relue par `num()`), `fmtClock` / `fmtRest` / `fmtDuration` pour les durées, `fm
   dans `profiles.doc`).
 - `sessionStorage.ppl_restored` : le lancement suit une restauration (`Native.restoredAtBoot`).
 - `localStorage.ppl_add_draft` : brouillon de la séance passée tant que l'écran est ouvert et modifié (repris après une relance de l'app, comme la séance en cours).
+- `mdlf_chat_drafts`, `mdlf_comment_drafts` : `{ userId, drafts: { [clé]: texte } }`, message au coach et commentaire de séance en cours d'écriture (`deviceDrafts`, js/data/account.js), repris après une relance ; dans `CROSS_USER_CACHE_KEYS`.
+- `ppl_pimp_draft` : `{ owner, text, draft, name, student, learn, source, … }`, import de programme en cours (js/features/plan-import-ui.js), effacé à l'enregistrement.
 
 ## Règles
 

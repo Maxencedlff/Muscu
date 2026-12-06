@@ -136,10 +136,10 @@ def t_textes_longs(bench):
                 seed(page, theme, donnees(), extra={'ppl_welcome_seen': '1'}); settle(page)
                 if big:
                     page.add_style_tag(content=BIG)
+                    page.evaluate("window.dispatchEvent(new Event('resize'))"); settle(page)   # texte agrandi repéré (html.type-xl)
                 page.evaluate(PREP, [seances_lea(), LONG]); settle(page)
                 lea = page.evaluate('window.__lea')
                 checks = [
-                    ("switchTab('friends', { reset: true })", '.social-row:has(> [data-action="social-accept"]) .social-row__name', 'demandes d\'ami'),
                     ("navigate('coach-planning')", '.plan-gantt__name', 'planning du coach'),
                     ("navigate('subscription')", '.pay-launch-cell .cell__title', 'abonnement'),
                     ("navigate('account')", '.account-hero__name', 'compte'),
@@ -151,11 +151,37 @@ def t_textes_longs(bench):
                     page.evaluate("switchTab('train', { reset: true })"); settle(page)
                     page.evaluate(go); settle(page)
                     bad = page.evaluate(OVER, sel)
-                    # Onglet du coach au texte agrandi : ses pastilles débordent déjà (autre défaut, pas celui des pseudos)
-                    wide = 'demandes' not in what and page.evaluate('document.documentElement.scrollWidth > innerWidth + 1')
+                    wide = page.evaluate('document.documentElement.scrollWidth > innerWidth + 1')
                     R.check(not bad and not wide, f'{t} {what} : rien de coupé ni de débordant {bad[:3]} défilement={wide}')
                 shot(page, LOT, f'textes-longs-{t}')
                 R.check(not page.errors, f'{t} aucune erreur JS {page.errors[:2]}')
 
 
-run_main(R, [t_feuille_saisie, t_import_relance, t_seance_passee_relance], once=[t_textes_longs])
+def t_demandes_ami(bench):
+    """Demandes d'ami de camille.lefebvre et camille.lefevre sur iPhone SE, texte normal : les deux pseudos entiers."""
+    eng = dict((d, e) for e, d in ALL_DEVICES)['iPhone SE']
+    for theme in ('light', 'dark'):
+        t = f'SE-{theme}'
+        with bench.frozen_page(NOW, eng, 'iPhone SE', theme, locale='fr-FR') as page:
+            page.add_init_script('window.__fakeOpts = %s;' % json.dumps({'oldAccounts': True}))
+            page.add_init_script(FAKE_ACCOUNT)
+            page.route(re.compile(r'^https?://(?!127\.0\.0\.1|localhost).*'), lambda route: route.abort())
+            seed(page, theme, donnees(), extra={'ppl_welcome_seen': '1'}); settle(page)
+            page.evaluate("""async () => {
+                await accountSignInWith('apple', async () => 'add');
+                await accountSaveProfile({ username: 'maximilien.delafont' });
+                await socialEnable(true);
+                const me = __sb.meId();
+                for (const u of ['camille.lefebvre', 'camille.lefevre', 'thomas.durand', 'thomas.dumont']) { const p = __sb.addPerson({ username: u, avatar: null }); __sb.follow(p, me, 'pending'); }
+                await socialRefresh(); render();
+            }"""); settle(page)
+            page.evaluate("switchTab('friends', { reset: true })"); settle(page)
+            names = page.evaluate("""() => [...document.querySelectorAll('.social-row:has(> [data-action="social-accept"]) .social-row__name')]
+                .map(e => [e.textContent.trim(), e.scrollWidth > e.clientWidth + 1])""")
+            R.check(len(names) == 4 and not any(c for _, c in names), f'{t} demandes d\'ami : pseudos entiers {names}')
+            R.check(page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), f'{t} demandes d\'ami : pas de défilement en largeur')
+            shot(page, LOT, f'demandes-ami-{t}')
+            R.check(not page.errors, f'{t} aucune erreur JS {page.errors[:2]}')
+
+
+run_main(R, [t_feuille_saisie, t_import_relance, t_seance_passee_relance], once=[t_textes_longs, t_demandes_ami])
