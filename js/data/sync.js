@@ -241,8 +241,12 @@ function keepLocalOrders(d, before) {
   }
 }
 
-// Appareil vierge (aucune séance) : à la liaison, le compte fait foi (nouvel iPhone, réinstallation)
-function isBlankData(d) { return !(d.history || []).length; }
+// Appareil vierge (aucune séance ni aucun programme créé ici) : à la liaison, le compte fait foi (nouvel iPhone,
+// réinstallation). Un programme perso créé avant la première connexion n'est pas une valeur par défaut : il est réuni
+// avec ceux du compte (fusion), jamais effacé
+function isBlankData(d) {
+  return !(d.history || []).length && !Object.keys(d.userProgrammes || {}).length && !Object.keys(d.customSessions || {}).length;
+}
 
 // Ce qui doit partir : séances nouvelles ou modifiées ici, et suppressions (tombstones)
 function planSessionPush(history, meta) {
@@ -317,7 +321,13 @@ function applyRemoteSessions(history, rows, meta) {
       notePushed(meta, row.id, remoteHash, remoteCore);
       changed = true;
     }
-    // sinon : modifiée ici depuis la dernière synchro, la version locale partira au prochain envoi
+    // sinon : modifiée ici depuis la dernière synchro, la version locale partira au prochain envoi. Seule exception, la
+    // confidentialité : masquée aux abonnés sur l'autre appareil, elle le reste (une correction de charge faite hors
+    // ligne ici ne la rend jamais visible de nouveau ; dans le doute, masquée)
+    else if (row.data.hidden === true && local.hidden !== true) {
+      out[i] = { ...local, hidden: true };
+      changed = true;
+    }
   }
   const removed = out.filter(h => removedIds.has(h.id));
   const kept = removed.length ? out.filter(h => !removedIds.has(h.id)) : out;
@@ -432,12 +442,49 @@ function mergeChoiceProfile(d, local, remoteDoc) {
   planAliasesStore(d, mergePlanAliases(local, remoteDoc));
 }
 
+// Données des programmes modifiées des deux côtés (programmes) : réunies programme par programme, puis séance par séance
+// et exercice par exercice. Chaque séance faite touche le programme (délais, dernière charge) : réunir au niveau du
+// programme entier perdait un exercice ajouté sur l'autre appareil. Exercice présent des deux côtés : la version du côté
+// qui gagne (remoteWins), ajouté d'un seul côté : gardé, placé après son voisin. Délais : le plus récent.
+function mergeProgrammesData(local, remote, remoteWins) {
+  const out = { ...local };
+  for (const [id, rp] of Object.entries(remote)) {
+    const lp = local[id];
+    if (!lp || typeof lp !== 'object' || !rp || typeof rp !== 'object') { if (!lp || remoteWins) out[id] = rp; continue; }
+    const [win, lose] = remoteWins ? [rp, lp] : [lp, rp];
+    const m = { ...lose, ...win };
+    const wx = win.exercises && typeof win.exercises === 'object' ? win.exercises : {}, lx = lose.exercises && typeof lose.exercises === 'object' ? lose.exercises : {};
+    m.exercises = { ...lx, ...wx };
+    for (const cat of Object.keys(lx)) {
+      if (!Array.isArray(lx[cat]) || !Array.isArray(wx[cat])) continue;
+      const list = wx[cat].slice(), ids = new Set(list.map(e => e?.id));
+      lx[cat].forEach((e, i) => {
+        if (!e || ids.has(e.id)) return;
+        const prev = i > 0 ? list.findIndex(x => x?.id === lx[cat][i - 1]?.id) : -1;
+        list.splice(prev + 1 || (i === 0 ? 0 : list.length), 0, e);
+        ids.add(e.id);
+      });
+      m.exercises[cat] = list;
+    }
+    if (lp.timers && rp.timers && typeof lp.timers === 'object' && typeof rp.timers === 'object') {
+      m.timers = { ...rp.timers, ...lp.timers };
+      for (const [c, t] of Object.entries(rp.timers)) if (typeof t === 'number' && !(lp.timers[c] >= t)) m.timers[c] = t;
+    }
+    out[id] = m;
+  }
+  return out;
+}
+
 function applyRemoteProfile(d, remote, meta) {
   if (!remote?.doc || typeof remote.doc !== 'object') return false;
   if (meta.profileAt && remote.updated_at && remote.updated_at <= meta.profileAt) return false;
   meta.profileAt = remote.updated_at || meta.profileAt;
   const doc = profilePayload(remote.doc);
-  const remoteHash = syncHash(doc), localHash = syncHash(profilePayload(d));
+  // Profil local sous la forme qui part sur le serveur (garde de taille : plans diète ou défis trop lourds restés ici).
+  // Comparé au document complet, un profil de plus de 900 Ko semblait toujours « modifié ici » et cet appareil
+  // annulait les réglages changés ailleurs
+  const localServerDoc = profilePayloadForServer(d).doc;
+  const remoteHash = syncHash(doc), localHash = syncHash(localServerDoc);
   if (localHash === remoteHash) { meta.profileHash = localHash; meta.profileCore = profileCoreHash(doc); meta.dietPlans = dietPlanHashes(doc.dietPlans); return false; }
   const localDiet = Object.fromEntries(SYNC_DIET_ALL_KEYS.map(k => [k, d[k]]));
   const localDefis = { defis: d.defis, defisRecap: d.defisRecap };
@@ -446,7 +493,7 @@ function applyRemoteProfile(d, remote, meta) {
   const before = Object.fromEntries(Object.entries(d.userProgrammes || {}).filter(([, up]) => Array.isArray(up?.order)).map(([k, up]) => [k, up.order.slice()]));
   // Inchangé ici : empreinte égale, ou égale sans l'ordre des séances ajouté par une version précédente,
   // ou égale sans la version de l'app (SYNC_PROFILE_VOLATILE : notée au démarrage, avant la synchro)
-  const localDoc = profilePayload(d), localCore = profileCoreHash(localDoc);
+  const localDoc = localServerDoc, localCore = profileCoreHash(localDoc);
   const unchangedHere = meta.profileHash === localHash
     || (meta.profileHash != null && (meta.profileHash === profileHashBeforeOrder(localDoc) || meta.profileHash === localCore))
     || (meta.profileCore != null && meta.profileCore === localCore);
@@ -472,7 +519,10 @@ function applyRemoteProfile(d, remote, meta) {
   for (const [k, v] of Object.entries(doc)) {
     if (SYNC_DIET_ALL_KEYS.includes(k) || SYNC_DEFIS_KEYS.includes(k) || SYNC_CHOICE_KEYS.includes(k)) continue;
     const both = SYNC_UNION_KEYS.includes(k) && v && typeof v === 'object' && d[k] && typeof d[k] === 'object';
-    if (both) d[k] = remoteWins ? { ...d[k], ...v } : { ...v, ...d[k] };
+    if (both && k === 'programmes') d[k] = mergeProgrammesData(d[k], v, remoteWins);
+    // Mes programmes : la liste des deux côtés réunie (un programme créé ici avant la connexion reste dans la liste)
+    else if (k === 'myProgrammes' && Array.isArray(v) && Array.isArray(d[k])) d[k] = [...new Set(remoteWins ? [...v, ...d[k]] : [...d[k], ...v])];
+    else if (both) d[k] = remoteWins ? { ...d[k], ...v } : { ...v, ...d[k] };
     else if (remoteWins || d[k] === undefined) d[k] = v;
   }
   keepLocalOrders(d, before);

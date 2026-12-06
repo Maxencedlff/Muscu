@@ -243,7 +243,7 @@ def once_synchro(bench):
             signin(a)
             a.evaluate('syncNow()')
             settle(a)
-            a.wait_for_function("() => (window.__sb.upserted || []).length > 0 && __sb.calls.some(c => c[1] === 'profiles' && c[2] === 'upsert')", timeout=10_000)
+            a.wait_for_function("() => (window.__sb.upserted || []).length > 0 && __sb.calls.some(c => c[1] === 'profiles' && ['insert', 'upsert'].includes(c[2]))", timeout=10_000)
             rows = a.evaluate("""(() => { const m = new Map(); for (const r of __sb.upserted) m.set(r.id, r); return [...m.values()]
                 .map(r => ({ id: r.id, data: r.data, deleted_at: r.deleted_at || null, updated_at: new Date().toISOString() })); })()""")
             # Profil envoyé (le faux serveur ne garde pas l'upsert du profil) : celui que l'app envoie, profilePayload

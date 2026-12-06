@@ -173,15 +173,15 @@ export default function ({ test, run, reset: reset0, assert, sameJSON }) {
     assert.ok(run(`!('dietFoods' in data)`), 'plus rien : clé retirée');
     sameJSON(clone(run('data.dietFoodsGone')), ['a1', 'b1']);
     assert.equal(run(`dietRestoreFood(data, ${JSON.stringify(r)})`), true);
-    sameJSON(clone(run('data.dietFoods.map(x => x.id)')), ['a1']);
-    sameJSON(clone(run('data.dietFoodsGone')), ['b1'], 'remis : plus dans les retirés');
+    sameJSON(clone(run('data.dietFoods.map(x => x.name)')), ['A']);
+    assert.notEqual(run('data.dietFoods[0].id'), 'a1', 'remis sous un nouvel identifiant (nuit du 06/12 : le retrait synchronisé ne l\'efface plus)');
+    sameJSON(clone(run('data.dietFoodsGone')), ['a1', 'b1'], 'ancien identifiant gardé dans les retirés');
     run(`dietRestoreFood(data, { food: { id: 'b1', name: 'B', per: ${JSON.stringify(PER)} }, index: 9 })`);
-    sameJSON(clone(run('data.dietFoods.map(x => x.id)')), ['a1', 'b1'], 'place au-delà de la fin : en dernier');
-    assert.ok(run(`!('dietFoodsGone' in data)`), 'plus aucun retiré : clé retirée');
+    sameJSON(clone(run('data.dietFoods.map(x => x.name)')), ['A', 'B'], 'place au-delà de la fin : en dernier');
     // Remis à sa place d'origine, et un aliment du même nom ajouté entre-temps est remplacé
-    run(`data.dietFoods.push({ id: 'c1', name: 'C', per: ${JSON.stringify(PER)} }, { id: 'a2', name: 'a', per: ${JSON.stringify(PER)} }); dietRemoveFood(data, 'b1')`);
+    run(`data.dietFoods.push({ id: 'c1', name: 'C', per: ${JSON.stringify(PER)} }, { id: 'a2', name: 'a', per: ${JSON.stringify(PER)} }); dietRemoveFood(data, data.dietFoods[1].id)`);
     run(`dietRestoreFood(data, { food: { id: 'b1', name: 'B', per: ${JSON.stringify(PER)} }, index: 1 })`);
-    sameJSON(clone(run('data.dietFoods.map(x => x.id)')), ['a1', 'b1', 'c1', 'a2'].filter(x => x !== 'a2'), 'doublon de nom (a / A) retiré à la lecture');
+    sameJSON(clone(run('data.dietFoods.map(x => x.name)')), ['A', 'B', 'C'], 'doublon de nom (a / A) retiré à la lecture');
     // Plein entre-temps : pas remis
     run(`data.dietFoods = ${JSON.stringify(Array.from({ length: 200 }, (_, i) => ({ id: 'f' + i, name: 'F' + i, per: PER })))}`);
     assert.equal(run(`dietRestoreFood(data, { food: { id: 'zz', name: 'Neuf', per: ${JSON.stringify(PER)} }, index: 0 })`), false);

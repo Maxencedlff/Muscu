@@ -480,15 +480,16 @@ function cleanDietFoodsGone(v) {
   for (const id of v) if (typeof id === 'string' && DIET_PART_RE.test(id) && !out.includes(id)) out.push(id);
   return out.slice(-DIET_FOODS_GONE_MAX);
 }
-// Remet un aliment retiré à sa place (Annuler) ; false si Mes aliments s'est rempli entre-temps
+// Remet un aliment retiré à sa place (Annuler) ; false si Mes aliments s'est rempli entre-temps. Remis sous un nouvel
+// identifiant : le retrait a pu partir sur le compte (dietSyncSoon) et dietFoodsGone, réuni entre appareils, ne fait que
+// grandir ; l'ancien identifiant y reste et l'aliment remis n'est plus effacé par l'autre appareil. Les plans gardent
+// leurs propres valeurs : aucun ne pointe vers cet identifiant
 function dietRestoreFood(d, { food, index }) {
   const list = Array.isArray(d.dietFoods) ? d.dietFoods : [];
   if (dietFoodsFull(list, food)) return false;
   const rest = list.filter(x => x.id !== food.id && normName(x.name) !== normName(food.name));
-  rest.splice(Math.min(index, rest.length), 0, food);
+  rest.splice(Math.min(index, rest.length), 0, { ...food, id: uid() });
   d.dietFoods = cleanDietFoods(rest);
-  const gone = cleanDietFoodsGone(d.dietFoodsGone).filter(id => id !== food.id);
-  if (gone.length) d.dietFoodsGone = gone; else delete d.dietFoodsGone;
   return true;
 }
 // Repas de la carte de l'accueil : tous jusqu'à max (4), sinon max − 1 autour du prochain ; more : ceux qui ne sont

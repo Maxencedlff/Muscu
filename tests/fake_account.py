@@ -339,6 +339,14 @@ FAKE_ACCOUNT = r"""
         sb.docAt[id] = `2026-11-21T10:00:${String(++sb.docSeq).padStart(2, '0')}.000000+00:00`;
         return { data: [{ updated_at: sb.docAt[id] }], error: null };
       }
+      // Création (insert) : refusée si un autre appareil l'a déjà créé (clé primaire user_id), comme Postgres
+      if (q.op === 'insert') {
+        if (sb.docs?.[id]) return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "profiles_pkey"' } };
+        (sb.docs ||= {})[id] = JSON.parse(JSON.stringify(q.patch.doc));
+        (sb.docWrites ||= []).push(JSON.parse(JSON.stringify(q.patch.doc)));
+        sb.docAt[id] = `2026-11-21T10:00:${String(++sb.docSeq).padStart(2, '0')}.000000+00:00`;
+        return { data: { updated_at: sb.docAt[id] }, error: null };
+      }
       return { data: { updated_at: new Date().toISOString() }, error: null };
     }
     if (q.table === 'user_profiles') {

@@ -109,6 +109,21 @@ function loadSyncMeta(userId) {
   return emptySyncMeta(userId);
 }
 function saveSyncMeta(m) { try { localStorage.setItem(SYNC_META_PREFIX + m.userId, JSON.stringify(m)); } catch { /* refait au prochain passage */ } }
+// Copie des états de synchro (import d'une sauvegarde puis « Annuler ») : { clé: valeur brute }, puis remise
+function syncMetaSnapshot() {
+  const out = {};
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith(SYNC_META_PREFIX) && k !== SYNC_OWNER_KEY) out[k] = localStorage.getItem(k);
+    }
+  } catch { /* rien */ }
+  return out;
+}
+function syncMetaRestore(snap) {
+  syncGeneration++;   // une synchro commencée sur l'état oublié n'écrit plus rien
+  try { for (const [k, v] of Object.entries(snap || {})) if (k.startsWith(SYNC_META_PREFIX) && typeof v === 'string') localStorage.setItem(k, v); } catch { /* rien */ }
+}
 // Oublie les états de synchro de cet appareil (la prochaine synchro repart du compte) ; le
 // dernier compte connu (SYNC_OWNER_KEY) n'est pas un état de synchro et reste
 function clearSyncMetas() {
@@ -801,15 +816,20 @@ function scheduleSync(delay = SYNC_DEBOUNCE_MS) {
 
 // Lignes de séances modifiées sur le serveur depuis le curseur (marge de 5 min : la fusion est
 // idempotente). Tri par date puis identifiant : des lignes envoyées ensemble ont la même date.
+// Pages lues à la suite de la dernière ligne lue (date, identifiant), jamais par décalage : une séance modifiée entre deux
+// pages passe en fin de liste sans faire glisser les autres (une ligne sautée ne revenait jamais, le curseur l'ayant dépassée)
 async function pullSessions(cursor) {
   const rows = [];
-  for (let from = 0; ; from += 1000) {
-    let q = sb.from('sessions').select('id,data,deleted_at,updated_at').order('updated_at').order('id').range(from, from + 999);
+  let last = null;
+  for (;;) {
+    let q = sb.from('sessions').select('id,data,deleted_at,updated_at').order('updated_at').order('id').limit(1000);
     if (cursor) q = q.gt('updated_at', new Date(Date.parse(cursor) - 5 * 60_000).toISOString());
+    if (last) q = q.or(`updated_at.gt."${last.updated_at}",and(updated_at.eq."${last.updated_at}",id.gt."${last.id}")`);
     const { data: page, error } = await q;
     if (error) throw error;
     rows.push(...page);
     if (page.length < 1000) return rows;
+    last = page[page.length - 1];
   }
 }
 
@@ -850,7 +870,9 @@ function syncErrorKind(e) {
 }
 
 // Synchronisation complète : réception, fusion, puis envoi. true si tout est passé.
+let syncAgain = false;   // demandée pendant une synchro en cours : relancée à la fin (séance finie pendant l'envoi)
 async function syncNow() {
+  if (account.syncing && sb && account.user) { syncAgain = true; return false; }
   if (!sb || !account.user || account.syncing || syncHeld) return false;
   if (Date.now() < syncHoldUntil) { scheduleSync(0); return false; }
   account.syncing = true; account.error = null; syncSent = 0;
@@ -940,9 +962,11 @@ async function syncNow() {
         if (error) throw error;
         up = Array.isArray(rowsUp) ? rowsUp[0] : rowsUp;
       } else {
-        const { data: row, error } = await sb.from('profiles').upsert({ user_id: userId, doc }, { onConflict: 'user_id' }).select('updated_at').single();
-        if (error) throw error;
-        up = row;
+        // Création conditionnelle : un autre appareil qui a créé le profil entre-temps n'est pas écrasé (23505 : relu,
+        // refusionné, renvoyé comme un conflit de mise à jour)
+        const { data: row, error } = await sb.from('profiles').insert({ user_id: userId, doc }).select('updated_at').single();
+        if (error && error.code !== '23505') throw error;
+        up = error ? null : row;
       }
       alive();
       if (up?.updated_at) {
@@ -978,5 +1002,6 @@ async function syncNow() {
   } finally {
     account.syncing = false;
     notifyAccount();
+    if (syncAgain) { syncAgain = false; scheduleSync(0); }
   }
 }

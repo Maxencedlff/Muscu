@@ -43,6 +43,9 @@ function importText(text) {
   const previous = JSON.stringify(data);
   try { localStorage.setItem(BACKUP_KEY, previous); } catch {}
   data = next;
+  // État de synchro d'avant gardé pour « Annuler » : sans lui, les corrections et suppressions pas encore envoyées
+  // seraient écrasées par le compte à la synchro suivante
+  importSyncUndo = { previous, metas: typeof syncMetaSnapshot === 'function' ? syncMetaSnapshot() : null };
   accountResetSyncState();   // compte : les séances absentes du fichier ne sont pas supprimées du compte
   accountHoldSync(IMPORT_UNDO_MS);   // rien ne part tant que l'import peut être annulé
   if (!save()) { data = JSON.parse(previous); return { ok: false, reason: 'storage' }; }
@@ -50,10 +53,13 @@ function importText(text) {
   return { ok: true, count: data.history.length, skipped, theme: theme || null, previous };
 }
 
-// Annule un import : la donnée d'avant (previous) est remise et enregistrée
+// Annule un import : la donnée d'avant (previous) est remise et enregistrée, avec l'état de synchro d'avant l'import
+// (rien n'est parti pendant le délai d'annulation : accountHoldSync)
+let importSyncUndo = null;   // { previous, metas } du dernier importText
 function undoImport(previous) {
-  // Compte : l'état de synchro est gardé, les séances que l'import avait envoyées en repartent
   data = normalizeData(JSON.parse(previous));
+  if (importSyncUndo?.previous === previous && importSyncUndo.metas && typeof syncMetaRestore === 'function') syncMetaRestore(importSyncUndo.metas);
+  importSyncUndo = null;
   save();
 }
 

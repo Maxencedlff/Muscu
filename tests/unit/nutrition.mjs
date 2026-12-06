@@ -769,8 +769,8 @@ export default function ({ test, run, reset, assert, sameJSON, ROOT }) {
     sameJSON(run('data.dietFoodsGone'), ['f5']);
     assert.equal(run(`dietRemoveFood(data, 'inconnu')`), null);
     assert.equal(run(`dietRestoreFood(data, dietRemoveFood(data, 'f6') && { food: ${JSON.stringify(list[6])}, index: 6 })`), true);
-    assert.equal(run('data.dietFoods[6].id'), 'f6', 'remis à sa place');
-    sameJSON(run('data.dietFoodsGone'), ['f5'], 'remis : plus noté comme retiré');
+    assert.equal(run('data.dietFoods[6].name'), list[6].name, 'remis à sa place');
+    sameJSON(run('data.dietFoodsGone'), ['f5', 'f6'], 'remis sous un nouvel identifiant : l\'ancien reste retiré (nuit du 06/12)');
     // Plein entre-temps : Annuler ne fait rien partir
     run(`data.dietFoods.push({ id: 'g1', name: 'Pris la place', fam: 'p', per: ${JSON.stringify(per)} })`);
     assert.equal(run(`dietRestoreFood(data, { food: ${JSON.stringify(list[5])}, index: 5 })`), false);

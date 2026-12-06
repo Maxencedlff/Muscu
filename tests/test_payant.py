@@ -614,7 +614,7 @@ def t_verrou_serveur(bench, eng, dev, theme):
                 f'{t} verrou : la séance refusée n\'est pas marquée sauvegardée')
         R.check(page.evaluate('accountLockedCount()') == 1, f'{t} verrou : une séance en attente')
         # Le reste de la synchro passe quand même : le profil (unité, repos, programmes) est parti
-        R.check(page.evaluate("__sb.calls.filter(c => c[0] === 'db' && c[1] === 'profiles' && c[2] === 'upsert').length") >= 1,
+        R.check(page.evaluate("__sb.calls.filter(c => c[0] === 'db' && c[1] === 'profiles' && ['insert', 'upsert'].includes(c[2])).length") >= 1,
                 f'{t} verrou : le profil est sauvegardé malgré la séance refusée')
         # Les séances d'avant restent sur le compte, une correction de l'une d'elles passe encore
         page.evaluate("data.history.find(h => h.id !== 'apres-essai').notes = 'corrigée'; save()")

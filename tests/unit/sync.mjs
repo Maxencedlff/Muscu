@@ -347,13 +347,18 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
               srv.prof = { doc: JSON.parse(JSON.stringify(q.patch.doc)), updated_at: stamp() };
               return { data: [{ updated_at: srv.prof.updated_at }], error: null };
             }
+            if (table === 'profiles' && q.op === 'insert') {
+              srv.race?.('insert');
+              if (srv.prof) return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "profiles_pkey"' } };
+              srv.prof = { doc: JSON.parse(JSON.stringify(q.patch.doc)), updated_at: stamp() }; return { data: { updated_at: srv.prof.updated_at }, error: null };
+            }
             if (table === 'profiles' && q.op === 'upsert') { srv.prof = { doc: JSON.parse(JSON.stringify(q.patch.doc)), updated_at: stamp() }; return { data: { updated_at: srv.prof.updated_at }, error: null }; }
             if (q.op === 'upsert') { if (table === 'sessions') srv.sent.push(...q.patch); return { data: { updated_at: new Date().toISOString() }, error: null }; }
             if (table === 'sessions') return { data: srv.rows, error: null };
             if (table === 'user_profiles') return { data: srv.username ? { username: srv.username } : null, error: null };
             return { data: null, error: null };
           })()).then(ok, ko);
-          return (...args) => { if (m === 'upsert' || m === 'update') { q.op = m; q.patch = args[0]; } if (m === 'eq') q.eq[args[0]] = args[1]; return chain; };
+          return (...args) => { if (m === 'upsert' || m === 'update' || m === 'insert') { q.op = m; q.patch = args[0]; } if (m === 'eq') q.eq[args[0]] = args[1]; return chain; };
         } });
         return chain;
       },
