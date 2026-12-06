@@ -25,6 +25,7 @@ const DESK_CK_ERRORS = {
   too_many: 'Tu as déjà 50 bilans : supprime-en un pour en créer un autre.',
   rate_limited: 'Tu as fait 30 envois en 24 heures : réessaie demain.',
   not_found: 'Ce bilan ou ce groupe n\'existe plus : la liste vient d\'être relue.',
+  stale: 'Ce bilan a été modifié ailleurs entre-temps.',
   missing: 'Les bilans ne sont pas encore ouverts sur le serveur.',
 };
 const deskCkErrText = kind => DESK_CK_ERRORS[kind] || deskErrorText(kind);
@@ -334,7 +335,9 @@ async function deskCkLeaveOk() {
   return deskConfirm({ title: 'Quitter sans enregistrer ?', text: `Tes changements sur « ${checkinLine(bl.draft.name, CHECKIN_NAME_MAX) || 'ce bilan'} » seront perdus.`, ok: 'Quitter sans enregistrer', danger: true });
 }
 
-async function deskCkSave() {
+// Le modèle a changé ailleurs (autre onglet, iPad) depuis son ouverture ici : « Recharger » (sa version) ou « Garder ma
+// version » (la mienne remplace la sienne), jamais en silence. force : sans ce contrôle
+async function deskCkSave({ force = false } = {}) {
   const d = bl.draft;
   if (deskCkErrors(d).length) {
     bl.tried = true; deskRender();
@@ -345,23 +348,40 @@ async function deskCkSave() {
   bl.busy = true; deskCkSyncBar();
   const plan = deskCkSavePlan(d, bl.setup);
   plan.template.items = checkinItemsClean(plan.template.items);
+  if (force) plan.template.expectAt = null;
   const r = await deskSaveTemplate(plan, deskTimezone());
   bl.busy = false;
-  if (r.template) d.id = r.template.id;
+  if (r.template) { d.id = r.template.id; d.baseAt = r.template.updatedAt; }
   if (!r.ok) {
     if (r.kind === 'signed_out') return deskEndSession();
+    if (r.kind === 'stale') return deskCkStale(d);
     deskToast(deskCkErrText(r.kind));
     if (r.template) await deskOpenBilans({ force: true, keep: true });
     deskRender();
     return;
   }
   d.id = r.data.id;
+  d.baseAt = r.data.updatedAt;
   bl.sel = r.data.id;
   bl.tried = false;
   await deskOpenBilans({ force: true, keep: true });
   bl.saved = deskCkSnapshot(d);
   deskRender();
   deskToast('Bilan enregistré');
+}
+
+async function deskCkStale(d) {
+  deskRender();
+  const c = await deskDtAsk3({ title: 'Ce bilan a changé ailleurs', text: `« ${checkinLine(d.name, CHECKIN_NAME_MAX) || 'Ce bilan'} » a été enregistré depuis un autre écran (autre onglet, iPad) après son ouverture ici. Recharger prend sa version et perd tes changements d'ici ; Garder ma version remplace la sienne.`,
+    a: ['reload', 'Recharger'], b: ['keep', 'Garder ma version'] });
+  if (bl.draft !== d) return;   // écran quitté pendant la question
+  if (c === 'keep') return deskCkSave({ force: true });
+  if (c === 'reload') {
+    await deskOpenBilans({ force: true, keep: true });
+    if (bl.setup?.templates.some(t => t.id === d.id)) deskCkSelect(d.id);
+    deskRender();
+    deskToast('Version enregistrée rechargée');
+  }
 }
 
 async function deskCkSendNow() {

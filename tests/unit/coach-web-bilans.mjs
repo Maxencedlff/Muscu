@@ -111,6 +111,34 @@ export default function ({ test, assert, ROOT }) {
     assert.equal(run(`deskCkSavePlan(${J(fresh)}, ${J(s)}).deletes.length`), 0, 'un nouveau bilan ne retire rien');
   });
 
+  // Chasse de nuit du 06/12 (b09) : modèle ouvert sur deux écrans, le second « Enregistrer » parti d'une version périmée
+  // effaçait en silence les questions ajoutées par le premier. La date d'ouverture part avec l'enregistrement.
+  test('coach web bilans : enregistrement d\'un modèle avec sa date d\'ouverture (changé ailleurs : stale, rien d\'écrit)', async () => {
+    const s = setup();
+    const at = run(`Date.parse('2026-11-24T10:00:00.123456+00:00')`);
+    const tpl = run(`cleanCheckinTemplate(${J({ id: s.templates[0].id, name: 'Hebdo', items: [{ key: 'weight', kind: 'weight', label: 'Poids', type: 'number', required: true, unit: 'kg' }], version: 1, updated_at: '2026-11-24T10:00:00.123456+00:00' })})`);
+    const d = run(`deskCkDraft(${J(tpl)}, ${J(s)})`);
+    assert.equal(d.baseAt, at, 'date du modèle gardée à l\'ouverture');
+    assert.equal(run(`deskCkSnapshot(${J(d)})`), run(`deskCkSnapshot(${J({ ...d, baseAt: at + 1 })})`), 'la date ne compte pas comme un changement');
+    assert.equal(run(`deskCkSavePlan(${J(d)}, ${J(s)}).template.expectAt`), at);
+    assert.equal(run(`deskCkSavePlan(deskCkDraft({ id: null, name: 'Neuf', items: [] }, ${J(s)}), ${J(s)}).template.expectAt`), null, 'nouveau bilan : sans contrôle');
+    // Le serveur refuse (stale) : aucun planning n'est écrit derrière
+    run(`var __rpc = deskRpc, __calls = [], __answers = []; deskRpc = async (fn, args) => { __calls.push([fn, args]); return __answers.shift() || { ok: true, data: null }; }`);
+    run(`__answers = [{ ok: false, kind: 'stale' }]`);
+    const plan = run(`deskCkSavePlan(${J(d)}, ${J(s)})`);
+    const r = await run(`deskSaveTemplate(${J(plan)}, 'Europe/Paris')`);
+    assert.equal(r.kind, 'stale');
+    assert.equal(run('__calls.length'), 1, 'rien d\'autre après le refus');
+    assert.equal(run('__calls[0][1].expect_at'), '2026-11-24T10:00:00.123Z', 'date d\'ouverture envoyée à la milliseconde');
+    // Serveur sans la migration (fonction à 4 arguments absente) : enregistré sans contrôle, comme avant
+    run(`__calls = []; __answers = [{ ok: false, kind: 'missing' }, { ok: true, data: ${J({ id: s.templates[0].id, name: 'Hebdo', items: tpl.items, version: 1, updated_at: '2026-11-24T10:05:00Z' })} }]`);
+    const r2 = await run(`deskSaveTemplate(${J({ ...plan, schedules: [], deletes: [] })}, 'Europe/Paris')`);
+    assert.equal(r2.ok, true);
+    assert.equal(J(run('__calls.map(c => Object.hasOwn(c[1], "expect_at"))')), J([true, false]));
+    assert.equal(run('coachErrorKind({ message: "stale" })'), 'stale', 'refus du serveur reconnu');
+    run('deskRpc = __rpc');
+  });
+
   test('coach web bilans : textes d\'envoi (rappel, date limite, fréquence propre)', () => {
     const b = { freq: 'week', weekday: 0, monthday: 1, send_hour: 18, remind_after_h: 24, due_after_h: 48 };
     assert.equal(run(`deskCkWhenText(${J(b)}, 48)`), 'Mardi, 18 h');

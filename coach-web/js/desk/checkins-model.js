@@ -128,7 +128,8 @@ function deskCkDraft(template, setup, freq = null) {
   const first = scheds.find(s => s.group) || scheds[0] || null;
   const base = first ? deskCkSettingsOf(first) : { ...DESK_CK_BASE, ...(freq ? { freq } : {}) };
   const targets = scheds.map(s => ({ type: s.group ? 'group' : 'student', id: s.group || s.student, own: deskCkSame(s, base) ? null : deskCkSettingsOf(s) }));
-  return { id: template.id || null, name: template.name || '', rows: deskCkRows(template.items || []), base, targets };
+  // baseAt : date du modèle à l'ouverture (updated_at) ; l'enregistrement est refusé s'il a changé ailleurs depuis
+  return { id: template.id || null, name: template.name || '', rows: deskCkRows(template.items || []), base, targets, baseAt: Number.isFinite(template.updatedAt) ? template.updatedAt : null };
 }
 // Empreinte comparable (changements non enregistrés)
 function deskCkSnapshot(draft) {
@@ -136,12 +137,13 @@ function deskCkSnapshot(draft) {
     targets: draft.targets.map(t => [t.type, t.id, t.own ? deskCkSettingsOf(t.own) : null]).sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1])) });
 }
 // Plan d'enregistrement : le modèle, puis un planning par destinataire (créé ou remplacé), puis les plannings des
-// destinataires retirés. { template: { id, name, items }, schedules: [{ student, grp, ...réglage }], deletes: [id] }
+// destinataires retirés. { template: { id, name, items, expectAt }, schedules: [{ student, grp, ...réglage }], deletes: [id] }
+// expectAt : date du modèle à l'ouverture (null : sans contrôle, modèle neuf ou « Garder ma version »)
 function deskCkSavePlan(draft, setup) {
   const schedules = draft.targets.map(t => ({ student: t.type === 'student' ? t.id : null, grp: t.type === 'group' ? t.id : null, ...deskCkSettingsOf(t.own || draft.base) }));
   const deletes = (setup?.schedules || []).filter(s => draft.id && s.template === draft.id
     && !draft.targets.some(t => (t.type === 'group' ? s.group === t.id : s.student === t.id))).map(s => s.id);
-  return { template: { id: draft.id, name: checkinLine(draft.name, CHECKIN_NAME_MAX), items: deskCkItems(draft.rows) }, schedules, deletes };
+  return { template: { id: draft.id, name: checkinLine(draft.name, CHECKIN_NAME_MAX), items: deskCkItems(draft.rows), expectAt: draft.id && Number.isFinite(draft.baseAt) ? draft.baseAt : null }, schedules, deletes };
 }
 // Élèves touchés par des destinataires (groupes dépliés, élèves encore liés seulement) : ids sans doublon
 function deskCkStudentsOf(targets, groups, linked = null) {
