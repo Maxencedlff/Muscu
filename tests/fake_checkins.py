@@ -196,6 +196,8 @@ FAKE_CHECKINS = r"""
       if (score !== null && !(Number.isInteger(score) && score >= 1 && score <= 10)) return err('invalid_score');
       if (send && !t) return err('empty_reply');
       const prev = ck.reviews[request];
+      // Brouillon sur une réponse déjà envoyée (20261206051500) : rien ne change, already_sent
+      if (!send && prev?.sent_at) return { ...reviewOf(request, false), already_sent: true };
       ck.reviews[request] = { reply: t, score, reviewed_at: now(), sent_at: send ? now() : prev?.sent_at || null };
       return reviewOf(request, false);
     },

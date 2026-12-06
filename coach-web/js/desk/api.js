@@ -14,8 +14,9 @@
 //    fermeture de l'onglet (sessionStorage, propre à l'onglet), « Se déconnecter de cet ordinateur ».
 //  - Seuls la session de Supabase, l'heure du dernier geste, ce choix et les brouillons des éditeurs pas encore envoyés
 //    (js/desk/drafts.js : programme, plan diète, modèle de bilan ; dans le même stockage que la session, effacés avec
-//    elle sur un ordinateur partagé) sont gardés ; les autres données des élèves restent en mémoire, jamais dans
-//    sessionStorage, localStorage ni IndexedDB.
+//    elle sur un ordinateur partagé) sont gardés ; plus, le temps d'une reconnexion, les textes pas envoyés quand le
+//    serveur refuse la session (mdlf_coach_web_stash dans le sessionStorage de l'onglet, js/desk/main.js deskStashTexts) ;
+//    les autres données des élèves restent en mémoire, jamais dans sessionStorage, localStorage ni IndexedDB.
 //  - Chaque appel rend { ok: true, data } ou { ok: false, kind } (kinds de coachErrorKind ; 'missing' : fonction
 //    absente du serveur, migration pas encore appliquée).
 // ═══════════════════════════════════════════════════════════

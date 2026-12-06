@@ -165,7 +165,13 @@ function deskCkDelayText(h) { return h % 24 ? `${h} h après l'envoi` : `${plura
 function deskCkWhenText(s, addH = 0) {
   if (!s || s.freq === 'manual') return null;
   const total = s.send_hour + addH, day = Math.floor(total / 24), hour = total % 24;
-  if (s.freq === 'month') { const md = s.monthday + day; return `Le ${md === 1 ? '1er' : md}, ${hour} h`; }
+  // Chaque mois : le jour du mois tant qu'il existe dans tous les mois (28 au plus), sinon « 3 jours après l'envoi »
+  // (jamais « Le 32 » ni « Le 35 »)
+  if (s.freq === 'month') {
+    const md = s.monthday + day;
+    if (md <= 28) return `Le ${md === 1 ? '1er' : md}, ${hour} h`;
+    return `${day === 1 ? 'Le lendemain' : `${day} jours après l'envoi`}, ${hour} h`;
+  }
   const wd = CHECKIN_WEEKDAYS[(s.weekday + day) % 7];
   return `${wd.charAt(0).toUpperCase()}${wd.slice(1)}, ${hour} h`;
 }

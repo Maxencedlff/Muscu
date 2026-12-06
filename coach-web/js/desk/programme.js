@@ -180,9 +180,11 @@ function deskPgHtml(r) {
   const dirty = deskPgDirty();
   // Programme créé ici : séances ajoutées une à une, nom modifiable
   const addSess = pg.blank && d.sessions.length < DESK_PG_SESS_MAX ? `<button type="button" class="btn link" data-pg="add-session">${deskIcon('plus', 'sm')}Séance</button>` : '';
+  // Séance vide d'un programme créé ici (ajoutée en trop) : retirée d'un geste, rien n'est perdu
+  const rmSess = pg.blank && d.sessions.length > 1 && s && !s.exercises.length ? `<button type="button" class="btn link" data-pg="remove-session">${deskIcon('trash', 'sm')}${esc(`Retirer ${s.label}`)}</button>` : '';
   const nameFld = pg.blank ? `<div class="fld sm pg-name"><label for="pg-name">Nom du programme</label><input id="pg-name" class="in wide" data-pg-f="name" maxlength="40" autocomplete="off" value="${esc(d.name)}"></div>` : '';
   const order = d.sessions.length > 1 ? `<button type="button" class="btn link" data-pg="order-sessions">${deskIcon('grip', 'sm')}Ordre des séances</button>` : '';
-  return `<div class="head pg-head"><div class="seg" role="radiogroup" aria-label="Séance">${sessTabs}</div>${addSess}${order}${progSel}
+  return `<div class="head pg-head"><div class="seg" role="radiogroup" aria-label="Séance">${sessTabs}</div>${addSess}${rmSess}${order}${progSel}
       <div class="grow sub pg-info">${esc(info)}</div></div>${note}${nameFld}
     ${list}
     <form class="pg-add" data-pg-form="add"><label class="sr" for="pg-add">Ajouter un exercice à ${esc(s?.label || 'la séance')}</label>
@@ -214,32 +216,36 @@ function deskPgBlankOk() {
   const empty = pg.blank && deskPgEmptySession(pg.draft);
   if (!empty) return true;
   pg.sel = pg.draft.sessions.indexOf(empty); deskRender();
-  deskToast(`Ajoute au moins un exercice à « ${empty.label} » avant d'envoyer.`);
+  deskToast(pg.draft.sessions.length > 1 ? `Ajoute au moins un exercice à « ${empty.label} », ou retire-la, avant d'envoyer.` : `Ajoute au moins un exercice à « ${empty.label} » avant d'envoyer.`);
   document.getElementById('pg-add')?.focus();
   return false;
 }
 async function deskPgSend() {
-  const id = pg.id, name = deskChatRow(id)?.name || 'ton élève';
+  const id = pg.id, progId = pg.progId, name = deskChatRow(id)?.name || 'ton élève';
   if (!pg.draft || pg.busy) return;
   deskPgCommitFocused();
   if (!deskPgBlankOk()) return;
-  const v = deskPgPayload(pg.draft, pg.progId);
+  const v = deskPgPayload(pg.draft, progId);
   if (!v.ok) { deskToast(coachErrorText(v.kind)); return; }
+  const snap = deskPgSnapshot(pg.draft, progId);
   pg.busy = true; deskRender();
-  const r = await deskSendProg(id, pg.progId, v.data);
+  const r = await deskSendProg(id, progId, v.data);
   pg.busy = false;
   if (!r.ok) { if (r.kind === 'signed_out') return deskEndSession(); deskToast(coachErrorText(r.kind)); deskRender(); return; }
-  deskPgSent(v.data);
+  deskPgSent(id, progId, v.data, snap);
   deskRender();
   deskToast(`Programme envoyé à ${name}`);
   deskRefresh({ force: true });
 }
-// Envoi réussi : l'éditeur repart de ce qui est parti
-function deskPgSent(data) {
-  const entry = { id: pg.progId, data, sentAt: Date.now(), seen: false, src: 'sent' };
-  pg.list = [entry, ...pg.list.filter(p => p.id !== pg.progId)];
+// Envoi réussi : l'éditeur repart de ce qui est parti (snap : l'éditeur au moment de l'envoi ; une frappe pendant
+// l'envoi reste un changement à envoyer). Seulement si l'éditeur montre toujours CE programme de CET élève : le coach a
+// pu ouvrir un autre élève pendant l'envoi, dont la liste et l'éditeur ne doivent rien recevoir
+function deskPgSent(sid, progId, data, snap) {
+  if (pg.id !== sid || pg.progId !== progId) return;
+  const entry = { id: progId, data, sentAt: Date.now(), seen: false, src: 'sent' };
+  pg.list = [entry, ...pg.list.filter(p => p.id !== progId)];
   pg.fresh = false; pg.blank = false;
-  pg.saved = deskPgSnapshot(pg.draft, pg.progId);
+  pg.saved = snap;
 }
 
 // Plusieurs élèves : cases à cocher (l'élève de la fiche coché d'avance), « Tout cocher », limite des 24 h
@@ -287,6 +293,7 @@ async function deskPgSendMany() {
   if (!deskPgBlankOk()) return;
   const v = deskPgPayload(pg.draft, progId);
   if (!v.ok) { deskToast(coachErrorText(v.kind)); return; }
+  const snap = deskPgSnapshot(pg.draft, progId), draft = JSON.parse(JSON.stringify(pg.draft)), srcName = deskChatRow(id)?.name || '';
   const ids = await deskPickStudents({ title: `Envoyer « ${pg.draft.name} »`,
     text: 'Les élèves cochés reçoivent ces séances. Chacun garde les charges que tu lui as prescrites (rien pour un exercice qu\'il n\'avait pas).', preset: [id] });
   if (!ids?.length) return;
@@ -299,11 +306,12 @@ async function deskPgSendMany() {
     const theirs = await deskLoadSentProgs(uid);
     if (!theirs.ok) return theirs;
     const t = theirs.data.programmes.find(p => p.id === progId)?.data || null;
-    const o = deskPgPayload(deskPgForOther(pg.draft, t), progId);
+    // Nom du programme : le pseudo de l'élève de la fiche (« Programme de hugo ») devient celui de l'élève qui le reçoit
+    const o = deskPgPayload(deskPgForOther(draft, t, { from: srcName, to: deskChatRow(uid)?.name || '' }), progId);
     return o.ok ? deskSendProg(uid, progId, o.data) : o;
   });
   pg.busy = false;
-  if (res.sent.includes(id)) deskPgSent(v.data);
+  if (res.sent.includes(id)) deskPgSent(id, progId, v.data, snap);
   deskRender();
   const nameOf = u => deskChatRow(u)?.name || 'élève';
   if (!res.failed.length && !res.left) deskToast(`« ${pg.draft.name} » envoyé à ${plural(res.sent.length, 'élève', 'élèves')}`);
@@ -365,6 +373,13 @@ document.addEventListener('click', async e => {
     if (!s) return;
     pg.sel = pg.draft.sessions.length - 1; pg.open = null; deskRender();
     say(`${s.label} ajoutée : ajoute ses exercices`); document.getElementById('pg-add')?.focus(); return;
+  }
+  if (a === 'remove-session' && pg.blank) {
+    const s = deskPgRemoveEmptySession(pg.draft, pg.sel);
+    if (!s) return;
+    pg.sel = Math.max(0, pg.sel - 1); pg.open = null;
+    history.replaceState(null, '', `#/eleve/${encodeURIComponent(route.id)}/programme/${encodeURIComponent(pg.draft.sessions[pg.sel].key)}`);
+    deskRender(); say(`${s.label} retirée`); document.querySelector(`[data-pg="session"][data-v="${pg.sel}"]`)?.focus(); return;
   }
   if (a === 'session') { pg.sel = Number(el.dataset.v) || 0; pg.open = null; history.replaceState(null, '', `#/eleve/${encodeURIComponent(route.id)}/programme/${encodeURIComponent(pg.draft.sessions[pg.sel].key)}`); deskRender(); document.querySelector(`[data-pg="session"][data-v="${pg.sel}"]`)?.focus(); return; }
   if (a === 'open' && x) { pg.open = pg.open === x.e._k ? null : x.e._k; deskRender(); document.getElementById(`pg-open-${x.e._k}`)?.focus(); return; }

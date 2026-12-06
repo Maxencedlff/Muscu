@@ -80,18 +80,23 @@ function deskPaint(html, opts = {}) {
 function deskPaint0(html, { focusMain = false, quiet = false } = {}) {
   const root = document.getElementById('app');
   // Relecture régulière (quiet) qui ne change rien à l'écran : rien n'est redessiné (focus, sélection, défilement intacts)
-  if (quiet && html === deskPainted) return;
+  if (quiet && html === deskPainted) { if (deskTyped) { const el = document.getElementById(deskTyped.id); el?.focus({ preventScroll: true }); if (el?.setSelectionRange && deskTyped.caret !== null) el.setSelectionRange(deskTyped.caret, deskTyped.caret); deskTyped = null; } return; }
   deskPainted = html;
-  const active = document.activeElement?.id;
-  const ae = document.activeElement;
-  const caret = active && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA') && ae.type !== 'email' ? ae.selectionStart : null;
+  // Champ quitté par deskCommitTyping juste avant ce rendu : c'est lui qui retrouve le focus et le curseur
+  const typed = deskTyped; deskTyped = null;
+  const ae = typed && document.activeElement === document.body ? null : document.activeElement;
+  const active = typed && !ae ? typed.id : ae?.id;
+  const caret = typed && !ae ? typed.caret : active && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA') && ae.type !== 'email' ? ae.selectionStart : null;
   const sy = window.scrollY;
   // Cadres qui défilent seuls (fil des messages) : position gardée d'un rendu à l'autre, en bas s'ils y étaient
   const keep = [...root.querySelectorAll('[data-keep-scroll]')].map(el => ({ key: el.dataset.keepScroll, top: el.scrollTop, gap: el.scrollHeight - el.scrollTop - el.clientHeight }));
   // Lecteurs en cours (vidéo et vocal d'un bilan, js/desk/media.js) : le même élément est remis à sa place, la lecture
   // continue (un élément retiré puis remis dans la même tâche n'est pas mis en pause)
   const players = [...root.querySelectorAll('[data-keep-node]')];
+  // Fenêtres ouvertes dans la page (« Inviter un élève ») : rouvertes après le rendu, jamais fermées par une relecture
+  const dialogs = [...root.querySelectorAll('dialog[open][id]')].map(d => d.id);
   root.innerHTML = html;
+  dialogs.forEach(id => { const d = document.getElementById(id); if (d && !d.open && d.isConnected) d.showModal(); });
   players.forEach(old => { const neu = old.id && document.getElementById(old.id); if (neu && neu !== old && neu.dataset.keepNode === old.dataset.keepNode) neu.replaceWith(old); });
   frTypoNode(root);
   deskRoving(root);
@@ -168,8 +173,23 @@ function deskSettingsHtml() {
     ${deskPhSettingsHtml()}` });
 }
 
+// Champ du programme ou d'un plan diète en cours de frappe (texte changé, pas encore quitté) quand un rendu arrive
+// (relecture de fond : liste des visios, tableau de bord) : quitté AVANT le calcul du rendu, pour que son « change »
+// entre dans le brouillon et dans ce rendu. Sinon le rendu remettait l'ancien texte (Safari ne donne jamais ce « change »
+// pour un champ retiré, Chromium pas toujours) et la consigne tapée était perdue sans bruit. Le focus et le curseur
+// reviennent dans le nouveau champ (deskPaint0). Les autres champs (messages, réponse au bilan, recherche) suivent déjà
+// chaque frappe : rien à faire, et jamais de focus perdu pendant qu'on écrit.
+let deskTyped = null;
+function deskCommitTyping() {
+  const ae = document.activeElement;
+  if (deskPainting || deskTyped || !ae?.id || !ae.matches?.('[data-pg-f], [data-dt-f]') || !(ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT')) return;
+  if (ae.value === ae.defaultValue || !document.getElementById('app')?.contains(ae)) return;
+  deskTyped = { id: ae.id, caret: ae.selectionStart ?? null };
+  ae.blur();
+}
 function deskRender(opts = {}) {
   if (!desk.user) { deskPaint(deskLoginHtml(), opts); return; }
+  deskCommitTyping();
   // Chaque geste passe par un rendu : brouillon des éditeurs 300 ms après (js/desk/drafts.js)
   deskDraftSchedule();
   if (view.notCoach) { deskPaint(deskNotCoachHtml(), opts); return; }
@@ -220,6 +240,8 @@ async function deskRefresh({ force = false, quiet = false } = {}) {
   if (force) deskOpenTab(route);
   // Nombre de modèles (barre latérale) et écran Mes bilans : relus avec le tableau de bord
   deskOpenBilans({ keep: true, quiet });
+  // Textes gardés à la fin de la session précédente (jeton refusé) : repris une fois, après la reconnexion
+  deskStashRestore();
 }
 async function deskOpenStudent(id, { force = false } = {}) {
   // Même élève déjà affiché : relu en arrière-plan, sans « Chargement… » ni perte de la réponse en cours d'écriture
@@ -229,7 +251,9 @@ async function deskOpenStudent(id, { force = false } = {}) {
   if (same) view.student.at = Date.now();
   else {
     view.student = { id, loading: true, at: Date.now() };
-    rv.drafts = {};
+    // Réponses gardées à la fin de la session précédente (deskStashTexts) : reprises dans la fiche de cet élève
+    rv.drafts = { ...(rv.kept[id] || {}) };
+    delete rv.kept[id];
     rv.sel = deskRoute().request;
     deskRender();
   }
@@ -256,6 +280,10 @@ async function deskOpenStudent(id, { force = false } = {}) {
 // forget : « Se déconnecter de cet ordinateur » oublie aussi le lien des photos (ordinateur partagé) ; une session
 // fermée après 30 minutes sans geste le garde (c'est l'ordinateur du coach qui revient)
 async function deskEndSession({ expired = false, forget = false } = {}) {
+  // Jeton refusé par le serveur (expiré, révoqué) : ce qui était écrit et pas envoyé est gardé pour cet onglet, puis
+  // repris après la reconnexion (deskStashRestore). Jamais pour « Se déconnecter » ni la fin pour inactivité (ordinateur
+  // partagé : la réponse au bilan y part en brouillon sur le serveur, rien d'autre ne reste)
+  if (!forget && !expired && deskStashTexts()) { rv.drafts = {}; ms.drafts = {}; ms.note = null; }
   deskPhLock('signout');
   // Embarquée dans l'app : la session appartient à l'hôte, on lui rend la main
   if (deskHosted()) { deskHost.exit?.(); return; }
@@ -266,6 +294,54 @@ async function deskEndSession({ expired = false, forget = false } = {}) {
   Object.assign(view, { dash: null, student: null, notCoach: false, dashAt: 0 });
   location.hash = '#/';
   location.reload();
+}
+
+// ── Textes pas envoyés, gardés à la fin de la session ───────
+// Réponses aux bilans, messages et commentaire de séance en cours : copiés dans le sessionStorage de l'onglet (il
+// survit au rechargement qui suit la déconnexion, part avec l'onglet), avec le compte du coach et l'écran ouvert. Repris
+// une seule fois, par le même coach, dans les 24 heures ; un autre compte ne les voit jamais (effacés).
+const DESK_STASH_KEY = 'mdlf_coach_web_stash';
+const DESK_STASH_TTL_MS = 86_400_000;
+// true : rien à garder, ou gardé ; false : stockage refusé (les textes restent en mémoire : la sortie est confirmée)
+function deskStashTexts() {
+  if (deskHosted() || !desk.user) return false;
+  const items = [], sid = view.student?.id, list = view.student?.checkins || [];
+  for (const [id, d] of Object.entries(rv.drafts)) {
+    const r = list.find(x => x.id === id);
+    if (sid && r && !r.review?.sent && String(d.reply || '').trim() && JSON.stringify(d) !== JSON.stringify(deskRvSaved(r))) items.push({ k: 'rv', sid, id, reply: d.reply, score: d.score });
+  }
+  for (const [id, t] of Object.entries(ms.drafts)) if (String(t || '').trim()) items.push({ k: 'chat', sid: id, text: t });
+  if (deskNoteDirty()) items.push({ k: 'note', sid: ms.note.student, session: ms.note.sid, text: ms.note.text });
+  if (!items.length) return true;
+  try { window.sessionStorage.setItem(DESK_STASH_KEY, JSON.stringify({ v: 1, coach: desk.user.id, at: Date.now(), route: location.hash, items })); return true; }
+  catch { return false; }
+}
+// Après la connexion (tableau de bord lu) : textes remis à leur place, écran d'avant rouvert, et le coach le sait
+function deskStashRestore() {
+  let s = null;
+  try {
+    const raw = window.sessionStorage.getItem(DESK_STASH_KEY);
+    if (!raw) return;
+    window.sessionStorage.removeItem(DESK_STASH_KEY);
+    s = JSON.parse(raw);
+  } catch { return; }
+  if (!s || s.v !== 1 || s.coach !== desk.user?.id || !Array.isArray(s.items) || !(Date.now() - s.at < DESK_STASH_TTL_MS)) return;
+  const mine = id => typeof id === 'string' && !!view.dash?.rows.some(r => r.id === id);
+  const str = (t, max) => (typeof t === 'string' ? t.slice(0, max) : '');
+  let n = 0;
+  for (const x of s.items.slice(0, 100)) {
+    if (!x || !mine(x.sid)) continue;
+    if (x.k === 'rv' && typeof x.id === 'string' && str(x.reply, CHECKIN_REPLY_MAX).trim()) {
+      const d = { reply: str(x.reply, CHECKIN_REPLY_MAX), score: Number.isInteger(x.score) && x.score >= 1 && x.score <= 10 ? x.score : null };
+      if (view.student?.id === x.sid) rv.drafts[x.id] = d; else (rv.kept[x.sid] ||= {})[x.id] = d;   // fiche déjà ouverte : tout de suite
+      n++;
+    } else if (x.k === 'chat' && str(x.text, CHAT_MAX + 100).trim()) { ms.drafts[x.sid] ||= str(x.text, CHAT_MAX + 100); n++; }
+    else if (x.k === 'note' && typeof x.session === 'string' && str(x.text, COACH_NOTE_MAX).trim()) { ms.note = { sid: x.session, student: x.sid, text: str(x.text, COACH_NOTE_MAX), orig: '' }; n++; }
+  }
+  if (!n) return;
+  if (typeof s.route === 'string' && /^#\/(eleve|messages)\/[0-9a-f-]+/i.test(s.route) && location.hash !== s.route) location.hash = s.route;
+  else deskRender();
+  deskToast('Ta session s\'était fermée : ce que tu avais écrit est gardé. Relis-le puis envoie-le.');
 }
 
 // Écran vidé avant la déconnexion et le rechargement : aucune donnée d'élève ne reste affichée, même sous la fenêtre

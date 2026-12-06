@@ -13,7 +13,9 @@
 'use strict';
 
 // chatFail : réponse envoyée dans le bilan mais pas dans les messages (limite de chat_send, réseau) : { request, student, body }
-const rv = { sel: null, cmp: {}, drafts: {}, busy: false, chatFail: null };
+// kept : réponses pas envoyées gardées à la fin de la session (jeton refusé, js/desk/main.js deskStashTexts), par élève,
+// remises dans drafts à l'ouverture de sa fiche
+const rv = { sel: null, cmp: {}, drafts: {}, busy: false, chatFail: null, kept: {} };
 
 const deskRvSaved = r => ({ reply: r.review?.reply || '', score: r.review?.score ?? null });
 const deskRvDraft = r => rv.drafts[r.id] || deskRvSaved(r);
@@ -124,16 +126,27 @@ async function deskRvSave(send) {
   if (send && !reply) { deskToast('Écris ta réponse avant de l\'envoyer.'); document.getElementById('rv-reply')?.focus(); return; }
   rv.busy = true; deskRender();
   const r = await deskRpc('coach_checkin_review', { request: cur.id, reply, score: dr.score, send });
+  const name = view.dash?.rows.find(x => x.id === route.id)?.name || 'ton élève';
   if (!r.ok) {
     rv.busy = false; deskRender();
+    // Session refusée : la réponse tapée reste dans rv.drafts, gardée par deskEndSession et reprise après reconnexion
     if (r.kind === 'signed_out') return deskEndSession();
     deskToast(r.kind === 'missing' ? DESK_CK_ERRORS.missing : deskErrorText(r.kind));
+    return;
+  }
+  // Brouillon refusé : la réponse a été envoyée entre-temps depuis un autre appareil (page pas relue). Le serveur la
+  // garde telle quelle (20261206051500) ; le coach le sait, et retrouve le texte qu'il venait d'écrire
+  if (!send && r.data?.already_sent) {
+    cur.review = { reply: String(r.data.reply ?? ''), score: r.data.score ?? null, at: Date.parse(r.data.reviewed_at) || Date.now(), sent: true };
+    delete rv.drafts[cur.id];
+    rv.busy = false; deskRender();
+    deskOpenStudent(route.id, { force: true });
+    await deskConfirm({ title: 'Réponse déjà envoyée', text: `Tu as déjà envoyé ta réponse à ${name} depuis un autre appareil : c'est elle que ${name} lit, ton brouillon ne l'a pas remplacée. Ton brouillon : « ${reply} »`, ok: 'OK', cancel: false });
     return;
   }
   cur.review = { reply, score: dr.score, at: Date.now(), sent: send || !!cur.review?.sent };
   delete rv.drafts[cur.id];
   let chatOk = true;
-  const name = view.dash?.rows.find(x => x.id === route.id)?.name || 'ton élève';
   if (send) chatOk = (await deskRpc('chat_send', { body: reply, student: route.id })).ok;
   rv.chatFail = send && !chatOk ? { request: cur.id, student: route.id, body: reply } : null;
   rv.busy = false;
