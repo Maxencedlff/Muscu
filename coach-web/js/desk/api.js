@@ -316,8 +316,13 @@ async function deskLoadStudentCheckins(student) {
 }
 // Enregistre un modèle et ses plannings (plan de deskCkSavePlan) ; rend le modèle enregistré.
 // S'arrête au premier refus : ce qui est déjà passé reste enregistré, l'écran relit le serveur.
+// Modèle changé ailleurs depuis son ouverture (plan.template.expectAt) : { ok: false, kind: 'stale' }, rien n'est écrit.
 async function deskSaveTemplate(plan, timezone) {
-  const t = await deskRpc('coach_template_save', { id: plan.template.id, name: plan.template.name, items: plan.template.items });
+  const base = { id: plan.template.id, name: plan.template.name, items: plan.template.items };
+  const expect = Number.isFinite(plan.template.expectAt) ? new Date(plan.template.expectAt).toISOString() : null;
+  let t = await deskRpc('coach_template_save', expect ? { ...base, expect_at: expect } : base);
+  // Serveur sans 20261206020000_bilan_modele_version.sql : enregistrement sans contrôle, comme avant
+  if (!t.ok && t.kind === 'missing' && expect) t = await deskRpc('coach_template_save', base);
   if (!t.ok) return t;
   const tpl = cleanCheckinTemplate(t.data);
   if (!tpl) return { ok: false, kind: 'server' };

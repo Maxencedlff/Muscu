@@ -78,7 +78,7 @@ Coach (vérifie `private.is_coach(me)` ; pour un élève, `private.coach_require
 | RPC | Rend |
 |---|---|
 | `coach_checkin_setup()` | `{ templates: [{ id, name, items, version, created_at, updated_at }], schedules: [{ id, template_id, student_id, group_id, freq, weekday, monthday, send_hour, timezone, remind_after_h, due_after_h, paused, next_at }], groups: [{ id, name, members: [uuid] }] }` (membres encore liés seulement) |
-| `coach_template_save(id uuid, name text, items jsonb)` | le modèle ; `id` null = nouveau (50 au plus : `too_many`) ; `version` + 1 si les suivis changent ; `invalid_template` si un suivi est refusé ou s'il n'y en a aucun |
+| `coach_template_save(id uuid, name text, items jsonb, expect_at timestamptz)` | le modèle ; `id` null = nouveau (50 au plus : `too_many`) ; `version` + 1 si les suivis changent ; `invalid_template` si un suivi est refusé ou s'il n'y en a aucun ; `expect_at` = `updated_at` du modèle à l'ouverture de l'écran (à la milliseconde) : enregistré ailleurs depuis, `stale` et rien n'est écrit (null : sans contrôle). La version à trois arguments (app iPhone, sites déjà ouverts) enregistre sans contrôle (20261206020000) |
 | `coach_template_duplicate(id uuid)` | le nouveau modèle, « Copie de … » (60 caractères au plus) |
 | `coach_template_delete(id uuid)` | null ; ses plannings partent ; les bilans déjà envoyés gardent leur copie |
 | `coach_group_save(id uuid, name text, members uuid[])` | le groupe ; membres = mes élèves liés seulement (les autres ignorés) ; 50 groupes, 500 membres |

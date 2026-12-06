@@ -718,6 +718,8 @@ barre d'onglets du bas les garde aussi (« Reçus », « Mes bilans »).
   enregistrés » collée en bas tant qu'il y en a. Changer de modèle, aller sur un autre écran ou fermer l'onglet avec
   des changements : confirmation (le lien revient en arrière tant que le coach n'a pas dit oui ; `beforeunload` pour
   l'onglet). Erreurs bloquantes dites en clair (nom vide, aucun suivi, question vide).
+  Modèle enregistré ailleurs (autre onglet, iPad) depuis son ouverture ici : le serveur refuse (`stale`, date
+  d'ouverture `expect_at`) avant tout planning, et le site demande « Recharger » (sa version) ou « Garder ma version ».
 - **Aperçu élève** : le bilan tel que l'élève le verra dans l'app iPhone, en lecture seule (aucun champ actif).
 - Réglage du bilan = celui du premier planning d'un groupe, sinon d'un élève ; un modèle sans destinataire n'a pas de
   planning côté serveur, il revient donc à « Chaque semaine, dimanche 18 h » jusqu'à ce qu'il en ait un.

@@ -8,6 +8,7 @@ Les fichiers `*_down.sql` de ce dossier défont une migration de `supabase/migra
 
 | # | Retour arrière | Dépend de (à démonter avant) | Peut se lancer seul sur la pile complète |
 |---|---|---|---|
+| −42 | `20261206020000_bilan_modele_version_down.sql` (contrôle de version des modèles de bilan : `coach_template_save(uuid, text, jsonb, timestamptz)` retirée, la version à trois arguments reprend le texte de −22 ; aucune donnée touchée ; remettre aussi le site du coach d'avant, sinon il enregistre sans contrôle) | rien | oui (vérifié par `tests/sql/bilan_modele_version_rollback_test.sh`) ; à défaire avant −22 (il réécrit `coach_template_save`) ; indépendant de −41 (fonctions différentes), l'ordre entre les deux est libre : `rollback_nuit_check.sh` démonte par horodatage, donc −41 avant −42 |
 | −41 | `20261206051500_bilan_reponse_envoyee_down.sql` (réponse au bilan déjà envoyée : `coach_checkin_review` reprend le texte de −22, un brouillon sur une réponse envoyée en remplace de nouveau le texte ; aucune donnée touchée ; le site coach reste compatible) | rien | oui (vérifié par `tests/sql/bilan_reponse_envoyee_rollback_test.sh`) ; à défaire avant −22 (il réécrit `coach_checkin_review`) |
 | −40 | `20261203050000_rgpd_durees_down.sql` (durées de conservation RGPD : tâche pg_cron `purge-rgpd-horaire`, fonction `private.rgpd_purge` et déclencheur `visio_calls_forget_grants` retirés ; `private.visio_purge` (40 jours) et `private.visio_relay_estimate_gb` reprennent le texte de −33 ; rien n'est effacé ni rendu ; revenir aussi au texte d'avant de `privacy.html`, qui promet sinon plus que le code) | rien | oui (vérifié par `tests/sql/rgpd_durees_rollback_test.sh`) ; à défaire avant −38, −37, −36, −35, −33 et −29 (il réécrit `srv_admin_alert_claim`, le déclencheur `error_reports_admin_alert` et `visio_purge`) |
 | −39 | `20261203040000_testeurs_verrou_down.sql` (testeurs du verrou payant : liste `private.paywall_testers` EFFACÉE, `private.access_paywall_on(uuid)` retirée ; `access_json`, `sessions_paywall`, `sessions_paywall_update`, `coach_student_limit` et `coach_tier_state` reprennent leur texte d'avant, verrou global seul) | rien | oui (vérifié par `tests/sql/testeurs_verrou_rollback_test.sh`) ; à défaire avant −13 et −10 (il réécrit leurs fonctions) |
@@ -245,6 +246,7 @@ bash tests/sql/blocage_coupe_coach_rollback_test.sh   # blocage qui coupe le lie
 bash tests/sql/bilans_accord_majeur_rollback_test.sh   # accord daté des bilans, questions réservées aux 18 ans
 bash tests/sql/sante_coach_rollback_test.sh    # santé partagée avec le coach : schéma d'avant, puis la migration repasse
 bash tests/sql/visio_voip_rollback_test.sh     # push VoIP de la visio : jetons et file retirés, schéma d'avant
+bash tests/sql/bilan_modele_version_rollback_test.sh   # contrôle de version des modèles de bilan
 ```
 
 Postgres local jetable, rien n'est envoyé au projet Supabase.

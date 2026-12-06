@@ -90,13 +90,15 @@ FAKE_CHECKINS = r"""
   };
   sb.extraRpc = {
     coach_checkin_setup: me => (isCoach(me) ? setupOf(me) : err('not_coach')),
-    coach_template_save: (me, { id = null, name = '', items = [] }) => {
+    coach_template_save: (me, { id = null, name = '', items = [], expect_at = null }) => {
       if (!isCoach(me)) return err('not_coach');
       const clean = checkinItemsClean(items);
       const n = checkinLine(name, CHECKIN_NAME_MAX);
       if (!n || !Array.isArray(items) || !clean.length || clean.length !== items.length) return err('invalid_template');
       let t = id ? ck.templates.find(x => x.id === id && x.coach === me) : null;
       if (id && !t) return err('not_found');
+      // Enregistré ailleurs depuis l'ouverture (20261206020000_bilan_modele_version.sql) : refusé, rien d'écrit
+      if (t && expect_at && Date.parse(expect_at) !== t.updated) return err('stale');
       if (!t) {
         if (ck.templates.filter(x => x.coach === me).length >= CHECKIN_TEMPLATES_MAX) return err('too_many');
         t = { id: uuid(), coach: me, name: n, items: clean, version: 1, created: now(), updated: now() }; ck.templates.push(t);
