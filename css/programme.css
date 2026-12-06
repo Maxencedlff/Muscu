@@ -128,3 +128,6 @@ html.type-xl .ex-edit label.cell--ctl .cell__title { overflow-wrap: normal; hyph
    carte, la première pastille alignée sur les textes (16 px), la suivante dépasse et se coupe au bord arrondi de la carte
    (panel du 26/11 : coupée net 16 px avant le bord, et le matériel décalé de 32 px) */
 .view--grouped .cell > .ax__equip { flex: 1 1 100%; min-width: 0; margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; }
+
+/* « Renvoyer à <élève> » dans les exercices d'une séance (venue de la fiche de l'élève) : détaché du texte du superset */
+.view.editor .prog-send-btn { margin-top: 16px; }

@@ -410,6 +410,27 @@ function importCoachProgramme(d, item, coachPerson) {
   if (!sent || !COACH_PROG_ID_RE.test(item.id)) return null;
   const id = coachLocalId(item.id, d, coachPerson?.user_id);
   const prevUp = d.userProgrammes[id];
+  const sessions = sentIntoLocal(d, id, sent);
+  const up = { name: sent.name, sessions, order: Object.keys(sessions), archived: false,
+    fromCoach: { coachId: coachPerson?.user_id || prevUp?.fromCoach?.coachId || '', name: coachPerson?.username || prevUp?.fromCoach?.name || null, sentAt: item.sentAt || 0 } };
+  if (sent.consigne) up.consigne = sent.consigne;
+  // Ordre changé par le coach : la file de l'accueil repart de son ordre (orderAt, sessionQueue) ; sinon la date d'avant
+  if (prevUp) {
+    const shown = o => userSessionOrder(o).filter(k => !o.sessions?.[k]?.retired);
+    if (JSON.stringify(shown(prevUp)) !== JSON.stringify(shown(up))) up.orderAt = Date.now();
+    else if (Number.isFinite(prevUp.orderAt)) up.orderAt = prevUp.orderAt;
+  }
+  d.userProgrammes[id] = up;
+  up.fromCoach.hash = coachProgrammeHash(d, id);
+  if (!(d.myProgrammes || []).includes(id)) (d.myProgrammes ||= []).push(id);
+  return id;
+}
+
+// Séances et exercices du programme envoyé sent (nettoyé) écrits dans le programme local id de d (d.programmes[id]) ;
+// rend ses séances { [clé]: { label, icon, desc, color } }, à mettre dans d.userProgrammes[id] (élève qui importe, ou
+// coach qui rouvre un programme envoyé depuis son site : coachCopySent)
+function sentIntoLocal(d, id, sent) {
+  const prevUp = d.userProgrammes[id];
   const pd = d.programmes[id] && typeof d.programmes[id] === 'object' ? d.programmes[id] : { exercises: {}, timers: {}, cooldowns: {} };
   pd.exercises ||= {}; pd.timers ||= {}; pd.cooldowns ||= {};
   const old = Object.entries(pd.exercises).flatMap(([cat, xs]) => (Array.isArray(xs) ? xs : []).map(ex => ({ cat, ex })));
@@ -452,19 +473,7 @@ function importCoachProgramme(d, item, coachPerson) {
   });
   pd.exercises = exercises;
   d.programmes[id] = pd;
-  const up = { name: sent.name, sessions, order: Object.keys(sessions), archived: false,
-    fromCoach: { coachId: coachPerson?.user_id || prevUp?.fromCoach?.coachId || '', name: coachPerson?.username || prevUp?.fromCoach?.name || null, sentAt: item.sentAt || 0 } };
-  if (sent.consigne) up.consigne = sent.consigne;
-  // Ordre changé par le coach : la file de l'accueil repart de son ordre (orderAt, sessionQueue) ; sinon la date d'avant
-  if (prevUp) {
-    const shown = o => userSessionOrder(o).filter(k => !o.sessions?.[k]?.retired);
-    if (JSON.stringify(shown(prevUp)) !== JSON.stringify(shown(up))) up.orderAt = Date.now();
-    else if (Number.isFinite(prevUp.orderAt)) up.orderAt = prevUp.orderAt;
-  }
-  d.userProgrammes[id] = up;
-  up.fromCoach.hash = coachProgrammeHash(d, id);
-  if (!(d.myProgrammes || []).includes(id)) (d.myProgrammes ||= []).push(id);
-  return id;
+  return sessions;
 }
 
 // Mise à jour refusée par l'élève (« Garder le mien ») : cet envoi n'est plus proposé
@@ -479,6 +488,8 @@ function coachOwnProgrammeName(progField, d = data, myId = account.user?.id) {
   const mine = coachSentIdOf(progField, myId);
   if (!mine) return null;
   if (d.userProgrammes?.[mine]) return d.userProgrammes[mine].name;
+  const copy = coachLocalOfSent(mine, d);   // programme du site rouvert dans l'app
+  if (copy && d.userProgrammes?.[copy]) return d.userProgrammes[copy].name;
   if (PROGRAMMES[mine] && mine !== 'custom') return PROGRAMMES[mine].name;
   // Programme envoyé depuis le site du coach (w_…) : son nom retenu dans mes envois (coachLoadSentProgs)
   for (const m of Object.values(typeof coachSentMap === 'function' ? coachSentMap() : {})) { const n = sentEntry(m?.[mine]).name; if (n) return n; }
@@ -706,10 +717,15 @@ async function coachSendProgramme(student, progId, over = null) {
   // l'empreinte des envois (coachProgrammeHash) garde les libellés enregistrés
   const raw = programmeToSent(data, progId, over);
   raw?.sessions?.forEach(s => { s.label = sessionPlainLabel(s.key, s.label); });
-  const v = coachSentPayload(raw, progId);
+  // Copie d'un programme du site (coachCopySent) : renvoyée sous son identifiant d'envoi, l'élève reçoit une mise à jour
+  const sendId = coachSendIdOf(progId);
+  const v = coachSentPayload(raw, sendId);
   if (!v.ok) return v;
-  const r = await coachRpc('coach_send_programme', { student, prog_id: progId, data: v.data });
-  if (r.ok) coachRecordSent(student, progId, Date.now(), v.data.name);
+  const r = await coachRpc('coach_send_programme', { student, prog_id: sendId, data: v.data });
+  if (r.ok) {
+    coachRecordSent(student, sendId, Date.now(), v.data.name);
+    if (sendId !== progId) { data.userProgrammes[progId].sentSyncAt = Date.now(); save(); }
+  }
   return coachSendRate(r);
 }
 // Programme prêt à partir (app et appli web du coach) : tel que l'app de l'élève l'accepte (cleanSentProgramme),
@@ -868,6 +884,8 @@ function coachLoadSentProgs(student, { maxAge = 60_000 } = {}) {
 function coachSentName(student, progId) {
   if (data.userProgrammes?.[progId] && !data.userProgrammes[progId].archived) return data.userProgrammes[progId].name;
   if (PROGRAMMES[progId] && progId !== 'custom') return PROGRAMMES[progId].name;
+  const copy = coachLocalOfSent(progId);   // programme du site rouvert dans l'app
+  if (copy) return data.userProgrammes[copy].name;
   return sentEntry(coachSentMap()[student]?.[progId]).name || data.userProgrammes?.[progId]?.name || 'Programme supprimé';
 }
 

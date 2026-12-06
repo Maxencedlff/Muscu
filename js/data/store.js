@@ -521,6 +521,9 @@ function cleanConsigne(v) {
 }
 function cleanFromCoach(up) {
   if (up.consigne !== undefined) { const c = cleanConsigne(up.consigne); if (c) up.consigne = c; else delete up.consigne; }
+  // Copie d'un programme envoyé depuis le site du coach (coachCopySent) : son identifiant d'envoi et la date de l'envoi copié
+  if (up.sentId !== undefined && !(typeof up.sentId === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(up.sentId))) { delete up.sentId; delete up.sentSyncAt; }
+  if (up.sentSyncAt !== undefined && !(up.sentId && Number.isFinite(up.sentSyncAt) && up.sentSyncAt >= 0)) delete up.sentSyncAt;
   if (up.fromCoach === undefined) return;
   const f = up.fromCoach;
   if (!f || typeof f !== 'object' || typeof f.coachId !== 'string' || f.coachId.length > 64) { delete up.fromCoach; return; }

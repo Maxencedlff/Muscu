@@ -490,6 +490,13 @@ function progStudentFromNav() {
   for (let i = s.length - 1; i > 0; i--) if (routeName(s[i]) === 'coach-student') return routeParams(s[i])[0] || null;
   return null;
 }
+// « Envoyer à <élève> » (« Renvoyer à » s'il l'a déjà reçu) quand on vient de la fiche de cet élève, sinon '' : bas de la
+// page du programme et de l'éditeur d'une séance (renvoi sans revenir en arrière, retour du coach Elkoue du 06/12)
+function progSendStudentBtn(pid) {
+  if (typeof coachRole !== 'function' || !coachRole().isCoach || !coachSendableProgrammes().includes(pid)) return '';
+  const uid = progStudentFromNav(), st = uid ? coachStudent(uid) : null;
+  return st ? `<button class="btn btn--primary btn--full prog-send-btn" data-action="prog-send-student" data-id="${esc(pid)}" data-uid="${esc(uid)}">${coachSentTo(uid, pid) ? 'Renvoyer' : 'Envoyer'} à ${esc(personName(st))}</button>` : '';
+}
 // Bas de la page du programme. Deux gestes, deux mots, deux icônes (retours de Sophie : deux « Envoyer » qui ne
 // faisaient pas la même chose) : « Envoyer à un élève » (avion en papier) le met dans l'app de l'élève, suivi compris ;
 // « Partager une copie » (carré et flèche) ouvre la feuille de partage pour un texte. Sans compte coach : « Partager ».
@@ -501,9 +508,7 @@ function progSendHtml(pid) {
         </div>
         <div class="group-foot">Une copie des séances et des exercices, à envoyer par message. Tes charges et ton historique ne partent pas.</div>`;
   const uid = progStudentFromNav(), st = uid ? coachStudent(uid) : null;
-  const send = st
-    ? `<button class="btn btn--primary btn--full prog-send-btn" data-action="prog-send-student" data-id="${esc(pid)}" data-uid="${esc(uid)}">Envoyer à ${esc(personName(st))}</button>`
-    : '';
+  const send = progSendStudentBtn(pid);
   return `
         ${send}
         <div class="group group--gap">
