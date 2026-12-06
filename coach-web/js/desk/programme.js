@@ -100,7 +100,7 @@ function deskPgRowHtml(e, at, rows, name, xs = [e], sess = { exercises: xs }) {
   const role = blockRole(e) ? ` <span class="tag">${esc(blockRoleLabel(e))}</span>` : '';   // js/data/blocks.js
   const muscles = (catalogueEntry(e.name)?.primary || []).slice(0, 3).map(muscleLabel).filter(Boolean).join(', ');
   const sst = ssTags(xs)[xs.indexOf(e)];   // A1, A2… comme dans la séance de l'app (js/data/supersets.js)
-  const exCell = `<div class="pg-ex">${sst ? `<span class="pg-sst" aria-hidden="true">${sst}</span>` : ''}<b>${esc(blockName(e, xs))}</b>${role}${tag ? ` <span class="tag">${esc(tag.charAt(0).toUpperCase() + tag.slice(1))}</span>` : ''}${at.block.length > 1 ? ` <span class="tag">${esc(ssKind(at.block.length))}</span>` : ''}
+  const exCell = `<div class="pg-ex">${sst ? `<span class="pg-sst" aria-hidden="true">${sst}</span>` : ''}<b>${esc(blockName(e, xs))}</b>${role}${tag ? ` <span class="tag">${esc(tag.charAt(0).toUpperCase() + tag.slice(1))}</span>` : ''}${at.block.length > 1 && at.block[0] === e ? ` <span class="tag">${esc(ssKind(at.block.length))}</span>` : ''}
     ${muscles ? `<small>${esc(muscles)}</small>` : ''}${e.consigne ? `<span class="cons">${esc(`« ${e.consigne} »`)}</span>` : ''}</div>`;
   const repsCell = !reps ? `<span class="muted">${esc(measureOf(e) === 'time' ? 'Maintien' : 'Cardio')}</span>`
     : rp.fixed ? `${deskPgIn(`pg-hi-${k}`, 'repMax', k, rp.hi, `Reps fixes, ${e.name}`)}<span class="muted">reps</span>`

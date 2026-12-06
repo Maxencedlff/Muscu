@@ -66,7 +66,7 @@ def coach(browser, url, engine, theme):
         a, b = ex_of(page, DM), ex_of(page, EL)
         check(a.get('ss') and a.get('ss') == b.get('ss'), f'{tag} : même ss {a.get("ss")} {b.get("ss")}')
         check(page.evaluate("[...document.querySelectorAll('.pg-row.ss .pg-sst')].map(x => x.textContent)") == ['A1', 'A2'], f'{tag} : lettres A1, A2')
-        check('Superset' in page.inner_text(row(EL)), f'{tag} : étiquette Superset')
+        check('Superset' in page.inner_text(f'{row(DM)} .pg-ex') and 'Superset' not in page.inner_text(f'{row(EL)} .pg-ex'), f'{tag} : étiquette Superset sur la 1re ligne du groupe')
         check(page.inner_text(btn).strip() == 'Défaire' and page.get_attribute(btn, 'aria-pressed') == 'true', f'{tag} : « Défaire » à la place')
         check(page.evaluate('document.activeElement.id') == page.get_attribute(btn, 'id'), f'{tag} : focus gardé sur le bouton')
         no_hscroll(page, f'{tag} programme')

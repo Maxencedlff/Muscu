@@ -54,6 +54,7 @@ def names(page):
 
 def drag(page, grip_sel, target_sel, *, above=True, escape=False):
     """Glisse la poignée jusqu'au-dessus (ou au-dessous) de la cible, à la souris, en plusieurs pas."""
+    page.locator(grip_sel).scroll_into_view_if_needed()   # poignée sous le bas de l'écran : la souris ne l'atteint pas
     g = page.locator(grip_sel).bounding_box()
     t = page.locator(target_sel).bounding_box()
     y = t['y'] + (8 if above else t['height'] - 8)
