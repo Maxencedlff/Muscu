@@ -49,6 +49,8 @@ function studentLastLine(st) {
   const ls = st.last_session;
   if (!ls) return 'Pas encore de séance';
   const mine = coachOwnProgrammeName(ls.programme);
+  // Programme envoyé depuis le site du coach, pas encore connu ici : son nom est lu (une fois par minute au plus)
+  if (!mine && coachSentIdOf(ls.programme, account.user?.id) && st.user_id) coachLoadSentProgs(st.user_id).then(r => { if (r.changed) render(); }).catch(() => {});
   return [ls.label, mine ? 'envoyé par toi' : '', fmtDate(ls.done_at).toLowerCase()].filter(Boolean).join(' · ');
 }
 function coachOfflineNote(kind, what) {

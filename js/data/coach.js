@@ -844,10 +844,10 @@ const coachSentProgsMemo = new Map();   // élève → { at, data, pending }
 function coachLoadSentProgs(student, { maxAge = 60_000 } = {}) {
   const m = coachSentProgsMemo.get(student);
   if (m?.pending) return m.pending;
-  if (m?.data && Date.now() - m.at < maxAge) return Promise.resolve({ ok: true, data: m.data });
+  if (m?.at && Date.now() - m.at < maxAge) return Promise.resolve(m.data ? { ok: true, data: m.data } : m.fail);
   const pending = (async () => {
     const r = await coachRpc('coach_student_programmes', { student });
-    if (!r.ok) { coachSentProgsMemo.delete(student); return r; }
+    if (!r.ok) { coachSentProgsMemo.set(student, { at: Date.now(), data: null, fail: r }); return r; }   // pas de nouvel essai avant une minute
     const out = {};
     let changed = false;
     const known = coachSentMap()[student] || {};
