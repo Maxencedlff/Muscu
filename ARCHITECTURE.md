@@ -17,8 +17,9 @@ Conséquences à respecter :
   fonctions et lire que des variables déjà définies par un fichier chargé **avant**. Le code appelé
   plus tard (rendu, écouteurs, actions) peut tout utiliser.
 - Les écouteurs globaux (`document.addEventListener`) sont posés au chargement, dans l'ordre des
-  fichiers. L'ordre d'origine a été conservé (par exemple le brouillon de la séance passée est
-  enregistré avant la saisie en direct d'`init.js`).
+  fichiers. L'ordre d'origine a été conservé. Le brouillon de la séance passée est écrit par
+  l'écouteur de saisie d'`init.js`, après la recopie de la valeur dans `addSets` (écrit avant, il avait une saisie
+  de retard).
 - Deux fichiers ne doivent jamais déclarer le même nom au niveau supérieur (erreur de syntaxe au
   chargement du second).
 - Les tests Playwright lisent des globales de la page (`data`, `view`, `render()`,
@@ -279,7 +280,7 @@ fait rien. Dans une action, `return` remplace l'ancien `break` de sortie du `swi
 | `session-unilateral.js` | Série notée par bras en séance : côté dans la colonne du numéro (`withSideTag`, « 1 Gauche »), en-tête « Série N » de la paire, ligne du second côté pré-remplie et ses sous-séries (`side2RowsHtml`), validation (`validateSide2`, repos après le dernier bloc du second côté), textes « au tour du bras droit » (`sideStepText`), lien et choix « Commencer par le bras droit » (`sideFirstLinkHtml`, `toggleSideFirst`), ⋯ › Plus d'options › « Noter chaque bras à part » (`toggleSides`) ; logique dans `js/data/unilateral.js` |
 | `session-gestures.js` | Balayage d'une série (« Supprimer », caché à VoiceOver et inactif tant qu'il n'est pas révélé : `setDelShown` ; suppression annulable `deleteSet` de session.js, « Série 4 supprimée · Annuler » à la place de la série, et ⋯ › Plus d'options › « Retirer la dernière série » sans balayage), clavier (Entrée, champ actif), recherche de la feuille d'ajout |
 | `summary.js` | Fin de séance (« Terminer » : enregistrement, stockage plein) et bilan |
-| `add-session.js` | Séance passée : saisie, modification d'une séance, brouillon en `sessionStorage` (crochets `enter` / `leave` de l'écran), ajout d'exercice par la feuille de recherche commune |
+| `add-session.js` | Séance passée : saisie, modification d'une séance, brouillon en `localStorage` (crochets `enter` / `leave` de l'écran), ajout d'exercice par la feuille de recherche commune |
 | `push-ui.js` | Réglages › Social et coach › Notifications (`notifications` : trois interrupteurs, iOS refusé → lien vers Réglages de l'iPhone et groupe atténué, build sans le module → « Mets l'app à jour »), cellule des Réglages (`pushSettingsCell`, app iOS et compte seulement), toucher d'une notification (`openPushTarget` : jamais pendant la séance), notification reçue app ouverte → badges relus, rappel « Notifications désactivées » à l'ouverture (`pushRemindAtLaunch`, appelé par `init.js` après les questions de départ) |
 | `app-icon.js` | Réglages › Apparence › Design › Icône de l'app (app iOS seulement) : `renderAppIconGroup()` (grille de vignettes, `aria-pressed`, coche), action `set-app-icon` (`Native.appIcon.set`), état lu une fois au démarrage (jeux du paquet `available`), icône retirée remise sur le défaut une fois |
 | `design-ui.js` | Écran Réglages › Apparence › Design (route `settings-design`) : couleur de l'app (deux vignettes de l'accueil `img/design/`, dans le thème affiché, coche ; action `set-design`) et icône de l'app (`renderAppIconGroup`) |
@@ -524,7 +525,7 @@ relue par `num()`), `fmtClock` / `fmtRest` / `fmtDuration` pour les durées, `fm
   (pseudo, avatar) du dernier compte, pour l'afficher hors ligne. Jamais dans `ppl_v2` (ni synchronisés
   dans `profiles.doc`).
 - `sessionStorage.ppl_restored` : le lancement suit une restauration (`Native.restoredAtBoot`).
-- `sessionStorage.ppl_add_draft` : brouillon de la séance passée tant que l'écran est ouvert.
+- `localStorage.ppl_add_draft` : brouillon de la séance passée tant que l'écran est ouvert et modifié (repris après une relance de l'app, comme la séance en cours).
 
 ## Règles
 

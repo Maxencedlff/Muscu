@@ -308,7 +308,7 @@ def t_dirty(bench, eng, dev, theme):
         page.locator('[data-action="edit-session"]').first.click(); settle(page)
         r = page.locator('[data-action="add-reps"]').first
         r.fill('7')
-        R.check(page.evaluate("sessionStorage.getItem('ppl_add_draft') !== null"), f'{t} brouillon gardé dans sessionStorage')
+        R.check(page.evaluate("localStorage.getItem('ppl_add_draft') !== null"), f'{t} brouillon gardé sur l\'appareil')
         page.click('[data-action="cancel-add-session"]'); settle(page)
         acts = page.locator('.ios-dialog__btn').all_inner_texts()
         R.check(acts == ['Ignorer les modifications', 'Continuer la modification'], f'{t} feuille « Ignorer les modifications » {acts}')
@@ -319,7 +319,7 @@ def t_dirty(bench, eng, dev, theme):
         tap_dialog(page, 'Ignorer les modifications'); settle(page)
         # Fusion : on entre par le détail de la séance (lot 5), « Ignorer » y ramène
         R.check(page.locator('.view.history-detail').count() == 1, f'{t} « Ignorer » → écran précédent')
-        R.check(page.evaluate("sessionStorage.getItem('ppl_add_draft')") is None, f'{t} brouillon effacé')
+        R.check(page.evaluate("localStorage.getItem('ppl_add_draft')") is None, f'{t} brouillon effacé')
         R.check(not page.errors, f'{t} modifications : aucune erreur JS {page.errors}')
 
 

@@ -2528,9 +2528,15 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 // Sauvegarde chiffrée des fichiers du Storage (scripts/sauvegarde-fichiers.mjs, docs/SAUVEGARDES.md)
 (await import('./sauvegarde-fichiers.mjs')).default({ test, assert, ROOT });
 
+// ── Erreurs de la chasse de la nuit du 06/12 (séance passée : tests dans seance-passee.mjs ; le reste dans nuit-app.mjs) ──
+(await import('./seance-passee.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
+
 // ── Exécution ───────────────────────────────────────────────
 
 let failed = 0;
+// UNIT_ONLY="séance passée" : seulement les tests dont le nom contient ce texte (mise au point)
+const ONLY = process.env.UNIT_ONLY;
+if (ONLY) tests.splice(0, tests.length, ...tests.filter(t => t.name.includes(ONLY)));
 for (const { name, fn } of tests) {
   try {
     await fn();

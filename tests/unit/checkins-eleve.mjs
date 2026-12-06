@@ -210,6 +210,40 @@ export default function ({ test, run, reset, assert, sameJSON }) {
     assert.equal(run('ck.requests.length'), 0);
   });
 
+  test('bilans élève : session finie hors de l\'app, la file et les brouillons restent et partent à la reconnexion (nuit du 06/12)', async () => {
+    setup();
+    await run('checkinRefresh()');
+    run(`__srv.offline = true`);
+    const r = await run(`checkinSend(${j(ID1)}, { weight: 62.4 })`);
+    assert.equal(r.queued, true);
+    run(`checkinDraftSave(${j(ID2)}, { answers: { weight: 63 } })`);
+    // SIGNED_OUT non voulu : markSessionEnded puis account.user = null (onAuthEvent)
+    run(`localStorage.removeItem(SIGNED_OUT_KEY); localStorage.setItem(SESSION_ENDED_KEY, '1'); account.user = null; ckReset(null)`);
+    assert.ok(run(`localStorage.getItem('mdlf_checkin_outbox')`), 'file d\'attente gardée');
+    assert.ok(run(`localStorage.getItem('mdlf_checkin_drafts')`), 'brouillons gardés');
+    assert.equal(run(`localStorage.getItem('mdlf_checkins')`), null, 'liste du coach effacée');
+    // Un autre compte ne les voit pas, et les efface
+    run(`account.user = { id: 'u2' }; ckReset('u2')`);
+    assert.equal(run('Object.keys(checkinOutbox()).length'), 0);
+    assert.equal(run(`localStorage.getItem('mdlf_checkin_outbox')`), null, 'autre compte : la file de u1 part');
+    // Même compte reconnecté : la réponse part
+    setup();
+    await run('checkinRefresh()');
+    run(`__srv.offline = true`);
+    await run(`checkinSend(${j(ID1)}, { weight: 62.4 })`);
+    run(`localStorage.setItem(SESSION_ENDED_KEY, '1'); account.user = null; ckReset(null)`);
+    run(`localStorage.removeItem(SESSION_ENDED_KEY); account.user = { id: 'u1' }; ckReset('u1'); __srv.offline = false`);
+    sameJSON(run('Object.keys(checkinOutbox())'), [ID1], 'file relue après la reconnexion');
+    await run('checkinFlush()');
+    assert.equal(run(`__calls.filter(c => c[0] === 'student_checkin_answer' && c[1].request === ${j(ID1)}).length`), 2, 'renvoyée au coach');
+    // Déconnexion voulue : tout part
+    run(`__srv.offline = true`);
+    await run(`checkinSend(${j(ID2)}, { weight: 63 })`);
+    run(`localStorage.setItem(SIGNED_OUT_KEY, '1'); account.user = null; ckReset(null)`);
+    assert.equal(run(`localStorage.getItem('mdlf_checkin_outbox')`), null, 'déconnexion voulue : file effacée');
+    run(`localStorage.removeItem(SIGNED_OUT_KEY); localStorage.removeItem(SESSION_ENDED_KEY)`);
+  });
+
   test('bilans élève : notification checkin et rappel → écran du bilan', () => {
     sameJSON(run(`pushTarget({ kind: 'checkin', ref: ${j(ID1)} })`), { tab: 'train', screen: 'checkin', params: [ID1] });
     sameJSON(run(`pushTarget({ kind: 'checkin_reminder', ref: ${j(ID1)} })`), { tab: 'train', screen: 'checkin', params: [ID1] });

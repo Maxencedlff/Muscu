@@ -12,6 +12,8 @@ let addPrev       = {};  // valeurs de la dernière séance, affichées en place
 let editSessionId = null;
 let addNotes      = '';
 
+// Brouillon de la séance passée : dans localStorage, comme la séance en cours (iOS peut tuer l'app en
+// arrière-plan, et une relance repart avec un sessionStorage vide)
 const ADD_DRAFT_KEY = 'ppl_add_draft';
 let addSnapshot = null;
 function addState() {
@@ -26,24 +28,33 @@ function addSessionEnter(dir) {
 }
 function addSessionLeave() {
   addSnapshot = null;
-  try { sessionStorage.removeItem(ADD_DRAFT_KEY); } catch {}
+  try { localStorage.removeItem(ADD_DRAFT_KEY); sessionStorage.removeItem(ADD_DRAFT_KEY); } catch {}
 }
 
-// Les saisies sont gardées dans sessionStorage tant que l'écran est ouvert
-document.addEventListener('input', () => {
-  if (currentView() !== 'add-session') return;
-  try { sessionStorage.setItem(ADD_DRAFT_KEY, addState()); } catch {}
-});
+// Écrit le brouillon tant que l'écran est ouvert et modifié : après chaque saisie (une fois la valeur recopiée
+// dans addSets par js/app/init.js), après chaque geste (« Reprendre », série ou exercice ajouté, séance type
+// changée) et au passage en arrière-plan
+function persistAddDraft() {
+  if (currentView() !== 'add-session' || addSnapshot === null) return;
+  try {
+    if (addDirty()) localStorage.setItem(ADD_DRAFT_KEY, addState());
+    else localStorage.removeItem(ADD_DRAFT_KEY);
+  } catch {}
+}
 
 function restoreAddDraft() {
   try {
-    const raw = sessionStorage.getItem(ADD_DRAFT_KEY);
+    // Ancien brouillon gardé dans sessionStorage (version précédente) : repris aussi
+    const raw = localStorage.getItem(ADD_DRAFT_KEY) || sessionStorage.getItem(ADD_DRAFT_KEY);
     if (!raw) return false;
     const d = JSON.parse(raw);
-    if (!d || typeof d.addSets !== 'object') return false;
+    if (!d || typeof d.addSets !== 'object' || !d.addSets) return false;
     ({ addCat, addDate, addSets, addExtras, addNotes, addProg } = d);
     editSessionId = d.editSessionId || null;
     addExtras = Array.isArray(addExtras) ? addExtras : [];
+    addProgFresh = null;
+    // Valeurs de la dernière séance (indications grises, « Reprendre ») : recalculées, elles ne sont pas saisies
+    addPrev = addPrevFor(addCat);
     return true;
   } catch { return false; }
 }
@@ -67,35 +78,68 @@ function addProgChoices() {
     .filter(id => id !== addProg && sessionKeys(id).length);
 }
 
+// Séries déjà saisies, gardées quand le programme ou la séance type change : exercices du programme avec une
+// saisie, puis exercices ajoutés (mesure, rang et rôle compris)
+function addTypedBlocks() {
+  const typed = sets => (sets || []).some(st => String(st.reps ?? '').trim() !== '' || String(st.weight ?? '').trim() !== '' || String(st.dist ?? '').trim() !== '');
+  const kept = [];
+  (addProgData().exercises[addCat] || []).forEach(ex => {
+    const sets = addSets[ex.id];
+    if (typed(sets)) kept.push({ key: 'x_' + uid(), name: ex.name, exId: exIdOf(ex), ...blockFields(ex), ...(storedMeasure(ex) ? { measure: storedMeasure(ex) } : {}), sets });
+  });
+  addExtras.forEach(x => kept.push({ ...x, sets: addSets[x.key] }));
+  return kept;
+}
+// Remet les séries gardées dans la nouvelle séance : sur le même exercice du programme (même bloc) s'il y est,
+// sinon en exercice ajouté
+function addRestoreBlocks(kept) {
+  const progEx = addProgData().exercises[addCat] || [];
+  const taken = {};
+  kept.forEach(({ key, sets, ...x }) => {
+    const ex = sets?.length ? progEx.find(e => !(e.id in taken) && sameBlock(e, x) && !(addSets[e.id] || []).some(s => String(s.reps ?? '').trim() !== '')) : null;
+    if (ex) { addSets[ex.id] = sets; taken[ex.id] = true; return; }
+    addExtras.push({ key, ...x });
+    addSets[key] = sets?.length ? sets : [{ weight: '', reps: '' }];
+  });
+}
+
 // Change le programme de la séance passée sans toucher au programme actif.
 // Les séries déjà saisies sont gardées : elles deviennent des exercices ajoutés.
 function switchAddProg(id) {
-  const kept = [];
-  (addProgData().exercises[addCat] || []).forEach(ex => {
-    const sets = addSets[ex.id] || [];
-    if (sets.some(st => String(st.reps ?? '').trim() !== '' || String(st.weight ?? '').trim() !== '')) {
-      kept.push({ key: 'x_' + uid(), name: ex.name, exId: exIdOf(ex), ...blockFields(ex), sets });
-    }
-  });
-  addExtras.forEach(x => kept.push({ ...x, sets: addSets[x.key] }));
+  const kept = addTypedBlocks();
   addProg = id;
   addCat  = id === FREE ? FREE : sessionKeys(id)[0] || '';
   initAddSets(addCat);
-  kept.forEach(({ key, sets, ...x }) => { addExtras.push({ key, ...x }); addSets[key] = sets; });
+  addRestoreBlocks(kept);
   haptic();
   render();
+}
+
+// Valeurs de la dernière séance de chaque exercice d'une séance type (placeholders, « Reprendre »)
+function addPrevFor(cat) {
+  const prev = {};
+  (addProgData().exercises[cat] || []).forEach(ex => { prev[ex.id] = lastPerf(addProg, cat, ex)?.ex.sets || []; });
+  return prev;
 }
 
 // Valeurs vides : la dernière séance sert de placeholder (bouton « Reprendre la dernière séance »)
 function initAddSets(cat) {
   addSets   = {};
-  addPrev   = {};
+  addPrev   = addPrevFor(cat);
   addExtras = [];
   (addProgData().exercises[cat] || []).forEach(ex => {
-    const prevSets = lastPerf(addProg, cat, ex)?.ex.sets || [];
-    addPrev[ex.id] = prevSets;
     addSets[ex.id] = Array.from({ length: ex.sets }, () => ({ weight: '', reps: '' }));
   });
+}
+
+// Série recopiée dans le formulaire (séance modifiée, « Reprendre la dernière séance ») : échauffement, côté
+// droit d'un exercice noté par bras, réglage de la machine et technique gardés. withNotes : rir et note de série
+// (seulement pour une séance modifiée : la dernière séance ne dit rien de celle d'aujourd'hui)
+function addFormSet(s, { withNotes = false } = {}) {
+  return { weight: s.weight, reps: s.reps, ...(s.dist ? { dist: s.dist } : {}), ...(s.machine ? { machine: s.machine } : {}),
+    ...(isWarmupSet(s) ? { warmup: true } : {}),
+    ...(withNotes && cleanRir(s.rir) !== null ? { rir: cleanRir(s.rir) } : {}), ...(withNotes && cleanNote(s.note) ? { note: cleanNote(s.note) } : {}),
+    ...techFields(s), ...sideFields(s) };
 }
 
 function addHasReps() {
@@ -230,17 +274,19 @@ function pastSessionExercises() {
   const clean = sets => (sets || []).filter(s => String(s.reps ?? '').trim() !== '')
     .map(s => ({ weight: s.weight, reps: String(parseInt(s.reps)), ...(s.dist ? { dist: s.dist } : {}), ...(s.machine ? { machine: s.machine } : {}),
       ...(isWarmupSet(s) ? { warmup: true } : {}), ...(cleanRir(s.rir) !== null ? { rir: cleanRir(s.rir) } : {}), ...(cleanNote(s.note) ? { note: cleanNote(s.note) } : {}), ...techFields(s), ...sideFields(s) }));
+  // Bloc sans rôle : séries laissées telles quelles (setBlockRole sans rôle retirerait les échauffements notés)
+  const withRole = (e, role) => role ? setBlockRole(e, role) : e;
   const exercises = (addProgData().exercises[addCat] || [])
     .map(ex => {
       const sets = clean(addSets[ex.id]);
-      return sets.length ? setBlockRole({ exId: exIdOf(ex), name: ex.name, ...blockFields(ex), ...(storedMeasure(ex) ? { measure: storedMeasure(ex) } : {}), sets }, blockRole(ex)) : null;
+      return sets.length ? withRole({ exId: exIdOf(ex), name: ex.name, ...blockFields(ex), ...(storedMeasure(ex) ? { measure: storedMeasure(ex) } : {}), sets }, blockRole(ex)) : null;
     })
     .filter(Boolean);
   addExtras.forEach(x => {
     const { key, name, exId, measure } = x;
     const sets = clean(addSets[key]);
     const m = storedMeasure({ name, measure });
-    if (sets.length) exercises.push(setBlockRole({ exId: exId || resolveExId(addProg, addCat, name), name, ...blockFields(x), ...(m ? { measure: m } : {}), sets }, blockRole(x)));
+    if (sets.length) exercises.push(withRole({ exId: exId || resolveExId(addProg, addCat, name), name, ...blockFields(x), ...(m ? { measure: m } : {}), sets }, blockRole(x)));
   });
   return exercises;
 }
@@ -249,7 +295,9 @@ function pastSessionExercises() {
 function storePastSession(exercises) {
   const pData = addProgData();
   const [y, m, d] = addDate.split('-').map(Number);
-  const timestamp = new Date(y, m - 1, d, 12, 0, 0).getTime();
+  // Midi, mais jamais après maintenant : une séance saisie le matin pour aujourd'hui n'est pas dans le futur
+  // (sinon elle passe devant les séances suivantes et la récupération part de midi)
+  const timestamp = Math.min(new Date(y, m - 1, d, 12, 0, 0).getTime(), addDate === localISO() ? Date.now() : Infinity);
   let savedDate = timestamp;
 
   if (!data.history) data.history = [];
@@ -266,6 +314,9 @@ function storePastSession(exercises) {
         if (o?.tempo && !e.tempo) e.tempo = o.tempo;
         if (cleanGrip(o?.grip) && !e.grip) e.grip = cleanGrip(o.grip);   // js/data/grips.js
         if (cleanNote(o?.note) && !e.note) e.note = cleanNote(o.note);   // note d'exercice (js/data/notes.js)
+        // Premier bras (sinon les côtés s'inversent dans l'historique) et charge prescrite par le coach (l'écart reste visible)
+        if (o?.sideFirst === 'droit' && !e.sideFirst && e.sets.some(hasSide2)) e.sideFirst = 'droit';
+        if (o?.presc && !e.presc) e.presc = o.presc;
       });
       ssNormalize(ssGather(exercises));
       // Même jour : on garde l'heure d'origine
@@ -290,6 +341,8 @@ function storePastSession(exercises) {
     if (old) renoteRecords(old);
   }
 
+  // Séance modifiée qui fixait le délai (redatée, autre séance type ou programme) : il recule à la séance d'avant
+  if (old && entryProg(old) !== FREE) releaseTimer(old);
   // Séance libre : aucun programme, donc aucun délai de récupération
   if (addProg === FREE) return;
   // Le délai de récupération ne bouge que si cette séance est plus récente
@@ -343,8 +396,7 @@ registerActions({
       // Même bloc du programme (même exercice, même rang : js/data/blocks.js), une seule fois
       const exData = (addProgData().exercises[addCat] || []).find(e => sameBlock(e, ex) && !(e.id in taken));
       // Réglage de la machine noté au chrono : gardé (la durée modifiée à la main reprend le pas, setMinutes)
-      const sets   = ex.sets.map(s => ({ weight: s.weight, reps: s.reps, ...(s.dist ? { dist: s.dist } : {}), ...(s.machine ? { machine: s.machine } : {}),
-        ...(isWarmupSet(s) ? { warmup: true } : {}), ...(cleanRir(s.rir) !== null ? { rir: cleanRir(s.rir) } : {}), ...(cleanNote(s.note) ? { note: cleanNote(s.note) } : {}), ...techFields(s), ...sideFields(s) }));
+      const sets   = ex.sets.map(s => addFormSet(s, { withNotes: true }));
       if (exData) { addSets[exData.id] = sets; taken[exData.id] = true; return; }
       const key = 'x_' + uid();
       addExtras.push({ key, name: ex.name, exId: ex.exId || null, ...blockFields(ex), ...(ex.measure ? { measure: ex.measure } : {}) });
@@ -365,10 +417,12 @@ registerActions({
     goBack();
   },
   'add-cat': (e, el) => {
+    if (el.dataset.cat === addCat) return;
+    // Séries déjà tapées gardées (même exercice dans la nouvelle séance type, sinon exercice ajouté)
+    const kept = addTypedBlocks();
     addCat = el.dataset.cat;
-    const extras = addExtras.map(x => ({ ...x, sets: addSets[x.key] }));
     initAddSets(addCat);
-    extras.forEach(({ key, name, exId, sets }) => { addExtras.push({ key, name, exId }); addSets[key] = sets; });
+    addRestoreBlocks(kept);
     render();
   },
   'add-other': async () => {
@@ -384,7 +438,7 @@ registerActions({
   'add-copy-prev': () => {
     Object.entries(addPrev).forEach(([id, prev]) => {
       if (!prev.length) return;
-      addSets[id] = prev.map(s => ({ weight: s.weight, reps: s.reps, ...(s.dist ? { dist: s.dist } : {}) }));
+      addSets[id] = prev.map(s => addFormSet(s));
     });
     render();
   },

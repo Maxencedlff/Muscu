@@ -212,8 +212,18 @@ function ckReadCache(userId) {
 
 function ckReset(userId) {
   ckSeq++;
-  // Déconnexion : rien des bilans ne reste sur l'appareil (réponses de santé, nom et réponse du coach)
-  if (!userId) { try { [CK_CACHE_KEY, CK_DRAFT_KEY, CK_OUTBOX_KEY, CK_SENT_KEY].forEach(k => localStorage.removeItem(k)); } catch { /* rien */ } }
+  // Déconnexion voulue : rien des bilans ne reste sur l'appareil (réponses de santé, nom et réponse du coach).
+  // Session finie hors de l'app (jeton refusé, accès Apple retiré : SESSION_ENDED_KEY sans SIGNED_OUT_KEY) : comme
+  // l'état de synchro des séances (js/data/account.js), les bilans en attente d'envoi et les brouillons restent,
+  // rangés au nom du compte (ckRead ne les rend qu'à lui) : ils partent à la reconnexion au même compte
+  if (!userId) {
+    const ended = lsGet(SESSION_ENDED_KEY) === '1' && lsGet(SIGNED_OUT_KEY) !== '1';
+    const keys = ended ? [CK_CACHE_KEY, CK_SENT_KEY] : [CK_CACHE_KEY, CK_DRAFT_KEY, CK_OUTBOX_KEY, CK_SENT_KEY];
+    try { keys.forEach(k => localStorage.removeItem(k)); } catch { /* rien */ }
+  } else {
+    // Un autre compte se connecte : ce qui restait du précédent part
+    try { [CK_DRAFT_KEY, CK_OUTBOX_KEY].forEach(k => { const c = JSON.parse(localStorage.getItem(k) || 'null'); if (c && c.userId !== userId) localStorage.removeItem(k); }); } catch { /* rien */ }
+  }
   const c = ckReadCache(userId);
   const st = c ? cleanStudentCheckins(c.raw) : null;
   ck.userId = userId || null;

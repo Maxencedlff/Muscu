@@ -9,7 +9,7 @@ document.addEventListener('click', async e => {
   if (!el) return;
   const action = el.dataset.action;
   try { await handleAction(e, el, action); }
-  finally { persistSession(); }
+  finally { persistSession(); persistAddDraft(); }
 });
 
 // Saisie en direct : séries de la séance, séance passée et notes suivent les champs
@@ -52,17 +52,18 @@ document.addEventListener('input', e => {
     }
     if (action === 'add-date')        addDate  = e.target.value;
     if (action === 'add-notes-input') addNotes = e.target.value;
+    persistAddDraft();   // après la recopie : le brouillon a la dernière valeur tapée (js/features/add-session.js)
   }
   if (action === 'session-notes') sessionNotes = e.target.value;
   if (activeSession) persistSession();
 });
 
 // iOS peut tuer l'app en arrière-plan : on sauvegarde au moment où elle disparaît
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') persistSession(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { persistSession(); persistAddDraft(); } });
 // Défis (js/features/defis-ui.js) : défis finis fermés et rappels replanifiés au lancement et au retour au premier plan
 defiRefresh();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') defiRefresh(); });
-window.addEventListener('pagehide', persistSession);
+window.addEventListener('pagehide', () => { persistSession(); persistAddDraft(); });
 
 // ── Wake Lock ───────────────────────────────────────────────
 
