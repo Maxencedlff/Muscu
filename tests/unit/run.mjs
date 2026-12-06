@@ -466,7 +466,8 @@ test('fmtDate : relatif par défaut, styles nommés', () => {
 // ── 1RM ─────────────────────────────────────────────────────
 
 test('calc1RM : formule d\'Epley arrondie au dixième, bornes', () => {
-  assert.equal(app.calc1RM(100, 1), 103.3);
+  assert.equal(app.calc1RM(100, 1), 100, 'une répétition : la charge elle-même (nuit du 06/12, c\'était 103,3)');
+  assert.equal(app.calc1RM(140, 1), 140);
   assert.equal(app.calc1RM('100', '10'), 133.3);
   assert.equal(app.calc1RM('32.5', '8'), 41.2);
   assert.equal(app.calc1RM(100, 12), 140);
@@ -2530,6 +2531,7 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 
 // ── Erreurs de la chasse de la nuit du 06/12 (séance passée : tests dans seance-passee.mjs ; le reste dans nuit-app.mjs) ──
 (await import('./seance-passee.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
+(await import('./nuit-app.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
 
 // ── Exécution ───────────────────────────────────────────────
 

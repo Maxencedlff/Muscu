@@ -211,7 +211,12 @@ function dateFmt(key, opts) {
 function fmtDate(ts, style) {
   const d = new Date(ts);
   if (Number.isNaN(d.getTime())) return d.toLocaleDateString('fr-FR');   // « Invalid Date », comme avant (format() lèverait une erreur)
-  if (style) return DATE_FORMATS[style] ? dateFmt(style, DATE_FORMATS[style]).format(d) : d.toLocaleDateString('fr-FR', DATE_FORMATS[style]);
+  if (style) {
+    if (!DATE_FORMATS[style]) return d.toLocaleDateString('fr-FR', DATE_FORMATS[style]);
+    const txt = dateFmt(style, DATE_FORMATS[style]).format(d);
+    // Dates longues du premier du mois : « vendredi 1er janvier » (Intl écrit « 1 »)
+    return d.getDate() === 1 && (style === 'long' || style === 'day') ? txt.replace(/(^|\s)1(?=\s)/, '$11er') : txt;
+  }
   const today = new Date();
   const diff = daysAgo(d, today);
   if (diff === 0) return 'Aujourd\'hui';

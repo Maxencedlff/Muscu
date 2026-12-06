@@ -112,14 +112,16 @@ export default function ({ test, run, reset, assert, sameJSON, ROOT }) {
     assert.equal(run('data.waterCups.length'), 3);
   });
 
-  test('eau : quantité tapée (cl par défaut, litres jusqu\'à 5, ml et L écrits)', () => {
+  test('eau : quantité tapée (cl par défaut, litres jusqu\'à 5 avec une virgule, ml et L écrits)', () => {
     const p = v => run(`waterParseQty(${j(v)})`);
     assert.equal(p('33'), 330);
     assert.equal(p('33 cl'), 330);
     assert.equal(p('330 ml'), 330);
     assert.equal(p('0,5'), 500);
     assert.equal(p('1,5 L'), 1500);
-    assert.equal(p('2'), 2000, '2 seul : des litres');
+    assert.equal(p('2'), 20, '2 seul dans un champ en cl : 2 cl (nuit du 06/12, c\'était 2 L)');
+    assert.equal(p('5'), 50, '5 cl acceptés');
+    assert.equal(p('2,5'), 2500, 'avec une virgule : des litres');
     assert.equal(p('75'), 750);
     for (const bad of ['', 'abc', '0', '0,5 ml', '4000 ml', '1e3', '-25', '3,5 L']) assert.equal(p(bad), null, bad);
   });

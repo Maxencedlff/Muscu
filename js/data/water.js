@@ -202,14 +202,15 @@ function waterLitres(ml) { return fmtNum(Math.round(ml / 10) / 100, 2); }
 // Quantité d'un contenant : « 25 cl », « 1 L », « 1,5 L », « 75 cl »
 function waterQtyText(ml) { return ml >= 1000 ? `${waterLitres(ml)}\u00a0L` : `${fmtNum(ml / 10, 1)}\u00a0cl`; }
 function waterQtySpoken(ml) { return ml >= 1000 ? `${waterLitres(ml)} litre${ml >= 2000 ? 's' : ''}` : `${fmtNum(ml / 10, 1)} centilitres`; }
-// Quantité tapée : « 33 » ou « 33 cl » (cl), « 330 ml », « 0,5 l » ou « 1,5 L » (litres), « 0,5 » seul (5 ou moins
-// avec une virgule : des litres). Renvoie des ml, null si illisible ou hors bornes
+// Quantité tapée dans un champ en centilitres : « 33 » ou « 33 cl » (cl), « 2 » (2 cl : le champ le dit), « 330 ml »,
+// « 0,5 l » ou « 1,5 L » (litres), « 0,5 » seul (5 ou moins avec une virgule : des litres, 0,5 cl n'existe pas).
+// Renvoie des ml, null si illisible ou hors bornes
 function waterParseQty(raw) {
   const s = String(raw ?? '').toLowerCase().replace(/[\s\u00a0\u202f]/g, '').replace(',', '.');
   const m = s.match(/^(\d+(?:\.\d+)?|\.\d+)(ml|cl|l)?$/);
   if (!m) return null;
   const v = Number(m[1]);
-  const unit = m[2] || (v <= 5 ? 'l' : 'cl');
+  const unit = m[2] || (v <= 5 && m[1].includes('.') ? 'l' : 'cl');
   const ml = Math.round(unit === 'ml' ? v : unit === 'cl' ? v * 10 : v * 1000);
   return ml >= WATER_ML_MIN && ml <= WATER_ML_MAX ? ml : null;
 }

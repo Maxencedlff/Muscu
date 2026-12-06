@@ -11,6 +11,8 @@ function calc1RM(weight, reps) {
   const w = parseFloat(weight) || 0;
   const r = parseInt(reps) || 0;
   if (w <= 0 || r <= 0 || r > 12) return null;
+  // Une seule répétition : le 1RM est la charge soulevée (Epley donnerait + 3,3 %, plus que le vrai maximum)
+  if (r === 1) return Math.round(w * 10) / 10;
   return Math.round(w * (1 + r / 30) * 10) / 10;
 }
 
