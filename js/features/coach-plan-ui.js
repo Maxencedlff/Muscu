@@ -246,7 +246,7 @@ async function planPhaseSheet(uid, phase = null) {
   });
   // Titre court sur un écran étroit (iPhone SE) : il tient entre « Annuler » et « Enregistrer »
   const narrow = window.innerWidth < 380;
-  const res = sheet({ title: phase ? (narrow ? 'Modifier' : 'Modifier la phase') : (narrow ? 'Phase' : 'Nouvelle phase'), confirm: 'Enregistrer', body,
+  const res = sheet({ title: phase ? (narrow ? 'Modifier' : 'Modifier la phase') : (narrow ? 'Phase' : 'Nouvelle phase'), confirm: 'Enregistrer', guard: true, body,
     onConfirm: async panel => {
       const v = read(panel);
       if (!v.goal) { showToast('Choisis un objectif', { error: true }); return false; }

@@ -190,6 +190,12 @@ function cleanCoachPresc(p, sets) {
     const max = num(rp.max, 1, 100, true), min = num(rp.min, 1, 99, true);
     if (max !== null) out.reps = rp.fixed === true ? { fixed: true, max } : { fixed: false, max, ...(min !== null && min < max ? { min } : {}) };
   }
+  // Technique d'intensification réglée pour cet élève (site du coach : « Top set + back-off »…), et ses séries
+  if (cleanIntens(p.intens)) {
+    out.intens = p.intens;
+    const on = cleanIntensOn(p.intensOn, p.intens, sets);
+    if (on) out.intensOn = on;
+  }
   return Object.keys(out).length ? out : null;
 }
 // Champs d'envoi d'un exercice o (programmeToSent) avec la prescription p du coach : charge, puis reps
@@ -204,7 +210,37 @@ function applyCoachPresc(o, p) {
     if (c.reps.fixed) o.repFixed = true;
     else if (c.reps.min) o.repMin = c.reps.min;
   }
+  if (c.intens) { o.intens = c.intens; if (c.intensOn) o.intensOn = c.intensOn; else delete o.intensOn; }
   return o;
+}
+
+// Prescription reprise de ce que l'élève a vraiment reçu (sent : programme envoyé, nettoyé par cleanSentProgramme), pour
+// le programme local progId de d : { [séance]: { [id d'exercice]: presc } }. Le site du coach (coach.mdlf.app) écrit ses
+// charges dans l'envoi, jamais dans la mémoire de l'iPhone : sans cette reprise, un renvoi depuis l'iPhone les effaçait.
+// Exercice retrouvé par séance puis par nom (le même rang départage les doublons), sinon au même rang.
+function coachPrescFromSent(sent, d, progId) {
+  const out = {};
+  for (const s of Array.isArray(sent?.sessions) ? sent.sessions : []) {
+    const local = d.programmes?.[progId]?.exercises?.[s.key];
+    if (!Array.isArray(local) || !Array.isArray(s.exercises)) continue;
+    const taken = new Set();
+    s.exercises.forEach((se, i) => {
+      const free = j => j >= 0 && j < local.length && !taken.has(j);
+      const named = j => free(j) && normName(local[j].name) === normName(se.name);
+      let j = named(i) ? i : local.findIndex((x, k) => named(k));
+      if (j < 0 && free(i) && !s.exercises.some(o => normName(o.name) === normName(local[i].name))) j = i;   // renommé
+      if (j < 0) return;
+      taken.add(j);
+      const e = local[j];
+      const p = { ...prescLoadFields(se, se.sets) };
+      const same = (se.repMax ?? null) === (e.repMax ?? null) && (se.repMin ?? null) === (e.repMin ?? null) && !!se.repFixed === !!e.repFixed;
+      if (!same && se.repMax) p.reps = se.repFixed ? { fixed: true, max: se.repMax } : { fixed: false, max: se.repMax, ...(se.repMin ? { min: se.repMin } : {}) };
+      if (cleanIntens(se.intens) && se.intens !== e.intens) { p.intens = se.intens; if (se.intensOn) p.intensOn = se.intensOn; }
+      const c = cleanCoachPresc(p, e.sets);
+      if (c) (out[s.key] ||= {})[e.id] = c;
+    });
+  }
+  return out;
 }
 
 // Mémoire des prescriptions du coach, par élève et programme (sur l'appareil) : reprises au prochain envoi

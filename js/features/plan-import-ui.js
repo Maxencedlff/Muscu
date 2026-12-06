@@ -17,9 +17,32 @@ const PIMP_FILE_MAX = 15 * 1024 * 1024;
 let pimp = null;
 
 function pimpState(student = null) {
-  if (!pimp || pimp.student !== student) pimp = { text: '', draft: null, name: '', student, learn: {}, source: 'texte', photos: null, ai: null };
+  if (!pimp || pimp.student !== student) pimp = pimpRestore(student) || { text: '', draft: null, name: '', student, learn: {}, source: 'texte', photos: null, ai: null };
   return pimp;
 }
+
+// Import en cours gardé sur l'appareil (texte, lignes lues, corrections, nom, élève visé), comme le brouillon de l'écran
+// Envoyer du coach : le coach qui va copier la suite dans Notes le retrouve si iOS a fermé l'app entre-temps. Au nom
+// du compte connecté ; effacé à l'enregistrement. Photos et proposition de l'IA : pas gardées (lourdes, refaites)
+const PIMP_DRAFT_KEY = 'ppl_pimp_draft';
+const pimpOwner = () => (typeof account === 'object' && account?.user?.id) || '';
+function pimpPersist() {
+  try {
+    if (!pimp || (!pimp.text.trim() && !pimp.draft)) { localStorage.removeItem(PIMP_DRAFT_KEY); return; }
+    const { text, draft, name, student, learn, source, textCut, pagesCut } = pimp;
+    localStorage.setItem(PIMP_DRAFT_KEY, JSON.stringify({ owner: pimpOwner(), text, draft, name, student, learn, source, textCut: !!textCut, pagesCut: pagesCut || null }));
+  } catch { /* stockage plein : l'import reste en mémoire */ }
+}
+function pimpRestore(student) {
+  try {
+    const d = JSON.parse(localStorage.getItem(PIMP_DRAFT_KEY));
+    if (!d || d.owner !== pimpOwner() || (d.student || null) !== student || typeof d.text !== 'string') return null;
+    return { text: d.text.slice(0, PIMP_TEXT_MAX + 1), draft: d.draft && Array.isArray(d.draft.sessions) ? d.draft : null, name: String(d.name || ''), student,
+      learn: d.learn && typeof d.learn === 'object' ? d.learn : {}, source: d.source || 'texte', textCut: !!d.textCut, pagesCut: d.pagesCut || null, photos: null, ai: null };
+  } catch { return null; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && pimp) pimpPersist(); });
+window.addEventListener('pagehide', () => { if (pimp) pimpPersist(); });
 function openPlanImport(student = null) {
   pimpState(student);
   navigate(makeRoute('plan-import', 'texte', ...(student ? [student] : [])));
@@ -218,6 +241,7 @@ function pimpRead(text, source = 'texte', { pagesRead = 0, pageCount = 0 } = {})
   st.ai = null;
   st.photos = null;   // photos de cet import : posées ensuite par l'appelant (fichier image, ou copies réduites du module)
   const route = makeRoute('plan-import', 'verifier', ...(st.student ? [st.student] : []));
+  pimpPersist();
   if (routeName(currentRoute()) === 'plan-import' && routeParams(currentRoute())[0] === 'verifier') render(); else navigate(route);
 }
 function pimpItem(id) {
@@ -256,7 +280,7 @@ async function pimpPickExercise(it) {
 document.addEventListener('input', ev => {
   if (ev.target?.id === 'pimpSearch') { const l = $('#pimpPickList'); if (l) l.innerHTML = pimpPickListHtml(ev.target.value.slice(0, SEARCH_MAX)); }
   // Pas de maxlength sur la zone : un texte collé trop long serait coupé sans rien dire ; il l'est à la lecture, et dit
-  else if (ev.target?.id === 'pimpText' && pimp) pimp.text = ev.target.value.slice(0, PIMP_TEXT_MAX + 1);
+  else if (ev.target?.id === 'pimpText' && pimp) { pimp.text = ev.target.value.slice(0, PIMP_TEXT_MAX + 1); pimpPersist(); }
 });
 
 // Séries et reps : la même grammaire que l'import (« 4x10 », « 3 × 8-12 repos 90 s », « 3 × 45 s »)
@@ -300,6 +324,7 @@ function pimpSave() {
   if (!save()) { data = JSON.parse(previous); showToast('Stockage plein : programme non enregistré', { error: true }); return; }
   const student = st.student;
   pimp = null;
+  try { localStorage.removeItem(PIMP_DRAFT_KEY); } catch { /* rien */ }
   pimpMarkDone();
   haptic();
   // Les deux écrans de l'import cèdent la place à la page du programme : le retour mène à l'écran d'avant l'import

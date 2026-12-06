@@ -13,7 +13,7 @@
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
-const commentDrafts = {};   // brouillon par séance (clé owner/id), jusqu'à l'envoi
+const commentDrafts = deviceDrafts('mdlf_comment_drafts');   // brouillon par séance (clé owner/id), jusqu'à l'envoi, gardé sur l'appareil
 
 // ── Gabarits ────────────────────────────────────────────────
 

@@ -574,6 +574,7 @@ async function accountUsernameAvailable(name) {
 // la personne (ppl_v2) restent ; ces caches se retéléchargent à la reconnexion.
 const CROSS_USER_CACHE_KEYS = [PROFILE_CACHE_KEY, 'mdlf_social', 'mdlf_coach', 'mdlf_coach_inbox',
   'mdlf_coach_sent', 'mdlf_coach_seen', 'mdlf_coach_lost', 'mdlf_coach_send_draft', 'mdlf_access', 'mdlf_strava',
+  'mdlf_chat_drafts', 'mdlf_comment_drafts',   // messages au coach et commentaires en cours d'écriture (deviceDrafts)
   // Planification (notes du coach sur ses élèves) et dernier envoi des mensurations (docs/COACH_SUIVI.md)
   'mdlf_coach_plan', 'mdlf_coach_share_m',
   // Empreinte du dernier envoi des pas, du sommeil et du cardio (docs/SANTE_COACH.md)

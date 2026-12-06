@@ -265,6 +265,8 @@ def calc1rm(w, r):
     w = float(w or 0); r = int(r or 0)
     if w <= 0 or r <= 0 or r > 12:
         return None
+    if r == 1:
+        return round(w * 10) / 10   # une répétition : la charge elle-même (js/data/store.js)
     return round(w * (1 + r / 30) * 10) / 10
 
 

@@ -277,7 +277,7 @@ async function defiCreateSheet(name) {
   const measure = measureOf({ name }) === 'time' ? 'time' : 'reps';
   const state = defiFormState(null);
   const body = `<p class="defi-form__ex">${esc(name)}</p>${defiFormHtml({ measure, goal: defiSuggestedGoal(name, measure), state, remind: null })}`;
-  const p = sheet({ title: 'Nouveau défi', confirm: 'Lancer', body, onConfirm: panel => {
+  const p = sheet({ title: 'Nouveau défi', confirm: 'Lancer', guard: true, body, onConfirm: panel => {
     const f = defiFormRead(panel, measure, state);
     if (!f) return false;
     const r = defiCreate(data, { name, measure, ...f });

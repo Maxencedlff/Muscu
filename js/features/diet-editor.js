@@ -334,7 +334,7 @@ async function dietNewFood(name = '', { code = null } = {}) {
       <p class="diet-form__hint">L'énergie de l'étiquette compte aussi les fibres (2 kcal par gramme) et l'alcool (7 kcal par gramme) : elle peut dépasser ce calcul.</p>
       <p class="diet-form__err" id="dietFoodErr" role="alert"></p>
     </div>`;
-  return sheet({ title: 'Nouvel aliment', confirm: 'OK', body, focus: '#dietFoodName', onConfirm: panel => {
+  return sheet({ title: 'Nouvel aliment', confirm: 'OK', guard: true, body, focus: '#dietFoodName', onConfirm: panel => {
     const v = id => $(id, panel).value;
     // Règles de l'aliment perso : js/data/nutrition.js (dietFoodFromForm), partagées avec l'appli web du coach
     const r = dietFoodFromForm({ name: v('#dietFoodName'), k: v('#dietFoodK'), p: v('#dietFoodP'), c: v('#dietFoodC'), f: v('#dietFoodF'),

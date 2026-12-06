@@ -350,9 +350,9 @@ function programmeToSent(d, progId, over = null) {
         if (e.repMin) o.repMin = e.repMin;
         if (e.repFixed === true) o.repFixed = true;
         Object.assign(o, prescLoadFields(e, e.sets));   // programme reçu : sa charge prescrite (empreinte)
-        applyCoachPresc(o, over?.presc?.[s.key]?.[e.id]);
         if (cleanIntens(e.intens)) o.intens = e.intens;
         if (cleanIntensOn(e.intensOn, e.intens, e.sets)) o.intensOn = cleanIntensOn(e.intensOn, e.intens, e.sets);
+        applyCoachPresc(o, over?.presc?.[s.key]?.[e.id]);   // après la technique : celle prescrite à l'élève l'emporte
         if (ssId(e)) o.ss = e.ss;
         if (cleanGrip(e.grip)) o.grip = cleanGrip(e.grip);
         const c = cleanConsigne(over?.ex?.[s.key]?.[e.id] !== undefined ? over.ex[s.key][e.id] : e.consigne);
@@ -479,7 +479,10 @@ function coachOwnProgrammeName(progField, d = data, myId = account.user?.id) {
   const mine = coachSentIdOf(progField, myId);
   if (!mine) return null;
   if (d.userProgrammes?.[mine]) return d.userProgrammes[mine].name;
-  return PROGRAMMES[mine] && mine !== 'custom' ? PROGRAMMES[mine].name : null;
+  if (PROGRAMMES[mine] && mine !== 'custom') return PROGRAMMES[mine].name;
+  // Programme envoyé depuis le site du coach (w_…) : son nom retenu dans mes envois (coachLoadSentProgs)
+  for (const m of Object.values(typeof coachSentMap === 'function' ? coachSentMap() : {})) { const n = sentEntry(m?.[mine]).name; if (n) return n; }
+  return null;
 }
 
 // ── État lu et caché ────────────────────────────────────────
@@ -832,6 +835,36 @@ function coachUnusedSent(student, sessions) {
     .filter(({ progId, sentAt }) => !sessions.some(r => coachSentIdOf(r.s.programme, me) === progId && r.doneAt >= sentAt));
 }
 // Nom d'un programme que j'ai envoyé : le mien s'il existe encore, sinon celui gardé à l'envoi
+// Ce que j'ai vraiment envoyé à cet élève (coach_student_programmes, migration 20261126010000) : les programmes envoyés
+// depuis le site du coach (w_…) n'existent pas sur l'iPhone, ni leurs charges. Leurs noms sont retenus dans mes envois
+// (coachRecordSent) ; les programmes nettoyés gardés en mémoire une minute. → { ok, data: { [prog_id]: programme }, changed }
+// (changed : un nom de plus ou corrigé dans mes envois).
+// Serveur sans la fonction (PGRST202) : { ok: false }, l'écran garde ce qu'il sait.
+const coachSentProgsMemo = new Map();   // élève → { at, data, pending }
+function coachLoadSentProgs(student, { maxAge = 60_000 } = {}) {
+  const m = coachSentProgsMemo.get(student);
+  if (m?.pending) return m.pending;
+  if (m?.data && Date.now() - m.at < maxAge) return Promise.resolve({ ok: true, data: m.data });
+  const pending = (async () => {
+    const r = await coachRpc('coach_student_programmes', { student });
+    if (!r.ok) { coachSentProgsMemo.delete(student); return r; }
+    const out = {};
+    let changed = false;
+    const known = coachSentMap()[student] || {};
+    for (const x of Array.isArray(r.data) ? r.data : []) {
+      if (!x || typeof x.id !== 'string' || !COACH_PROG_ID_RE.test(x.id) || isDietSentId(x.id)) continue;
+      const prog = cleanSentProgramme(x.data);
+      if (!prog) continue;
+      out[x.id] = prog;
+      if (sentEntry(known[x.id]).name !== prog.name) { coachRecordSent(student, x.id, coachTime(x.sent_at) ?? sentEntry(known[x.id]).at, prog.name); changed = true; }
+    }
+    coachSentProgsMemo.set(student, { at: Date.now(), data: out });
+    return { ok: true, data: out, changed };
+  })();
+  coachSentProgsMemo.set(student, { ...(m || {}), pending });
+  return pending;
+}
+
 function coachSentName(student, progId) {
   if (data.userProgrammes?.[progId] && !data.userProgrammes[progId].archived) return data.userProgrammes[progId].name;
   if (PROGRAMMES[progId] && progId !== 'custom') return PROGRAMMES[progId].name;

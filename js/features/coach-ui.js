@@ -1014,6 +1014,8 @@ SCREENS.set('coach-student', {
     const uid = routeParams(currentRoute())[0];
     if (!uid) return;
     coachLoadSessions(uid);
+    // Noms des programmes envoyés depuis le site du coach (sinon « Programme supprimé ») : redessiné s'il en vient un
+    coachLoadSentProgs(uid).then(r => { if (r.changed && routeName(currentRoute()) === 'coach-student') render(); }).catch(() => {});
     coachLoadWeights(uid);
     coachLoadMeasures(uid);
     coachLoadDiet(uid);   // suivi de la diète partagé (carte Diète)
@@ -1183,9 +1185,20 @@ function coachSendDraftFor(route) {
     ex[s.key] = {};
     (data.programmes[progId]?.exercises?.[s.key] || []).forEach(e => { ex[s.key][e.id] = e.consigne || ''; });
   });
-  // Charge et reps prescrites : celles de mon dernier envoi de ce programme à cet élève (js/data/coach-presc.js)
-  coachSendDraft = { route, prog: data.userProgrammes?.[progId]?.consigne || data.programmes[progId]?.consigne || '', ex, presc: coachPrescFor(uid, progId) };
-  return coachSendDraft;
+  // Charge et reps prescrites : celles de mon dernier envoi de ce programme à cet élève (js/data/coach-presc.js), puis
+  // celles que l'élève a vraiment reçues (envoi depuis le site du coach compris), relues sur le serveur
+  const dr = coachSendDraft = { route, prog: data.userProgrammes?.[progId]?.consigne || data.programmes[progId]?.consigne || '', ex, presc: coachPrescFor(uid, progId) };
+  const base = JSON.stringify(dr.presc);
+  dr.sentLoad = coachLoadSentProgs(uid).then(r => {
+    const sent = r.ok ? r.data[progId] : null;
+    if (!sent || coachSendDraft !== dr) return;
+    const got = coachPrescFromSent(sent, data, progId);
+    // Rien touché à l'écran : la version reçue fait foi ; sinon seuls les exercices pas encore prescrits la reprennent
+    if (JSON.stringify(dr.presc) === base) dr.presc = got;
+    else for (const [k, m] of Object.entries(got)) for (const [id, p] of Object.entries(m)) if (!dr.presc[k]?.[id]) (dr.presc[k] ||= {})[id] = p;
+    if (currentRoute() === route) render();
+  }).catch(() => {});
+  return dr;
 }
 
 function renderCoachSend(uid, progId) {
@@ -1553,6 +1566,7 @@ registerActions({
     const { uid, prog } = el.dataset;
     const dr = coachSendDraftFor(currentRoute());
     el.disabled = true;
+    await dr.sentLoad;   // charges reçues par l'élève relues avant l'envoi (sinon un renvoi rapide les effaçait)
     const r = await coachSendProgramme(uid, prog, { prog: dr.prog, ex: dr.ex, presc: dr.presc || {} });
     if (!coachToast(r, `Programme envoyé à ${personName(coachStudent(uid))}`, { inline: true })) { el.disabled = false; return; }
     coachKeepConsignes(prog, dr);

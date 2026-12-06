@@ -7,7 +7,9 @@
 // onConfirm(panel) peut renvoyer false pour garder la feuille ouverte.
 // focus : sélecteur du champ à activer tout de suite (dans le geste qui ouvre la feuille : sur iOS, le clavier
 // ne s'ouvre que si le focus est donné pendant le toucher), à la place du bouton OK
-function sheet({ title = '', cancel = 'Annuler', confirm = 'OK', body = '', onConfirm = null, onCancel = null, focus = null } = {}) {
+// guard : feuille de saisie. Champs modifiés depuis l'ouverture : Annuler, le fond, Échap ou le glissé demandent avant
+// de jeter la saisie (toucher le fond pour fermer le clavier est un geste courant sur iPhone)
+function sheet({ title = '', cancel = 'Annuler', confirm = 'OK', body = '', onConfirm = null, onCancel = null, focus = null, guard = false } = {}) {
   return new Promise(resolve => {
     const root = document.createElement('div');
     const id = 'sheet-' + uid();
@@ -40,8 +42,17 @@ function sheet({ title = '', cancel = 'Annuler', confirm = 'OK', body = '', onCo
       setTimeout(() => { root.remove(); prevFocus?.focus?.(); }, reduceMotion.matches ? 0 : 220);
       resolve(val);
     };
+    let snap = null, asking = false;
     const tryCancel = async () => {
+      if (asking) return;
       if (onCancel && (await onCancel(panel)) === false) return;
+      if (guard && sheetFieldsState(panel) !== snap) {
+        asking = true;
+        const drop = await dialog({ type: 'sheet', actions: [
+          { label: 'Ignorer la saisie', value: true, style: 'destructive' },
+          { label: 'Continuer la saisie', style: 'cancel' }] }).finally(() => { asking = false; });
+        if (drop !== true) return;
+      }
       close(null);
     };
     root._close = close;
@@ -73,10 +84,16 @@ function sheet({ title = '', cancel = 'Annuler', confirm = 'OK', body = '', onCo
     });
 
     document.body.appendChild(root);
+    if (guard) snap = sheetFieldsState(panel);
     const field = focus && $(focus, root);
     if (field) field.focus({ preventScroll: true });
     else setTimeout(() => $('.sheet__btn--confirm', root)?.focus({ preventScroll: true }), 50);
   });
+}
+
+// Valeurs des champs d'une feuille, pour savoir si la saisie a changé (guard)
+function sheetFieldsState(panel) {
+  return JSON.stringify([...panel.querySelectorAll('input, textarea, select')].map(el => (el.type === 'checkbox' || el.type === 'radio') ? el.checked : el.value));
 }
 
 // Clavier ouvert : la feuille suit la zone visible (js/ui/keyboard.js)

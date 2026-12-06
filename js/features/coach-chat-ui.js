@@ -14,7 +14,7 @@
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
-const chatDrafts = {};      // brouillon par conversation
+const chatDrafts = deviceDrafts('mdlf_chat_drafts');      // brouillon par conversation, gardé sur l'appareil (js/core/util.js)
 // Information unique de l'élève (liens créés avant la messagerie : rien dit à l'acceptation) : vue une
 // fois fermée, ou la conversation avec le coach ouverte. Sur l'appareil seulement (confort).
 const CHAT_INTRO_KEY = 'mdlf_chat_intro_seen';
