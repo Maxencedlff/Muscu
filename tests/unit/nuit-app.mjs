@@ -230,7 +230,7 @@ export default function ({ test, run, reset, assert, sameJSON, ROOT }) {
       const iphone = { history: [{ id: 'x' }], dietConsent: { on: true, at: '2026-11-01T00:00:00.000Z' }, dietFoods: [skyr] };
       const undo = dietRemoveFood(iphone, 'f_skyr01');
       // Le retrait est parti, l'iPad l'a reçu : son compte porte dietFoodsGone = [f_skyr01]
-      const account = { dietFoods: [], dietFoodsGone: ['f_skyr01'], dietSyncV: DIET_SYNC_V };
+      const account = { dietConsent: { on: true, at: '2026-11-01T00:00:00.000Z' }, dietFoods: [], dietFoodsGone: ['f_skyr01'], dietSyncV: DIET_SYNC_V };
       dietRestoreFood(iphone, undo);
       const d = JSON.parse(JSON.stringify(iphone));
       mergeDietProfile(d, Object.fromEntries(SYNC_DIET_ALL_KEYS.map(k => [k, iphone[k]])), account, false, null);

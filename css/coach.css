@@ -698,6 +698,8 @@ html.type-xl .social-seg .segmented__btn:has(.seg-count) { padding-right: 16px; 
 .cdiet__avg { margin: 6px 0 12px; }
 .cdiet__why { color: var(--label); }
 .cdiet__write .cell__body { display: flex; flex-direction: column; align-items: flex-start; }
+/* « Écrire à alexandra.martinezlo » : un pseudo long passe à la ligne dans la carte (aligné à gauche, il prenait sa largeur) */
+.cdiet__write .cell__body > span { max-width: 100%; overflow-wrap: anywhere; }
 .cdiet__write .cell__sub { font-weight: 400; color: var(--label2); }
 .cdiet__warn { margin-bottom: 10px; }
 .cdiet__key { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }

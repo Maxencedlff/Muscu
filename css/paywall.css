@@ -104,6 +104,9 @@
 .pay-plans--wanted { margin-bottom: 12px; }
 /* Élève offert par son coach (16/11/2026) : titre sur toute la largeur dans Réglages › Abonnement */
 .pay-cover-cell .cell__title { white-space: normal; text-wrap: pretty; }
+/* « Accès complet pendant le lancement » : sur deux lignes au besoin (Réglages, Abonnement), jamais coupé net */
+.view--grouped .pay-launch-cell .cell__title, html:not(.type-xl) .settings-view .cell.pay-launch-cell:has(> .set-ico) .cell__title { white-space: normal; text-wrap: pretty; overflow-wrap: anywhere; }
+html:not(.type-xl) .settings-view .cell.pay-launch-cell:has(> .set-ico) > .cell__body, .pay-settings-view .pay-launch-cell > .cell__body { flex: 1 1 auto; min-width: 0; }
 /* Offre arrêtée ou en délai de grâce : lue d'un coup d'œil, sans couleur d'alerte */
 .pay-cover--warn { color: var(--label); }
 

@@ -152,7 +152,7 @@ function personRowHtml(p, trailing = '', sub = '') {
   return `
     <div class="cell social-row">
       <button class="social-row__main" data-action="social-open-profile" data-uid="${esc(p.user_id)}">
-        ${personAvatar(p)}<span class="social-row__text"><span class="social-row__name">${esc(personName(p))}</span>${sub ? `<span class="cell__sub">${esc(sub)}</span>` : ''}</span>
+        ${personAvatar(p)}<span class="social-row__text"><span class="social-row__name">${nameBreakHtml(personName(p))}</span>${sub ? `<span class="cell__sub">${esc(sub)}</span>` : ''}</span>
       </button>
       ${trailing}
     </div>`;

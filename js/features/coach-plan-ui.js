@@ -171,7 +171,7 @@ function renderCoachPlanning() {
     const spoken = `${personName(s)} : ${cur ? `${phaseTitle(cur)}, ${phaseStatusText(cur, today).toLowerCase()}` : next ? `prochaine phase ${phaseTitle(next)}, ${phaseStatusText(next, today).toLowerCase()}` : 'rien de planifié'}`;
     return `
           <button class="plan-gantt__row" data-action="plan-open" data-uid="${esc(s.user_id)}" aria-label="${esc(spoken)}">
-            <span class="plan-gantt__who"><span class="plan-gantt__name">${esc(personName(s))}</span><span class="plan-gantt__sub${cur || next ? '' : ' is-empty'}">${esc(line)}</span></span>
+            <span class="plan-gantt__who"><span class="plan-gantt__name">${nameBreakHtml(personName(s))}</span><span class="plan-gantt__sub${cur || next ? '' : ' is-empty'}">${esc(line)}</span></span>
             <span class="plan-gantt__track" aria-hidden="true">${bars}<span class="plan-gantt__now" style="left:${pos(t + 0.5)}%"></span></span>
             ${icon('chevron.right', 16)}
           </button>`;

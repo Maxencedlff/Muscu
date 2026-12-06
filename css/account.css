@@ -241,7 +241,8 @@ html.type-xl .auth-alt { grid-auto-flow: row; }
 
 /* ── Écran Compte ── */
 .account-hero { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 16px 22px; text-align: center; }
-.account-hero__name { margin: 4px 0 0; font-size: var(--fs-title2); font-weight: 700; overflow-wrap: anywhere; }
+/* max-width : centré dans une colonne flex, le titre prenait la largeur du pseudo et overflow-wrap n'agissait pas */
+.account-hero__name { margin: 4px 0 0; max-width: 100%; font-size: var(--fs-title2); font-weight: 700; overflow-wrap: anywhere; }
 .account-hero__sub { margin: 0; font-size: var(--fs-subhead); line-height: 1.4; color: var(--label2); max-width: 340px; }
 .account-view .auth-buttons { margin: 4px 0 0; }
 .account-view--out .account-hero__name { text-wrap: balance; }

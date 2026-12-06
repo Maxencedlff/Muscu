@@ -70,7 +70,8 @@ button.plan-card:active { background: var(--cell2); }
 .plan-gantt__row + .plan-gantt__row { border-top: .5px solid var(--sep); }
 .plan-gantt__row:active { background: var(--cell2); }
 .plan-gantt__who { display: flex; flex-direction: column; min-width: 0; padding: 8px 0; }
-.plan-gantt__name { font-size: var(--fs-body); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Pseudo entier, passé à la ligne après un point ou un tiret (nameBreakHtml) : « thomas.d… » ×3 ne se distinguaient pas */
+.plan-gantt__name { font-size: var(--fs-body); font-weight: 600; overflow-wrap: anywhere; }
 .plan-gantt__sub { font-size: var(--fs-footnote); color: var(--label2); overflow-wrap: anywhere; }
 .plan-gantt__sub.is-empty { color: var(--label3); }
 .plan-gantt__track { position: relative; height: 22px; border-radius: var(--r-xs); background: var(--fill2); overflow: hidden; }

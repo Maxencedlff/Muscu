@@ -68,6 +68,13 @@ body.has-livebar .social-enable { bottom: calc(var(--tabbar-h) + 72px + env(safe
 .social-row__main:active { opacity: .6; }
 .social-row__text { min-width: 0; display: flex; flex-direction: column; }
 .social-row__name { font-size: var(--fs-body); line-height: 1.3; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Demande d'ami : le pseudo entier (camille.lefebvre et camille.lefevre se distinguent avant « Accepter ») ; sur un
+   écran étroit, Accepter et × passent sous le pseudo */
+.social-row:has(> [data-action="social-accept"]) .social-row__name { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 359px) {
+  .view--grouped .cell.social-row:has(> [data-action="social-accept"]) { flex-wrap: wrap; justify-content: flex-end; padding-bottom: 8px; }
+  .social-row:has(> [data-action="social-accept"]) .social-row__main { flex: 1 1 100%; }
+}
 .social-row__chev { color: var(--label3); display: flex; }
 .social-status { flex-shrink: 0; color: var(--label2); font-size: var(--fs-subhead); }
 .social-empty { padding: 2px 0; }
@@ -329,7 +336,7 @@ html.type-xl .feed-card__head { min-height: 0; }
 .last__main:active { background: var(--cell2); }
 .last__eyebrow { font-size: var(--fs-footnote); color: var(--label2); }
 .last__title { font-size: var(--fs-title1); font-weight: 800; letter-spacing: -.02em; line-height: 1.15; overflow-wrap: anywhere; }
-.last__facts { display: flex; gap: 24px; margin: 10px 0 6px; }
+.last__facts { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 10px 0 6px; }   /* texte agrandi : « 21 Séries » passe à la ligne */
 .last__fact { display: flex; flex-direction: column; }
 .last__fact-val { font-size: var(--fs-title3); font-weight: 700; line-height: 1.2; }
 .last__fact-lbl { font-size: var(--fs-caption); color: var(--label2); }
