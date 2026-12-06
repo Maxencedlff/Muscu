@@ -251,7 +251,7 @@ table.wk .wn { font-weight: 600; }
   .summary-inline { display: flex; }
   .lst .row { grid-template-columns: minmax(160px, 1.2fr) 122px 108px minmax(150px, 1.4fr) 104px 14px; gap: 10px; }
   .cols.wkc { grid-template-columns: minmax(0, 1fr); }
-  .side-panel { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gut); align-items: start; }
+  .side-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gut); align-items: start; }
   .side-panel .gblock + .gblock { margin-top: 0; }
   .stat { padding: 0 11px; }
   .stat b { font-size: 19px; }

@@ -180,6 +180,13 @@ function deskPgAddSession(draft) {
 }
 // Envoi d'un programme créé ici : chaque séance a au moins un exercice (une séance vide arriverait vide chez l'élève)
 function deskPgEmptySession(draft) { return draft?.sessions.find(s => !s.exercises.length) || null; }
+// Séance i retirée, seulement si elle est vide et pas la dernière : la séance retirée, sinon null
+function deskPgRemoveEmptySession(draft, i) {
+  const s = draft?.sessions[i];
+  if (!s || s.exercises.length || draft.sessions.length < 2) return null;
+  draft.sessions.splice(i, 1);
+  return s;
+}
 
 // Nouvel exercice : valeurs de l'app (3 séries, 8 à 12 reps, repos de l'élève)
 function deskPgNewExercise(name) {
@@ -292,8 +299,11 @@ function deskPgApplyNext(e, next) {
 
 // Programme pour un autre élève (Envoyer à plusieurs) : la même séance, mais SES charges prescrites. Charge d'un
 // exercice reprise de ce qu'il a reçu (même séance, même exercice), sinon aucune ; reps, séries, technique : celles-ci.
-function deskPgForOther(draft, theirs) {
+// names : { from, to } : pseudo de l'élève pour qui le programme a été écrit, et de celui qui le reçoit ; le nom du
+// programme ne donne jamais le pseudo d'un élève à un autre (« Programme de hugo » devient « Programme de nathan »)
+function deskPgForOther(draft, theirs, names = {}) {
   const out = JSON.parse(JSON.stringify(draft));
+  out.name = deskPgNameFor(out.name, names.from, names.to);
   for (const s of out.sessions) {
     const ts = theirs?.sessions?.find(x => x.key === s.key);
     for (const e of s.exercises) {
@@ -305,6 +315,14 @@ function deskPgForOther(draft, theirs) {
     }
   }
   return out;
+}
+function deskPgNameFor(name, from, to) {
+  const f = String(from || '').trim(), n = String(name || '');
+  if (!f) return n;
+  // Le pseudo comme mot entier (« tom » dans « Programme de tom », jamais dans « Programme d'automne »)
+  const re = new RegExp(`(^|[^\\p{L}\\p{N}._-])${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[^\\p{L}\\p{N}_-])`, 'giu');
+  if (!re.test(n)) return n;
+  return n.replace(re, `$1${String(to || '').trim() || 'toi'}`).replace(/\s+/g, ' ').trim().slice(0, 40);
 }
 // Texte de l'envoi : « envoyé le 26 oct., vu par Léa » / « pas encore ouvert »
 function deskPgSentText(p, name) {

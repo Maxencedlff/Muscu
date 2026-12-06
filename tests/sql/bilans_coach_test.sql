@@ -531,9 +531,18 @@ begin
   perform pg_temp.blogin('k');
   r := public.coach_checkin_review(req, repeat('é', 2000), 9, true);
   if not (r ->> 'sent')::boolean then raise 'envoi : %', r; end if;
-  -- Un brouillon ensuite ne retire pas l'envoi
-  r := public.coach_checkin_review(req, 'Bravo pour la semaine', 9, false);
+  -- Un brouillon ensuite ne retire pas l'envoi, ni ne change ce que l'élève a lu (20261206051500 : page pas relue,
+  -- réponse envoyée depuis un autre appareil) : la réponse envoyée revient, already_sent vrai
+  r := public.coach_checkin_review(req, 'idée : baisser à 1700 ?', 3, false);
   if not (r ->> 'sent')::boolean then raise 'envoi retiré par un brouillon'; end if;
+  if not coalesce((r ->> 'already_sent')::boolean, false) or r ->> 'reply' <> repeat('é', 2000) or (r ->> 'score')::int <> 9 then
+    raise 'brouillon sur une réponse envoyée : %', r; end if;
+  perform pg_temp.blogin('s');
+  if public.student_checkins() -> 'requests' -> 0 -> 'review' ->> 'reply' <> repeat('é', 2000) then raise 'réponse envoyée remplacée par un brouillon'; end if;
+  perform pg_temp.blogin('k');
+  -- Envoyer de nouveau la remplace (envoi voulu)
+  r := public.coach_checkin_review(req, 'Bravo pour la semaine', 9, true);
+  if not (r ->> 'sent')::boolean or r ? 'already_sent' then raise 'nouvel envoi : %', r; end if;
   perform pg_temp.blogin('s');
   r := public.student_checkins() -> 'requests' -> 0 -> 'review';
   if r ->> 'reply' <> 'Bravo pour la semaine' or r ? 'score' or r ->> 'reviewed_at' is null then raise 'retour vu par l''élève : %', r; end if;

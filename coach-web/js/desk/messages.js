@@ -21,6 +21,9 @@
 
 const ms = { q: '', drafts: {}, extra: {}, note: null, noteBusy: false, pushOff: null, timer: 0, ticks: 0, stick: false, failed: null };
 const deskChatOpts = { rpc: (fn, args) => deskRpc(fn, args) };
+// Commentaire de séance ouvert et changé (ms.note : { sid, student, text, orig }) ; message tapé pas envoyé
+const deskNoteDirty = () => !!ms.note && !!ms.note.student && String(ms.note.text).trim() !== String(ms.note.orig ?? '').trim();
+const deskChatDirty = () => Object.values(ms.drafts).some(t => String(t || '').trim()) || deskNoteDirty();
 
 // Élève dont la conversation est à l'écran (écran Messages ou onglet de la fiche), sinon null
 function deskChatKey(route = deskRoute()) {
@@ -223,7 +226,9 @@ async function deskChatSend(id) {
     return;
   }
   ms.failed = null;
-  const now = document.getElementById('chat-in')?.value ?? text;
+  // Ce que le coach a tapé dans CETTE conversation pendant l'envoi (ms.drafts suit la frappe, conversation par
+  // conversation) : jamais le champ à l'écran, qui peut être celui d'un autre élève ouvert entre-temps
+  const now = ms.drafts[id] ?? text;
   ms.drafts[id] = now.startsWith(text) ? now.slice(text.length) : now === text ? '' : now;
   ms.stick = true;
   deskAnnounce('Message envoyé');
@@ -292,7 +297,7 @@ document.addEventListener('click', e => {
   else if (a === 'nudge') deskChatNudge(id);
   else if (a === 'note-open') {
     const row = ms.extra[id]?.sessions.find(s => s.id === el.dataset.sid);
-    ms.note = { sid: el.dataset.sid, text: row?.note || '' };
+    ms.note = { sid: el.dataset.sid, student: id, text: row?.note || '', orig: row?.note || '' };
     deskRender();
     document.getElementById('note-in')?.focus();
   } else if (a === 'note-cancel') { const sid = ms.note?.sid; ms.note = null; deskRender(); if (sid) document.querySelector(`[data-sid="${CSS.escape(sid)}"]`)?.focus(); }
@@ -328,3 +333,5 @@ onCoachChange(() => {
   deskChatFrame = requestAnimationFrame(() => { deskChatFrame = 0; deskRender(); });
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && desk.user && (deskRoute().name === 'messages' || deskChatKey())) deskChatTick({ now: true }); });
+// Fermer ou recharger l'onglet avec un message tapé ou un commentaire de séance pas enregistré : le navigateur demande
+window.addEventListener('beforeunload', e => { if (desk.user && deskChatDirty()) { e.preventDefault(); e.returnValue = ''; } });

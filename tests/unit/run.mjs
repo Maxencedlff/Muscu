@@ -2503,6 +2503,7 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 (await import('./coach-web-google.mjs')).default({ test, assert, ROOT });
 (await import('./coach-web-installer.mjs')).default({ test, assert, ROOT });
 (await import('./coach-web-drafts.mjs')).default({ test, assert, ROOT });
+(await import('./coach-web-nuit.mjs')).default({ test, assert, ROOT });
 // ── Photos de bilan sur ordinateur, vague 5 (protocole « Relier un ordinateur », QR code) ──
 (await import('./photo-link.mjs')).default({ test, app, assert, ROOT });
 // ── Bilans configurables : contrat partagé app / web / serveur (tests dans bilans-contrat.mjs) ──

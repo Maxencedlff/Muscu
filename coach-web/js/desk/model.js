@@ -62,6 +62,12 @@ function deskPhaseLine(phases, now) {
   if (last) return { text: `${phaseTitle(last)} terminée le ${fmtDate(planTs(phaseLastDay(last)), 'short')}`, short: phaseTitle(last), phase: null, week: 0, ended: last };
   return { text: 'Aucune phase', short: '', phase: null, week: 0 };
 }
+// Fin d'une phase : daysLeft compte aujourd'hui (phaseProgress, js/data/coach-plan.js) ; le dernier jour est donc dans
+// daysLeft − 1 jours : « aujourd'hui », « demain », « dans 3 jours » (comme la date affichée à côté)
+function deskEndsIn(daysLeft) {
+  const n = Math.max(0, daysLeft - 1);
+  return n === 0 ? 'aujourd\'hui' : n === 1 ? 'demain' : `dans ${n} jours`;
+}
 // Suite à prévoir (juges du 26/11) : phase en cours qui finit dans 7 jours ou moins sans phase suivante, ou dernière
 // phase terminée → { kind: 'phase-end' | 'phase-done', text } ; null sinon (serveur sans planification compris)
 function deskPhaseTodo(phases, now) {
@@ -71,7 +77,7 @@ function deskPhaseTodo(phases, now) {
   if (cur) {
     const left = phaseProgress(cur, today).daysLeft;
     if (left > 7) return null;
-    return { kind: 'phase-end', text: `${left <= 1 ? 'Fin de phase aujourd\'hui' : `Fin de phase dans ${left} jours`} : prévoir la suite` };
+    return { kind: 'phase-end', text: `Fin de phase ${deskEndsIn(left)} : prévoir la suite` };
   }
   return { kind: 'phase-done', text: 'Phase terminée : prévoir la suite' };
 }
@@ -191,7 +197,7 @@ function deskPlanningItems(rows, now) {
     if (r.phase && !ph) { out.push({ id: r.id, name: r.name, text: 'Aucune phase prévue', when: null, order: 2 }); continue; }
     if (!ph) continue;
     const g = phaseProgress(ph, today);
-    if (g.status === 'current' && g.daysLeft <= 7) out.push({ id: r.id, name: r.name, text: `${phaseTitle(ph)}, finit ${g.daysLeft <= 1 ? 'aujourd\'hui' : `dans ${g.daysLeft} jours`}`, when: planTs(phaseLastDay(ph)), order: 0 });
+    if (g.status === 'current' && g.daysLeft <= 7) out.push({ id: r.id, name: r.name, text: `${phaseTitle(ph)}, finit ${deskEndsIn(g.daysLeft)}`, when: planTs(phaseLastDay(ph)), order: 0 });
     else if (g.status === 'upcoming' && g.daysTo <= 7) out.push({ id: r.id, name: r.name, text: `${phaseTitle(ph)} commence ${g.daysTo === 1 ? 'demain' : `dans ${g.daysTo} jours`}`, when: planTs(ph.start), order: 1 });
   }
   return out.sort((a, b) => (a.order - b.order) || ((a.when ?? 0) - (b.when ?? 0)) || a.name.localeCompare(b.name, 'fr'));

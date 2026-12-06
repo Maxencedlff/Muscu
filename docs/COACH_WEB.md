@@ -17,6 +17,7 @@ sont appliquées ; l'appli garde ses replis pour un serveur d'avant.
 ```
 coach-web/index.html        page d'entrée : CSP stricte, scripts partagés de js/ (../js/…), puis js/desk/
 coach-web/css/desk.css      styles (jetons clair / sombre, mise en page 768 à 1920 px et plus)
+coach-web/css/desk-telephone.css  téléphone (moins de 600 px) et Split View étroit d'iPad (section « Textes et écrans protégés »)
 coach-web/js/desk/env.js    remplace js/data/account.js pour les scripts partagés (voir « Réutilisation »)
 coach-web/js/desk/model.js  logique pure : lignes du tableau de bord, semaines, courbe, chiffres
 coach-web/js/desk/api.js    connexion (code e-mail), appels RPC, lectures du tableau de bord et de la fiche
@@ -77,6 +78,41 @@ et `onAccountChange` sans effet. Conséquence voulue : les écouteurs des module
 `coach_state` au premier plan, envoi des pesées d'un élève, caches `mdlf_*`) ne font jamais rien sur un ordinateur.
 L'appli web lit le serveur par ses propres appels (`deskRpc`) et ne garde rien hors de la mémoire de l'onglet. La
 clé publique et l'adresse du projet sont identiques à `ACCOUNT_CONFIG` (vérifié par le test unitaire).
+
+## Textes et écrans protégés (chasse de la nuit du 05/12/2026, branche fix-nuit-site-coach)
+
+Ce que le coach écrit ne se perd plus et ne part plus chez le mauvais élève, en dehors des éditeurs des brouillons
+automatiques (section suivante) :
+
+- **Session refusée par le serveur** (jeton expiré, `signed_out`) pendant l'envoi d'une réponse au bilan, d'un message
+  ou d'un commentaire de séance : `deskEndSession` copie ce qui est écrit et pas envoyé (`deskStashTexts`, js/desk/main.js)
+  dans le sessionStorage de l'onglet (`mdlf_coach_web_stash` : compte du coach, écran ouvert, textes), qui survit au
+  rechargement. Après la reconnexion du même coach (24 h au plus), `deskStashRestore` remet chaque texte à sa place,
+  rouvre l'écran d'avant et le dit (« ce que tu avais écrit est gardé »). Un autre compte ne les voit jamais (effacés).
+  Jamais pour « Se déconnecter » ni la fin après 30 minutes sans geste (la réponse au bilan y part en brouillon sur le
+  serveur, comme avant).
+- **Fermer ou recharger l'onglet** avec un message tapé ou un commentaire de séance changé : le navigateur demande.
+- **Réponse au bilan déjà envoyée depuis un autre appareil** : « Brouillon » sur la page pas relue ne la remplace plus
+  (migration 20261206051500, pas appliquée : `coach_checkin_review` rend la réponse envoyée avec `already_sent`) ; le
+  site le dit au coach, montre son brouillon pour qu'il le recopie, et relit le bilan.
+- **Changer d'élève pendant un envoi** : l'envoi d'un programme n'écrit dans l'éditeur que s'il montre toujours ce
+  programme de cet élève (`deskPgSent`) ; l'envoi d'un message ne relit que le brouillon de sa conversation
+  (`ms.drafts`), jamais le champ à l'écran.
+- **Écran redessiné pendant la frappe** (relectures de fond) : un champ du programme ou d'un plan diète en cours de
+  frappe est quitté avant le calcul du rendu (`deskCommitTyping` : son « change » est pris, Safari compris), son texte
+  reste et compte comme un changement, le focus et le curseur reviennent ; les fenêtres ouvertes dans la page
+  (« Inviter un élève ») restent ouvertes.
+- **Programme créé sur le site** : une séance vide se retire (« Retirer Séance B ») ; « Envoyer à plusieurs » remplace
+  le pseudo de l'élève de la fiche par celui de chaque élève dans le nom (« Programme de hugo » devient « Programme de
+  nathan »).
+- **Téléphone et Split View** (`css/desk-telephone.css`) : sous 600 px, la liste des élèves passe sur deux lignes
+  (pseudo, séances et diète, « À faire » en entier), le résumé sur 2 colonnes, la barre d'onglets en six cases égales ;
+  sous 900 px, les panneaux de côté (Nutrition) passent l'un sous l'autre.
+- Textes : « finit demain » (et non « dans 2 jours ») pour une phase dont le dernier jour est demain ; bilan mensuel :
+  « Le lendemain », « 3 jours après l'envoi » quand la date dépasserait le 28 (jamais « Le 32 »).
+
+Tests : `tests/test_coach_web_nuit.py` (Chromium et WebKit), `tests/unit/coach-web-nuit.mjs`, `tests/sql/bilans_coach_test.sql`,
+`tests/sql/bilan_reponse_envoyee_rollback_test.sh`.
 
 ## Brouillons automatiques (06/12/2026, branche brouillons)
 

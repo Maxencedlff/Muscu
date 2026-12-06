@@ -114,6 +114,8 @@ jobs:
         run: bash tests/sql/testeurs_verrou_rollback_test.sh
       - name: Retour arrière des durées de conservation RGPD (préparé, pas appliqué)
         run: bash tests/sql/rgpd_durees_rollback_test.sh
+      - name: Retour arrière de la réponse au bilan déjà envoyée (préparé, pas appliqué)
+        run: bash tests/sql/bilan_reponse_envoyee_rollback_test.sh
       - name: Contenu web de l'app iOS
         run: npm ci && npm run web:build
       - name: Lint (ESLint, erreurs réelles)
@@ -268,6 +270,15 @@ jobs:
           PPL_ENGINES: ${{ matrix.engine }}
           HOME: /root
         run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_brouillons.py
+      # Chasse de la nuit du 05/12 (docs/COACH_WEB.md, « Textes et écrans protégés ») : textes gardés à l'expiration de la
+      # session, réponse au bilan envoyée jamais remplacée, changement d'élève pendant un envoi, téléphone et Split View
+      - name: Textes et écrans protégés, ${{ matrix.engine }}
+        if: matrix.engine != 'firefox'
+        timeout-minutes: 8
+        env:
+          PPL_ENGINES: ${{ matrix.engine }}
+          HOME: /root
+        run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_nuit.py
       # Visio (docs/VISIO.md) : l'app et le site s'appellent pour de vrai (WebRTC entre deux Chromium, fausses caméras),
       # sombre et clair ; Chromium seulement (seul moteur avec de faux périphériques de capture en ligne de commande)
       - name: Visio coach ↔ élève, app contre site (WebRTC réel, fausses caméras)

@@ -118,7 +118,7 @@ export default function ({ test, assert, ROOT }) {
     assert.equal(run('pg.draft.sessions[0].exercises[0].sets'), 3, 'l\'éditeur, lui, ne change pas');
     sandbox.document.activeElement = null;
     // Envoi réussi (deskPgSent) : plus de changement, brouillon effacé
-    run('deskPgSent(deskPgPayload(pg.draft, pg.progId).data); deskDraftPass()');
+    run('deskPgSent(pg.id, pg.progId, deskPgPayload(pg.draft, pg.progId).data, deskPgSnapshot(pg.draft, pg.progId)); deskDraftPass()');
     assert.equal(draftKeys(local).length, 0, 'effacé après l\'envoi');
     assert.equal(run('drafts.state.prog'), null);
   });
