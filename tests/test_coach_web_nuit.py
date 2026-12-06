@@ -184,7 +184,8 @@ def case_prog_switch(browser, url, tag):
         go(page, f'#/eleve/{tom}/programme')
         page.wait_for_selector('dialog[open] [data-cf=yes]')
         page.click('dialog[open] [data-cf=yes]')
-        page.wait_for_selector('.pg-row[data-k]')
+        # Programme de Tom chargé dans l'éditeur (sa ligne, « vu par tom »), avant le retour de l'envoi de Léa
+        wait_js(page, f"pg.id === {tom!r} && !pg.loading && !!pg.draft && document.querySelector('.pg-info')?.textContent.includes('tom')")
         before = page.inner_text('.pg-info')
         tick(page, 4500)
         wait_js(page, "!pg.busy")
