@@ -2497,6 +2497,7 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 (await import('./coach-web.mjs')).default({ test, assert, ROOT });
 (await import('./coach-web-bilans.mjs')).default({ test, assert, ROOT });
 (await import('./coach-web-v4.mjs')).default({ test, assert, ROOT });
+(await import('./coach-web-superset.mjs')).default({ test, assert, ROOT });   // site : superset (« Enchaîner avec … »), séance renommée
 (await import('./coach-web-diete.mjs')).default({ test, assert, ROOT });
 (await import('./coach-web-diete-sync.mjs')).default({ test, assert, ROOT });
 (await import('./coach-web-sante.mjs')).default({ test, assert, ROOT });

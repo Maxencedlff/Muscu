@@ -1,0 +1,11 @@
+/* MDLF Coach sur ordinateur : onglet Programme, noms et superset (js/desk/programme.js ; docs/COACH_WEB.md).
+   Aucun orange hors des boutons pleins ; superset avec l'interrupteur vert de l'app. */
+
+/* Nom du programme (créé ici) et nom de la séance, côte à côte */
+.pg-names { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.pg-names .pg-name { flex: 1 1 240px; }
+
+/* Réglages d'un exercice : « Enchaîner avec … » */
+.pg-link { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-left: 10px; border-radius: 10px; background: var(--cell2); color: var(--label); font-size: 15px; }
+.pg-link .grow { min-width: 0; }
+.pg-link .switch[aria-disabled="true"] { opacity: .45; }

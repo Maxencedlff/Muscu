@@ -94,12 +94,12 @@ function deskPgRestSel(e, id) {
 }
 
 // at : place de l'exercice dans l'ordre des blocs (deskPgAt) ; la poignée ⋮⋮ déplace tout le bloc (superset compris)
-function deskPgRowHtml(e, at, rows, name, xs = [e]) {
+function deskPgRowHtml(e, at, rows, name, xs = [e], sess = { exercises: xs }) {
   const k = e._k, reps = measureOf(e) === 'reps', rp = deskPgReps(e), ld = deskPgLoads(e);
   const tag = intensText(e, { short: true });
   const role = blockRole(e) ? ` <span class="tag">${esc(blockRoleLabel(e))}</span>` : '';   // js/data/blocks.js
   const muscles = (catalogueEntry(e.name)?.primary || []).slice(0, 3).map(muscleLabel).filter(Boolean).join(', ');
-  const exCell = `<div class="pg-ex"><b>${esc(blockName(e, xs))}</b>${role}${tag ? ` <span class="tag">${esc(tag.charAt(0).toUpperCase() + tag.slice(1))}</span>` : ''}${e.ss ? ' <span class="tag">Superset</span>' : ''}
+  const exCell = `<div class="pg-ex"><b>${esc(blockName(e, xs))}</b>${role}${tag ? ` <span class="tag">${esc(tag.charAt(0).toUpperCase() + tag.slice(1))}</span>` : ''}${at.block.length > 1 ? ` <span class="tag">${esc(ssKind(at.block.length))}</span>` : ''}
     ${muscles ? `<small>${esc(muscles)}</small>` : ''}${e.consigne ? `<span class="cons">${esc(`« ${e.consigne} »`)}</span>` : ''}</div>`;
   const repsCell = !reps ? `<span class="muted">${esc(measureOf(e) === 'time' ? 'Maintien' : 'Cardio')}</span>`
     : rp.fixed ? `${deskPgIn(`pg-hi-${k}`, 'repMax', k, rp.hi, `Reps fixes, ${e.name}`)}<span class="muted">reps</span>`
@@ -125,11 +125,21 @@ function deskPgRowHtml(e, at, rows, name, xs = [e]) {
     <div class="pg-c pg-rest"><span class="pg-l" aria-hidden="true">Repos</span><span class="pg-v">${deskPgRestSel(e, `pg-rest-${k}`)}</span></div>
     <div class="pg-c pg-last"><span class="pg-l" aria-hidden="true">La dernière fois</span><span class="pg-v blk">${lastCell}</span></div>
     <div class="pg-act"><button type="button" class="btn link" data-pg="open" data-k="${k}" aria-expanded="${open}" aria-controls="pg-set-${k}" id="pg-open-${k}">Réglages<span class="sr">${esc(`, ${e.name}`)}</span></button></div>
-    ${open ? deskPgSettingsHtml(e, at, name) : ''}
+    ${open ? deskPgSettingsHtml(e, at, name, sess) : ''}
   </li>`;
 }
 
-function deskPgSettingsHtml(e, at, name) {
+// « Enchaîner avec le suivant » : superset (interrupteur, même modèle que l'app) ; dernier exercice : rien à enchaîner
+function deskPgLinkHtml(e, s) {
+  const k = e._k, next = s.exercises[s.exercises.indexOf(e) + 1];
+  if (!next) return '';
+  const on = deskPgLinked(s, k), ok = deskPgCanLink(s, k);
+  return `<div class="fld sm"><span id="pg-ss-${k}">Superset</span><div class="pg-link">${deskIcon('link', 'sm')}<span class="grow" id="pg-ss-l-${k}">${esc(`Enchaîner avec ${next.name}`)}</span>
+      <button type="button" class="switch" role="switch" id="pg-link-${k}" aria-checked="${on}" data-pg="link" data-k="${k}" aria-labelledby="pg-ss-l-${k}" aria-describedby="pg-ss-h-${k}"${ok ? '' : ' aria-disabled="true"'}><span></span></button></div>
+    <span class="t2" id="pg-ss-h-${k}">${esc(ok ? 'Sans repos entre les deux, tour par tour ; le repos vient après le dernier.' : `${SS_MAX} exercices au plus dans un circuit.`)}</span></div>`;
+}
+
+function deskPgSettingsHtml(e, at, name, s) {
   const k = e._k, reps = measureOf(e) === 'reps', rp = deskPgReps(e), ld = deskPgLoads(e), tc = deskPgTech(e);
   const radio = (act, v, on, label) => `<button type="button" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" data-pg="${act}" data-k="${k}" data-v="${v}">${esc(label)}</button>`;
   const sub = !!TECHS[tc.tech]?.sub;
@@ -147,6 +157,7 @@ function deskPgSettingsHtml(e, at, name) {
       <span class="t2">${esc(`${name} la voit dans sa séance, avec la fourchette. Vide : pas de charge prescrite.`)}</span></div>
     <div class="fld sm"><span aria-hidden="true">Technique d'intensification</span>${deskCkSelectHtml(`pg-tech-${k}`, `Technique d'intensification, ${e.name}`, DESK_PG_TECHS, tc.tech, `data-pg-f="tech" data-k="${k}"`)}</div>
     ${chips}` : ''}
+    ${deskPgLinkHtml(e, s)}
     <div class="fld sm pg-cons"><label for="pg-cons-${k}">Consigne pour ${esc(name)}</label><textarea id="pg-cons-${k}" data-pg-f="consigne" data-k="${k}" rows="2" maxlength="${CONSIGNE_MAX}" placeholder="Ex : 2 reps en réserve sur la série lourde">${esc(e.consigne || '')}</textarea></div>
     <div class="ck-acts"><button type="button" class="btn" data-pg="up" data-k="${k}" ${at.bi === 0 ? 'aria-disabled="true"' : ''}>${deskIcon('up', 'sm')}Monter<span class="sr">${esc(`, ${deskPgBlockName(at.block)}`)}</span></button>
       <button type="button" class="btn" data-pg="down" data-k="${k}" ${at.bi === at.nb - 1 ? 'aria-disabled="true"' : ''}>${deskIcon('down', 'sm')}Descendre<span class="sr">${esc(`, ${deskPgBlockName(at.block)}`)}</span></button>
@@ -174,7 +185,7 @@ function deskPgHtml(r) {
   const note = deskPgReadOnly() ? `<p class="gfoot pg-note">${esc(`Version de ce programme gardée sur ton compte, en lecture seule : le serveur ne rend pas encore la version reçue par ${name} (mise à jour à venir). Les charges prescrites depuis l'iPhone n'y sont pas ; pour modifier ce programme, passe par l'app en attendant.`)}</p>` : '';
   const list = s && s.exercises.length ? `<ul class="group pg-list" aria-label="${esc(`Exercices de la séance ${s.label}`)}">
       <li class="pg-row pg-hdr" aria-hidden="true"><span></span><span>Exercice</span><span>Séries</span><span>Reps</span><span>Charge (kg)</span><span class="pg-rest">Repos</span><span>La dernière fois</span><span></span></li>
-      ${s.exercises.map(e => deskPgRowHtml(e, deskPgAt(s, e), rows, name, s.exercises)).join('')}</ul>
+      ${s.exercises.map(e => deskPgRowHtml(e, deskPgAt(s, e), rows, name, s.exercises, s)).join('')}</ul>
     <p id="pg-grip-help" class="sr">Glisse la poignée pour changer l'ordre, ou utilise Alt et les flèches haut et bas. Un superset se déplace en entier.</p>`
     : `<div class="empty">Aucun exercice dans cette séance.</div>`;
   const dirty = deskPgDirty();
@@ -182,7 +193,10 @@ function deskPgHtml(r) {
   const addSess = pg.blank && d.sessions.length < DESK_PG_SESS_MAX ? `<button type="button" class="btn link" data-pg="add-session">${deskIcon('plus', 'sm')}Séance</button>` : '';
   // Séance vide d'un programme créé ici (ajoutée en trop) : retirée d'un geste, rien n'est perdu
   const rmSess = pg.blank && d.sessions.length > 1 && s && !s.exercises.length ? `<button type="button" class="btn link" data-pg="remove-session">${deskIcon('trash', 'sm')}${esc(`Retirer ${s.label}`)}</button>` : '';
-  const nameFld = pg.blank ? `<div class="fld sm pg-name"><label for="pg-name">Nom du programme</label><input id="pg-name" class="in wide" data-pg-f="name" maxlength="40" autocomplete="off" value="${esc(d.name)}"></div>` : '';
+  const progName = pg.blank ? `<div class="fld sm pg-name"><label for="pg-name">Nom du programme</label><input id="pg-name" class="in wide" data-pg-f="name" maxlength="40" autocomplete="off" value="${esc(d.name)}"></div>` : '';
+  // Nom de la séance : modifiable même après l'envoi (la clé reste, l'élève garde son historique et reçoit le nouveau nom)
+  const sessName = s && !deskPgReadOnly() ? `<div class="fld sm pg-name"><label for="pg-sname">Nom de la séance</label><input id="pg-sname" class="in wide" data-pg-f="sname" maxlength="40" autocomplete="off" value="${esc(s.label)}" placeholder="Ex : Push, Jambes"></div>` : '';
+  const nameFld = progName || sessName ? `<div class="pg-names">${progName}${sessName}</div>` : '';
   const order = d.sessions.length > 1 ? `<button type="button" class="btn link" data-pg="order-sessions">${deskIcon('grip', 'sm')}Ordre des séances</button>` : '';
   return `<div class="head pg-head"><div class="seg" role="radiogroup" aria-label="Séance">${sessTabs}</div>${addSess}${rmSess}${order}${progSel}
       <div class="grow sub pg-info">${esc(info)}</div></div>${note}${nameFld}
@@ -207,6 +221,7 @@ function deskPgHtml(r) {
 function deskPgCommitFocused() {
   const t = document.activeElement, f = t?.dataset?.pgF;
   if (f === 'name' && pg.blank && pg.draft) { pg.draft.name = t.value.trim().slice(0, 40) || pg.draft.name; return; }
+  if (f === 'sname' && pg.draft) { deskPgRenameSession(pg.draft.sessions[pg.sel], t.value); return; }
   if (!f || f === 'prog' || !t.dataset.k) return;
   const x = deskPgEx(t.dataset.k);
   if (x) deskPgPatch(x.e, f, t.value);
@@ -402,6 +417,14 @@ document.addEventListener('click', async e => {
     (document.querySelector(`[data-pg="up"][data-k="${x.e._k}"]:not([aria-disabled="true"])`) || document.querySelector(`[data-pg="down"][data-k="${x.e._k}"]`))?.focus();
     return;
   }
+  if (a === 'link' && x) {
+    const next = x.s.exercises[x.s.exercises.indexOf(x.e) + 1], res = deskPgToggleLink(x.s, x.e._k);
+    if (!res) return;
+    deskRender(); document.getElementById(`pg-link-${x.e._k}`)?.focus();
+    const b = deskPgBlockOf(x.s, x.e._k);
+    say(res === 'join' ? `${deskPgBlockName(b.blocks[b.bi])} : enchaînés, sans repos entre eux` : `${x.e.name} et ${next.name} ne sont plus enchaînés`);
+    return;
+  }
   if (a === 'order-sessions') { deskPgOrderSessions(); return; }
   if (a === 'remove' && x) {
     if (!(await deskConfirm({ title: `Retirer ${x.e.name} ?`, text: `Il partira de la séance « ${x.s.label} » au prochain envoi.`, ok: 'Retirer', danger: true }))) return;
@@ -421,6 +444,11 @@ document.addEventListener('change', e => {
   if (!f || deskRoute().tab !== 'programme') return;
   if (f === 'name') {
     if (pg.blank && pg.draft) pg.draft.name = t.value.trim().slice(0, 40) || pg.draft.name;
+    deskPgRenderSafe();
+    return;
+  }
+  if (f === 'sname') {
+    if (pg.draft) deskPgRenameSession(pg.draft.sessions[pg.sel], t.value);
     deskPgRenderSafe();
     return;
   }

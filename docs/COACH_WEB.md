@@ -862,6 +862,16 @@ puis se modifie comme tout programme envoyé. Fonction nouvelle : déclarée dan
     à jour si l'ordre change). Tests : `tests/unit/coach-web-v4.mjs` (blocs, bornes, séances, envoi) et
     `tests/test_coach_web_ordre.py` (Chromium et WebKit, sombre et clair : glisser, Échap, Monter / Descendre, clavier,
     superset, séances, envoi, puis l'app de l'élève ; iPad au doigt).
+- **Superset et nom de la séance** (06/12/2026, demande d'un coach, publiés sur le site sans attendre la build ; le reste
+  de la vague A de la branche coach-a part avec la build) :
+  - Réglages d'un exercice › **« Enchaîner avec … »** (interrupteur) : `deskPgToggleLink` (`js/desk/prog-model.js`) pose
+    un même `ss` neuf sur les deux blocs voisins (superset, tri-set, circuit jusqu'à `SS_MAX` = 5), ou coupe le groupe
+    après l'exercice ; `ssNormalize` retire un `ss` resté seul. Même modèle que l'app (`js/data/supersets.js`), lu par
+    les applis déjà installées depuis Coach V1 (`ss` dans `cleanSentProgramme`) : aucune fonction nouvelle côté app ;
+  - **« Nom de la séance »** au-dessus de la liste, même après l'envoi (`deskPgRenameSession` : 40 caractères, jamais
+    vide) ; la clé ne change pas, l'élève garde son historique et reçoit le nouveau nom (`importCoachProgramme`) ;
+  - tests : `tests/unit/coach-web-superset.mjs`, `tests/test_coach_web_superset.py` (Chromium et WebKit, sombre et
+    clair : créé, défait, renommé, envoyé, puis la séance lancée chez l'élève : carte A1 / A2, pas de repos après A1).
 - **La dernière fois** : `studentLastLoads` de l'app sur les séances reçues (12 semaines), « 45 × 7 · 40 × 9, 9, 8 »,
   puis « Dans la fourchette », « Sous la fourchette » ou « Haut de fourchette : monter » (reps fixes : « Reps atteintes :
   monter »), avec la date.

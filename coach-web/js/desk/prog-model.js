@@ -187,6 +187,15 @@ function deskPgRemoveEmptySession(draft, i) {
   draft.sessions.splice(i, 1);
   return s;
 }
+// Renommer une séance (programme créé ici ou déjà envoyé : la clé ne change pas, l'élève garde son historique ; l'app
+// reprend le nom reçu, importCoachProgramme de js/data/coach.js). 40 caractères (cleanSentProgramme), jamais vide.
+// Rend true si le nom a changé.
+function deskPgRenameSession(s, label) {
+  const t = String(label ?? '').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
+  if (!s || !t || t === s.label) return false;
+  s.label = t;
+  return true;
+}
 
 // Nouvel exercice : valeurs de l'app (3 séries, 8 à 12 reps, repos de l'élève)
 function deskPgNewExercise(name) {
@@ -251,6 +260,47 @@ function deskPgMoveSession(draft, from, to) {
   const [x] = list.splice(from, 1);
   list.splice(to, 0, x);
   return { pos: to + 1, n: list.length };
+}
+
+// ── Superset : « Enchaîner avec le suivant » (même modèle que l'app : des exercices consécutifs de même `ss`) ──
+const deskPgIdx = (s, k) => s.exercises.findIndex(e => e._k === k);
+// L'exercice k est-il enchaîné avec celui qui le suit ?
+function deskPgLinked(s, k) {
+  const i = deskPgIdx(s, k), a = s.exercises[i], b = s.exercises[i + 1];
+  return !!(a && b && ssId(a) && ssId(a) === ssId(b));
+}
+// Peut-on basculer le lien (il y a un suivant, et le groupe ne dépasse pas SS_MAX exercices) ? Le défaire est toujours permis.
+function deskPgCanLink(s, k) {
+  const i = deskPgIdx(s, k);
+  if (i < 0 || i >= s.exercises.length - 1) return false;
+  if (deskPgLinked(s, k)) return true;
+  const blocks = ssBlocks(s.exercises), A = blocks.find(b => b.includes(i)), B = blocks.find(b => b.includes(i + 1));
+  return A.length + B.length <= SS_MAX;
+}
+// Identifiant de groupe que personne ne porte dans la séance (« g1 », « g2 »… ; SS_ID_RE de js/data/supersets.js)
+function deskPgFreeSs(s) {
+  const used = new Set(s.exercises.map(ssId));
+  let n = 1;
+  while (used.has(`g${n}`)) n++;
+  return `g${n}`;
+}
+// Enchaîner (les deux blocs ne font plus qu'un groupe) ou défaire (le groupe est coupé après k). Rend 'join', 'split'
+// ou null. ssNormalize retire un `ss` resté seul : un superset de deux défait rend deux exercices simples.
+function deskPgToggleLink(s, k) {
+  if (!deskPgCanLink(s, k)) return null;
+  const i = deskPgIdx(s, k), xs = s.exercises;
+  if (deskPgLinked(s, k)) {
+    const id = ssId(xs[i]), tail = [];
+    for (let j = i + 1; j < xs.length && ssId(xs[j]) === id; j++) tail.push(xs[j]);
+    const fresh = deskPgFreeSs(s);
+    tail.forEach(e => { e.ss = fresh; });
+    ssNormalize(xs);
+    return 'split';
+  }
+  const blocks = ssBlocks(xs), A = blocks.find(b => b.includes(i)), B = blocks.find(b => b.includes(i + 1));
+  const fresh = deskPgFreeSs(s);   // toujours neuf : un autre groupe plus loin peut porter le même identifiant
+  [...A, ...B].forEach(j => { xs[j].ss = fresh; });
+  return 'join';
 }
 
 // « La dernière fois » : séries de travail de la dernière séance qui a cet exercice, en texte (« 45 × 7 · 40 × 9, 9, 8 »)

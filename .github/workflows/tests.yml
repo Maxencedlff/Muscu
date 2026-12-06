@@ -234,6 +234,11 @@ jobs:
           PPL_ENGINES: ${{ matrix.engine }}
           HOME: /root
         run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_ordre.py
+      - name: Superset créé et défait sur le site, séance renommée, puis séance superset chez l'élève, ${{ matrix.engine }}
+        env:
+          PPL_ENGINES: ${{ matrix.engine }}
+          HOME: /root
+        run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_superset.py
       - name: Plans diète (éditeur, recherche Ciqual, envoi), ${{ matrix.engine }}
         env:
           PPL_ENGINES: ${{ matrix.engine }}
