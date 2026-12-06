@@ -1178,7 +1178,8 @@ def t_vague4_plein(bench):
             R.check('199 aliments perso, 200 au plus' in nb(page.inner_text('.diet-foods-view')) and 'Retiré : Aliment perso 0' in toast(page), f'{theme} retiré : compteur et toast')
             page.locator('.toast__action').click()
             settle(page)
-            R.check(page.evaluate("[data.dietFoods.length, data.dietFoods[0].id, data.dietFoodsGone ?? null]") == [200, 'f0', None], f'{theme} Annuler : remis à sa place')
+            # Remis sous un nouvel identifiant, l'ancien reste retiré (nuit du 06/12 : un retrait déjà synchronisé ne l'efface plus)
+            R.check(page.evaluate("[data.dietFoods.length, data.dietFoods[0].name, data.dietFoods[0].id !== 'f0', data.dietFoodsGone ?? null]") == [200, 'Aliment perso 0', True, ['f0']], f'{theme} Annuler : remis à sa place')
             # Réglages de la nutrition : entrée « Mes aliments »
             page.evaluate("navigate('diet-settings')")
             page.wait_for_selector('[data-action="go-diet-foods"]')

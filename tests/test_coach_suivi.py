@@ -184,6 +184,10 @@ def t_planning_coach(bench, eng, dev, theme):
         R.check(len(ccalls(page, 'coach_plan_save')) == 1, f'{t} chevauchement : rien d\'envoyé')
         page.click('.sheet__btn--cancel')
         settle(page)
+        # Saisie modifiée : Annuler demande avant de la jeter (nuit du 06/12)
+        R.check('Ignorer la saisie' in page.locator('.ios-dialog__btn').all_inner_texts(), f'{t} Annuler après saisie : confirmation demandée')
+        tap_dialog(page, 'Ignorer la saisie')
+        settle(page)
         # Modifier la phase en cours : feuille préremplie
         page.locator('.coach-plan-view .plan-card', has_text='Mini cut Léa').click()
         page.wait_for_selector('.sheet .plan-form')
@@ -214,6 +218,7 @@ def t_planning_coach(bench, eng, dev, theme):
         settle(page)
         R.check('Internet' in toast(page) and page.input_value('#planName') == 'Garder', f'{t} hors ligne : message, saisie gardée ({toast(page)!r})')
         page.click('.sheet__btn--cancel')
+        tap_dialog(page, 'Ignorer la saisie')
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
 
