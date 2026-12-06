@@ -169,6 +169,7 @@ function renderEditor() {
           ${list.length >= 2 ? `<button class="cell cell--action" data-action="ed-superset">${icon('link', 20)}<span>Créer un superset</span></button>` : ''}
         </div>
         ${list.length >= 2 ? `<div class="group-foot">Superset : de 2 à ${SS_MAX} exercices enchaînés sans repos.</div>` : ''}
+        ${progSendStudentBtn(progFocusId())}
         <div class="group-title">Réglages de la séance</div>
         <div class="group">
           <div class="cell cell--ctl cell--flow">

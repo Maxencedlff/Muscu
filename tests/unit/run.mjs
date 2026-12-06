@@ -59,6 +59,7 @@ const SCRIPTS = [
   'js/data/social.js',
   'js/data/comments.js',
   'js/data/coach.js',
+  'js/data/coach-sent.js',
   'js/data/coach-form.js',
   'js/data/coach-share.js',
   'js/data/coach-chat.js',
@@ -2534,6 +2535,7 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 // ── Erreurs de la chasse de la nuit du 06/12 (séance passée : tests dans seance-passee.mjs ; le reste dans nuit-app.mjs) ──
 (await import('./seance-passee.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
 (await import('./nuit-app.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
+(await import('./coach-sent.mjs')).default({ test, run, reset, assert });
 
 // ── Exécution ───────────────────────────────────────────────
 

@@ -849,8 +849,11 @@ SCREENS.set('coach-students', { render: () => renderCoachStudents(), mount: () =
 
 function coachStudent(uid) { return coach.state?.students.find(s => s.user_id === uid) || null; }
 // Élèves à qui j'ai envoyé ce programme (« camille », « camille et léo », « camille et 2 autres »), '' sinon
+// Ce programme local a déjà été envoyé à cet élève (« Renvoyer à … »)
+function coachSentTo(uid, progId) { const id = coachSendIdOf(progId); return !!coachStudent(uid)?.sent?.some(x => x.id === id); }
 function coachSentToNames(progId) {
-  const names = (coach.state?.students || []).filter(st => st.sent?.some(x => x.id === progId)).map(personName);
+  const sendId = coachSendIdOf(progId);
+  const names = (coach.state?.students || []).filter(st => st.sent?.some(x => x.id === sendId)).map(personName);
   if (names.length <= 2) return names.join(' et ');
   return `${names[0]} et ${plural(names.length - 1, 'autre', 'autres')}`;
 }
@@ -858,7 +861,8 @@ function coachSentToNames(progId) {
 // Couleur d'une séance d'élève : celle de ma séance si elle vient de mon programme, sinon comme le fil
 function coachSessionColor(s) {
   const mine = coachSentIdOf(s.programme, account.user?.id);
-  return (mine && data.userProgrammes?.[mine]?.sessions?.[s.category]?.color) || publicSessionColor({ ...s, programme: mine || s.programme });
+  const local = mine && coachLocalOfSent(mine);
+  return (local && data.userProgrammes?.[local]?.sessions?.[s.category]?.color) || publicSessionColor({ ...s, programme: mine || s.programme });
 }
 
 // Séance faite avec mon programme : séries faites sur prévues et exercices prévus non faits (mon
@@ -974,7 +978,7 @@ function renderCoachStudent(uid) {
   const sent = sentList.length ? `
         <div class="group-title">Programmes envoyés</div>
         <div class="group">${sentList.map(x => `
-          <div class="cell coach-sent" data-prog="${esc(x.progId)}"><span class="cell__body"><span class="cell__title">${esc(coachSentName(uid, x.progId))}</span><span class="cell__sub">Envoyé le ${esc(fmtDate(x.sentAt, 'short'))}</span><span class="cell__sub coach-sent__state coach-sent__state--${x.state}">${STATE[x.state]}</span></span></div>`).join('')}</div>` : '';
+          <button class="cell cell--nav coach-sent" data-action="coach-sent-open" data-uid="${esc(uid)}" data-prog="${esc(x.progId)}"><span class="cell__body"><span class="cell__title">${esc(coachSentName(uid, x.progId))}</span><span class="cell__sub">Envoyé le ${esc(fmtDate(x.sentAt, 'short'))}</span><span class="cell__sub coach-sent__state coach-sent__state--${x.state}">${STATE[x.state]}</span></span>${icon('chevron.right', 16)}</button>`).join('')}</div>` : '';
 
   return `
     <div class="view view--grouped coach-student-view">
@@ -1192,7 +1196,7 @@ function coachSendDraftFor(route) {
   const dr = coachSendDraft = { route, prog: data.userProgrammes?.[progId]?.consigne || data.programmes[progId]?.consigne || '', ex, presc: coachPrescFor(uid, progId) };
   const base = JSON.stringify(dr.presc);
   dr.sentLoad = coachLoadSentProgs(uid).then(r => {
-    const sent = r.ok ? r.data[progId] : null;
+    const sent = r.ok ? r.data[coachSendIdOf(progId)] : null;
     if (!sent || coachSendDraft !== dr) return;
     const got = coachPrescFromSent(sent, data, progId);
     // Rien touché à l'écran : la version reçue fait foi ; sinon seuls les exercices pas encore prescrits la reprennent
@@ -1240,7 +1244,7 @@ function renderCoachSend(uid, progId) {
         <div class="group group--pad">${ta('data-prog="1"', dr.prog, 'Consigne du programme', 'Ex : 3 séances par semaine', 'coach-textarea--prog')}</div>
         <div class="group-foot">Facultative, gardée pour les prochains envois. ${who} la voit dans le programme et en séance.</div>
         ${groups}
-        <button class="btn btn--primary btn--full coach-send-btn" data-action="coach-send-go" data-uid="${esc(uid)}" data-prog="${esc(progId)}">Envoyer à ${who}</button>
+        <button class="btn btn--primary btn--full coach-send-btn" data-action="coach-send-go" data-uid="${esc(uid)}" data-prog="${esc(progId)}">${coachSentTo(uid, progId) ? 'Renvoyer' : 'Envoyer'} à ${who}</button>
         ${(coach.state?.students.length || 0) > 1 ? `<div class="group coach-send-many-group"><button class="cell cell--nav" data-action="coach-send-many" data-uid="${esc(uid)}" data-prog="${esc(progId)}">
             <span class="coach-cell__icon" aria-hidden="true">${icon('person.2', 20)}</span><span class="cell__body"><span class="cell__title">Envoyer à plusieurs élèves</span><span class="cell__sub">Mêmes consignes, la charge prescrite à chacun</span></span>${icon('chevron.right', 16)}</button></div>` : ''}
         <div class="group-foot">Seules les charges que tu prescris sont envoyées, pas tes propres charges, records ni historique. Pour changer une charge d'une semaine à l'autre, modifie-la et renvoie le programme : il se met à jour chez l'élève.</div>
@@ -1563,6 +1567,31 @@ registerActions({
     if (!progId) return;
     if (progId === NEW) { await newProgrammeFlow({ student: uid }); return; }
     navigate(makeRoute('coach-send', uid, progId));
+  },
+  // Programme envoyé (fiche de l'élève) : ouvert dans sa page, modifiable, « Renvoyer à <élève> » en bas. Envoyé depuis le
+  // site du coach : copié d'abord dans mes programmes (coachCopySent), ou remis à jour si le site l'a renvoyé depuis
+  'coach-sent-open': async (e, el) => {
+    const { uid, prog } = el.dataset;
+    let local = coachLocalOfSent(prog);
+    const up = local && data.userProgrammes[local];
+    const at = coachStudent(uid)?.sent?.find(x => x.id === prog)?.sentAt || 0;
+    if (!local || (up?.sentId === prog && at > (up.sentSyncAt || 0))) {
+      el.disabled = true;
+      const r = await coachLoadSentProgs(uid, { maxAge: 0 });
+      el.disabled = false;
+      const sent = r.ok ? r.data[prog] : null;
+      if (sent) { local = coachCopySent(data, prog, sent, at) || local; save(); }
+      // Serveur sans coach_student_programmes, ou envoi illisible : rien à ouvrir, on le dit
+      if (!local) { if (r.ok) showToast('Programme illisible ici. Modifie-le sur ton site.', { error: true }); else coachToast(r); return; }
+    }
+    // Une seule séance (cas courant d'un programme fait pour un élève) : droit dans ses exercices (« Créer un superset »,
+    // « Renvoyer à … »), la page du programme dessous pour le retour ; sinon la page du programme et ses séances
+    const sessions = progSessionsOf(data, local);
+    if (sessions.length !== 1) { navigate(makeRoute('programmes', local)); return; }
+    editorEditing = false;
+    const next = navClone(nav);
+    next.stacks[next.tab].push(makeRoute('programmes', local), makeRoute('editor', sessions[0].key));
+    navCommit(next, 'push', 'push');
   },
   'coach-send-go': async (e, el) => {
     const { uid, prog } = el.dataset;
