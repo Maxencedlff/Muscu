@@ -8,7 +8,7 @@
 
 // Écran « Plans diète » : mes plans et Mes aliments
 function deskDtLibHtml(route) {
-  if (route.id) return deskDtFrameHtml(null);
+  if (route.id) return deskDraftBannerHtml({ lib: true }) + deskDtFrameHtml(null);
   const acc = dt.acc;
   const head = `<div class="head"><div class="grow"><h1 class="title">Plans de nutrition</h1><div class="sub">Tes plans, gardés sur ton compte : les mêmes que dans l'app (Programme › Plans de nutrition).</div></div>
     <button type="button" class="btn fill" data-dt="new" ${!acc || dt.busy ? 'disabled' : ''}>${deskIcon('plus', 'sm')}Créer un plan</button></div>`;
@@ -35,7 +35,7 @@ function deskDtLibHtml(route) {
   const mine = `<section aria-labelledby="h-dt-foods"><h2 class="gh" id="h-dt-foods">Mes aliments <span class="r">${esc(`${foods.length} sur ${DIET_FOODS_MAX}`)}</span></h2>
     ${foods.length ? `<ul class="group dt-foods" aria-labelledby="h-dt-foods">${foods.map(frow).join('')}</ul>` : '<div class="empty">Aucun aliment perso. Tu en crées un depuis la recherche d\'un aliment (« Créer un aliment »), ou avec son code-barres.</div>'}
     <div class="gfoot">Les aliments absents de la table Ciqual (skyr, whey, produits de marque). Les retirer ne change aucun plan.</div></section>`;
-  return `${head}${consent}<div class="cols dtl">${plans}${mine}</div><p class="gfoot dt-src">${esc(DESK_DT_SOURCES)}</p>`;
+  return `${head}${deskDraftBannerHtml({ lib: true })}${consent}<div class="cols dtl">${plans}${mine}</div><p class="gfoot dt-src">${esc(DESK_DT_SOURCES)}</p>`;
 }
 
 async function deskDtNewPlan() {

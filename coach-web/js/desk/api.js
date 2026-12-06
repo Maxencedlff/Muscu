@@ -12,8 +12,10 @@
 //    compris (il revient donc au défaut coché). Pas de bandeau « Toujours là ? ». docs/COACH_WEB.md.
 //  - Case décochée (ordinateur partagé) : session fermée après 30 min sans geste (aussi au rechargement) et à la
 //    fermeture de l'onglet (sessionStorage, propre à l'onglet), « Se déconnecter de cet ordinateur ».
-//  - Seuls la session de Supabase, l'heure du dernier geste et ce choix sont gardés ; les données des élèves restent
-//    en mémoire, jamais dans sessionStorage, localStorage ni IndexedDB.
+//  - Seuls la session de Supabase, l'heure du dernier geste, ce choix et les brouillons des éditeurs pas encore envoyés
+//    (js/desk/drafts.js : programme, plan diète, modèle de bilan ; dans le même stockage que la session, effacés avec
+//    elle sur un ordinateur partagé) sont gardés ; les autres données des élèves restent en mémoire, jamais dans
+//    sessionStorage, localStorage ni IndexedDB.
 //  - Chaque appel rend { ok: true, data } ou { ok: false, kind } (kinds de coachErrorKind ; 'missing' : fonction
 //    absente du serveur, migration pas encore appliquée).
 // ═══════════════════════════════════════════════════════════
@@ -33,12 +35,13 @@ const DESK_MOVED_KEY = 'mdlf_coach_web_moved';  // sessionStorage : choix chang�
 // Clés qui suivent le choix : toutes celles de supabase-js, qui commencent par DESK_AUTH_KEY (session, utilisateur,
 // vérificateurs PKCE : « -code-verifier », « -flows-code-verifier », « -flow-<id>-code-verifier » en 2.118, et ce
 // qu'une version suivante ajouterait), plus l'heure du dernier geste et la marque « fermée pour inactivité ». Par
-// préfixe, jamais par liste : une clé oubliée resterait dans l'autre stockage.
-function deskOwnKeys(st, { expired = true } = {}) {
+// préfixe, jamais par liste : une clé oubliée resterait dans l'autre stockage. Les brouillons des éditeurs
+// (DESK_DRAFT_PREFIX, js/desk/drafts-model.js) suivent aussi le choix ; drafts: false les laisse en place.
+function deskOwnKeys(st, { expired = true, drafts = true } = {}) {
   const out = [];
   for (let i = 0; i < st.length; i++) {
     const k = st.key(i);
-    if (k && (k.startsWith(DESK_AUTH_KEY) || k === DESK_ACTIVE_KEY || (expired && k === DESK_EXPIRED_KEY))) out.push(k);
+    if (k && (k.startsWith(DESK_AUTH_KEY) || k === DESK_ACTIVE_KEY || (expired && k === DESK_EXPIRED_KEY) || (drafts && k.startsWith(DESK_DRAFT_PREFIX)))) out.push(k);
   }
   return out;
 }
@@ -179,10 +182,14 @@ async function deskVerifyCode(code) {
 // Déconnexion de cet ordinateur : session effacée ici (scope local : l'iPhone reste connecté)
 // forgetKeep : « Se déconnecter » efface aussi le choix « Rester connecté » (une fin pour inactivité ou un compte
 // inconnu le gardent : c'est le même ordinateur qui revient). Les deux stockages sont vidés, quel que soit le choix.
+// Brouillons des éditeurs effacés avec « Se déconnecter de cet ordinateur » (forgetKeep) et sans « Rester connecté »
+// (ordinateur partagé) ; avec « Rester connecté », une session simplement fermée (jeton refusé, 90 jours) les garde pour
+// le même coach (un autre compte qui se connecte les efface : deskDraftMetas, js/desk/drafts.js)
 async function deskSignOut({ forgetKeep = false } = {}) {
+  const wipe = forgetKeep || !deskKeep();
   try { await deskClient()?.auth.signOut({ scope: 'local' }); } catch { /* hors ligne : la session locale part quand même */ }
   for (const st of ['sessionStorage', 'localStorage']) {
-    try { for (const k of deskOwnKeys(window[st], { expired: false })) window[st].removeItem(k); } catch { /* rien */ }
+    try { for (const k of deskOwnKeys(window[st], { expired: false, drafts: wipe })) window[st].removeItem(k); } catch { /* rien */ }
   }
   if (forgetKeep) try { window.localStorage.removeItem(DESK_KEEP_KEY); } catch { /* rien */ }
   desk.user = null;

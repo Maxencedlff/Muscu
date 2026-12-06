@@ -259,6 +259,15 @@ jobs:
           PPL_ENGINES: ${{ matrix.engine }}
           HOME: /root
         run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_installer.py
+      # Brouillons automatiques (docs/COACH_WEB.md) : programme de 3 séances repris après rechargement, effacé à l'envoi
+      # et à « Se déconnecter », jamais montré à un autre compte ; plan diète et modèle de bilan ; sombre et clair
+      - name: Brouillons automatiques, ${{ matrix.engine }}
+        if: matrix.engine != 'firefox'
+        timeout-minutes: 8
+        env:
+          PPL_ENGINES: ${{ matrix.engine }}
+          HOME: /root
+        run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_brouillons.py
       # Visio (docs/VISIO.md) : l'app et le site s'appellent pour de vrai (WebRTC entre deux Chromium, fausses caméras),
       # sombre et clair ; Chromium seulement (seul moteur avec de faux périphériques de capture en ligne de commande)
       - name: Visio coach ↔ élève, app contre site (WebRTC réel, fausses caméras)

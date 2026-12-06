@@ -5,7 +5,8 @@
 //  questions perso), envoi (fréquence, jour et heure, rappel, date limite), destinataires (élèves, groupes, fréquence
 //  propre d'un élève), « Envoyer maintenant », « Aperçu élève ».
 //  - Enregistrement explicite (« Enregistrer ») : rien ne part au serveur tant que le coach n'a pas validé ; quitter
-//    l'écran ou changer de modèle avec des changements demande confirmation (rien n'est perdu sans prévenir).
+//    l'écran ou changer de modèle avec des changements demande confirmation (rien n'est perdu sans prévenir). En attendant,
+//    brouillon automatique sur l'ordinateur (js/desk/drafts.js), repris depuis le bandeau de Mes bilans.
 //    Exception voulue : un groupe s'enregistre seul (« Enregistrer le groupe ») car il sert à plusieurs bilans.
 //  - Ordre : glisser la poignée (Pointer Events : souris, doigt, stylet ; touch-action: none sur la poignée), flèches
 //    haut et bas sur la poignée, boutons Monter et Descendre dans les réglages du suivi ; chaque déplacement est
@@ -124,7 +125,7 @@ function deskCkGroupHtml(g) {
 function deskCkSaveBarHtml() {
   const dirty = deskCkDirty(), isNew = !bl.draft?.id;
   return `<div class="savebar${dirty || isNew ? ' stick' : ''}" id="savebar">${dirty || isNew
-    ? `<span class="grow warn">${isNew ? 'Pas encore enregistré' : 'Changements pas encore enregistrés'}</span>
+    ? `<span class="grow warn">${isNew ? 'Pas encore enregistré' : 'Changements pas encore enregistrés'} ${deskDraftStatusHtml('ck')}</span>
       ${isNew ? '' : '<button type="button" class="btn" data-ck="revert">Annuler les changements</button>'}
       <button type="button" class="btn tint" id="ck-save" data-ck="save" ${bl.busy ? 'disabled aria-busy="true"' : ''}>Enregistrer</button>`
     : `<span class="grow muted">${deskIcon('check', 'sm')} Tout est enregistré</span>`}</div>`;
@@ -299,7 +300,7 @@ function deskBilansHtml() {
   else if (bl.mode === 'preview') center = deskCkPreviewHtml();
   else center = deskCkEditorHtml();
   const side = bl.draft && bl.mode !== 'new' ? `<div class="bl-side">${deskCkSendHtml()}</div>` : '';
-  return `${head(btns)}<div class="cols bl${side ? '' : ' noside'}">${listHtml}<section class="bl-ed" aria-label="Bilan">${toggle}${center}</section>${side}</div>`;
+  return `${head(btns)}${deskDraftBannerHtml({ ck: true })}<div class="cols bl${side ? '' : ' noside'}">${listHtml}<section class="bl-ed" aria-label="Bilan">${toggle}${center}</section>${side}</div>`;
 }
 
 // ── Gestes ──────────────────────────────────────────────────
@@ -328,6 +329,8 @@ function deskCkMoveAndSay(res, focusId) {
 }
 async function deskCkLeaveOk() {
   if (!deskCkDirty()) return true;
+  // Brouillon gardé sur l'ordinateur (js/desk/drafts.js) : il se reprend depuis le bandeau de Mes bilans
+  if (deskDraftKept('ck')) return deskConfirm({ title: 'Quitter sans enregistrer ?', text: `Ton brouillon de « ${checkinLine(bl.draft.name, CHECKIN_NAME_MAX) || 'ce bilan'} » reste gardé sur cet ordinateur : tu le reprendras depuis Mes bilans.`, ok: 'Quitter sans enregistrer' });
   return deskConfirm({ title: 'Quitter sans enregistrer ?', text: `Tes changements sur « ${checkinLine(bl.draft.name, CHECKIN_NAME_MAX) || 'ce bilan'} » seront perdus.`, ok: 'Quitter sans enregistrer', danger: true });
 }
 
@@ -587,4 +590,28 @@ document.addEventListener('keydown', e => {
   deskCkMoveAndSay(res, `grip-${key}`);
 });
 // Fermer l'onglet avec des changements : le navigateur demande confirmation
-window.addEventListener('beforeunload', e => { if (deskCkDirty() || (typeof deskRvDirty === 'function' && deskRvDirty())) { e.preventDefault(); e.returnValue = ''; } });
+
+// ── Brouillon automatique (js/desk/drafts.js) : un par modèle de bilan (« new » : pas encore enregistré) ──
+deskDraftRegister('ck', {
+  capture() {
+    if (!bl.draft || !bl.setup) return null;
+    const d = JSON.parse(JSON.stringify(bl.draft));
+    // Bilan neuf : brouillon dès qu'il a un nom ou un suivi coché (« Partir de zéro » ouvert puis quitté : rien)
+    const dirty = d.id ? deskCkSnapshot(d) !== bl.saved : !!(d.name.trim() || d.rows.some(r => r.on)) && deskCkSnapshot(d) !== bl.saved;
+    return { scope: d.id || 'new', sid: null, dirty, name: checkinLine(d.name, CHECKIN_NAME_MAX) || 'Nouveau bilan',
+      what: plural(deskCkItems(d.rows).length, 'suivi', 'suivis'), word: 'enregistré', data: { draft: d } };
+  },
+  // Reprise : Mes bilans ouvert, le modèle d'origine choisi (s'il existe encore, sinon un bilan neuf), puis le brouillon
+  async resume(e) {
+    const d = e.data?.draft;
+    if (!deskDraftCkOk(d)) return false;
+    if (location.hash !== '#/bilans') location.hash = '#/bilans';
+    await deskOpenBilans({ keep: true });
+    if (!bl.setup) return false;
+    if (d.id && bl.setup.templates.some(t => t.id === d.id)) deskCkSelect(d.id);
+    else { d.id = null; bl.saved = ''; }
+    Object.assign(bl, { draft: d, mode: 'edit', open: null, recip: false, group: null, own: null, tried: false, addQ: false, list: false });
+    return true;
+  },
+});
+window.addEventListener('beforeunload', e => { if (deskDraftUnsafe('ck') || (typeof deskRvDirty === 'function' && deskRvDirty())) { e.preventDefault(); e.returnValue = ''; } });

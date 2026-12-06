@@ -7,6 +7,7 @@
 //  #/plans-diete[/<plan>] Plans diète, #/eleve/<id>/nutrition/<edit | new | plan> éditeur d'un plan diète.
 //  Quitter un écran avec des changements pas enregistrés (bilan en cours d'édition, réponse en cours, programme
 //  modifié pas envoyé, plan diète pas enregistré) demande confirmation : le lien revient en arrière tant que le coach n'a pas dit oui.
+//  Programme, plan diète et modèle de bilan sont en plus gardés en brouillon sur l'ordinateur (js/desk/drafts.js).
 //  Connexion avec Apple (js/desk/apple.js), Google (js/desk/google.js) ou par code e-mail ; seul un compte coach validé (coach_state().is_coach) entre, et chaque RPC le revérifie
 //  sur le serveur. 28 min sans geste : bandeau « Toujours là ? » ; 30 min : la réponse en cours part en brouillon, l'écran
 //  est vidé, puis déconnexion. Avec « Rester connecté sur cet ordinateur » (js/desk/api.js, deskKeep) : ni bandeau ni
@@ -161,14 +162,16 @@ function deskSettingsHtml() {
       ${deskHosted() ? (deskHost.exit ? `<button type="button" class="row act" data-action="host-exit">${deskIcon('back', 'sm')}<span class="grow">Revenir à l'appli</span></button>` : '')
     : `${deskKeepRowHtml('settings')}<button type="button" class="row act" data-action="signout">${deskIcon('signout', 'sm')}<span class="grow">Se déconnecter de cet ordinateur</span></button>`}
     </div><div class="gfoot">Ton iPhone reste connecté. ${deskKeep()
-    ? 'Sur cet ordinateur, la session reste ouverte : elle se ferme après 90 jours sans visite, ou avec « Se déconnecter ». Rien de tes élèves n\'y est gardé.'
-    : 'Sur cet ordinateur, la session se ferme aussi après 30 minutes sans activité, et rien de tes élèves n\'y est gardé.'}</div></section>
+    ? 'Sur cet ordinateur, la session reste ouverte : elle se ferme après 90 jours sans visite, ou avec « Se déconnecter ». Seuls tes brouillons pas encore envoyés y sont gardés, effacés avec « Se déconnecter ».'
+    : 'Sur cet ordinateur, la session se ferme aussi après 30 minutes sans activité. Rien de tes élèves n\'y est gardé : tes brouillons pas encore envoyés partent avec la session.'}</div></section>
     ${deskInstallSettingsHtml()}
     ${deskPhSettingsHtml()}` });
 }
 
 function deskRender(opts = {}) {
   if (!desk.user) { deskPaint(deskLoginHtml(), opts); return; }
+  // Chaque geste passe par un rendu : brouillon des éditeurs 300 ms après (js/desk/drafts.js)
+  deskDraftSchedule();
   if (view.notCoach) { deskPaint(deskNotCoachHtml(), opts); return; }
   const route = deskRoute();
   if (route.name === 'settings') { deskPaint(deskSettingsHtml(), opts); return; }
@@ -476,6 +479,8 @@ window.addEventListener('hashchange', async () => {
     // Plusieurs changements en cours (réponse ET programme) : chacun demandé, aucun perdu sans le dire
     const ok = (!leavingEditor || await deskCkLeaveOk()) && (!leavingReply || await deskRvLeaveOk()) && (!leavingProg || await deskPgLeaveOk()) && (!leavingDiet || await deskDtLeaveOk());
     if (!ok) return;
+    // Brouillons des éditeurs quittés : gardés sur l'ordinateur, à reprendre depuis leur bandeau (js/desk/drafts.js)
+    deskDraftRelease([leavingEditor && 'ck', leavingProg && 'prog', leavingDiet && 'diet'].filter(Boolean));
     if (leavingEditor) deskCkSelect(bl.draft?.id || bl.sel);
     if (leavingReply) rv.drafts = {};
     if (leavingProg) deskPgReset();

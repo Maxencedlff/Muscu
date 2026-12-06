@@ -110,8 +110,12 @@ def matrix_case(browser, url, engine, w, h, touch, theme):
         check('ne change que son plan' in page.locator('#dt-status').inner_text(), f'{tag} : le coach est prévenu')
         check(not page.evaluate('window.__csp || []'), f'{tag} : CSP {page.evaluate("window.__csp")}')
         check(not page.errors, f'{tag} : erreurs {page.errors}')
-        keys = page.evaluate("Object.keys(localStorage).filter(k => !['mdlf_push_ask', 'mdlf_push_remind', 'mdlf_coach_install_seen'].includes(k)).sort()")
-        check(keys == ['mdlf-coach-web-auth', 'mdlf_coach_web_active'], f'{tag} : localStorage {keys}')  # « Rester connecté », coché par défaut
+        # « Rester connecté », coché par défaut : la session, l'heure du dernier geste, et les brouillons pas encore
+        # enregistrés de ce coach (js/desk/drafts.js, test_coach_web_brouillons.py), rien d'autre
+        drafts = page.evaluate("Object.keys(localStorage).filter(k => k.startsWith('mdlf_coach_web_draft:'))")
+        check(all(k.startswith(f"mdlf_coach_web_draft:{page.evaluate('desk.user.id')}:") for k in drafts), f'{tag} : brouillons {drafts}')
+        keys = page.evaluate("Object.keys(localStorage).filter(k => !['mdlf_push_ask', 'mdlf_push_remind', 'mdlf_coach_install_seen'].includes(k) && !k.startsWith('mdlf_coach_web_draft:')).sort()")
+        check(keys == ['mdlf-coach-web-auth', 'mdlf_coach_web_active'], f'{tag} : localStorage {keys}')
         keys = page.evaluate("Object.keys(sessionStorage).sort()")
         check(keys == [], f'{tag} : sessionStorage {keys}')
     except Exception:

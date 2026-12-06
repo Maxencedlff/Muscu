@@ -8,7 +8,8 @@
 //  l'élève, ou à plusieurs élèves (chacun garde SES charges prescrites). Logique et format : js/desk/prog-model.js
 //  (format de l'app, sans divergence). Rien n'est modifié sur l'iPhone du coach : ses programmes restent les siens ;
 //  l'élève reçoit une mise à jour, comme depuis l'écran Envoyer de l'app.
-//  Changements pas envoyés : barre collée en bas, confirmation avant de quitter la fiche ou l'onglet du navigateur.
+//  Changements pas envoyés : barre collée en bas, brouillon automatique sur l'ordinateur (js/desk/drafts.js), confirmation
+//  avant de quitter la fiche (et l'onglet du navigateur si le brouillon n'a pas pu être gardé).
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
@@ -20,9 +21,13 @@ const deskPgDirty = () => !!pg.draft && (pg.fresh || deskPgSnapshot(pg.draft, pg
 // charges prescrites depuis l'iPhone : la renvoyer les effacerait chez l'élève) ; un programme pas encore envoyé part
 const deskPgReadOnly = () => pg.via === 'doc' && !pg.fresh;
 function deskPgReset() { Object.assign(pg, { id: null, draft: null, saved: '', list: [], progId: null, fresh: false, blank: false, open: null, at: 0 }); }
-async function deskPgLeaveOk() {
+// replace : un autre programme prend la place de celui-ci dans l'éditeur (même brouillon : ces changements-là partent) ;
+// sinon le coach quitte l'onglet et son brouillon reste gardé sur l'ordinateur (js/desk/drafts.js), s'il a pu l'être
+async function deskPgLeaveOk({ replace = false } = {}) {
   if (!deskPgDirty()) return true;
-  return deskConfirm({ title: 'Quitter sans envoyer le programme ?', text: 'Tes changements seront perdus. Touche « Envoyer » pour que ton élève les reçoive.', ok: 'Quitter sans envoyer', danger: true });
+  const name = deskChatRow(pg.id)?.name || 'ton élève';
+  if (!replace && deskDraftKept('prog')) return deskConfirm({ title: 'Quitter sans envoyer le programme ?', text: `Ton brouillon reste gardé sur cet ordinateur : tu le reprendras depuis la fiche de ${name}. Touche « Envoyer » pour que ${name} le reçoive.`, ok: 'Quitter sans envoyer' });
+  return deskConfirm({ title: replace ? 'Remplacer le programme en cours ?' : 'Quitter sans envoyer le programme ?', text: 'Tes changements seront perdus. Touche « Envoyer » pour que ton élève les reçoive.', ok: replace ? 'Remplacer' : 'Quitter sans envoyer', danger: true });
 }
 
 // Mon compte (programmes, plans diète), relu au plus toutes les 60 s
@@ -186,7 +191,7 @@ function deskPgHtml(r) {
     <p id="pg-alias" class="gfoot pg-alias" aria-live="polite"></p>
     <ul id="pg-sugg" class="group pg-sugg" role="listbox" aria-label="Exercices de la bibliothèque" hidden></ul>
     <div class="savebar${dirty ? ' stick' : ''}" role="region" aria-label="Envoi du programme">
-      <span class="grow muted">${dirty ? `${deskIcon('pen', 'sm')}${esc(pg.fresh ? `Pas encore envoyé à ${name}.` : `Changements pas encore envoyés à ${name}.`)}` : esc(`Charges prescrites par toi ; ${name} les voit dans sa séance avec la fourchette.`)}</span>
+      <span class="grow muted">${dirty ? `${deskIcon('pen', 'sm')}${esc(pg.fresh ? `Pas encore envoyé à ${name}.` : `Changements pas encore envoyés à ${name}.`)}` : esc(`Charges prescrites par toi ; ${name} les voit dans sa séance avec la fourchette.`)} ${deskDraftStatusHtml('prog')}</span>
       ${dirty && !pg.fresh ? '<button type="button" class="btn" data-pg="reset">Annuler les changements</button>' : ''}
       <button type="button" class="btn" data-pg="send-many" ${pg.busy || pg.via === 'doc' ? 'disabled' : ''}>Envoyer à plusieurs élèves</button>
       <button type="button" class="btn tint" data-pg="send" ${pg.busy ? 'disabled aria-busy="true"' : deskPgReadOnly() ? 'disabled' : ''}>${deskIcon('send', 'sm')}${esc(pg.fresh ? `Envoyer à ${name}` : 'Envoyer la mise à jour')}</button>
@@ -317,7 +322,7 @@ async function deskPgReady(id) {
 }
 // « + Nouveau programme pour <élève> » : programme vide dans l'éditeur, séance A prête à recevoir ses exercices
 async function deskPgNew(id) {
-  if (deskPgDirty() && pg.id === id && !(await deskPgLeaveOk())) return;
+  if (deskPgDirty() && pg.id === id && !(await deskPgLeaveOk({ replace: true }))) return;
   await deskPgReady(id);
   const b = deskPgBlank(deskChatRow(id)?.name);
   deskPgUse({ id: b.id, data: b.data }, { fresh: true, blank: true });
@@ -328,7 +333,7 @@ async function deskPgNew(id) {
 // « Envoyer un programme » (en-tête de la fiche) : un nouveau pour l'élève, ou un de mes programmes, mis dans l'éditeur
 // avant l'envoi
 async function deskPgPickMine(id) {
-  if (deskPgDirty() && pg.id === id && !(await deskPgLeaveOk())) return;
+  if (deskPgDirty() && pg.id === id && !(await deskPgLeaveOk({ replace: true }))) return;
   const doc = await deskDoc();
   const mine = deskSendableProgs(doc.data), who = deskChatRow(id)?.name || 'ton élève';
   if (!mine.length) { deskPgNew(id); return; }
@@ -406,7 +411,7 @@ document.addEventListener('change', e => {
   }
   if (f === 'prog') {
     const p = pg.list.find(x => x.id === t.value);
-    (async () => { if (!p || (deskPgDirty() && !(await deskPgLeaveOk()))) { deskRender(); return; } deskPgUse(p); deskRender(); document.getElementById('pg-prog')?.focus(); })();
+    (async () => { if (!p || (deskPgDirty() && !(await deskPgLeaveOk({ replace: true })))) { deskRender(); return; } deskPgUse(p); deskRender(); document.getElementById('pg-prog')?.focus(); })();
     return;
   }
   const x = deskPgEx(t.dataset.k);
@@ -488,4 +493,33 @@ document.addEventListener('submit', e => {
   deskAnnounce(`${ex.name} ajouté à ${s.label} : 3 séries de 8 à 12 reps`);
   document.getElementById(`pg-sets-${ex._k}`)?.focus();
 });
-window.addEventListener('beforeunload', e => { if (deskPgDirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+// ── Brouillon automatique (js/desk/drafts.js) : un par élève ──
+// Capture : le programme de l'éditeur, champ en cours de saisie compris (pas encore quitté), sans les clés d'écran
+deskDraftRegister('prog', {
+  capture() {
+    if (!pg.id || !pg.draft || pg.loading) return null;
+    const d = JSON.parse(JSON.stringify(pg.draft)), t = document.activeElement, f = t?.dataset?.pgF;
+    if (f === 'name' && pg.blank) d.name = t.value.trim().slice(0, 40) || d.name;
+    else if (f && f !== 'prog' && t.dataset.k) { for (const s of d.sessions) { const e = s.exercises.find(x => x._k === t.dataset.k); if (e) deskPgPatch(e, f, t.value); } }
+    // Programme créé ici : brouillon dès le premier exercice (un programme vide ouvert puis quitté ne laisse pas de bandeau)
+    const dirty = pg.blank ? d.sessions.some(s => s.exercises.length) : pg.fresh || deskPgSnapshot(d, pg.progId) !== pg.saved;
+    for (const s of d.sessions) for (const e of s.exercises) delete e._k;
+    return { scope: pg.id, sid: pg.id, dirty, name: d.name, what: plural(d.sessions.length, 'séance', 'séances'), word: 'envoyé',
+      data: { progId: pg.progId, fresh: pg.fresh, blank: pg.blank, sel: pg.sel, draft: d } };
+  },
+  // Reprise : onglet Programme de l'élève ouvert, puis le brouillon dans l'éditeur, face au programme envoyé du même
+  // identifiant (« Changements pas encore envoyés ») ou comme un programme pas encore envoyé
+  async resume(e) {
+    const x = e.data, sid = e.sid;
+    if (!sid || !deskDraftProgOk(x?.draft) || typeof x.progId !== 'string' || !COACH_PROG_ID_RE.test(x.progId)) return false;
+    await deskPgReady(sid);
+    if (pg.id !== sid || pg.kind) return false;
+    const base = x.fresh ? null : pg.list.find(p => p.id === x.progId);
+    if (base) { deskPgUse(base); pg.draft = deskPgDraft(x.draft); }
+    else deskPgUse({ id: x.progId, data: x.draft }, { fresh: true, blank: !!x.blank });
+    pg.sel = Math.min(Math.max(0, Number(x.sel) || 0), pg.draft.sessions.length - 1);
+    return true;
+  },
+});
+window.addEventListener('beforeunload', e => { if (deskDraftUnsafe('prog')) { e.preventDefault(); e.returnValue = ''; } });

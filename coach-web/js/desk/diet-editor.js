@@ -28,6 +28,8 @@ const deskDtErr = kind => DESK_DT_ERRORS[kind] || (COACH_ERROR_TEXT[kind] ? coac
 function deskDtReset() { Object.assign(dt, { key: null, ctx: null, id: null, draft: null, saved: '', fresh: false, src: null, sentAt: 0, baseAt: null, copyId: null, day: 0, hist: deskDtHistory(), open: null, err: null, tgErr: '', newMeal: '' }); }
 async function deskDtLeaveOk() {
   if (!deskDtDirty()) return true;
+  // Brouillon gardé sur l'ordinateur (js/desk/drafts.js) : rien n'est perdu, il se reprend depuis le bandeau
+  if (deskDraftKept('diet')) return deskConfirm({ title: dt.src === 'sent' ? 'Quitter sans envoyer ?' : 'Quitter sans enregistrer le plan ?', text: `Ton brouillon reste gardé sur cet ordinateur : tu le reprendras depuis ${dt.ctx?.kind === 'student' ? 'la fiche de ton élève' : 'Plans diète'}.`, ok: dt.src === 'sent' ? 'Quitter sans envoyer' : 'Quitter sans enregistrer' });
   if (dt.src === 'sent') return deskConfirm({ title: 'Quitter sans envoyer ?', text: 'Tes changements pour cet élève seront perdus. Touche « Envoyer » pour qu\'il les reçoive.', ok: 'Quitter sans envoyer', danger: true });
   return deskConfirm({ title: 'Quitter sans enregistrer le plan ?', text: 'Tes changements seront perdus. Touche « Enregistrer » pour les garder dans tes plans.', ok: 'Quitter sans enregistrer', danger: true });
 }
@@ -202,7 +204,7 @@ function deskDtEditorHtml(r) {
     </div>
     <p class="gfoot dt-src">${esc(DESK_DT_SOURCES)}</p>
     <div class="savebar stick" role="region" aria-label="Enregistrement et envoi du plan">
-      <span class="grow muted">${dirty ? deskIcon('pen', 'sm') : ''}${esc(sent ? (dirty ? 'Pas encore envoyé.' : 'Envoyé.') : !dt.acc?.consent ? 'Copie des plans sur ton compte désactivée : rien n\'est gardé après l\'envoi.' : deskDtOldPhone() ? 'Mets l\'app à jour sur ton iPhone pour enregistrer ici.' : dirty ? 'Pas encore enregistré.' : 'Tout est enregistré.')}</span>
+      <span class="grow muted">${dirty ? deskIcon('pen', 'sm') : ''}${esc(sent ? (dirty ? 'Pas encore envoyé.' : 'Envoyé.') : !dt.acc?.consent ? 'Copie des plans sur ton compte désactivée : rien n\'est gardé après l\'envoi.' : deskDtOldPhone() ? 'Mets l\'app à jour sur ton iPhone pour enregistrer ici.' : dirty ? 'Pas encore enregistré.' : 'Tout est enregistré.')} ${deskDraftStatusHtml('diet')}</span>
       <button type="button" class="btn" data-dt="undo" ${dt.hist.past.length ? '' : 'disabled'} aria-keyshortcuts="Control+Z Meta+Z" aria-label="Annuler le dernier changement">Annuler</button>
       <button type="button" class="btn" data-dt="redo" ${dt.hist.future.length ? '' : 'disabled'} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z">Rétablir</button>
       <button type="button" class="btn" data-dt="send-many" ${dt.busy ? 'disabled' : ''}>${esc(student ? 'Envoyer à plusieurs élèves' : 'Envoyer à des élèves')}</button>
@@ -602,7 +604,52 @@ document.addEventListener('click', async e => {
   if (a === 'add') { deskDtPick(mealId); return; }
   if (a === 'swap') { deskDtSwapDialog(mealId, itemId); }
 });
-window.addEventListener('beforeunload', e => { if (deskDtDirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+// ── Brouillon automatique (js/desk/drafts.js) : un par élève (onglet Nutrition), un par plan (Plans diète) ──
+deskDraftRegister('diet', {
+  capture() {
+    if (!dt.draft || !dt.key || dt.err) return null;
+    const plan = deskDtClone(dt.draft), t = document.activeElement, sid = dt.ctx?.kind === 'student' ? dt.ctx.sid : null;
+    // Nom d'un repas en cours de saisie (pris en compte quand le champ est quitté) : gardé aussi
+    if (t?.dataset?.dtF === 'mealname' && t.dataset.meal) deskDtRenameMeal(dietDayObj(plan, dt.day), t.dataset.meal, t.value);
+    // Plan neuf : brouillon dès le premier aliment (un plan vide ouvert puis quitté ne laisse pas de bandeau)
+    const dirty = dt.fresh ? dietPlanDays(plan).some(d => d.meals.some(m => m.items?.length)) : deskDtSnap(plan) !== dt.saved, day = dietDayObj(plan, 0);
+    return { scope: sid ? `st:${sid}` : `lib:${dt.id}`, sid, dirty, name: plan.name, what: plural(day?.meals?.length || 0, 'repas', 'repas'),
+      word: sid ? 'envoyé' : 'enregistré', data: { key: dt.key, fresh: dt.fresh, day: dt.day, plan } };
+  },
+  // Reprise : l'éditeur rouvert à la même adresse (plan reçu par l'élève, un de mes plans), puis le brouillon dedans.
+  // Plan neuf de Plans diète jamais enregistré : recréé à son adresse, comme « Créer un plan ». Plan d'origine disparu
+  // (onglet Nutrition) : le brouillon devient un plan neuf. null : le coach est resté où il était (sortie annulée)
+  async resume(e) {
+    const x = e.data, plan = x?.plan && typeof x.plan === 'object' ? deskDtDraft(x.plan) : null;
+    const a = /^lib:([A-Za-z0-9_-]{1,64})$/.exec(x?.key || ''), b = /^st:([0-9a-f-]{1,64}):([0-9a-z_-]{1,64})$/i.exec(x?.key || '');
+    if (!plan || !(a || (b && b[1] === e.sid))) return false;
+    let ok = await deskDtGo(a ? `#/plans-diete/${a[1]}` : `#/eleve/${b[1]}/nutrition/${b[2]}`);
+    if (ok === null) return null;
+    if (!ok && a && x.fresh) { deskDtUse({ key: `lib:${a[1]}`, ctx: { kind: 'lib' }, id: a[1], plan, fresh: true, src: 'new' }); ok = true; }
+    if (!ok && b && b[2] !== 'new') ok = await deskDtGo(`#/eleve/${b[1]}/nutrition/new`);
+    if (!ok) return ok;
+    Object.assign(dt, { draft: plan, err: null, hist: deskDtHistory(), open: null, day: Math.min(Math.max(0, Number(x.day) || 0), dietPlanDays(plan).length - 1) });
+    if (x.fresh) dt.fresh = true;
+    return true;
+  },
+});
+// Adresse de l'éditeur ouverte, puis attente du plan chargé (15 s au plus). true : chargé ; false : erreur (plan
+// introuvable) ; null : le coach a annulé la sortie de l'écran d'avant (confirmation refusée)
+async function deskDtGo(hash) {
+  const key = deskDtRouteKey(hash);
+  // Changement d'adresse traité d'abord (hashchange, main.js : l'éditeur d'avant est remis à zéro, erreur comprise)
+  if (location.hash !== hash) { location.hash = hash; await new Promise(r => setTimeout(r, 0)); }
+  for (let i = 0; i < 150; i++) {
+    // Confirmation de sortie ouverte (main.js remet l'adresse d'avant tant que le coach n'a pas répondu) : on attend
+    if (deskDtRouteKey(location.hash) !== key && !document.querySelector('dialog[open]')) return null;
+    if (dt.key === key && dt.draft && !dt.err) return true;
+    if (dt.err && deskDtRouteKey(location.hash) === key) return false;
+    await new Promise(r => setTimeout(r, 100));
+  }
+  return false;
+}
+window.addEventListener('beforeunload', e => { if (deskDraftUnsafe('diet')) { e.preventDefault(); e.returnValue = ''; } });
 
 // ── Glisser-déposer des repas (poignée : souris, doigt, stylet ; flèches, Début, Fin au clavier) ──
 // Même geste que l'ordre des suivis des bilans (js/desk/templates.js) : la ligne suit le pointeur, un trait montre où

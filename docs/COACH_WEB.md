@@ -38,6 +38,7 @@ coach-web/js/desk/diet-model.js, nutrition.js  vague 4 : onglet Nutrition (plan 
 coach-web/js/desk/diet-edit-model.js, diet-editor.js  plans diète : logique pure, éditeur et envoi
 coach-web/js/desk/diet-lib.js, diet-pick.js           plans diète : liste (#/plans-diete) et Mes aliments ; dialogues (recherche Ciqual, code-barres, équivalents)
 coach-web/js/desk/install-model.js, install.js   installer le site sur cet appareil (section « Installer sur cet appareil »)
+coach-web/js/desk/drafts-model.js, drafts.js   brouillons automatiques du programme, du plan diète et du modèle de bilan (section « Brouillons automatiques ») ; css/desk-brouillon.css
 coach-web/manifest.webmanifest, sw.js, offline.html, css/offline.css, icons/   site installable (même section) ; css/desk-install.css : son rappel et sa feuille Safari
 coach-web/js/desk/diet-shop.js       plans diète : aperçu de la liste de courses d'un plan (règles de js/data/shopping.js, lecture seule)
 coach-web/js/desk/visio.js  visio : boutons « Appel vidéo » et « Proposer une visio » de la fiche, visios prévues, appel qui sonne, écran d'appel commun avec l'app (docs/VISIO.md)
@@ -76,6 +77,49 @@ et `onAccountChange` sans effet. Conséquence voulue : les écouteurs des module
 `coach_state` au premier plan, envoi des pesées d'un élève, caches `mdlf_*`) ne font jamais rien sur un ordinateur.
 L'appli web lit le serveur par ses propres appels (`deskRpc`) et ne garde rien hors de la mémoire de l'onglet. La
 clé publique et l'adresse du projet sont identiques à `ACCOUNT_CONFIG` (vérifié par le test unitaire).
+
+## Brouillons automatiques (06/12/2026, branche brouillons)
+
+Pourquoi : un coach a perdu un programme de 3 séances préparé pour un élève, fenêtres fermées (ou ordinateur éteint)
+avant « Envoyer ». Rien n'était gardé hors de la mémoire de l'onglet ; le navigateur prévenait seulement que les
+changements « ne seraient pas enregistrés ». Le programme perdu n'est récupérable nulle part : un programme ne part au
+serveur qu'à l'envoi (`coach_send_programme`), aucune RPC de brouillon ni envoi partiel n'existait.
+
+- **Éditeurs** : programme d'un élève (nouveau, ou modification de celui qu'il a reçu), plan diète (onglet Nutrition
+  d'un élève, ou Plans diète), modèle de bilan (Mes bilans). Chacun s'inscrit dans `js/desk/drafts.js`
+  (`deskDraftRegister` : `capture()`, `resume()`), à la fin de son fichier.
+- **Quand** : 300 ms après chaque geste (rendu ou frappe, même dans un champ pas encore quitté), et aussitôt quand la
+  page part ou passe en arrière-plan (`pagehide`, `visibilitychange`). Mention discrète dans la barre d'envoi :
+  « Brouillon enregistré · il y a 2 s ».
+- **Où** : dans le stockage de la session (`deskStore`) : localStorage avec « Rester connecté » (défaut), sinon
+  sessionStorage (l'onglet fermé, tout part avec la session). Clé `mdlf_coach_web_draft:<coach>:<éditeur>:<portée>` :
+  un brouillon par coach, par élève (programme ; plan diète de l'onglet Nutrition), par plan (Plans diète) ou par modèle
+  de bilan. Bornes (`js/desk/drafts-model.js`) : 300 000 caractères par brouillon, 1 500 000 en tout, 30 brouillons,
+  30 jours ; au-delà, les plus anciens partent.
+- **Au retour** : bandeau « Tu as un brouillon non envoyé : « Programme de Léa » (3 séances, modifié hier à 21 h 40) »
+  avec **Reprendre** et **Supprimer**, sur la fiche de l'élève (donc aussi dans ses éditeurs Programme et Nutrition),
+  sur Plans diète et sur Mes bilans. Un brouillon pas encore repris n'est jamais écrasé : l'éditeur ouvert sur la même
+  portée n'écrit rien tant que le coach n'a pas choisi (la mention le dit, la fermeture de l'onglet reste confirmée).
+- **Effacé** quand l'éditeur n'a plus de changement : envoi ou enregistrement réussi, « Annuler les changements »,
+  ou Supprimer. Jamais avant (un envoi refusé garde le brouillon).
+- **Quitter** l'onglet du navigateur ne demande plus confirmation si le brouillon est gardé ; quitter un éditeur dans
+  le site le demande toujours, avec la vérité (« Ton brouillon reste gardé sur cet ordinateur… »). Remplacer le
+  programme de l'éditeur par un autre (même brouillon) dit, lui, que ces changements partent.
+- **Sécurité (ordinateur partagé)** : « Se déconnecter de cet ordinateur » efface les brouillons ; sans « Rester
+  connecté », ils partent avec la session (onglet fermé, 30 minutes sans geste, `deskSignOut`) ; un autre compte qui se
+  connecte efface ceux du compte d'avant (`deskDraftMetas`) ; la clé et le contenu portent l'identifiant du coach, un
+  brouillon d'un autre coach n'est jamais lu. Données reprises vérifiées (`deskDraftProgOk`, `deskDraftCkOk`,
+  `cleanDietPlan`) et toujours affichées par `esc()`.
+- **Pas fait (exprès)** : copie des brouillons sur le serveur (retrouver un brouillon depuis un autre ordinateur). Il
+  faudrait une table privée (RLS, coach seul), une migration en production et une règle de conflit entre deux
+  ordinateurs ; à faire dans un chantier à part si le besoin revient.
+- **Embarquée dans l'app (iPad)** : aucun brouillon (le stockage de la vue web part à sa fermeture : promettre
+  « gardé » serait faux) ; les confirmations de sortie gardent « Tes changements seront perdus ».
+- **Deux onglets** : un brouillon effacé ou écrit dans l'autre onglet est relu (bandeaux), et celui que l'onglet
+  courant écrit est réécrit au passage suivant. « Reprendre » alors que l'éditeur a des changements non gardés
+  demande confirmation ; gardés, ils deviennent un brouillon à reprendre comme les autres.
+- Tests : `tests/unit/coach-web-drafts.mjs` (logique pure), `tests/test_coach_web_brouillons.py` (E2E Chromium et
+  WebKit, sombre et clair).
 
 ## Connexion et sécurité
 

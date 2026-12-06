@@ -1,0 +1,11 @@
+/* MDLF Coach sur ordinateur : brouillons automatiques des éditeurs (js/desk/drafts.js ; docs/COACH_WEB.md,
+   « Brouillons automatiques »). Bandeau « Tu as un brouillon non envoyé… » (Reprendre, Supprimer) et mention discrète
+   « Brouillon enregistré · il y a 2 s » dans la barre d'envoi. */
+
+.draft-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: var(--cell); color: var(--label); border-radius: 12px; padding: 8px 8px 8px 14px; margin: 0 0 16px; font-size: 15px; line-height: 1.4; }
+.draft-bar > svg { color: var(--label2); flex: none; }
+.draft-bar .grow { flex: 1 1 260px; min-width: 0; }
+.draft-acts { display: flex; flex-wrap: wrap; gap: 4px; }
+.draft-st { color: var(--label2); font-size: 13px; font-weight: 400; }
+.draft-st:empty { display: none; }
+@media (max-width: 520px) { .draft-bar { padding: 10px 12px; } .draft-acts { width: 100%; } }
