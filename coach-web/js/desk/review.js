@@ -140,7 +140,8 @@ async function deskRvSave(send) {
     cur.review = { reply: String(r.data.reply ?? ''), score: r.data.score ?? null, at: Date.parse(r.data.reviewed_at) || Date.now(), sent: true };
     delete rv.drafts[cur.id];
     rv.busy = false; deskRender();
-    deskOpenStudent(route.id, { force: true });
+    // Relecture de la fiche seulement si le coach y est encore (pas d'ouverture forcée d'un autre élève)
+    if (deskRoute().id === route.id) deskOpenStudent(route.id, { force: true });
     await deskConfirm({ title: 'Réponse déjà envoyée', text: `Tu as déjà envoyé ta réponse à ${name} depuis un autre appareil : c'est elle que ${name} lit, ton brouillon ne l'a pas remplacée. Ton brouillon : « ${reply} »`, ok: 'OK', cancel: false });
     return;
   }

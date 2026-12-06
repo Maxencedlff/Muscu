@@ -74,20 +74,57 @@ export default function ({ test, run, reset, assert, sameJSON, ROOT }) {
 
   // ── Synchro du compte ──
   const call = (expr) => run(`(() => { ${expr} })()`);
-  const legs = n => Array.from({ length: n }, (_, i) => ({ id: 'l' + i, name: 'Legs ' + i, sets: 3 }));
-
-  test('synchro : deux appareils, un exercice ajouté sur l\'iPad n\'est pas effacé par une séance faite hors ligne sur l\'iPhone', () => {
+  
+  // Audit RSSI du 06/12 (B1, M1, M2) : les programmes sont réunis programme entier par programme entier, Mes programmes
+  // n'est réuni qu'au premier lien
+  test('synchro : premier lien, le ppl par défaut de l\'appareil ne double pas le ppl du compte (6 exercices, pas 12)', () => {
     const r = call(`
-      const base = { history: [{ id: 'x' }], unit: 'kg', programmes: { ppl: { exercises: { legs: ${j(legs(6))}, push: [{ id: 'p0', name: 'DC', sets: 4, lastWeight: '60' }] }, timers: { push: 100, legs: 50 } } } };
-      const ipad = JSON.parse(JSON.stringify(base)); ipad.programmes.ppl.exercises.legs.push({ id: 'fb', name: 'Fentes bulgares', sets: 3 });
-      const iphone = JSON.parse(JSON.stringify(base)); iphone.programmes.ppl.timers.push = 900; iphone.programmes.ppl.exercises.push[0].lastWeight = '62.5';
-      const meta = { profileHash: syncHash(profilePayload(base)), profileAt: 't0' };
-      applyRemoteProfile(iphone, { doc: profilePayload(ipad), updated_at: 't1' }, meta);
-      return { legs: iphone.programmes.ppl.exercises.legs.map(e => e.name), w: iphone.programmes.ppl.exercises.push[0].lastWeight, t: iphone.programmes.ppl.timers };`);
-    assert.ok(r.legs.includes('Fentes bulgares'), `Legs : ${r.legs}`);
-    assert.equal(r.legs.length, 7);
-    assert.equal(r.w, '62.5', 'charge montée gardée');
-    assert.equal(r.t.push, 900);
+      const d = makeDefaultData(); d.history = [{ id: 'h1', programme: 'u_x', category: 'a', date: 1795000000000, exercises: [] }];
+      const acc = makeDefaultData(); acc.programmes.ppl.exercises.push[0].lastWeight = '80';
+      const meta = emptySyncMeta('u1');
+      applyRemoteProfile(d, { doc: profilePayload(acc), updated_at: 't1' }, meta);
+      return { n: d.programmes.ppl.exercises.push.length, acc: acc.programmes.ppl.exercises.push.length, w: d.programmes.ppl.exercises.push[0].lastWeight };`);
+    assert.equal(r.n, r.acc, `push : ${r.n} exercices, compte : ${r.acc}`);
+    assert.equal(r.w, '80', 'version du compte');
+  });
+
+  test('synchro : premier lien, le ppl par défaut intact n\'est pas ajouté à Mes programmes du compte qui ne l\'a pas', () => {
+    const r = call(`
+      const d = makeDefaultData(); d.userProgrammes.u_new = { name: 'Neuf', sessions: { a: { label: 'A' } }, order: ['a'] };
+      d.programmes.u_new = { exercises: { a: [] }, timers: {}, cooldowns: {} }; d.myProgrammes = ['ppl', 'u_new'];
+      const acc = { unit: 'kg', activeProgramme: 'u_old', myProgrammes: ['u_old'], userProgrammes: { u_old: { name: 'Vieux', sessions: {} } }, programmes: {} };
+      applyRemoteProfile(d, { doc: acc, updated_at: 't1' }, emptySyncMeta('u1'));
+      const d2 = makeDefaultData(); d2.history = [{ id: 'h', programme: 'ppl', category: 'push', date: 1795000000000, exercises: [] }];
+      applyRemoteProfile(d2, { doc: acc, updated_at: 't1' }, emptySyncMeta('u1'));
+      return { mine: d.myProgrammes, used: d2.myProgrammes };`);
+    sameJSON(r.mine, ['u_old', 'u_new']);
+    sameJSON(r.used, ['u_old', 'ppl'], 'ppl utilisé ici : gardé');
+  });
+
+  test('synchro : un exercice supprimé ici ne revient pas quand l\'autre appareil a fait une séance', () => {
+    const r = call(`
+      const d = makeDefaultData(); d.history = [{ id: 'h1', programme: 'ppl', category: 'pull', date: 1795000000000, exercises: [] }];
+      const base = JSON.parse(JSON.stringify(d));
+      const meta = emptySyncMeta('u1'); meta.profileHash = syncHash(profilePayload(d)); meta.profileCore = profileCoreHash(profilePayload(d));
+      const victim = d.programmes.ppl.exercises.push[0].id;
+      d.programmes.ppl.exercises.push.splice(0, 1);
+      const rem = JSON.parse(JSON.stringify(base)); rem.programmes.ppl.timers.pull = 1796000000000;
+      applyRemoteProfile(d, { doc: profilePayload(rem), updated_at: 't1' }, meta);
+      return d.programmes.ppl.exercises.push.some(e => e.id === victim);`);
+    assert.equal(r, false);
+  });
+
+  test('synchro : un programme retiré de Mes programmes ici ne revient pas', () => {
+    const r = call(`
+      const d = makeDefaultData(); d.history = [{ id: 'h1', programme: 'ppl', category: 'pull', date: 1795000000000, exercises: [] }];
+      d.myProgrammes = ['ppl', 'fb'];
+      const base = JSON.parse(JSON.stringify(d));
+      const meta = emptySyncMeta('u1'); meta.profileHash = syncHash(profilePayload(d)); meta.profileCore = profileCoreHash(profilePayload(d));
+      d.myProgrammes = ['ppl'];
+      const rem = JSON.parse(JSON.stringify(base)); rem.weeklyGoal = 5;
+      applyRemoteProfile(d, { doc: profilePayload(rem), updated_at: 't1' }, meta);
+      return { mine: d.myProgrammes, goal: d.weeklyGoal };`);
+    sameJSON(r.mine, ['ppl']);
   });
 
   test('synchro : premier lien d\'un appareil sans séance, le programme créé dessus est gardé et part sur le compte', () => {

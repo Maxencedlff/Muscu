@@ -244,6 +244,30 @@ export default function ({ test, run, reset, assert, sameJSON }) {
     run(`localStorage.removeItem(SIGNED_OUT_KEY); localStorage.removeItem(SESSION_ENDED_KEY)`);
   });
 
+  test('bilans élève : carte de reconnexion fermée ou déconnexion voulue, aucune clé mdlf_checkin* ne reste (audit du 06/12)', async () => {
+    const left = () => run(`(() => { const out = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('mdlf_checkin')) out.push(k); } return out; })()`);
+    // Session finie ailleurs : file et brouillons gardés, puis la carte « Ta session a pris fin » est fermée
+    setup();
+    await run('checkinRefresh()');
+    run(`__srv.offline = true`);
+    await run(`checkinSend(${j(ID1)}, { weight: 62.4 })`);
+    run(`checkinDraftSave(${j(ID2)}, { answers: { weight: 63 } }); localStorage.setItem('mdlf_checkin_seen', '{}')`);
+    run(`localStorage.removeItem(SIGNED_OUT_KEY); localStorage.setItem(SESSION_ENDED_KEY, '1'); account.user = null; ckReset(null)`);
+    assert.ok(left().length, 'gardées tant que la carte est là');
+    run('accountDismissReconnect()');
+    sameJSON(left(), [], 'carte fermée : tout part');
+    // Déconnexion voulue (Réglages › Se déconnecter)
+    setup();
+    await run('checkinRefresh()');
+    run(`__srv.offline = true`);
+    await run(`checkinSend(${j(ID1)}, { weight: 62.4 })`);
+    run(`localStorage.setItem('mdlf_checkin_seen', '{}')`);
+    await run(`(async () => { const saved = sb; sb = { auth: { signOut: async () => ({ error: null }) }, rpc: async () => ({ data: null, error: null }) };
+      try { await accountSignOut(); } finally { sb = saved; } })()`);
+    sameJSON(left(), [], 'déconnexion voulue : tout part');
+    run(`localStorage.removeItem(SIGNED_OUT_KEY); localStorage.removeItem(SESSION_ENDED_KEY)`);
+  });
+
   test('bilans élève : notification checkin et rappel → écran du bilan', () => {
     sameJSON(run(`pushTarget({ kind: 'checkin', ref: ${j(ID1)} })`), { tab: 'train', screen: 'checkin', params: [ID1] });
     sameJSON(run(`pushTarget({ kind: 'checkin_reminder', ref: ${j(ID1)} })`), { tab: 'train', screen: 'checkin', params: [ID1] });

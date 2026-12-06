@@ -70,7 +70,10 @@ def t_feuille_saisie(bench, eng, dev, theme):
         page.evaluate("addMeasuresSheet(); null")
         page.wait_for_selector('.sheet .bm-in')
         page.locator('.sheet .bm-in').first.fill('81')
-        page.mouse.click(10, 10)   # fond assombri au-dessus de la feuille
+        # Toucher sur le voile de la feuille (coin haut, au-dessus du panneau), puis attente de la confirmation : un clic
+        # aux coordonnées de la page pouvait tomber pendant l'animation d'entrée ou sur la barre d'état
+        page.locator('.sheet-root .sheet__backdrop').last.click(position={'x': 20, 'y': 20})
+        page.wait_for_selector('.ios-dialog__btn', timeout=5000)
         settle(page)
         acts = page.locator('.ios-dialog__btn').all_inner_texts()
         R.check(page.locator('.sheet .bm-in').count() > 0 and 'Ignorer la saisie' in acts, f'{t} toucher à côté : confirmation demandée {acts}')

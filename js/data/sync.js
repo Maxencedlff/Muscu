@@ -442,37 +442,13 @@ function mergeChoiceProfile(d, local, remoteDoc) {
   planAliasesStore(d, mergePlanAliases(local, remoteDoc));
 }
 
-// Données des programmes modifiées des deux côtés (programmes) : réunies programme par programme, puis séance par séance
-// et exercice par exercice. Chaque séance faite touche le programme (délais, dernière charge) : réunir au niveau du
-// programme entier perdait un exercice ajouté sur l'autre appareil. Exercice présent des deux côtés : la version du côté
-// qui gagne (remoteWins), ajouté d'un seul côté : gardé, placé après son voisin. Délais : le plus récent.
-function mergeProgrammesData(local, remote, remoteWins) {
-  const out = { ...local };
-  for (const [id, rp] of Object.entries(remote)) {
-    const lp = local[id];
-    if (!lp || typeof lp !== 'object' || !rp || typeof rp !== 'object') { if (!lp || remoteWins) out[id] = rp; continue; }
-    const [win, lose] = remoteWins ? [rp, lp] : [lp, rp];
-    const m = { ...lose, ...win };
-    const wx = win.exercises && typeof win.exercises === 'object' ? win.exercises : {}, lx = lose.exercises && typeof lose.exercises === 'object' ? lose.exercises : {};
-    m.exercises = { ...lx, ...wx };
-    for (const cat of Object.keys(lx)) {
-      if (!Array.isArray(lx[cat]) || !Array.isArray(wx[cat])) continue;
-      const list = wx[cat].slice(), ids = new Set(list.map(e => e?.id));
-      lx[cat].forEach((e, i) => {
-        if (!e || ids.has(e.id)) return;
-        const prev = i > 0 ? list.findIndex(x => x?.id === lx[cat][i - 1]?.id) : -1;
-        list.splice(prev + 1 || (i === 0 ? 0 : list.length), 0, e);
-        ids.add(e.id);
-      });
-      m.exercises[cat] = list;
-    }
-    if (lp.timers && rp.timers && typeof lp.timers === 'object' && typeof rp.timers === 'object') {
-      m.timers = { ...rp.timers, ...lp.timers };
-      for (const [c, t] of Object.entries(rp.timers)) if (typeof t === 'number' && !(lp.timers[c] >= t)) m.timers[c] = t;
-    }
-    out[id] = m;
-  }
-  return out;
+// Programme ppl par défaut jamais touché sur cet appareil (aucune séance ppl, exercices et délais d'usine ; les
+// identifiants d'exercices, tirés au hasard, ne comptent pas). Au premier lien, il n'est pas ajouté à Mes programmes
+// du compte qui ne l'a pas
+function pplUntouched(d) {
+  if ((d.history || []).some(h => h?.programme === 'ppl')) return false;
+  const strip = p => JSON.stringify(p, (k, v) => k === 'id' ? undefined : v);
+  return !d.programmes?.ppl || strip(d.programmes.ppl) === strip(makeProgData('ppl'));
 }
 
 function applyRemoteProfile(d, remote, meta) {
@@ -516,12 +492,17 @@ function applyRemoteProfile(d, remote, meta) {
     return true;
   }
   const remoteWins = meta.profileHash == null;
+  const pplFresh = remoteWins && pplUntouched(d);   // lu avant que les programmes du compte ne le remplacent
   for (const [k, v] of Object.entries(doc)) {
     if (SYNC_DIET_ALL_KEYS.includes(k) || SYNC_DEFIS_KEYS.includes(k) || SYNC_CHOICE_KEYS.includes(k)) continue;
     const both = SYNC_UNION_KEYS.includes(k) && v && typeof v === 'object' && d[k] && typeof d[k] === 'object';
-    if (both && k === 'programmes') d[k] = mergeProgrammesData(d[k], v, remoteWins);
-    // Mes programmes : la liste des deux côtés réunie (un programme créé ici avant la connexion reste dans la liste)
-    else if (k === 'myProgrammes' && Array.isArray(v) && Array.isArray(d[k])) d[k] = [...new Set(remoteWins ? [...v, ...d[k]] : [...d[k], ...v])];
+    // Mes programmes, premier lien seulement : la liste des deux côtés réunie (un programme créé ici avant la connexion
+    // reste dans la liste). Ensuite, la version locale gagne comme les autres réglages : un programme retiré ici ne
+    // revient pas
+    if (remoteWins && k === 'myProgrammes' && Array.isArray(v) && Array.isArray(d[k])) {
+      const skipPpl = pplFresh && !v.includes('ppl');
+      d[k] = [...new Set([...v, ...d[k].filter(id => !(skipPpl && id === 'ppl'))])];
+    }
     else if (both) d[k] = remoteWins ? { ...d[k], ...v } : { ...v, ...d[k] };
     else if (remoteWins || d[k] === undefined) d[k] = v;
   }
