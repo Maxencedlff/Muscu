@@ -864,7 +864,11 @@ puis se modifie comme tout programme envoyé. Fonction nouvelle : déclarée dan
     superset, séances, envoi, puis l'app de l'élève ; iPad au doigt).
 - **Superset et nom de la séance** (06/12/2026, demande d'un coach, publiés sur le site sans attendre la build ; le reste
   de la vague A de la branche coach-a part avec la build) :
-  - Réglages d'un exercice › **« Enchaîner avec … »** (interrupteur) : `deskPgToggleLink` (`js/desk/prog-model.js`) pose
+  - **sur la ligne de l'exercice**, à gauche de « Réglages » : bouton **« Superset »** (enchaîne avec l'exercice suivant,
+    un clic depuis un programme ouvert) ; dans un groupe, **« Défaire »** à la même place. Lettres **A1, A2** (`ssTags`,
+    comme la séance de l'app) devant les noms, lignes du groupe sur fond gris avec un filet à gauche. Sous 1440 px, les
+    lignes passent en libellés au-dessus des champs (le tableau sortait de la liste entre 1240 et 1360 px) ;
+  - aussi dans Réglages d'un exercice › **« Enchaîner avec … »** (interrupteur) : `deskPgToggleLink` (`js/desk/prog-model.js`) pose
     un même `ss` neuf sur les deux blocs voisins (superset, tri-set, circuit jusqu'à `SS_MAX` = 5), ou coupe le groupe
     après l'exercice ; `ssNormalize` retire un `ss` resté seul. Même modèle que l'app (`js/data/supersets.js`), lu par
     les applis déjà installées depuis Coach V1 (`ss` dans `cleanSentProgramme`) : aucune fonction nouvelle côté app ;

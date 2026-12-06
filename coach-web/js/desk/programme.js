@@ -99,7 +99,8 @@ function deskPgRowHtml(e, at, rows, name, xs = [e], sess = { exercises: xs }) {
   const tag = intensText(e, { short: true });
   const role = blockRole(e) ? ` <span class="tag">${esc(blockRoleLabel(e))}</span>` : '';   // js/data/blocks.js
   const muscles = (catalogueEntry(e.name)?.primary || []).slice(0, 3).map(muscleLabel).filter(Boolean).join(', ');
-  const exCell = `<div class="pg-ex"><b>${esc(blockName(e, xs))}</b>${role}${tag ? ` <span class="tag">${esc(tag.charAt(0).toUpperCase() + tag.slice(1))}</span>` : ''}${at.block.length > 1 ? ` <span class="tag">${esc(ssKind(at.block.length))}</span>` : ''}
+  const sst = ssTags(xs)[xs.indexOf(e)];   // A1, A2… comme dans la séance de l'app (js/data/supersets.js)
+  const exCell = `<div class="pg-ex">${sst ? `<span class="pg-sst" aria-hidden="true">${sst}</span>` : ''}<b>${esc(blockName(e, xs))}</b>${role}${tag ? ` <span class="tag">${esc(tag.charAt(0).toUpperCase() + tag.slice(1))}</span>` : ''}${at.block.length > 1 ? ` <span class="tag">${esc(ssKind(at.block.length))}</span>` : ''}
     ${muscles ? `<small>${esc(muscles)}</small>` : ''}${e.consigne ? `<span class="cons">${esc(`« ${e.consigne} »`)}</span>` : ''}</div>`;
   const repsCell = !reps ? `<span class="muted">${esc(measureOf(e) === 'time' ? 'Maintien' : 'Cardio')}</span>`
     : rp.fixed ? `${deskPgIn(`pg-hi-${k}`, 'repMax', k, rp.hi, `Reps fixes, ${e.name}`)}<span class="muted">reps</span>`
@@ -124,11 +125,20 @@ function deskPgRowHtml(e, at, rows, name, xs = [e], sess = { exercises: xs }) {
     <div class="pg-c pg-load"><span class="pg-l" aria-hidden="true">Charge (kg)</span><span class="pg-v">${loadCell}</span></div>
     <div class="pg-c pg-rest"><span class="pg-l" aria-hidden="true">Repos</span><span class="pg-v">${deskPgRestSel(e, `pg-rest-${k}`)}</span></div>
     <div class="pg-c pg-last"><span class="pg-l" aria-hidden="true">La dernière fois</span><span class="pg-v blk">${lastCell}</span></div>
-    <div class="pg-act"><button type="button" class="btn link" data-pg="open" data-k="${k}" aria-expanded="${open}" aria-controls="pg-set-${k}" id="pg-open-${k}">Réglages<span class="sr">${esc(`, ${e.name}`)}</span></button></div>
+    <div class="pg-act">${deskPgSsBtn(e, sess)}<button type="button" class="btn link" data-pg="open" data-k="${k}" aria-expanded="${open}" aria-controls="pg-set-${k}" id="pg-open-${k}">Réglages<span class="sr">${esc(`, ${e.name}`)}</span></button></div>
     ${open ? deskPgSettingsHtml(e, at, name, sess) : ''}
   </li>`;
 }
 
+// Sur la ligne, sans ouvrir Réglages : « Superset » (enchaîne avec l'exercice suivant) ou « Défaire » (coupe le
+// superset après cet exercice). Dernier exercice, ou circuit déjà plein : rien
+function deskPgSsBtn(e, s) {
+  const k = e._k, next = s.exercises[s.exercises.indexOf(e) + 1];
+  if (!next || !deskPgCanLink(s, k)) return '';
+  const on = deskPgLinked(s, k);
+  const label = on ? `Défaire le superset de ${e.name} et ${next.name}` : `Superset : enchaîner ${e.name} avec ${next.name}`;
+  return `<button type="button" class="btn link pg-ssb${on ? ' on' : ''}" data-pg="link" data-k="${k}" id="pg-ssb-${k}" aria-pressed="${on}" title="${esc(label)}" aria-label="${esc(label)}">${deskIcon(on ? 'close' : 'link', 'sm')}${on ? 'Défaire' : 'Superset'}</button>`;
+}
 // « Enchaîner avec le suivant » : superset (interrupteur, même modèle que l'app) ; dernier exercice : rien à enchaîner
 function deskPgLinkHtml(e, s) {
   const k = e._k, next = s.exercises[s.exercises.indexOf(e) + 1];
@@ -420,7 +430,8 @@ document.addEventListener('click', async e => {
   if (a === 'link' && x) {
     const next = x.s.exercises[x.s.exercises.indexOf(x.e) + 1], res = deskPgToggleLink(x.s, x.e._k);
     if (!res) return;
-    deskRender(); document.getElementById(`pg-link-${x.e._k}`)?.focus();
+    const from = el.id;
+    deskRender(); (document.getElementById(from) || document.getElementById(`pg-ssb-${x.e._k}`) || document.getElementById(`pg-open-${x.e._k}`))?.focus();
     const b = deskPgBlockOf(x.s, x.e._k);
     say(res === 'join' ? `${deskPgBlockName(b.blocks[b.bi])} : enchaînés, sans repos entre eux` : `${x.e.name} et ${next.name} ne sont plus enchaînés`);
     return;

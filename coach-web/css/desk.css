@@ -587,14 +587,7 @@ svg.bar { display: block; width: 100%; height: 6px; margin-top: 7px; }
   .msg-page, .msg-page:not(.has-sel) { grid-template-columns: 300px minmax(0, 1fr); }
   .msg-side { display: none; }
   .cols.msgc { grid-template-columns: minmax(0, 1fr); }
-  .pg-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 16px; }
-  .pg-hdr { display: none; }
-  .pg-ex { flex: 1 1 calc(100% - 140px); }
-  .pg-act { order: 1; margin-left: auto; }
-  .pg-c { order: 2; display: flex; flex-direction: column; gap: 4px; }
-  .pg-l { display: block; color: var(--label2); font-size: 12.5px; }
-  .pg-last { flex: 1 1 200px; }
-  .pg-set { order: 3; flex: 1 1 100%; }
+  /* lignes de l'onglet Programme : css/desk-prog.css (sous 1440 px, libellés au-dessus des champs) */
   .pg-info { text-align: left; }
   .cols.nut { grid-template-columns: minmax(0, 1fr); }
 }

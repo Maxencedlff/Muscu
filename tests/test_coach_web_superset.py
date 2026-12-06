@@ -15,6 +15,7 @@ $PPL_SCRATCH/shots/coach-web-superset/ (échecs : coach-web-superset-echecs/).
 """
 import os
 import sys
+import time
 import traceback
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -50,34 +51,46 @@ def coach(browser, url, engine, theme):
     ctx, page = open_desk(browser, url, width=1440, height=900, theme=theme, v4=True, checkins=True)
     try:
         go(page, '#/eleve/LEA/programme', '.pg-row[data-k]')
-        page.click(f'{row(DM)} [data-pg=open]')
-        sw = f'{row(DM)} [data-pg=link]'
-        page.wait_for_selector(sw)
-        check(page.inner_text(f'{row(DM)} .pg-link').strip().startswith(f'Enchaîner avec {EL}'), f'{tag} : libellé {page.inner_text(f"{row(DM)} .pg-link")!r}')
-        check(page.get_attribute(sw, 'aria-checked') == 'false', f'{tag} : pas encore enchaîné')
-        # Dernier exercice : rien à enchaîner
-        page.click(f'{row("Curl incliné haltères")} [data-pg=open]')
-        check(page.locator(f'{row("Curl incliné haltères")} [data-pg=link]').count() == 0, f'{tag} : dernier exercice sans interrupteur')
-        page.click(f'{row(DM)} [data-pg=open]')
-
-        # Créé
-        page.click(sw)
-        check(page.get_attribute(sw, 'aria-checked') == 'true' and page.locator('.pg-row.ss').count() == 2, f'{tag} : superset créé')
-        check(page.evaluate('document.activeElement.id').startswith('pg-link-'), f'{tag} : focus gardé sur l\'interrupteur')
+        # Parcours « coach pressé » : programme existant ouvert, superset Développé militaire + Élévations latérales.
+        # Le bouton « Superset » est sur la ligne (pas dans Réglages) : un seul clic.
+        btn = f'{row(DM)} .pg-act [data-pg=link]'
+        check(page.inner_text(btn).strip() == 'Superset', f'{tag} : bouton {page.inner_text(btn)!r}')
+        check(page.get_attribute(btn, 'aria-label') == f'Superset : enchaîner {DM} avec {EL}', f'{tag} : nom lu {page.get_attribute(btn, "aria-label")!r}')
+        check(page.locator(f'{row("Curl incliné haltères")} .pg-act [data-pg=link]').count() == 0, f'{tag} : dernier exercice sans bouton')
+        clicks, t0 = 0, time.monotonic()
+        page.click(btn); clicks += 1
+        wait_js(page, "document.querySelectorAll('.pg-row.ss').length === 2")
+        secs = round(time.monotonic() - t0, 2)
+        print(f'parcours {tag} : superset de 2 exercices en {clicks} clic ({secs} s)')
+        check(clicks <= 2, f'{tag} : {clicks} clics')
         a, b = ex_of(page, DM), ex_of(page, EL)
         check(a.get('ss') and a.get('ss') == b.get('ss'), f'{tag} : même ss {a.get("ss")} {b.get("ss")}')
+        check(page.evaluate("[...document.querySelectorAll('.pg-row.ss .pg-sst')].map(x => x.textContent)") == ['A1', 'A2'], f'{tag} : lettres A1, A2')
         check('Superset' in page.inner_text(row(EL)), f'{tag} : étiquette Superset')
-        # Défait
-        page.click(sw)
-        check(page.get_attribute(sw, 'aria-checked') == 'false' and page.locator('.pg-row.ss').count() == 0, f'{tag} : superset défait')
-        check('ss' not in ex_of(page, DM) and 'ss' not in ex_of(page, EL), f'{tag} : plus de ss')
-        # Recréé, pour l'envoi
-        page.click(sw)
-        check(page.locator('.pg-row.ss').count() == 2, f'{tag} : superset recréé')
+        check(page.inner_text(btn).strip() == 'Défaire' and page.get_attribute(btn, 'aria-pressed') == 'true', f'{tag} : « Défaire » à la place')
+        check(page.evaluate('document.activeElement.id') == page.get_attribute(btn, 'id'), f'{tag} : focus gardé sur le bouton')
         no_hscroll(page, f'{tag} programme')
         small = small_targets(page)
         check(not small, f'{tag} : cibles de moins de 44 px {small[:5]}')
         snap(page, os.path.join(OUT, f'superset_{engine}_{theme}.png'))
+        # Défait d'un clic sur la ligne
+        page.click(btn)
+        check(page.locator('.pg-row.ss').count() == 0 and 'ss' not in ex_of(page, DM) and 'ss' not in ex_of(page, EL), f'{tag} : superset défait')
+        check(page.inner_text(btn).strip() == 'Superset', f'{tag} : « Superset » revient')
+        # Aussi dans Réglages (« Enchaîner avec … »)
+        page.click(f'{row(DM)} [data-pg=open]')
+        sw = f'{row(DM)} .pg-link [data-pg=link]'
+        check(page.inner_text(f'{row(DM)} .pg-link').strip().startswith(f'Enchaîner avec {EL}'), f'{tag} : libellé {page.inner_text(f"{row(DM)} .pg-link")!r}')
+        page.click(sw)
+        check(page.get_attribute(sw, 'aria-checked') == 'true' and page.locator('.pg-row.ss').count() == 2, f'{tag} : recréé depuis Réglages')
+        page.click(f'{row(DM)} [data-pg=open]')
+        # Écran plus étroit (1240 px, lignes sans tableau) : rien ne dépasse
+        page.set_viewport_size({'width': 1240, 'height': 900})
+        page.wait_for_timeout(200)
+        no_hscroll(page, f'{tag} programme 1240 px')
+        over = page.evaluate("Math.max(...[...document.querySelectorAll('.pg-row[data-k] > *')].map(c => c.getBoundingClientRect().right)) - document.querySelector('.pg-list').getBoundingClientRect().right")
+        check(over <= 0, f'{tag} : colonnes qui sortent de la liste à 1240 px ({over} px)')
+        page.set_viewport_size({'width': 1440, 'height': 900})
 
         # Séance renommée (programme déjà envoyé : la clé reste)
         page.fill('#pg-sname', 'Push')
