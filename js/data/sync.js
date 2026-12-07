@@ -461,18 +461,34 @@ function progStrip(programmes) {
   return JSON.parse(JSON.stringify(programmes ?? null, (k, v) => (PROG_DERIVED.includes(k) ? undefined : v)));
 }
 const sameStripped = (a, b) => stableJson(progStrip(a)) === stableJson(progStrip(b));
+// Listes de séances des programmes modifiables (séances perso : customSessions ; programmes créés : userProgrammes[id].sessions),
+// par identifiant de programme (celui de doc.programmes) : { custom: {...}, u_x: {...} }
+function progSessionLists(doc) {
+  const out = {};
+  if (isPlainObj(doc.customSessions)) out.custom = doc.customSessions;
+  if (isPlainObj(doc.userProgrammes)) {
+    for (const [id, up] of Object.entries(doc.userProgrammes)) if (isPlainObj(up?.sessions)) out[id] = up.sessions;
+  }
+  return JSON.parse(JSON.stringify(out));
+}
+const progBaseHash = b => syncHash({ programmes: b.programmes, myProgrammes: b.myProgrammes, sessions: b.sessions });
 // Base enregistrée en même temps que l'empreinte du profil du compte (meta.profileHash) : partout où l'appareil sait
-// ce qu'il y a sur le compte (identique, reçu, envoyé)
+// ce qu'il y a sur le compte (identique, reçu, envoyé). ph : l'empreinte qu'elle accompagne. Une version d'avant ce
+// champ (retour arrière de l'app) met à jour meta.profileHash sans toucher la base : périmée, elle est refusée
 function noteServerProfile(meta, doc, hash = syncHash(doc)) {
   meta.profileHash = hash; meta.profileCore = profileCoreHash(doc); meta.dietPlans = dietPlanHashes(doc.dietPlans);
-  const p = { programmes: isPlainObj(doc.programmes) ? progStrip(doc.programmes) : {}, myProgrammes: Array.isArray(doc.myProgrammes) ? doc.myProgrammes.slice() : null };
-  meta.progBase = { u: meta.userId ?? null, h: syncHash(p), ...p };
+  const p = { programmes: isPlainObj(doc.programmes) ? progStrip(doc.programmes) : {}, myProgrammes: Array.isArray(doc.myProgrammes) ? doc.myProgrammes.slice() : null,
+    sessions: progSessionLists(doc) };
+  meta.progBase = { u: meta.userId ?? null, ph: hash, h: progBaseHash(p), ...p };
 }
-// Base sûre ou null : même compte, empreinte intacte (stockage abîmé, état d'une autre version : on ne s'en sert pas)
+// Base sûre ou null : même compte, notée avec l'empreinte du compte que connaît cet appareil (sinon périmée : une
+// version d'avant a synchronisé entre-temps), empreinte intacte (stockage abîmé, état d'une autre version : on ne s'en
+// sert pas). null ramène à la règle d'avant (programme entier)
 function progBaseOf(meta) {
   const b = meta?.progBase;
-  if (!isPlainObj(b) || !isPlainObj(b.programmes) || (b.u ?? null) !== (meta.userId ?? null)) return null;
-  try { return b.h === syncHash({ programmes: b.programmes, myProgrammes: b.myProgrammes }) ? b : null; } catch { return null; }
+  if (!isPlainObj(b) || !isPlainObj(b.programmes) || !isPlainObj(b.sessions) || (b.u ?? null) !== (meta.userId ?? null)) return null;
+  if (typeof b.ph !== 'string' || b.ph !== meta.profileHash) return null;
+  try { return b.h === progBaseHash(b) ? b : null; } catch { return null; }
 }
 // Valeur à trois voies : changée d'un seul côté → ce côté ; des deux → le gagnant. Objets : clé par clé. newest :
 // délais des séances (timers, dates) changés des deux côtés, le plus récent
@@ -537,7 +553,7 @@ function ssRegroupMerged(xs) {
     done.add(id);
     out.push(...xs.filter(e => ssId(e) === id));
   }
-  return ssNormalize(out);
+  return ssNormalize(out.map(e => ({ ...e })));   // copies : ssNormalize retire ss en place, jamais sur le document reçu
 }
 // Un exercice des deux côtés : modifié d'un seul côté → ce côté, des deux → le gagnant. Les valeurs recalculées ici
 // (PROG_DERIVED) restent celles de cet appareil
@@ -571,7 +587,46 @@ function merge3Programme(b, l, r, remoteWins) {
       if (!(cat in be) || !sameStripped(one, be[cat])) exercises[cat] = one;
     }
   }
-  return { ...rest, exercises };
+  return { ...rest, exercises: progDedupe(exercises, be, remoteWins) };
+}
+// Un exercice une seule fois par programme après la fusion : déplacé d'une séance à l'autre d'un côté et modifié de
+// l'autre, il serait gardé aux deux places. Gardé là où il n'était pas dans la base (le déplacement), sinon à sa première
+// place, avec la modification de l'autre place (merge3Exercise) ; son groupe de superset reste celui de sa place
+function progDedupe(exercises, baseEx, remoteWins) {
+  const baseOf = new Map();
+  for (const [cat, xs] of Object.entries(isPlainObj(baseEx) ? baseEx : {})) {
+    if (Array.isArray(xs)) for (const e of xs) if (typeof e?.id === 'string' && !baseOf.has(e.id)) baseOf.set(e.id, { cat, e });
+  }
+  const at = new Map(), all = new Map();
+  for (const [cat, xs] of Object.entries(exercises)) {
+    if (!Array.isArray(xs)) continue;
+    for (const e of xs) {
+      const id = e?.id;
+      if (typeof id !== 'string' || !id) continue;
+      all.set(id, [...(all.get(id) || []), e]);
+      const prev = at.get(id), home = baseOf.get(id)?.cat;
+      if (prev === undefined || (prev.cat === home && cat !== home)) at.set(id, { cat, e });
+    }
+  }
+  if ([...all.values()].every(xs => xs.length < 2)) return exercises;
+  const out = {};
+  for (const [cat, xs] of Object.entries(exercises)) {
+    if (!Array.isArray(xs)) { out[cat] = xs; continue; }
+    const kept = [];
+    for (const e of xs) {
+      const id = e?.id;
+      if (typeof id !== 'string' || !id || (all.get(id) || []).length < 2) { kept.push(e); continue; }
+      const pick = at.get(id);
+      if (pick.cat !== cat || pick.e !== e || kept.some(k => k?.id === id)) continue;
+      let v = e;
+      for (const o of all.get(id)) if (o !== e) v = merge3Exercise(baseOf.get(id)?.e, v, o, remoteWins);
+      const one = { ...v };
+      if (e.ss !== undefined) one.ss = e.ss; else delete one.ss;
+      kept.push(one);
+    }
+    out[cat] = kept.length === xs.length && kept.every((k, i) => k === xs[i]) ? xs : ssNormalize(kept.map(k => ({ ...k })));
+  }
+  return out;
 }
 // Programmes modifiés des deux côtés : à trois voies avec la base, sinon programme entier (règle d'avant)
 function mergeProgrammes(local, remote, base, remoteWins) {
@@ -583,6 +638,55 @@ function mergeProgrammes(local, remote, base, remoteWins) {
     if (m) out[id] = m;
   }
   return out;
+}
+
+// Séances des programmes modifiables (erreur 50, suite) : leur liste (séances perso : customSessions ; programmes créés :
+// userProgrammes[id].sessions) fusionnée à trois voies comme les exercices, puis les exercices accordés à cette liste. Une
+// séance supprimée sur l'iPad ne revient pas vide sur l'iPhone, une séance ajoutée sur l'iPad n'y est pas perdue.
+// - présente des deux côtés : merge3Value (nom, couleur changés d'un seul côté → ce côté) ;
+// - d'un seul côté, absente de la base : ajoutée, gardée ;
+// - d'un seul côté, dans la base : supprimée de l'autre, supprimée ici aussi, sauf si le côté qui l'a encore l'a modifiée
+//   (nom, couleur, exercices). Une séance faite ne touche que délais et dernières charges : elle ne la garde pas.
+// Ensuite : exercices, délais et récupération d'une séance retirée de la liste effacés (aucun orphelin) ; une séance
+// gardée sans exercices fusionnés reprend ceux du côté qui l'a (cet appareil d'abord) ; chaque exercice une fois.
+// d : données déjà fusionnées ; local, remote : valeurs d'avant la fusion (jamais modifiées) ; base : progBaseOf
+function mergeProgSessions(d, local, remote, base, remoteWins) {
+  const ls = progSessionLists(local), rs = progSessionLists(remote);
+  const exOf = (doc, id, cat) => doc.programmes?.[id]?.exercises?.[cat];
+  for (const id of new Set([...Object.keys(ls), ...Object.keys(rs)])) {
+    const b = base.sessions[id], l = ls[id], r = rs[id];
+    if (!isPlainObj(b) || !isPlainObj(l) || !isPlainObj(r)) continue;   // sans base ou d'un seul côté : règle d'avant
+    const sessions = {};
+    for (const cat of new Set([...Object.keys(l), ...Object.keys(r)])) {
+      if (cat in l && cat in r) {
+        const v = merge3Value(b[cat], l[cat], r[cat], remoteWins);
+        if (v !== undefined) sessions[cat] = v;
+        continue;
+      }
+      const [side, doc] = cat in l ? [l, local] : [r, remote];
+      const changed = stableJson(side[cat]) !== stableJson(b[cat]) || !sameStripped(exOf(doc, id, cat), exOf(base, id, cat));
+      if (!(cat in b) || changed) sessions[cat] = side[cat];
+    }
+    if (id === 'custom') d.customSessions = sessions;
+    else if (isPlainObj(d.userProgrammes?.[id])) d.userProgrammes = { ...d.userProgrammes, [id]: { ...d.userProgrammes[id], sessions } };
+    else continue;
+    const p = d.programmes?.[id];
+    if (!isPlainObj(p) || !isPlainObj(p.exercises)) continue;
+    const next = { ...p, exercises: { ...p.exercises } };
+    const perCat = ['exercises', 'timers', 'cooldowns', 'skipped'].filter(k => isPlainObj(next[k]));
+    for (const k of perCat) if (k !== 'exercises') next[k] = { ...next[k] };
+    for (const cat of new Set([...Object.keys(l), ...Object.keys(r)])) {
+      if (!(cat in sessions)) for (const k of perCat) delete next[k][cat];
+    }
+    for (const cat of Object.keys(sessions)) {
+      if (Array.isArray(next.exercises[cat])) continue;
+      const own = exOf(local, id, cat) ?? exOf(remote, id, cat);
+      next.exercises[cat] = Array.isArray(own) ? JSON.parse(JSON.stringify(own)) : [];
+    }
+    next.exercises = progDedupe(next.exercises, base.programmes[id]?.exercises, remoteWins);
+    if (isPlainObj(next.skipped) && !Object.keys(next.skipped).length) delete next.skipped;
+    d.programmes = { ...d.programmes, [id]: next };
+  }
 }
 
 // Programme ppl par défaut jamais touché sur cet appareil (aucune séance ppl, exercices et délais d'usine ; les
@@ -638,6 +742,7 @@ function applyRemoteProfile(d, remote, meta) {
   const pplFresh = remoteWins && pplUntouched(d);   // lu avant que les programmes du compte ne le remplacent
   // Base commune (fusion à trois voies) : jamais au premier lien, où le compte gagne et rien n'est commun
   const base = remoteWins ? null : progBaseOf(meta);
+  const localProg = { programmes: d.programmes, userProgrammes: d.userProgrammes, customSessions: d.customSessions };   // avant la fusion
   for (const [k, v] of Object.entries(doc)) {
     if (SYNC_DIET_ALL_KEYS.includes(k) || SYNC_DEFIS_KEYS.includes(k) || SYNC_CHOICE_KEYS.includes(k)) continue;
     const both = SYNC_UNION_KEYS.includes(k) && v && typeof v === 'object' && d[k] && typeof d[k] === 'object';
@@ -656,6 +761,8 @@ function applyRemoteProfile(d, remote, meta) {
     else if (both) d[k] = remoteWins ? { ...d[k], ...v } : { ...v, ...d[k] };
     else if (remoteWins || d[k] === undefined) d[k] = v;
   }
+  // Listes des séances (userProgrammes, customSessions) : à trois voies avec la base, exercices accordés à la liste
+  if (base) mergeProgSessions(d, localProg, doc, base, remoteWins);
   keepLocalOrders(d, before);
   mergeDietProfile(d, localDiet, remote.doc, remoteWins, meta.dietPlans || null);
   mergeDefisProfile(d, localDefis, remote.doc);

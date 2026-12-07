@@ -108,7 +108,23 @@ function loadSyncMeta(userId) {
   } catch { /* état illisible : synchro complète, le compte fait foi */ }
   return emptySyncMeta(userId);
 }
-function saveSyncMeta(m) { try { localStorage.setItem(SYNC_META_PREFIX + m.userId, JSON.stringify(m)); } catch { /* refait au prochain passage */ } }
+// Écriture de l'état de synchro. Échec (stockage plein, refusé) : jamais avalé. La base commune des programmes
+// (meta.progBase, js/data/sync.js) n'est plus sûre : retirée de l'état en mémoire et de celui déjà écrit (la prochaine
+// synchro reprend la règle d'avant, programme entier, sans rien ressusciter), et l'erreur remonte (js/data/error-report.js).
+// true si l'état (au moins sans sa base) est écrit ; false sinon : la synchro s'arrête (syncNow, keepMeta)
+function saveSyncMeta(m) {
+  const key = SYNC_META_PREFIX + m.userId;
+  try { localStorage.setItem(key, JSON.stringify(m)); return true; } catch (e) {
+    m.progBase = null;
+    if (typeof errReportCapture === 'function') errReportCapture(new Error(`saveSyncMeta: ${e?.name || 'Error'}`), 'error');
+    try { localStorage.setItem(key, JSON.stringify(m)); return true; } catch { /* encore trop lourd : base retirée de l'état écrit */ }
+    try {
+      const old = JSON.parse(localStorage.getItem(key));
+      if (old && typeof old === 'object' && old.progBase != null) { old.progBase = null; localStorage.setItem(key, JSON.stringify(old)); }
+    } catch { /* illisible (loadSyncMeta repart du compte) ou stockage inaccessible : l'état écrit reste cohérent avec lui-même */ }
+    return false;
+  }
+}
 // Copie des états de synchro (import d'une sauvegarde puis « Annuler ») : { clé: valeur brute }, puis remise
 function syncMetaSnapshot() {
   const out = {};
@@ -893,7 +909,8 @@ async function syncNow() {
   // État oublié pendant la synchro (effacement, import, changement de compte) : tout s'arrête, rien
   // n'est fusionné ni écrit avec l'ancien état
   const alive = () => { if (gen !== syncGeneration || account.user?.id !== userId) throw new Error('reset'); };
-  const keepMeta = () => { alive(); saveSyncMeta(meta); };
+  // État de synchro non écrit (stockage plein) : la synchro s'arrête, comme pour les données (save)
+  const keepMeta = () => { alive(); if (!saveSyncMeta(meta)) throw new Error('storage'); };
   try {
     // 1. Réception et fusion
     const rows = await pullSessions(meta.cursor);

@@ -194,4 +194,150 @@ export default function ({ test, run, reset, assert, sameJSON }) {
     assert.equal(r.b, false);
     assert.equal(r.account, true, 'base notée après l\'envoi du profil (syncNow)');
   });
+
+  // ── Listes des séances (audit RSSI du 07/12, majeur 1) : programme créé, séances perso ──
+  // Programme u_x (séances s1, s2) synchronisé sur les deux appareils ; base notée avec ses séances
+  const PERSO = `
+    const clone = o => JSON.parse(JSON.stringify(o));
+    const acc = makeDefaultData();
+    acc.userProgrammes = { u_x: { name: 'Mon prog', archived: false, sessions: { s1: { label: 'A', icon: '', desc: '', color: '#ff0000' }, s2: { label: 'B', icon: '', desc: '', color: '#00ff00' } } } };
+    acc.programmes.u_x = { exercises: { s1: [{ ...makeExercise('Y', 3), id: 'y1' }], s2: [{ ...makeExercise('Z', 3), id: 'z1' }, { ...makeExercise('W', 3), id: 'w1' }] }, timers: { s1: null, s2: null }, cooldowns: { s1: 72, s2: 72 } };
+    acc.customSessions = { c1: { label: 'Bras', icon: '', desc: '', color: '#0000ff' }, c2: { label: 'Gainage', icon: '', desc: '', color: '#00ffff' } };
+    acc.programmes.custom = { exercises: { c1: [{ ...makeExercise('Curl', 3), id: 'k1' }], c2: [{ ...makeExercise('Planche', 3), id: 'k2' }] },
+      timers: { c1: null, c2: null }, cooldowns: { c1: 72, c2: 72 } };
+    acc.myProgrammes = ['ppl', 'u_x', 'custom'];
+    acc.history = [{ id: 'h1', programme: 'u_x', category: 's1', date: 1795000000000, exercises: [] }];
+    sanitizeData(acc);
+    const meta = emptySyncMeta('u1'); noteServerProfile(meta, profilePayload(acc));
+    const ipad = clone(acc), iphone = clone(acc);
+    const sync = () => applyRemoteProfile(iphone, { doc: profilePayload(ipad), updated_at: 't9' }, meta);
+    // Séance supprimée comme le fait l'app (js/features/custom-session.js) : la séance, ses exercices, délais, récupération
+    const drop = (d, pid, cat) => { delete (pid === 'custom' ? d.customSessions : d.userProgrammes[pid].sessions)[cat];
+      for (const k of ['exercises', 'timers', 'cooldowns']) delete d.programmes[pid][k][cat]; };
+    // Orphelins : exercices, délais ou récupération d'une séance absente de la liste (et l'inverse)
+    const orphans = (d, pid) => { const s = Object.keys(pid === 'custom' ? d.customSessions : d.userProgrammes[pid].sessions), p = d.programmes[pid];
+      return [...new Set([...Object.keys(p.exercises), ...Object.keys(p.timers), ...Object.keys(p.cooldowns)])].filter(c => !s.includes(c))
+        .concat(s.filter(c => !Array.isArray(p.exercises[c])).map(c => 'vide:' + c)); };
+    const view = (d, pid = 'u_x') => ({ sessions: Object.keys(pid === 'custom' ? d.customSessions : d.userProgrammes[pid].sessions),
+      ex: Object.fromEntries(Object.entries(d.programmes[pid].exercises).map(([k, v]) => [k, v.map(e => e.name)])), orphans: orphans(d, pid) });
+  `;
+
+  test('synchro à trois voies : séance s2 supprimée sur l\'iPad, séance faite hors ligne dedans sur l\'iPhone, s2 disparaît des deux côtés', () => {
+    const r = call(`${PERSO}
+      drop(ipad, 'u_x', 's2');
+      iphone.programmes.u_x.timers.s2 = 1796000000000; iphone.programmes.u_x.exercises.s2[0].lastWeight = '50';
+      sync(); sanitizeData(iphone);
+      const phone = view(iphone);
+      // L'iPhone renvoie son profil ; l'iPad (inchangé depuis son envoi) le reçoit
+      const ipadMeta = emptySyncMeta('u1'); noteServerProfile(ipadMeta, profilePayload(ipad));
+      applyRemoteProfile(ipad, { doc: profilePayload(iphone), updated_at: 't10' }, ipadMeta); sanitizeData(ipad);
+      return { phone, pad: view(ipad), order: iphone.userProgrammes.u_x.order };`);
+    sameJSON(r.phone, { sessions: ['s1'], ex: { s1: ['Y'] }, orphans: [] }, 'iPhone : s2 supprimée, sans orphelin');
+    sameJSON(r.pad, { sessions: ['s1'], ex: { s1: ['Y'] }, orphans: [] }, 'iPad : s2 ne revient pas');
+    sameJSON(r.order, ['s1']);
+  });
+
+  test('synchro à trois voies : séance s3 ajoutée sur l\'iPad gardée avec ses exercices après une séance faite sur l\'iPhone', () => {
+    const r = call(`${PERSO}
+      ipad.userProgrammes.u_x.sessions.s3 = { label: 'C', icon: '', desc: '', color: '#0000ff' };
+      ipad.programmes.u_x.exercises.s3 = [{ ...makeExercise('N', 3), id: 'n1' }]; ipad.programmes.u_x.timers.s3 = null; ipad.programmes.u_x.cooldowns.s3 = 72;
+      iphone.programmes.u_x.timers.s1 = 1796000000000;
+      sync(); sanitizeData(iphone);
+      return { v: view(iphone), label: iphone.userProgrammes.u_x.sessions.s3?.label, timer: iphone.programmes.u_x.timers.s1 };`);
+    sameJSON(r.v, { sessions: ['s1', 's2', 's3'], ex: { s1: ['Y'], s2: ['Z', 'W'], s3: ['N'] }, orphans: [] });
+    assert.equal(r.label, 'C');
+    assert.equal(r.timer, 1796000000000, 'délai de la séance de l\'iPhone gardé');
+  });
+
+  test('synchro à trois voies : séance supprimée d\'un côté, modifiée de l\'autre, gardée avec ses exercices', () => {
+    // Supprimée sur l'iPad, renommée sur l'iPhone : gardée, exercices compris (rien de perdu)
+    const a = call(`${PERSO}
+      drop(ipad, 'u_x', 's2'); iphone.userProgrammes.u_x.sessions.s2.label = 'B2';
+      sync(); sanitizeData(iphone); return { v: view(iphone), label: iphone.userProgrammes.u_x.sessions.s2?.label };`);
+    sameJSON(a.v, { sessions: ['s1', 's2'], ex: { s1: ['Y'], s2: ['Z', 'W'] }, orphans: [] });
+    assert.equal(a.label, 'B2');
+    // Supprimée sur l'iPhone, exercice ajouté dedans sur l'iPad : gardée, avec la liste de l'iPad
+    const b = call(`${PERSO}
+      drop(iphone, 'u_x', 's2'); ipad.programmes.u_x.exercises.s2.push({ ...makeExercise('V', 3), id: 'v1' });
+      sync(); sanitizeData(iphone); return view(iphone);`);
+    sameJSON(b, { sessions: ['s1', 's2'], ex: { s1: ['Y'], s2: ['Z', 'W', 'V'] }, orphans: [] });
+    // Supprimée sur l'iPhone, inchangée sur l'iPad : supprimée
+    const c = call(`${PERSO}
+      drop(iphone, 'u_x', 's2'); ipad.weeklyGoal = 4;
+      sync(); sanitizeData(iphone); return view(iphone);`);
+    sameJSON(c, { sessions: ['s1'], ex: { s1: ['Y'] }, orphans: [] });
+  });
+
+  test('synchro à trois voies : séances perso (customSessions), même règle', () => {
+    const r = call(`${PERSO}
+      drop(ipad, 'custom', 'c2');
+      ipad.customSessions.c3 = { label: 'Mollets', icon: '', desc: '', color: '#ff00ff' }; ipad.programmes.custom.exercises.c3 = [{ ...makeExercise('Mollets debout', 3), id: 'k3' }];
+      iphone.programmes.custom.timers.c2 = 1796000000000; iphone.customSessions.c1.label = 'Biceps';
+      sync(); sanitizeData(iphone);
+      return { v: view(iphone, 'custom'), c1: iphone.customSessions.c1.label };`);
+    sameJSON(r.v, { sessions: ['c1', 'c3'], ex: { c1: ['Curl'], c3: ['Mollets debout'] }, orphans: [] });
+    assert.equal(r.c1, 'Biceps', 'renommée sur l\'iPhone seulement : son nom');
+  });
+
+  test('synchro à trois voies : base des séances absente ou abîmée, règle d\'avant', () => {
+    for (const spoil of ['delete meta.progBase.sessions', 'meta.progBase.sessions.u_x.s2.label = "x"']) {
+      const r = call(`${PERSO}
+        ${spoil};
+        ipad.userProgrammes.u_x.sessions.s3 = { label: 'C', icon: '', desc: '', color: '#0000ff' }; ipad.programmes.u_x.exercises.s3 = [{ ...makeExercise('N', 3), id: 'n1' }];
+        iphone.programmes.u_x.timers.s1 = 1796000000000;
+        const refused = progBaseOf(meta) === null; sync(); return refused && Object.keys(iphone.userProgrammes.u_x.sessions).join();`);
+      assert.equal(r, 's1,s2', `${spoil} : liste de cet appareil, comme avant`);
+    }
+  });
+
+  test('synchro à trois voies : base périmée (version d\'avant lancée entre-temps) refusée, rien ne ressuscite', () => {
+    const r = call(`
+      const clone = o => JSON.parse(JSON.stringify(o));
+      const acc = makeDefaultData(); acc.history = [{ id: 'h1', programme: 'ppl', category: 'push', date: 1795000000000, exercises: [] }];
+      const meta = emptySyncMeta('u1'); noteServerProfile(meta, profilePayload(acc));
+      const P = d => d.programmes.ppl.exercises.push;
+      // Version d'avant : l'iPad ajoute X, l'iPhone le reçoit ; empreinte du compte notée SANS toucher la base
+      const srv1 = clone(acc); P(srv1).push({ ...makeExercise('X', 3), id: 'x1' });
+      const iphone = clone(srv1); meta.profileHash = syncHash(profilePayload(srv1)); meta.profileCore = profileCoreHash(profilePayload(srv1)); meta.profileAt = 't1';
+      const stale = progBaseOf(meta) === null;
+      // De retour sur cette version : l'iPhone retire X hors ligne et fait une séance ; l'iPad change un autre réglage
+      P(iphone).pop(); iphone.programmes.ppl.timers.pull = 1796000000000;
+      const srv2 = clone(srv1); srv2.weeklyGoal = 5;
+      applyRemoteProfile(iphone, { doc: profilePayload(srv2), updated_at: 't2' }, meta);
+      return { stale, x: P(iphone).some(e => e.id === 'x1'), goal: iphone.weeklyGoal, ph: meta.progBase.ph === meta.profileHash, fresh: progBaseOf(meta) !== null };`);
+    sameJSON(r, { stale: true, x: false, goal: 5, ph: true, fresh: true });
+  });
+
+  test('synchro à trois voies : un exercice une seule fois par programme (déplacé ici, modifié là-bas)', () => {
+    const r = call(`${SETUP}
+      const ex = push(iphone).splice(0, 1)[0]; iphone.programmes.ppl.exercises.pull.push(ex);
+      push(ipad)[0].sets = 6;
+      sync();
+      const all = Object.entries(iphone.programmes.ppl.exercises).flatMap(([cat, xs]) => xs.filter(e => e.id === ex.id).map(e => ({ cat, sets: e.sets })));
+      return all;`);
+    sameJSON(r, [{ cat: 'pull', sets: 6 }], 'à sa nouvelle place, avec la modification de l\'iPad');
+  });
+
+  test('synchro : état de synchro non écrit, la base est retirée et l\'erreur remonte', () => {
+    const r = call(`
+      const meta = emptySyncMeta('u1'); noteServerProfile(meta, profilePayload(makeDefaultData()));
+      localStorage.setItem(SYNC_OWNER_KEY, 'u1'); saveSyncMeta(meta);
+      const ok = progBaseOf(loadSyncMeta('u1')) !== null;
+      const reports = [], realCapture = globalThis.errReportCapture, realSet = localStorage.setItem;
+      globalThis.errReportCapture = (e, kind) => reports.push(e.message + ':' + kind);
+      // Stockage plein pour l'état complet ; l'état sans sa base passe
+      localStorage.setItem = function (k, v) { if (k.startsWith(SYNC_META_PREFIX) && v.includes('"progBase":{')) { const e = new Error('plein'); e.name = 'QuotaExceededError'; throw e; } return realSet.call(this, k, v); };
+      let a, b, c;
+      try {
+        a = saveSyncMeta(meta);
+        const written = loadSyncMeta('u1');
+        b = written.progBase == null && meta.progBase == null && written.profileHash === meta.profileHash;
+        // Plus rien ne passe : false (la synchro s'arrête), base retirée de l'état déjà écrit si possible
+        noteServerProfile(meta, profilePayload(makeDefaultData()));
+        localStorage.setItem = function (k, v) { if (k.startsWith(SYNC_META_PREFIX)) throw new Error('plein'); return realSet.call(this, k, v); };
+        c = saveSyncMeta(meta);
+      } finally { localStorage.setItem = realSet; globalThis.errReportCapture = realCapture; }
+      return { ok, a, b, c, reports: reports.length, kind: reports[0], stops: /if \\(!saveSyncMeta\\(meta\\)\\) throw new Error\\('storage'\\)/.test(syncNow.toString()) };`);
+    sameJSON(r, { ok: true, a: true, b: true, c: false, reports: 2, kind: 'saveSyncMeta: QuotaExceededError:error', stops: true });
+  });
 }
