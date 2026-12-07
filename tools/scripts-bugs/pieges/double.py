@@ -13,7 +13,10 @@ chaque appel (bugs.RESEAU_JS), comme une bonne 4G.
 
 Cibles exclues, parce que deux touchers y font deux choses voulues : les bascules (aria-pressed, aria-checked,
 aria-expanded, rôles switch, checkbox, radio, tab), les boutons qui s'ajoutent ou se répètent par nature (data-action
-en *add*, *plus*, *minus*, *inc*, *dec*, *step*, texte « + » ou « − ») : deux « +10 pompes » font 20, c'est voulu.
+en *add*, *plus*, *minus*, *inc*, *dec*, *step*, attributs data-step, data-wstep, data-qstep, data-d, id en Inc/Dec,
+texte « + » ou « − ») : deux « +10 pompes » font 20, c'est voulu ; et « Retour » (deux touchers remontent deux écrans).
+Réglages, annulations et suppressions refaits à l'identique (set_*, cancel_*, remove_*…) et lectures ne comptent pas
+comme envois en double : sans effet de plus côté serveur.
 
 Ce qu'il cherche ensuite, à chaque geste :
   - envoi en double : deux appels identiques de suite au faux serveur (window.__sb.calls) qui écrivent (pas les lectures) ;
@@ -31,7 +34,7 @@ from bugs import RESEAU_JS, PiegeBase, ev, json_ou_rien, repos, reseau, stockage
 LATENCE_MS = 400
 
 # Lectures et réglages idempotents (refaits à l'identique, sans effet de plus) : jamais des doublons
-LECTURE = re.compile(r'(^set_|_set_|state|list|get|feed|search|preview|status|^my_|inbox|threads|overview|seen|mark|badge|refresh|'
+LECTURE = re.compile(r'(^set_|_set_|cancel|remove|delete|unblock|leave|^profile_|photos$|state|list|get|feed|search|preview|status|^my_|inbox|threads|overview|seen|mark|badge|refresh|'
                      r'idtoken|getSession|sessions$|messages$|reactions$|activity|weights$|measures$|diet$|check)', re.I)
 VOLATIL = re.compile(r'^(id|uid|_id|key|at|ts|t|date|day|time|when|sid|cid|clientId|created.*|updated.*|start.*|end.*|sent.*|seen.*)$', re.I)
 
@@ -39,7 +42,9 @@ CIBLE_JS = r"""el => {
   const b = el.closest('button, a, [role], [data-action], input, label') || el;
   const act = (el.closest('[data-action]') || {}).dataset?.action || '';
   const txt = (b.textContent || '').trim();
-  if (b.closest('[aria-pressed], [aria-checked], [aria-expanded], [role=switch], [role=checkbox], [role=radio], [role=tab], [role=option]')
+  const attrs = [...b.attributes].map(a => a.name + '=' + a.value).join(' ');
+  if (/\b(data-(w|q)?step|data-d=|id=\S*(inc|dec|plus|minus)\b)/i.test(attrs) || /^(back|close|cancel|sheet-close)$/.test(act)
+      || b.closest('[aria-pressed], [aria-checked], [aria-expanded], [role=switch], [role=checkbox], [role=radio], [role=tab], [role=option]')
       || /^(input|select)$/i.test(b.tagName) || /(add|plus|minus|inc|dec|step|more|less|stepper|toggle|fav|like|react)/i.test(act)
       || /^[+\-−–]/.test(txt)) { window.__bugCible = null; return false; }
   window.__bugCible = { el, action: (el.closest('[data-action]') || {}).dataset?.action || '',
