@@ -41,6 +41,18 @@ def shot(page, name):
     page.errors[:] = [e for e in page.errors if 'Refused to apply a stylesheet' not in e]
 
 
+def stable_eval(page, expr):
+    """page.evaluate qui recommence si la page change sous lui (rechargement en cours)."""
+    for _ in range(50):
+        try:
+            return page.evaluate(expr)
+        except Exception as e:
+            if 'context was destroyed' not in str(e):
+                raise
+            page.wait_for_timeout(100)
+    return page.evaluate(expr)
+
+
 def reopen(page):
     """Onglet rechargé ; la fenêtre « Quitter le site ? » acceptée, comme un coach qui ferme l'onglet."""
     page.reload()
@@ -91,8 +103,12 @@ def case(browser, url, eng, theme):
         page.fill('#chat-in', 'Brouillon à oublier')
         wait_js(page, f"{KEPT}.length === 1")
         page.evaluate("deskEndSession({ forget: true })")
-        page.wait_for_selector('#login-email', timeout=30000)
-        check(page.evaluate(KEPT) == [], f'{t} : textes effacés à la déconnexion voulue')
+        # La déconnexion recharge la page : relu une fois l'écran de connexion en place, après le rechargement
+        for _ in range(300):
+            if stable_eval(page, "typeof desk !== 'undefined' && !desk.user && !!document.getElementById('login-email') && document.readyState === 'complete'"):
+                break
+            page.wait_for_timeout(100)
+        check(stable_eval(page, KEPT) == [], f'{t} : textes effacés à la déconnexion voulue')
         check(not page.errors, f'{t} : erreurs de page {page.errors[:3]}')
         print(f'  ok    {t}', flush=True)
     except Exception:
