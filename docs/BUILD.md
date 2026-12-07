@@ -59,6 +59,17 @@ docs/REVUE_APPLE.md, 6.2 et 6.7). `import-build` réunit `import-programme` (éc
 
 Sur une build d'avant, le pont répond `outdated` (« Mets l'app à jour ») sans appeler le natif.
 
+## Build suivante : bips des minuteurs à l'heure (branche `bips-321`, 07/12/2026)
+
+Bug : décompte 3-2-1 « vite puis lent » (iPhone de Maxence). Le correctif tient en mise à jour à chaud
+(`js/core/sound-cues.js` : sons à venir envoyés en un bloc, écarts tenus par le tampon) ; la build ajoute :
+
+| Sujet | Natif | Web | Serveur |
+|---|---|---|---|
+| Bloc calé sur l'heure d'envoi | `play({ sentAt })` : session préparée AVANT le rendu du tampon, avance des notes réduite du temps passé (le premier bip baissé ne décale plus le bloc) ; note en retard de plus de 0,3 s sautée | `Native.sound.play(…, sentAt)` envoyé dès le correctif JS (ignoré par les coquilles d'avant) | — |
+| Annulation propre | `stop()` : lecteur arrêté, aucune confirmation ni repli pour le son coupé, musique rendue | `Native.sound.stop()` ; coquilles d'avant : note muette qui remplace le son en cours | — |
+| Reconfiguration pendant un bloc | le son coupé reprend là où il en était (avant : rejoué depuis le début, tous les bips suivants décalés) | — | — |
+
 ## Mises à jour à chaud ou build : la règle
 
 Règles 2.5.2, 2.3.1(a) et 2.5.19 de l'App Store (texte cité dans IOS.md, « Règle Apple ») :

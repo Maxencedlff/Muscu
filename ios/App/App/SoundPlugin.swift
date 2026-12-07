@@ -52,6 +52,8 @@ public class SoundPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "diagnostics", returnType: CAPPluginReturnPromise),
         // Sa présence dit au JS que « reset » (remise en état sans duck) est compris (build du 21/11/2026)
         CAPPluginMethod(name: "selfTest", returnType: CAPPluginReturnPromise),
+        // Sa présence dit au JS que « sentAt » est compris et que les notes programmées s'annulent (build du 07/12/2026)
+        CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
     ]
 
     /// Une note : fréquence (Hz), début et durée (s depuis le début de la mélodie), amplitude 0…1
@@ -96,6 +98,7 @@ public class SoundPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // Dernier son programmé, rejoué si une reconfiguration d'iOS arrête le moteur pendant qu'il joue
     private var lastBuffer: AVAudioPCMBuffer?
+    private var lastBufferStart: Date = .distantPast
     private var lastBufferEnd: Date = .distantPast
 
     // Diagnostic : mesure du niveau réel. meterSteps et meterStep sont écrits par la file audio et lus
@@ -151,6 +154,9 @@ public class SoundPlugin: CAPPlugin, CAPBridgedPlugin {
         guard !notes.isEmpty else { call.reject("Aucune note"); return }
         let duck: Bool = call.getBool("duck") ?? false
         let reset: Bool = call.getBool("reset") ?? false
+        // Heure d'envoi du JS (ms depuis 1970) : les notes tombent à sentAt + start, le temps de préparer la session
+        // (bloquant, surtout au premier son baissé) est retiré de leur avance au lieu de les décaler (bips 3-2-1, 07/12/2026)
+        let sentAt: Double? = call.getDouble("sentAt")
         // Appel de la visio sur l'écran d'iOS (VisioCallPlugin.swift) : aucun bip, la session audio est celle de l'appel
         // (la refixer en lecture seule couperait le micro) ; le JS les retient aussi (holdSounds)
         if VisioCallCenter.shared.holdsAudio { call.resolve(); return }
@@ -159,7 +165,33 @@ public class SoundPlugin: CAPPlugin, CAPBridgedPlugin {
         audioQueue.async { [weak self] () -> Void in
             guard let self = self else { return }
             if reset { self.forceReset() }
-            self.playNow(notes, duck: duck)
+            self.playNow(notes, duck: duck, sentAt: sentAt)
+        }
+    }
+
+    /// Coupe le son en cours et les notes programmées (minuteur du JS annulé : +15 s, « Passer », app cachée). Aucune
+    /// confirmation ni repli pour le son coupé (playSeq) ; la musique baissée remonte comme après un son.
+    @objc func stop(_ call: CAPPluginCall) {
+        call.resolve()
+        audioQueue.async { [weak self] () -> Void in
+            guard let self = self else { return }
+            self.playSeq += 1
+            self.lastBuffer = nil
+            if self.engine.isRunning { self.player.stop() }
+            if self.ducking { self.scheduleUnduck(after: Self.DUCK_HOLD) }
+        }
+    }
+
+    /// Notes recalées sur l'heure d'envoi du JS : avance réduite du temps déjà passé ; une note en retard de plus de
+    /// LATE_SKIP est sautée (jamais jouée en rafale), une moins en retard part tout de suite
+    private static let LATE_SKIP: TimeInterval = 0.3
+    private static func onTime(_ notes: [Note], sentAt: Double?) -> [Note] {
+        guard let sentAt = sentAt else { return notes }
+        let late: Double = min(max(Date().timeIntervalSince1970 - sentAt / 1000, 0), 2)
+        guard late > 0.001 else { return notes }
+        return notes.compactMap { (n: Note) -> Note? in
+            let start: Double = n.start - late
+            return start < -LATE_SKIP ? nil : Note(freq: n.freq, start: max(0, start), dur: n.dur, vol: n.vol)
         }
     }
 
@@ -222,21 +254,29 @@ public class SoundPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // MARK: - Lecture (file audio)
 
-    private func playNow(_ notes: [Note], duck: Bool) {
+    private func playNow(_ notes: [Note], duck: Bool, sentAt: Double? = nil) {
+        // Session et moteur d'abord : le tampon est rendu ensuite, recalé sur l'heure d'envoi (onTime)
+        var prepared: Bool = true
+        do {
+            try prepare(duck: duck)
+        } catch {
+            logError("lecture", error)
+            prepared = false
+        }
         let buffer: AVAudioPCMBuffer
         do {
-            buffer = try render(notes)
+            let timed: [Note] = Self.onTime(notes, sentAt: sentAt)
+            guard !timed.isEmpty else { return }
+            buffer = try render(timed)
         } catch {
             logError("lecture", error)
             return
         }
         let duration: TimeInterval = Double(buffer.frameLength) / format.sampleRate
-        do {
-            try prepare(duck: duck)
+        if prepared {
             if meterOn { installMeterTap() }
             startPlayback(buffer, duration: duration)
-        } catch {
-            logError("lecture", error)
+        } else {
             // Session réactivée et moteur recréé au son suivant ; celui-ci part par le repli, tout de suite
             sessionActive = false
             graphStale = true
@@ -245,6 +285,7 @@ public class SoundPlugin: CAPPlugin, CAPBridgedPlugin {
         // Tout son joué pendant un duck repousse le retour de la musique après sa propre fin
         // (.interrupts : le dernier son programmé est celui qui finit le dernier)
         lastBuffer = buffer
+        lastBufferStart = Date()
         lastBufferEnd = Date().addingTimeInterval(duration)
         if ducking { scheduleUnduck(after: duration + Self.DUCK_HOLD) }
         scheduleRelease()
@@ -578,10 +619,13 @@ public class SoundPlugin: CAPPlugin, CAPBridgedPlugin {
         noteIncident("reconfiguration", "Moteur audio arrêté par iOS (reconfiguration), relancé")
         do {
             try startEngine()
-            if let buffer = lastBuffer, Date() < lastBufferEnd {
+            // Reprise là où le son a été coupé (un bloc de plusieurs bips repris au début décalerait tous les suivants)
+            if let full = lastBuffer, Date() < lastBufferEnd, let buffer = tail(full, from: Date().timeIntervalSince(lastBufferStart)) {
                 let duration: TimeInterval = Double(buffer.frameLength) / format.sampleRate
+                lastBuffer = buffer
+                lastBufferStart = Date()
                 lastBufferEnd = Date().addingTimeInterval(duration)
-                remember("son coupé par la reconfiguration : rejoué")
+                remember("son coupé par la reconfiguration : repris")
                 startPlayback(buffer, duration: duration)
             }
         } catch {
@@ -859,6 +903,18 @@ public class SoundPlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// Somme des notes dans un seul tampon : sinus à attaque courte (sans clic) puis décroissance
     /// exponentielle jusqu'à 0,001 sur la durée de la note, comme exponentialRampToValueAtTime côté web.
+    /// Fin d'un tampon à partir de « from » secondes (nil s'il n'en reste rien)
+    private func tail(_ buffer: AVAudioPCMBuffer, from: TimeInterval) -> AVAudioPCMBuffer? {
+        let skip: Int = max(0, Int(from * format.sampleRate))
+        let total: Int = Int(buffer.frameLength)
+        guard skip < total, let src = buffer.floatChannelData,
+              let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(total - skip)),
+              let dst = out.floatChannelData else { return nil }
+        out.frameLength = AVAudioFrameCount(total - skip)
+        for i in 0..<(total - skip) { dst[0][i] = src[0][skip + i] }
+        return out
+    }
+
     private func render(_ notes: [Note]) throws -> AVAudioPCMBuffer {
         let rate: Double = format.sampleRate
         let end: Double = notes.map { (n: Note) -> Double in n.start + n.dur }.max() ?? 0
