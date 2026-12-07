@@ -147,7 +147,7 @@ const offPortionNum = s => Number(String(s).replace(',', '.'));
 // Mot du paquet ramené au singulier (« 2 biscuits » → « biscuit ») ; pluriel simple pour l'affichage
 function offUnitWords(word, n) {
   let u = word.toLowerCase().replace(/\s+/g, ' ').trim();
-  if (n >= 2) u = u.replace(/(?<=\w)(s|x)$/, '');
+  if (n >= 2) u = u.replace(reLookbehind('(?<=\\w)(s|x)$'), '');
   return { u, pl: /[sxz]$/.test(u) ? u : `${u}s` };
 }
 // { u, pl, g } ou null. pr : produit d'Open Food Facts (serving_size, serving_quantity, quantity, nom)

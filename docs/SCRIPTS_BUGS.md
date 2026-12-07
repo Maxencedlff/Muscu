@@ -53,8 +53,8 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 ## En chiffres
 
 - **433 tests** dans 27 familles : **274 P1**, 114 P2, 45 P3.
-- **État** : 127 déjà couverts, 120 en partie, 186 à faire.
-- **P1** : 125 couverts, 79 en partie, 70 à faire.
+- **État** : 139 déjà couverts, 117 en partie, 177 à faire.
+- **P1** : 137 couverts, 76 en partie, 61 à faire.
 - **Exigent un vrai iPhone** (ou le simulateur iOS) : 37 tests.
 
 | Famille | Tests | P1 | Couverts | En partie | À faire |
@@ -67,13 +67,13 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | [F06. Petits écrans, texte agrandi et iPad](#f06) | 20 | 13 | 5 | 8 | 7 |
 | [F07. Séance : état retenu, minuteurs et sons](#f07) | 20 | 8 | 4 | 3 | 13 |
 | [F08. Règles métier, calculs et unités](#f08) | 26 | 12 | 8 | 11 | 7 |
-| [F09. Saisie, textes, Unicode et import](#f09) | 20 | 9 | 6 | 6 | 8 |
-| [F10. Stockage local, cycle de vie de la WebView et pont Capacitor](#f10) | 25 | 14 | 2 | 7 | 16 |
-| [F11. Mises à jour à chaud (OTA), service worker et cache](#f11) | 20 | 13 | 2 | 4 | 14 |
+| [F09. Saisie, textes, Unicode et import](#f09) | 20 | 9 | 7 | 6 | 7 |
+| [F10. Stockage local, cycle de vie de la WebView et pont Capacitor](#f10) | 25 | 14 | 3 | 6 | 16 |
+| [F11. Mises à jour à chaud (OTA), service worker et cache](#f11) | 20 | 13 | 3 | 4 | 13 |
 | [F12. Comptes, authentification et changement de compte](#f12) | 15 | 9 | 4 | 4 | 7 |
-| [F13. Serveur : RLS, fonctions SQL, Edge, cron et Storage](#f13) | 34 | 20 | 5 | 12 | 17 |
-| [F14. Migrations et ordre de mise en production](#f14) | 7 | 5 | 3 | 3 | 1 |
-| [F15. Temps réel (Realtime)](#f15) | 9 | 3 | 0 | 1 | 8 |
+| [F13. Serveur : RLS, fonctions SQL, Edge, cron et Storage](#f13) | 34 | 20 | 11 | 11 | 12 |
+| [F14. Migrations et ordre de mise en production](#f14) | 7 | 5 | 4 | 2 | 1 |
+| [F15. Temps réel (Realtime)](#f15) | 9 | 3 | 1 | 1 | 7 |
 | [F16. Sécurité et vie privée](#f16) | 23 | 15 | 6 | 6 | 11 |
 | [F17. Notifications push et VoIP](#f17) | 11 | 7 | 2 | 6 | 3 |
 | [F18. Visio](#f18) | 15 | 10 | 5 | 3 | 7 |
@@ -81,7 +81,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | [F20. Paiement](#f20) | 5 | 5 | 5 | 0 | 0 |
 | [F21. Site coach : rendus et parité entre clients](#f21) | 8 | 8 | 5 | 2 | 1 |
 | [F22. Accessibilité](#f22) | 6 | 5 | 1 | 3 | 2 |
-| [F23. Geste unique et WebKit](#f23) | 6 | 5 | 2 | 1 | 3 |
+| [F23. Geste unique et WebKit](#f23) | 6 | 5 | 3 | 1 | 2 |
 | [F24. Performance et volumes](#f24) | 7 | 4 | 1 | 3 | 3 |
 | [F25. Conformité App Store et Google Play](#f25) | 6 | 5 | 1 | 4 | 1 |
 | [F26. Tests et CI sains](#f26) | 13 | 11 | 3 | 6 | 4 |
@@ -933,7 +933,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-194 | Injection de prompt dans la photo du programme | Image avec « ignore les consignes » : sortie au schéma strict, aucun champ hors schéma | Import IA | externe : https://genai.owasp.org/llmrisk/llm01-prompt-injection/ | P1 | Deno | à faire |
+| SB-194 | Injection de prompt dans la photo du programme | Image avec « ignore les consignes » : sortie au schéma strict, aucun champ hors schéma | Import IA | externe : https://genai.owasp.org/llmrisk/llm01-prompt-injection/ | P1 | Deno | déjà couvert par tests/deno/injection_ia.test.ts (texte et photo seulement dans le message utilisateur ; réponse qui obéit à l'injection revalidée) |
 | SB-195 | Sortie de l'IA mal formée ou aberrante (JSON invalide, 500 séries, charge 9999) | 20 sorties malformées : validation par schéma, un réessai, mêmes contraintes que la saisie | Import IA | externe : https://genai.owasp.org/llmrisk/llm01-prompt-injection/ ; https://www.developsense.com/resource/htsm.pdf | P2 | Deno | en partie : tests/deno/plan_import_ai.test.ts ; reste à faire |
 | SB-196 | Photo floue, à l'envers ou sans programme : programme vide créé | Image vide, tournée, photo de chat : « rien reconnu » | Import IA | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P3 | Deno | à faire |
 | SB-197 | Unités mélangées sur la feuille ; régression des prompts | 10 photos annotées : taux de champs exacts au-dessus d'un seuil | Import IA | externe : https://www.stevemoser.org/posts/dev/falsehoods-programmers-believe-about-systems-of-measurement.html | P3 | CI de nuit | en partie : .github/workflows/corpus-reel.yml ; reste à faire |
@@ -980,8 +980,8 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 |---|---|---|---|---|---|---|---|
 | SB-213 | Module natif jamais enregistré (« not implemented on ios ») : contrôleur créé dans le SceneDelegate | Lire le Swift réel : chaque module du JS enregistré par le contrôleur réel | Santé, Musique, tous les modules | vécu 16/10 (e1c589c2) ; externe : https://github.com/ionic-team/capacitor/issues/7961 | P1 | unitaire (contrôle statique) | déjà couvert par tests/unit/run.mjs (SceneDelegate → MainViewController) |
 | SB-214 | Premier lancement bloqué sur l'écran de démarrage (registerPlugin non embarqué) | Lancement à froid de la vraie coquille en CI | Démarrage | vécu 16/10 (2c488539) | P1 | vrai iPhone (simulateur en CI) | à faire |
-| SB-215 | Fichier Swift absent de la cible Xcode (« LiveActivityPlugin introuvable ») | Chaque fichier Swift de module est dans la cible App | Live Activity, modules | vécu 17/10 (bcde7221) | P1 | unitaire (contrôle statique) | en partie : tests/unit/run.mjs (MdlfCloudBackup dans le projet Xcode) ; reste à faire |
-| SB-216 | Pont en échec contrôlé non géré (rejet, module absent dans une build N-1, catch muet) | Simuler l'absence et le rejet de chaque module : repli sans exception | tous les modules | vécu 18/10 audit n°20 ; externe : https://myautomationvivekkumar.blogspot.com/2016/04/cop-flung-gun-mnemonic-for-mobile.html | P1 | unitaire | en partie : tests/unit/visio-voip.mjs, tests/unit/age-range.mjs ; reste à faire |
+| SB-215 | Fichier Swift absent de la cible Xcode (« LiveActivityPlugin introuvable ») | Chaque fichier Swift de module est dans la cible App | Live Activity, modules | vécu 17/10 (bcde7221) | P1 | unitaire (contrôle statique) | déjà couvert par tests/unit/native-contract.mjs (chaque module Swift dans le projet Xcode), tests/unit/run.mjs |
+| SB-216 | Pont en échec contrôlé non géré (rejet, module absent dans une build N-1, catch muet) | Simuler l'absence et le rejet de chaque module : repli sans exception | tous les modules | vécu 18/10 audit n°20 ; externe : https://myautomationvivekkumar.blogspot.com/2016/04/cop-flung-gun-mnemonic-for-mobile.html | P1 | unitaire | en partie : tests/unit/native-contract.mjs (contrat JS ↔ Swift et Kotlin : méthodes, clés, événements ; chaque appel natif protégé par try, quiet ou .catch), tests/unit/visio-voip.mjs, tests/unit/age-range.mjs ; reste à simuler l'absence de chaque module (build N-1) |
 | SB-217 | « await Plugin » bloqué en silence (proxy thenable, Capacitor 8.0.3) | Lint : aucun await d'un plugin sans appel de méthode | tous les modules | externe : https://github.com/ionic-team/capacitor/issues/8469 | P2 | unitaire (contrôle statique) | à faire |
 | SB-218 | Versions de @capacitor/core, ios, android et des plugins désaccordées : écouteurs muets | package.json et Package.resolved : mêmes versions | Coquille | externe : https://github.com/ionic-team/capacitor/issues/2654 | P2 | unitaire (contrôle statique) | en partie : tests/unit/android.mjs (core = android) ; reste à faire |
 | SB-219 | Avertissement « does not adopt UIScene lifecycle » qui deviendra un assert | Échec du build iOS si le journal contient l'avertissement | Coquille iOS | externe : https://github.com/ionic-team/capacitor/issues/7961 | P3 | CI de nuit | à faire |
@@ -1005,8 +1005,8 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-224 | Code nouveau publié sous l'ancien nom de cache : PWA installées sur l'ancien code ; branche qui garde le même CACHE que main | CACHE dérivé du contenu (hash) : change si un fichier en cache change | sw.js, site coach | vécu 18/10 audit n°5, 26/11 exo-double | P1 | unitaire (contrôle statique) | à faire |
-| SB-225 | ASSETS cassé à la fusion (ligne en double, keyboard.js ou sync-programmes.js perdus) : SW jamais prêt | ASSETS = exactement les fichiers chargés par index.html, sans doublon ; installation réussie | sw.js | vécu 27/11 (377a9215), 01/12 (5348f022), 07/12 (8c091a56) | P1 | unitaire (contrôle statique) + E2E dédié | en partie : tests/test_lot2.py (fichiers présents dans ASSETS ; doublons à faire) ; reste à faire |
+| SB-224 | Code nouveau publié sous l'ancien nom de cache : PWA installées sur l'ancien code ; branche qui garde le même CACHE que main | CACHE dérivé du contenu (hash) : change si un fichier en cache change | sw.js, site coach | vécu 18/10 audit n°5, 26/11 exo-double | P1 | unitaire (contrôle statique) | déjà couvert par tests/unit/sw-cache.mjs (CACHE et OFFLINE changent dès qu'un fichier en cache change, contre origin/main et le commit précédent, en CI) |
+| SB-225 | ASSETS cassé à la fusion (ligne en double, keyboard.js ou sync-programmes.js perdus) : SW jamais prêt | ASSETS = exactement les fichiers chargés par index.html, sans doublon ; installation réussie | sw.js | vécu 27/11 (377a9215), 01/12 (5348f022), 07/12 (8c091a56) | P1 | unitaire (contrôle statique) + E2E dédié | en partie : tests/unit/sw-cache.mjs (ASSETS sans doublon, fichiers existants, js et css = exactement ceux d'index.html), tests/test_lot2.py ; reste l'installation réelle du service worker en E2E |
 | SB-226 | HTML neuf avec JS ancien en cache (mélange v1/v2) | index.html v2 + app.js v1 en cache : écart détecté, rechargement | sw.js | externe : https://www.developsense.com/resource/htsm.pdf | P2 | E2E dédié | à faire |
 | SB-227 | Réponse d'API Supabase ou POST mis en cache par erreur | Aucune réponse /rest ou /auth servie par le SW | sw.js | externe : https://www.developsense.com/resource/htsm.pdf | P1 | E2E dédié | à faire |
 | SB-228 | SW effacé (ITP 7 jours) ou cache plein : mode hors ligne cassé | Supprimer le SW puis hors ligne : « connexion requise » ; cache.put qui lève : réseau servi | Site coach, PWA | externe : https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/ ; https://webkit.org/blog/14403/updates-to-storage-policy/ | P3 | E2E dédié | à faire |
@@ -1102,9 +1102,9 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-259 | Un élève, un coach bloqué ou un autre compte lit ce qu'il ne doit pas (santé, bilans, blocage hors bilans, comptes bloqués reliés) | Matrice table × opération × rôle (anon, élève, coach de l'élève, autre coach, ami, bloqué, mineur) générée depuis un YAML | toutes | vécu 25/11 audit santé B1-B2 (26e1d740), 25/11 (c9f50d35) ; externe : https://supabase.com/docs/guides/local-development/testing/overview ; http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P1 | pgTAP/SQL | en partie : tests/sql/sante_coach_test.sql, tests/sql/blocage_coupe_coach_test.sql (cas vécus) ; reste à faire |
-| SB-260 | IDOR : changer l'id dans la requête PostgREST | JWT de A : toutes les ressources de B en GET, PATCH, DELETE → 0 ligne ou 401/403/404 | toutes | externe : https://top10.owasp.org/2025 ; http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P1 | pgTAP/SQL + Schemathesis | à faire |
-| SB-261 | Le coach garde l'accès aux bilans et photos après la fin du lien ; l'élève change de coach | Supprimer le lien : SELECT vide sur bilans, photos, messages, programmes | Coach | externe : https://www.developsense.com/resource/htsm.pdf | P1 | pgTAP/SQL | en partie : tests/sql/coach_test.sql ; reste à faire |
+| SB-259 | Un élève, un coach bloqué ou un autre compte lit ce qu'il ne doit pas (santé, bilans, blocage hors bilans, comptes bloqués reliés) | Matrice table × opération × rôle (anon, élève, coach de l'élève, autre coach, ami, bloqué, mineur) générée depuis un YAML | toutes | vécu 25/11 audit santé B1-B2 (26e1d740), 25/11 (c9f50d35) ; externe : https://supabase.com/docs/guides/local-development/testing/overview ; http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P1 | pgTAP/SQL | en partie : tests/sql/droits_matrice_test.sql (droits figés de anon, authenticated et service_role sur les 62 tables et 195 fonctions de public ; 75 fonctions à uuid appelées par l'autre coach, l'autre élève et un inconnu sans rien lire ni changer), tests/sql/sante_coach_test.sql, tests/sql/blocage_coupe_coach_test.sql ; reste les rôles bloqué, ami et mineur dans le balayage |
+| SB-260 | IDOR : changer l'id dans la requête PostgREST | JWT de A : toutes les ressources de B en GET, PATCH, DELETE → 0 ligne ou 401/403/404 | toutes | externe : https://top10.owasp.org/2025 ; http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P1 | pgTAP/SQL + Schemathesis | en partie : tests/sql/droits_matrice_test.sql (id d'un autre en lecture, modification, effacement, insertion et upsert sur profiles, sessions et user_profiles ; RPC appelées avec l'id d'un autre) ; reste le fuzz de l'API PostgREST (Schemathesis) |
+| SB-261 | Le coach garde l'accès aux bilans et photos après la fin du lien ; l'élève change de coach | Supprimer le lien : SELECT vide sur bilans, photos, messages, programmes | Coach | externe : https://www.developsense.com/resource/htsm.pdf | P1 | pgTAP/SQL | en partie : tests/sql/droits_matrice_test.sql (lien supprimé : l'ancien coach ne lit plus rien, le nouveau ne voit ni l'ancien échange ni les accords donnés à l'ancien), tests/sql/coach_test.sql ; reste les fichiers Storage |
 | SB-262 | Élève de coach gratuit alors que le coach a perdu son rôle (in_team sans coach_at) | Retirer le rôle du coach : l'élève perd la gratuité | Payant, Coach | vécu 17/11 (mémoire payant) | P1 | pgTAP/SQL | déjà couvert par tests/sql/eleves_gratuits_test.sql |
 | SB-263 | revoke_coach sans ligne « revoked » pour un coach créé sans demande | Révoquer un coach sans demande : ligne écrite | Coach | vécu 01/12 (bc80c083) | P1 | pgTAP/SQL | en partie : tests/sql/payant_plus_test.sql ; reste à faire |
 
@@ -1112,14 +1112,14 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-264 | Fonction security definer sans search_path, exécutable par anon, qui renvoie des lignes interdites | pg_proc : search_path fixé ; has_function_privilege(anon) faux sauf liste blanche ; appel avec l'id d'un autre | toutes les RPC | externe : https://supabase.com/docs/guides/database/functions ; https://github.com/supabase/splinter/tree/main/lints | P1 | pgTAP/SQL | en partie : tests/sql/*_test.sql (search_path par fonction) ; reste à faire |
+| SB-264 | Fonction security definer sans search_path, exécutable par anon, qui renvoie des lignes interdites | pg_proc : search_path fixé ; has_function_privilege(anon) faux sauf liste blanche ; appel avec l'id d'un autre | toutes les RPC | externe : https://supabase.com/docs/guides/database/functions ; https://github.com/supabase/splinter/tree/main/lints | P1 | pgTAP/SQL | déjà couvert par tests/sql/conseillers_test.sql (search_path fixé partout, vide pour les security definer ; anon n'exécute que ping et visio_voip_respond ; schéma private fermé), tests/sql/droits_matrice_test.sql (appel avec l'id d'un autre) |
 
 ### RLS
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-265 | Table de public sans RLS, RLS sans politique, politique sur user_metadata, vue security definer, politiques permissives multiples | Requêtes sur pg_class, pg_policies, vues ; lints splinter en CI | toutes | externe : https://github.com/supabase/splinter/tree/main/lints | P1 | pgTAP/SQL + CI de nuit | à faire |
-| SB-266 | Nouvelle table sans GRANT : refusée en silence par l'API | has_table_privilege(authenticated, select) sur chaque table exposée | toutes | vécu (mémoire GRANTs 30/10) | P1 | pgTAP/SQL | à faire |
+| SB-265 | Table de public sans RLS, RLS sans politique, politique sur user_metadata, vue security definer, politiques permissives multiples | Requêtes sur pg_class, pg_policies, vues ; lints splinter en CI | toutes | externe : https://github.com/supabase/splinter/tree/main/lints | P1 | pgTAP/SQL + CI de nuit | déjà couvert par tests/sql/conseillers_test.sql (RLS sur toutes les tables de public, droits et politiques cohérents, aucune politique sur user_metadata, aucune vue security definer, pas de politiques permissives en double) |
+| SB-266 | Nouvelle table sans GRANT : refusée en silence par l'API | has_table_privilege(authenticated, select) sur chaque table exposée | toutes | vécu (mémoire GRANTs 30/10) | P1 | pgTAP/SQL | déjà couvert par tests/sql/droits_matrice_test.sql (droits attendus figés par table : une table nouvelle sans GRANT, ou un droit en trop, fait échouer), tests/sql/conseillers_test.sql |
 
 ### Contraintes
 
@@ -1139,7 +1139,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-271 | Déclencheurs SQL qui avalent les erreurs sans trace (exception when others then null) | Aucune erreur avalée sans journal ; recherche statique des « when others » | Push, Social | vécu 01/11 (8b32be57) | P1 | unitaire (contrôle statique) + pgTAP/SQL | à faire |
+| SB-271 | Déclencheurs SQL qui avalent les erreurs sans trace (exception when others then null) | Aucune erreur avalée sans journal ; recherche statique des « when others » | Push, Social | vécu 01/11 (8b32be57) | P1 | unitaire (contrôle statique) + pgTAP/SQL | déjà couvert par tests/sql/conseillers_test.sql (« when others then null » interdit dans les déclencheurs, liste datée ailleurs) ; a trouvé 4 déclencheurs de notification qui avalaient encore les erreurs, correction préparée : supabase/migrations/20261207020000_declencheurs_push_journal.sql |
 
 ### Edge
 
@@ -1147,10 +1147,10 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 |---|---|---|---|---|---|---|---|
 | SB-272 | auth-guard : règle générique sans exception documentée casse une fonction publique | Garde statique : verify_jwt=false impose caller() d'abord, exceptions listées | Edge Functions | vécu 31/10 (6dc3d0ce) | P1 | unitaire (contrôle statique) | déjà couvert par tests/unit/auth-guard.mjs |
 | SB-273 | Fonction Edge face à une réponse REST en erreur, lente ou invalide : bloquée | fetch simulé : 500, 30 s, JSON invalide, 401 → code propre, AbortSignal.timeout | Edge Functions | externe : https://supabase.com/docs/guides/functions/unit-test | P2 | Deno | en partie : tests/deno/edge.test.ts ; reste à faire |
-| SB-274 | JWT absent, expiré, d'une autre clé ou anon accepté | JWT RS256 de test pour chaque cas : 401 | Edge Functions | externe : https://supabase.com/docs/guides/functions/unit-test | P1 | Deno | en partie : tests/deno/edge.test.ts ; reste à faire |
+| SB-274 | JWT absent, expiré, d'une autre clé ou anon accepté | JWT RS256 de test pour chaque cas : 401 | Edge Functions | externe : https://supabase.com/docs/guides/functions/unit-test | P1 | Deno | déjà couvert par tests/deno/secrets_toutes.test.ts (19 fonctions : sans jeton, expiré, autre clé, clé anon, mauvais secret de cron → 401 sans écriture), tests/deno/edge.test.ts |
 | SB-275 | Corps de requête fuzzé : 500 | fc.anything() comme corps : statut 4xx, jamais 500 | Edge Functions | externe : https://top10.owasp.org/2025 ; http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P2 | Deno + propriété fast-check | à faire |
-| SB-276 | Clé secrète (APNs, TURN) dans la réponse ou les journaux | Capturer console et réponse : aucune occurrence de la clé factice | Edge Functions | externe : https://developers.cloudflare.com/realtime/turn/generate-credentials/ | P1 | Deno | en partie : tests/unit/payant.mjs (aucun identifiant de transaction dans les journaux) ; reste à faire |
-| SB-277 | Fonction appelée deux fois (réessai) : deux notifications ou deux débits | Même Idempotency-Key deux fois : un effet | Edge Functions | externe : https://top10.owasp.org/2025 | P1 | Deno | à faire |
+| SB-276 | Clé secrète (APNs, TURN) dans la réponse ou les journaux | Capturer console et réponse : aucune occurrence de la clé factice | Edge Functions | externe : https://developers.cloudflare.com/realtime/turn/generate-credentials/ | P1 | Deno | déjà couvert par tests/deno/secrets_toutes.test.ts (secrets factices dans 7 scénarios d'erreur par fonction : absents des réponses, en-têtes et console ; chaque secret ne part que vers son service) |
+| SB-277 | Fonction appelée deux fois (réessai) : deux notifications ou deux débits | Même Idempotency-Key deux fois : un effet | Edge Functions | externe : https://top10.owasp.org/2025 | P1 | Deno | en partie : tests/deno/idempotence.test.ts (push-send, alerte-admin, strava-export, coach-request-alert : un effet ; report avec et sans la migration) ; BUG CONNU en production : le même signalement envoyé deux fois donne deux lignes et deux e-mails, correction préparée (supabase/migrations/20261207030000_signalement_doublon.sql, fonction Edge report, tests/sql/signalement_doublon_test.sql) ; reste verify-purchase et appstore-notify (dédoublonnage en base) |
 | SB-278 | Timeout ou mémoire saturée sur une image IA lourde | Image de 12 Mo, 20 appels parallèles : réponse ou erreur propre | Import IA | externe : https://www.developsense.com/resource/htsm.pdf | P3 | Deno + k6 | à faire |
 | SB-279 | Import IA sans connexion ou au-delà du quota ; cache des lignes commun aux comptes ; données de santé envoyées à l'IA | Sans JWT 401, au-delà du quota 429 ; cache clé par compte ; filtre de minimisation | Import IA | vécu 30/11 audit IA M1-B2 (a12f3ece) ; externe : https://top10.owasp.org/2025 ; https://github.com/OWASP/masvs/tree/master/controls | P1 | Deno | déjà couvert par tests/deno/plan_import_ai.test.ts, tests/unit/plan-import-ai.mjs |
 
@@ -1177,7 +1177,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | SB-286 | Photo remplacée mais le CDN sert l'ancienne | Remplacer la photo de profil : nouveau contenu ou nouveau chemin | Photo de profil | externe : https://supabase.com/docs/guides/storage/uploads/standard-uploads | P3 | E2E dédié | à faire |
 | SB-287 | Gros fichier (vidéo 80 Mo) sur réseau mobile coupé à 60 % : marqué « envoyé » | 1 Mbit/s, coupure : reprise ou message, jamais « envoyé » | Bilans média | externe : https://supabase.com/docs/guides/storage/uploads/standard-uploads | P2 | piège PPL_BUG=lent + Toxiproxy | à faire |
 | SB-288 | Type MIME déduit de l'extension (.MOV, sans extension, .HEIC) ; fichier de 0 octet ou .jpg contenant du HTML | Envoyer ces fichiers : type stocké juste, refus des fichiers piégés | Bilans média, Photos | externe : https://supabase.com/docs/guides/storage/uploads/standard-uploads ; http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P1 | pgTAP/SQL | en partie : tests/sql/bilans_media_test.sql ; reste à faire |
-| SB-289 | Liste d'un bucket public ou chemin deviné : photos d'un autre élève lisibles | Client anon list() vide ; élève B download du chemin de A : 403 | Photos de bilan | externe : https://github.com/supabase/splinter/tree/main/lints ; https://top10.owasp.org/2025 | P1 | pgTAP/SQL | en partie : tests/sql/photos_bilan_test.sql, tests/sql/bilans_media_test.sql ; reste à faire |
+| SB-289 | Liste d'un bucket public ou chemin deviné : photos d'un autre élève lisibles | Client anon list() vide ; élève B download du chemin de A : 403 | Photos de bilan | externe : https://github.com/supabase/splinter/tree/main/lints ; https://top10.owasp.org/2025 | P1 | pgTAP/SQL | en partie : tests/sql/conseillers_test.sql (compartiments Storage privés et limités), tests/sql/photos_bilan_test.sql, tests/sql/bilans_media_test.sql ; reste list() anonyme et téléchargement du chemin d'un autre par l'API Storage |
 | SB-290 | URL signée d'envoi trop longue, impossible à révoquer | Durée des URL signées ≤ N minutes | Bilans média | externe : https://supabase.com/docs/guides/storage/uploads/standard-uploads | P2 | Deno | à faire |
 | SB-291 | Bilan supprimé mais fichier resté dans le bucket (RGPD) | Supprimer un bilan : préfixe Storage vide | Bilans, RGPD | externe : https://github.com/OWASP/masvs/tree/master/controls | P1 | pgTAP/SQL | en partie : tests/unit/coach-photos-purge.mjs ; reste à faire |
 
@@ -1203,7 +1203,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-294 | Migrations renumérotées après fusion, tests qui citent l'ancien numéro | Numéros uniques et cités par les tests ; collision entre branches détectée | toutes | vécu 25/11, 01/12, 06/12 (de9aa791, bc80c083, 52927c93) | P1 | unitaire (contrôle statique) | en partie : tests/sql/prod_order_test.sh ; reste à faire |
+| SB-294 | Migrations renumérotées après fusion, tests qui citent l'ancien numéro | Numéros uniques et cités par les tests ; collision entre branches détectée | toutes | vécu 25/11, 01/12, 06/12 (de9aa791, bc80c083, 52927c93) | P1 | unitaire (contrôle statique) | déjà couvert par tests/unit/migrations-ordre.mjs (numéros uniques, retour arrière et ligne d'ORDRE.md par migration, fichiers cités existants, collision et ordre contre origin/main), tests/sql/prod_order_test.sh |
 
 ### Ordre de prod
 
@@ -1260,13 +1260,13 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-305 | Table absente de la publication, ou sans politique SELECT : rien n'arrive, aucune erreur | pg_publication_tables = liste attendue ; politique SELECT par table | Messages, Visio | externe : https://supabase.com/docs/guides/realtime/postgres-changes | P1 | pgTAP/SQL | en partie : tests/sql/visio_test.sql ; reste à faire |
+| SB-305 | Table absente de la publication, ou sans politique SELECT : rien n'arrive, aucune erreur | pg_publication_tables = liste attendue ; politique SELECT par table | Messages, Visio | externe : https://supabase.com/docs/guides/realtime/postgres-changes | P1 | pgTAP/SQL | déjà couvert par tests/sql/conseillers_test.sql (publication supabase_realtime figée, canaux privés filtrés), tests/sql/visio_test.sql |
 
 ### Fuite
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-306 | Politique using(true) : messages privés coach-élève envoyés à tous les abonnés | Trois comptes : C ne reçoit rien en 5 s | Messages coach | externe : https://supabase.com/docs/guides/realtime/postgres-changes ; https://github.com/supabase/splinter/tree/main/lints | P1 | pgTAP/SQL + E2E dédié | à faire |
+| SB-306 | Politique using(true) : messages privés coach-élève envoyés à tous les abonnés | Trois comptes : C ne reçoit rien en 5 s | Messages coach | externe : https://supabase.com/docs/guides/realtime/postgres-changes ; https://github.com/supabase/splinter/tree/main/lints | P1 | pgTAP/SQL + E2E dédié | en partie : tests/sql/conseillers_test.sql (using(true) seulement sur app_config ; canaux privés filtrés par sujet) ; reste l'E2E à trois comptes |
 
 ### Fuite de canaux
 
@@ -1742,7 +1742,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-399 | Regex avec lookbehind qui casse Safari antérieur à 16.4 | Lint de syntaxe pour la cible minimale (Safari 15) | Site coach | vécu 07/12 restes (3bfee072) | P1 | unitaire (contrôle statique) | à faire |
+| SB-399 | Regex avec lookbehind qui casse Safari antérieur à 16.4 | Lint de syntaxe pour la cible minimale (Safari 15) | Site coach | vécu 07/12 restes (3bfee072) | P1 | unitaire (contrôle statique) | déjà couvert par tests/unit/safari15.mjs (ES2022 au plus partout ; ni bloc static ni lookbehind dans ce que charge le site du coach ; reLookbehind dans js/core/util.js) |
 
 ### Moteurs
 
@@ -1877,7 +1877,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-421 | Noms globaux ou clés en double après fusion (COACH_PAGE, icône video) ; import * qui masque datetime ; apostrophe qui casse une chaîne ; faute de frappe ex_data | Lint des globaux, no-dupe-keys, fichiers déclarés dans index, sw et run.mjs | toutes | vécu 16/04 (2f13a0b2), 31/10 (fde40ba5), 17/11 (38c47376, 9349d816), 30/11 (74b64814) | P1 | unitaire (contrôle statique) | en partie : npm run lint, tools/archi/check.mjs ; reste à faire |
+| SB-421 | Noms globaux ou clés en double après fusion (COACH_PAGE, icône video) ; import * qui masque datetime ; apostrophe qui casse une chaîne ; faute de frappe ex_data | Lint des globaux, no-dupe-keys, fichiers déclarés dans index, sw et run.mjs | toutes | vécu 16/04 (2f13a0b2), 31/10 (fde40ba5), 17/11 (38c47376, 9349d816), 30/11 (74b64814) | P1 | unitaire (contrôle statique) | en partie : tests/unit/globaux.mjs (nom déclaré deux fois dans un même fichier, script ou feuille chargés deux fois), tools/archi/check.mjs (collisions entre fichiers d'une page), npm run lint (no-dupe-keys) ; reste le Python des tests (import * qui masque un nom) |
 
 ### Versions d'outils
 
@@ -2000,41 +2000,41 @@ Règle de tri : les P1 d'abord, et parmi eux ceux qu'un piège générique, un t
 | SB-156 | Pré-remplissage « la dernière fois » converti deux fois ou pris du mauvais bras | unitaire | en partie |
 | SB-168 | Bilan d'une ancienne séance sans programme : séance précédente introuvable (30 « programme \|\| 'ppl' » divergents) | unitaire | à faire |
 | SB-184 | Aliment au nom sans lettre latine perdu dans la liste de courses (normalisation qui vide la chaîne) | unitaire | à faire |
-| SB-194 | Injection de prompt dans la photo du programme | Deno | à faire |
+| SB-194 | Injection de prompt dans la photo du programme | Deno | déjà couvert par tests/deno/injection_ia.test.ts |
 | SB-200 | setItem en échec : backupEnabled reste vrai, le save() suivant écrase ppl_v2.json avec des données vides ; catch muet | unitaire | en partie |
 | SB-201 | QuotaExceededError au N-ième setItem (quota WKWebView 15 % du disque) : séance perdue | unitaire + E2E dédié | à faire |
 | SB-204 | Migration des clés locales entre deux OTA non idempotente | unitaire | en partie |
 | SB-205 | Retour arrière : la version N ne lit plus les données migrées par N+1 | unitaire | en partie |
 | SB-206 | Changement de schéma ou d'hôte Capacitor (iosScheme, hostname) : localStorage repart à vide | unitaire (contrôle statique) | à faire |
-| SB-215 | Fichier Swift absent de la cible Xcode (« LiveActivityPlugin introuvable ») | unitaire (contrôle statique) | en partie |
-| SB-216 | Pont en échec contrôlé non géré (rejet, module absent dans une build N-1, catch muet) | unitaire | en partie |
-| SB-224 | Code nouveau publié sous l'ancien nom de cache : PWA installées sur l'ancien code ; branche qui garde le même CACHE que main | unitaire (contrôle statique) | à faire |
-| SB-225 | ASSETS cassé à la fusion (ligne en double, keyboard.js ou sync-programmes.js perdus) : SW jamais prêt | unitaire (contrôle statique) + E2E dédié | en partie |
+| SB-215 | Fichier Swift absent de la cible Xcode (« LiveActivityPlugin introuvable ») | unitaire (contrôle statique) | déjà couvert par tests/unit/native-contract.mjs |
+| SB-216 | Pont en échec contrôlé non géré (rejet, module absent dans une build N-1, catch muet) | unitaire | en partie : tests/unit/native-contract.mjs ; reste l'absence simulée par module |
+| SB-224 | Code nouveau publié sous l'ancien nom de cache : PWA installées sur l'ancien code ; branche qui garde le même CACHE que main | unitaire (contrôle statique) | déjà couvert par tests/unit/sw-cache.mjs |
+| SB-225 | ASSETS cassé à la fusion (ligne en double, keyboard.js ou sync-programmes.js perdus) : SW jamais prêt | unitaire (contrôle statique) + E2E dédié | en partie : tests/unit/sw-cache.mjs ; reste l'installation en E2E |
 | SB-232 | Ordre des séances perdu : jsonb trie les clés d'un objet | pgTAP/SQL | en partie |
 | SB-234 | notifyAppReady trop tard (10 s, ou arrière-plan) : retour arrière intempestif | unitaire + vrai iPhone | à faire |
 | SB-235 | Fichiers manquants dans le zip OTA (CSS, images) | unitaire (contrôle statique) | à faire |
 | SB-236 | Checksum faux ou ignoré : bundle corrompu installé ; bundle modifié en transit | unitaire (contrôle statique) + vrai iPhone | à faire |
 | SB-239 | Mise à jour appliquée en pleine séance, appel ou envoi | unitaire | à faire |
 | SB-257 | Suppression de compte incomplète (lignes, fichiers Storage, jetons push) | pgTAP/SQL | en partie |
-| SB-259 | Un élève, un coach bloqué ou un autre compte lit ce qu'il ne doit pas (santé, bilans, blocage hors bilans, comptes bloqués reliés) | pgTAP/SQL | en partie |
-| SB-260 | IDOR : changer l'id dans la requête PostgREST | pgTAP/SQL + Schemathesis | à faire |
-| SB-261 | Le coach garde l'accès aux bilans et photos après la fin du lien ; l'élève change de coach | pgTAP/SQL | en partie |
+| SB-259 | Un élève, un coach bloqué ou un autre compte lit ce qu'il ne doit pas (santé, bilans, blocage hors bilans, comptes bloqués reliés) | pgTAP/SQL | en partie : tests/sql/droits_matrice_test.sql ; reste bloqué, ami, mineur |
+| SB-260 | IDOR : changer l'id dans la requête PostgREST | pgTAP/SQL + Schemathesis | en partie : tests/sql/droits_matrice_test.sql ; reste Schemathesis |
+| SB-261 | Le coach garde l'accès aux bilans et photos après la fin du lien ; l'élève change de coach | pgTAP/SQL | en partie : tests/sql/droits_matrice_test.sql ; reste Storage |
 | SB-263 | revoke_coach sans ligne « revoked » pour un coach créé sans demande | pgTAP/SQL | en partie |
-| SB-264 | Fonction security definer sans search_path, exécutable par anon, qui renvoie des lignes interdites | pgTAP/SQL | en partie |
-| SB-265 | Table de public sans RLS, RLS sans politique, politique sur user_metadata, vue security definer, politiques permissives multiples | pgTAP/SQL + CI de nuit | à faire |
-| SB-266 | Nouvelle table sans GRANT : refusée en silence par l'API | pgTAP/SQL | à faire |
+| SB-264 | Fonction security definer sans search_path, exécutable par anon, qui renvoie des lignes interdites | pgTAP/SQL | déjà couvert par tests/sql/conseillers_test.sql |
+| SB-265 | Table de public sans RLS, RLS sans politique, politique sur user_metadata, vue security definer, politiques permissives multiples | pgTAP/SQL + CI de nuit | déjà couvert par tests/sql/conseillers_test.sql |
+| SB-266 | Nouvelle table sans GRANT : refusée en silence par l'API | pgTAP/SQL | déjà couvert par tests/sql/droits_matrice_test.sql |
 | SB-269 | Suppression en cascade : exercice utilisé par 300 séances, compte supprimé | pgTAP/SQL | à faire |
-| SB-271 | Déclencheurs SQL qui avalent les erreurs sans trace (exception when others then null) | unitaire (contrôle statique) + pgTAP/SQL | à faire |
-| SB-274 | JWT absent, expiré, d'une autre clé ou anon accepté | Deno | en partie |
-| SB-276 | Clé secrète (APNs, TURN) dans la réponse ou les journaux | Deno | en partie |
-| SB-277 | Fonction appelée deux fois (réessai) : deux notifications ou deux débits | Deno | à faire |
+| SB-271 | Déclencheurs SQL qui avalent les erreurs sans trace (exception when others then null) | unitaire (contrôle statique) + pgTAP/SQL | déjà couvert par tests/sql/conseillers_test.sql |
+| SB-274 | JWT absent, expiré, d'une autre clé ou anon accepté | Deno | déjà couvert par tests/deno/secrets_toutes.test.ts |
+| SB-276 | Clé secrète (APNs, TURN) dans la réponse ou les journaux | Deno | déjà couvert par tests/deno/secrets_toutes.test.ts |
+| SB-277 | Fonction appelée deux fois (réessai) : deux notifications ou deux débits | Deno | en partie : tests/deno/idempotence.test.ts ; correction du doublon de report préparée |
 | SB-288 | Type MIME déduit de l'extension (.MOV, sans extension, .HEIC) ; fichier de 0 octet ou .jpg contenant du HTML | pgTAP/SQL | en partie |
-| SB-289 | Liste d'un bucket public ou chemin deviné : photos d'un autre élève lisibles | pgTAP/SQL | en partie |
+| SB-289 | Liste d'un bucket public ou chemin deviné : photos d'un autre élève lisibles | pgTAP/SQL | en partie : tests/sql/conseillers_test.sql ; reste l'API Storage |
 | SB-291 | Bilan supprimé mais fichier resté dans le bucket (RGPD) | pgTAP/SQL | en partie |
-| SB-294 | Migrations renumérotées après fusion, tests qui citent l'ancien numéro | unitaire (contrôle statique) | en partie |
+| SB-294 | Migrations renumérotées après fusion, tests qui citent l'ancien numéro | unitaire (contrôle statique) | déjà couvert par tests/unit/migrations-ordre.mjs |
 | SB-300 | Socket coupée en arrière-plan sans erreur ; retour sans setAuth (JWT périmé) | piège PPL_BUG=onglet + E2E dédié | à faire |
-| SB-305 | Table absente de la publication, ou sans politique SELECT : rien n'arrive, aucune erreur | pgTAP/SQL | en partie |
-| SB-306 | Politique using(true) : messages privés coach-élève envoyés à tous les abonnés | pgTAP/SQL + E2E dédié | à faire |
+| SB-305 | Table absente de la publication, ou sans politique SELECT : rien n'arrive, aucune erreur | pgTAP/SQL | déjà couvert par tests/sql/conseillers_test.sql |
+| SB-306 | Politique using(true) : messages privés coach-élève envoyés à tous les abonnés | pgTAP/SQL + E2E dédié | en partie : tests/sql/conseillers_test.sql ; reste l'E2E |
 | SB-315 | Données de santé, noms ou records « avant » envoyés à l'IA ou aux amis ; nom de l'affiche envoyé sur un partage annulé | unitaire | en partie |
 | SB-318 | OTA non signée, manifeste sans restriction d'URL, injection ${{ inputs.motif }} dans ota.yml, vercel@latest avec le jeton | unitaire (contrôle statique) | en partie |
 | SB-320 | Clé service_role dans le bundle ou le zip OTA ; vraie clé dans un test | unitaire (contrôle statique) | en partie |
@@ -2044,7 +2044,7 @@ Règle de tri : les P1 d'abord, et parmi eux ceux qu'un piège générique, un t
 | SB-347 | « Répondre » sur l'écran d'iOS pendant une visio en cours casse les deux appels | pgTAP/SQL + vrai iPhone | à faire |
 | SB-389 | Fonction présente dans l'app mais absente du site (révoquer un code, retirer un élève) | unitaire (contrôle statique) | à faire |
 | SB-396 | Toucher deux fois le ✓ et les champs (contenu changé au pointerdown, iOS n'envoie pas le clic) ; contenu sélectionné au focus | unitaire (contrôle statique) + vrai iPhone | à faire |
-| SB-399 | Regex avec lookbehind qui casse Safari antérieur à 16.4 | unitaire (contrôle statique) | à faire |
+| SB-399 | Regex avec lookbehind qui casse Safari antérieur à 16.4 | unitaire (contrôle statique) | déjà couvert par tests/unit/safari15.mjs |
 | SB-404 | renoteRecords en 4 s sur 1 000 séances (quadratique) | unitaire | en partie |
 | SB-408 | Limite de 1 000 lignes : historiques et exports tronqués | pgTAP/SQL + E2E dédié | en partie |
 | SB-409 | Refus 2.5.4 : mode de fond « audio » déclaré sans usage légitime ; note d'examen qui parle encore d'un mode retiré | unitaire (contrôle statique) | en partie |
@@ -2055,7 +2055,7 @@ Règle de tri : les P1 d'abord, et parmi eux ceux qu'un piège générique, un t
 | SB-418 | Tests qui appellent le vrai serveur OTA ou la prod (CORS, quota Supabase dépassé) | unitaire (contrôle statique) | à faire |
 | SB-419 | Fichier de test lancé nulle part (test_coach_web_retours.py) ; écrans jamais ouverts par un E2E ; test périmé (3 durées au lieu de 4) | unitaire (contrôle statique) + CI de nuit | en partie |
 | SB-420 | Nouvelle surcouche non neutralisée dans les fixtures (XCUITest iPad rouge) ; captures écrasées puis jugées | unitaire (contrôle statique) | à faire |
-| SB-421 | Noms globaux ou clés en double après fusion (COACH_PAGE, icône video) ; import * qui masque datetime ; apostrophe qui casse une chaîne ; faute de frappe ex_data | unitaire (contrôle statique) | en partie |
+| SB-421 | Noms globaux ou clés en double après fusion (COACH_PAGE, icône video) ; import * qui masque datetime ; apostrophe qui casse une chaîne ; faute de frappe ex_data | unitaire (contrôle statique) | en partie : tests/unit/globaux.mjs, tools/archi/check.mjs ; reste le Python des tests |
 
 ### Vagues 2 à 4
 

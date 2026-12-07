@@ -12,6 +12,15 @@ function moveItem(arr, from, to) {
 }
 function $(sel, ctx = document) { return ctx.querySelector(sel); }
 function pad(n) { return String(n).padStart(2, '0'); }
+// Expression régulière avec lookbehind ((?<= ou (?<!). Écrite en littéral, elle est une erreur de syntaxe avant Safari
+// 16.4 et TOUT le fichier ne se charge pas : écran vide du site du coach dans un Safari macOS plus ancien (SB-399,
+// tests/unit/safari15.mjs). Construite ici, elle est exactement la même partout ailleurs ; sur ce vieux Safari seulement,
+// le lookbehind est retiré (règle un peu plus large) au lieu de tout casser.
+const RE_LOOKBEHIND = /\(\?<[=!](?:[^()[\\]|\\.|\[(?:[^\]\\]|\\.)*\]|\((?:[^()[\\]|\\.|\[(?:[^\]\\]|\\.)*\])*\))*\)/g;
+function reLookbehind(src, flags = '') {
+  try { return new RegExp(src, flags); } catch { /* Safari d'avant 16.4 */ }
+  try { return new RegExp(src.replace(RE_LOOKBEHIND, ''), flags); } catch { return new RegExp('(?!)', flags); }
+}
 
 // ── Typographie française à l'affichage ──
 // Espace fine insécable (U+202F) avant ? ! ; seulement ; espace insécable normale (U+00A0) avant « : », à l'intérieur
@@ -35,7 +44,7 @@ function frTypo(str) {
     .replace(FR_TYPO_GLUE_RE, '$1\u00a0')   // « L 1 », « P 5 » (macros) et « repos 2:00 » jamais séparés (panel t6)
     .replace(/(\d)-(?=\d)/g, '$1\u2011');   // tempo « 3-1-1 » jamais coupé (« Ex. 3- » puis « 1-1 »)   // à part : « 1,3 t · 53 min » (l'unité vient d'être prise par la règle du dessus)
 }
-const FR_TYPO_GLUE_RE = /(?<=^|[\s(])(\p{Lu}|j|\p{L}{2,}(?= \d{1,2}:\d\d)) (?=\d)/gu;
+const FR_TYPO_GLUE_RE = reLookbehind('(?<=^|[\\s(])(\\p{Lu}|j|\\p{L}{2,}(?= \\d{1,2}:\\d\\d)) (?=\\d)', 'gu');
 const FR_TYPO_SKIP = 'textarea, input, script, style, [contenteditable]';
 function frTypoNode(root) {
   if (!root) return;

@@ -83,6 +83,9 @@ export async function handler(req: Request): Promise<Response> {
     .single();
   if (error) {
     if (error.message === 'rate_limited') return json({ error: 'rate_limited' }, 429);
+    // Même signalement moins de 10 min après (réessai, double toucher) : déjà enregistré et déjà signalé par e-mail
+    // (déclencheur de supabase/migrations/20261207030000_signalement_doublon.sql)
+    if (error.message === 'duplicate') return json({ ok: true, duplicate: true });
     if (error.code === '23503') return json({ error: 'not_found' }, 404);
     if (error.code === '23514') return json({ error: 'invalid' }, 400);
     console.error('report: insertion refusée', error.code);
