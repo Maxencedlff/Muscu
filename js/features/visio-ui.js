@@ -35,12 +35,22 @@ async function visioTurnErrorKind(error) {
 
 // ── Cellule de Mon coach et de la fiche d'un élève ──────────
 
+// Appel manqué de cette conversation (moins de 24 h, pas encore rappelé) : « Appel manqué · aujourd'hui à 14:02 »
+function visioMissedHtml(key, now = Date.now()) {
+  const m = visioMissedFor(visio.calls, key, visioMissedLoad(), now);
+  if (!m) return '';
+  const day = daysAgo(m.at, now) === 0 ? 'aujourd\'hui' : 'hier';
+  const n = m.count > 1 ? ` (${m.count})` : '';
+  return `<div class="cell visio-missed" role="status"><span class="cell__body"><span class="cell__title">Appel manqué${n}</span><span class="cell__sub num">${esc(visioName(key))} · ${day} à ${esc(fmtTime(m.at))}</span></span></div>`;
+}
+
 function visioCellHtml(key) {
   if (!visioAvailable() || !visioOther(key)) return '';
   const name = esc(visioName(key));
   return `
         <div class="group visio-group">
-          <button class="cell cell--action visio-call-cell" data-action="visio-call" data-key="${esc(key)}">${icon('video', 20)}<span>Appel vidéo</span></button>
+          ${visioMissedHtml(key)}
+          <button class="cell cell--action visio-call-cell" data-action="visio-call" data-key="${esc(key)}">${icon('video', 20)}<span>${visioMissedFor(visio.calls, key) ? 'Rappeler' : 'Appel vidéo'}</span></button>
           ${key === CHAT_COACH ? '' : `<button class="cell cell--action visio-propose-cell" data-action="visio-propose" data-key="${esc(key)}">${icon('calendar', 20)}<span>Proposer une visio</span></button>`}
         </div>
         ${visioPlanHtml(key)}
@@ -72,13 +82,17 @@ function visioOpen(row, { instant }) {
   if (visioLive) return;
   const key = visioKeyOf(row), name = visioName(key), other = row.with;
   const el = visioLayer('visio-call');
-  const live = visioLive = { id: row.id, key, other, name, el, call: null, view: null, kind: row.kind, openedAt: Date.now(), caller: instant };
+  const live = visioLive = { id: row.id, key, other, name, el, call: null, view: null, kind: row.kind, openedAt: Date.now(), caller: instant, token: null };
+  // Jeton gardé pour prévenir le serveur et l'autre si la page se ferme (pagehide, visioBeacon)
+  live.stopToken = visioKeepToken(sb, live);
   visioHoldSounds();
   live.view = visioViewMount(el, { name, asCoach: row.asCoach, canFlip: !!Native.isNative, canBlock: true,
     onHangup: () => visioHangupFlow(live), onReport: () => visioReportFlow(), onBlock: () => visioBlockFlow(),
     // Réduit : l'app redevient utilisable, l'appel continue (barre « Revenir » en haut) ; rouvert : l'app passe dessous
     onMinimize: mini => { const app = $('#app'); if (app && visioLive === live) app.inert = !mini || !!visioRinging; } });
   live.call = visioCallOpen({ callId: row.id, asCoach: row.asCoach, instant, transport: visioRealtimeTransport(sb), fetchIce: visioFetchIce,
+    // Appel immédiat décroché ici : l'appelant a 30 s pour se montrer (parti pendant que ça sonnait : fin, pas d'attente sans fin)
+    waitMs: !instant && row.kind === 'instant' ? VISIO_CALLER_WAIT_MS : 0,
     // Écran d'iOS (CallKit) encore en cours : fermé avant la caméra et le micro, sinon ni micro ni son (voipHandOff)
     beforeMedia: () => voipHandOff(row.id, { end: id => visioNativeEnded(id, 'answeredElsewhere'), doc: document }),
     onChange: st => { visioRingbackFor(live, st); live.view.update(st); if (st.phase === 'ended') visioClosing(live, st); } });
@@ -92,6 +106,7 @@ function visioOpen(row, { instant }) {
 function visioClosing(live, st) {
   if (live.closing) return;
   live.closing = true;
+  live.stopToken?.();
   if (visioSoundNow() === 'ringback') visioSoundStop();
   if (live.kind === 'instant') visioMarkEnded(live.id);
   visioNativeEnded(live.id, st.reason === 'remote' || st.reason === 'declined' ? 'remote' : 'ended');
@@ -174,16 +189,18 @@ function visioRingDeferred(row, now = Date.now()) {
   return now < visioRingWaitUntil.get(row.id);
 }
 function visioRingShow(row) {
-  if (visioLive || visioRinging?.id === row.id || visio.ended.has(row.id)) return;
+  if (visio.ended.has(row.id) || visioRinging?.id === row.id) return;
+  // Déjà en appel : l'autre entend « Occupé » au lieu d'attendre 45 s
+  if (visioLive) { if (visioLive.id !== row.id) visioBusyDecline(row.id); return; }
   if (visioRingDeferred(row)) return;
   visioRingHide();
   const key = visioKeyOf(row);
   const el = visioLayer('visio-ring');
-  const ring = visioRinging = { id: row.id, el, view: null, timer: null };
+  const ring = visioRinging = { id: row.id, row, el, view: null, timer: null };
   visioHoldSounds();
   ring.view = visioRingMount(el, { name: visioName(key),
     onAccept: () => visioRingAnswer(row, true), onDecline: () => visioRingAnswer(row, false) });
-  ring.timer = setTimeout(() => { if (visioRinging === ring) visioRingHide(); }, Math.max(1000, VISIO_RING_MS - (Date.now() - row.createdAt)));
+  ring.timer = setTimeout(() => { if (visioRinging === ring) { visioMissedNote(row); visioRingHide(); } }, visioRingLeft(row));
   // Sonnerie (élément <audio>, jamais le module natif des bips) et deux vibrations à chaque carillon, toutes les 3 s
   visioSoundPlay('ring');
   const buzz = () => { haptic('medium'); ring.buzz2 = setTimeout(() => haptic('medium'), 450); };
@@ -239,11 +256,33 @@ function visioNativeEnded(id, reason) {
   visioHoldSounds();
 }
 
+// Déjà en appel ici, un autre appel arrive (app ou écran d'iOS) : refusé tout de suite, l'écran d'iOS fermé (il
+// prendrait la session audio et couperait le son de l'appel en cours, bug du 04/12), et l'appelant entend « Occupé ».
+// Le refus part au serveur ; si l'iPhone avait déjà décroché lui-même (visio_voip_respond : appel « live »), raccroché.
+async function visioBusyDecline(id) {
+  if (visio.ended.has(id)) { visioNativeEnded(id, 'declinedElsewhere'); return; }   // déjà refusé : l'écran d'iOS seul
+  const known = visio.calls.find(c => c.id === id)?.with || null;
+  visioMarkEnded(id);
+  visioNativeEnded(id, 'declinedElsewhere');
+  const other = known || (await visioOtherOf(id));   // lu avant le refus : ensuite, la liste ne l'a plus
+  const r = await visioDeclineSoon(id);
+  if (!r.ok && r.kind === 'not_found') await visioHangupSoon(id);
+  if (!other) return;
+  await visioRingSend(sb, other, { t: 'busy', call: id });   // avant « declined » : l'appelant lit « Occupé »
+  visioRingSend(sb, other, { t: 'declined', call: id });
+}
+// L'autre participant d'un appel (liste lue sans la garder : l'appel est déjà fini ici)
+async function visioOtherOf(id) {
+  const r = await coachRpc('visio_list', {}).catch(() => null);
+  return r?.ok ? cleanVisioList(r.data).find(c => c.id === id)?.with || null : null;
+}
+
 // Répondre sur l'écran d'iOS : l'app s'ouvre (iOS l'amène au premier plan pour un appel vidéo) et rejoint l'appel. Le
 // serveur a peut-être déjà reçu le décroché de l'iPhone lui-même (visio_voip_respond, vue web pas encore prête) :
 // visio_answer répond alors not_found, et visio_join rejoint l'appel en cours.
 async function visioNativeAnswer(id) {
   if (visioLive?.id === id || visioAnswering.has(id)) return;
+  if (visioLive) { visioBusyDecline(id); return; }
   visioAnswering.add(id);
   let r;
   try {
@@ -272,6 +311,7 @@ function visioNativeEvent(raw) {
   if (e.type === 'incoming') {
     voipNativeSet(id, 'ringing');
     if (visio.ended.has(id)) { visioNativeEnded(id, 'remote'); return; }   // fini ici avant que le push n'arrive
+    if (visioLive && visioLive.id !== id) { visioBusyDecline(id); return; }   // déjà en appel : « Occupé »
     if (visioRinging?.id === id) visioRingHide();   // l'écran d'iOS sonne : celui de l'app se tait
     visioHoldSounds();
     visioRefresh();
@@ -280,7 +320,10 @@ function visioNativeEvent(raw) {
   if (e.type === 'answer') { voipNativeSet(id, 'answered'); visioHoldSounds(); visioNativeAnswer(id); return; }
   if (e.type === 'mute') { if (visioLive?.id === id && !visioLive.closing) visioLive.call.setMic(!e.muted); return; }
   // end : Refuser (declined), Raccrocher (hangup), sonnerie finie (unanswered), appel fermé par iOS
+  const wasRinging = voipNativeKnows(id)?.state === 'ringing';
   voipNativeForget(id);
+  // Sonné sur l'écran d'iOS sans réponse (fin de la sonnerie, ou l'appelant a raccroché) : appel manqué
+  if (wasRinging && (e.reason === 'unanswered' || e.reason === 'remote')) visioMissedNote(visio.calls.find(c => c.id === id));
   visioHoldSounds();
   if (visioLive?.id === id) { if (e.reason === 'hangup' || e.reason === 'declined') visioHangupFlow(visioLive); return; }
   if (e.reason === 'declined') {
@@ -337,6 +380,7 @@ function visioRingRefresh() {
   visioRefresh();
 }
 function visioOnRing(msg) {
+  if (msg.t === 'busy' && visioLive?.id === msg.call) { visioLive.call.end('busy'); return; }
   if (msg.t === 'declined' && visioLive?.id === msg.call) { visioLive.call.end('declined'); return; }
   if (msg.t === 'cancel') visioNativeEnded(msg.call, 'remote');
   if (msg.t === 'answered' && visioLive?.id === msg.call) { visioLiveAnswered(); }
@@ -344,7 +388,7 @@ function visioOnRing(msg) {
   if (msg.t === 'cancel') {
     const live = visioLive;
     if (live?.id === msg.call && live.kind === 'instant') visioMarkEnded(msg.call);
-    if (visioRinging?.id === msg.call) { visioMarkEnded(msg.call); visioRingHide(); }
+    if (visioRinging?.id === msg.call) { visioMissedNote(visioRinging.row); visioMarkEnded(msg.call); visioRingHide(); }
     if (live?.id === msg.call && !live.closing) live.call.end('remote');
   }
   visioRingRefresh();
@@ -378,8 +422,27 @@ function visioSyncRing() {
 
 // ── Arrière-plan : iOS coupe la caméra ──────────────────────
 
+// Page fermée ou rechargée pendant un appel (navigateur, PWA) : raccroché, et le serveur et l'autre prévenus par des
+// requêtes qui survivent à la page (visioBeacon). Sans ça, l'autre restait « En attente » (chasse du 07/12).
+function visioLeave(live = visioLive) {
+  if (!live || live.closing) return;
+  visioBeacon({ url: ACCOUNT_CONFIG.url, key: ACCOUNT_CONFIG.publishableKey, token: live.token }, live.id, live.other);
+  live.call.hangup();
+}
+window.addEventListener('pagehide', () => visioLeave());
+// iPhone : depuis le retrait du mode de fond « audio » (07/12), iOS suspend l'app quelques secondes après son passage
+// en arrière-plan. Un appel que je lance et qui sonne encore ne peut pas y survivre : il est raccroché tout de suite
+// (l'autre ne décroche jamais dans le vide). Un appel déjà relié continue comme avant (suspend, puis reprise).
+function visioLeaveIfRinging(live = visioLive) {
+  if (!live || live.closing || !live.caller || live.kind !== 'instant' || live.answered) return false;
+  if (!['media', 'joining', 'waiting'].includes(live.call.state().phase)) return false;
+  visioLeave(live);
+  return true;
+}
+
 document.addEventListener('visibilitychange', () => {
   const live = visioLive;
+  if (live && !live.closing && document.visibilityState === 'hidden' && Native.platform === 'ios' && visioLeaveIfRinging(live)) { visioSyncRing(); return; }
   if (live && !live.closing) {
     if (document.visibilityState === 'hidden') live.call.suspend();
     else live.call.resume().then(back => { if (back) live.view.note('Ta caméra s\'est coupée pendant que l\'app était en arrière-plan. Elle a repris.'); });
@@ -407,7 +470,8 @@ onCoachChange(() => {
   const live = visioLive;
   if (live && visio.calls.some(c => c.id === live.id && c.state === 'live')) visioLiveAnswered();
   // Appel immédiat fini au serveur (l'autre a raccroché et son « bye » s'est perdu) : fin ici aussi
-  const gone = live && !live.closing && live.kind === 'instant' ? visioGoneFromList(live.id, live.openedAt) : null;
+  const gone = live && !live.closing && live.kind === 'instant'
+    ? visioGoneFromList(live.id, live.openedAt, visio.calls, visio.loadedFrom, { alone: !live.call.state().peer }) : null;
   if (gone) live.call.end(gone);
   visioSyncRing();
   voipSync(visioVoipWanted());
@@ -416,7 +480,7 @@ onCoachChange(() => {
 });
 
 registerActions({
-  'visio-call': (e, el) => { visioStartFlow(el.dataset.key); },
+  'visio-call': (e, el) => { visioMissedSeen(el.dataset.key); visioStartFlow(el.dataset.key); },
   'voip-ring-toggle': () => {
     haptic();
     voipSetRingOn(!voipRingOn());

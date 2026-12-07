@@ -416,8 +416,9 @@ En-têtes (`coach-web/vercel.json`, seule source, traduits en `_headers` pour Cl
 4. Fonction : `supabase functions deploy visio-turn` (config.toml : `verify_jwt = false`).
 5. Vérifier Realtime : Réglages du projet › Realtime : « Private channels » permis (par défaut). Ne pas couper l'accès
    public des autres canaux (aucun autre n'est utilisé).
-6. **Build iOS** (TestFlight) : Info.plist, `MediaCaptureGate`, mode de fond audio. Tester sur un vrai iPhone :
-   appel app ↔ site (Chrome et Safari), écran verrouillé pendant l'appel (le son tient-il ?), refus de la caméra.
+6. **Build iOS** (TestFlight) : Info.plist, `MediaCaptureGate`, mode de fond `voip` seulement (le mode `audio` est
+   retiré depuis le 07/12/2026, refus 2.5.4). Tester sur un vrai iPhone : appel app ↔ site (Chrome et Safari), refus de
+   la caméra ; écran verrouillé : le micro peut se couper (attendu sans mode `audio`).
 7. App Store Connect : note d'examen (docs/REVUE_APPLE.md, section 2 et 6.9) ; App Privacy : rien à cocher de plus
    (voir plus bas) ; « What to Test ».
 8. Site du coach : publié par le job `coach-web-deploy` une fois sur main (en-têtes `Permissions-Policy` et CSP).
@@ -466,7 +467,7 @@ bloquait pas, caméra laissée allumée après un raccrochage pendant la demande
 réponse » malgré un décroché, double toucher, rôle de l'appel sur le site, identifiants TURN de 4 h, reprises doublées,
 sonnerie silencieuse, relectures en rafale, purge sans tâche planifiée, note d'examen. Restent des décisions de Maxence :
 `VISIO_RELAY_ONLY=1` par défaut (adresse IP jamais échangée, surtout pour des élèves de 15 à 17 ans, au prix de plus de
-trafic relayé) et le mode de fond `audio` à valider sur un vrai iPhone avant la soumission (sinon le retirer).
+trafic relayé). Le mode de fond `audio` a été retiré le 07/12/2026 (refus 2.5.4 de l'examen).
 
 ## 14. Zéro frais chez Cloudflare : le plafond est chez nous (01/12/2026)
 
@@ -508,3 +509,40 @@ le premier « Rejoindre », une visio planifiée dure 15 à 90 min) et dans l'ap
 (caméra du site), fichiers `.mjpeg` faits avec ffmpeg depuis deux images de Wikimedia Commons, **gardés hors du dépôt**
 (licences à attribution) : « Gym Working out » (Goya Johnson, CC BY-SA 4.0) et « Personal training instruction for
 Bench press » (PTPioneer, CC BY 2.0). Sans eux, la mire de Chromium.
+
+## 16. Chasse du 07/12/2026 : appels, sonnerie et notifications
+
+Neuf erreurs trouvées par la chasse du 07/12 (parcours rejoués par `tests/test_visio_chasse.py`, règles par
+`tests/unit/visio.mjs` et `tests/unit/visio-voip.mjs`) :
+
+- **Site du coach, onglet caché** : l'écoute de « ça sonne » et la relecture des 30 s restent ouvertes onglet caché
+  (autre onglet, fenêtre réduite ou recouverte) ; le titre de l'onglet clignote « Appel de … » tant que ça sonne, et la
+  liste est relue au retour sur l'onglet.
+- **Appelant parti pendant que ça sonne** (onglet fermé ou rechargé, app tuée ou suspendue par iOS) :
+  - `pagehide` (app et site) raccroche, et `visioBeacon` envoie `visio_hangup` et le « ça sonne » cancel en `fetch`
+    keepalive, avec le jeton de session gardé pendant l'appel (`visioKeepToken`) ;
+  - l'appelé qui décroche un appel immédiat attend l'appelant **30 s** au plus (`waitMs`, `VISIO_CALLER_WAIT_MS`), puis
+    « L'autre a quitté l'appel » (raison `absent`) : le serveur est prévenu, l'appel n'y reste plus ouvert 90 min ;
+  - `visioGoneFromList` finit aussi un appel « live » où l'autre n'est jamais arrivé ici depuis 75 s ;
+  - iPhone : depuis le retrait du mode `audio`, iOS suspend l'app en arrière-plan ; un appel que je lance et qui sonne
+    encore est donc raccroché dès que l'app passe en arrière-plan (un appel déjà relié continue comme avant).
+- **Déjà en appel, un 2e appel arrive** (app, écran d'iOS, site) : refusé tout de suite, l'écran d'iOS fermé avant
+  qu'il ne prenne la session audio, et l'appelant reçoit « busy » puis « declined » (« Occupé : déjà en appel » ; une app
+  d'avant lit « Appel refusé »). Serveur : `20261207020000_visio_occupe.sql`, pas de push VoIP vers un appelé déjà en
+  appel « live » (un appel abandonné bloque la sonnerie app fermée 90 min au plus ; l'app ouverte sonne toujours).
+- **Visios planifiées** : notification push à la proposition, à l'acceptation, au refus et à l'annulation
+  (`20261207030000_visio_notifications.sql`, sortes `visio_*`, réglage « Messages », ref = la conversation) ; reçue
+  ou touchée, l'app relit ses visios et reprogramme ses rappels locaux, comme à chaque retour au premier plan.
+  **Limite** : un rappel local déjà programmé sur un iPhone resté fermé se déclenche quand même si la visio a été annulée
+  entre-temps (la notification « Visio annulée » arrive avant) ; le vérifier au déclenchement demanderait des rappels
+  envoyés par le serveur ou du code natif (build).
+- **Sonnerie perdue pendant une relecture** : une relecture demandée pendant une autre est rejouée à sa fin.
+- **Horloge de l'appareil** : la sonnerie compte ses 45 s depuis l'arrivée de l'appel sur CET appareil (`seenAt`,
+  `visioRingAge`), jamais l'heure du serveur comparée à l'horloge locale ; le serveur ne renvoie « ringing » que pendant
+  ses propres 45 s.
+- **« Sonner quand l'app est fermée » éteint pendant une inscription** : la demande est gardée et rejouée à la fin.
+- **Rappels et appels manqués** : le rappel porte l'appel et sa conversation (`extra`) ; le toucher ouvre Mon coach ou
+  la fiche de l'élève, focus sur « Rejoindre la visio » (module LocalNotifications déjà dans l'app : aucune build). Un
+  appel manqué laisse « Appel manqué · aujourd'hui à 14:02 » au-dessus de « Rappeler » (24 h, effacé au rappel) :
+  noté sur l'appareil quand la sonnerie s'arrête sans réponse, et renvoyé par le serveur (`visio_list`, état
+  `missed`, migration de la chasse) pour un appel manqué app fermée.

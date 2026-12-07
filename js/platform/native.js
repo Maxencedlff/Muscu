@@ -330,10 +330,13 @@ const Native = (() => {
         const ids = Array.from({ length: 64 }, (_, i) => ({ id: 7200 + i }));
         await LocalNotifications.cancel({ notifications: ids });
         if ((await LocalNotifications.checkPermissions()).display !== 'granted' || !list.length) return;
-        await LocalNotifications.schedule({ notifications: list.slice(0, 64).map(n => ({
-          id: n.id, title: n.title, body: n.body, sound: 'default', schedule: { at: new Date(n.at), allowWhileIdle: true } })) });
+        await LocalNotifications.schedule({ notifications: list.slice(0, 64).map(n => ({ id: n.id, title: n.title, body: n.body, sound: 'default',
+          schedule: { at: new Date(n.at), allowWhileIdle: true }, extra: { visio: n.call, key: n.key } })) });   // extra : pour le toucher
       } catch {}
     },
+    // Toucher d'un rappel de visio → cb({ call, key }) (module LocalNotifications déjà dans l'app : rien de natif à refaire)
+    onVisioReminderTap(cb) { if (isNative) quiet(LocalNotifications.addListener('localNotificationActionPerformed', a => { const x = a?.notification?.extra;
+      if (typeof x?.visio === 'string' && typeof x.key === 'string') { try { cb({ call: x.visio, key: x.key }); } catch { /* écran absent */ } } })); },
 
     cancelRestEnd() {
       if (isNative) quiet(LocalNotifications.cancel({ notifications: [{ id: REST_NOTIF_ID }] }));

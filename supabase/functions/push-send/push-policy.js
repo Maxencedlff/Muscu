@@ -78,6 +78,12 @@ export const PUSH_KINDS = Object.freeze({
   // ni ses questions. Aucun mot accordé au coach : pas de forme à demander (FORM_KINDS)
   checkin:          (who) => ({ title: 'Bilan à remplir', body: `${who} t’a demandé ton bilan` }),
   checkin_reminder: (who) => ({ title: 'Rappel : ton bilan', body: `${who} attend ton bilan` }),
+  // Visio planifiée (20261207030000_visio_notifications.sql ; ref : la conversation, '@coach' ou id de l'élève) : le
+  // pseudo seul, jamais le jour ni l'heure. En la recevant, l'app relit ses visios et reprogramme ses rappels locaux
+  visio_proposed:  (who) => ({ title: 'Visio proposée', body: `${who} te propose une visio` }),
+  visio_accepted:  (who) => ({ title: 'Visio acceptée', body: `${who} a accepté ta visio` }),
+  visio_declined:  (who) => ({ title: 'Visio refusée', body: `${who} a refusé ta visio` }),
+  visio_cancelled: (who) => ({ title: 'Visio annulée', body: `${who} a annulé la visio` }),
 });
 
 // Résumé : nombre d'élèves entier de 1 à 10 000, sinon rien à envoyer
