@@ -83,32 +83,46 @@ function updateTempoUI(e) {
     if (stop) stop.textContent = e.sides === 2 && c.side === 1 ? `${capitalize(limb)} suivant${limb === 'jambe' ? 'e' : ''}` : 'Arrêter';
     if (bar) bar.setAttribute('stroke-dashoffset', goal ? RING_BIG * (1 - (c.rep - 1) / goal) : 0);
   }
-  // Un son à chaque seconde, comme un métronome à 60 : le geste de la phase à son début, un coup léger
-  // ensuite (« Descends » 3 s : geste, tic, tic) ; « Rep N » annoncé à VoiceOver, sans chaque phase (trop bavard)
-  const key = `${c.phase}:${c.side || 1}:${c.rep}:${c.phase === 'prep' ? c.prepLeft : c.phase === 'switch' ? c.switchLeft : c.phaseLeft}`;
+  // Un son à chaque seconde, comme un métronome à 60 (tempoCuePlan, programmé d'avance) ; « Rep N » dit à voix haute et
+  // annoncé à VoiceOver, sans chaque phase (trop bavard)
+  refreshCues();
+  const cue = tempoCue(e, c, effortLastSecond), key = cue.key;
   if (key !== effortLastSecond) {
-    // Nouvelle répétition : changement de rang ou de côté, ou première phase après la préparation (ou le changement de
-    // côté). Le geste de la phase précédé d'un accent, et le numéro dit à voix haute, pour compter sans regarder l'écran
-    const [lastPhase, lastSide, lastRep] = String(effortLastSecond || '').split(':');
-    const sideChanged = !!lastSide && String(c.side || 1) !== lastSide;
-    const fromWait = lastPhase === 'prep' || lastPhase === 'switch';
-    const moving = c.phase !== 'prep' && c.phase !== 'switch' && c.phase !== 'done';
-    const newRep = moving && (fromWait || sideChanged || c.rep !== Number(lastRep));
-    const newPhase = c.phase !== lastPhase || c.rep !== Number(lastRep);
-    if (c.phase === 'prep' || c.phase === 'switch') {
-      playMelody('tick');
+    if (c.phase === 'switch' && cue.lastPhase !== 'switch') {
       // Changement de côté : dit et marqué d'une vibration, comme le gainage latéral
-      if (c.phase === 'switch' && lastPhase !== 'switch') { announce(`Change de ${limb}, au tour ${limb === 'jambe' ? 'de la' : 'du'} ${sideWord(ex, 2)}`); haptic(); }
-    } else if (newRep) {
-      playMelody(TEMPO_REP_NOTES[c.phase] || 'tempoRepDown');
+      announce(`Change de ${limb}, au tour ${limb === 'jambe' ? 'de la' : 'du'} ${sideWord(ex, 2)}`); haptic();
+    } else if (cue.newRep) {
       sayCount(c.rep);
       const rep = goal && c.rep === goal ? 'Dernière rep' : `Rep ${c.rep}`;
-      announce(e.sides === 2 && (fromWait || sideChanged) ? `${sideName(ex, c.side)}, ${rep.toLowerCase()}` : rep);
-      if (fromWait) haptic();
-    } else if (moving) playMelody(newPhase ? tempoPhaseNote(e, c.phase) : 'tempoTick');
+      announce(e.sides === 2 && (cue.fromWait || cue.sideChanged) ? `${sideName(ex, c.side)}, ${rep.toLowerCase()}` : rep);
+      if (cue.fromWait) haptic();
+    }
   }
   effortLastSecond = key;
   if (c.phase === 'done') finishTempo(c.endAt, e.sides === 2 ? c.side1Reps : e.reps, e.sides === 2 ? tempoGoal(e, c) : undefined);
+}
+
+// Seconde d'une série au tempo et son de son passage, depuis la seconde quittée (lastKey) : chaque seconde de préparation
+// et de changement de côté un tic ; nouvelle répétition (changement de rang ou de côté, ou première phase après une
+// attente) le geste de la phase précédé d'un accent ; début de phase son geste ; puis un coup léger chaque seconde
+function tempoCue(e, c, lastKey) {
+  const key = `${c.phase}:${c.side || 1}:${c.rep}:${c.phase === 'prep' ? c.prepLeft : c.phase === 'switch' ? c.switchLeft : c.phaseLeft}`;
+  const [lastPhase, lastSide, lastRep] = String(lastKey || '').split(':');
+  const sideChanged = !!lastSide && String(c.side || 1) !== lastSide;
+  const fromWait = lastPhase === 'prep' || lastPhase === 'switch';
+  const moving = c.phase !== 'prep' && c.phase !== 'switch' && c.phase !== 'done';
+  const newRep = moving && (fromWait || sideChanged || c.rep !== Number(lastRep));
+  const newPhase = c.phase !== lastPhase || c.rep !== Number(lastRep);
+  const melody = c.phase === 'prep' || c.phase === 'switch' ? 'tick'
+    : newRep ? TEMPO_REP_NOTES[c.phase] || 'tempoRepDown'
+    : moving ? (newPhase ? tempoPhaseNote(e, c.phase) : 'tempoTick') : null;
+  return { key, melody, lastPhase, newRep, fromWait, sideChanged };
+}
+
+// Sons d'une série au tempo entre deux instants (js/core/sound-cues.js) ; aucun en pause (app passée en arrière-plan)
+function tempoCuePlan(e, from, to) {
+  if (e.pausedRep) return [];
+  return cuesFromClock((t, lastKey) => tempoCue(e, tempoClock(e, t), lastKey), from, to);
 }
 
 // « Commencer » pendant la préparation ou le changement de côté, « Bras suivant » au premier côté d'un exercice à un
@@ -179,6 +193,7 @@ function pauseTempo(e) {
   e.pausedRep = c.rep;
   if (e.sides === 2) { e.pausedSide = c.side; if (c.side === 2) e.side1Reps = c.side1Reps; }
   clearInterval(effortInterval); effortInterval = null;
+  refreshCues();   // sons programmés retirés
   persistSession();
 }
 function resumeTempoAfterPause(e) {
