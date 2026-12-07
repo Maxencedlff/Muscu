@@ -9,9 +9,8 @@ Variantes (PPL_BUG=horloge:<variante>) :
   - fuseau : fuseau horaire à UTC+14 (Kiritimati) au lieu de celui de la machine, pour l'app ET les données du test.
 Les données des tests sont fabriquées avec le même « maintenant » que la page : time.time() de Python est décalé
 d'autant, pour que « il y a 2 jours » reste vrai dans la donnée. Un test qui fige sa propre horloge
-(page.clock.install, bench.frozen_page) garde son jour ; avec minuit, finmois et an, son heure passe à minuit moins
-quelques secondes du même jour, les autres variantes le laissent tel quel (ses données sont calculées depuis cet
-instant précis).
+(page.clock.install, bench.frozen_page) garde son instant : ses données et ses attentes en dépendent à la minute
+près (le déplacer à minuit moins 20 s cassait les tests de minuit eux-mêmes : faux positifs de l'essai du 07/12).
 """
 import calendar
 import datetime
@@ -68,7 +67,3 @@ class Piege(PiegeBase):
         if self.variante != 'fuseau':
             page.clock.install(time=time.time())
 
-    def horloge(self, t):
-        if self.variante not in ('minuit', 'finmois', 'an'):
-            return t
-        return self._cible(datetime.date.fromtimestamp(t))

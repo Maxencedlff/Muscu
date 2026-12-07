@@ -6,23 +6,44 @@ bouton redessiné avec le même data-action et data-id), il touche une deuxième
 doigt (souris au point, pas un clic Playwright qui attendrait). Si la cible a disparu ou est couverte (feuille
 ouverte), rien : ce n'est plus le même bouton.
 
+Le faux serveur des tests répond en 0 ms : un vrai double toucher arrive pendant l'appel réseau du premier, et les gardes
+de l'app (« busy ») le bloquent. Sans latence, le 2e toucher tombait APRÈS la réponse et refaisait un envoi légitime
+(faux positifs de l'essai du 07/12 : coach_request_submit, add_comment, coach_plan_save). Le piège donne donc 400 ms à
+chaque appel (bugs.RESEAU_JS), comme une bonne 4G.
+
+Cibles exclues, parce que deux touchers y font deux choses voulues : les bascules (aria-pressed, aria-checked,
+aria-expanded, rôles switch, checkbox, radio, tab), les boutons qui s'ajoutent ou se répètent par nature (data-action
+en *add*, *plus*, *minus*, *inc*, *dec*, *step*, texte « + » ou « − ») : deux « +10 pompes » font 20, c'est voulu.
+
 Ce qu'il cherche ensuite, à chaque geste :
   - envoi en double : deux appels identiques de suite au faux serveur (window.__sb.calls) qui écrivent (pas les lectures) ;
   - doublon dans les données : un élément apparu deux fois de plus dans un tableau du stockage (séance, série, message,
-    repas…), en ignorant identifiants et horodatages.
+    repas…), en ignorant identifiants et horodatages. Seulement les tableaux à un chemin sans indice (history,
+    messages…) : un nouvel élément en tête décale les indices, et comparer history/13 avant et après comparait deux
+    séances différentes (faux positif de l'essai).
 """
 import collections
 import json
 import re
 
-from bugs import PiegeBase, ev, json_ou_rien, repos, stockage
+from bugs import RESEAU_JS, PiegeBase, ev, json_ou_rien, repos, reseau, stockage
 
-LECTURE = re.compile(r'(state|list|get|feed|search|preview|status|^my_|inbox|threads|overview|seen|mark|badge|refresh|'
+LATENCE_MS = 400
+
+# Lectures et réglages idempotents (refaits à l'identique, sans effet de plus) : jamais des doublons
+LECTURE = re.compile(r'(^set_|_set_|state|list|get|feed|search|preview|status|^my_|inbox|threads|overview|seen|mark|badge|refresh|'
                      r'idtoken|getSession|sessions$|messages$|reactions$|activity|weights$|measures$|diet$|check)', re.I)
 VOLATIL = re.compile(r'^(id|uid|_id|key|at|ts|t|date|day|time|when|sid|cid|clientId|created.*|updated.*|start.*|end.*|sent.*|seen.*)$', re.I)
 
-CIBLE_JS = r"""el => { window.__bugCible = { el, action: (el.closest('[data-action]') || {}).dataset?.action || '',
-  id: (el.closest('[data-id]') || {}).dataset?.id || '' }; }"""
+CIBLE_JS = r"""el => {
+  const b = el.closest('button, a, [role], [data-action], input, label') || el;
+  const act = (el.closest('[data-action]') || {}).dataset?.action || '';
+  const txt = (b.textContent || '').trim();
+  if (b.closest('[aria-pressed], [aria-checked], [aria-expanded], [role=switch], [role=checkbox], [role=radio], [role=tab], [role=option]')
+      || /^(input|select)$/i.test(b.tagName) || /(add|plus|minus|inc|dec|step|more|less|stepper|toggle|fav|like|react)/i.test(act)
+      || /^[+\-−–]/.test(txt)) { window.__bugCible = null; return false; }
+  window.__bugCible = { el, action: (el.closest('[data-action]') || {}).dataset?.action || '',
+  id: (el.closest('[data-id]') || {}).dataset?.id || '' }; return true; }"""
 MEME_JS = r"""([x, y]) => { const c = window.__bugCible; const e = document.elementFromPoint(x, y);
   if (!c || !e) return false;
   if (c.el.isConnected && (c.el === e || c.el.contains(e))) return true;
@@ -61,7 +82,7 @@ def doublons(st_avant, st_apres):
             listes(j, k, ap)
     out = []
     for p, l in ap.items():
-        if p not in av or len(l) < len(av[p]) + 2:
+        if re.search(r'/\d+(/|$)', p) or p not in av or len(l) < len(av[p]) + 2:
             continue
         cpt = lambda xs: collections.Counter(json.dumps(sans_volatil(x), sort_keys=True, ensure_ascii=False) for x in xs)
         a, b = cpt(av[p]), cpt(l)
@@ -76,17 +97,22 @@ class Piege(PiegeBase):
     resume = 'Chaque toucher devient un double toucher rapide : rien ne doit partir ni s\'enregistrer deux fois'
     proba = 1.0
 
+    def preparer_contexte(self, ctx):
+        ctx.add_init_script(RESEAU_JS)
+
     def avant_action(self, action):
         action.infos['ok'] = False
         if action.methode not in ('click', 'tap') or action.locator is None:
             return
         page = action.page
         try:
+            reseau(page, False, LATENCE_MS)
             loc = action.locator
             box = loc.bounding_box(timeout=5000)
             if not box:
                 return
-            loc.evaluate(CIBLE_JS, timeout=2000)
+            if not loc.evaluate(CIBLE_JS, timeout=2000):
+                return
         except Exception:
             return
         action.infos.update(ok=True, xy=[box['x'] + box['width'] / 2, box['y'] + box['height'] / 2], st=stockage(page),

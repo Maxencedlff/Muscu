@@ -10,18 +10,30 @@ import os
 import re
 import sys
 
-ORDRE = ('piège', 'instable', 'normal')
+ORDRE = ('signal', 'piège', 'faible', 'instable', 'normal')
+NOMS = {'signal': 'Signalé par le piège', 'piège': 'Vérifications en échec seulement sous le piège (à trier)',
+        'faible': 'Signaux faibles', 'instable': 'Instables', 'normal': 'Normaux (échouent aussi sans piège)'}
+
+
+def classe(c):
+    if c['type'] == 'signal':
+        return 'faible' if c.get('gravite') == 'faible' else 'signal'
+    return c['classe']
 
 
 def charger(dossier):
+    # Captures retrouvées par leur nom de fichier (unique : processus et numéro d'événement) : les artefacts de la CI
+    # gardent des chemins absolus du conteneur, différents d'un job à l'autre
+    images = {os.path.basename(f): os.path.relpath(f, dossier)
+              for f in glob.glob(os.path.join(dossier, '**', 'captures', '*.png'), recursive=True)}
     res = []
     for f in sorted(glob.glob(os.path.join(dossier, '**', 'resultat.json'), recursive=True)):
         with open(f, encoding='utf-8') as fh:
             r = json.load(fh)
-        base = os.path.relpath(os.path.dirname(os.path.dirname(f)), dossier)
         for c in r['constats']:
-            if c.get('capture') and base != '.':
-                c['capture'] = os.path.join(base, c['capture'])
+            if c.get('capture'):
+                c['capture'] = images.get(os.path.basename(c['capture']), '')
+            c['classe'] = classe(c)
         res.append(r)
     return res
 
@@ -47,12 +59,13 @@ def ecrire(dossier):
         p['parts'].append(r['part'] or 'tout')
         p['constats'] += r['constats']
         p['erreurs_piege'] += r.get('erreurs_piege', [])
-    md = ['# Scripts bugs', '', f'Graine : {res[0]["graine"] if res else "?"}. Classes : « piège » = absent sans piège et revenu au rejeu '
-          '(ou signalé par le piège lui-même) ; « instable » = ni sans piège ni au rejeu ; « normal » = échoue aussi sans piège.', '',
-          '| Piège | Tests | Gestes | Déclenchés | Dus au piège | Instables | Normaux |', '|---|---|---|---|---|---|---|']
+    md = ['# Scripts bugs', '', f'Graine : {res[0]["graine"] if res else "?"}. « Signalé » : vu par le piège lui-même (saisie perdue, '
+          'doublon, texte coupé…). « À trier » : vérification du test absente sans piège et revenue au rejeu (le piège change '
+          'ce que le test attend, ou révèle un bug). « Instable » : ni sans piège ni au rejeu. « Normal » : échoue aussi sans piège.', '',
+          '| Piège | Tests | Gestes | Déclenchés | Signalés | À trier | Faibles | Instables | Normaux |', '|---|---|---|---|---|---|---|---|---|']
     for nom, p in par_piege.items():
         n = {c: sum(1 for x in p['constats'] if x['classe'] == c) for c in ORDRE}
-        md.append(f'| {nom} | {p["tests"]} | {p["etapes"]} | {p["declenches"]} | {n["piège"]} | {n["instable"]} | {n["normal"]} |')
+        md.append(f'| {nom} | {p["tests"]} | {p["etapes"]} | {p["declenches"]} | ' + ' | '.join(str(n[c]) for c in ORDRE) + ' |')
     h = ['<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scripts bugs</title>',
          '<style>:root{color-scheme:light dark;--fond:#fff;--texte:#111;--doux:#666;--ligne:#ddd;--accent:#e8590c}'
          '@media (prefers-color-scheme:dark){:root{--fond:#000;--texte:#eee;--doux:#999;--ligne:#333}}'
@@ -60,10 +73,10 @@ def ecrire(dossier):
          'table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--ligne);padding:4px 6px;text-align:left;vertical-align:top}'
          'details{border-bottom:1px solid var(--ligne);padding:6px 0}summary{cursor:pointer}code{font-size:12px;word-break:break-all}'
          'img{max-width:260px;border:1px solid var(--ligne)}.doux{color:var(--doux)}.n{color:var(--accent);font-weight:600}</style>',
-         '<h1>Scripts bugs</h1>', f'<p class="doux">{html.escape(md[2])}</p>', '<table><tr><th>Piège<th>Tests<th>Gestes<th>Déclenchés<th>Dus au piège<th>Instables<th>Normaux</tr>']
+         '<h1>Scripts bugs</h1>', f'<p class="doux">{html.escape(md[2])}</p>', '<table><tr><th>Piège<th>Tests<th>Gestes<th>Déclenchés<th>Signalés<th>À trier<th>Faibles<th>Instables<th>Normaux</tr>']
     for nom, p in par_piege.items():
         n = {c: sum(1 for x in p['constats'] if x['classe'] == c) for c in ORDRE}
-        h.append(f'<tr><td>{html.escape(nom)}<td>{p["tests"]}<td>{p["etapes"]}<td>{p["declenches"]}<td class="n">{n["piège"]}<td>{n["instable"]}<td>{n["normal"]}</tr>')
+        h.append(f'<tr><td>{html.escape(nom)}<td>{p["tests"]}<td>{p["etapes"]}<td>{p["declenches"]}<td class="n">{n["signal"]}<td>' + '<td>'.join(str(n[c]) for c in ORDRE[1:]) + '</tr>')
     h.append('</table>')
     for nom, p in par_piege.items():
         md += ['', f'## {nom} (parts : {", ".join(sorted(set(p["parts"])))}, {p["duree"]} s)']
@@ -78,11 +91,11 @@ def ecrire(dossier):
             groupes = {}
             for c in cs:
                 groupes.setdefault(groupe(c), []).append(c)
-            md += ['', f'### {classe} ({len(cs)})']
-            h.append(f'<h3>{classe} ({len(cs)})</h3>')
+            md += ['', f'### {NOMS[classe]} ({len(cs)})']
+            h.append(f'<h3>{NOMS[classe]} ({len(cs)})</h3>')
             for g, lst in sorted(groupes.items(), key=lambda x: -len(x[1])):
                 md.append(f'- **{g}** ({len(lst)})')
-                h.append(f'<details{" open" if classe == "piège" else ""}><summary><b>{html.escape(g)}</b> <span class="doux">({len(lst)})</span></summary>')
+                h.append(f'<details{" open" if classe == "signal" else ""}><summary><b>{html.escape(g)}</b> <span class="doux">({len(lst)})</span></summary>')
                 for c in lst[:12 if classe != 'normal' else 3]:
                     lieu = f'{c["fichier"]} › {c["test"]} [{c["appareil"] or "unique"} {c["theme"]}]'
                     det = c.get('details') or ''

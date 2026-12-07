@@ -87,16 +87,17 @@ jobs:
           echo "NOM=$NOM" >> "$GITHUB_ENV"
           # shellcheck disable=SC2086 # LOTS : liste de lots séparés par des espaces
           PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tools/scripts-bugs/lancer.py --pieges "$PIEGE" --part "$PART" \
-            --graine "$GRAINE" --sortie "$RUNNER_TEMP/scripts-bugs/$NOM" $LOTS
+            --graine "$GRAINE" --sortie "$GITHUB_WORKSPACE/sortie-bugs/$NOM" $LOTS
       - name: Résultat
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: scripts-bugs-${{ env.NOM }}
+          # Dossier du dépôt (même chemin dans le conteneur et pour l'action) : depuis RUNNER_TEMP, seul resultat.json passait
           path: |
-            ${{ runner.temp }}/scripts-bugs/*/*/resultat.json
-            ${{ runner.temp }}/scripts-bugs/*/*/run_all.log
-            ${{ runner.temp }}/scripts-bugs/*/*/captures
+            sortie-bugs/*/*/resultat.json
+            sortie-bugs/*/*/run_all.log
+            sortie-bugs/*/*/captures
           retention-days: 14
           if-no-files-found: warn
 
