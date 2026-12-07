@@ -28,6 +28,15 @@ const ANDROID_SANS = {
   },
   MdlfStore: { environment: 'bac à sable StoreKit : iOS seulement ; Native.store.available est faux sur Android (ANDROID_BILLING_READY)' },
 };
+// Méthodes iOS appelées par le JS avant la build qui les apporte : l'appel est protégé (soundHas / has…) et a un repli.
+// À retirer dès que la méthode est dans le Swift (le test le signale).
+const IOS_ATTENTE_BUILD = {
+  MdlfSound: { stop: 'bips 3-2-1 (08/12) : Swift dans bips-321 5cb502f1, pas encore buildé ; native.js teste soundHas(\'stop\') et joue sinon une note muette' },
+};
+// Clés relevées dans un sous-objet (ex. notes[].freq) et lues par le natif dans ce sous-objet, pas à la racine.
+const CLES_IMBRIQUEES = { 'MdlfSound.play': {
+  freq: 'notes[].freq, lue note par note par SoundPlugin.swift', start: 'notes[].start, idem', dur: 'notes[].dur, idem', vol: 'notes[].vol, idem',
+  alert: 'ancienne clé lue par la build 67 seulement, gardée pour les coquilles anciennes (native.js)' } };
 // Clés envoyées que le natif Android ignore volontairement (même méthode, sens inutile sur Android).
 const ANDROID_CLES_IGNOREES = {
   'MdlfAccount.credentialState': { user: 'pas d\'identifiant Apple sur Android : le module répond toujours « unknown »' },
@@ -152,9 +161,12 @@ export default function ({ test, assert, ROOT }) {
       const m = swift[c.module];
       if (!m) { errs.push(`${where(c)} : module ${c.module} sans fichier Swift (jsName)`); continue; }
       if (c.method === 'addListener' || c.method === 'removeAllListeners') continue;
+      if (IOS_ATTENTE_BUILD[c.module]?.[c.method]) continue;
       if (!m.declared.has(c.method)) errs.push(`${where(c)} : ${c.module}.${c.method} absent de pluginMethods (${m.file})`);
       if (!m.implemented.has(c.method)) errs.push(`${where(c)} : ${c.module}.${c.method} sans @objc func (${m.file})`);
     }
+    for (const [mod, list] of Object.entries(IOS_ATTENTE_BUILD))
+      for (const meth of Object.keys(list)) if (swift[mod]?.implemented.has(meth)) errs.push(`IOS_ATTENTE_BUILD.${mod}.${meth} : la méthode est dans le Swift, retirer l'exception`);
     // Et l'inverse : une méthode déclarée sans implémentation fait planter l'appel
     for (const [name, m] of Object.entries(swift))
       for (const d of m.declared) if (!m.implemented.has(d)) errs.push(`${name}.${d} déclaré dans pluginMethods sans @objc func (${m.file})`);
@@ -169,7 +181,7 @@ export default function ({ test, assert, ROOT }) {
         const m = mods[c.module];
         if (!m || (side === 'Kotlin' && !m.implemented.has(c.method))) continue;
         const reads = nativeReads(m.src);
-        for (const k of c.keys) if (!reads.has(k) && !(side === 'Kotlin' && ANDROID_CLES_IGNOREES[`${c.module}.${c.method}`]?.[k])) errs.push(`${where(c)} : ${c.module}.${c.method} envoie « ${k} », jamais lu par ${m.file}`);
+        for (const k of c.keys) if (!reads.has(k) && !CLES_IMBRIQUEES[`${c.module}.${c.method}`]?.[k] && !(side === 'Kotlin' && ANDROID_CLES_IGNOREES[`${c.module}.${c.method}`]?.[k])) errs.push(`${where(c)} : ${c.module}.${c.method} envoie « ${k} », jamais lu par ${m.file}`);
       }
     }
     assert.deepEqual(errs, []);
