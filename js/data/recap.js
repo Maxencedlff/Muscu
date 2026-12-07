@@ -41,7 +41,8 @@ function recapPeriod(kind, ts = Date.now(), now = Date.now()) {
     key = 'w' + localISO(start);
     const a = new Date(start), b = new Date(addDays(start, 6));
     const yr = b.getFullYear() !== thisYear ? ` ${b.getFullYear()}` : '';
-    const day = (x, style) => (style ? fmtDate(x, style === 'long' ? 'dayMonth' : 'short') : fmtDayNum(x));   // « 1er – 7 mars »
+    // « 1er – 7 mars » : jour par fmtDayNum, mois lu à chaque appel (fuseau du moment, comme weekStart)
+    const day = (x, style) => `${fmtDayNum(x)}${style ? ` ${x.toLocaleDateString('fr-FR', { month: style })}` : ''}`;
     label = a.getMonth() === b.getMonth() ? `${day(a)} – ${day(b, 'long')}${yr}` : `${day(a, 'long')} – ${day(b, 'long')}${yr}`;
     short = a.getMonth() === b.getMonth() ? `${day(a)} – ${day(b, 'short')}${yr}` : `${day(a, 'short')} – ${day(b, 'short')}${yr}`;
   } else if (kind === 'month') {
