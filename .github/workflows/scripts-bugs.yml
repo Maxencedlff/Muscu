@@ -9,10 +9,6 @@ name: Scripts bugs
 on:
   schedule:
     - cron: '17 1 * * *'   # 02 h 17 à Paris en hiver
-  # ESSAI (branche pieges seulement, à retirer avant la fusion) : un envoi lance un petit échantillon
-  push:
-    branches: [pieges]
-    paths: ['tools/scripts-bugs/**', '.github/workflows/scripts-bugs.yml', 'tests/fixtures.py']
   workflow_dispatch:
     inputs:
       pieges:
@@ -49,8 +45,8 @@ jobs:
       fail-fast: false
       max-parallel: 12   # les 20 machines du compte restent partagées avec Tests
       matrix:
-        piege: ${{ fromJSON(github.event_name == 'push' && '["onglet","texte"]' || github.event.inputs.pieges || '["tue","reseau","lent","double","horloge:minuit","horloge:finmois","horloge:fuseau","horloge:3mois","texte","onglet"]') }}
-        part: ${{ fromJSON(github.event_name == 'push' && '[1]' || github.event.inputs.parts || '[1,2,3,4]') }}
+        piege: ${{ fromJSON(github.event.inputs.pieges || '["tue","reseau","lent","double","horloge:minuit","horloge:finmois","horloge:fuseau","horloge:3mois","texte","onglet"]') }}
+        part: ${{ fromJSON(github.event.inputs.parts || '[1,2,3,4]') }}
     name: ${{ matrix.piege }} ${{ matrix.part }}
     defaults:
       run:

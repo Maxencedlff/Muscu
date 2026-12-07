@@ -48,7 +48,11 @@ CONSTATS_JS = r"""() => {
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const r = document.createRange();
   for (let n = w.nextNode(); n; n = w.nextNode()) {
-    if (!n.textContent.trim() || !n.parentElement || !vis(n.parentElement)) continue;
+    // Texte réservé à VoiceOver (.sr-text, rogné par clip ou clip-path) : jamais vu à l'écran (faux positifs de l'essai)
+    const pe = n.parentElement;
+    if (!n.textContent.trim() || !pe || !vis(pe) || pe.closest('.sr-text, .sr-only, .visually-hidden')) continue;
+    const ps = getComputedStyle(pe);
+    if ((ps.clip && ps.clip !== 'auto') || (ps.clipPath && ps.clipPath !== 'none')) continue;
     r.selectNodeContents(n);
     for (const b of r.getClientRects()) if (b.width > 2 && b.height > 2 && dansEcran(b)) lignes.push({ el: n.parentElement, b, c: calque(n.parentElement) });
     if (lignes.length > 1500) break;

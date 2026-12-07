@@ -139,3 +139,15 @@ chaque test au moteur (graine du test) et laisse passer `FinDuTest` ; `Results.c
 Événements (une ligne JSON chacun) dans `$PPL_SCRATCH/scripts-bugs/evenements/`, captures dans
 `$PPL_SCRATCH/scripts-bugs/captures/`. `lancer.py` les lit, rejoue et trie ; `rapport.py <dossier>` rassemble les
 `resultat.json` d'un dossier et de ses sous-dossiers (artefacts des parts de la CI) en `rapport.md` et `rapport.html`.
+
+## Essai du 07/12/2026 (branche pieges, 4 runs sur GitHub, graine 20261207)
+
+| Piège | Parts | Déclenchés | Signaux | Faux positifs des signaux | Vrais |
+|---|---|---|---|---|---|
+| tue | 1-2/4 | 64 | 1 + 1 faible | 0 | code-barres tapé perdu |
+| tue:brutal | 1/4 | 31 | 0 | 0 | — |
+| double | 1-2/4 puis 1/4 | 489 → 226 | 12 → 2 → 0 | 12/12 au 1er essai (faux serveur à 0 ms), 0 après | — |
+| horloge:minuit, finmois | 1-2/4, 1/4 | 299 | 0 (29 à trier → 0) | 29/29 au 1er essai (horloge du test déplacée), 0 après | — |
+| onglet | 1/4 | 191 | 15 → 0 | 15/15 (feuille en train de se fermer), 0 après | — |
+| texte | 1/4 | 76 → 14 | 76 → 14 | ~60 % (écran 320 px, textes rognés, .sr-text), corrigés | Push/Pull/Legs/« Autre… », « Avant 32,5 … », charge « 32,5 » coupée dans sa case, « kg par haltère » sur « Reps » |
+| reseau, lent | 1/4 | 139, 216 | 0 | — | 16 et 2 vérifications à trier, surtout attendues (envoi vérifié pendant la coupure ; settle à 10 s dépassé par trois délais de 3 s) |
