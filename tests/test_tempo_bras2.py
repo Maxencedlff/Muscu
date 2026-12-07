@@ -40,8 +40,13 @@ def start(page, data, reps='8'):
         if (warm) ex.sets.unshift({ weight: '10', reps: '8', warmup: true });
         persistSession(); render(); }""", [reps, warm])
     settle(page)
-    page.locator('[data-action="side-toggle"][data-ei="0"]').click()
+    tog = page.locator('[data-action="side-toggle"][data-ei="0"]')
+    if tog.count():
+        tog.click()
+    else:   # superset : l'interrupteur est dans ⋯ › Plus d'options
+        page.evaluate("toggleSides(0)")
     settle(page)
+    R.check(page.evaluate("activeSession.exercises[0].sets.filter(s => !s.warmup).every(s => !!s.side2)"), 'chaque bras noté à part')
 
 
 def sub(page):

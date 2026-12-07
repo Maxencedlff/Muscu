@@ -19,7 +19,9 @@ function withSideTag(html, ex, s, side, bare = false) {
   const tag = `<span class="set-n__side" aria-hidden="true">${sideShort(ex, side)}</span>`;
   const i = html.lastIndexOf('</');
   const out = i < 0 ? html : html.slice(0, i) + tag + html.slice(i);
-  return bare ? out.replace('class="set-n', 'class="set-n set-n--paired') : out;
+  if (!bare) return out;
+  // Numéro en texte juste avant le côté (simple numéro, numéro des techniques) retiré ; dans une case (▶, Disques) : caché
+  return out.replace(/>[^<>]+(?=<span class="set-n__side")/, '>').replace('class="set-n', 'class="set-n set-n--paired');
 }
 // Ligne « Annuler » après une étape d'une série notée par bras (panel du 21/11 : « Série 1 validée, bras gauche puis
 // bras droit » faisait croire la série finie). k : -1 pour la ligne du côté, sinon la sous-série k. nx : l'étape qui suit.

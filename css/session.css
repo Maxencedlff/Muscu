@@ -974,11 +974,9 @@ html.type-xl .sets__head { column-gap: 12px; }   /* même écart que les lignes 
 .sets--sides { --set-cols: 48px minmax(0,1.3fr) minmax(0,1fr) minmax(44px,.8fr) 52px; }
 @media (max-width: 374px) { .sets--sides { --set-cols: 44px minmax(0,1.2fr) minmax(0,1.1fr) minmax(44px,.8fr) 48px; } }
 .sets--sides .set-n { flex-direction: column; line-height: 1.1; }
-/* Sous le titre « Série 1 » : le côté seul, sans le numéro répété (set-n--paired, withSideTag) ; le texte du numéro est
-   mis à zéro, le côté, « Disques » et ▶ gardent leur taille */
-.set-n--paired { font-size: 0; }
+/* Sous le titre « Série 1 » : le côté seul, sans le numéro répété (set-n--paired, withSideTag) ; dans ▶ et Disques, la
+   case du numéro est cachée */
 .set-n--paired > .num { display: none; }
-.set-n--paired .set-plates__lbl { font-size: 0.588rem; }
 .set-n__side { display: block; font-size: 0.647rem; font-weight: 600; color: var(--label2); letter-spacing: 0; }
 html.type-xl .set-n__side { display: inline; margin-left: .35em; font-size: 0.765rem; }
 html.type-xl .sets--sides .set-n { flex-direction: row; align-items: baseline; }
