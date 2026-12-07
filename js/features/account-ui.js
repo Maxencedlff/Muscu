@@ -373,6 +373,8 @@ async function maybeShowWelcome() {
 // perdus) : à la sortie du champ
 const EDITABLE = 'input, textarea, [contenteditable="true"]';
 function renderAfterMerge() {
+  // Séance passée en cours de saisie : le formulaire garde son état, seul le bandeau « supprimée ailleurs » suit
+  if (currentView() === 'add-session') { addSessionMerged(); return; }
   const el = document.activeElement;
   if (!el?.matches?.(EDITABLE)) { render(); return; }
   el.addEventListener('focusout', () => setTimeout(() => {

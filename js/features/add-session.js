@@ -149,6 +149,24 @@ function editTargetGone() {
   return !!editSessionId && !(data.history || []).some(h => h.id === editSessionId);
 }
 
+function addGoneBanner() {
+  return `
+      <div class="add-gone" role="status">
+        ${icon('exclamationmark.triangle', 18)}
+        <span class="add-gone__text"><b>Séance supprimée sur un autre appareil.</b> Tes modifications sont gardées : touche OK pour la remettre.</span>
+      </div>`;
+}
+// Données reçues du compte pendant la saisie (js/features/account-ui.js, renderAfterMerge) : seul le bandeau change,
+// posé ou retiré sur place. Jamais de rendu complet ici : un champ en cours de frappe garderait sa valeur, mais le
+// rendu fait à sa sortie remplacerait le bouton OK au milieu du toucher (toucher perdu)
+function addSessionMerged() {
+  const view = document.querySelector('.view.add-session');
+  if (!view) return;
+  const banner = view.querySelector('.add-gone');
+  if (editTargetGone() && !banner) view.querySelector('.add-session-meta')?.insertAdjacentHTML('beforebegin', addGoneBanner());
+  else if (!editTargetGone() && banner) banner.remove();
+}
+
 function addHasReps() {
   return Object.values(addSets).some(sets => (sets || []).some(s => String(s.reps ?? '').trim() !== ''));
 }
@@ -222,11 +240,7 @@ function renderAddSession() {
       ${navBar({ title: editSessionId ? 'Modifier la séance' : 'Séance passée', large: false,
         left: `<button class="navbar__text" data-action="cancel-add-session">Annuler</button>`,
         right: `<button class="navbar__text navbar__text--bold" data-action="save-past-session" ${addHasReps() ? '' : 'disabled'}>${editSessionId ? 'OK' : 'Ajouter'}</button>` })}
-      ${editTargetGone() ? `
-      <div class="add-gone" role="status">
-        ${icon('exclamationmark.triangle', 18)}
-        <span class="add-gone__text"><b>Séance supprimée sur un autre appareil.</b> Tes modifications sont gardées : touche OK pour la remettre.</span>
-      </div>` : ''}
+      ${editTargetGone() ? addGoneBanner() : ''}
       <div class="add-session-meta">
         ${progRow}
         ${addProg === FREE ? '' : `<div class="cat-selector">${catBtns}${elsewhere ? '' : `

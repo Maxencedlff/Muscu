@@ -345,10 +345,12 @@ def t_double_ok(bench, eng, dev, theme):
         page.wait_for_timeout(900)
         settle(page)
         R.check(page.evaluate('data.history.length') == n0 + 1 and not dup_ids(page), f'{t} double OK (ajout) : une seule séance ajoutée')
-        page.evaluate('__sb.upserted = []')
         page.evaluate(SYNC)
-        up = page.evaluate('__sb.upserted')
-        R.check(len(up) == 2 and len({r['id'] for r in up}) == 2, f'{t} double OK : deux séances envoyées, une fois chacune ({[r["id"] for r in up]})')
+        page.evaluate(SERVER_COMMIT)
+        alive = [r for r in page.evaluate(SERVER_ROWS) if not r.get('deleted_at')]
+        R.check(len(alive) == n0 + 1 and len({r['id'] for r in alive}) == n0 + 1, f'{t} double OK : serveur = local, sans doublon ({len(alive)} / {n0 + 1})')
+        R.check(page.evaluate("id => (__sb.remoteRows || []).find(r => r.id === id)?.data.exercises[0].sets[0].reps", hid) == '15',
+                f'{t} double OK : correction arrivée sur le serveur')
         R.check(not page.errors, f'{t} double OK : erreurs JS {page.errors[:2]}')
 
 
