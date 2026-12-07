@@ -128,7 +128,16 @@ def layout(page, t, name):
 
 
 def toast(page):
-    return page.locator('.toast').last.inner_text() if page.locator('.toast').count() else ''
+    # Lu en une fois : « count() puis inner_text() » attendait 30 s quand le toast partait entre les deux
+    return page.evaluate("() => [...document.querySelectorAll('.toast')].map(e => e.innerText).pop() || ''")
+
+
+def hold_toast(page):
+    """Toast à action retenu comme quand VoiceOver est dessus (focusin, js/core/dialogs.js) : ses 6 s ne courent plus
+    pendant les vérifications et captures qui suivent (CI chargée : il partait avant « Retirer » ou avant le changement
+    d'écran vérifié, t_envoi_complet instable). Le changement d'écran le retire quand même (dropScreenToast)."""
+    page.wait_for_function("() => !!document.querySelector('.toast.toast--action')", timeout=5000)
+    page.evaluate("() => document.querySelector('.toast.toast--action').dispatchEvent(new FocusEvent('focusin'))")
 
 
 def add_photo(page, path, pose, days_ago):
@@ -217,10 +226,7 @@ def t_envoi_complet(bench, eng, dev, theme):
         R.check(ok_txt.is_visible() and 'Ton coach la verra. Tu pourras la retirer.' in ok_txt.inner_text()
                 and not sp.locator('.sheet .cphs__item').nth(1).locator('.cphs__ok').is_visible(), f'{t} accord affiché sous la photo cochée seulement')
         # announce() remplit la zone VoiceOver 30 ms après l'avoir vidée (js/core/dialogs.js) : on attend la phrase
-        try:
-            sp.wait_for_function("() => (document.getElementById('sr-polite')?.textContent || '').includes('Tu peux la retirer')", timeout=2000)
-        except Exception:
-            pass
+        until(sp, "() => (document.getElementById('sr-polite')?.textContent || '').includes('Tu peux la retirer')", 5000)
         vo = sp.evaluate("""() => { const b = document.querySelector('.sheet .cphs__item'), d = document.getElementById(b.getAttribute('aria-describedby') || '-');
             return [d && d.textContent, document.getElementById('sr-polite')?.textContent]; }""")
         R.check(vo[0] and 'Tu pourras la retirer' in vo[0] and 'Tu pourras la retirer' in (vo[1] or ''), f'{t} VoiceOver : l\'accord lié à la case (aria-describedby) et dit en la cochant {vo}')
@@ -235,6 +241,7 @@ def t_envoi_complet(bench, eng, dev, theme):
         shot(sp, LOT, f'04b-age-{t}')
         tap_dialog(sp, "J'ai 18 ans ou plus")
         sp.wait_for_function('() => !document.querySelector(".sheet .cphs__list")', timeout=15000)
+        hold_toast(sp)
         settle(sp)
         R.check('2 photos envoyées à max' in toast(sp), f'{t} toast après envoi ({toast(sp)!r})')
         # Panel Apple du 08/11 : « Retirer » tout de suite dans le toast ; touché, les deux photos repartent de chez le coach
@@ -250,6 +257,7 @@ def t_envoi_complet(bench, eng, dev, theme):
         sp.locator('.sheet .cphs__item').nth(1).click()
         sp.locator('.sheet .cphs__go').click()
         sp.wait_for_function('() => !document.querySelector(".sheet .cphs__list")', timeout=15000)
+        hold_toast(sp)
         settle(sp)
         # Vignettes du coffre : marque « Envoyée » sur les deux photos parties, pas sur celle d'il y a deux semaines
         marks = sp.evaluate("() => [...document.querySelectorAll('.pgal__item')].map(b => [!!b.querySelector('.pgal__sent'), b.getAttribute('aria-label')])")

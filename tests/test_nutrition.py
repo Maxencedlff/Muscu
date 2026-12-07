@@ -129,7 +129,7 @@ def qty_grams(page, g):
 
 
 def toast(page):
-    return page.locator('.toast').inner_text() if page.locator('.toast').count() else ''
+    return toast_now(page)
 
 
 def kcal_eaten(page):

@@ -33,7 +33,8 @@ ENGINES = [e for e in os.environ.get('PPL_ENGINES', 'chromium,firefox,webkit').s
 SIZES = [(1440, 900, False), (820, 1180, True)]
 FAILS = os.path.join(os.environ.get('PPL_SCRATCH', '/tmp/ppl-tests'), 'shots', 'coach-web-retours-echecs')
 
-# Thomas : bloc de force de 12 semaines commencé il y a 80 jours (sem. 12 sur 12, fin dans 4 jours), aucune phase
+# Thomas : bloc de force de 12 semaines commencé il y a 80 jours (sem. 12 sur 12, dernier jour dans 3 jours :
+# deskEndsIn, coach-web/js/desk/model.js, depuis le 05/12), aucune phase
 # après, aucun programme envoyé (il garde le sien) ; Paul : sèche finie il y a 12 jours, rien après, aucun programme.
 EXTRA = r"""
 (() => {
@@ -90,13 +91,13 @@ def matrix_case(browser, url, engine, w, h, touch, theme):
         tap(page, '[data-action=filter][data-filter=all]', touch)
         t = row_text(page, 'window.__thomas')
         check('Sans programme' not in t and 'Suit son propre programme' in t, f'{tag} : Thomas suit une phase sans programme envoyé {t!r}')
-        check('Fin de phase dans 4 jours : prévoir la suite' in t, f'{tag} : fin de phase à prévoir {t!r}')
+        check('Fin de phase dans 3 jours : prévoir la suite' in t, f'{tag} : fin de phase à prévoir {t!r}')
         t = row_text(page, 'window.__paul')
         check('terminée le' in t and 'Phase terminée : prévoir la suite' in t and 'Sans programme' in t, f'{tag} : phase terminée {t!r}')
         hugo = sp(page.locator('.lst a.row:has-text("hugo")').first.inner_text())
         check('Sans programme' in hugo, f'{tag} : Hugo, ni programme ni phase {hugo!r}')
         ines = sp(page.locator('.lst a.row:has-text("ines")').first.inner_text())
-        check('Fin de phase dans 5 jours' in ines, f'{tag} : Inès, mini sèche qui finit {ines!r}')
+        check('Fin de phase dans 4 jours' in ines, f'{tag} : Inès, mini sèche qui finit {ines!r}')
         tap(page, '[data-action=filter][data-filter=noprog]', touch)
         names = page.locator('.lst a.row .who-t b').all_inner_texts()
         check(sorted(names) == ['hugo', 'paul'], f'{tag} : segment Sans programme {names}')

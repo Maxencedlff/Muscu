@@ -208,7 +208,7 @@ def t_eleve_signale(bench, eng, dev, theme):
         rows = page.evaluate("__sb.so.reports.filter(r => r.target_ref === 'coach_card')")
         R.check(len(rows) == 1 and rows[0]['target_user'] == max_id and rows[0]['kind'] == 'profile' and rows[0]['notified'] is True,
                 f'{t} 1er signalement dans la file commune, alerte e-mail demandée ({rows})')
-        R.check('Signalement envoyé' in (page.locator('.toast').inner_text() if page.locator('.toast').count() else ''), f'{t} toast « Signalement envoyé »')
+        R.check('Signalement envoyé' in toast_now(page), f'{t} toast « Signalement envoyé »')
         # 1er signalement : rien ne change à l'écran ni sur le serveur
         R.check(page.evaluate(f"__sb.co.cards['{max_id}'].status") == 'declared', f'{t} 1 seul compte : badge pas suspendu')
         R.check(page.locator('.coach-mine-view .card-badge').count() == 1, f'{t} 1er signalement : badge toujours affiché')
@@ -220,7 +220,7 @@ def t_eleve_signale(bench, eng, dev, theme):
         settle(page)
         R.check(page.evaluate("__sb.so.reports.filter(r => r.target_ref === 'coach_card').length") == 1
                 and page.evaluate(f"__sb.co.cards['{max_id}'].status") == 'declared', f'{t} même compte deux fois : compté une fois')
-        R.check('déjà signalé' in (page.locator('.toast').inner_text() if page.locator('.toast').count() else ''), f'{t} toast « Tu as déjà signalé ce badge »')
+        R.check('déjà signalé' in toast_now(page), f'{t} toast « Tu as déjà signalé ce badge »')
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
 

@@ -2,7 +2,7 @@
 //  MDLF Coach sur ordinateur : brouillons automatiques, logique pure (docs/COACH_WEB.md, « Brouillons automatiques »)
 //
 //  Un brouillon par coach, par élève (ou par plan, par bilan) et par éditeur : programme ('prog'), plan diète ('diet'),
-//  modèle de bilan ('ck'). Clé : mdlf_coach_web_draft:<coach>:<éditeur>:<portée>. Valeur : JSON
+//  modèle de bilan ('ck'), message ('chat') et commentaire de séance ('note') d'un élève. Clé : mdlf_coach_web_draft:<coach>:<éditeur>:<portée>. Valeur : JSON
 //  { v, coach, editor, scope, sid, name, what, word, at, data } ; data est propre à l'éditeur (js/desk/programme.js,
 //  diet-editor.js, templates.js le lisent et le vérifient à la reprise).
 //  Bornes : un brouillon de 300 000 caractères au plus, 1 500 000 en tout, 30 brouillons, 30 jours. Au-delà, les plus
@@ -12,7 +12,9 @@
 'use strict';
 
 const DESK_DRAFT_PREFIX = 'mdlf_coach_web_draft:';
-const DESK_DRAFT_EDITORS = ['prog', 'diet', 'ck'];
+// 'chat' et 'note' : message à un élève et commentaire de séance tapés pas envoyés (js/desk/messages.js), rendus dans
+// leur champ sans bandeau (sid null : jamais listés par deskDraftBannerHtml). Mêmes clés, mêmes bornes, même effacement
+const DESK_DRAFT_EDITORS = ['prog', 'diet', 'ck', 'chat', 'note'];
 const DESK_DRAFT_MAX_ONE = 300_000;
 const DESK_DRAFT_MAX_ALL = 1_500_000;
 const DESK_DRAFT_MAX_COUNT = 30;

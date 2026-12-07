@@ -20,15 +20,40 @@ const NOTE_CLEAR = Object.freeze({ clear: true });   // valeur du choix « Effac
 // Une ligne de 140 caractères dans l'alerte iOS à champ ; « Supprimer » seulement s'il y a une note.
 // « Visible par toi seul » : vrai tant que le serveur ne transmet ni les notes d'exercice ni celles de série au coach
 // (private.session_for_coach) ; à revoir le jour où il les transmettra. La note de séance, elle, part au coach.
-async function askNote({ title, message, value = '', canClear = false, placeholder = 'Ex. siège cran 4' }) {
+// draft : la note visée ('ex:2', 'set:2:1'), pour son brouillon (noteDraftRead) ; rendu dans le champ s'il en reste un
+async function askNote({ title, message, value = '', canClear = false, placeholder = 'Ex. siège cran 4', draft = null }) {
   const actions = canClear
     ? [{ label: 'Enregistrer', style: 'preferred' }, { label: 'Supprimer', value: NOTE_CLEAR, style: 'destructive' }, { label: 'Annuler', style: 'cancel' }]
     : [{ label: 'Annuler', style: 'cancel' }, { label: 'Enregistrer', style: 'preferred' }];
-  const r = await dialog({ title, message, input: { value, placeholder, text: true, max: NOTE_MAX, label: 'Note' }, actions });
+  const kept = draft ? noteDraftRead(draft) : null;
+  const r = await dialog({ title, message, actions,
+    input: { value: kept ?? value, placeholder, text: true, max: NOTE_MAX, label: 'Note', onInput: draft ? t => noteDraftWrite(draft, t) : undefined } });
+  if (draft) noteDraftClear(draft);   // choix fait (Enregistrer, Supprimer ou Annuler) : le brouillon de cette note part
   if (r === null || r === undefined) return null;
   if (r === NOTE_CLEAR) return NOTE_CLEAR;
   const text = cleanNote(r);
   return text ? { text } : (canClear ? NOTE_CLEAR : null);
+}
+
+// Note en cours de frappe dans l'alerte (campagne du 07/12 : perdue si iOS tue l'app pendant la frappe) : gardée à chaque
+// lettre, avec la séance (son heure de début) et la note visées ; rendue dans le champ quand la même note est rouverte
+// dans la même séance, effacée dès qu'un choix est fait sur cette note. Celle d'une autre séance est jetée à la lecture.
+const NOTE_DRAFT_KEY = 'ppl_note_draft';
+function noteDraftRead(target) {
+  try {
+    const d = JSON.parse(localStorage.getItem(NOTE_DRAFT_KEY) || 'null');
+    if (!d || !activeSession) return null;
+    if (d.started !== activeSession.startedAt) { localStorage.removeItem(NOTE_DRAFT_KEY); return null; }
+    return d.target === target && typeof d.text === 'string' ? d.text.slice(0, NOTE_MAX) : null;
+  } catch { return null; }
+}
+function noteDraftWrite(target, text) {
+  if (!activeSession) return;
+  try { localStorage.setItem(NOTE_DRAFT_KEY, JSON.stringify({ started: activeSession.startedAt, target, text: String(text).slice(0, NOTE_MAX) })); } catch { /* stockage plein */ }
+}
+// Seulement celui de cette note : celui d'une autre note (pas encore rouverte) reste à rendre
+function noteDraftClear(target) {
+  try { if (JSON.parse(localStorage.getItem(NOTE_DRAFT_KEY) || 'null')?.target === target) localStorage.removeItem(NOTE_DRAFT_KEY); } catch { /* rien */ }
 }
 
 // ── Exercice ────────────────────────────────────────────────
@@ -73,7 +98,7 @@ async function editExerciseNote(ei) {
   const ex = activeSession?.exercises[ei];
   if (!ex) return;
   const shown = exNoteShown(ex);
-  const r = await askNote({ title: ex.name, message: 'Affichée à ta prochaine séance de cet exercice. Visible par toi seul.', value: shown?.text || '', canClear: !!shown });
+  const r = await askNote({ title: ex.name, message: 'Affichée à ta prochaine séance de cet exercice. Visible par toi seul.', value: shown?.text || '', canClear: !!shown, draft: `ex:${ei}` });
   if (!r || !activeSession || activeSession.exercises[ei] !== ex) return;
   if (r === NOTE_CLEAR) {
     // La note de la séance d'abord ; sans elle, celle de la dernière fois, retirée de sa séance (synchronisée)
@@ -132,7 +157,7 @@ async function editSetNote(ei, si) {
   }
   const had = cleanNote(s.note), last = !had ? cleanNote(s.prev?.note) : null;
   const r = await askNote({ title: `Note · ${setSpokenName(ex, si)}`, message: `${ex.name}.${last ? ` La dernière fois : ${last}.` : ''} Visible par toi seul.`, value: had || '', canClear: !!had,
-    placeholder: 'Ex. dernière rep difficile, épaule OK' });
+    placeholder: 'Ex. dernière rep difficile, épaule OK', draft: `set:${ei}:${si}` });
   if (activeSession?.exercises[ei]?.sets[si] !== s) return;
   if (r === NOTE_CLEAR) { delete s.note; announce('Note supprimée'); }
   else if (r) { s.note = r.text; announce('Note enregistrée'); }

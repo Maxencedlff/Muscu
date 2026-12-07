@@ -69,7 +69,7 @@ def layout(page, t, name, root):
 
 
 def toast(page):
-    return page.locator('.toast').inner_text() if page.locator('.toast').count() else ''
+    return toast_now(page)
 
 
 def type_code(page, code):

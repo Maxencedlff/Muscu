@@ -114,7 +114,7 @@ def layout(page, t, name):
 
 
 def toast(page):
-    return page.locator('.toast').inner_text() if page.locator('.toast').count() else ''
+    return toast_now(page)
 
 
 # ─────────────────────────────────────────────────────────────

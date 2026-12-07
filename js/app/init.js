@@ -58,12 +58,12 @@ document.addEventListener('input', e => {
   if (activeSession) persistSession();
 });
 
-// iOS peut tuer l'app en arrière-plan : on sauvegarde au moment où elle disparaît
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { persistSession(); persistAddDraft(); } });
+// iOS peut tuer l'app en arrière-plan : on sauvegarde au moment où elle disparaît (séance, séance passée, notes du bilan)
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { persistSession(); persistAddDraft(); flushSummaryNotes(); } });
 // Défis (js/features/defis-ui.js) : défis finis fermés et rappels replanifiés au lancement et au retour au premier plan
 defiRefresh();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') defiRefresh(); });
-window.addEventListener('pagehide', () => { persistSession(); persistAddDraft(); });
+window.addEventListener('pagehide', () => { persistSession(); persistAddDraft(); flushSummaryNotes(); });
 
 // ── Wake Lock ───────────────────────────────────────────────
 

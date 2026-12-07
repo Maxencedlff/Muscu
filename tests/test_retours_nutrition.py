@@ -186,8 +186,8 @@ def t_defi_duree(bench, eng, dev, theme):
         page.wait_for_selector('.defi-form__len [data-len]')
         page.wait_for_timeout(400)
         rs = page.evaluate("[...document.querySelectorAll('.defi-form__len [data-len]')].map(e => { const r = e.getBoundingClientRect(); return [r.top, r.bottom, r.height]; })")
-        ok = len(rs) == 3 and all(h >= 44 for _, _, h in rs) and all(rs[i + 1][0] >= rs[i][1] - 0.5 for i in range(2))
-        R.check(ok, f'{t} AX33 durée : 3 segments de 44 pt sans chevauchement {rs}')
+        ok = len(rs) == 4 and all(h >= 44 for _, _, h in rs) and all(rs[i + 1][0] >= rs[i][1] - 0.5 for i in range(3))
+        R.check(ok, f'{t} AX33 durée : 4 segments (1, 2, 4 semaines, Personnalisée) de 44 pt sans chevauchement {rs}')
         shot(page, f'defi-duree-ax33-{t}')
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 

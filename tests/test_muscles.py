@@ -265,6 +265,46 @@ def t_empty(bench, eng, dev, theme):
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
 
+def t_sans_muscles(bench, eng, dev, theme):
+    """Progrès › « exercices sans muscles » (écran muscles-unknown) : exercice au nom inconnu listé avec ses séances,
+    muscles choisis depuis la liste, puis l'exercice quitte la liste et la ligne de Progrès disparaît."""
+    t = tag(dev, theme)
+    d = ppl_v2_today()
+    d['history'][0]['exercises'].append({'name': 'Zorglub rotatif', 'sets': [{'weight': '20', 'reps': '12'}]})
+    d['history'][1]['exercises'].append({'name': 'Zorglub rotatif', 'sets': [{'weight': '20', 'reps': '10'}]})
+    with bench.page(eng, dev, theme) as page:
+        seed(page, theme, json.dumps(d))
+        before = page.evaluate("unknownMuscleExercises().map(x => x.name)")
+        R.check('Zorglub rotatif' in before, f'{t} exercice inconnu détecté {before}')
+        tab(page, 2)
+        cell = page.locator('[data-action="go-muscles-unknown"]')
+        R.check(cell.count() == 1, f'{t} Progrès : ligne « sans muscles »')
+        txt = cell.inner_text()
+        R.check(f'{len(before)} exercice' in txt and 'sans muscles' in txt, f'{t} Progrès : nombre d\'exercices sans muscles ({txt!r})')
+        cell.scroll_into_view_if_needed()
+        cell.click()
+        page.wait_for_selector('.view.muscles-unknown [data-action="declare-muscles"]')
+        settle(page)
+        R.check(page.evaluate('currentView()') == 'muscles-unknown', f'{t} écran muscles-unknown ouvert')
+        row = page.locator('.view.muscles-unknown [data-action="declare-muscles"][data-name="Zorglub rotatif"]')
+        R.check(row.count() == 1 and '2 séances' in row.inner_text(), f'{t} Sans muscles : exercice et ses séances ({row.inner_text() if row.count() else ""!r})')
+        R.check(no_hscroll(page), f'{t} Sans muscles : pas de défilement horizontal')
+        shot(page, LOT, f'sans-muscles-{t}')
+        row.click()
+        page.wait_for_selector('.mpick')
+        page.click('.mpick__row[data-muscle="biceps"]')
+        page.click('.sheet__btn--confirm')
+        settle(page)
+        R.check(page.evaluate("exerciseMuscles({ name: 'Zorglub rotatif' }).primary") == ['biceps'], f'{t} muscles enregistrés pour l\'exercice')
+        R.check(page.locator('.view.muscles-unknown [data-name="Zorglub rotatif"]').count() == 0, f'{t} exercice retiré de la liste')
+        if len(before) == 1:
+            R.check('Tous tes exercices ont leurs muscles.' in page.inner_text('.view.muscles-unknown'), f'{t} liste vide : phrase de fin')
+            page.click('.navbar [data-action="back"]')
+            settle(page)
+            R.check(page.locator('[data-action="go-muscles-unknown"]').count() == 0, f'{t} Progrès : ligne « sans muscles » partie')
+        R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
+
+
 def t_editor(bench, eng, dev, theme):
     t = tag(dev, theme)
     with bench.page(eng, dev, theme) as page:
@@ -1073,4 +1113,4 @@ def once_static(bench):
         R.check(px and px['red'] > 2000 and px['gray'] > 20000, f'bodyMapImage : base grise et pectoraux teintés en rouge {px}')
 
 
-run_main(R, [t_progress, t_progres_grand_texte, t_empty, t_editor, t_library_muscles, t_add_sheet, t_muscle_filter, t_fiche, t_silhouette, t_tip], once=[once_static])
+run_main(R, [t_progress, t_progres_grand_texte, t_empty, t_sans_muscles, t_editor, t_library_muscles, t_add_sheet, t_muscle_filter, t_fiche, t_silhouette, t_tip], once=[once_static])

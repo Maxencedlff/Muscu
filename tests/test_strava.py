@@ -71,7 +71,7 @@ def last_above_tabbar(page):
     return r
 
 def toast(page):
-    return page.locator('.toast').inner_text() if page.locator('.toast').count() else ''
+    return toast_now(page)
 
 def layout(page, t, name, tabbar=True):
     R.check(no_hscroll(page), f'{t} {name} : pas de défilement horizontal')
