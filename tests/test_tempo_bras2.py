@@ -131,7 +131,8 @@ def t_cas_maxence(bench, eng, dev, theme):
             inp = page.locator('[data-action="side-weight"][data-ei="0"][data-si="0"]').bounding_box()
             R.check(b and b['x'] >= 0 and b['x'] + b['width'] <= w and b['width'] >= 24 and b['height'] >= 24,
                     f'{t} texte agrandi : ▶ entier et touchable {b}')
-            R.check(inp and b['x'] + b['width'] <= inp['x'] + 1, f'{t} texte agrandi : ▶ ne chevauche pas la charge {b} {inp}')
+            apart = inp and (b['x'] + b['width'] <= inp['x'] + 1 or b['y'] + b['height'] <= inp['y'] + 1)   # à côté ou au-dessus
+            R.check(apart, f'{t} texte agrandi : ▶ ne chevauche pas la charge {b} {inp}')
             R.check(page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), f'{t} texte agrandi : pas de défilement horizontal')
             shot(page, LOT, f'{t}-propose-ax')
         play2(page, 0)
