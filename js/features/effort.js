@@ -18,6 +18,8 @@ function effortStillValid() {
   const e = activeSession?.effort;
   const ex = e && activeSession.exercises[e.ei], s = ex?.sets[e.si];
   const m = measureOf(ex);
+  // Second côté seul (only2) : la série est validée, son second côté reste à faire
+  if (e?.only2) return !!(s?.done && hasSide2(s) && !s.side2.done && Number.isFinite(e.start) && e.kind === 'tempo' && e.tempo && m === 'reps');
   if (e?.kind === 'machine') return !!(s && !s.done && Number.isFinite(e.start) && hasMachineClock(ex) && e.cur && e.log);
   return !!(s && !s.done && Number.isFinite(e.start) && (e.kind === 'tempo' ? m === 'reps' && e.tempo : m === 'time'));
 }
@@ -80,12 +82,11 @@ function updateEffortUI() {
     if (stop) stop.textContent = two && c.side === 1 ? 'Côté suivant' : 'Arrêter';
     if (bar) bar.setAttribute('stroke-dashoffset', e.target ? RING_BIG * (1 - c.left / e.target) : 0);
   }
-  // Bips : chaque seconde de préparation et de changement de côté, puis les 3 dernières de l'effort ;
-  // départs annoncés (VoiceOver) et marqués d'une vibration
-  const key = `${c.phase}:${c.side}:${c.phase === 'prep' ? c.prepLeft : c.phase === 'switch' ? c.switchLeft : (e.target ? c.left : 'x')}`;
+  // Bips (effortCuePlan, programmés d'avance) ; départs annoncés (VoiceOver) et marqués d'une vibration
+  refreshCues();
+  const key = effortKey(e, c);
   if (key !== effortLastSecond) {
     const [lastPhase, lastSide] = String(effortLastSecond || '').split(':');
-    if (c.phase === 'prep' || c.phase === 'switch' || (e.target && c.left >= 1 && c.left <= 3)) playMelody('tick');
     if (c.phase === 'switch' && lastPhase !== 'switch') { announce('Change de côté'); haptic(); }
     // Maintien guidé : chaque consigne de la préparation est dite une fois (« Expire tout ton air », « Rentre le nombril »)
     const lastCue = effortLastCue; effortLastCue = cue;
@@ -100,17 +101,38 @@ function updateEffortUI() {
   if (c.phase === 'done') finishEffort(c.endAt, e.side1Held != null ? Math.min(e.side1Held, e.target) : e.target);
 }
 
+// Seconde affichée d'un effort en durée (bips et annonces une seule fois par seconde)
+function effortKey(e, c) {
+  return `${c.phase}:${c.side}:${c.phase === 'prep' ? c.prepLeft : c.phase === 'switch' ? c.switchLeft : (e.target ? c.left : 'x')}`;
+}
+// Son du passage à une seconde : chaque seconde de préparation et de changement de côté, puis les 3 dernières
+function effortMelody(e, c) {
+  return c.phase === 'prep' || c.phase === 'switch' || (e.target && c.phase === 'effort' && c.left >= 1 && c.left <= 3) ? 'tick' : null;
+}
+
+// Sons du chrono en cours, calés sur ses horodatages et programmés d'avance (js/core/sound-cues.js) : un tic JS en
+// retard ne décale plus un bip. Tempo : tempoCuePlan ; machine de cardio : aucun.
+function effortCuePlan(from, to) {
+  const e = activeSession?.effort;
+  if (!e || !effortStillValid() || e.kind === 'machine') return [];
+  if (e.kind === 'tempo') return tempoCuePlan(e, from, to);
+  return cuesFromClock(t => { const c = effortClock(e, t); return { key: effortKey(e, c), melody: effortMelody(e, c) }; }, from, to);
+}
+
 // ▶ sur une série en durée : un seul chrono à la fois (un repos en cours s'arrête)
+// Série validée dont le second côté reste à faire (✓ touché au premier bras) : ▶ de la ligne du second côté, guidé au
+// tempo pour ce côté seul (tempoSide2Effort, js/features/effort-tempo.js)
 function startEffort(ei, si) {
   const ex = activeSession?.exercises[ei], s = ex?.sets[si];
-  if (!s || s.done) return;
-  // Chrono de machine déjà lancé sur cette série (feuille fermée d'un glissement) : il est rouvert
+  const side2 = s?.done ? tempoSide2Effort(ex, s, ei, si) : null;
+  if (!s || (s.done && !side2)) return;
+  // Chrono déjà lancé sur cette série (feuille fermée d'un glissement, ▶ touché deux fois) : il est rouvert, pas relancé
   const cur = activeSession.effort;
-  if (cur?.kind === 'machine' && cur.ei === ei && cur.si === si && effortStillValid()) { openEffortSheet(); runEffortClock(); return; }
+  if ((cur?.kind === 'machine' || cur?.kind === 'tempo') && cur.ei === ei && cur.si === si && effortStillValid()) { openEffortSheet(); runEffortClock(); return; }
   if (restActive) { stopRest(); closeRestSheet(); removeRestUI(); }
   const target = num(s.reps, 1, MEASURES.time.max, true);
   // Machine de cardio : chrono qui part tout de suite (la machine tourne déjà), sans préparation
-  activeSession.effort = tempoEffort(ex, s, ei, si) || machineEffort(ex, s, ei, si)
+  activeSession.effort = side2 || tempoEffort(ex, s, ei, si) || machineEffort(ex, s, ei, si)
     || { ei, si, start: Date.now() + EFFORT_PREP_S * 1000, target, sides: bothSides(ex) ? 2 : 1 };
   effortLastSecond = null; effortLastCue = null;
   persistSession();
@@ -129,6 +151,9 @@ function openEffortSheet() {
 
 function runEffortClock() {
   clearInterval(effortInterval);
+  // Sons depuis le début de la préparation (son premier bip compris), jamais d'avant
+  const e0 = activeSession.effort;
+  startCueTimer('effort', effortCuePlan, Math.min(Date.now(), e0.start - (e0.prep || EFFORT_PREP_S) * 1000));
   // Tempo : 100 ms pour que les notes tombent juste au changement de phase
   effortInterval = setInterval(updateEffortUI, activeSession.effort.kind === 'tempo' ? 100 : 200);
   // App en arrière-plan : la notification annonce la fin de l'effort (le repos suit au retour)
@@ -141,6 +166,7 @@ function runEffortClock() {
 
 function clearEffort() {
   clearInterval(effortInterval); effortInterval = null; effortLastSecond = null; effortLastCue = null;
+  stopCueTimer('effort');
   if (activeSession) delete activeSession.effort;
 }
 

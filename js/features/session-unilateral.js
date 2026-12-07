@@ -12,11 +12,16 @@
 // Côté dans la colonne du numéro, sous le numéro (« 1 », « Gauche ») : un repère par ligne, sans titre répété au-dessus
 // de chaque ligne (panel du 20/11, 4e tour : 6 titres pour 3 séries) ; en texte agrandi, sur la ligne en cours même
 // quand le haut de la carte est sorti de l'écran. html : la première colonne (numéro, bouton du numéro ou ▶).
-function withSideTag(html, ex, s, side) {
+// bare : ligne d'une série sous son titre « Série 1 » (hors superset) : le côté seul, sans le numéro que le titre dit déjà
+// (« Série 1 » puis « 1 Gauche », « 1 Droit » : retour du 07/12) ; le numéro reste dans les noms lus par VoiceOver
+function withSideTag(html, ex, s, side, bare = false) {
   if (!hasSide2(s)) return html;
   const tag = `<span class="set-n__side" aria-hidden="true">${sideShort(ex, side)}</span>`;
   const i = html.lastIndexOf('</');
-  return i < 0 ? html : html.slice(0, i) + tag + html.slice(i);
+  const out = i < 0 ? html : html.slice(0, i) + tag + html.slice(i);
+  if (!bare) return out;
+  // Numéro en texte juste avant le côté (simple numéro, numéro des techniques) retiré ; dans une case (▶, Disques) : caché
+  return out.replace(/>[^<>]+(?=<span class="set-n__side")/, '>').replace('class="set-n', 'class="set-n set-n--paired');
 }
 // Ligne « Annuler » après une étape d'une série notée par bras (panel du 21/11 : « Série 1 validée, bras gauche puis
 // bras droit » faisait croire la série finie). k : -1 pour la ligne du côté, sinon la sous-série k. nx : l'étape qui suit.
@@ -93,7 +98,7 @@ function side2RowHtml(ex, ei, s, si, tag) {
   const exOf = tag ? `, ${esc(ex.name)}` : '';
   const prev = x.prev ? `<span class="set-prev__val">${hasLoad(x.prev.weight) ? fmtW(x.prev.weight, { plain: true }) + '&nbsp;×&nbsp;' : ''}${esc(x.prev.reps)}</span>` : '—';
   // Même numéro que la série (c'est la même série, de l'autre côté), lettre du superset sinon
-  const no = withSideTag(`<span class="set-n${tag ? '' : ' num'}" aria-hidden="true">${tag ? `<span class="ss-tag">${tag}</span>` : setDisplayNo(ex.sets, si)}</span>`, ex, s, 2);
+  const no = withSideTag(`<span class="set-n${tag ? '' : ' num'}" aria-hidden="true">${tag ? `<span class="ss-tag">${tag}</span>` : setDisplayNo(ex.sets, si)}</span>`, ex, s, 2, !tag);
   if (x.done) {
     const u = undoForSet(ex, si, -1, 2);
     const record = recordSet(s).side === 2 ? (exBadges(ex).get(s) || '') : '';
@@ -115,9 +120,12 @@ function side2RowHtml(ex, ei, s, si, tag) {
   // Cases pré-remplies avec le premier côté (charge et reps, « pré-remplir avec ce qui a été fait ») : un ✓ suffit
   // quand les deux côtés sont pareils ; « Avant » : ce côté-là la dernière fois
   const reps = String(x.reps ?? '').trim() || side2RepsGoal(s);
+  // ▶ du second côté guidé au tempo, quand c'est l'étape suivante (tempoSide2Due, js/features/effort-tempo.js) : le premier
+  // côté validé d'un ✓ ne prive plus le second de son guidage (séance du 07/12)
+  const play = tempoSide2Due(ex, s) ? withSideTag(setPlayHtml(ex, ei, s, si, 2), ex, s, 2, !tag) : '';
   return `
       <div class="session-set session-set--side ${cur ? 'session-set--subcur' : ''}" ${cur ? 'aria-current="step" ' : ''}${at}>
-        <span class="visually-hidden">${name}${exOf}</span>${no}
+        ${play || `<span class="visually-hidden">${name}${exOf}</span>${no}`}
         ${setNoteBtnHtml(ex, ei, s, si, `${x.prev ? '<span class="set-prev__lbl" aria-hidden="true">Avant </span>' : ''}${prev}`, prevTxt(x), sideNoteWho(ex, si, s, 2))}
         <input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" class="set-input num" data-action="side-weight" ${at}
                value="${esc(fmtW(side2WeightKg(s), { plain: true }))}" placeholder="—" aria-label="${sideFieldName(ex, 2, 'w')}">
@@ -128,7 +136,9 @@ function side2RowHtml(ex, ei, s, si, tag) {
 }
 
 // ── Validation du second côté ────────────────────────────────
-function validateSide2(ds) {
+// opts.reps : reps faites au second côté guidé au tempo (finishSide2Tempo, js/features/effort-tempo.js), à la place du
+// champ ; opts.restFrom : fin réelle de ce côté, le repos part de là
+function validateSide2(ds, opts = {}) {
   const hit = side2At(ds);
   if (!hit || hit.x.done) return;
   const { ei, si, ex, s, x } = hit;
@@ -137,7 +147,7 @@ function validateSide2(ds) {
   const wIn = q('side-weight'), rIn = q('side-reps');
   restoreClearedInput(wIn); restoreClearedInput(rIn);
   if (wIn && !weightOk(wIn.value)) { flagInvalid(wIn, weightMsg()); return; }
-  const reps = num(rIn ? rIn.value : side2RepsGoal(s), 1, MEASURES.reps.max, true);
+  const reps = num(opts.reps ?? (rIn ? rIn.value : side2RepsGoal(s)), 1, MEASURES.reps.max, true);
   if (reps === null) { flagInvalid(rIn, MEASURES.reps.msg); return; }
   const xs = activeSession.exercises;
   const follows = techCurrentSub(xs, activeSession.lastDone)?.ei === ei && activeSession.lastDone.si === si;
@@ -150,7 +160,7 @@ function validateSide2(ds) {
   haptic();
   afterPaint(validationSound);
   // Le repos part après le dernier bloc du second côté seulement (restAfterStep, js/features/session-intensif.js)
-  const next = restAfterStep(ei, s, follows);
+  const next = restAfterStep(ei, s, follows, opts.restFrom ?? null);
   document.activeElement?.blur?.();
   persistSession();
   render();
