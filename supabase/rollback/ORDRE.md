@@ -260,6 +260,7 @@ bash tests/sql/visio_voip_rollback_test.sh     # push VoIP de la visio : jetons 
 bash tests/sql/bilan_modele_version_rollback_test.sh   # contrôle de version des modèles de bilan
 bash tests/sql/purge_historique_cron_rollback_test.sh   # purge de l'historique pg_cron : tâche et fonction retirées, schéma d'avant
 bash tests/sql/declencheurs_push_journal_rollback_test.sh   # déclencheurs des notifications : erreurs de nouveau avalées, schéma d'avant
+bash tests/sql/signalement_doublon_rollback_test.sh   # signalement en double : doublon de nouveau accepté, schéma et signalements d'avant
 ```
 
 Postgres local jetable, rien n'est envoyé au projet Supabase.

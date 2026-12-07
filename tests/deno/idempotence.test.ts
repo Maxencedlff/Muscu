@@ -207,16 +207,28 @@ Deno.test('SB-277 coach-request-alert : deux appels simultanés → au plus deux
 
 const TARGET = '00000000-0000-4000-8000-000000000002';
 // dedupe : imite le déclencheur de supabase/migrations/20261207030000_signalement_doublon.sql (même signalement moins
-// de 10 min après : erreur P0001 'duplicate', comme PostgREST la rend)
-function reportRoutes({ dedupe = false } = {}) {
+// de 10 min après, détails compris : erreur P0001 'duplicate', comme PostgREST la rend). failFirst : Resend refuse le
+// premier e-mail. Les lectures et mises à jour appliquent les filtres PostgREST envoyés (eq., is.null, gt.).
+function reportRoutes({ dedupe = false, failFirst = false } = {}) {
   const rows: Record<string, unknown>[] = [];
-  let mails = 0;
+  let mails = 0, resendCalls = 0;
+  const matches = (url: string) => {
+    const filters = [...new URL(url).searchParams].filter(([k]) => !['select', 'order', 'limit', 'offset'].includes(k));
+    return (r: Record<string, unknown>) => filters.every(([col, f]) => {
+      const v = r[col] ?? null;
+      if (f === 'is.null') return v === null;
+      if (f.startsWith('eq.')) return v !== null && String(v) === f.slice(3);
+      if (f.startsWith('gt.')) return v !== null && String(v) > f.slice(3);
+      throw new Error(`filtre non imité : ${col}=${f}`);
+    });
+  };
   const routes: Record<string, Route> = {
     'POST /rest/v1/reports': async (c) => {
       await tick();
       const b = JSON.parse(c.body);
       const same = (r: Record<string, unknown>) => r.reporter_id === b.reporter_id && r.target_user === b.target_user
-        && r.kind === b.kind && (r.target_ref ?? null) === (b.target_ref ?? null) && r.reason === b.reason;
+        && r.kind === b.kind && (r.target_ref ?? null) === (b.target_ref ?? null) && r.reason === b.reason
+        && (r.details ?? null) === (b.details ?? null);
       if (dedupe && rows.some(same)) return jsonResponse({ code: 'P0001', message: 'duplicate', details: null, hint: null }, 400);
       const row = { id: rows.length + 1, ...b, target_username: 'cible', created_at: new Date().toISOString(), notified_at: null };
       rows.push(row);
@@ -224,27 +236,33 @@ function reportRoutes({ dedupe = false } = {}) {
     },
     'GET /rest/v1/reports': async (c) => {
       await tick();
-      const id = Number(new URL(c.url).searchParams.get('id')?.replace('eq.', ''));
-      const row = rows.find((r) => r.id === id && r.reporter_id === USER_ID && r.notified_at === null);
-      return jsonResponse(row ? [{ ...row }] : []);
+      const found = rows.filter(matches(c.url)).sort((x, y) => Number(y.id) - Number(x.id));
+      return jsonResponse(found.slice(0, 1).map((r) => ({ ...r })));
     },
+    // Une seule requête à la fois touche la ligne (comme le verrou de ligne de Postgres) : la prise est atomique
     'PATCH /rest/v1/reports': (c) => {
-      const id = Number(new URL(c.url).searchParams.get('id')?.replace('eq.', ''));
-      const row = rows.find((r) => r.id === id);
-      if (row) row.notified_at = JSON.parse(c.body).notified_at;
-      return jsonResponse([]);
+      const hit = rows.filter(matches(c.url));
+      for (const r of hit) Object.assign(r, JSON.parse(c.body));
+      return jsonResponse(hit.map((r) => ({ id: r.id })));
     },
-    [RESEND]: async () => { await tick(); mails++; return jsonResponse({ id: 'faux' }); },
+    [RESEND]: async () => {
+      await tick();
+      if (failFirst && resendCalls++ === 0) return jsonResponse({ message: 'indisponible' }, 500);
+      mails++;
+      return jsonResponse({ id: 'faux' });
+    },
   };
   return { routes, rows, mails: () => mails };
 }
 
-Deno.test('SB-277 report : alerte d\'un signalement déjà enregistré (report_id) redemandée à la suite → un seul e-mail', async () => {
-  const r = reportRoutes();
-  r.rows.push({ id: 7, reporter_id: USER_ID, target_user: TARGET, target_username: 'cible', kind: 'profile', target_ref: null, reason: 'spam', details: null, created_at: new Date().toISOString(), notified_at: null });
-  const { out } = await calls(report, () => request('POST', { headers: bearer, body: { report_id: 7 } }), { n: 3, env: { RESEND_API_KEY: 'faux-resend' }, routes: r.routes });
-  assert.ok(out.every((o) => o.status === 200));
-  assert.equal(r.mails(), 1);
+Deno.test('SB-277 report : alerte d\'un signalement déjà enregistré (report_id) redemandée à la suite ou en même temps → un seul e-mail', async () => {
+  for (const parallel of [false, true]) {
+    const r = reportRoutes();
+    r.rows.push({ id: 7, reporter_id: USER_ID, target_user: TARGET, target_username: 'cible', kind: 'profile', target_ref: null, reason: 'spam', details: null, created_at: new Date().toISOString(), notified_at: null });
+    const { out } = await calls(report, () => request('POST', { headers: bearer, body: { report_id: 7 } }), { n: 3, parallel, env: { RESEND_API_KEY: 'faux-resend' }, routes: r.routes });
+    assert.ok(out.every((o) => o.status === 200));
+    assert.equal(r.mails(), 1);
+  }
 });
 
 // BUG CONNU EN PRODUCTION (SB-277, 07/12/2026) : sans la migration 20261207030000_signalement_doublon.sql (préparée,
@@ -270,4 +288,27 @@ Deno.test('SB-277 report : avec la migration 20261207030000, même signalement d
     assert.equal(r.rows.length, 1);
     assert.equal(r.mails(), 1);
   }
+});
+
+Deno.test('SB-277 report : Resend en échec au premier envoi, le même signalement renvoyé rattrape l\'alerte → un seul e-mail', async () => {
+  const r = reportRoutes({ dedupe: true, failFirst: true });
+  const body = { target_user: TARGET, kind: 'session', target_ref: 's1', reason: 'spam', details: 'texte' };
+  const { out, calls: sent } = await calls(report, () => request('POST', { headers: bearer, body }), { n: 3, env: { RESEND_API_KEY: 'faux-resend' }, routes: r.routes });
+  assert.deepEqual(out.map((o) => o.status), [200, 200, 200]);
+  assert.deepEqual(out.map((o) => (o.body as { duplicate?: boolean }).duplicate ?? false), [false, true, true]);
+  assert.equal(r.rows.length, 1, 'une seule ligne');
+  assert.equal(sent.filter((c) => c.url === 'https://api.resend.com/emails').length, 2, 'refusé, puis rattrapé une fois, puis plus rien');
+  assert.equal(r.mails(), 1, 'un seul e-mail accepté');
+  assert.notEqual(r.rows[0].notified_at, null, 'notified_at posé après le rattrapage');
+});
+
+Deno.test('SB-277 report : doublon d\'un signalement déjà alerté → aucun e-mail de plus ; autres détails → nouveau signalement', async () => {
+  const r = reportRoutes({ dedupe: true });
+  const base = { target_user: TARGET, kind: 'profile', reason: 'spam' };
+  let i = 0;
+  const bodies = [base, base, { ...base, details: 'ajout' }];
+  const { out } = await calls(report, () => request('POST', { headers: bearer, body: bodies[i++] }), { n: 3, env: { RESEND_API_KEY: 'faux-resend' }, routes: r.routes });
+  assert.deepEqual(out.map((o) => (o.body as { duplicate?: boolean }).duplicate ?? false), [false, true, false]);
+  assert.equal(r.rows.length, 2);
+  assert.equal(r.mails(), 2);
 });

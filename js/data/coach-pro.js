@@ -135,6 +135,9 @@ function coachProErrorKind(error) {
   if (!error) return null;
   if (isNetworkError(error) || /fetch|network|load failed/i.test(String(error.message || ''))) return 'offline';
   const msg = String(error.message || error.error || '');
+  // Même signalement moins de 10 min après (déclencheur de 20261207030000_signalement_doublon.sql) : message exact,
+  // pour ne pas confondre avec « duplicate key value… » (23505) d'une autre RPC
+  if (msg === 'duplicate') return 'duplicate';
   for (const k of COACH_PRO_ERRORS) if (msg.includes(k)) return k;
   return 'server';
 }
@@ -260,10 +263,12 @@ async function coachBadgeLoad(uid, { force = false } = {}) {
 
 // Signaler le badge d'un coach : enregistré côté serveur, alerte e-mail au mieux. Le badge reste tel que le
 // serveur le dit (relu) : suspendu seulement au 2e compte différent. data : id du signalement, ou null si ce
-// compte l'avait déjà signalé (already: true).
+// compte l'avait déjà signalé (already: true). Erreur 'duplicate' (le même signalement vient d'être enregistré,
+// réessai ou double toucher) : succès, comme « déjà signalé », jamais une erreur montrée.
 async function coachCardReport(uid, details = '') {
   const d = String(details || '').trim().slice(0, 300);
   const r = await coachProRpc('report_coach_card', { coach: uid, details: d || null });
+  if (!r.ok && r.kind === 'duplicate') { await coachBadgeLoad(uid, { force: true }); return { ok: true, data: null, already: true }; }
   if (!r.ok) return r;
   const id = Number.isSafeInteger(r.data) && r.data > 0 ? r.data : null;
   if (id && typeof socialReportAlert === 'function') socialReportAlert(id);
