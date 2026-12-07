@@ -982,7 +982,7 @@ async function syncNow() {
       }
       alive();
       if (up?.updated_at) {
-        meta.profileHash = docHash; meta.profileCore = profileCoreHash(doc); meta.profileAt = up.updated_at; meta.dietPlans = dietPlanHashes(doc.dietPlans);
+        noteServerProfile(meta, doc, docHash); meta.profileAt = up.updated_at;   // base commune des programmes comprise
         keepMeta();
         break;
       }

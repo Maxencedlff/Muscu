@@ -2536,6 +2536,8 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 (await import('./seance-passee.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
 (await import('./nuit-app.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
 (await import('./coach-sent.mjs')).default({ test, run, reset, assert });
+// Erreur 50 : synchro des programmes à trois voies entre deux appareils du même compte
+(await import('./sync-trois-voies.mjs')).default({ test, run, reset, assert, sameJSON });
 
 // ── Exécution ───────────────────────────────────────────────
 

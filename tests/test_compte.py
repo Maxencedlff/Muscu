@@ -1034,5 +1034,67 @@ def t_pwa(bench, eng, dev, theme):
         R.check(page.locator('.account-cell').count() == 0, f'{t} PWA : pas de cellule compte')
 
 
+
+# Synchro de l'appareil : fin de celle lancée par la connexion, puis une complète
+SYNC = """async () => { while (account.syncing) await new Promise(r => setTimeout(r, 30)); return await syncNow(); }"""
+# Faux serveur d'un appareil recopié sur l'autre (deux pages, deux faux serveurs : même compte, même document de profil,
+# mêmes séances), comme le vrai serveur partagé entre l'iPad et l'iPhone
+SERVER_OUT = """() => ({ me: __sb.meId?.() || null, docs: __sb.docs || {}, docAt: __sb.docAt || {},
+    rows: [...(__sb.remoteRows || []), ...(__sb.upserted || []).map(u => ({ id: u.id, data: u.data, deleted_at: u.deleted_at, updated_at: new Date().toISOString() }))] })"""
+SERVER_IN = """s => { __sb.docs = JSON.parse(JSON.stringify(s.docs)); __sb.docAt = { ...s.docAt };
+    const byId = new Map(s.rows.map(r => [r.id, r])); __sb.remoteRows = [...byId.values()]; __sb.upserted = []; }"""
+
+
+def t_deux_appareils(bench, eng, dev, theme):
+    """Erreur 50 : même compte sur un iPad et un iPhone. Exercice ajouté au programme sur l'iPad, séance faite hors ligne
+    sur l'iPhone : à la synchro, l'exercice reste (fusion à trois voies, js/data/sync.js), la séance aussi, sans doublon."""
+    t = tag(dev, theme)
+    with bench.page(eng, dev, theme) as ipad, bench.page(eng, dev, theme) as iphone:
+        # iPad : données existantes, connexion (le compte vide prend son profil)
+        open_app(ipad, theme, ppl_v2_today_json(), extra={'ppl_welcome_seen': '1'})
+        ipad.evaluate("async () => { await accountSignInWith('apple', async () => 'add'); }"); settle(ipad)
+        R.check(ipad.evaluate(SYNC), f'{t} iPad : première synchro')
+        # iPhone neuf, même compte : il reprend le programme du compte (mêmes identifiants d'exercices)
+        open_app(iphone, theme, None, extra={'ppl_welcome_seen': '1'})
+        iphone.evaluate(SERVER_IN, ipad.evaluate(SERVER_OUT))
+        iphone.evaluate("async () => { await accountSignInWith('apple', async () => 'add'); }"); settle(iphone)
+        R.check(iphone.evaluate(SYNC), f'{t} iPhone : première synchro')
+        same = ipad.evaluate('__sb.meId()') == iphone.evaluate('__sb.meId()')
+        prog, cat = ipad.evaluate("[data.activeProgramme, Object.keys(prog().exercises)[0]]")
+        ids = "p => p.exercises[%s].map(e => e.id)" % json.dumps(cat)
+        before = ipad.evaluate("(%s)(data.programmes[%s])" % (ids, json.dumps(prog)))
+        R.check(same and iphone.evaluate("(%s)(data.programmes[%s])" % (ids, json.dumps(prog))) == before,
+                f'{t} même compte, même programme sur les deux appareils')
+
+        # iPad : exercice ajouté au programme, envoyé
+        ipad.evaluate("""([p, c]) => { data.programmes[p].exercises[c].push({ ...makeExercise('Pec deck', 3), id: 'pecdeck1' }); save(); }""", [prog, cat])
+        R.check(ipad.evaluate(SYNC), f'{t} iPad : exercice ajouté envoyé')
+        # iPhone hors ligne : séance de cette séance type faite (historique, délai, dernière charge), sans synchro
+        iphone.evaluate("""([p, c]) => {
+            const ex = data.programmes[p].exercises[c][0], date = Date.now() - 60000;
+            data.history.unshift({ id: 'iph-seance-1', programme: p, category: c, date, duration: 2400000,
+              exercises: [{ exId: ex.id, name: ex.name, sets: [{ weight: '82.5', reps: '6' }] }] });
+            data.programmes[p].timers[c] = date; recomputePRFromHistory(data); save(); }""", [prog, cat])
+        # Retour du réseau : l'iPhone reçoit le profil de l'iPad, fusionne, renvoie
+        iphone.evaluate(SERVER_IN, ipad.evaluate(SERVER_OUT))
+        R.check(iphone.evaluate(SYNC), f'{t} iPhone : synchro au retour du réseau')
+        after = iphone.evaluate("(%s)(data.programmes[%s])" % (ids, json.dumps(prog)))
+        R.check(after == before + ['pecdeck1'], f'{t} iPhone : exercice de l\'iPad gardé, rien en double {len(before)} → {len(after)}')
+        R.check(iphone.evaluate("([p, c]) => data.programmes[p].exercises[c][0].lastWeight", [prog, cat]) == '82.5',
+                f'{t} iPhone : dernière charge de sa séance gardée')
+        sent = iphone.evaluate("([p, c, me]) => __sb.docs[me].programmes[p].exercises[c].map(e => e.id)", [prog, cat, iphone.evaluate('__sb.meId()')])
+        R.check(sent == after, f'{t} iPhone : profil fusionné renvoyé au compte')
+        # L'iPad reçoit à son tour : exercice gardé, séance de l'iPhone reçue
+        ipad.evaluate(SERVER_IN, iphone.evaluate(SERVER_OUT))
+        R.check(ipad.evaluate(SYNC), f'{t} iPad : synchro')
+        R.check(ipad.evaluate("(%s)(data.programmes[%s])" % (ids, json.dumps(prog))) == after
+                and ipad.evaluate("data.history.some(h => h.id === 'iph-seance-1')"), f'{t} iPad : même programme, séance de l\'iPhone reçue')
+        # À l'écran de l'iPhone : la séance type liste le nouvel exercice
+        iphone.evaluate("c => navigate(makeRoute('editor', c))", cat); settle(iphone)
+        R.check('Pec deck' in iphone.inner_text('#app'), f'{t} iPhone : « Pec deck » à l\'écran de la séance type')
+        shot(iphone, LOT, f'8-deux-appareils-{t}')
+        R.check(not ipad.errors and not iphone.errors, f'{t} aucune erreur JS {(ipad.errors + iphone.errors)[:2]}')
+
 run_main(R, [t_welcome, t_code, t_code_revue, t_restore, t_reconnect, t_second_account, t_session_ended, t_session_ended_same_account,
-          t_cancel_restores_state, t_back_label, t_icloud_only, t_offline, t_avatar_refuse, t_compte, t_delete, t_securite_compte, t_pwa])
+          t_cancel_restores_state, t_back_label, t_icloud_only, t_offline, t_avatar_refuse, t_compte, t_delete, t_securite_compte, t_pwa,
+          t_deux_appareils])
