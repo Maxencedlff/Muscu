@@ -1,6 +1,6 @@
 """texte : texte agrandi au maximum courant d'iOS (28 px, type-xl et type-xxl de l'app) sur le plus petit écran (iPhone SE).
 
-Chaque contexte de téléphone (is_mobile) prend l'écran de l'iPhone SE de Playwright (320 × 568) ; tous les contextes ont
+Chaque contexte de téléphone (is_mobile) prend l'écran de l'iPhone SE récent (375 × 667) ; tous les contextes ont
 la racine à 28 px (comme Réglages › Accessibilité › Taille du texte, que l'app lit par la taille de police de html).
 Après chaque geste, une fois l'app au repos, le piège cherche :
   - textes coupés : points de suspension CSS ou ligne sans retour qui déborde (même règle que verif_ui --ux) ;
@@ -12,7 +12,10 @@ Chaque constat n'est noté qu'une fois par test.
 from bugs import PiegeBase, ev, repos
 
 TAILLE = '28px'
-SE = {'width': 320, 'height': 568}
+# iPhone SE 2e et 3e génération (375 × 667 points), le plus petit iPhone des iOS récents. Le profil « iPhone SE » de
+# Playwright est la 1re génération (320 × 568, iOS 15 au plus) : l'essai du 07/12 y trouvait des débordements de
+# 8 à 14 px impossibles sur un iPhone que l'app accepte.
+SE = {'width': 375, 'height': 667}
 
 CSS_JS = r"""(() => {
   const css = 'html { font-size: %s !important; }';
@@ -50,6 +53,11 @@ CONSTATS_JS = r"""() => {
     for (const b of r.getClientRects()) if (b.width > 2 && b.height > 2 && dansEcran(b)) lignes.push({ el: n.parentElement, b, c: calque(n.parentElement) });
     if (lignes.length > 1500) break;
   }
+  // Un texte rogné par un parent qui défile ou coupe (feuille qui défile, ligne à points de suspension) n'est pas vu au
+  // point de contact : pas de chevauchement (faux positifs de l'essai : « Autre chose » défilé sous « Annuler »)
+  const visibleEn = (el, x, y) => { for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+    const s = getComputedStyle(n); if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+    const q = n.getBoundingClientRect(); if (x < q.left || x > q.right || y < q.top || y > q.bottom) return false; } return true; };
   const vus = new Set();
   for (let i = 0; i < lignes.length; i++) for (let j = i + 1; j < lignes.length; j++) {
     const a = lignes[i], b = lignes[j];
@@ -60,6 +68,7 @@ CONSTATS_JS = r"""() => {
       const x = (Math.max(a.b.left, b.b.left) + Math.min(a.b.right, b.b.right)) / 2, y = (Math.max(a.b.top, b.b.top) + Math.min(a.b.bottom, b.b.bottom)) / 2;
       const top = document.elementFromPoint(x, y);
       if (!top || !(a.el.contains(top) || b.el.contains(top) || top.contains(a.el) || top.contains(b.el))) continue;
+      if (!visibleEn(a.el, x, y) || !visibleEn(b.el, x, y)) continue;
       const k = txt(a.el) + '|' + txt(b.el);
       if (vus.has(k)) continue; vus.add(k);
       out.push(['textes qui se chevauchent', '« ' + txt(a.el) + ' » (' + nom(a.el) + ') et « ' + txt(b.el) + ' » (' + nom(b.el) + ')']);

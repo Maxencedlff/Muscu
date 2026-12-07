@@ -49,7 +49,7 @@ jobs:
       fail-fast: false
       max-parallel: 12   # les 20 machines du compte restent partagées avec Tests
       matrix:
-        piege: ${{ fromJSON(github.event_name == 'push' && '["tue:brutal","double","horloge:finmois","reseau","lent","onglet","texte"]' || github.event.inputs.pieges || '["tue","reseau","lent","double","horloge:minuit","horloge:finmois","horloge:fuseau","horloge:3mois","texte","onglet"]') }}
+        piege: ${{ fromJSON(github.event_name == 'push' && '["onglet","texte"]' || github.event.inputs.pieges || '["tue","reseau","lent","double","horloge:minuit","horloge:finmois","horloge:fuseau","horloge:3mois","texte","onglet"]') }}
         part: ${{ fromJSON(github.event_name == 'push' && '[1]' || github.event.inputs.parts || '[1,2,3,4]') }}
     name: ${{ matrix.piege }} ${{ matrix.part }}
     defaults:

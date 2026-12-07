@@ -24,6 +24,9 @@ class Piege(PiegeBase):
         if not self.m.tirage():
             return
         page = action.page
+        # L'app d'abord au repos : juste après « OK » ou « Annuler », la feuille qui se ferme a encore ses champs (faux
+        # positifs de l'essai du 07/12 : « saisie effacée » d'une feuille fermée par le test lui-même)
+        repos(page, 5000)
         try:
             if not ev(page, '() => !!window.__bugVis'):
                 return
