@@ -331,6 +331,9 @@ function storePastSession(exercises) {
     data.history.push(entry);
     addNotes = '';
   }
+  // Séance passée minuit redatée à un autre jour : sa fin (endedAt) ne vaut plus, elle redevient datée de sa fin
+  if (old && entry && entry.endedAt !== undefined && entry.date !== old.date) delete entry.endedAt;
+  if (entry) savedDate = entryEnd(entry);   // récupération depuis la fin (séance passée minuit gardée au même jour)
   data.history.sort((a, b) => b.date - a.date);
   editSessionId = null;
   // Records notés (js/data/records.js) : ceux de cette séance, puis ceux des séances d'après, qui ont pu

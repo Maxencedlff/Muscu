@@ -85,7 +85,7 @@ function deskDraftWhen(at, now = Date.now()) {
   const d = new Date(at), n = new Date(now);
   const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((day(n) - day(d)) / 86_400_000);
-  const date = diff === 0 ? 'aujourd\'hui' : diff === 1 ? 'hier' : `le ${new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' }).format(d)}`;
+  const date = diff === 0 ? 'aujourd\'hui' : diff === 1 ? 'hier' : `le ${fmtDate(d, 'dayMonth')}`;
   return `${date} à ${deskDraftClock(at)}`;
 }
 // Bandeau : « Tu as un brouillon non envoyé : « Programme de Léa » (3 séances, modifié hier à 21 h 40) »

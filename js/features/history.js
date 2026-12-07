@@ -170,7 +170,7 @@ function historyCell(h, index, labels) {
   const other  = progId !== data.activeProgramme && progId !== FREE;
   const parts  = [plural((h.exercises || []).length, 'exercice', 'exercices')];
   if (vol > 0) parts.push(fmtVolume(vol));
-  if (h.duration) parts.push(fmtDuration(h.duration));
+  if (boundDuration(h.duration)) parts.push(fmtDuration(boundDuration(h.duration)));   // durée impossible (négative) : rien
   // Records de la séance (recordCount, js/data/records.js : même règle que le bilan et Progrès) : médaille et nombre, à
   // côté de la date
   const recs = recordCount(h);
@@ -341,7 +341,7 @@ function renderHistoryDetail(id) {
           ${art}
         </section>
         <div class="tiles">
-          <div class="tile"><span class="tile__val num">${h.duration ? fmtDuration(h.duration) : '—'}</span><span class="tile__lbl">Durée</span></div>
+          <div class="tile"><span class="tile__val num">${boundDuration(h.duration) ? fmtDuration(boundDuration(h.duration)) : '—'}</span><span class="tile__lbl">Durée</span></div>
           <div class="tile"><span class="tile__val num">${vol > 0 ? fmtVolume(vol) : '—'}</span><span class="tile__lbl">Soulevé</span></div>
           <div class="tile"><span class="tile__val num">${nSets}</span><span class="tile__lbl">${nSets > 1 ? 'Séries' : 'Série'}</span></div>
         </div>

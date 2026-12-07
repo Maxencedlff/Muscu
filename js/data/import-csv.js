@@ -519,7 +519,7 @@ function importFingerprint(date, names) {
 }
 // Débuts possibles d'une séance de l'historique : date − durée (date = fin, comme une séance faite dans
 // l'app), et la date elle-même (séances importées avant le 01/11/2026, datées de leur début)
-const importStartsOf = h => (h.duration > 0 ? [h.date - h.duration, h.date] : [h.date]);
+const importStartsOf = h => (boundDuration(h.duration) > 0 ? [entryStart(h), entryEnd(h)] : [h.date]);
 
 // Charge du fichier → charge stockée (kg, chaîne) ; '' si absente
 function importWeight(w, unit) {

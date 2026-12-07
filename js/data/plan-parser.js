@@ -23,6 +23,11 @@ const PARSE_SPLIT_WORDS = new Set(('push|pull|leg|legs|jambes|jambe|haut|bas|cor
   'seance|session|workout|entrainement|training|semaine|week|split|ppl|phul|phat|lourd|leger|heavy|light|volume|intensite|technique|accessoires|' +
   'complet|core|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday|semaine|suivante|premiere|deuxieme|troisieme|quatrieme|derniere|1re|2e|3e|4e').split('|'));
 const PARSE_HEAD_RE = new RegExp(`^(?:(?:${PARSE_DAYS})\\b|(?:seance|session|workout|entrainement|training)\\b|(?:jour|day|j|bloc)\\s*(?:n°|no|#)?\\s*[a-z0-9]{1,3}\\b|(?:premiere|deuxieme|troisieme|quatrieme|cinquieme|sixieme|1re|2e|3e|4e|5e|6e|1ere|2eme|3eme|4eme|5eme)\\s+seance\\b|seance\\s+(?:suivante|du|de|des|d')\\b)`);
+// Heure d'un en-tête de séance, après le jour (« Dimanche 00:10 », « Lundi 7:05 », « Mardi 23h50 », « Jeudi 18 h 30 »,
+// « Samedi 9h ») : fait partie de l'en-tête. Sans elle, « 00:10 » se lisait comme un gainage de 10 secondes et la ligne
+// devenait une note (tour « programmes et dates » du 07/12)
+const PARSE_CLOCK = '(?:[01]?\\d|2[0-3])\\s*(?::\\s*[0-5]\\d|h\\s*(?:[0-5]\\d)?)';
+const PARSE_DAY_CLOCK_RE = new RegExp(`^(?:${PARSE_DAYS})\\s+${PARSE_CLOCK}(?![\\d])`);
 const PARSE_REST_DAY_RE = new RegExp(`^(?:(?:${PARSE_DAYS}|jour\\s*\\d+|day\\s*\\d+|j\\s*\\d+)\\s*[:\\-]?\\s*)?(?:repos|off|rest|recuperation|recup|repos complet|repos actif|jour de repos|rest day|day off)(?:\\s+(?:complet|actif|total))?\\s*[.!]*$`);
 const PARSE_SKIP_SECTION_RE = /^(?:echauffement|echauffements|warm\s*-?\s*up|retour au calme|cool\s*-?\s*down|etirements?|stretching|mobilite|notes?|conseils?|remarques?|important|nutrition|alimentation)\b/;
 const PARSE_WARMUP_ANY = /\b(?:echauffements?|warm\s*-?\s*ups?|retour au calme|cool\s*-?\s*down|etirements?|stretching)\b/;
@@ -49,7 +54,9 @@ function planHeaderOf(line, read) {
   }
   if (!b || b.length > 70) return null;
   if (PARSE_REST_DAY_RE.test(b)) return { rest: true, label: '' };
-  if (planHasWork(read.presc)) return null;
+  // Jour suivi d'une heure : seul ce qui suit l'heure peut prescrire un travail (« Lundi 18:00 DC 4x8 » n'est pas un en-tête)
+  const clock = b.match(PARSE_DAY_CLOCK_RE);
+  if (planHasWork(clock ? planReadLine(b.slice(clock[0].length)).presc : read.presc)) return null;
   const words = b.split(/[\s/+&,()-]+/).filter(Boolean);
   const label = planLabel(line);
   if (PARSE_HEAD_RE.test(b) && words.length <= 9) return { label, strong: true };
@@ -297,7 +304,8 @@ function planParse(text, { learned = null } = {}) {
   for (let i = 0; i < src.length; i++) {
     const line = src[i];
     if (!line.trim()) { lineRec(line, 'blank'); table = null; ssOpen = null; if (block?.used) block = null; continue; }
-    if (planNoiseLine(line)) { lineRec(line, 'note'); continue; }   // barre d'état, pied de page d'une capture
+    // Barre d'état, pied de page d'une capture ; « Dimanche 00:10 » ressemble à « Orange 09:41 » mais est un en-tête
+    if (planNoiseLine(line) && !PARSE_DAY_CLOCK_RE.test(planBare(line))) { lineRec(line, 'note'); continue; }
     // Tableau : en-tête, puis rangées jusqu'à la prochaine ligne vide ou sans colonnes
     const head = planTableHeader(line);
     if (head) {
@@ -422,7 +430,8 @@ function planParse(text, { learned = null } = {}) {
       continue;
     }
     // En-tête suivi d'exercices sur la même ligne : « Lundi (push) : DC 4x8, squat 5x5 »
-    const inl = planTidy(text).match(/^([^:]{2,40}):\s*(.+)$/);
+    // Le deux-points d'une heure (« Dimanche 00:10 : Tractions 4xmax ») ne sépare pas l'en-tête des exercices
+    const inl = planTidy(text).match(/^((?:\d{1,2}:\d{2}|[^:]){2,40}):\s*(.+)$/);
     if (inl && !fromTable) {
       const hRead = planReadLine(inl[1]);
       const h2 = planHeaderOf(inl[1], hRead);

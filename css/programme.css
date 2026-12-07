@@ -102,8 +102,11 @@ html.type-xl .psq-freq-sr { display: none; }
 html.type-xl .psq--freq { display: none; }
 /* Mini-personnages : pas de fondu (une centaine de calques animés à la fois pour rien à 42 px) */
 .psq--body .body-map__m { animation: none; }
-/* Lettre d'un programme sans exercice : grise, sans couleur de séance */
+/* Lettre d'un programme sans exercice : grise, sans couleur de séance, de la taille des autres vignettes (noms alignés) ;
+   masquée en texte agrandi comme elles */
 .psq:not(.psq--img):not(.psq--body):not(.psq--freq) { background: var(--fill2); color: var(--label2); }
+.psq--empty { width: 42px; height: 42px; border-radius: 7px; font-size: 1.059rem; }
+html.type-xl .psq--empty { display: none; }
 /* « Actif » / « Ajouté » sous le nom (Tous les programmes) : la ligne des séances garde sa largeur */
 .prog-add__state { color: var(--label); font-weight: 600; }
 

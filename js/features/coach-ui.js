@@ -1108,7 +1108,7 @@ function renderCoachSession(uid, id) {
   const vd = rv.volDelta;
   // Même ordre et même casse que le bilan, l'historique et la séance d'un ami : Durée, Volume, Séries
   const tiles = [
-    reviewTile(s.duration ? fmtDuration(s.duration) : '—', 'Durée', s.duration && rv.durGap !== null ? fmtPct(rv.durGap) : null),
+    reviewTile(boundDuration(s.duration) ? fmtDuration(boundDuration(s.duration)) : '—', 'Durée', boundDuration(s.duration) && rv.durGap !== null ? fmtPct(rv.durGap) : null),
     reviewTile(rv.volume > 0 ? fmtVolume(rv.volume) : '—', 'Volume', rv.volume > 0 && vd && vd.dir !== 'same' ? fmtPct(vd.pct) : null, vd?.dir === 'up'),
     reviewTile(plan ? `${plan.done}/${plan.total}` : n, plan ? 'Séries faites sur prévues' : n > 1 ? 'Séries' : 'Série'),
     reviewTile(s.exercises.length, s.exercises.length > 1 ? 'Exercices' : 'Exercice'),

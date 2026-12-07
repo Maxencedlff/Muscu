@@ -104,7 +104,8 @@ function checkinPeriodText(req, list = ck.requests) {
   const p = checkinPeriod(req, list);
   if (p.days === 7 && new Date(p.from).getDay() === 1) return `Semaine ${checkinIsoWeek(p.from + 12 * 3600e3)}`;
   const last = p.to - 12 * 3600e3, a = new Date(p.from), b = new Date(last);
-  const first = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear() ? (a.getDate() === 1 ? '1er' : String(a.getDate())) : fmtDate(p.from, 'short');
+  // « Du 1er au 7 mars », « Du 22 févr. au 1er mars » : le premier du mois par fmtDayNum / fmtDate (js/core/util.js)
+  const first = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear() ? fmtDayNum(a) : fmtDate(p.from, 'short');
   return `Du ${first} au ${fmtDate(last, 'short')}`;
 }
 // « à rendre mardi », « à rendre aujourd'hui », « à rendre le 3 déc. », « en retard depuis hier »

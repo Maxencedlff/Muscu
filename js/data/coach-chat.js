@@ -111,7 +111,7 @@ function chatListTime(at, now = Date.now()) {
   if (diff <= 0) return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   if (diff === 1) return 'Hier';
   if (diff < 7) { const w = d.toLocaleDateString('fr-FR', { weekday: 'long' }); return w.charAt(0).toUpperCase() + w.slice(1); }
-  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', ...(d.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) });
+  return fmtDate(d, d.getFullYear() !== today.getFullYear() ? 'shortYear' : 'short');   // « 1er mars », jamais « 1 mars »
 }
 
 // Lignes de la boîte : une par élève qui a une conversation (au moins un message), les non-lues en tête, puis

@@ -339,7 +339,7 @@ function defiMonthHtml(c, month) {
     const day = `${month}-${String(dn).padStart(2, '0')}`, st = defiDayState(c, day, today), t = defiDayTotal(c, day);
     const cls = `defi-cal__dot defi-cal__dot--${st}${day === today ? ' defi-cal__dot--now' : ''}`;
     const word = DEFI_STATE_WORDS[st];
-    const label = `${dn} ${DEFI_MONTHS[m - 1]}${word ? `, ${word}` : ''}${st !== 'out' && st !== 'paused' ? `, ${defiAmountSpoken(t, c.measure)}` : ''}`;
+    const label = `${fmtDayNum(new Date(y, m - 1, dn))} ${DEFI_MONTHS[m - 1]}${word ? `, ${word}` : ''}${st !== 'out' && st !== 'paused' ? `, ${defiAmountSpoken(t, c.measure)}` : ''}`;
     // La case est l'élément de liste ; le bouton (jour qu'on peut encore corriger) est dedans
     const editable = st !== 'out' && day >= defiEditFrom();
     cells.push(editable

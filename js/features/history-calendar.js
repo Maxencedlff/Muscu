@@ -28,6 +28,14 @@ function histCalEntries() {
   return [...(data.history || []), ...healthEntries()].filter(h => historyFilterHit(h, name));
 }
 
+// Dernier mois qu'on peut afficher : le mois en cours, ou celui de la séance la plus lointaine si une séance est datée
+// dans le futur (horloge avancée puis remise à l'heure : elle doit rester trouvable, tour « programmes et dates » du 07/12)
+function histCalLastMonth(now = new Date()) {
+  const last = histCalEntries().reduce((a, h) => (h.date > a ? h.date : a), now.getTime());
+  const d = new Date(last);
+  return { y: d.getFullYear(), m: d.getMonth() };
+}
+
 function histCalHtml() {
   if (!histCalOpen()) return '<div id="histCalBox" hidden></div>';
   const now = new Date();
@@ -41,7 +49,8 @@ function histCalHtml() {
   });
   const count = Object.values(byDay).reduce((a, l) => a + l.length, 0);
   const month = capitalize(fmtDate(first, 'month'));
-  const isCur = y === now.getFullYear() && m === now.getMonth();
+  const isCur = y === now.getFullYear() && m === now.getMonth(), lastM = histCalLastMonth(now);
+  const isLast = y > lastM.y || (y === lastM.y && m >= lastM.m);
   const today = isCur ? now.getDate() : 0;
   let cells = '';
   for (let i = 0; i < dayIndexInWeek(first); i++) cells += '<span class="cal__d cal__d--empty" aria-hidden="true"></span>';
@@ -53,14 +62,14 @@ function histCalHtml() {
     const key = localISO(new Date(y, m, d));
     const names = hs.map(h => (isHealthEntry(h) ? h.health.title : historyEntryLabel(h))).join(', ');
     cells += `<button class="${cls} cal__d--has" data-action="hcal-day" data-day="${key}" aria-pressed="${histCalDay === key}"
-      aria-label="${d} ${esc(fmtDate(new Date(y, m, d), 'month'))}, ${plural(hs.length, 'séance', 'séances')} : ${esc(names)}"><span class="num">${d}</span>${dots}</button>`;
+      aria-label="${fmtDayNum(new Date(y, m, d))} ${esc(fmtDate(new Date(y, m, d), 'month'))}, ${plural(hs.length, 'séance', 'séances')} : ${esc(names)}"><span class="num">${d}</span>${dots}</button>`;
   }
   return `<div id="histCalBox">
       <section class="group group--pad cal hcal" id="histCal" aria-label="Calendrier">
         <div class="cal__head">
           <button class="cal__nav" data-action="hcal-month" data-d="-1" aria-label="Mois précédent">${icon('chevron.left', 20)}</button>
           <h2 class="cal__title">${month}<span class="cal__count num">${plural(count, 'séance', 'séances')}</span></h2>
-          <button class="cal__nav" data-action="hcal-month" data-d="1" ${isCur ? 'disabled' : ''} aria-label="Mois suivant">${icon('chevron.right', 20)}</button>
+          <button class="cal__nav" data-action="hcal-month" data-d="1" ${isLast ? 'disabled' : ''} aria-label="Mois suivant">${icon('chevron.right', 20)}</button>
         </div>
         <div class="cal__grid" id="histCalGrid">
           ${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(d => `<span class="cal__wd" aria-hidden="true">${d}</span>`).join('')}
@@ -77,7 +86,7 @@ function histCalDayHtml(byDay) {
   const [y, m, d] = histCalDay.split('-').map(Number);
   if (y !== histCalMonth.y || m - 1 !== histCalMonth.m || !byDay[d]?.length) return '';
   const index = chosenMusclesIndex(), labels = historyNameLabels();
-  return `<section class="hmonth hcal-day" aria-label="Séances du ${d} ${esc(fmtDate(new Date(y, m - 1, d), 'month'))}">
+  return `<section class="hmonth hcal-day" aria-label="Séances du ${fmtDayNum(new Date(y, m - 1, d))} ${esc(fmtDate(new Date(y, m - 1, d), 'month'))}">
       <h2 class="hmonth__title">${capitalize(fmtDate(new Date(y, m - 1, d), 'long'))}</h2>
       <div class="group">${byDay[d].map(h => historyCell(h, index, labels)).join('')}</div>
     </section>`;
@@ -103,7 +112,8 @@ function changeHistCalMonth(delta) {
   let { y, m } = histCalMonth || { y: now.getFullYear(), m: now.getMonth() };
   m += delta;
   if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; }
-  if (y > now.getFullYear() || (y === now.getFullYear() && m > now.getMonth())) return;
+  const last = histCalLastMonth(now);
+  if (y > last.y || (y === last.y && m > last.m)) return;
   histCalMonth = { y, m };
   histCalDay = null;
   refreshHistoryCalendar(`[data-action="hcal-month"][data-d="${delta}"]:not([disabled])`);

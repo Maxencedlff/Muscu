@@ -78,10 +78,10 @@ async function writeEntryToHealth(h, kg, typicalMs) {
 
 // Appelé après l'enregistrement d'une séance ; un échec ne bloque jamais le bilan
 async function syncWorkoutToHealth(entry) {
-  if (!healthEnabled() || !entry?.duration) return;
+  if (!healthEnabled() || !boundDuration(entry?.duration)) return;
   await ensureHealthAuth();
   const kg = await weightForCalories();
-  if (await writeEntryToHealth(entry, kg, entry.duration)) { entry.healthSaved = true; save(true); }
+  if (await writeEntryToHealth(entry, kg, boundDuration(entry.duration))) { entry.healthSaved = true; save(true); }
   else showToast('Séance non enregistrée dans Santé (autorisation ?)', { error: true });
 }
 
@@ -105,8 +105,8 @@ function typicalDuration() {
 // termine à sa date d'enregistrement ; une séance saisie après coup (date à midi, sans durée) commence à
 // cette heure-là. Énergie nette, comme healthWorkoutPlan.
 function legacyWorkoutOf(h, typical, kg) {
-  const dur = h.duration > 0 ? h.duration : typical;
-  const start = h.duration > 0 ? h.date - dur : h.date;
+  const dur = boundDuration(h.duration) || typical;
+  const start = boundDuration(h.duration) ? entryStart(h) : h.date;
   return { start, end: start + dur, kcal: netKcal(HEALTH_STRENGTH_MET, kg, dur) };
 }
 

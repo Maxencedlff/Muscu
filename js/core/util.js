@@ -173,6 +173,15 @@ function fmtRestSpoken(secs) {
   return `${m} minute${m > 1 ? 's' : ''}${r ? ` ${r}` : ''}`;
 }
 
+// Durée d'une séance, bornée : 0 si elle est inconnue ou impossible (négative : séance commencée l'horloge en avance et
+// finie après la remise à l'heure, tour « programmes et dates » du 07/12), jamais plus de SESSION_MAX_MS (horloge
+// retardée puis remise à l'heure : des mois). La donnée enregistrée n'est pas réécrite : tout ce qui l'affiche ou
+// l'additionne passe par ici.
+const SESSION_MAX_MS = 12 * 3_600_000;
+function boundDuration(ms) {
+  return Number.isFinite(ms) && ms > 0 ? Math.min(ms, SESSION_MAX_MS) : 0;
+}
+
 // Durée en toutes lettres : « 42 min », « 1 h 09 »
 function fmtDuration(ms) {
   const totalMin = Math.floor(Math.max(0, ms || 0) / 60000);
@@ -187,8 +196,27 @@ const DATE_FORMATS = {
   long:  { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, // « jeudi 9 octobre 2026 »
   day:   { weekday: 'long', day: 'numeric', month: 'long' },                  // « jeudi 9 octobre »
   short: { day: 'numeric', month: 'short' },                                  // « 9 oct. »
+  shortYear: { day: 'numeric', month: 'short', year: 'numeric' },             // « 9 oct. 2026 »
+  dayMonth: { day: 'numeric', month: 'long' },                                // « 9 octobre »
+  dayMonthYear: { day: 'numeric', month: 'long', year: 'numeric' },           // « 9 octobre 2026 »
+  weekdayNum: { weekday: 'long', day: 'numeric' },                            // « jeudi 9 »
   month: { month: 'long', year: 'numeric' },                                  // « octobre 2026 »
 };
+
+// Horloge de l'appareil avancée puis remise à l'heure, ou autre appareil en avance (synchro) : une date plus loin dans
+// le futur que cette marge est « datée dans le futur ». Elle reste affichée telle quelle (Historique, calendrier) mais
+// ne bloque plus rien (récupération, délais : js/features/dashboard.js, js/data/store.js).
+const CLOCK_MARGIN_MS = 5 * 60_000;
+function isFutureDate(ts, now = Date.now()) {
+  return Number.isFinite(ts) && ts > now + CLOCK_MARGIN_MS;
+}
+
+// Jour du mois écrit à la française : « 1er », « 2 »… (« 1er mars », jamais « 1 mars »). Seule règle de l'app et du site
+// coach pour le premier du mois : fmtDate l'applique à tous ses formats, les dates écrites à la main l'utilisent.
+function fmtDayNum(d) {
+  const n = (d instanceof Date ? d : new Date(d)).getDate();
+  return n === 1 ? '1er' : String(n);
+}
 
 // Jours du calendrier (heure locale) entre `ts` et `now` : 0 aujourd'hui, 1 hier, négatif dans le futur.
 // Jamais des tranches de 24 h (« hier 22 h » vu à 8 h, c'est hier) ni un jour de 23 ou 25 h mal compté :
@@ -213,16 +241,20 @@ function fmtDate(ts, style) {
   if (Number.isNaN(d.getTime())) return d.toLocaleDateString('fr-FR');   // « Invalid Date », comme avant (format() lèverait une erreur)
   if (style) {
     if (!DATE_FORMATS[style]) return d.toLocaleDateString('fr-FR', DATE_FORMATS[style]);
-    const txt = dateFmt(style, DATE_FORMATS[style]).format(d);
-    // Dates longues du premier du mois : « vendredi 1er janvier » (Intl écrit « 1 »)
-    return d.getDate() === 1 && (style === 'long' || style === 'day') ? txt.replace(/(^|\s)1(?=\s)/, '$11er') : txt;
+    return fmtDateParts(dateFmt(style, DATE_FORMATS[style]), d);
   }
   const today = new Date();
   const diff = daysAgo(d, today);
   if (diff === 0) return 'Aujourd\'hui';
   if (diff === 1) return 'Hier';
   const year = d.getFullYear() !== today.getFullYear();
-  return dateFmt(year ? 'courte+an' : 'courte', { weekday: 'short', day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) }).format(d);
+  return fmtDateParts(dateFmt(year ? 'courte+an' : 'courte', { weekday: 'short', day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) }), d);
+}
+// Premier du mois : « 1er » à la place du « 1 » d'Intl, dans tous les formats (« vendredi 1er janvier », « au 1er mars »,
+// « lun. 1er mars ») ; le champ du jour seulement, jamais un « 1 » de l'année
+function fmtDateParts(f, d) {
+  if (d.getDate() !== 1 || typeof f.formatToParts !== 'function') return f.format(d);
+  return f.formatToParts(d).map(p => (p.type === 'day' ? fmtDayNum(d) : p.value)).join('');
 }
 
 // Heure : « 14:05 »
@@ -335,6 +367,13 @@ function exKey(ex) { return exIdOf(ex) || nameKey(ex?.name); }
 // Programme d'une séance de l'historique : les séances d'avant les programmes n'en ont pas, c'est « ppl ».
 // Ici et non dans js/data/accessors.js : la migration de la donnée (js/data/store.js) s'en sert au chargement.
 function entryProg(h) { return h?.programme || 'ppl'; }
+
+// Séance qui passe minuit (décision de Maxence du 07/12 : « commencée à 23 h 50 le dimanche, finie à 0 h 10, elle reste au
+// dimanche ») : datée de son début (date), sa fin dans endedAt. Toutes les autres : date = fin, début = date − durée.
+// La récupération part toujours de la fin (entryEnd) ; jours, semaines, bilans et Historique suivent date.
+function entryHasEnd(h) { return Number.isFinite(h?.endedAt) && Number.isFinite(h?.date) && h.endedAt > h.date; }
+function entryEnd(h) { return entryHasEnd(h) ? h.endedAt : h?.date; }
+function entryStart(h) { return entryHasEnd(h) ? h.date : h.date - boundDuration(h.duration); }
 
 function plural(n, one, many) { return `${n} ${n > 1 ? many : one}`; }
 // Élision devant un mot (souvent un pseudo) : « de max », « d'essai », « que max », « qu'essai ». Voyelle,

@@ -286,7 +286,7 @@ function flushSummaryNotes() {
 
 // Feuille « Terminer la séance ? » : 'save', 'discard' ou rien (continuer)
 function askFinishSession(done, total) {
-  const dur = fmtDuration(Date.now() - activeSession.startedAt);
+  const dur = fmtDuration(boundDuration(Date.now() - activeSession.startedAt));
   return dialog({ type: 'sheet',
     title: done ? 'Terminer la séance ?' : 'Aucune série validée',
     message: done ? `${done} / ${total} séries · ${dur}` : 'Valide au moins une série pour enregistrer la séance.',
@@ -306,12 +306,17 @@ function leaveSession(message) {
 
 // Entrée d'historique : seules les séries validées, exercices vides écartés
 function sessionHistoryEntry(sp, sc) {
+  const end = Date.now(), start = activeSession.startedAt;
+  // Passée minuit (commencée la veille, finie ce jour) : datée de son début, fin gardée dans endedAt (entryEnd, js/core/util.js).
+  // Pas pour une horloge changée pendant la séance (début après la fin, ou plus long que SESSION_MAX_MS)
+  const overnight = Number.isFinite(start) && start < end && end - start <= SESSION_MAX_MS && localISO(start) !== localISO(end);
   const entry = {
     id:         uid(),
     programme:  sp,
     category:   sc,
-    date:       Date.now(),
-    duration:   Date.now() - activeSession.startedAt,
+    date:       overnight ? start : end,
+    ...(overnight ? { endedAt: end } : {}),
+    duration:   boundDuration(end - start),   // jamais négative ni de plusieurs jours (horloge changée)
     notes:      hasVisible(sessionNotes) ? clipText(sessionNotes.trim(), SESSION_NOTES_MAX).trim() : '',
     ...(storableBodyKg() ? { bodyKg: storableBodyKg() } : {}),
     ...(newSessionHidden() ? { hidden: true } : {}),   // Réglages › Social et coach › Séances visibles par défaut éteint
@@ -353,7 +358,7 @@ async function saveSessionEntry() {
   const entry     = sessionHistoryEntry(sp, sc);
   // Records battus, notés dans la séance (partagés avec elle : amis, coach) ; tableau vide sans record
   entry.records   = sessionRecords(entry, data.history);
-  timers[sc] = entry.date;
+  timers[sc] = entryEnd(entry);   // récupération depuis la fin, même datée de la veille (passée minuit)
   data.history.unshift(entry);
   recomputePRFromHistory();
   if (save(true)) return entry;

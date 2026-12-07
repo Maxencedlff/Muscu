@@ -222,7 +222,7 @@ export default function ({ test, assert, ROOT }) {
     assert.equal(run('deskIsoWeek(new Date(2027, 0, 1, 12).getTime())'), 53, 'le 1er janvier 2027 est en S53 de 2026');
     assert.equal(run('deskIsoWeek(new Date(2026, 0, 1, 12).getTime())'), 1);
     assert.equal(run(`deskWeekRange(${ws})`), '23–29 nov.');
-    assert.equal(run('deskWeekRange(new Date(2026, 9, 26).getTime())'), '26 oct.–1 nov.');
+    assert.equal(run('deskWeekRange(new Date(2026, 9, 26).getTime())'), '26 oct.–1er nov.');
     assert.equal(run('deskWeekRange(new Date(2026, 11, 28).getTime())'), '28 déc. 2026–3 janv. 2027');
     assert.equal(run(`deskAgo(${NOW - 54 * 60_000}, ${NOW})`), 'il y a 54 min');
     assert.equal(run(`deskAgo(${T(1, 21)} + 40 * 60000, ${NOW})`), 'hier, 21 h 40');

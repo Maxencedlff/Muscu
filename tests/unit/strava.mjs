@@ -150,7 +150,9 @@ export default function ({ test, run, reset, assert, sameJSON, ROOT }) {
     assert.equal(v.ok, true);
     sameJSON([v.fields.sport_type, v.fields.distance, v.fields.trainer], ['Ride', '32400', undefined]);
     // Séance oubliée (chrono resté ouvert) : durée ramenée à 24 h, comme le serveur l'accepte
-    assert.equal(run(`stravaActivity(${JSON.stringify(session({ duration: 30 * 3600_000 }))}).elapsed_time`), 86400);
+    // Séance oubliée (30 h) : durée bornée comme partout dans l'app (SESSION_MAX_MS, js/core/util.js), jamais au-delà du serveur
+    assert.equal(run(`stravaActivity(${JSON.stringify(session({ duration: 30 * 3600_000 }))}).elapsed_time`), run('SESSION_MAX_MS') / 1000);
+    assert.ok(run('SESSION_MAX_MS') / 1000 <= 86400);
     assert.equal(run(`stravaActivity(${JSON.stringify(session({ duration: 0 }))})`), null);
   });
 

@@ -230,7 +230,7 @@ def t_coffre(bench, eng, dev, theme):
         R.check(len(raw['rows']) == 2 and all(r['keys'] == ['date', 'enc', 'id', 'iv'] and not r['jpeg'] for r in raw['rows']),
                 f'{t} IndexedDB : lignes chiffrées, aucun JPEG en clair {raw["rows"]}')
         days = page.locator('.pgal__date').all_inner_texts()
-        R.check(days == ['Aujourd\'hui', 'mar. 1 sept.'], f'{t} grille par date {days}')
+        R.check(days == ['Aujourd\'hui', 'mar. 1er sept.'], f'{t} grille par date {days}')
         R.check('2 photos' in page.inner_text('.pv-summary'), f'{t} résumé {page.inner_text(".pv-summary")!r}')
         R.check(page.locator('[data-action="pv-change"], [data-action="pv-bio-toggle"]').count() == 0, f'{t} ouvert : plus de réglage de code')
         R.check(page.locator('.pcmp__frame .pcmp__img').count() == 2 and '62 jours' in page.inner_text('.pcmp__gap'), f'{t} avant / après : 2 photos, 62 jours')

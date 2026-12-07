@@ -98,7 +98,7 @@ Un renommage de classe touche CSS, gabarits HTML et tests ensemble.
 
 | Fichier | Rôle |
 |---|---|
-| `util.js` | `uid`, `$`, `esc` (échappement HTML), `localISO`, formats français : nombres (`fmtNum`), durées (`fmtClock`, `fmtRest`, `fmtDuration`), dates (`fmtDate(ts, style)`, `fmtTime`), `icon`, `clone`, `num` (saisie bornée), `normName`, `sameEx`, `plural`, `daysAgo` (jours du calendrier écoulés : « hier », « il y a N jours »), clés d'exercice (`nameKey`, `exKey` ; voir `recordKey`), `entryProg(h)` (programme d'une séance, `ppl` si absent), `describedAdd` / `describedRemove` (liste `aria-describedby`, partagée par les dialogues et les champs) |
+| `util.js` | `uid`, `$`, `esc` (échappement HTML), `localISO`, formats français : nombres (`fmtNum`), durées (`fmtClock`, `fmtRest`, `fmtDuration` ; `boundDuration` : durée d'une séance jamais négative ni au-delà de `SESSION_MAX_MS`, à lire avant tout affichage ou total), dates (`fmtDate(ts, style)` : « 1er » pour le premier du mois dans tous les styles, `fmtDayNum` pour une date écrite à la main, app et site coach ; `fmtTime` ; `isFutureDate` : date au-delà de `CLOCK_MARGIN_MS`, horloge avancée ou autre appareil en avance, affichée mais sans bloquer la récupération), `icon`, `clone`, `num` (saisie bornée), `normName`, `sameEx`, `plural`, `daysAgo` (jours du calendrier écoulés : « hier », « il y a N jours »), clés d'exercice (`nameKey`, `exKey` ; voir `recordKey`), `entryProg(h)` (programme d'une séance, `ppl` si absent), `entryStart` / `entryEnd` (début et fin d'une séance ; la récupération part de la fin), `describedAdd` / `describedRemove` (liste `aria-describedby`, partagée par les dialogues et les champs) |
 | `dialogs.js` | Annonces VoiceOver (`announce`), `showToast`, `dialog` (alerte et feuille d'actions iOS), gestion du modal (inert + retour du focus), `confirmSheet`, `askNumber`, `askText` |
 | `haptics-audio.js` | `haptic`, bips et sons (`beep`, `timerDone`, `validationSound`, `finishSound`, `recordSound`), déverrouillage de l'audio au premier geste |
 
@@ -443,7 +443,7 @@ relue par `num()`), `fmtClock` / `fmtRest` / `fmtDuration` pour les durées, `fm
   strengthSex: 'male' | 'female' | 'none',   // facultatif : Réglages › Entraînement › Sexe (repères du niveau de force), appareil seulement
   tour: 'due' | 'seen',                      // facultatif : visite de l'accueil (js/data/tour.js), appareil seulement (SYNC_LOCAL_ONLY)
   tips: { [id]: 'due' | 'seen' },            // facultatif : mini-visites des parties (TIPS, js/data/tour.js), appareil seulement (SYNC_LOCAL_ONLY)
-  history: [{ id, programme, category, date, duration?, notes, hidden?,   // hidden : true = masquée aux abonnés (Amis)
+  history: [{ id, programme, category, date, endedAt?, duration?, notes, hidden?,   // hidden : true = masquée aux abonnés (Amis) ; date = fin, sauf séance passée minuit (07/12) : date = début, endedAt = fin (entryStart / entryEnd)
               exercises: [{ exId, name, occ?, role?, note?, sets: [{ weight, reps, warmup?, note? }] }] }],   // triée du plus récent au plus ancien ; note : js/data/notes.js ; occ, role : js/data/blocks.js
 }
 ```

@@ -30,12 +30,12 @@ function deskIsoWeek(ts) {
 // Les n derniers jours (AAAA-MM-JJ), du plus ancien à aujourd'hui
 function deskLastDays(n, now) { return Array.from({ length: n }, (_, i) => localISO(deskDayStart(now, i - n + 1))); }
 const DESK_MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-// « 23–29 nov. », « 26 oct.–1 nov. », « 28 déc. 2026–3 janv. 2027 »
+// « 23–29 nov. », « 26 oct.–1er nov. », « 28 déc. 2026–3 janv. 2027 »
 function deskWeekRange(start) {
   const a = new Date(start), b = new Date(deskDayStart(start, 6));
   const y = a.getFullYear() !== b.getFullYear();
-  const left = `${a.getDate()}${a.getMonth() !== b.getMonth() || y ? ` ${DESK_MONTHS[a.getMonth()]}${y ? ` ${a.getFullYear()}` : ''}` : ''}`;
-  return `${left}–${b.getDate()} ${DESK_MONTHS[b.getMonth()]}${y ? ` ${b.getFullYear()}` : ''}`;
+  const left = `${fmtDayNum(a)}${a.getMonth() !== b.getMonth() || y ? ` ${DESK_MONTHS[a.getMonth()]}${y ? ` ${a.getFullYear()}` : ''}` : ''}`;
+  return `${left}–${fmtDayNum(b)} ${DESK_MONTHS[b.getMonth()]}${y ? ` ${b.getFullYear()}` : ''}`;
 }
 const DESK_WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 // « il y a 54 min », « il y a 2 h », « hier, 21 h 40 », « dim. 15 nov. » ; null sans date
@@ -46,7 +46,7 @@ function deskAgo(ts, now) {
   if (days === 0) return min < 1 ? 'à l\'instant' : min < 60 ? `il y a ${min} min` : `il y a ${Math.floor(min / 60)} h`;
   if (days === 1) return `hier, ${hm()}`;
   const d = new Date(ts);
-  return `${DESK_WEEKDAYS[d.getDay()].slice(0, 3)}. ${d.getDate()} ${DESK_MONTHS[d.getMonth()]}`;
+  return `${DESK_WEEKDAYS[d.getDay()].slice(0, 3)}. ${fmtDayNum(d)} ${DESK_MONTHS[d.getMonth()]}`;
 }
 
 // ── Tableau de bord ─────────────────────────────────────────
