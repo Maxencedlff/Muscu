@@ -325,7 +325,7 @@ function coachSentIdOf(localId, myId = null) {
 function progSessionsOf(d, progId) {
   const up = d.userProgrammes?.[progId];
   if (up) return userSessionOrder(up).map(key => ({ key, ...up.sessions[key] })).filter(s => !s.retired).map(s => ({ key: s.key, label: s.label, color: s.color }));
-  if (progId === 'custom') return Object.entries(d.customSessions || {}).map(([key, s]) => ({ key, label: s.label, color: s.color }));
+  if (progId === 'custom') return Object.entries(d.customSessions || {}).filter(([, s]) => !s?.retired).map(([key, s]) => ({ key, label: s.label, color: s.color }));
   return Object.entries(PROGRAMMES[progId]?.sessions || {}).map(([key, s]) => ({ key, label: s.label, color: s.color }));
 }
 

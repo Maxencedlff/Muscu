@@ -407,7 +407,7 @@ function sanitizeData(d) {
 // liste du compte le cite encore). « Perso » (ancien programme unique) seulement s'il est utilisé.
 function cleanMyProgrammes(d) {
   const created = Object.keys(d.userProgrammes || {}).filter(id => !d.userProgrammes[id].archived);
-  const used = id => id !== 'custom' || Object.keys(d.customSessions || {}).length > 0 || d.activeProgramme === 'custom';
+  const used = id => id !== 'custom' || Object.values(d.customSessions || {}).some(s => !s?.retired) || d.activeProgramme === 'custom';
   const known = id => typeof id === 'string' && (PROGRAMMES[id] ? used(id) : created.includes(id));
   const base = Array.isArray(d.myProgrammes) ? d.myProgrammes
     : [d.activeProgramme, ...created, ...Object.keys(PROGRAMMES).filter(id => (d.history || []).some(h => entryProg(h) === id))];

@@ -53,6 +53,7 @@ const SCRIPTS = [
   'js/data/goals.js',
   'js/data/backup.js',
   'js/data/sync.js',
+  'js/data/sync-programmes.js',
   'js/data/account-auth.js',
   'js/data/account.js',
   'js/data/age-range.js',

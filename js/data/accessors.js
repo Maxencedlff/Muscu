@@ -93,8 +93,9 @@ function moveSession(progId, from, to) {
 
 function sessionKeys(progId) {
   progId = progId || progFocusId();
-  // Séance retirée par un coach (retired) : lue par rawLabel et sessionMeta (historique), jamais listée
-  if (progId === 'custom') return Object.keys(userSessions(progId) || {});
+  // Séance retirée (retired : par un coach, ou supprimée ailleurs après une séance faite ici, js/data/sync.js) : lue par
+  // rawLabel et sessionMeta (historique), jamais listée
+  if (progId === 'custom') { const cs = userSessions(progId) || {}; return Object.keys(cs).filter(k => !cs[k]?.retired); }
   if (isUserProg(progId)) {
     const up = data.userProgrammes[progId];
     return userSessionOrder(up).filter(k => !up.sessions[k]?.retired);

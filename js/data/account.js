@@ -918,7 +918,8 @@ async function syncNow() {
     if (profErr) throw profErr;
     alive();
     const merged = applyRemoteSessions(data.history || [], rows, meta);
-    const profChanged = applyRemoteProfile(data, prof, meta);
+    // Historique après réception : une séance faite ici dans une séance type supprimée ailleurs la garde (retirée)
+    const profChanged = applyRemoteProfile(data, prof, meta, merged.history);
     if (merged.changed || profChanged) {
       data.history = merged.history;
       // Suppressions venues d'un autre appareil : récupérables ici aussi (Supprimés récemment)
