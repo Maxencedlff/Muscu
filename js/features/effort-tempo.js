@@ -33,6 +33,25 @@ function tempoEffort(ex, s, ei, si) {
   return e;
 }
 
+// Second côté seul, guidé au tempo : le premier a été validé sans le guidage (✓ touché, Apple Watch, Live Activity), ou
+// le guidage s'est arrêté au second sans rep complète. Séance du 07/12 : rowing bûcheron, bras gauche validé d'un ✓,
+// plus aucun ▶ pour le bras droit. Proposé dès que le second côté est l'étape suivante de la série (setNextStep, après les
+// sous-séries du premier côté), quelle que soit la façon dont le premier a été validé : tout se lit dans la série.
+function tempoSide2Due(ex, s) {
+  if (!(measureOf(ex) === 'reps' && ex.tempoGuide === true && parseTempo(ex.tempo)) || !unilateralLimb(ex)) return false;
+  if (!hasSide2(s) || !s.done || s.side2.done) return false;
+  const nx = setNextStep(s);
+  return nx?.side === 2 && nx.k < 0;
+}
+// Effort du second côté seul (only2) : préparation (side2Prep, pas « Change de bras »), puis les reps du second côté ;
+// le premier côté compte pour ce qu'il a validé. null si le second côté n'est pas à faire.
+function tempoSide2Effort(ex, s, ei, si) {
+  if (!tempoSide2Due(ex, s)) return null;
+  const e = tempoEffort(ex, s, ei, si);
+  if (!e) return null;
+  return Object.assign(e, { only2: true, side1Reps: e.reps, side2Start: e.start, side2Prep: true });
+}
+
 // « Bras gauche · » devant le compteur d'un exercice à un bras, '' sinon
 function tempoSidePrefix(e, c) {
   return e.sides === 2 ? `${sideName(activeSession.exercises[e.ei], c.side)} · ` : '';
@@ -119,9 +138,10 @@ function stopTempoEarly(e) {
 // la série notée sur une ligne : une ligne, comme avant ; sinon la série passe par bras (tout l'exercice, exSides,
 // js/data/unilateral.js) et le second côté est validé avec ses reps. Le repos part après le second côté seulement.
 function finishTempo(endAt, reps1, reps2) {
-  if (reps2 === undefined) { finishEffort(endAt, reps1); return; }
+  if (reps2 === undefined) { finishEffort(endAt, reps1); return; }   // un seul côté (le second seul en a toujours deux)
   const e = activeSession?.effort;
   if (!e) return;
+  if (e.only2) { finishSide2Tempo(endAt, reps2); return; }
   const ex = activeSession.exercises[e.ei], s = ex?.sets[e.si];
   if (!s || s.done) { finishEffort(endAt, reps1); return; }
   if (!hasSide2(s) && reps2 === reps1) { finishEffort(endAt, reps1); return; }
@@ -135,6 +155,19 @@ function finishTempo(endAt, reps1, reps2) {
     Object.assign(x, { reps: String(reps2), done: true });
   }
   finishEffort(endAt, reps1, { undoSides: () => before.forEach(([y, v]) => { if (v) y.side2 = v; else delete y.side2; }) });
+}
+
+// Fin du second côté guidé seul : validé comme au ✓ de sa ligne (validateSide2, js/features/session-unilateral.js), avec
+// les reps guidées et le repos calé sur la vraie fin. Sans rep complète : rien de validé, la ligne reste à faire (▶ revient).
+function finishSide2Tempo(endAt, reps2) {
+  const { ei, si } = activeSession.effort;
+  clearEffort();                                     // d'abord : plus de seconde validation possible
+  document.querySelector('.sess-sheet--effort')?._close?.();
+  Native.cancelRestEnd();
+  if (reps2 == null) { if (!restActive) endRestActivity(); persistSession(); render(); showToast('Aucune rep complète'); return; }
+  validateSide2({ ei, si }, { reps: reps2, restFrom: endAt });
+  const ex = activeSession.exercises[ei];
+  announce(`Terminé, ${sideWord(ex, 2)} ${reps2}`);
 }
 
 // App en arrière-plan : impossible de guider sans les bips, la série se met en pause à la répétition
