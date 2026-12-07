@@ -260,6 +260,19 @@ function coachPrescRemember(student, progId, presc) {
   try { localStorage.setItem(COACH_PRESC_KEY, JSON.stringify({ userId: account.user?.id, map })); } catch { /* mémoire facultative */ }
 }
 
+// Séries « dernière fois » sous un exercice de l'éditeur de programme (js/features/programme-editor.js). studentRows :
+// séances chargées de l'élève quand le coach a ouvert le programme depuis sa fiche (programme d'élève) : alors les
+// siennes (séries de travail chargées, bloc de travail), jamais l'historique du coach ; rien si l'app ne les a pas.
+// Sinon (null) : l'historique de l'appareil, comme avant.
+function editorLastSets(progKey, cat, ex, studentRows = null, d = data) {
+  if (studentRows) {
+    if (!ex || blockRole(ex) || measureOf(ex) !== 'reps') return null;
+    const last = studentLastLoads(studentRows, ex.name);
+    return last ? last.kg.map((kg, i) => ({ weight: String(kg), reps: String(last.reps[i]) })) : null;
+  }
+  return lastPerf(progKey, cat, ex, d)?.ex.sets || null;
+}
+
 // Dernière fois de l'élève sur cet exercice, d'après ses séances reçues par le coach (plus récente d'abord) :
 // { kg: [kg des séries de travail], reps: [reps], doneAt } ou null
 function studentLastLoads(rows, name) {

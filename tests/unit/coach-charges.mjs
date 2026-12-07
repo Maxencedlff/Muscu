@@ -4,6 +4,8 @@
 //  fourchette, back-off allégé, étiquettes de technique). Logique : js/data/coach-presc.js
 // ═══════════════════════════════════════════════════════════
 
+import fs from 'node:fs';
+
 export default function ({ test, run, reset, assert, sameJSON }) {
   const DAY = 86400000;
   const S = JSON.stringify;
@@ -152,5 +154,25 @@ export default function ({ test, run, reset, assert, sameJSON }) {
     ];
     sameJSON(run(`studentLastLoads(${S(rows)}, 'squat BARRE')`), { kg: [100, 90], reps: [4, 5], doneAt: 5 }, 'la plus récente, sans l\'échauffement');
     assert.equal(run(`studentLastLoads(${S(rows)}, 'Fentes')`), null);
+  });
+
+  test('Coach : éditeur d\'un programme d\'élève, « dernier » tiré de ses séances, jamais de l\'historique du coach', () => {
+    reset();
+    // Le coach a fait 140 kg au squat (son historique) ; l'élève, 100 × 4 puis 90 × 5
+    run(`data.history = [{ programme: 'ppl', category: 'legs', date: 9, exercises: [{ name: 'Squat barre', sets: [{ weight: '140', reps: '3' }] }] }]`);
+    const ex = { name: 'Squat barre', sets: 3, repMin: 4, repMax: 6 };
+    const rows = [{ doneAt: 5, s: { exercises: [{ name: 'Squat barre', sets: [{ weight: '20', reps: '10', warmup: true }, { weight: '100', reps: '4' }, { weight: '90', reps: '5' }] }] } }];
+    sameJSON(run(`editorLastSets('ppl', 'legs', ${S(ex)}, ${S(rows)})`), [{ weight: '100', reps: '4' }, { weight: '90', reps: '5' }], 'celle de l\'élève');
+    sameJSON(run(`bestSet(editorLastSets('ppl', 'legs', ${S(ex)}, ${S(rows)}), ${S(ex)})`).w, 100);
+    assert.equal(run(`editorLastSets('ppl', 'legs', ${S(ex)}, [])`), null, 'séances de l\'élève pas chargées : rien, pas celle du coach');
+    assert.equal(run(`editorLastSets('ppl', 'legs', ${S({ ...ex, name: 'Fentes' })}, ${S(rows)})`), null, 'jamais fait par l\'élève : rien');
+    assert.equal(run(`editorLastSets('ppl', 'legs', ${S({ ...ex, role: 'prefat' })}, ${S(rows)})`), null, 'bloc de pré-fatigue : rien');
+    sameJSON(run(`editorLastSets('ppl', 'legs', ${S(ex)}, null)`), [{ weight: '140', reps: '3' }], 'son propre programme : son historique, comme avant');
+    // L'éditeur passe les séances de l'élève dès qu'il est ouvert depuis sa fiche
+    const ed = fs.readFileSync(new URL('../../js/features/programme-editor.js', import.meta.url), 'utf8');
+    const src = ed.slice(ed.indexOf('function renderEditor('), ed.indexOf('const cd = getCooldown(cat)'));
+    assert.match(src, /progStudentFromNav\(\)/);
+    assert.match(src, /editorLastSets\(progFocusId\(\), cat, ex, stuRows\)/);
+    assert.doesNotMatch(src, /lastPerf\(/);
   });
 }

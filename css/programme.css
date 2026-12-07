@@ -129,5 +129,9 @@ html.type-xl .ex-edit label.cell--ctl .cell__title { overflow-wrap: normal; hyph
    (panel du 26/11 : coupée net 16 px avant le bord, et le matériel décalé de 32 px) */
 .view--grouped .cell > .ax__equip { flex: 1 1 100%; min-width: 0; margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; }
 
-/* « Renvoyer à <élève> » dans les exercices d'une séance (venue de la fiche de l'élève) : détaché du texte du superset */
-.view.editor .prog-send-btn { margin-top: 16px; }
+/* « Envoyer / Renvoyer à <élève> » (programme ouvert depuis sa fiche) : détaché du texte au-dessus, et collé en bas
+   au-dessus de la barre d'onglets, jamais dessous (iPhone SE : 10 pt sous la barre à l'ouverture d'une séance, tout
+   entier dessous en texte agrandi), comme « Envoyer à N élèves » des plans diète (css/coach.css) */
+.prog-send-btn { margin-top: 16px; position: sticky; bottom: calc(var(--tabbar-h) + 8px + env(safe-area-inset-bottom, 0px)); z-index: 2;
+  box-shadow: 0 0 0 8px var(--bg), 0 -12px 16px 8px var(--bg); }
+body.has-tabbar.has-livebar .prog-send-btn { bottom: calc(var(--tabbar-h) + 80px + env(safe-area-inset-bottom, 0px)); }

@@ -652,10 +652,13 @@ html.type-xl .chat-row__last { white-space: normal; display: -webkit-box; -webki
 /* Texte agrandi : trois segments sur 320 pt. Comme UISegmentedControl, le texte ne grandit plus au-delà de 17 pt et
    ne se coupe jamais au milieu d'un mot (« Messa / ges » sur iPhone SE) ; le nombre passe dessous si besoin */
 html.type-xl .social-seg .segmented__btn { font-size: 17px; white-space: normal; overflow-wrap: normal; word-break: keep-all; hyphens: none; line-height: 1.15; padding: 12px 6px; position: relative; }
-/* La pastille des non-lus reste sur la ligne du libellé : en haut à droite du segment, comme une pastille d'iOS */
-html.type-xl .social-seg .seg-count { font-size: 13px; position: absolute; top: 0; right: 0; margin-left: 0; }
-/* Place gardée à droite du libellé pour la pastille : elle ne cache plus le « s » de « Messages » (iPhone SE) */
-html.type-xl .social-seg .segmented__btn:has(.seg-count) { padding-right: 16px; }
+/* Pastille des non-lus (Messages, Mes amis) hors de la ligne du libellé : à cheval sur le bord haut du segment, en haut
+   à droite comme une pastille d'iOS, et les libellés descendus d'autant. Sur iPhone SE, « Messages 12 » ne tenait pas
+   dans un tiers d'écran (le « 12 » passait sur « Mes amis ») ; en texte agrandi, il cachait le haut du « es » */
+.social-seg .seg-count { position: absolute; top: -3px; right: 0; margin-left: 0; }
+.social-seg:has(.seg-count) .segmented__btn { padding-top: 6px; }
+html.type-xl .social-seg .seg-count { font-size: 13px; top: 0; }
+html.type-xl .social-seg:has(.seg-count) .segmented__btn { padding-block: 20px 14px; }
 
 /* ── Diète d'un élève (suivi partagé, js/features/coach-diet-ui.js) ──
    7 jours en pastilles : vert plein et coche = suivi, anneau vert et point = partiel, gris et trait = pas suivi, anneau

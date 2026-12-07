@@ -5,6 +5,7 @@
 
 Chacun de ces cas perdait ou mélangeait ce que le coach venait d'écrire, sans le dire :
   - réponse au bilan et message tapés quand la session a expiré (jeton refusé) : gardés, repris après reconnexion ;
+  - programme en cours, « Rester connecté » décoché, session expirée : son brouillon reste dans l'onglet, même coach ;
   - message ou commentaire de séance tapé, onglet rechargé ou fermé : le navigateur demande d'abord ;
   - « Brouillon » sur une réponse au bilan envoyée entre-temps depuis un autre appareil : la réponse envoyée reste ;
   - autre élève ouvert pendant l'envoi d'un programme : rien de Léa n'arrive dans l'éditeur de Tom ;
@@ -113,6 +114,44 @@ def case_expired(browser, url, tag):
         page.evaluate("ms.drafts = {}; deskStashRestore()")
         check(page.evaluate("ms.drafts[window.__lea]") is None, f'{tag} : textes d\'un autre coach repris')
         check(page.evaluate("sessionStorage.getItem('mdlf_coach_web_stash')") is None, f'{tag} : textes d\'un autre coach gardés')
+    finally:
+        ctx.close()
+
+
+def case_prog_expired(browser, url, tag):
+    # ── « Rester connecté » décoché, programme en cours d'écriture, session expirée à l'envoi : le brouillon reste dans
+    #    l'onglet et revient au même coach après reconnexion (jamais à un autre compte) ──
+    keep_off = "try { localStorage.setItem('mdlf_coach_web_keep', '0'); } catch {}"
+    ctx, page = open_desk(browser, url, width=1440, v4=True, pre=keep_off)
+    try:
+        hugo = page.evaluate("window.__sb.co.links.find(l => window.__sb.profiles[l.student]?.username === 'hugo').student")
+        go(page, f'#/eleve/{hugo}/programme')
+        page.wait_for_selector('[data-pg="new"]')
+        page.click('[data-pg="new"]')
+        page.wait_for_selector('#pg-name')
+        for ex in ['Squat', 'Développé couché']:
+            page.fill('#pg-add', ex)
+            page.keyboard.press('Enter')
+            page.wait_for_selector(f'.pg-row:has-text("{ex}")')
+        check(page.evaluate("deskKeep()") is False, f'{tag} : « Rester connecté » décoché')
+        page.evaluate(EXPIRE)
+        page.click('[data-pg="send"]')
+        login(page)
+        page.wait_for_selector('#main', timeout=20000)
+        keys = page.evaluate("Object.keys(sessionStorage).filter(k => k.startsWith('mdlf_coach_web_draft:') && k.includes(':prog:'))")
+        check(len(keys) == 1, f'{tag} : brouillon du programme gardé dans l\'onglet {keys}')
+        go(page, f'#/eleve/{hugo}/programme')
+        page.wait_for_selector('.draft-bar [data-draft=resume]', timeout=20000)
+        shot(page, f'{tag}-programme-expire')
+        page.click('.draft-bar [data-draft=resume]')
+        wait_js(page, "!!pg.draft && pg.draft.sessions[0].exercises.map(e => e.name).join() === 'Squat,Développé couché'")
+        check(True, f'{tag} : programme repris après la session expirée')
+        # Un autre coach dans le même onglet : le brouillon du premier n'est jamais montré, il est effacé
+        other = "00000000-0000-0000-0000-00000000ffff"
+        page.evaluate(f"(() => {{ const k = Object.keys(sessionStorage).find(k => k.includes(':prog:')); const v = sessionStorage.getItem(k); "
+                      f"sessionStorage.setItem(k.replace(desk.user.id, '{other}'), v.split(desk.user.id).join('{other}')); drafts.metas = null; }})()")
+        n = page.evaluate(f"[...deskDraftMetas().values()].filter(e => e.coach === '{other}').length + Object.keys(sessionStorage).filter(k => k.includes('{other}')).length")
+        check(n == 0, f'{tag} : brouillon d\'un autre coach jamais rendu, effacé de l\'onglet ({n})')
     finally:
         ctx.close()
 
@@ -257,6 +296,10 @@ def case_prog_blank(browser, url, tag):
         wait_js(page, "window.__sb.co.progs.filter(p => p.id.startsWith('w_')).length === 3")
         got = sorted(page.evaluate("window.__sb.co.progs.filter(p => p.id.startsWith('w_')).map(p => [window.__sb.profiles[p.student].username, p.data.name, p.data.sessions.length])"))
         check(got == [['camille', 'Programme de camille', 1], ['hugo', 'Programme de hugo', 1], ['nathan', 'Programme de nathan', 1]], f'{tag} : reçu {got}')
+        # Toast : le nom réellement envoyé (adapté à chacun ici), jamais « Programme de hugo » relu dans l'éditeur
+        page.wait_for_selector('#toast:not([hidden])')
+        toast = page.inner_text('#toast')
+        check(toast == 'Programme envoyé à 3 élèves, au nom de chacun', f'{tag} : toast de l\'envoi à plusieurs {toast!r}')
     finally:
         ctx.close()
 
@@ -343,7 +386,7 @@ def main():
     with static_server() as url, sync_playwright() as pw:
         for engine in ENGINES:
             browser = launch(pw, engine)
-            cases = [('expiration', case_expired), ('fermeture', case_unload), ('bilan envoyé', case_review_sent),
+            cases = [('expiration', case_expired), ('programme et session expirée', case_prog_expired), ('fermeture', case_unload), ('bilan envoyé', case_review_sent),
                      ('programme et autre élève', case_prog_switch), ('message et autre conversation', case_chat_switch),
                      ('séance vide et envoi à plusieurs', case_prog_blank), ('invitation', case_invite), ('frappe et rendu', case_typing)]
             if engine == 'webkit':   # moteur propre : la frappe (Safari), la mise en page ; le reste est commun

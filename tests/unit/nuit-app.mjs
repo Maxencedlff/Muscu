@@ -201,6 +201,38 @@ export default function ({ test, run, reset, assert, sameJSON, ROOT }) {
     assert.equal(r.has4, true);
   });
 
+  // Forme vérifiée le 07/12/2026 contre le vrai PostgREST de prod (GET en lecture seule, clé publique) : ce filtre passe
+  // l'analyse (une virgule ou une parenthèse oubliée rend 400 PGRST100 « failed to parse logic tree »), et sur app_config
+  // (seule table lisible sans compte) le même arbre (a > x) ou (a = x et b > y) rend exactement les lignes après le
+  // curseur. Valeurs entre guillemets : « + », « : » et « . » des dates n'y sont pas des séparateurs ; un guillemet dans
+  // l'identifiant casserait l'arbre, d'où la forme des identifiants ([A-Za-z0-9_-], js/data/store.js).
+  test('synchro : filtre de la page suivante, la syntaxe PostgREST vérifiée (ou, et, valeurs entre guillemets)', async () => {
+    const r = await run(`(async () => {
+      const ors = [];
+      let n = 0;
+      const saved = sb;
+      sb = { from: () => {
+        const chain = new Proxy({}, { get: (_, m) => {
+          if (m === 'then') return (ok, ko) => {
+            n++;
+            const page = n === 1 ? Array.from({ length: 1000 }, (_, i) => ({ id: 's' + i, updated_at: '2026-12-07T10:00:00.123456+00:00' })) : [];
+            return Promise.resolve({ data: page, error: null }).then(ok, ko);
+          };
+          return (...a) => { if (m === 'or') ors.push(a[0]); return chain; };
+        } });
+        return chain;
+      } };
+      try { await pullSessions(null); return ors; } finally { sb = saved; }
+    })()`);
+    assert.equal(r.length, 1);
+    assert.equal(r[0], 'updated_at.gt."2026-12-07T10:00:00.123456+00:00",and(updated_at.eq."2026-12-07T10:00:00.123456+00:00",id.gt."s999")');
+    // Forme d'un arbre PostgREST : opérandes col.op."valeur", séparés par des virgules, and(...) parenthésé
+    const V = '[a-z_]+\\.(gt|eq)\\."[^"\\\\]*"';
+    assert.match(r[0], new RegExp(`^${V},and\\(${V},${V}\\)$`));
+    // Les identifiants de séances gardés sur l'appareil n'ont jamais de guillemet
+    assert.match(read('js/data/store.js'), /\^\[A-Za-z0-9_-\]\{1,64\}\$/);
+  });
+
   test('synchro : séance enregistrée pendant une synchro en cours, une nouvelle synchro part à la fin', async () => {
     reset();
     run(`account.user = { id: 'U' }; sb = { from: () => null }; account.syncing = true; syncAgain = false;`);

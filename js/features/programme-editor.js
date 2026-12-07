@@ -116,9 +116,11 @@ function renderEditor() {
         <div class="scr"><div class="empty-note">Programme vide. Crée des séances dans Programme.</div></div>
       </div>`;
   }
+  // Programme ouvert depuis la fiche d'un élève (coach) : sa dernière fois à lui, d'après ses séances chargées
+  const stu = progStudentFromNav(), stuRows = stu ? coachSessions(stu).rows : null;
   const rows = list.map((ex, i) => {
-    const last = lastPerf(progFocusId(), cat, ex);
-    const best = last ? bestSet(last.ex.sets, ex) : null;
+    const lastSets = editorLastSets(progFocusId(), cat, ex, stuRows);
+    const best = lastSets ? bestSet(lastSets, ex) : null;
     const plan = canTech(ex) ? intensText(ex, { short: true }) : '';   // technique prescrite (« 1re en cluster »)
     // Morceaux insécables suivis de leur « · » : la ligne se coupe après le point, jamais devant
     // Rôle du bloc en premier (« Pré-fatigue · 2 séries… », js/data/blocks.js)

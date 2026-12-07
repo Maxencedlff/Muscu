@@ -10,7 +10,8 @@
 //  - Stockage : celui de la session (deskStore, js/desk/api.js) : localStorage avec « Rester connecté », sinon
 //    sessionStorage (l'onglet fermé, tout part avec la session). Embarquée dans l'app (iPad) : aucun brouillon.
 //    « Se déconnecter de cet ordinateur », une session fermée sans « Rester connecté », ou un autre compte qui se
-//    connecte : effacés (deskSignOut, deskDraftMetas).
+//    connecte : effacés (deskSignOut, deskDraftMetas). Exception : jeton refusé sans « Rester connecté », le brouillon
+//    du programme reste dans l'onglet pour le même coach (deskEndSession, comme les textes de deskStashTexts).
 //  - Au retour : bandeau « Tu as un brouillon non envoyé… » (Reprendre, Supprimer) sur la fiche de l'élève, dans
 //    l'éditeur, sur Plans diète et Mes bilans. Un brouillon pas encore repris n'est jamais écrasé : tant que le coach
 //    n'a pas choisi, l'éditeur ouvert sur la même portée n'écrit rien (état « blocked », la fermeture reste confirmée).

@@ -143,7 +143,9 @@ serveur qu'à l'envoi (`coach_send_programme`), aucune RPC de brouillon ni envoi
   programme de l'éditeur par un autre (même brouillon) dit, lui, que ces changements partent.
 - **Sécurité (ordinateur partagé)** : « Se déconnecter de cet ordinateur » efface les brouillons ; sans « Rester
   connecté », ils partent avec la session (onglet fermé, 30 minutes sans geste, `deskSignOut`) ; un autre compte qui se
-  connecte efface ceux du compte d'avant (`deskDraftMetas`) ; la clé et le contenu portent l'identifiant du coach, un
+  connecte efface ceux du compte d'avant (`deskDraftMetas`). Seule exception : un jeton refusé par le serveur (session
+  expirée) sans « Rester connecté » garde le brouillon du programme dans l'onglet, comme les textes pas envoyés
+  (`deskEndSession`, `deskSignOut({ keepTab })`), repris par le même coach seulement ; la clé et le contenu portent l'identifiant du coach, un
   brouillon d'un autre coach n'est jamais lu. Données reprises vérifiées (`deskDraftProgOk`, `deskDraftCkOk`,
   `cleanDietPlan`) et toujours affichées par `esc()`.
 - **Pas fait (exprès)** : copie des brouillons sur le serveur (retrouver un brouillon depuis un autre ordinateur). Il

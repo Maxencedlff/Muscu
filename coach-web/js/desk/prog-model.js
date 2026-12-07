@@ -369,10 +369,23 @@ function deskPgForOther(draft, theirs, names = {}) {
 function deskPgNameFor(name, from, to) {
   const f = String(from || '').trim(), n = String(name || '');
   if (!f) return n;
-  // Le pseudo comme mot entier (« tom » dans « Programme de tom », jamais dans « Programme d'automne »)
-  const re = new RegExp(`(^|[^\\p{L}\\p{N}._-])${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[^\\p{L}\\p{N}_-])`, 'giu');
+  // Le pseudo entre deux non-lettres : seul (« Programme de tom »), collé à un tiret, un tiret bas ou un chiffre
+  // (« Force-hugo », « hugo_ppl », « PPL hugo2 »), jamais au milieu d'un autre mot (« Programme d'automne »). Un pseudo
+  // qui commence ou finit par un chiffre ne se colle pas à un autre chiffre (« hugo2 » n'est pas dans « hugo23 »).
+  // Sans lookbehind : Safari d'avant 16.4 ne le connaît pas.
+  const L = '\\p{L}\\p{M}';
+  const before = /^\p{N}/u.test(f) ? `${L}\\p{N}` : L, after = /\p{N}$/u.test(f) ? `${L}\\p{N}` : L;
+  const re = new RegExp(`(^|[^${before}])${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[^${after}])`, 'giu');
   if (!re.test(n)) return n;
   return n.replace(re, `$1${String(to || '').trim() || 'toi'}`).replace(/\s+/g, ' ').trim().slice(0, 40);
+}
+// Toast de « Envoyer à plusieurs » : le nom réellement envoyé (names : celui reçu par chaque élève, dans l'ordre des
+// envois réussis), jamais le brouillon relu après l'envoi. Un nom adapté à chaque élève (pseudo remplacé) : pas de nom.
+function deskPgSentToast(names) {
+  const list = (names || []).filter(Boolean), uniq = [...new Set(list)];
+  if (!list.length) return '';
+  const who = plural(list.length, 'élève', 'élèves');
+  return uniq.length === 1 ? `« ${uniq[0]} » envoyé à ${who}` : `Programme envoyé à ${who}, au nom de chacun`;
 }
 // Texte de l'envoi : « envoyé le 26 oct., vu par Léa » / « pas encore ouvert »
 function deskPgSentText(p, name) {

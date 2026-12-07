@@ -19,6 +19,12 @@ export default function ({ test, run, reset, assert, sameJSON, ROOT }) {
     ] };
   const setPlan = () => run(`data.dietPlans = { d_seche1: ${j(PLAN)} }; data.dietActive = 'd_seche1';`);
   const day = d => run(`dietShareDay(data, ${j(d)}, ${j(TODAY)})`);
+  // Jours vrais autour d'aujourd'hui (horloge de la machine) : pour les tests qui passent par l'envoi, dont la fenêtre de
+  // 90 jours part de Date.now() ; des dates figées (novembre 2026) en sortiraient à partir de février 2027
+  const live = () => {
+    const k = n => run(`(() => { const d = new Date(); d.setDate(d.getDate() - ${n}); return dietDayKey(d.getTime()); })()`);
+    return { today: k(0), d1: k(1), d2: k(2) };
+  };
 
   test('suivi diète : résumé d\'un jour, jamais les aliments ni les heures', () => {
     reset(); setPlan();
@@ -139,7 +145,7 @@ export default function ({ test, run, reset, assert, sameJSON, ROOT }) {
       sameJSON(run('coachShareKindsShown().map(k => k.kind)'), ['weight', 'measures', 'diet_log']);
       run('dietShareSchedule()');
       assert.equal(run('dietShareTimer'), 0, 'pas partagé : aucun envoi prévu');
-      run(`data.dietLog = { ${j(TODAY)}: { plan: 'd_seche1', done: [], swaps: {} } }`);   // journal du jour sur cet appareil
+      run(`data.dietLog = { ${j(live().today)}: { plan: 'd_seche1', done: [], swaps: {} } }`);   // journal du jour sur cet appareil
       assert.equal((await run(`coachShareSet('diet_log', true)`)).ok, true);
       sameJSON(log(), ['student_shares', 'student_set_share', 'student_share_diet_days']);
       const sent = run('__calls').find(c => c[0] === 'student_share_diet_days')[1].days;
@@ -176,15 +182,16 @@ export default function ({ test, run, reset, assert, sameJSON, ROOT }) {
       assert.equal(run('dietShareTimer'), 0, 'save() sans geste de diète : aucun envoi prévu');
       sameJSON(run(`dietSharePayload(data, ${NOW})`), [], 'B sans journal : rien à envoyer');
       // Appareil A a envoyé deux jours ; B n'efface rien en envoyant sa liste (vide : pas d'envoi du tout)
-      run(`__srv[${j(D1)}] = { day: ${j(D1)}, kcal: 2100 }; __srv[${j(D2)}] = { day: ${j(D2)}, kcal: 2000 };`);
+      const L = live();
+      run(`__srv[${j(L.d1)}] = { day: ${j(L.d1)}, kcal: 2100 }; __srv[${j(L.d2)}] = { day: ${j(L.d2)}, kcal: 2000 };`);
       await run(`coachShareUploadKind('diet_log', { force: true, ifChanged: true })`);
-      sameJSON(Object.keys(run('__srv')).sort(), [D2, D1], 'les jours de A restent');
+      sameJSON(Object.keys(run('__srv')).sort(), [L.d2, L.d1], 'les jours de A restent');
       // B coche un repas aujourd'hui : le geste prévoit l'envoi ; le serveur additionne
-      run(`dietToggleMeal(data, 'd_seche1', 'm1', ${j(TODAY)})`);
+      run(`dietToggleMeal(data, 'd_seche1', 'm1', ${j(L.today)})`);
       assert.ok(run('dietShareTimer'), 'coche : envoi prévu');
       run('clearTimeout(dietShareTimer); dietShareTimer = 0;');
       await run(`coachShareUploadKind('diet_log', { force: true, ifChanged: true })`);
-      sameJSON(Object.keys(run('__srv')).sort(), [D2, D1, TODAY], 'A et B s\'additionnent');
+      sameJSON(Object.keys(run('__srv')).sort(), [L.d2, L.d1, L.today], 'A et B s\'additionnent');
       assert.equal(run('coachShare.state.shares.diet_log.n'), 3, 'le nombre vu par le coach : tous les jours gardés');
     } finally {
       run('clearTimeout(dietShareTimer); sb = null; account.user = null; coach.state = null; coachShareReset(null); delete globalThis.__srv; delete globalThis.__calls;');

@@ -37,12 +37,13 @@ const DESK_MOVED_KEY = 'mdlf_coach_web_moved';  // sessionStorage : choix chang�
 // vérificateurs PKCE : « -code-verifier », « -flows-code-verifier », « -flow-<id>-code-verifier » en 2.118, et ce
 // qu'une version suivante ajouterait), plus l'heure du dernier geste et la marque « fermée pour inactivité ». Par
 // préfixe, jamais par liste : une clé oubliée resterait dans l'autre stockage. Les brouillons des éditeurs
-// (DESK_DRAFT_PREFIX, js/desk/drafts-model.js) suivent aussi le choix ; drafts: false les laisse en place.
-function deskOwnKeys(st, { expired = true, drafts = true } = {}) {
+// (DESK_DRAFT_PREFIX, js/desk/drafts-model.js) suivent aussi le choix ; drafts: false les laisse en place, keepProg
+// laisse en place ceux du programme d'un élève (éditeur 'prog').
+function deskOwnKeys(st, { expired = true, drafts = true, keepProg = false } = {}) {
   const out = [];
   for (let i = 0; i < st.length; i++) {
     const k = st.key(i);
-    if (k && (k.startsWith(DESK_AUTH_KEY) || k === DESK_ACTIVE_KEY || (expired && k === DESK_EXPIRED_KEY) || (drafts && k.startsWith(DESK_DRAFT_PREFIX)))) out.push(k);
+    if (k && (k.startsWith(DESK_AUTH_KEY) || k === DESK_ACTIVE_KEY || (expired && k === DESK_EXPIRED_KEY) || (drafts && k.startsWith(DESK_DRAFT_PREFIX) && !(keepProg && deskDraftParseKey(k)?.editor === 'prog')))) out.push(k);
   }
   return out;
 }
@@ -185,12 +186,15 @@ async function deskVerifyCode(code) {
 // inconnu le gardent : c'est le même ordinateur qui revient). Les deux stockages sont vidés, quel que soit le choix.
 // Brouillons des éditeurs effacés avec « Se déconnecter de cet ordinateur » (forgetKeep) et sans « Rester connecté »
 // (ordinateur partagé) ; avec « Rester connecté », une session simplement fermée (jeton refusé, 90 jours) les garde pour
-// le même coach (un autre compte qui se connecte les efface : deskDraftMetas, js/desk/drafts.js)
-async function deskSignOut({ forgetKeep = false } = {}) {
+// le même coach (un autre compte qui se connecte les efface : deskDraftMetas, js/desk/drafts.js).
+// keepTab : jeton refusé sans « Rester connecté » (deskEndSession) : le brouillon du programme reste dans l'onglet
+// (sessionStorage, comme les textes de deskStashTexts), repris après la reconnexion par le même coach seulement
+async function deskSignOut({ forgetKeep = false, keepTab = false } = {}) {
   const wipe = forgetKeep || !deskKeep();
   try { await deskClient()?.auth.signOut({ scope: 'local' }); } catch { /* hors ligne : la session locale part quand même */ }
   for (const st of ['sessionStorage', 'localStorage']) {
-    try { for (const k of deskOwnKeys(window[st], { expired: false, drafts: wipe })) window[st].removeItem(k); } catch { /* rien */ }
+    const keepProg = keepTab && !forgetKeep && st === 'sessionStorage';
+    try { for (const k of deskOwnKeys(window[st], { expired: false, drafts: wipe, keepProg })) window[st].removeItem(k); } catch { /* rien */ }
   }
   if (forgetKeep) try { window.localStorage.removeItem(DESK_KEEP_KEY); } catch { /* rien */ }
   desk.user = null;

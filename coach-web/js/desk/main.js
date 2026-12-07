@@ -282,14 +282,18 @@ async function deskOpenStudent(id, { force = false } = {}) {
 async function deskEndSession({ expired = false, forget = false } = {}) {
   // Jeton refusé par le serveur (expiré, révoqué) : ce qui était écrit et pas envoyé est gardé pour cet onglet, puis
   // repris après la reconnexion (deskStashRestore). Jamais pour « Se déconnecter » ni la fin pour inactivité (ordinateur
-  // partagé : la réponse au bilan y part en brouillon sur le serveur, rien d'autre ne reste)
-  if (!forget && !expired && deskStashTexts()) { rv.drafts = {}; ms.drafts = {}; ms.note = null; }
+  // partagé : la réponse au bilan y part en brouillon sur le serveur, rien d'autre ne reste). Le programme en cours
+  // d'écriture aussi : son brouillon est écrit tout de suite et reste dans l'onglet sans « Rester connecté » (deskSignOut,
+  // keepTab ; un autre coach qui s'y connecte l'efface sans le voir : deskDraftMetas)
+  const tokenLost = !forget && !expired;
+  if (tokenLost) deskDraftFlush();
+  if (tokenLost && deskStashTexts()) { rv.drafts = {}; ms.drafts = {}; ms.note = null; }
   deskPhLock('signout');
   // Embarquée dans l'app : la session appartient à l'hôte, on lui rend la main
   if (deskHosted()) { deskHost.exit?.(); return; }
   if (forget) await deskPhForget({ server: true });
   deskWipe();
-  await deskSignOut({ forgetKeep: forget });
+  await deskSignOut({ forgetKeep: forget, keepTab: tokenLost });
   if (expired) deskMarkExpired();
   Object.assign(view, { dash: null, student: null, notCoach: false, dashAt: 0 });
   location.hash = '#/';

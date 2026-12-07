@@ -56,6 +56,35 @@ export default function ({ test, assert, ROOT }) {
     assert.equal(run(`deskPgForOther(${J(draft)}, null).name`), 'Programme de hugo', 'sans pseudos : le nom tel quel');
   });
 
+  test('coach web : pseudo collé à un tiret, un tiret bas ou un chiffre, remplacé ; un autre mot jamais coupé', () => {
+    const name = (n, from, to) => run(`deskPgNameFor(${J(n)}, ${J(from)}, ${J(to)})`);
+    assert.equal(name('Force-hugo', 'hugo', 'nathan'), 'Force-nathan');
+    assert.equal(name('hugo_ppl', 'hugo', 'nathan'), 'nathan_ppl');
+    assert.equal(name('PPL hugo2', 'hugo', 'nathan'), 'PPL nathan2');
+    assert.equal(name('PPL 2hugo', 'hugo', 'nathan'), 'PPL 2nathan');
+    assert.equal(name('Hugo.force', 'hugo', 'lea'), 'lea.force');
+    assert.equal(name('hugo-hugo', 'hugo', 'lea'), 'lea-lea', 'chaque occurrence');
+    assert.equal(name('Programme d\'automne', 'tom', 'lea'), 'Programme d\'automne');
+    assert.equal(name('Hugolin force', 'hugo', 'lea'), 'Hugolin force', 'mot plus long : intact');
+    assert.equal(name('Bras-tomate', 'tom', 'lea'), 'Bras-tomate');
+    assert.equal(name('Hugoé PPL', 'hugo', 'lea'), 'Hugoé PPL', 'lettre accentuée collée : intact');
+    assert.equal(name('PPL hugo23', 'hugo2', 'lea'), 'PPL hugo23', 'pseudo finissant par un chiffre : pas dans un nombre plus long');
+    assert.equal(name('PPL hugo2_v1', 'hugo2', 'lea'), 'PPL lea_v1');
+    assert.equal(name('PPL (a+b)', 'a+b', 'lea'), 'PPL (lea)', 'caractères spéciaux du pseudo échappés');
+  });
+
+  test('coach web : toast de l\'envoi à plusieurs, le nom réellement envoyé', () => {
+    assert.equal(run('deskPgSentToast(["Push Pull Legs", "Push Pull Legs"])'), '« Push Pull Legs » envoyé à 2 élèves');
+    assert.equal(run('deskPgSentToast(["Programme de hugo"])'), '« Programme de hugo » envoyé à 1 élève');
+    assert.equal(run('deskPgSentToast(["Programme de hugo", "Programme de nathan"])'), 'Programme envoyé à 2 élèves, au nom de chacun');
+    assert.equal(run('deskPgSentToast([])'), '');
+    // L'envoi relève le nom de chaque charge utile envoyée, pas pg.draft relu après coup
+    const src = fs.readFileSync(path.join(ROOT, 'coach-web/js/desk/programme.js'), 'utf8');
+    const fn = src.slice(src.indexOf('async function deskPgSendMany'), src.indexOf('async function deskPgReady'));
+    assert.ok(/deskPgSentToast\(res\.sent\.map/.test(fn), 'toast tiré des noms envoyés');
+    assert.ok(!/deskToast\([^)]*pg\.draft\.name/.test(fn), 'jamais pg.draft.name relu après l\'envoi');
+  });
+
   test('coach web nuit : séance vide d\'un programme créé sur le site, retirée', () => {
     run('window.__d = deskPgBlank(\'hugo\', 0, 0).data; deskPgAddSession(__d); __d.sessions[0].exercises.push(deskPgNewExercise(\'Squat\'));');
     assert.equal(run('deskPgRemoveEmptySession(__d, 0)'), null, 'une séance avec des exercices reste');

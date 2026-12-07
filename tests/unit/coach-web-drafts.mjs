@@ -167,6 +167,38 @@ export default function ({ test, assert, ROOT }) {
     run('localStorage.removeItem(DESK_KEEP_KEY)');
   });
 
+  test('coach web brouillons : jeton refusé sans « Rester connecté », le programme reste dans l\'onglet pour le même coach', async () => {
+    clear();
+    run('deskSetKeep(false)');
+    run(`desk.user = { id: ${J(A)} }`); blank3(); run('deskDraftPass()');
+    const key = draftKeys(tab)[0];
+    assert.ok(/:prog:/.test(key), key);
+    // Un autre brouillon (plan diète) dans l'onglet : lui part, comme avant
+    tab.setItem(key.replace(':prog:', ':diet:'), tab.getItem(key));
+    await run('deskSignOut({ keepTab: true })');
+    assert.equal(J(draftKeys(tab)), J([key]), 'programme gardé, le reste effacé');
+    assert.equal(draftKeys(local).length, 0);
+    // Reconnexion du même coach : bandeau « brouillon non envoyé » proposé
+    run(`desk.user = { id: ${J(A)} }; drafts.metas = null; drafts.live.clear()`);
+    assert.match(run(`deskDraftBannerHtml({ sid: ${J(LEA)} })`), /brouillon/i, 'rendu au même coach');
+    // Un autre coach dans le même onglet : rien affiché, et le brouillon part
+    await run('deskSignOut({ keepTab: true })');
+    run(`desk.user = { id: ${J(B)} }; drafts.metas = null; drafts.live.clear()`);
+    assert.equal(run(`deskDraftBannerHtml({ sid: ${J(LEA)} })`), '');
+    assert.equal(draftKeys(tab).length, 0, 'brouillon de l\'autre coach effacé');
+    // « Se déconnecter de cet ordinateur » ne garde jamais rien, même avec keepTab
+    clear(); run(`desk.user = { id: ${J(A)} }`); blank3(); run('deskDraftPass()');
+    await run('deskSignOut({ forgetKeep: true, keepTab: true })');
+    assert.equal(draftKeys(tab).length + draftKeys(local).length, 0);
+    // La fin de session par le serveur demande keepTab ; la fin pour inactivité et « Se déconnecter », non
+    const main = fs.readFileSync(path.join(ROOT, 'coach-web/js/desk/main.js'), 'utf8');
+    const end = main.slice(main.indexOf('async function deskEndSession'), main.indexOf('// ── Textes pas envoyés'));
+    assert.match(end, /const tokenLost = !forget && !expired;/);
+    assert.match(end, /deskDraftFlush\(\)/, 'brouillon écrit avant la fermeture');
+    assert.match(end, /deskSignOut\(\{ forgetKeep: forget, keepTab: tokenLost \}\)/);
+    run('localStorage.removeItem(DESK_KEEP_KEY)');
+  });
+
   test('coach web brouillons : formes vérifiées à la reprise', () => {
     const ok = run(`deskDraftProgOk({ name: 'P', sessions: [{ key: 'sA', label: 'Séance A', exercises: [{ name: 'Squat' }] }] })`);
     assert.equal(ok, true);

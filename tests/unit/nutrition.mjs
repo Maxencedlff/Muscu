@@ -641,12 +641,15 @@ export default function ({ test, run, reset, assert, sameJSON, ROOT }) {
     assert.equal(run('data.dietActive'), id, 'plan suivi');
     assert.equal(run(`data.dietPlans['${id}'].fromCoach.name`), 'max');
     assert.equal(run(`dietReceivedStatus(data, ${JSON.stringify(it)}, '${coachP.user_id}').status`), 'current');
-    run(`dietToggleMeal(data, '${id}', 'm1', '2026-11-05')`);
+    // Jour de la coche : aujourd'hui (horloge de la machine) ; sanitizeData élague le journal trop ancien, une date figée
+    // (novembre 2026) en sortirait à partir de mars 2027
+    const tickDay = run('dietDayKey(Date.now())');
+    run(`dietToggleMeal(data, '${id}', 'm1', '${tickDay}')`);
     const newer = { ...it, sentAt: it.sentAt + 1000, data: { ...it.data, name: 'Sèche Léa v2' } };
     assert.equal(run(`dietReceivedStatus(data, ${JSON.stringify(newer)}, '${coachP.user_id}').status`), 'update');
     run(`importCoachDiet(data, ${JSON.stringify(newer)}, ${JSON.stringify(coachP)}); sanitizeData(data)`);
     assert.equal(run(`data.dietPlans['${id}'].name`), 'Sèche Léa v2');
-    sameJSON(run(`dietDayProgress(data, '${id}', '2026-11-05').meals.map(m => m.done)`), [true, false], 'coche gardée');
+    sameJSON(run(`dietDayProgress(data, '${id}', '${tickDay}').meals.map(m => m.done)`), [true, false], 'coche gardée');
     // Un autre coach avec le même plan : jamais écrasé
     assert.notEqual(run(`dietLocalId('${sid}', 'ffff0000-0000')`), id);
     // Coach : ses programmes envoyés ne listent pas les plans diète

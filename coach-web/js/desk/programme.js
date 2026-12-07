@@ -325,21 +325,24 @@ async function deskPgSendMany() {
   const limit = coachSendLimit(view.dash?.rows.length || 0);
   if (ids.length > limit) { deskToast(`La limite est de ${limit} envois sur 24 heures (30, plus 2 par élève) : décoche ${plural(ids.length - limit, 'élève', 'élèves')}.`); return; }
   pg.busy = true; deskRender();
+  const sentName = new Map();   // nom reçu par chaque élève (le toast ne relit pas pg.draft, qui a pu changer)
   const res = await coachSendQueue(ids, async uid => {
-    if (uid === id) return deskSendProg(uid, progId, v.data);
+    if (uid === id) { sentName.set(uid, v.data.name); return deskSendProg(uid, progId, v.data); }
     // Ses charges : lues de ce qu'il a reçu ; lecture impossible → rien ne part pour lui (jamais ses charges effacées)
     const theirs = await deskLoadSentProgs(uid);
     if (!theirs.ok) return theirs;
     const t = theirs.data.programmes.find(p => p.id === progId)?.data || null;
     // Nom du programme : le pseudo de l'élève de la fiche (« Programme de hugo ») devient celui de l'élève qui le reçoit
     const o = deskPgPayload(deskPgForOther(draft, t, { from: srcName, to: deskChatRow(uid)?.name || '' }), progId);
-    return o.ok ? deskSendProg(uid, progId, o.data) : o;
+    if (!o.ok) return o;
+    sentName.set(uid, o.data.name);
+    return deskSendProg(uid, progId, o.data);
   });
   pg.busy = false;
   if (res.sent.includes(id)) deskPgSent(id, progId, v.data, snap);
   deskRender();
   const nameOf = u => deskChatRow(u)?.name || 'élève';
-  if (!res.failed.length && !res.left) deskToast(`« ${pg.draft.name} » envoyé à ${plural(res.sent.length, 'élève', 'élèves')}`);
+  if (!res.failed.length && !res.left) deskToast(deskPgSentToast(res.sent.map(u => sentName.get(u))));
   else {
     const why = res.rate ? coachErrorText('send_rate') : coachErrorText(res.failed[0]?.kind);
     await deskConfirm({ title: res.sent.length ? `Envoyé à ${res.sent.length} sur ${ids.length}` : 'Rien n\'a été envoyé',

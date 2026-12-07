@@ -211,7 +211,8 @@ export default function ({ test, run, reset, assert, app, sameJSON, ROOT }) {
     assert.match(src('css/social.css'), /\.nowrap \{ white-space: nowrap; \}/);
     // Le cœur ne grandit plus au-delà de sa pastille ; la pastille des non-lus reste en haut à droite du segment
     assert.match(src('css/social.css'), /\.react__emoji \{ font-size: min\(1\.1rem, 22px\)/);
-    assert.match(src('css/coach.css'), /html\.type-xl \.social-seg \.seg-count \{[^}]*position: absolute/);
+    // (toutes tailles de texte depuis le 07/12 : « Messages 12 » ne tenait pas dans un tiers d'iPhone SE)
+    assert.match(src('css/coach.css'), /\n\.social-seg \.seg-count \{[^}]*position: absolute/);
     // Résumé de ❤️ seulement : le nombre seul, à côté du cœur du fil (rendu vérifié par test_reactions.py)
     assert.match(src('js/features/reactions-ui.js'), /reactionsSummaryHtml\(row\.reactions, 'react__count', \{ onlyHeartBare: true \}\)/);
   });
