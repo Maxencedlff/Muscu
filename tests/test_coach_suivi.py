@@ -352,14 +352,19 @@ def t_mesures_eleve(bench, eng, dev, theme):
         # Nouvelle mesure : renvoyée
         page.click('[data-action="bm-add"]')
         page.wait_for_selector('.sheet .bm-in')
+        # Feuille posée (fin de la montée) avant de toucher OK : touché pendant l'animation, le clic tombait sur le fond
+        # (CI chargée, WebKit) : « Ignorer la saisie ? » restait ouvert et cachait tout l'écran suivant (instable du 07/12)
+        settle(page)
         page.fill('.bm-in[data-key="hips"]', '92')
         page.click('.sheet__btn--confirm')
-        until(page, "() => !document.querySelector('.sheet')", 5000)   # feuille fermée : mesure enregistrée
+        R.check(until(page, "() => !document.querySelector('.sheet-root')", 10000), f'{t} feuille fermée : mesure enregistrée')
+        # Envoi au coach : attendu sur l'appel lui-même (pas sur un délai), puis l'app au repos
+        until(page, "() => __sb.calls.filter(c => c[0] === 'coach' && c[1] === 'student_share_measures').length >= 2", 10000)
         settle(page)
         sent = ccalls(page, 'student_share_measures')
         R.check(len(sent) == 2 and 'hips' in sent[-1]['measures'], f'{t} nouvelle mesure renvoyée')
         # Décocher : effacé du serveur
-        go(page, "'coach-share'", '.coach-share-view [data-kind="measures"]')
+        go(page, "'coach-share'", '.coach-share-view [data-kind="measures"]:not([disabled])')
         page.click('[data-action="coach-share-toggle"][data-kind="measures"]')
         settle(page)
         R.check(page.evaluate(f"__sb.co.measures['{me}']") is None and page.evaluate('__sb.co.shares.length') == 0, f'{t} décocher : mensurations effacées')

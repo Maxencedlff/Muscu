@@ -178,7 +178,8 @@ function dialog({ type = 'alert', title = '', message = '', messageXl = '', acti
         haptic('medium');
       } else { err.removeAttribute('role'); field.removeAttribute('aria-invalid'); describedRemove(field, err.id); }
     };
-    field?.addEventListener('input', () => { if (!err.hidden) showErr(''); });
+    // input.onInput : chaque frappe rendue à l'appelant (brouillon gardé au fil de la frappe, js/features/session-notes.js)
+    field?.addEventListener('input', () => { if (!err.hidden) showErr(''); input.onInput?.(field.value); });
     const pick = a => {
       if (!a || a.style === 'cancel') return close(null);
       if (field && a.value === undefined && typeof input.validate === 'function') {

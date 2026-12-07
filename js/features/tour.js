@@ -213,10 +213,14 @@ function tourSafe() {
   return { top: q('.tour__safe--top'), bottom: q('.tour__safe--bottom') };
 }
 
-// Zone de l'accueil qui défile, entre la barre de navigation collée en haut et la barre d'onglets
+// Zone de l'accueil qui défile, entre la barre de navigation collée en haut et la barre d'onglets, ou la barre de la
+// séance en cours posée au-dessus d'elle (.livebar, fixe : sans elle, la Liste de courses passait dessous sur iPhone 17
+// et iPhone Duo, et le cadre montrait la barre de la séance, campagne du 07/12)
 function tourContentView() {
   const nb = document.querySelector('#app .navbar')?.getBoundingClientRect();
-  return { width: innerWidth, height: innerHeight, top: nb ? Math.max(0, nb.bottom) : 0, bottom: Math.max(0, innerHeight - bottomBarTop()) };
+  const lb = document.querySelector('.livebar')?.getBoundingClientRect();
+  const bar = Math.min(bottomBarTop(), lb && lb.height > 0 && lb.top > innerHeight / 2 && lb.top < innerHeight ? lb.top : innerHeight);
+  return { width: innerWidth, height: innerHeight, top: nb ? Math.max(0, nb.bottom) : 0, bottom: Math.max(0, innerHeight - bar) };
 }
 
 function tourLayout() {

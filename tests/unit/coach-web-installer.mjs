@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
-import { buildCoachWeb, INSTALL_FILES } from '../../scripts/build-coach-web.mjs';
+import { buildCoachWeb, INSTALL_FILES, siteWithoutMetaCsp } from '../../scripts/build-coach-web.mjs';
 
 // Agents de navigateurs réels (relevés sur les appareils)
 const UA = {
@@ -103,20 +103,34 @@ export default function ({ test, assert, ROOT }) {
     assert.equal(header, `${meta}; frame-ancestors 'none'`);
   });
 
+  test('site publié : construction arrêtée si la CSP de l\'en-tête diverge de celle de la page', () => {
+    const html = read('coach-web/index.html'), conf = JSON.parse(read('coach-web/vercel.json'));
+    assert.doesNotMatch(siteWithoutMetaCsp(html, conf), /http-equiv/);
+    const bad = structuredClone(conf);
+    bad.headers[0].headers.find(h => h.key === 'Content-Security-Policy').value += '; img-src *';
+    assert.throws(() => siteWithoutMetaCsp(html, bad), /CSP de l'en-tête/);
+  });
+
   test('installer : construction, fichiers d\'installation sur le site, ni fichiers ni balises dans la copie de l\'app', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'coach-inst-'));
     try {
       const site = path.join(tmp, 'site'), emb = path.join(tmp, 'emb');
       buildCoachWeb(site, { headers: 'pages' });
-      for (const f of [...INSTALL_FILES, 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'])
+      for (const f of [...INSTALL_FILES, 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png', 'favicon.ico'])
         assert.ok(fs.existsSync(path.join(site, f)), f);
       assert.ok(!fs.readdirSync(path.join(site, 'icons')).some(f => f.startsWith('source-')), 'sources des icônes jamais publiées');
       assert.match(fs.readFileSync(path.join(site, 'index.html'), 'utf8'), /<link rel="manifest"/);
       assert.match(fs.readFileSync(path.join(site, '_headers'), 'utf8'), /worker-src 'self'/);
+      // Site publié : CSP dans l'en-tête seulement (une balise meta empêche Chrome de charger les scripts en parallèle,
+      // 5 à 7 s, campagne du 07/12) ; en-tête complet, frame-ancestors compris
+      assert.doesNotMatch(fs.readFileSync(path.join(site, 'index.html'), 'utf8'), /http-equiv="Content-Security-Policy"/);
+      const meta = read('coach-web/index.html').match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)[1];
+      assert.ok(fs.readFileSync(path.join(site, '_headers'), 'utf8').includes(`  Content-Security-Policy: ${meta}; frame-ancestors 'none'\n`), 'CSP complète dans _headers');
       buildCoachWeb(emb, { headers: 'none' });
-      for (const f of [...INSTALL_FILES, 'icons']) assert.ok(!fs.existsSync(path.join(emb, f)), `copie embarquée : ${f}`);
+      for (const f of [...INSTALL_FILES, 'icons', 'favicon.ico']) assert.ok(!fs.existsSync(path.join(emb, f)), `copie embarquée : ${f}`);
       const h = fs.readFileSync(path.join(emb, 'index.html'), 'utf8');
       assert.doesNotMatch(h, /rel="(manifest|icon|apple-touch-icon)"/);
+      assert.match(h, /<meta http-equiv="Content-Security-Policy" content="[^"]+">/, 'copie embarquée (sans en-têtes HTTP) : balise gardée');
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   });
 }

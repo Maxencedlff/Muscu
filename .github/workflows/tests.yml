@@ -118,6 +118,8 @@ jobs:
         run: bash tests/sql/bilan_reponse_envoyee_rollback_test.sh
       - name: Retour arrière du contrôle de version des modèles de bilan (préparé, pas appliqué)
         run: bash tests/sql/bilan_modele_version_rollback_test.sh
+      - name: Retour arrière de la purge de l'historique des crons (préparé, pas appliqué)
+        run: bash tests/sql/purge_historique_cron_rollback_test.sh
       - name: Contenu web de l'app iOS
         run: npm ci && npm run web:build
       - name: Lint (ESLint, erreurs réelles)
@@ -254,6 +256,14 @@ jobs:
           PPL_ENGINES: ${{ matrix.engine }}
           HOME: /root
         run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_sante.py
+      # Retours des juges du 26/11 (docs/COACH_WEB.md) : kcal objectif et prévu, fin de phase à prévoir, charge suivante,
+      # photos sur ordinateur, tableau des semaines ; 1440 et 820 px tactile, sombre et clair (~1 min par moteur)
+      - name: Retours des juges du 26/11, ${{ matrix.engine }}
+        timeout-minutes: 5
+        env:
+          PPL_ENGINES: ${{ matrix.engine }}
+          HOME: /root
+        run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_retours.py
       - name: Identifiant Google ou Apple inconnu (aucun compte laissé), erreurs du retour de Google, renvoi de mdlf.app, ${{ matrix.engine }}
         # ~30 s ; chaque test a de plus son propre délai de 120 s (coach_web_fixtures.deadline)
         timeout-minutes: 5
@@ -286,6 +296,15 @@ jobs:
           PPL_ENGINES: ${{ matrix.engine }}
           HOME: /root
         run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_nuit.py
+      # Campagne du 07/12 : message à un élève et commentaire de séance tapés pas envoyés, gardés au rechargement de
+      # l'onglet, effacés à l'envoi et à « Se déconnecter de cet ordinateur »
+      - name: Textes du coach gardés au rechargement, ${{ matrix.engine }}
+        if: matrix.engine != 'firefox'
+        timeout-minutes: 6
+        env:
+          PPL_ENGINES: ${{ matrix.engine }}
+          HOME: /root
+        run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_textes.py
       # Visio (docs/VISIO.md) : l'app et le site s'appellent pour de vrai (WebRTC entre deux Chromium, fausses caméras),
       # sombre et clair ; Chromium seulement (seul moteur avec de faux périphériques de capture en ligne de commande)
       - name: Visio coach ↔ élève, app contre site (WebRTC réel, fausses caméras)

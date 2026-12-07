@@ -300,7 +300,7 @@ def t_theme_meta(bench):
         R.check(page.evaluate("typeof setThemePref") == 'function', 'setThemePref exposé')
         page.evaluate("setThemePref('dark')")
         settle(page)
-        R.check('prochain lancement' in (page.locator('.toast').inner_text() if page.locator('.toast').count() else ''), 'toast « La barre d\'état s\'adaptera au prochain lancement »')
+        R.check('prochain lancement' in toast_now(page), 'toast « La barre d\'état s\'adaptera au prochain lancement »')
         page.evaluate("document.querySelector('.toast')?.remove(); setThemePref('light')")
         settle(page)
         R.check(page.locator('.toast').count() == 0, 'toast affiché une seule fois')

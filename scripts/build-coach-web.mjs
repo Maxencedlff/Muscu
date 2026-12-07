@@ -19,6 +19,21 @@ const OUT = path.join(ROOT, 'dist-coach');
 export const INSTALL_FILES = ['manifest.webmanifest', 'sw.js', 'offline.html', 'css/offline.css'];
 const INSTALL_TAGS = [/[ \t]*<link rel="manifest" [^>]*>\n/, /[ \t]*<link rel="icon" [^>]*>\n/, /[ \t]*<link rel="apple-touch-icon" [^>]*>\n/];
 
+// Site publié (Pages, Vercel) : la CSP part dans l'en-tête HTTP seulement, la balise <meta http-equiv> est retirée.
+// Chrome (ordinateur et Android) ne charge pas en parallèle les scripts d'une page dont la CSP est posée par une
+// balise meta : ses 100 scripts partaient un par un, 5 à 7 s avant le premier affichage (campagne du 07/12, mesure
+// A/B sur Pixel 7). L'en-tête porte la même politique, plus frame-ancestors (sans effet dans une meta) : vérifié ici,
+// la construction s'arrête si les deux divergent. La copie embarquée dans l'app (headers: 'none', sans en-têtes HTTP)
+// garde la balise.
+const META_CSP = /[ \t]*<meta http-equiv="Content-Security-Policy" content="([^"]+)">\n/;
+export function siteWithoutMetaCsp(html, vercelConfig) {
+  const m = html.match(META_CSP);
+  if (!m) throw new Error('coach-web/index.html : balise meta Content-Security-Policy introuvable');
+  const header = (vercelConfig.headers || []).find(r => r.source === '/(.*)')?.headers.find(h => h.key === 'Content-Security-Policy')?.value;
+  if (header !== `${m[1]}; frame-ancestors 'none'`) throw new Error('coach-web/vercel.json : la CSP de l\'en-tête doit être celle de la page, plus frame-ancestors \'none\'');
+  return html.replace(META_CSP, '');
+}
+
 // Construit l'appli web du coach dans `out` ; headers : 'pages' (_headers), 'vercel' (vercel.json) ou 'none'.
 // Rend le nombre de scripts partagés copiés
 export function buildCoachWeb(out = OUT, { headers = 'pages' } = {}) {
@@ -30,6 +45,8 @@ export function buildCoachWeb(out = OUT, { headers = 'pages' } = {}) {
   // icônes, sur le site seulement. La copie embarquée dans l'app n'en a pas l'usage : ni ces fichiers, ni leurs balises.
   if (headers !== 'none') {
     for (const f of INSTALL_FILES) fs.copyFileSync(path.join(SRC, f), path.join(out, f));
+    // /favicon.ico : demandé par les navigateurs et les lecteurs de flux sans lire la page (404 sinon)
+    fs.copyFileSync(path.join(SRC, 'favicon.ico'), path.join(out, 'favicon.ico'));
     fs.mkdirSync(path.join(out, 'icons'), { recursive: true });
     for (const f of fs.readdirSync(path.join(SRC, 'icons')).filter(f => !f.startsWith('source-'))) fs.copyFileSync(path.join(SRC, 'icons', f), path.join(out, 'icons', f));
   }
@@ -37,6 +54,7 @@ export function buildCoachWeb(out = OUT, { headers = 'pages' } = {}) {
   else if (headers === 'pages') writePagesFiles(path.join(SRC, 'vercel.json'), out);
 
   let html = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
+  if (headers !== 'none') html = siteWithoutMetaCsp(html, JSON.parse(fs.readFileSync(path.join(SRC, 'vercel.json'), 'utf8')));
   if (headers === 'none') {
     for (const tag of INSTALL_TAGS) {
       if (!tag.test(html)) throw new Error(`coach-web/index.html : balise d'installation introuvable (${tag.source})`);

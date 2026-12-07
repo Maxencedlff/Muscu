@@ -100,7 +100,7 @@ def lines(page, sel):
 
 
 def toast_text(page):
-    return page.locator('.toast').inner_text() if page.locator('.toast').count() else ''
+    return toast_now(page)
 
 
 def one_line(page, sel):
@@ -476,7 +476,7 @@ def t_compte(bench, eng, dev, theme):
         page.click('[data-action="auth-avatar-done"]')
         settle(page)
         R.check('🐙' in page.locator('.account-hero .avatar').inner_text(), f'{t} avatar affiché')
-        R.check('Avatar' not in (page.locator('.toast').inner_text() if page.locator('.toast').count() else ''), f'{t} pas de toast « Avatar enregistré »')
+        R.check('Avatar' not in toast_now(page), f'{t} pas de toast « Avatar enregistré »')
         R.check(page.locator('.method-cell--google .icon').count() == 0 and method_value(page, 'google') == 'Ajouter', f'{t} « Ajouter » sans chevron')
         colors = page.evaluate("""() => { const c = s => getComputedStyle(document.querySelector(s)).color, w = s => +getComputedStyle(document.querySelector(s)).fontWeight;
             return [c('.method-cell--google .cell__title'), c('.account-hero__name'), c('.method-cell--google .cell__value'), c('.method-cell--apple .cell__value'),

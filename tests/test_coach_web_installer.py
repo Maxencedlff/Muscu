@@ -13,14 +13,19 @@
 - Firefox : rien (aucune installation possible).
 Captures dans $PPL_SCRATCH/shots/coach-web-installer/ (sombre et clair). Faux serveur, aucun réseau, un navigateur à la fois.
 """
+import contextlib
+import functools
+import http.server
 import os
+import socket
 import sys
+import threading
 import traceback
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright  # noqa: E402
 import fixtures  # noqa: E402,F401
-from coach_web_fixtures import static_server, launch, open_desk  # noqa: E402
+from coach_web_fixtures import ROOT, static_server, launch, open_desk  # noqa: E402
 
 ENGINES = [e for e in os.environ.get('PPL_ENGINES', 'chromium,webkit').split(',') if e]
 SHOTS = os.path.join(os.environ.get('PPL_SCRATCH', '/tmp/ppl-tests'), 'shots', 'coach-web-installer')
@@ -170,10 +175,68 @@ def chromium_installable(browser, url):
         page.reload()
         page.wait_for_selector('#login-email')
         caches = page.evaluate("caches.keys().then(async ks => Promise.all(ks.map(async k => [k, (await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname.split('/').pop())])))")
-        check(caches == [['mdlf-coach-offline-1', ['offline.html', 'offline.css']]], f'cache : {caches}')
+        check(caches == [['mdlf-coach-offline-2', ['offline.html', 'offline.css']]], f'cache : {caches}')
         clean(page, 'chromium installable')
     finally:
         ctx.close()
+
+
+class _CleanUrls(http.server.SimpleHTTPRequestHandler):
+    """Comme Cloudflare Pages et Vercel (cleanUrls) : /page.html redirigé en 308 vers /page, qui sert page.html."""
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        path = self.path.split('?')[0]
+        if path.endswith('.html') and not path.endswith('/index.html'):
+            self.send_response(308)
+            self.send_header('Location', path[:-5])
+            self.end_headers()
+            return
+        if not path.endswith('/') and '.' not in path.rsplit('/', 1)[-1]:
+            self.path = path + '.html'
+        super().do_GET()
+
+
+@contextlib.contextmanager
+def clean_urls_server():
+    """Serveur du dépôt à la manière du site publié ; rend (adresse de coach-web/, arrêt). Arrêté, il ne répond plus :
+    hors ligne pour le navigateur (WebKit de Playwright ne sait pas naviguer avec set_offline et un service worker)."""
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0))
+        port = s.getsockname()[1]
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', port), functools.partial(_CleanUrls, directory=ROOT))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    down = []
+
+    def stop():
+        if not down:
+            down.append(1)
+            srv.shutdown()
+            srv.server_close()
+    try:
+        yield f'http://127.0.0.1:{port}/coach-web/', stop
+    finally:
+        stop()
+
+
+def offline_redirected(browser, engine):
+    """Page hors ligne servie derrière la redirection 308 de offline.html (cleanUrls du site publié, campagne du 07/12) :
+    la copie gardée par le service worker est une réponse redirigée, que le navigateur refusait pour une navigation."""
+    with clean_urls_server() as (url, stop):
+        ctx, page = open_desk(browser, url, width=1440, install=True, login=False)
+        try:
+            page.evaluate('navigator.serviceWorker.ready.then(() => true)')
+            page.reload()
+            page.wait_for_selector('#app > *')
+            page.wait_for_function('!!navigator.serviceWorker.controller')
+            red = page.evaluate("caches.open('mdlf-coach-offline-2').then(c => c.match('offline.html')).then(r => !!r && r.redirected)")
+            check(red, f'{engine} : copie gardée attendue redirigée (le serveur de test imite cleanUrls)')
+            stop()
+            page.reload()
+            check(page.locator('h1').inner_text() == 'Pas de connexion', f'{engine} : page hors ligne derrière la redirection')
+        finally:
+            ctx.close()
 
 
 def webkit_cases(browser, url, theme):
@@ -264,6 +327,9 @@ def main():
                 if engine == 'chromium':
                     chromium_installable(browser, url)
                     print('  ok    chromium : installable selon Chrome, hors ligne, cache sans donnée', flush=True)
+                if engine in ('chromium', 'webkit'):
+                    offline_redirected(browser, engine)
+                    print(f'  ok    {engine} : page hors ligne derrière la redirection de offline.html', flush=True)
             finally:
                 browser.close()
     print(f'\nInstaller sur cet appareil : OK ({", ".join(ENGINES)}), captures dans {SHOTS}')

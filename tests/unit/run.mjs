@@ -2461,6 +2461,8 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 (await import('./defis.mjs')).default({ test, run, reset, assert, sameJSON });
 // Réglages › Apparence › Design : couleur d'accent datée, synchro, jetons (tests dans design.mjs)
 (await import('./design.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
+// Vitrine mdlf.app : contrastes, un seul orange, favicon et icônes (web-public/index.html)
+(await import('./vitrine.mjs')).default({ test, assert, ROOT });
 // Scanner un aliment : codes-barres, réponse d'Open Food Facts, Mes aliments (tests dans food-scan.mjs)
 (await import('./food-scan.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
 // Quantités à l'unité : portions courantes, conversions, unité du paquet (tests dans food-portions.mjs)
@@ -2506,6 +2508,7 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 (await import('./coach-web-google.mjs')).default({ test, assert, ROOT });
 (await import('./coach-web-installer.mjs')).default({ test, assert, ROOT });
 (await import('./coach-web-drafts.mjs')).default({ test, assert, ROOT });
+(await import('./coach-web-textes.mjs')).default({ test, assert, ROOT });
 (await import('./coach-web-nuit.mjs')).default({ test, assert, ROOT });
 // ── Photos de bilan sur ordinateur, vague 5 (protocole « Relier un ordinateur », QR code) ──
 (await import('./photo-link.mjs')).default({ test, app, assert, ROOT });

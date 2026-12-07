@@ -116,6 +116,12 @@ Tests : `tests/test_coach_web_nuit.py` (Chromium et WebKit), `tests/unit/coach-w
 
 ## Brouillons automatiques (06/12/2026, branche brouillons)
 
+Message à un élève et commentaire de séance tapés pas envoyés (07/12, campagne de tests) : gardés de la même façon,
+éditeurs `chat` et `note` (une clé par coach et par élève, même stockage, mêmes bornes, effacés avec les autres à
+« Se déconnecter de cet ordinateur »), écrits 300 ms après la frappe et à pagehide/visibilitychange, remis dans leur
+champ à la réouverture de la conversation, sans bandeau (js/desk/messages.js). Tests : tests/unit/coach-web-textes.mjs,
+tests/test_coach_web_textes.py.
+
 Pourquoi : un coach a perdu un programme de 3 séances préparé pour un élève, fenêtres fermées (ou ordinateur éteint)
 avant « Envoyer ». Rien n'était gardé hors de la mémoire de l'onglet ; le navigateur prévenait seulement que les
 changements « ne seraient pas enregistrés ». Le programme perdu n'est récupérable nulle part : un programme ne part au
@@ -665,6 +671,13 @@ Vercel, gardé en secours). Détail, retour arrière et ménage chez Vercel : do
    partagés exacts, supabase-js, `404.html`, `_headers` traduit de `coach-web/vercel.json`), puis
    `npx --yes wrangler@4.157.0 pages deploy dist-coach --project-name mdlf-coach --branch main` avec
    `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` dans l'environnement.
+   CSP du site publié : dans l'en-tête HTTP seulement. La construction retire la balise `<meta http-equiv>` de la page
+   (`siteWithoutMetaCsp`) et s'arrête si l'en-tête n'a pas la même politique plus `frame-ancestors 'none'`. Avec la
+   balise, Chrome (ordinateur, Android) chargeait les 94 scripts un par un : mesuré sur Pixel 7 le 07/12, premier
+   affichage à 19,4 s avec la balise, 1,0 s sans. La copie embarquée dans l'app (sans en-têtes HTTP) garde la balise.
+   `Cache-Control: no-cache` est gardé : les scripts sont revalidés (304), jamais servis périmés après une publication.
+   `/favicon.ico` est publié (coach-web/favicon.ico). Hors ligne : la copie de offline.html (redirigée en 308 vers
+   /offline par cleanUrls) est recopiée sans sa marque de redirection par le service worker (refusée sinon).
 3. Secours Vercel (projet `mdlf-coach`, plus publié depuis le 25/11) : `node scripts/build-coach-web.mjs --vercel`
    (copie `vercel.json` au lieu de `_headers`), puis `npx vercel@62.0.0 deploy dist-coach --prod --yes`.
 4. Supabase Auth : rien à changer pour le code e-mail (aucun lien de retour). Pour Apple : Services ID dans
@@ -1138,7 +1151,7 @@ Avis du panel `juges16.json` (juge 2) sur le site coach, corrigés dans `coach-w
   les renvois à l'app disent « onglet Nutrition » (son libellé coach « Mes diètes » est à renommer dans js/features/).
 
 Tests : `python3 tests/test_coach_web_retours.py` (3 moteurs × 1440 et 820 px × sombre, clair, puis la charge suivante
-envoyée) ; `PPL_COACH_URL=http://127.0.0.1:<port>/` (ou `PPL_URL`) fait servir les tests du site par un serveur déjà
+envoyée ; job `coach-web` de tests.yml) ; `PPL_COACH_URL=http://127.0.0.1:<port>/` (ou `PPL_URL`) fait servir les tests du site par un serveur déjà
 lancé à la racine du dépôt (`static_server`, tests/coach_web_fixtures.py).
 
 ## Embarquer dans l'app (iPad et tablettes)

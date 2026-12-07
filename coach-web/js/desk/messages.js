@@ -25,6 +25,66 @@ const deskChatOpts = { rpc: (fn, args) => deskRpc(fn, args) };
 const deskNoteDirty = () => !!ms.note && !!ms.note.student && String(ms.note.text).trim() !== String(ms.note.orig ?? '').trim();
 const deskChatDirty = () => Object.values(ms.drafts).some(t => String(t || '').trim()) || deskNoteDirty();
 
+// ── Textes tapés pas envoyés, gardés sur l'ordinateur ───────
+// Message à un élève et commentaire de séance : écrits comme les brouillons des éditeurs (js/desk/drafts.js : même
+// stockage, localStorage avec « Rester connecté », sinon l'onglet ; mêmes clés par coach et par élève, éditeurs 'chat'
+// et 'note' ; effacés avec eux à « Se déconnecter de cet ordinateur »), 300 ms après la frappe et aussitôt quand la page
+// part ou passe en arrière-plan. Rendus dans leur champ à la réouverture de la conversation ; effacés à l'envoi, à
+// l'enregistrement ou à l'annulation du commentaire. Onglet rechargé, fenêtre fermée : rien n'est perdu (campagne 07/12).
+const deskTexts = { timer: 0, seen: new Set(), notes: new Set() };
+function deskTextKey(ed, sid) { return desk.user ? deskDraftKey(desk.user.id, ed, sid) : null; }
+function deskTextRead(ed, sid) {
+  const st = deskDraftStorage(), key = deskTextKey(ed, sid);
+  if (!st || !key) return null;
+  try { return deskDraftParse(key, st.getItem(key))?.data || null; } catch { return null; }
+}
+// true : écrit (ou effacé) ; false : stockage plein ou bloqué (le texte reste à l'écran, la sortie reste confirmée)
+function deskTextWrite(st, ed, sid, data) {
+  const key = deskTextKey(ed, sid);
+  if (!key) return false;
+  drafts.metas = null;
+  try {
+    if (!data) { st.removeItem(key); return true; }
+    const s = deskDraftSerialize({ coach: desk.user.id, editor: ed, scope: sid, data, at: Date.now() });
+    if (!s.raw) return false;
+    if (st.getItem(key) !== s.raw) st.setItem(key, s.raw);
+    return true;
+  } catch { return false; }
+}
+// Tout ce qui est tapé et pas envoyé, écrit maintenant (et ce qui ne l'est plus, effacé). true : tout est gardé
+function deskTextsSave() {
+  clearTimeout(deskTexts.timer); deskTexts.timer = 0;
+  const st = deskDraftStorage();
+  if (!st || !desk.user || deskIdleEnding) return false;
+  let ok = true;
+  for (const [sid, t] of Object.entries(ms.drafts)) {
+    if (!deskDraftCleanSid(sid)) continue;
+    ok = deskTextWrite(st, 'chat', sid, String(t || '').trim() ? { text: String(t).slice(0, CHAT_MAX + 100) } : null) && ok;
+  }
+  const dirty = deskNoteDirty() ? ms.note.student : null;
+  for (const sid of deskTexts.notes) if (sid !== dirty) { deskTextWrite(st, 'note', sid, null); deskTexts.notes.delete(sid); }
+  if (dirty) {
+    ok = deskDraftCleanSid(dirty) && deskTextWrite(st, 'note', dirty, { sid: String(ms.note.sid), text: String(ms.note.text).slice(0, COACH_NOTE_MAX), orig: String(ms.note.orig ?? '') }) && ok;
+    deskTexts.notes.add(dirty);
+  }
+  return ok;
+}
+const deskDraftCleanSid = sid => typeof sid === 'string' && /^[0-9a-f-]{8,64}$/i.test(sid);
+function deskTextsSchedule() { clearTimeout(deskTexts.timer); deskTexts.timer = setTimeout(deskTextsSave, DESK_DRAFT_DELAY_MS); }
+// Conversation ouverte pour la première fois depuis le chargement : son message et son commentaire gardés, remis en place
+// (jamais par-dessus ce qui est déjà tapé dans cette page)
+function deskTextsRestore(id) {
+  if (deskTexts.seen.has(id) || !desk.user) return;
+  deskTexts.seen.add(id);
+  const c = deskTextRead('chat', id);
+  if (c && typeof c.text === 'string' && !String(ms.drafts[id] || '').trim()) ms.drafts[id] = c.text.slice(0, CHAT_MAX + 100);
+  const n = deskTextRead('note', id);
+  if (n && typeof n.sid === 'string' && typeof n.text === 'string' && !ms.note) {
+    ms.note = { sid: n.sid, student: id, text: n.text.slice(0, COACH_NOTE_MAX), orig: typeof n.orig === 'string' ? n.orig : '' };
+    deskTexts.notes.add(id);
+  }
+}
+
 // Élève dont la conversation est à l'écran (écran Messages ou onglet de la fiche), sinon null
 function deskChatKey(route = deskRoute()) {
   if (route.name === 'messages') return route.id || null;
@@ -159,6 +219,7 @@ function deskThreadHtml(id, { inFiche = false } = {}) {
     body = `${more}${items.map(it => it.type === 'day' ? `<h3 class="day">${esc(it.label)}</h3>` : it.type === 'msg' ? deskBubbleHtml(it.m) : deskEventHtml(it, id, name)).join('')}
       ${c.rows.length ? '' : `<p class="chat-empty">Envoie une consigne ou une question à ${esc(name)}.</p>`}`;
   }
+  deskTextsRestore(id);
   const draft = ms.drafts[id] || '', cnt = deskChatCount(draft);
   const off = ms.pushOff?.has(id);
   return `<section class="chat${inFiche ? ' in-fiche' : ''}" aria-label="${esc(`Conversation avec ${name}`)}">
@@ -230,6 +291,7 @@ async function deskChatSend(id) {
   // conversation) : jamais le champ à l'écran, qui peut être celui d'un autre élève ouvert entre-temps
   const now = ms.drafts[id] ?? text;
   ms.drafts[id] = now.startsWith(text) ? now.slice(text.length) : now === text ? '' : now;
+  deskTextsSave();
   ms.stick = true;
   deskAnnounce('Message envoyé');
   deskRender();
@@ -253,6 +315,7 @@ async function deskNoteSave(id, del = false) {
   const row = ms.extra[id]?.sessions.find(s => s.id === n.sid);
   if (row) row.note = text;
   ms.note = null;
+  deskTextsSave();
   deskRender();
   deskToast(text ? 'Commentaire envoyé' : 'Commentaire supprimé');
   document.querySelector(`[data-sid="${CSS.escape(n.sid)}"]`)?.focus();
@@ -300,7 +363,7 @@ document.addEventListener('click', e => {
     ms.note = { sid: el.dataset.sid, student: id, text: row?.note || '', orig: row?.note || '' };
     deskRender();
     document.getElementById('note-in')?.focus();
-  } else if (a === 'note-cancel') { const sid = ms.note?.sid; ms.note = null; deskRender(); if (sid) document.querySelector(`[data-sid="${CSS.escape(sid)}"]`)?.focus(); }
+  } else if (a === 'note-cancel') { const sid = ms.note?.sid; ms.note = null; deskTextsSave(); deskRender(); if (sid) document.querySelector(`[data-sid="${CSS.escape(sid)}"]`)?.focus(); }
   else if (a === 'note-save') deskNoteSave(id);
   else if (a === 'note-del') deskNoteSave(id, true);
 });
@@ -311,10 +374,12 @@ document.addEventListener('input', e => {
     ms.note.text = t.value.slice(0, COACH_NOTE_MAX);
     const c = document.getElementById('note-count');
     if (c) c.textContent = `${Array.from(ms.note.text).length} sur ${COACH_NOTE_MAX} caractères.`;
+    deskTextsSchedule();
     return;
   }
   if (t.id !== 'chat-in') return;
   ms.drafts[t.dataset.key] = t.value;
+  deskTextsSchedule();
   const cnt = deskChatCount(t.value), el = document.getElementById('chat-count'), send = document.querySelector('[data-ms="send"]');
   if (el) { el.textContent = cnt.text; el.classList.toggle('over', cnt.over); }
   if (cnt.over) t.setAttribute('aria-invalid', 'true'); else t.removeAttribute('aria-invalid');
@@ -333,5 +398,8 @@ onCoachChange(() => {
   deskChatFrame = requestAnimationFrame(() => { deskChatFrame = 0; deskRender(); });
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && desk.user && (deskRoute().name === 'messages' || deskChatKey())) deskChatTick({ now: true }); });
-// Fermer ou recharger l'onglet avec un message tapé ou un commentaire de séance pas enregistré : le navigateur demande
-window.addEventListener('beforeunload', e => { if (desk.user && deskChatDirty()) { e.preventDefault(); e.returnValue = ''; } });
+// Fermer ou recharger l'onglet avec un message tapé ou un commentaire de séance pas envoyé : écrits tout de suite sur
+// l'ordinateur, et le navigateur demande quand même (le coach croit peut-être les avoir envoyés)
+window.addEventListener('beforeunload', e => { if (desk.user && deskChatDirty()) { deskTextsSave(); e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('pagehide', () => deskTextsSave());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') deskTextsSave(); });

@@ -590,6 +590,12 @@ def rir_pret(page, timeout=3000):
     page.wait_for_function("() => [...rirShownAt.values()].every(at => Date.now() - at >= RIR_GUARD_MS)", polling=50, timeout=timeout)
 
 
+def toast_now(page):
+    """Texte du toast affiché, '' sans toast. Lu en une fois dans la page : « count() puis inner_text() » attendait
+    30 s quand le toast partait entre les deux (t_compte instable, Tests complets du 07/12)."""
+    return page.evaluate("() => [...document.querySelectorAll('.toast')].map(e => e.innerText).join('\\n')")
+
+
 def wait_toast_gone(page, timeout=8000):
     """Attend que le toast affiché soit parti (durée 2,2 s, 4 s pour une erreur, puis sa sortie)."""
     until(page, '() => !document.querySelector(".toast")', timeout)
@@ -600,6 +606,26 @@ def wait_toast_settled(page, timeout=3000):
     """Attend que les toasts affichés aient plus de 0,8 s : un changement d'écran ne retire que ceux-là
     (dropScreenToast, js/core/dialogs.js : un toast posé juste avant la navigation la suit)."""
     until(page, "() => [...document.querySelectorAll('.toast')].every(t => Date.now() - Number(t.dataset.at || 0) > 850)", timeout)
+
+
+# Serveur des mises à jour à chaud (OTA_ORIGINS, js/app/live-update.js) : jamais joint par un test. Bloqué pour tout le
+# contexte, avant la première page, de deux façons : la route (la requête n'atteint pas le réseau) et fetch (la promesse
+# est rejetée dans la page même, sans requête, comme tests/ios_e2e_fixtures.py). Sans cela, une requête partie vers le vrai
+# serveur revenait refusée par CORS (« due to access control checks », WebKit) et faisait échouer « aucune erreur JS »
+# au hasard (Tests complets du 07/12). Un test qui voudrait simuler ce serveur pose sa propre route sur la page.
+OTA_HOSTS_GLOB = 'https://{ota.mdlf.app,mdlf-ota.vercel.app}/**'
+OTA_FETCH_GUARD = """(() => {
+  const raw = window.fetch && window.fetch.bind(window);
+  if (!raw) return;
+  const ota = /^https:\\/\\/(ota\\.mdlf\\.app|mdlf-ota\\.vercel\\.app)\\//;
+  window.fetch = (u, o) => (ota.test(String(u && u.url || u)) ? Promise.reject(new TypeError('serveur OTA coupé par le test')) : raw(u, o));
+})();"""
+
+
+def block_ota(ctx):
+    """Coupe le serveur OTA pour tout le contexte (route et fetch), avant la première page."""
+    ctx.route(OTA_HOSTS_GLOB, lambda route: route.abort())
+    ctx.add_init_script(OTA_FETCH_GUARD)
 
 
 class Bench:
@@ -633,6 +659,7 @@ class Bench:
         """clock : instant de départ figé (ms) ; avec timezone_id=PARIS, la même heure partout (CI en UTC)."""
         ctx = self.browser(engine).new_context(**device_profile(self.p, device), color_scheme=theme,
                                                service_workers=service_workers, **extra)
+        block_ota(ctx)
         track_idle(ctx)
         if safe_insets(device):
             simulate_safe_area(ctx, safe_insets(device))

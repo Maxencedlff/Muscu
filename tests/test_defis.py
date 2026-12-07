@@ -305,6 +305,44 @@ def t_pause_arret(bench):
         R.check(not page.errors, f'pause : aucune erreur JS {page.errors[:2]}')
 
 
+def t_termines(bench):
+    """Écran Défis terminés (defis-ended) : ligne de l'accueil, liste (jours tenus, total), fiche d'un défi terminé
+    (« Terminé le … », Relancer), retour à la liste ; sombre et clair."""
+    eng = dict((d, e) for e, d in ALL_DEVICES)['iPhone 13']
+    for theme in ('dark', 'light'):
+        t = tag('iPhone 13', theme)
+        d = defis()
+        d['dpompes1']['endedAt'] = days_back_ms(NOW, 2, 20, tz=PARIS)
+        with bench.frozen_page(NOW, eng, 'iPhone 13', theme) as page:
+            open_app(page, theme, data_json(with_defis=False, defis=d))
+            row = page.locator('[data-action="defi-ended"]')
+            R.check(row.count() == 1 and 'Défis terminés' in row.inner_text(), f'{t} accueil : ligne « Défis terminés »')
+            row.scroll_into_view_if_needed()
+            row.click()
+            page.wait_for_selector('.view [data-action="defi-open"][data-id="dpompes1"]')
+            settle(page)
+            R.check(page.evaluate('currentView()') == 'defis-ended', f'{t} écran defis-ended ouvert')
+            title = page.evaluate("document.querySelector('[data-action=\"defi-open\"][data-id=\"dpompes1\"]').closest('.view').querySelector('.navbar__large')?.textContent || ''")
+            R.check(title.strip() == 'Défis terminés', f'{t} grand titre « Défis terminés » ({title!r})')
+            cell = nb(page.locator('[data-action="defi-open"][data-id="dpompes1"]').inner_text())
+            R.check('Pompes' in cell and 'jours tenus' in cell and 'au total' in cell, f'{t} liste : nom, jours tenus et total ({cell!r})')
+            R.check(page.locator('.view [data-action="defi-open"][data-id="dtract01"]').count() == 0, f'{t} liste : le défi en cours n\'y est pas')
+            R.check(no_hscroll(page), f'{t} Défis terminés : pas de défilement horizontal')
+            st = small_targets(page, '.view [data-action="defi-open"]')
+            R.check(not st, f'{t} Défis terminés : cibles de 44 pt {st}')
+            shot(page, LOT, f'10-termines-{t}')
+            page.click('[data-action="defi-open"][data-id="dpompes1"]')
+            page.wait_for_selector('.defi-view .defi-hero--ended')
+            settle(page)
+            hero = page.inner_text('.defi-hero--ended')
+            R.check('Terminé le' in hero, f'{t} fiche du défi terminé : « Terminé le » ({hero!r})')
+            R.check(page.locator('[data-action="defi-restart"]').count() == 1 and page.locator('[data-action="defi-add"]').count() == 0,
+                    f'{t} fiche du défi terminé : Relancer, aucun ajout')
+            page.click('.navbar [data-action="back"]')
+            page.wait_for_selector('.view [data-action="defi-open"][data-id="dpompes1"]')
+            R.check(not page.errors, f'{t} Défis terminés : aucune erreur JS {page.errors[:2]}')
+
+
 def t_minuit(bench):
     """Accueil ouvert à 23 h 59 : après minuit, le jour repart de zéro et l'ajout va au nouveau jour."""
     eng = dict((d, e) for e, d in ALL_DEVICES)['iPhone 13']
@@ -516,4 +554,4 @@ def t_duree(bench):
 
 
 if __name__ == '__main__':
-    run_main(R, [t_parcours, t_video], once=[t_creation, t_duree, t_pause_arret, t_minuit, t_vide_et_xl, t_progres, t_recap])
+    run_main(R, [t_parcours, t_video], once=[t_creation, t_duree, t_pause_arret, t_termines, t_minuit, t_vide_et_xl, t_progres, t_recap])

@@ -6,11 +6,18 @@
   <title>MDLF Training</title>
   <meta name="description" content="MDLF Training est maintenant une application iPhone.">
   <meta name="robots" content="noindex">
+  <!-- Logo M de l'app (copies de icon.svg et apple-touch-icon.png de la racine, scripts/brand-icons.py ; favicon.ico
+       16, 32 et 48 px tiré de icon-512.png) : vérifiées identiques par tests/unit/vitrine.mjs -->
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <!-- Erreur de connexion renvoyée ici par Supabase : vers le site du coach (auth-retour.js) -->
   <script src="/auth-retour.js"></script>
   <style>
-    :root { --bg: #f2f2f7; --cell: #fff; --label: #000; --label2: rgba(60,60,67,.6); --tint: #007aff; color-scheme: light dark; }
-    @media (prefers-color-scheme: dark) { :root { --bg: #000; --cell: #1c1c1e; --label: #fff; --label2: rgba(235,235,245,.6); --tint: #0a84ff; } }
+    /* Couleurs du design de l'app (css/base.css, css/theme-sobre.css) : liens dans la couleur du texte, soulignés ;
+       l'orange seulement sur le bouton plein, texte blanc ; texte secondaire à 4,5:1 au moins (tests/unit/vitrine.mjs) */
+    :root { --bg: #f2f2f7; --cell: #fff; --label: #000; --label2: rgba(60,60,67,.76); --link: var(--label); --fill: #b8460f; color-scheme: light dark; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #000; --cell: #1c1c1e; --label: #fff; --label2: rgba(235,235,245,.6); --fill: #ca4d10; } }
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--bg); color: var(--label); font: 17px/1.5 -apple-system, system-ui, sans-serif; }
     main { max-width: 560px; margin: 0 auto; padding: calc(48px + env(safe-area-inset-top)) 16px 48px; }
@@ -19,8 +26,8 @@
     section { background: var(--cell); border-radius: 12px; padding: 16px; margin: 0 0 16px; }
     h2 { font-size: 20px; margin: 0 0 8px; }
     p { margin: 0 0 8px; }
-    button { width: 100%; min-height: 50px; border: 0; border-radius: 12px; background: var(--tint); color: #fff; font: 600 17px -apple-system, system-ui, sans-serif; cursor: pointer; margin-top: 8px; }
-    a { color: var(--tint); }
+    button { width: 100%; min-height: 50px; border: 0; border-radius: 12px; background: var(--fill); color: #fff; font: 600 17px -apple-system, system-ui, sans-serif; cursor: pointer; margin-top: 8px; }
+    a { color: var(--link); text-decoration: underline; }
     [hidden] { display: none; }
   </style>
 </head>

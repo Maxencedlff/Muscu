@@ -59,7 +59,7 @@ def checked(page):
 
 
 def toast(page):
-    return page.locator('.toast').inner_text() if page.locator('.toast').count() else ''
+    return toast_now(page)
 
 
 def layout_ok(page, t, what):

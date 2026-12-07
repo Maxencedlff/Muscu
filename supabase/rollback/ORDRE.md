@@ -8,6 +8,7 @@ Les fichiers `*_down.sql` de ce dossier défont une migration de `supabase/migra
 
 | # | Retour arrière | Dépend de (à démonter avant) | Peut se lancer seul sur la pile complète |
 |---|---|---|---|
+| −43 | `20261207010000_purge_historique_cron_down.sql` (purge de l'historique pg_cron : tâche `purge-historique-cron` et `private.cron_history_purge` retirées ; les exécutions déjà effacées de `cron.job_run_details` ne reviennent pas, simple historique ; la table regrossit ensuite sans limite) | rien | oui (vérifié par `tests/sql/purge_historique_cron_rollback_test.sh`) ; indépendant des autres lots |
 | −42 | `20261206020000_bilan_modele_version_down.sql` (contrôle de version des modèles de bilan : `coach_template_save(uuid, text, jsonb, timestamptz)` retirée, la version à trois arguments reprend le texte de −22 ; aucune donnée touchée ; remettre aussi le site du coach d'avant, sinon il enregistre sans contrôle) | rien | oui (vérifié par `tests/sql/bilan_modele_version_rollback_test.sh`) ; à défaire avant −22 (il réécrit `coach_template_save`) ; indépendant de −41 (fonctions différentes), l'ordre entre les deux est libre : `rollback_nuit_check.sh` démonte par horodatage, donc −41 avant −42 |
 | −41 | `20261206051500_bilan_reponse_envoyee_down.sql` (réponse au bilan déjà envoyée : `coach_checkin_review` reprend le texte de −22, un brouillon sur une réponse envoyée en remplace de nouveau le texte ; aucune donnée touchée ; le site coach reste compatible) | rien | oui (vérifié par `tests/sql/bilan_reponse_envoyee_rollback_test.sh`) ; à défaire avant −22 (il réécrit `coach_checkin_review`) |
 | −40 | `20261203050000_rgpd_durees_down.sql` (durées de conservation RGPD : tâche pg_cron `purge-rgpd-horaire`, fonction `private.rgpd_purge` et déclencheur `visio_calls_forget_grants` retirés ; `private.visio_purge` (40 jours) et `private.visio_relay_estimate_gb` reprennent le texte de −33 ; rien n'est effacé ni rendu ; revenir aussi au texte d'avant de `privacy.html`, qui promet sinon plus que le code) | rien | oui (vérifié par `tests/sql/rgpd_durees_rollback_test.sh`) ; à défaire avant −38, −37, −36, −35, −33 et −29 (il réécrit `srv_admin_alert_claim`, le déclencheur `error_reports_admin_alert` et `visio_purge`) |
@@ -205,6 +206,13 @@ Production simulée avec des données dans l'ordre ci-dessus, puis cette liste ;
     après : `select jobname, schedule from cron.job where jobname = 'purge-rgpd-horaire';` (une ligne, `11 * * * *`).
     Retour arrière : `20261203050000_rgpd_durees_down.sql` (rien n'est rendu), puis le texte d'avant de `privacy.html`.
 
+25. `20261207010000_purge_historique_cron.sql` (purge quotidienne de l'historique pg_cron, campagne de tests du 07/12/2026 :
+    `cron.job_run_details` faisait 55 000 lignes, 26 Mo sur 48) : PRÉPARÉE, PAS APPLIQUÉE. Indépendante des autres
+    migrations, à tout moment. Contrôle après : `select jobname, schedule from cron.job where jobname = 'purge-historique-cron';`
+    (une ligne, `17 4 * * *`). Première purge tout de suite si voulu : `select private.cron_history_purge();` (rend le
+    nombre de lignes effacées), puis une fois, hors transaction, `vacuum full cron.job_run_details;` pour rendre la place
+    au plan gratuit. Retour arrière : `20261207010000_purge_historique_cron_down.sql`.
+
 Mise en production de la vague 3 : `push-send` d'abord (une seule fonction Edge : `index.ts` et `push-policy.js` partent ensemble), puis 11, 12 et 13 dans cet ordre, puis l'OTA. Retour arrière : OTA d'avant, puis 13, 12, 11 défaits dans cet ordre (`push-send` peut rester).
 
 Les fonctions Edge du payant (`verify-purchase`, `appstore-notify`, puis `coach-request-alert`) se déploient juste APRÈS 1 à 3 : elles envoient `p_intro` et `p_environment`, que la base du 28/10 ne connaît pas (docs/PAYANT_V1.md, « Mise en production »).
@@ -247,6 +255,7 @@ bash tests/sql/bilans_accord_majeur_rollback_test.sh   # accord daté des bilans
 bash tests/sql/sante_coach_rollback_test.sh    # santé partagée avec le coach : schéma d'avant, puis la migration repasse
 bash tests/sql/visio_voip_rollback_test.sh     # push VoIP de la visio : jetons et file retirés, schéma d'avant
 bash tests/sql/bilan_modele_version_rollback_test.sh   # contrôle de version des modèles de bilan
+bash tests/sql/purge_historique_cron_rollback_test.sh   # purge de l'historique pg_cron : tâche et fonction retirées, schéma d'avant
 ```
 
 Postgres local jetable, rien n'est envoyé au projet Supabase.

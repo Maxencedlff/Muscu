@@ -271,7 +271,15 @@ function summaryNotesInput(value) {
   const v = hasVisible(value) ? value.trim() : '';   // espaces ou invisibles seuls (U+200B) : pas de note
   h.notes = v === h.notes ? v : clipEdit(v, h.notes, SESSION_NOTES_MAX).trim();   // jamais plus courte que la note d'avant
   clearTimeout(summaryNotesTimer);
-  summaryNotesTimer = setTimeout(() => save(), 300);
+  summaryNotesTimer = setTimeout(flushSummaryNotes, 300);
+}
+// Note tapée dans les 300 ms avant la mise en arrière-plan ou la fermeture : enregistrée tout de suite (js/app/init.js,
+// visibilitychange et pagehide ; campagne du 07/12 : iOS tuait l'app avant l'enregistrement)
+function flushSummaryNotes() {
+  if (!summaryNotesTimer) return;
+  clearTimeout(summaryNotesTimer);
+  summaryNotesTimer = null;
+  save();
 }
 
 // ── Terminer la séance ──────────────────────────────────────
