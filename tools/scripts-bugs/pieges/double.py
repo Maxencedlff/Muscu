@@ -1,0 +1,149 @@
+"""double : chaque toucher devient un double toucher rapide sur la même cible (doigt qui rebondit, impatience).
+
+Avant chaque clic ou toucher (pas les cases à cocher : deux touchers les remettent comme avant, c'est voulu), le piège
+retient le centre de la cible. 80 ms après le premier, si la même cible est toujours sous le doigt (même élément, ou
+bouton redessiné avec le même data-action et data-id), il touche une deuxième fois au même endroit, comme un vrai
+doigt (souris au point, pas un clic Playwright qui attendrait). Si la cible a disparu ou est couverte (feuille
+ouverte), rien : ce n'est plus le même bouton.
+
+Le faux serveur des tests répond en 0 ms : un vrai double toucher arrive pendant l'appel réseau du premier, et les gardes
+de l'app (« busy ») le bloquent. Sans latence, le 2e toucher tombait APRÈS la réponse et refaisait un envoi légitime
+(faux positifs de l'essai du 07/12 : coach_request_submit, add_comment, coach_plan_save). Le piège donne donc 400 ms à
+chaque appel (bugs.RESEAU_JS), comme une bonne 4G.
+
+Cibles exclues, parce que deux touchers y font deux choses voulues : les bascules (aria-pressed, aria-checked,
+aria-expanded, rôles switch, checkbox, radio, tab), les boutons qui s'ajoutent ou se répètent par nature (data-action
+en *add*, *plus*, *minus*, *inc*, *dec*, *step*, attributs data-step, data-wstep, data-qstep, data-d, id en Inc/Dec,
+texte « + » ou « − ») : deux « +10 pompes » font 20, c'est voulu ; et « Retour » (deux touchers remontent deux écrans).
+Réglages, annulations et suppressions refaits à l'identique (set_*, cancel_*, remove_*…) et lectures ne comptent pas
+comme envois en double : sans effet de plus côté serveur.
+
+Ce qu'il cherche ensuite, à chaque geste :
+  - envoi en double : deux appels identiques de suite au faux serveur (window.__sb.calls) qui écrivent (pas les lectures) ;
+  - doublon dans les données : un élément apparu deux fois de plus dans un tableau du stockage (séance, série, message,
+    repas…), en ignorant identifiants et horodatages. Seulement les tableaux à un chemin sans indice (history,
+    messages…) : un nouvel élément en tête décale les indices, et comparer history/13 avant et après comparait deux
+    séances différentes (faux positif de l'essai).
+"""
+import collections
+import json
+import re
+
+from bugs import RESEAU_JS, PiegeBase, ev, json_ou_rien, repos, reseau, stockage
+
+LATENCE_MS = 400
+
+# Lectures et réglages idempotents (refaits à l'identique, sans effet de plus) : jamais des doublons
+LECTURE = re.compile(r'(^set_|_set_|cancel|remove|delete|unblock|leave|^profile_|photos$|state|list|get|feed|search|preview|status|^my_|inbox|threads|overview|seen|mark|badge|refresh|'
+                     r'idtoken|getSession|sessions$|messages$|reactions$|activity|weights$|measures$|diet$|check)', re.I)
+VOLATIL = re.compile(r'^(id|uid|_id|key|at|ts|t|date|day|time|when|sid|cid|clientId|created.*|updated.*|start.*|end.*|sent.*|seen.*)$', re.I)
+
+CIBLE_JS = r"""el => {
+  const b = el.closest('button, a, [role], [data-action], input, label') || el;
+  const act = (el.closest('[data-action]') || {}).dataset?.action || '';
+  const txt = (b.textContent || '').trim();
+  const attrs = [...b.attributes].map(a => a.name + '=' + a.value).join(' ');
+  if (/\b(data-(w|q)?step|data-d=|id=\S*(inc|dec|plus|minus)\b)/i.test(attrs) || /^(back|close|cancel|sheet-close)$/.test(act)
+      || b.closest('[aria-pressed], [aria-checked], [aria-expanded], [role=switch], [role=checkbox], [role=radio], [role=tab], [role=option]')
+      || /^(input|select)$/i.test(b.tagName) || /(add|plus|minus|inc|dec|step|more|less|stepper|toggle|fav|like|react)/i.test(act)
+      || /^[+\-−–]/.test(txt)) { window.__bugCible = null; return false; }
+  window.__bugCible = { el, action: (el.closest('[data-action]') || {}).dataset?.action || '',
+  id: (el.closest('[data-id]') || {}).dataset?.id || '' }; return true; }"""
+MEME_JS = r"""([x, y]) => { const c = window.__bugCible; const e = document.elementFromPoint(x, y);
+  if (!c || !e) return false;
+  if (c.el.isConnected && (c.el === e || c.el.contains(e))) return true;
+  const a = e.closest('[data-action]');
+  return !!c.action && !!a && a.dataset.action === c.action && ((e.closest('[data-id]') || {}).dataset?.id || '') === c.id; }"""
+
+
+def sans_volatil(v):
+    if isinstance(v, dict):
+        return {k: sans_volatil(x) for k, x in v.items() if not VOLATIL.match(k)}
+    if isinstance(v, list):
+        return [sans_volatil(x) for x in v]
+    return v
+
+
+def listes(v, chemin, out):
+    if isinstance(v, list):
+        out[chemin] = v
+        for i, x in enumerate(v):
+            listes(x, f'{chemin}/{i}', out)
+    elif isinstance(v, dict):
+        for k, x in v.items():
+            listes(x, f'{chemin}/{k}', out)
+    return out
+
+
+def doublons(st_avant, st_apres):
+    av, ap = {}, {}
+    for k, v in st_avant.items():
+        j = json_ou_rien(v)
+        if j is not None:
+            listes(j, k, av)
+    for k, v in st_apres.items():
+        j = json_ou_rien(v)
+        if j is not None:
+            listes(j, k, ap)
+    out = []
+    for p, l in ap.items():
+        if re.search(r'/\d+(/|$)', p) or p not in av or len(l) < len(av[p]) + 2:
+            continue
+        cpt = lambda xs: collections.Counter(json.dumps(sans_volatil(x), sort_keys=True, ensure_ascii=False) for x in xs)
+        a, b = cpt(av[p]), cpt(l)
+        for x, n in b.items():
+            if n - a.get(x, 0) >= 2:
+                out.append((p, x[:200]))
+    return out
+
+
+class Piege(PiegeBase):
+    nom = 'double'
+    resume = 'Chaque toucher devient un double toucher rapide : rien ne doit partir ni s\'enregistrer deux fois'
+    proba = 1.0
+
+    def preparer_contexte(self, ctx):
+        ctx.add_init_script(RESEAU_JS)
+
+    def avant_action(self, action):
+        action.infos['ok'] = False
+        if action.methode not in ('click', 'tap') or action.locator is None:
+            return
+        page = action.page
+        try:
+            reseau(page, False, LATENCE_MS)
+            loc = action.locator
+            box = loc.bounding_box(timeout=5000)
+            if not box:
+                return
+            if not loc.evaluate(CIBLE_JS, timeout=2000):
+                return
+        except Exception:
+            return
+        action.infos.update(ok=True, xy=[box['x'] + box['width'] / 2, box['y'] + box['height'] / 2], st=stockage(page),
+                            appels=ev(page, '() => window.__sb && window.__sb.calls ? window.__sb.calls.length : -1'))
+
+    def apres_action(self, action):
+        if not action.infos.get('ok') or not self.m.tirage():
+            return
+        page = action.page
+        try:
+            page.wait_for_timeout(80)
+            if not ev(page, MEME_JS, action.infos['xy']):
+                return
+            self.m.declenches += 1
+            page.mouse.click(*action.infos['xy'])
+        except Exception:
+            return
+        repos(page, 8000)
+        n = action.infos['appels']
+        if n >= 0:
+            nouveaux = ev(page, 'n => (window.__sb && window.__sb.calls || []).slice(n)', n) or []
+            vus = set()
+            for a, b in zip(nouveaux, nouveaux[1:]):
+                t = json.dumps(a, ensure_ascii=False)
+                if a == b and t not in vus and not any(LECTURE.search(str(x)) for x in a[:2]):
+                    vus.add(t)
+                    self.m.signaler(page, 'envoi en double au serveur', t[:300])
+        for p, x in doublons(action.infos['st'], stockage(page))[:4]:
+            self.m.signaler(page, 'doublon dans les données', f'{p} : {x}')
