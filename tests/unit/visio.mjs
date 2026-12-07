@@ -686,6 +686,7 @@ export default function ({ test, run, assert, sameJSON }) {
   });
 
   test('visio (chasse 07/12) : appel manqué gardé 24 h, montré une fois, effacé au rappel', () => {
+    run(`__vmUser = account.user; account.user = { id: 'compte-a' }`);
     run(`localStorage.removeItem('mdlf_visio_missed')`);
     const t0 = Date.parse('2026-12-01T17:00:00Z');
     run(`visioMissedNote(cleanVisioCall(${row({})}), ${t0})`);
@@ -706,6 +707,26 @@ export default function ({ test, run, assert, sameJSON }) {
       sameJSON(run('visioMissedLoad()'), { list: [], seen: [] });
     }
     run(`localStorage.removeItem('mdlf_visio_missed')`);
+    run(`account.user = __vmUser`);
+  });
+
+  test('visio (audit RSSI 08/12) : appel manqué de A jamais vu par B sur le même appareil (déconnexion, ou clé laissée)', () => {
+    const t0 = Date.parse('2026-12-01T17:00:00Z');
+    run(`__vmUser = account.user; account.user = { id: 'compte-a' }; localStorage.removeItem('mdlf_visio_missed')`);
+    run(`visioMissedNote(cleanVisioCall(${row({})}), ${t0})`);
+    assert.ok(run(`visioMissedFor([], CHAT_COACH, visioMissedLoad(), ${t0 + M})`), 'A voit son appel manqué');
+    // Déconnexion de A (caches d'un compte effacés), connexion de B : rien
+    assert.ok(run('CROSS_USER_CACHE_KEYS.includes("mdlf_visio_missed")'));
+    run('clearCrossUserCaches()');
+    run(`account.user = { id: 'compte-b' }`);
+    assert.equal(run(`visioMissedFor([], CHAT_COACH, visioMissedLoad(), ${t0 + M})`), null, 'B après la déconnexion de A');
+    // Clé laissée par A (session finie sans déconnexion) : rangée par compte, B ne la lit pas
+    run(`account.user = { id: 'compte-a' }; visioMissedNote(cleanVisioCall(${row({})}), ${t0}); account.user = { id: 'compte-b' }`);
+    assert.equal(run(`visioMissedFor([], CHAT_COACH, visioMissedLoad(), ${t0 + M})`), null, 'B ne lit pas la clé de A');
+    // Sans compte : rien n'est gardé
+    run(`account.user = null; localStorage.removeItem('mdlf_visio_missed'); visioMissedNote(cleanVisioCall(${row({})}), ${t0})`);
+    assert.equal(run(`localStorage.getItem('mdlf_visio_missed')`), null);
+    run(`account.user = __vmUser; localStorage.removeItem('mdlf_visio_missed')`);
   });
 
   test('visio (chasse 07/12) : rappels locaux avec l\'appel et la conversation ; toucher et push ouvrent la conversation', () => {

@@ -362,19 +362,25 @@ function visioKeepToken(client, holder, everyMs = 4 * 60_000) {
 // ── Appels manqués : une trace dans l'app ───────────────────
 // Deux sources : les appels immédiats « missed » que le serveur renvoie (visio_list, 24 h, 20261208030000_visio_manques.sql)
 // et ceux notés ici (la sonnerie de l'app ou de l'écran d'iOS s'est arrêtée sans réponse), pour un serveur d'avant.
-// Gardé sur l'appareil : mdlf_visio_missed = { list: [{ id, key, at }], seen: [id] } ; « vu » quand on rappelle.
+// Gardé sur l'appareil : mdlf_visio_missed = { uid, list: [{ id, key, at }], seen: [id] } ; « vu » quand on rappelle.
+// Rangé par compte (uid) et effacé à la déconnexion (CROSS_USER_CACHE_KEYS, js/data/account.js) : le compte suivant
+// sur cet iPhone ne voit jamais les appels manqués d'un autre (audit RSSI du 08/12).
 const VISIO_MISSED_KEY = 'mdlf_visio_missed';
 const VISIO_MISSED_MS = 24 * 3600_000;
+const visioMissedUid = () => (typeof account === 'object' && account?.user?.id) || null;
 function visioMissedLoad() {
   try {
     const v = JSON.parse(localStorage.getItem(VISIO_MISSED_KEY));
+    if (!v || !v.uid || v.uid !== visioMissedUid()) return { list: [], seen: [] };
     const list = Array.isArray(v?.list) ? v.list.filter(m => m && VISIO_UUID.test(m.id) && typeof m.key === 'string' && Number.isFinite(m.at)) : [];
     const seen = Array.isArray(v?.seen) ? v.seen.filter(id => typeof id === 'string') : [];
     return { list, seen };
   } catch { return { list: [], seen: [] }; }
 }
 function visioMissedSave(v) {
-  const keep = { list: v.list.slice(-20), seen: v.seen.slice(-40) };
+  const uid = visioMissedUid();
+  if (!uid) return;   // sans compte : rien n'est gardé
+  const keep = { uid, list: v.list.slice(-20), seen: v.seen.slice(-40) };
   try { localStorage.setItem(VISIO_MISSED_KEY, JSON.stringify(keep)); } catch { /* stockage plein ou coupé */ }
 }
 // Appel qui a sonné ici sans réponse (row : ligne de visio_list)

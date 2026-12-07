@@ -57,6 +57,24 @@ begin
   update public.visio_calls set state = 'cancelled', ended_at = now() where id = v3;
   if not exists (select 1 from private.push_outbox x where x.ref = v3::text and x.kind = 'visio_cancelled' and x.recipient = k and x.actor = s) then
     raise 'annulation par l''élève : pas de notification au coach'; end if;
+  -- Rejoindre puis raccrocher (visio_join : accepted → live ; visio_hangup : live → accepted) : aucune nouvelle
+  -- « acceptée » (audit RSSI du 08/12 : une notification fausse à chaque raccrochage)
+  perform set_config('request.jwt.claim.sub', k::text, false);
+  insert into public.visio_calls (student_id, coach_id, kind, state, by_coach, starts_at)
+    values (s, k, 'scheduled', 'proposed', true, now() + interval '6 minutes') returning id into v3;
+  perform set_config('request.jwt.claim.sub', s::text, false);
+  perform public.visio_respond(v3, true);
+  perform public.visio_join(v3);
+  if (select state from public.visio_calls where id = v3) <> 'live' then raise 'rejoindre : visio pas en cours'; end if;
+  perform public.visio_hangup(v3);
+  if (select state from public.visio_calls where id = v3) <> 'accepted' then raise 'raccrocher : visio pas revenue à acceptée'; end if;
+  perform set_config('request.jwt.claim.sub', k::text, false);
+  perform public.visio_join(v3);
+  perform public.visio_hangup(v3);
+  if (select count(*) from private.push_outbox x where x.ref = v3::text and x.kind = 'visio_accepted') <> 1 then
+    raise 'rejoindre puis raccrocher : % notification(s) « acceptée » au lieu d''une',
+      (select count(*) from private.push_outbox x where x.ref = v3::text and x.kind = 'visio_accepted'); end if;
+  if exists (select 1 from private.push_outbox x where x.ref = v3::text and x.kind = 'visio_declined') then raise 'raccrocher : « refusée » en file'; end if;
   -- Annulation sans compte connu (tâche serveur) : rien
   perform set_config('request.jwt.claim.sub', '', false);
   insert into public.visio_calls (student_id, coach_id, kind, state, by_coach, starts_at)

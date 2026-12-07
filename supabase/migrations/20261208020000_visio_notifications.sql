@@ -154,9 +154,11 @@ begin
     return null;
   end if;
   if new.state is not distinct from old.state then return null; end if;
-  if new.state = 'accepted' then
+  -- Acceptée ou refusée : seulement la réponse à une proposition. visio_hangup remet une visio planifiée « live » à
+  -- « accepted » à chaque raccrochage : ce n'est pas une nouvelle acceptation (audit RSSI du 08/12)
+  if new.state = 'accepted' and old.state = 'proposed' then
     perform private.push_enqueue(new.coach_id, 'visio_accepted', new.student_id, new.id::text);
-  elsif new.state = 'declined' then
+  elsif new.state = 'declined' and old.state = 'proposed' then
     perform private.push_enqueue(new.coach_id, 'visio_declined', new.student_id, new.id::text);
   elsif new.state = 'cancelled' and old.state in ('proposed', 'accepted') and who in (new.student_id, new.coach_id) then
     perform private.push_enqueue(case when who = new.coach_id then new.student_id else new.coach_id end, 'visio_cancelled', who, new.id::text);
