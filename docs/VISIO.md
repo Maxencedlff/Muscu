@@ -56,7 +56,7 @@ Sonnerie app fermée (branche `visio-callkit`, section 5 ter) : migration `20261
 | `js/features/visio-ui.js` | app : cellules « Appel vidéo » et visios planifiées, appel qui sonne, arrière-plan, Signaler, Bloquer, rappels |
 | `coach-web/js/desk/visio.js` | site : bouton de la fiche, visios planifiées, appel qui sonne |
 | `ios/App/App/MainViewController.swift` | `MediaCaptureGate` : caméra et micro accordés à la seule page de l'app |
-| `ios/App/App/Info.plist` | textes caméra et micro, `UIBackgroundModes` = `audio`, `voip` |
+| `ios/App/App/Info.plist` | textes caméra et micro, `UIBackgroundModes` = `voip` (`audio` retiré le 07/12/2026, refus Apple 2.5.4) |
 | `supabase/migrations/20261203010000_visio_voip.sql` | jetons VoIP (`push_voip_devices`), file des push VoIP (déclencheurs de `visio_calls`), `visio_voip_respond` (section 5 ter) |
 | `supabase/rollback/20261203010000_visio_voip_down.sql` | retour arrière (vérifié par `tests/sql/visio_voip_rollback_test.sh`), avant celui de la visio |
 | `supabase/functions/push-send/` | passe VoIP (`voipMessage`, `apnsVoipRequest`, `voipDoneArgs` dans `push-policy.js`) |
@@ -334,7 +334,7 @@ Machine d'états (`visioReduce`, pure, testée) : `media → joining → waiting
   `NSCameraUsageDescription` et `NSMicrophoneUsageDescription`, qui nomment maintenant l'appel vidéo) ; WebKit n'ajoute
   pas de seconde invite à chaque lancement. `allowsInlineMediaPlayback` est déjà posé par Capacitor (et
   `mediaTypesRequiringUserActionForPlayback = []`) : rien à ajouter.
-- **Mode de fond `audio`** (`UIBackgroundModes`), recommandé par l'étude : garde le micro quand l'écran se verrouille
+- **Mode de fond `audio` RETIRÉ le 07/12/2026** (refus App Review, guideline 2.5.4 : aucun son audible en arrière-plan constaté). Conséquence : écran verrouillé pendant une visio lancée dans l'app, le micro peut se couper. Ancienne note : garde le micro quand l'écran se verrouille
   (WebKit le coupe sinon). Pas documenté par Apple ; tenue variable selon la version d'iOS (étude, 4.2). À vérifier sur un
   vrai iPhone. iOS coupe toujours la caméra en arrière-plan : l'autre voit « X a quitté l'app un instant », et au retour
   la caméra est reprise (nouvelle piste envoyée sans renégocier) avec le message « Ta caméra s'est coupée… Elle a repris. ».

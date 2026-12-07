@@ -65,7 +65,6 @@
 	<string>MDLF Training enregistre tes séances terminées dans Santé : la musculation comme entraînement « Musculation », le cardio fait sur une machine (tapis, vélo, elliptique, rameur, escaliers) dans son type, avec sa durée, l'énergie estimée et la distance.</string>
 	<key>UIBackgroundModes</key>
 	<array>
-		<string>audio</string>
 		<string>voip</string>
 	</array>
 	<key>NSSupportsLiveActivities</key>

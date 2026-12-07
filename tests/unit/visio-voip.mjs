@@ -231,7 +231,9 @@ export default function ({ test, run, assert, sameJSON, nativeContext, ROOT }) {
     assert.match(swift, /didActivate audioSession/); assert.match(swift, /didDeactivate audioSession/);
     assert.match(read('ios/App/App/AppDelegate.swift'), /VisioCallCenter\.shared\.start\(\)/, 'registre PushKit créé au lancement');
     assert.match(read('ios/App/App/SoundPlugin.swift'), /VisioCallCenter\.shared\.holdsAudio/, 'bips retenus pendant un appel');
-    assert.match(read('ios/App/App/Info.plist'), /<key>UIBackgroundModes<\/key>\s*<array>\s*<string>audio<\/string>\s*<string>voip<\/string>/);
+    assert.match(read('ios/App/App/Info.plist'), /<key>UIBackgroundModes<\/key>\s*<array>\s*<string>voip<\/string>\s*<\/array>/, 'voip seul');
+    // « audio » retiré le 07/12/2026 : refus App Review 2.5.4 (aucun son audible en arrière-plan)
+    assert.doesNotMatch(read('ios/App/App/Info.plist'), /<string>audio<\/string>/);
     const icon = JSON.parse(read('ios/App/App/Assets.xcassets/CallKitIcon.imageset/Contents.json'));
     assert.equal(icon.properties['template-rendering-intent'], 'template');
     for (const im of icon.images) assert.ok(fs.existsSync(path.join(ROOT, 'ios/App/App/Assets.xcassets/CallKitIcon.imageset', im.filename)), im.filename);
