@@ -625,12 +625,16 @@ const Native = (() => {
       available: isNative && !!cap.isPluginAvailable?.('MdlfSound'),
       canDuck: soundCanDuck,
       canSelfTest: soundCanSelfTest,
-      // alert : lu par la build 67 seulement (vrai = audible en silencieux) ; la build 68 joue tout ainsi.
-      // duck : musique des autres apps baissée le temps du son ; ignoré par une build plus ancienne.
-      // reset : remise en état du module avant le son (session, moteur, catégorie), envoyé seulement à
-      // une coquille qui le comprend (canSelfTest)
-      play(notes, alert = false, duck = false, reset = false) {
-        if (isNative) quiet(Sound.play(reset && soundCanSelfTest ? { notes, alert, duck, reset: true } : { notes, alert, duck }));
+      // alert : lu par la build 67 seulement ; duck : musique baissée le temps du son (build 68 et suivantes) ;
+      // reset : module remis en état avant le son (canSelfTest) ; sentAt (ms) : la coquille qui a stop retire de
+      // l'avance des notes le temps de préparer la session (ignoré avant)
+      play(notes, alert = false, duck = false, reset = false, sentAt = Date.now()) {
+        if (isNative) quiet(Sound.play(reset && soundCanSelfTest ? { notes, alert, duck, reset: true, sentAt } : { notes, alert, duck, sentAt }));
+      },
+      // Coupe le son en cours et les notes programmées (minuteur annulé) ; sans stop : une note muette le remplace (.interrupts)
+      stop() {
+        if (soundHas('stop')) quiet(Sound.stop());
+        else if (isNative) quiet(Sound.play({ notes: [{ freq: 440, start: 0, dur: 0.01, vol: 0 }], alert: false, duck: false }));
       },
       // État du module et son journal (build 68 et suivantes) : { journal, category, sessionActive,
       // engineRunning, otherAudioPlaying, ducking, duckOthers } ; null hors app, build ancienne ou échec.

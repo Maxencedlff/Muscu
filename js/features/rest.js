@@ -165,19 +165,27 @@ function restEndBody() {
   return nx ? `${setSpokenName(activeSession.exercises[nx.ei], nx.si)} · ${activeSession.exercises[nx.ei].name}` : 'Série suivante';
 }
 
+// Sons de la fin du repos : 3-2-1 puis GO, calés sur l'heure de fin et confiés d'avance à la lecture
+// (js/core/sound-cues.js) ; plus aucun bip parti d'un tic. App cachée : aucun, la notification annonce la fin.
+function restCuePlan(from, to) {
+  if (!restActive || !restEndTime) return [];
+  return [3, 2, 1, 0].map(s => ({ at: restEndTime - s * 1000, melody: s ? 'restCount' : 'restGo' }))
+    .filter(b => b.at >= from && b.at <= to);
+}
+
 // Relance l'affichage du chrono sans toucher à l'heure de fin (retour au premier plan, restauration)
 function resumeRestCountdown() {
   clearInterval(restInterval);
   startRestRings();
+  startCueTimer('rest', restCuePlan);
   let before = Math.max(0, Math.ceil((restEndTime - Date.now()) / 1000));
   restInterval = setInterval(() => {
     restTimeLeft = Math.max(0, Math.ceil((restEndTime - Date.now()) / 1000));
     // Seuls les jalons sont annoncés (le chrono lui-même est en aria-live="off")
     if (before > 30 && restTimeLeft <= 30 && restTimeLeft > 10) announce('30 secondes');
     else if (before > 10 && restTimeLeft <= 10 && restTimeLeft > 0) announce('10 secondes');
-    // Decompte sonore des 3 dernieres secondes (le GO vient de restFinished -> timerDone).
-    // App a l'ecran seulement : ecran verrouille, c'est la notification qui annonce la fin.
-    if (before > restTimeLeft && restTimeLeft >= 1 && restTimeLeft <= 3 && document.visibilityState === 'visible') restCountBeep();
+    // Décompte sonore et GO : programmés d'avance (restCuePlan), ce tic ne fait que compléter ou annuler
+    refreshCues();
     before = restTimeLeft;
     updateRestUI();
     // App à l'écran : les bips de l'app annoncent la fin, la notification ferait doublon. Elle est repoussée
@@ -194,13 +202,15 @@ function resumeRestCountdown() {
 // Fin du repos : la barre pulse, affiche « C'est reparti » 2 s, puis la série suivante est centrée
 function restFinished() {
   const seen = document.visibilityState === 'visible';
+  // GO déjà programmé avec le décompte : il joue à l'heure de fin, rien n'est relancé ici (sinon : joué maintenant)
+  const scheduled = cuePlayed(restEndTime, 'restGo');
   stopRest(true);
   restTimeLeft = 0;
   persistSession();
   // Notification annulée seulement si le GO a joué, app à l'écran, et sans nouveau repos entre-temps.
   // App cachée (quelques secondes de JS avant la suspension) : iOS ne joue pas de son d'une app en
   // arrière-plan sans mode audio de fond (Info.plist), la notification reste seule à prévenir.
-  Promise.resolve(timerDone()).then(res => {
+  Promise.resolve(timerDone(scheduled)).then(res => {
     if (seen && res?.ok !== false && !restActive && document.visibilityState === 'visible') Native.cancelRestEnd();
   }, () => {});
   closeRestSheet();
@@ -242,7 +252,7 @@ function resumeRest(saved) {
   syncNativeRest();
 }
 
-function clearRest() { clearInterval(restInterval); restInterval = null; stopRestRings(); }
+function clearRest() { clearInterval(restInterval); restInterval = null; stopRestRings(); stopCueTimer('rest'); }
 
 // Arrête le repos en cours (chrono et état) sans toucher à l'affichage
 // keepNotif : fin naturelle du repos, la notification sert de filet (restFinished décide)
@@ -276,6 +286,7 @@ function adjustRest(d) {
   restTimeLeft = Math.max(0, Math.ceil((restEndTime - Date.now()) / 1000));
   haptic();
   if (restTimeLeft <= 0) { restFinished(); return; }
+  refreshCues();   // décompte déjà programmé : annulé, puis reprogrammé sur la nouvelle heure de fin
   updateRestUI();
   persistSession();
   syncNativeRest();

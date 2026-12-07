@@ -325,6 +325,9 @@ body.links-color:not(.light) .rest-mini .rest-mini__skip { color: #8AC4FF; }
    collait « Série 1 » à « 32 kg », lu « Série 132 kg »). Série passée sous le nom (rest-mini__next--wrapped, posé par
    restNextDot) : seul le « · » de tête part, elle ne commence jamais par « · » */
 .rest-mini__next--wrapped .rest-mini__lead { display: none; }
+/* Sans son « · » la série est plus courte et remontait à côté du nom, collée (Pixel 7, 07/12 : « Développé couché
+   haltèresSérie 2 ») : passée à la ligne, elle y reste, sur toute la largeur */
+.rest-mini__next--wrapped .rest-mini__tail { flex-basis: 100%; }
 /* iPhone SE : le nom de l'exercice suivant entier (panel t6 : « Rowing haltère uni… », l'info utile pendant le repos),
    la charge sur sa propre ligne, sans « · » en tête */
 @media (max-width: 359px) {
@@ -971,6 +974,9 @@ html.type-xl .sets__head { column-gap: 12px; }   /* même écart que les lignes 
 .sets--sides { --set-cols: 48px minmax(0,1.3fr) minmax(0,1fr) minmax(44px,.8fr) 52px; }
 @media (max-width: 374px) { .sets--sides { --set-cols: 44px minmax(0,1.2fr) minmax(0,1.1fr) minmax(44px,.8fr) 48px; } }
 .sets--sides .set-n { flex-direction: column; line-height: 1.1; }
+/* Sous le titre « Série 1 » : le côté seul, sans le numéro répété (set-n--paired, withSideTag) ; dans ▶ et Disques, la
+   case du numéro est cachée */
+.set-n--paired > .num { display: none; }
 .set-n__side { display: block; font-size: 0.647rem; font-weight: 600; color: var(--label2); letter-spacing: 0; }
 html.type-xl .set-n__side { display: inline; margin-left: .35em; font-size: 0.765rem; }
 html.type-xl .sets--sides .set-n { flex-direction: row; align-items: baseline; }

@@ -1,0 +1,121 @@
+name: Scripts bugs
+
+# Rejoue la suite E2E (tests/run_all.py) dans des situations piège : app tuée, réseau coupé ou lent, double toucher,
+# horloge à minuit / fin de mois / +3 mois / autre fuseau, texte agrandi sur iPhone SE, app en arrière-plan
+# (tools/scripts-bugs/README.md). Matrice piège × part ; chaque job dépose son resultat.json et ses captures, le job
+# « rapport » les rassemble en un rapport (artefact scripts-bugs-rapport, résumé du run).
+# Ne publie RIEN, ne touche pas à la prod, aucun secret : faux serveur des tests seulement. Jamais rouge pour un bug
+# trouvé (c'est un rapport, pas une garde) : rouge seulement si l'outil lui-même plante.
+on:
+  schedule:
+    - cron: '17 1 * * *'   # 02 h 17 à Paris en hiver
+  workflow_dispatch:
+    inputs:
+      pieges:
+        description: 'Pièges (JSON), ex. ["tue","double","horloge:minuit"]'
+        default: '["tue","reseau","lent","double","horloge:minuit","horloge:finmois","horloge:fuseau","horloge:3mois","texte","onglet"]'
+      parts:
+        description: 'Parts (JSON), ex. [1,2,3,4] ; « sur » = nombre total de parts'
+        default: '[1,2,3,4]'
+      sur:
+        description: 'Nombre total de parts'
+        default: '4'
+      lots:
+        description: 'Lots à jouer (vide = toute la suite), ex. « lot7_seance eau records »'
+        default: ''
+      graine:
+        description: 'Graine (vide = date du jour)'
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scripts-bugs-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  piege:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.62.0-noble@sha256:aa81288e738725378becba5b3e06cb0f3a7f012a610e87e8d767a090ea3f740d
+      options: --ipc=host
+    strategy:
+      fail-fast: false
+      max-parallel: 12   # les 20 machines du compte restent partagées avec Tests
+      matrix:
+        piege: ${{ fromJSON(github.event.inputs.pieges || '["tue","reseau","lent","double","horloge:minuit","horloge:finmois","horloge:fuseau","horloge:3mois","texte","onglet"]') }}
+        part: ${{ fromJSON(github.event.inputs.parts || '[1,2,3,4]') }}
+    name: ${{ matrix.piege }} ${{ matrix.part }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      PLAYWRIGHT_VERSION: 1.62.0
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # app d'avant les blocs relue par git archive (tests/app_avant.sh)
+      - name: Playwright et polices
+        run: bash tests/ci_conteneur.sh
+      - name: Serveur local de l'app
+        run: |
+          python -m http.server 8741 > /tmp/serveur.log 2>&1 &
+          for i in $(seq 1 20); do python -c "import urllib.request as u; u.urlopen('http://localhost:8741/')" 2>/dev/null && break; sleep 0.5; done
+      - name: App d'avant les blocs, servie à part (test_blocs.py)
+        run: bash tests/app_avant.sh 8742
+      - name: Piège ${{ matrix.piege }}, part ${{ matrix.part }}
+        env:
+          PPL_URL: http://localhost:8741/
+          PPL_OLD_URL: http://localhost:8742/
+          PPL_DEVICES: iPhone 13
+          PPL_THEMES: dark
+          PPL_JOBS: '3'
+          PIEGE: ${{ matrix.piege }}
+          PART: ${{ matrix.part }}/${{ github.event.inputs.sur || '4' }}
+          LOTS: ${{ github.event.inputs.lots }}
+          GRAINE: ${{ github.event.inputs.graine }}
+        run: |
+          GRAINE="${GRAINE:-$(date -u +%Y%m%d)}"
+          NOM="${PIEGE//:/-}-${PART%%/*}"
+          echo "NOM=$NOM" >> "$GITHUB_ENV"
+          # shellcheck disable=SC2086 # LOTS : liste de lots séparés par des espaces
+          PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tools/scripts-bugs/lancer.py --pieges "$PIEGE" --part "$PART" \
+            --graine "$GRAINE" --sortie "$GITHUB_WORKSPACE/sortie-bugs/$NOM" $LOTS
+      - name: Résultat
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: scripts-bugs-${{ env.NOM }}
+          # Dossier du dépôt (même chemin dans le conteneur et pour l'action) : depuis RUNNER_TEMP, seul resultat.json passait
+          path: |
+            sortie-bugs/*/*/resultat.json
+            sortie-bugs/*/*/run_all.log
+            sortie-bugs/*/*/captures
+          retention-days: 14
+          if-no-files-found: warn
+
+  rapport:
+    needs: piege
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          pattern: scripts-bugs-*
+          path: rapport
+      - name: Rapport « Scripts bugs »
+        run: |
+          python3 tools/scripts-bugs/rapport.py rapport
+          head -c 60000 rapport/rapport.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: scripts-bugs-rapport
+          path: rapport
+          retention-days: 30

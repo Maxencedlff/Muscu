@@ -244,4 +244,26 @@ export default function ({ test, run, reset, assert, sameJSON }) {
     assert.equal(run(`sideFieldName({ name: 'Curl concentration' }, 1, 'w')`), 'Charge du bras gauche, en kilos');
     assert.equal(run(`sideFieldName({ name: 'Fentes bulgares' }, 2, 'r')`), 'Répétitions de la jambe droite');
   });
+  // Séance du 07/12 : le ▶ du second bras se décide sur la série seule (tempoSide2Due) : l'étape suivante est le second
+  // côté, quelle que soit la façon dont le premier a été validé ; après les sous-séries du premier côté seulement
+  test('unilatéral : étape suivante d\'une série validée au ✓ (base du ▶ du second bras)', () => {
+    reset();
+    const nx = s => run(`(() => { const n = setNextStep(${S(s)}); return n ? [n.side, n.k] : null; })()`);
+    sameJSON(nx({ weight: '20', reps: '8', done: true, side2: { weight: '20', reps: '', done: false } }), [2, -1]);
+    sameJSON(nx({ weight: '20', reps: '8', done: false, side2: { done: false } }), null, 'premier côté à faire : rien');
+    sameJSON(nx({ weight: '20', reps: '8', done: true, side2: { reps: '8', done: true } }), null, 'les deux faits');
+    sameJSON(nx({ weight: '20', reps: '8', done: true, tech: 'drop', sub: [{ weight: '14', reps: '', done: false }],
+      side2: { done: false, sub: [{ done: false }] } }), [1, 0], 'drop du premier côté avant le second');
+  });
+
+  test('échauffement : 45 s entre deux échauffements, repos de l\'exercice après le dernier, réglage plus court gardé', () => {
+    reset();
+    const W = { weight: '10', reps: '8', warmup: true }, T = { weight: '20', reps: '8' };
+    const r = (sets, si, rest) => run(`warmupRest(${S(sets)}, ${si}, ${rest})`);
+    const three = [W, W, W, T, T];
+    sameJSON([0, 1, 2, 3, 4].map(si => r(three, si, 120)), [45, 45, 120, 120, 120]);
+    assert.equal(r([W, T, T], 0, 90), 90, 'un seul échauffement : repos normal');
+    assert.equal(r([W, W, T], 0, 30), 30, 'repos réglé à 30 s : gardé');
+    assert.equal(r([T, T], 0, 90), 90, 'série de travail : inchangé');
+  });
 }

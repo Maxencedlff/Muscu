@@ -94,4 +94,23 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     assert.ok(/Carte pro déclarée/.test(fr) && /suppression du compte/.test(fr), 'CGU FR');
     assert.ok(/Professional card declared|Carte pro déclarée/.test(en) && /account (will be |is )?deleted|deletion of the account/i.test(en), 'CGU EN');
   });
+
+  test('badge carte pro : signalement en double (erreur duplicate) rendu comme un succès silencieux', async () => {
+    const r = await run(`(async () => {
+      const u = account.user, realSb = sb;
+      const answers = [{ data: null, error: { code: 'P0001', message: 'duplicate' } },
+        { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "x"' } }];
+      const out = [];
+      try {
+        account.user = { id: 'u' };
+        for (const a of answers) {
+          sb = { rpc: async (fn) => (fn === 'report_coach_card' ? a : { data: { shown: true, declared_at: null }, error: null }) };
+          out.push(await coachCardReport('c1'));
+        }
+        return out;
+      } finally { account.user = u; sb = realSb; coachBadges.clear(); }
+    })()`);
+    sameJSON(r[0], { ok: true, data: null, already: true }, 'doublon : succès, pas d\'erreur générique');
+    sameJSON(r[1], { ok: false, kind: 'server' }, 'une autre erreur « duplicate key » reste une erreur');
+  });
 }

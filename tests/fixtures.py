@@ -68,6 +68,16 @@ def typo_raw(page, js, arg=None):
 
 _typo_patch()
 
+# Scripts bugs (tools/scripts-bugs/README.md) : PPL_BUG=<piège> rejoue les tests dans une situation piège (app tuée,
+# réseau coupé, double toucher, horloge…) sans les réécrire ; le moteur s'accroche à Playwright. Sans PPL_BUG : rien.
+BUGS = None
+if os.environ.get('PPL_BUG'):
+    import sys as _sys
+    _sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'scripts-bugs'))
+    import bugs as _bugs
+    BUGS = _bugs.activer()
+    BUGS_FIN = _bugs.FinDuTest
+
 BASE_URL = os.environ.get('PPL_URL', 'http://localhost:8731/')
 SCRATCH = os.environ.get('PPL_SCRATCH', '/tmp/ppl-tests')
 SHOTS = os.path.join(SCRATCH, 'shots')
@@ -787,6 +797,8 @@ class Results:
         if not cond:
             self.fails.append(label)
             print('  ÉCHEC :', label, flush=True)
+            if BUGS:
+                BUGS.echec(label)
 
     def skip(self, reason):
         """Exemption explicite : ce processus ne vérifie rien à dessein (appareil hors du périmètre du lot)."""
@@ -797,6 +809,9 @@ class Results:
         """Code de sortie du lot. Un processus qui ne vérifie rien (0/0) échoue, sauf exemption par skip() :
         un lot qui se viderait par régression ne doit jamais passer pour un succès (audit du 12/11, m4)."""
         ok = self.count - len(self.fails)
+        if self.count == 0 and BUGS and BUGS.fins:
+            print(f'Lot {self.lot} : 0/0 vérifications, tests arrêtés par le piège ({BUGS.fins})', flush=True)
+            return 0
         if self.count == 0 and self.skipped:
             print(f'Lot {self.lot} : 0/0 vérifications, ignoré à dessein ({self.skipped[0]})', flush=True)
             return 0
@@ -836,16 +851,28 @@ def run_main(R, tests, once=()):
                     if only and fn.__name__ not in only:
                         continue
                     try:
+                        if BUGS:
+                            BUGS.debut_test(fn.__name__, dev, theme)
                         fn(bench, eng, dev, theme)
-                    except Exception as e:
+                    except BaseException as e:
+                        if BUGS and isinstance(e, BUGS_FIN):
+                            continue
+                        if not isinstance(e, Exception):
+                            raise
                         R.check(False, f'{dev}-{theme} {fn.__name__} : exception {str(e).splitlines()[0]}')
     if once_only or not (dev_f or theme_f):
         for fn in once:
             if only and fn.__name__ not in only:
                 continue
             try:
+                if BUGS:
+                    BUGS.debut_test(fn.__name__)
                 fn(bench)
-            except Exception as e:
+            except BaseException as e:
+                if BUGS and isinstance(e, BUGS_FIN):
+                    continue
+                if not isinstance(e, Exception):
+                    raise
                 R.check(False, f'{fn.__name__} : exception {str(e).splitlines()[0]}')
     bench.close()
     # Playwright arrêté (bench.close) avant la sortie : plus de TargetClosedError en fin de processus

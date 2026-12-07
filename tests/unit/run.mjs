@@ -1976,12 +1976,14 @@ test('sons iOS : build sans diagnostics → rien de relu, comportement d\'avant'
   assert.equal(sent.length, 1);
 });
 
-test('Réglages › Tester la fin de repos : 3 bips de décompte puis le GO, avec les vrais réglages', async () => {
+test('Réglages › Tester la fin de repos : 3 bips de décompte puis le GO en un bloc, avec les vrais réglages', async () => {
   const { c, sent, box } = soundContext({ diag: SOUND_OK });
   box.data.soundLevel = 'normal';
   const r = await c.testRestEndSound();
-  assert.equal(sent.length, 4);
-  sameJSON(sent.map(s => s.notes[0].freq), [587, 587, 587, 494]);
+  // Un seul envoi (une seconde juste entre les sons, tenue par la lecture : js/core/sound-cues.js)
+  assert.equal(sent.length, 1);
+  const firsts = sent[0].notes.filter((n, i, a) => i === 0 || n.start - a[i - 1].start > 0.15);
+  sameJSON(firsts.map(n => [n.freq, n.start]), [[587, 0], [587, 1], [587, 2], [494, 3]]);
   assert.ok(sent.every(s => s.duck === true), 'décompte et GO baissent la musique (réglage par défaut)');
   assert.ok(sent.every(s => s.notes.every(n => n.vol === 0.6)), 'volume choisi');
   assert.equal(r.ok, true);
@@ -2130,7 +2132,8 @@ test('son, cas de la build 91 : relu après la fin du son et le délai de confir
   assert.ok(delays.at(-1) >= 350 + 590 + 900 - 1, `relu après la confirmation ${delays}`);
   box.Native.sound.canSelfTest = false; delays.length = 0;
   await ctx.playMelody('restGo');
-  assert.equal(delays.at(-1), 350, 'build 68-69 : délai d\'avant');
+  // Build 68-69 : relu 350 ms après le départ de la dernière note (0,26 s pour le GO ; un bloc 3-2-1-GO : après le GO)
+  assert.equal(delays.at(-1), 350 + 260, 'build 68-69 : relu après le départ de la dernière note');
 });
 
 test('Diagnostic du son, cas de la build 91 : « Pas joué » quand iOS ne confirme pas, même si le mélangeur a rendu du son ; repli compté joué', () => {
@@ -2248,6 +2251,8 @@ test('Diagnostic du son : verdict, action courte, cause, aide, « Joué » ou «
 // ── Sons du tempo guidé (tests dans tempo-sons.mjs) ─────────
 
 (await import('./tempo-sons.mjs')).default({ test, assert, sameJSON, ROOT });
+// Sons programmés des minuteurs : 3-2-1 régulier quoi qu'il arrive au JS (tests dans sound-cues.mjs)
+(await import('./sound-cues.mjs')).default({ test, assert, ROOT });
 
 // ── Muscles (tests/unit/muscles.mjs) ────────────────────────
 
@@ -2542,6 +2547,13 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 (await import('./coach-sent.mjs')).default({ test, run, reset, assert });
 // Erreur 50 : synchro des programmes à trois voies entre deux appareils du même compte
 (await import('./sync-trois-voies.mjs')).default({ test, run, reset, assert, sameJSON });
+
+// ── Scripts bugs, vague 1 (docs/SCRIPTS_BUGS.md) : contrôles statiques sans navigateur ──
+(await import('./native-contract.mjs')).default({ test, assert, ROOT });   // contrat JS ↔ Swift et Kotlin (SB-215, SB-216)
+(await import('./migrations-ordre.mjs')).default({ test, assert, ROOT });  // numéros, retours arrière, ORDRE.md (SB-294)
+(await import('./sw-cache.mjs')).default({ test, assert, ROOT });          // ASSETS et nom du cache (SB-224, SB-225)
+(await import('./safari15.mjs')).default({ test, assert, ROOT });          // syntaxe du site pour Safari 15 (SB-399)
+(await import('./globaux.mjs')).default({ test, assert, ROOT });           // noms globaux en double (SB-421)
 
 // ── Exécution ───────────────────────────────────────────────
 

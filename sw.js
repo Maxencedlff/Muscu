@@ -1,4 +1,4 @@
-const CACHE = 'ppl-v284';
+const CACHE = 'ppl-v287';
 const ASSETS = [
   '/', '/index.html', '/manifest.json', '/data/exercise-videos.json', '/data/foods.json', '/icon.svg', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png',
   '/css/base.css', '/css/training.css', '/css/views.css', '/css/components.css',
@@ -6,7 +6,7 @@ const ASSETS = [
   '/css/social.css', '/css/coach.css', '/css/visio.css', '/css/coach-plan.css', '/css/checkin.css', '/css/paywall.css', '/css/strava.css', '/css/nutrition.css', '/css/water.css', '/css/shopping.css', '/css/defis.css', '/css/theme-sobre.css', '/css/theme-sobre-seance.css', '/css/theme-sobre-progres.css', '/css/theme-sobre-nutrition.css', '/css/theme-sobre-coach.css', '/css/coach-desk.css', '/css/theme-sobre-reglages.css', '/css/liens.css', '/css/programme.css', '/css/plan-import.css', '/css/tour.css', '/css/tablet.css',
   '/js/data/error-report.js', '/js/app/error-capture.js',
   '/js/platform/native.js', '/js/platform/plan-reader.js', '/js/platform/checkin-media-native.js',
-  '/js/core/util.js', '/js/core/dialogs.js', '/js/core/haptics-audio.js',
+  '/js/core/util.js', '/js/core/dialogs.js', '/js/core/haptics-audio.js', '/js/core/sound-cues.js',
   '/js/data/platform-texts.js', '/js/data/programmes.js', '/js/data/store.js', '/js/data/records.js', '/js/data/accessors.js', '/js/data/goals.js', '/js/data/active-session.js',
   '/js/data/backup.js', '/js/data/sync.js', '/js/data/sync-programmes.js', '/js/data/account-auth.js', '/js/data/account.js', '/js/data/age-range.js', '/js/data/social.js', '/js/data/comments.js', '/js/data/coach.js', '/js/data/coach-sent.js', '/js/data/coach-form.js', '/js/data/strava.js',
   '/js/data/plans.js', '/js/data/min-build.js', '/js/data/access.js', '/js/data/coach-pro.js', '/js/data/coach-poster.js', '/js/data/newsletter.js', '/js/data/legal-links.js', '/js/data/coach-share.js', '/js/data/coach-chat.js', '/js/data/visio.js', '/js/data/visio-rtc.js', '/js/data/visio-voip.js', '/js/data/coach-plan.js', '/js/data/coach-progress.js', '/js/data/coach-ex-progress.js', '/js/data/coach-checkin-send.js', '/js/data/referral.js',

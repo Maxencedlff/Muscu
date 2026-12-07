@@ -29,6 +29,7 @@ psql -c "do \$\$ begin
 end \$\$;"
 for t in "$here"/*_test.sql; do
   [ "$(basename "$t")" = strava_test.sql ] && continue
+  [ "$(basename "$t")" = droits_matrice_test.sql ] && continue   # référence figée de la pile complète (fonctions Strava comprises)
   psql -f "$t"
 done
 echo "OK : retour arrière de Strava, autres tests verts"

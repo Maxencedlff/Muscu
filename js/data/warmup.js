@@ -6,13 +6,22 @@
 'use strict';
 
 // Une série d'échauffement porte warmup: true (champ de série, à côté de weight et reps). Elle compte dans
-// la séance (coche, repos) mais JAMAIS dans le volume, les records, le 1RM estimé, les courbes de progrès,
+// la séance (coche, repos court : WARMUP_REST_S entre deux échauffements, le repos de l'exercice après le dernier,
+// warmupRest) mais JAMAIS dans le volume, les records, le 1RM estimé, les courbes de progrès,
 // les séries par muscle, la meilleure série ni la cible de la prochaine séance (workSets). Une version
 // précédente de l'app ignore le champ : elle voit des séries ordinaires. Le serveur transmet le marquage à un
 // ami ou un coach (private.session_public, migration 20261031100000_records_series.sql) : son app l'exclut
 // aussi du volume et des séries (js/data/session-review.js).
 function isWarmupSet(s) { return s?.warmup === true; }
 function workSets(sets) { return (sets || []).filter(s => !isWarmupSet(s)); }
+
+// Repos après la série si (validée d'un ✓) : 45 s quand un autre échauffement la suit (une charge légère ne demande pas
+// le repos complet, choix de Maxence du 07/12), le repos de l'exercice (rest) après le dernier échauffement, avant la
+// première série de travail, et après toute série de travail. Un repos réglé plus court que 45 s est gardé.
+const WARMUP_REST_S = 45;
+function warmupRest(sets, si, rest) {
+  return isWarmupSet(sets?.[si]) && isWarmupSet(sets?.[si + 1]) ? Math.min(WARMUP_REST_S, rest) : rest;
+}
 
 // Règle : trois paliers en pourcentage de la charge de travail, avec de moins en moins de répétitions :
 // 40 % × 8, 60 % × 5, 80 % × 3. C'est une convention courante de montée en charge (« ramp-up »), pas un

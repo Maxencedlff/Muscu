@@ -763,7 +763,7 @@ function renderDoneSetRow(ex, ei, s, si, prev, del, tag) {
         ${del}
         <div class="session-set session-set--done ${look ? 'session-set--warmup' : ''}" data-action="edit-set" data-ei="${ei}" data-si="${si}">
           <span class="sr-text" ${u ? '' : 'role="button" tabindex="0"'}>${setSpokenName(ex, si)} validé${look || holdGuide(ex) ? '' : 'e'}, ${side ? `${sideName(ex, 1).toLowerCase()}, ` : ''}${load}${esc(s.reps)} ${M.spoken}${pace ? `, ${spokenPace(pace, pk)}` : ''}${mach ? `, ${esc(mach)}` : ''}${rirSpoken}${noteSpoken}${techPillHtml(s) ? `, ${TECHS[setTech(s)].label}` : ''}${tag ? `, ${esc(ex.name)}` : ''}${record ? `, ${esc(record)}` : ''}. Modifier</span>
-          ${withSideTag(setNumHtml(ex, si, tag).replace(/^<span (?!aria-hidden)/, '<span aria-hidden="true" '), ex, s, 1)}
+          ${withSideTag(setNumHtml(ex, si, tag).replace(/^<span (?!aria-hidden)/, '<span aria-hidden="true" '), ex, s, 1, !tag)}
           ${setNoteBtnHtml(ex, ei, s, si, prev, prevSpoken(s, m), sideNoteWho(ex, si, s, 1))}
           <span class="set-val set-val--w num" aria-hidden="true"${hasSide2(s) ? ` data-lbl="${unitLbl()}"` : ''}>${first || '—'}</span>
           <span class="set-val set-val--r num" aria-hidden="true"${hasSide2(s) ? ' data-lbl="Reps"' : ''}>${esc(s.reps)}</span>
@@ -886,13 +886,16 @@ function setPlatesHtml(ex, ei, s, si) {
 
 // ▶ de la série à faire : chrono d'un maintien, série guidée au tempo, ou chrono d'une machine de cardio
 // (js/features/effort-machine.js ; déjà lancé et feuille fermée : le même bouton la rouvre)
-function setPlayHtml(ex, ei, s, si) {
+// side 2 : ligne du second côté d'une série notée par bras, guidé au tempo seul (le premier côté est validé)
+function setPlayHtml(ex, ei, s, si, side = 1) {
   const m = measureOf(ex), e = activeSession.effort;
   const live = e?.kind === 'machine' && e.ei === ei && e.si === si;
   const what = m === 'cardio' ? (live ? 'Rouvrir le chrono en cours' : 'Lancer le chrono et noter le réglage de la machine')
     : m === 'time' ? 'Lancer le chrono' : `Lancer la série guidée au tempo ${esc(ex.tempo)}`;
-  const goal = s.reps && m !== 'cardio' ? `, ${esc(s.reps)} ${m === 'time' ? 'secondes' : 'répétitions'}` : '';
-  return `<button class="set-n set-play${live ? ' set-play--live' : ''}" data-action="start-effort" data-ei="${ei}" data-si="${si}" aria-label="${what}, ${setSpokenName(ex, si).toLowerCase()}, ${esc(ex.name)}${goal}"><span class="num" aria-hidden="true">${warmLook(ex, s) ? 'É' : blockSetNo(ex, si)}</span>${icon(live ? 'timer' : 'play', 14)}</button>`;
+  const reps = side === 2 ? side2RepsGoal(s) : s.reps;
+  const goal = reps && m !== 'cardio' ? `, ${esc(reps)} ${m === 'time' ? 'secondes' : 'répétitions'}` : '';
+  const of = side === 2 ? `, ${sideWord(ex, 2)}` : '';
+  return `<button class="set-n set-play${live ? ' set-play--live' : ''}" data-action="start-effort" data-ei="${ei}" data-si="${si}" aria-label="${what}, ${setSpokenName(ex, si).toLowerCase()}${of}, ${esc(ex.name)}${goal}"><span class="num" aria-hidden="true">${warmLook(ex, s) ? 'É' : blockSetNo(ex, si)}</span>${icon(live ? 'timer' : 'play', 14)}</button>`;
 }
 
 // « Avant » dit à VoiceOver (« 32 × 9 ») : la valeur affichée dans la case, sans espace insécable
@@ -951,7 +954,7 @@ function renderSetRow(ex, ei, s, si, cur, tag) {
   // le numéro des techniques sont des boutons qui disent déjà la série
   const firstCol = withSideTag(play ? setPlayHtml(ex, ei, s, si) : isNext && !tag && isBarbellExercise(ex) ? setPlatesHtml(ex, ei, s, si)
     : !tag && !warm && canTech(ex) ? setTechNumHtml(ex, ei, si)
-    : `<span class="visually-hidden">${name}${exOf}</span>${setNumHtml(ex, si, tag).replace(/^<span (?!aria-hidden)/, '<span aria-hidden="true" ')}`, ex, s, 1);
+    : `<span class="visually-hidden">${name}${exOf}</span>${setNumHtml(ex, si, tag).replace(/^<span (?!aria-hidden)/, '<span aria-hidden="true" ')}`, ex, s, 1, !tag);
   // Série validée rouverte : le RIR se corrige là aussi (js/data/rir.js)
   const rir = editing && m === 'reps' && !warm && rirShown() ? rirPickerHtml(ei, si, s, ex) : '';
   return `
@@ -1063,7 +1066,8 @@ function validateSet(ei, si, opts = {}) {
   if (allDone && techPause === null) { stopRest(); closeSessSheets(); }
   else if (chain) stopRest();
   else if (techPause !== null) { if (techPause) openRest(techPause, false, opts.restFrom); else stopRest(); }
-  else openRest(exRest(xs[restEi(ei)]), false, opts.restFrom);
+  // Échauffement suivi d'un autre : repos court (warmupRest, js/data/warmup.js) ; superset : le repos du tour, inchangé
+  else openRest(group ? exRest(xs[restEi(ei)]) : warmupRest(ex.sets, si, exRest(ex)), false, opts.restFrom);
 
   document.activeElement?.blur?.();
   render();

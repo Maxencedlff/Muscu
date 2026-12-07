@@ -444,9 +444,10 @@ begin
   if pg_temp.err($q$ insert into public.reports (reporter_id, target_user, kind, reason) values (pg_temp.u('a'), pg_temp.u('b'), 'profile', 'insulte') $q$) not like '%reports_reason_check%' then raise 'motif hors liste'; end if;
   if pg_temp.err($q$ insert into public.reports (reporter_id, target_user, kind, reason, details) values (pg_temp.u('a'), pg_temp.u('b'), 'profile', 'spam', repeat('x', 501)) $q$) not like '%reports_details_check%' then raise 'détails trop longs'; end if;
   if pg_temp.err($q$ insert into public.reports (reporter_id, target_user, kind, reason) values (pg_temp.u('a'), '00000000-0000-0000-0000-0000000005ff', 'profile', 'spam') $q$) not like '%foreign key%' then raise 'cible inconnue'; end if;
-  -- 10 par 24 h et par compte
+  -- 10 par 24 h et par compte (séances différentes : le même signalement refait dans les 10 min est un doublon,
+  -- 20261207030000_signalement_doublon.sql)
   for i in 2..10 loop
-    insert into public.reports (reporter_id, target_user, kind, reason) values (pg_temp.u('a'), pg_temp.u('c'), 'profile', 'spam');
+    insert into public.reports (reporter_id, target_user, kind, target_ref, reason) values (pg_temp.u('a'), pg_temp.u('c'), 'session', 's' || i, 'spam');
   end loop;
   if pg_temp.err($q$ insert into public.reports (reporter_id, target_user, kind, reason) values (pg_temp.u('a'), pg_temp.u('c'), 'profile', 'spam') $q$) is distinct from 'rate_limited' then raise '11e signalement accepté'; end if;
   insert into public.reports (reporter_id, target_user, kind, reason) values (pg_temp.u('c'), pg_temp.u('a'), 'profile', 'autre');
