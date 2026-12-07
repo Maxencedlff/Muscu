@@ -45,7 +45,8 @@ psql -c "do \$\$ begin
 end \$\$;"
 for t in "$here"/*_test.sql; do
   # blocage_coupe_coach_test.sql remplit coach_messages (table du chat, retirée ici)
-  case "$(basename "$t")" in commentaires_test.sql|chat_coach_test.sql|push_messages_test.sql|blocage_coupe_coach_test.sql) continue ;; esac
+  # droits_matrice_test.sql : référence figée de la pile complète (fonctions du chat comprises)
+  case "$(basename "$t")" in commentaires_test.sql|chat_coach_test.sql|push_messages_test.sql|blocage_coupe_coach_test.sql|droits_matrice_test.sql) continue ;; esac
   psql -f "$t"
 done
 echo "OK : retours arrière des commentaires et du chat, tests d'avant verts"

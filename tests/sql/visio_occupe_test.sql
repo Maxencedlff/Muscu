@@ -1,4 +1,4 @@
--- Vérifications de supabase/migrations/20261207020000_visio_occupe.sql (lancées par tests/sql/run.sh) : l'écran d'iOS
+-- Vérifications de supabase/migrations/20261208010000_visio_occupe.sql (lancées par tests/sql/run.sh) : l'écran d'iOS
 -- ne sonne pas chez un appelé déjà en appel (live), et sonne de nouveau une fois cet appel fini.
 -- Comptes simulés : K coach de A et B ; K a un iPhone inscrit (jeton FAUX). Chaque bloc échoue (raise) si la règle
 -- n'est pas tenue.

@@ -2543,6 +2543,13 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 // Erreur 50 : synchro des programmes à trois voies entre deux appareils du même compte
 (await import('./sync-trois-voies.mjs')).default({ test, run, reset, assert, sameJSON });
 
+// ── Scripts bugs, vague 1 (docs/SCRIPTS_BUGS.md) : contrôles statiques sans navigateur ──
+(await import('./native-contract.mjs')).default({ test, assert, ROOT });   // contrat JS ↔ Swift et Kotlin (SB-215, SB-216)
+(await import('./migrations-ordre.mjs')).default({ test, assert, ROOT });  // numéros, retours arrière, ORDRE.md (SB-294)
+(await import('./sw-cache.mjs')).default({ test, assert, ROOT });          // ASSETS et nom du cache (SB-224, SB-225)
+(await import('./safari15.mjs')).default({ test, assert, ROOT });          // syntaxe du site pour Safari 15 (SB-399)
+(await import('./globaux.mjs')).default({ test, assert, ROOT });           // noms globaux en double (SB-421)
+
 // ── Exécution ───────────────────────────────────────────────
 
 let failed = 0;

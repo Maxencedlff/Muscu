@@ -528,10 +528,10 @@ Neuf erreurs trouvées par la chasse du 07/12 (parcours rejoués par `tests/test
     encore est donc raccroché dès que l'app passe en arrière-plan (un appel déjà relié continue comme avant).
 - **Déjà en appel, un 2e appel arrive** (app, écran d'iOS, site) : refusé tout de suite, l'écran d'iOS fermé avant
   qu'il ne prenne la session audio, et l'appelant reçoit « busy » puis « declined » (« Occupé : déjà en appel » ; une app
-  d'avant lit « Appel refusé »). Serveur : `20261207020000_visio_occupe.sql`, pas de push VoIP vers un appelé déjà en
+  d'avant lit « Appel refusé »). Serveur : `20261208010000_visio_occupe.sql`, pas de push VoIP vers un appelé déjà en
   appel « live » (un appel abandonné bloque la sonnerie app fermée 90 min au plus ; l'app ouverte sonne toujours).
 - **Visios planifiées** : notification push à la proposition, à l'acceptation, au refus et à l'annulation
-  (`20261207030000_visio_notifications.sql`, sortes `visio_*`, réglage « Messages », ref = la conversation) ; reçue
+  (`20261208020000_visio_notifications.sql`, sortes `visio_*`, réglage « Messages », ref = la conversation) ; reçue
   ou touchée, l'app relit ses visios et reprogramme ses rappels locaux, comme à chaque retour au premier plan.
   **Limite** : un rappel local déjà programmé sur un iPhone resté fermé se déclenche quand même si la visio a été annulée
   entre-temps (la notification « Visio annulée » arrive avant) ; le vérifier au déclenchement demanderait des rappels

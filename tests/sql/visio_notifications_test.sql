@@ -1,4 +1,4 @@
--- Vérifications de supabase/migrations/20261207030000_visio_notifications.sql (lancées par tests/sql/run.sh) :
+-- Vérifications de supabase/migrations/20261208020000_visio_notifications.sql (lancées par tests/sql/run.sh) :
 -- proposition → notification à l'élève, acceptation et refus → au coach, annulation → à l'autre ; réglage « Messages »
 -- éteint → rien ; ref en file = id de la visio, ref ouverte = conversation ('@coach' pour l'élève, id de l'élève pour le
 -- coach) ; relecture à l'envoi (visio annulée : la proposition ne part plus). Jetons FAUX.

@@ -178,6 +178,8 @@ for pair in "20261130020000:bilans_media_test.sql" \
   psql "seul_$t" -f "$(ls "$down/${t}"_*_down.sql)"
   for f in "$here"/*_test.sql; do
     case "$skip" in *" $(basename "$f") "*) continue ;; esac
+    # Référence figée des droits : décrit la pile complète, qu'un retour arrière change par définition
+    [ "$(basename "$f")" = droits_matrice_test.sql ] && continue
     run_test "seul_$t" "$f"
   done
   echo "OK : $(basename "$(ls "$down/${t}"_*_down.sql)") seul sur la pile complète, tests des autres lots verts"

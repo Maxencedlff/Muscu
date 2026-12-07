@@ -1,7 +1,7 @@
 -- ═══════════════════════════════════════════════════════════
 --  Visio planifiée : notifications push (chasse aux erreurs du 07/12/2026, erreur 4). ÉCRITE, PAS APPLIQUÉE : attend
 --  le feu vert de Maxence, après 20261201010000_visio.sql et 20261125010000_bilans_coach.sql. Retour arrière :
---  supabase/rollback/20261207030000_visio_notifications_down.sql. Tests : tests/sql/visio_notifications_test.sql et
+--  supabase/rollback/20261208020000_visio_notifications_down.sql. Tests : tests/sql/visio_notifications_test.sql et
 --  tests/sql/visio_notifications_rollback_test.sh. Contrat : docs/NOTIFICATIONS.md.
 --
 --  Avant : rien ne partait pour une visio planifiée. Une visio annulée app fermée sonnait quand même à l'heure (rappel
@@ -163,7 +163,10 @@ begin
   end if;
   return null;
 exception when others then
-  return null;   -- la visio ne dépend jamais des notifications
+  -- La visio ne dépend jamais des notifications, mais une panne laisse une trace au journal (règle SB-271,
+  -- 20261207020000_declencheurs_push_journal.sql)
+  raise warning 'push_on_visio: % %', sqlstate, sqlerrm;
+  return null;
 end
 $$;
 

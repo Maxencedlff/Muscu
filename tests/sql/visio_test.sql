@@ -118,7 +118,7 @@ do $$
 declare id uuid;
 begin
   perform pg_temp.vlogin('s');
-  -- Depuis 20261207040000_visio_manques.sql : listé seulement comme manqué, plus jamais comme un appel qui sonne
+  -- Depuis 20261208030000_visio_manques.sql : listé seulement comme manqué, plus jamais comme un appel qui sonne
   if exists (select 1 from jsonb_array_elements(public.visio_list() -> 'calls') e where e ->> 'state' <> 'missed') then raise 'appel manqué encore listé'; end if;
   if pg_temp.verr('select count(*) from public.visio_calls') not like 'permission denied%' then raise 'table lisible'; end if;
 end $$;

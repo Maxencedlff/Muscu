@@ -65,7 +65,7 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     assert.ok(!JSON.stringify(pushMessage(row({ kind: 'checkin_reminder', ref: req, name: 'Bilan cycle et libido', label: 'Hebdo' }))).match(/cycle|libido|Hebdo/),
       'nom du bilan jamais montré');
     assert.ok(!FORM_KINDS.includes('checkin') && !FORM_KINDS.includes('checkin_reminder'), 'pas de forme demandée pour un bilan');
-    // Visio planifiée (20261207030000_visio_notifications.sql) : pseudo seul, ref = conversation, jamais l'heure
+    // Visio planifiée (20261208020000_visio_notifications.sql) : pseudo seul, ref = conversation, jamais l'heure
     sameJSON(pushMessage(row({ kind: 'visio_proposed', ref: '@coach', actor_name: 'kevin' })),
       { title: 'Visio proposée', body: 'kevin te propose une visio', kind: 'visio_proposed', ref: '@coach' });
     sameJSON(pushMessage(row({ kind: 'visio_accepted', ref: req, actor_name: 'lea' })),

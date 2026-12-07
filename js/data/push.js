@@ -215,7 +215,7 @@ function pushTarget(p, history = []) {
   if (kind === 'coach_programme') return { tab: 'friends', screen: 'coach-mine', params: [] };
   // Bilan demandé ou rappel (ref = id de la demande, docs/BILANS.md) : l'écran du bilan, au-dessus de l'accueil
   if (kind === 'checkin' || kind === 'checkin_reminder') return PUSH_UUID_RE.test(ref) ? { tab: 'train', screen: 'checkin', params: [ref] } : { tab: 'train', screen: null, params: [] };
-  // Visio planifiée proposée, acceptée, refusée, annulée (push-send, 20261207030000_visio_notifications.sql) ou rappel
+  // Visio planifiée proposée, acceptée, refusée, annulée (push-send, 20261208020000_visio_notifications.sql) ou rappel
   // local touché (visio_reminder) : ref = clé de la conversation ('@coach' : Mon coach ; l'id d'un élève : sa fiche),
   // là où sont les visios prévues et « Rejoindre »
   if (PUSH_VISIO_KINDS.has(kind)) {

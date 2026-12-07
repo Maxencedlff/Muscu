@@ -1049,7 +1049,7 @@ FAKE_ACCOUNT = __import__('no_prod').NO_PROD_JS + r"""
       const th = chatThread(me, student); if (!th) return pgErr('not_found');
       const ms = chatMsgs(th).filter(m => up_to == null || m.id <= up_to); chatMark(th, ms.length ? ms[ms.length - 1].id : 0); return null;
     },
-    // Notifications coupées chez mes élèves (supabase/migrations/20261117060000_messages_coach.sql) : aucun appareil
+    // Notifications coupées chez mes élèves (supabase/migrations/20261117050000_messages_coach.sql) : aucun appareil
     // inscrit ou « Messages » éteint ; __sb.fail.pushOff = 'missing' : serveur sans la fonction
     coach_push_off: me => {
       if (sb.fail.pushOff === 'missing') return { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.coach_push_off' } };

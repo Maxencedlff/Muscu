@@ -1,4 +1,4 @@
--- Retour arrière de 20261207030000_visio_notifications.sql (notifications push des visios planifiées). Retire le
+-- Retour arrière de 20261208020000_visio_notifications.sql (notifications push des visios planifiées). Retire le
 -- déclencheur et sa fonction, EFFACE les notifications de visio encore en file, remet la contrainte de
 -- push_outbox.kind, private.push_wanted et private.push_valid de 20261125010000_bilans_coach.sql et
 -- private.push_open_ref de 20261031910000_notifications_messages.sql, à l'identique. Rejouable. À passer avant

@@ -1,7 +1,7 @@
 -- ═══════════════════════════════════════════════════════════
 --  Visio : les appels manqués restent visibles (chasse aux erreurs du 07/12/2026, erreur 9). ÉCRITE, PAS APPLIQUÉE :
 --  attend le feu vert de Maxence, après 20261201010000_visio.sql. Retour arrière :
---  supabase/rollback/20261207040000_visio_manques_down.sql. Tests : tests/sql/visio_manques_test.sql et
+--  supabase/rollback/20261208030000_visio_manques_down.sql. Tests : tests/sql/visio_manques_test.sql et
 --  tests/sql/visio_manques_rollback_test.sh.
 --
 --  public.visio_list renvoie en plus, avec state = 'missed', les appels immédiats dont je suis l'appelé et qui n'ont

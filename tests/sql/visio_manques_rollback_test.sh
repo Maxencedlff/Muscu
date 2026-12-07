@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Retour arrière des appels manqués dans visio_list (supabase/rollback/20261207040000_visio_manques_down.sql) :
+# Retour arrière des appels manqués dans visio_list (supabase/rollback/20261208030000_visio_manques_down.sql) :
 # après toutes les migrations, le retour arrière rend un pg_dump COMPLET (schéma, droits, données) identique à la base
 # où la migration n'a jamais été appliquée, puis la migration repasse et ses vérifications aussi.
 # Postgres local jetable, rien n'est envoyé au projet Supabase.
@@ -7,8 +7,8 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
-mine="$root/supabase/migrations/20261207040000_visio_manques.sql"
-down="$root/supabase/rollback/20261207040000_visio_manques_down.sql"
+mine="$root/supabase/migrations/20261208030000_visio_manques.sql"
+down="$root/supabase/rollback/20261208030000_visio_manques_down.sql"
 bin=$(dirname "$(command -v initdb 2>/dev/null || ls -d /usr/lib/postgresql/*/bin/initdb | sort -V | tail -1)")
 tmp=$(mktemp -d)
 port=$(( 20000 + RANDOM % 20000 ))

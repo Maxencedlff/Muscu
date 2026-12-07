@@ -1,4 +1,4 @@
--- Retour arrière de 20261207020000_visio_occupe.sql : private.visio_voip_enqueue reprend le corps de
+-- Retour arrière de 20261208010000_visio_occupe.sql : private.visio_voip_enqueue reprend le corps de
 -- 20261203010000_visio_voip.sql à l'identique (l'écran d'iOS sonne de nouveau même si l'appelé est déjà en appel).
 -- Aucune donnée touchée. Rejouable. À passer avant 20261203010000_visio_voip_down.sql. Sans la fonction (visio VoIP
 -- jamais appliquée ou déjà démontée) : rien.

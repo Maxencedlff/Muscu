@@ -1,4 +1,4 @@
--- Vérifications de supabase/migrations/20261207040000_visio_manques.sql (lancées par tests/sql/run.sh) : visio_list
+-- Vérifications de supabase/migrations/20261208030000_visio_manques.sql (lancées par tests/sql/run.sh) : visio_list
 -- renvoie à l'appelé ses appels manqués (state 'missed') : sonnerie sans réponse, ou appel fini pendant qu'il sonnait ;
 -- jamais à l'appelant, jamais un appel refusé ou décroché, ni de plus de 24 h ; 5 au plus.
 -- Comptes simulés : K coach de S.
