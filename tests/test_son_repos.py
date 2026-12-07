@@ -24,7 +24,7 @@ ENGINE, DEVICE, THEME = 'chromium', 'Pixel 7', 'dark'
 # Premières notes du décompte et du GO (MELODIES, js/core/haptics-audio.js : sous 800 Hz depuis le 19/11/2026)
 COUNT, GO = 587, 494
 
-FAKE_SHELL = """
+FAKE_SHELL = __import__('no_prod').NO_PROD_JS + """
 window.__snd = { plays: [], notif: [], ctx: 0,
   diag: { category: 'AVAudioSessionCategoryPlayback', duckOthers: false, ducking: false, sessionActive: true,
           engineRunning: true, otherAudioPlaying: false, journal: ['2026-11-15T09:00:00Z interruption (début)'] } };

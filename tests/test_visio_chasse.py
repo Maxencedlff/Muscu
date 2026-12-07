@@ -97,19 +97,19 @@ def s2(pw, base, desk_url):
         cid = desk.evaluate('deskVs.live.id')
         relay.wait(lambda: desk.evaluate('!!deskVs.live?.token'), 3)
         relay.pump()
-        # pagehide de la fermeture (envoyé à la main : Playwright n'intercepte pas les requêtes parties pendant le
-        # déchargement réel de la page), puis l'onglet part vraiment
+        # pagehide de la fermeture (envoyé à la main : la page doit encore exister pour qu'on lise ses requêtes), puis
+        # l'onglet part vraiment. Les requêtes vers Supabase sont arrêtées par la garde des tests (tests/no_prod.py) et
+        # notées dans __prodBlocked : jamais envoyées au vrai projet. Corps et jeton : tests/unit/visio.mjs
         desk.evaluate("() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }))")
-        relay.wait(lambda: any('/rpc/visio_hangup' in r['url'] for r in seen['desk']), 5)
+        sent = []
+        relay.wait(lambda: (sent.__setitem__(slice(None), desk.evaluate('window.__prodBlocked || []')) or len(sent) >= 2), 5)
         desk.goto('about:blank')
         relay.pages = [app, app]   # le site n'existe plus
         relay.maps = [{}, {}]
-        hang = lambda: [r for r in seen['desk'] if r['url'].endswith('/rest/v1/rpc/visio_hangup')]   # noqa: E731
-        cancel = lambda: [r for r in seen['desk'] if '/realtime/v1/api/broadcast/' in r['url'] and '/events/ring' in r['url']]   # noqa: E731
-        relay.wait(lambda: hang() and cancel(), 5)
-        hang, cancel = hang(), cancel()
-        check(len(hang) == 1 and cid in hang[0]['body'] and hang[0]['auth'].startswith('Bearer '), f'S2a pagehide : visio_hangup envoyé en keepalive ({[r["url"] for r in seen["desk"]]})')
-        check(len(cancel) == 1 and '"cancel"' in cancel[0]['body'] and cid in cancel[0]['body'], 'S2a pagehide : « ça sonne » cancel envoyé à l\'élève')
+        hang = [u for u in sent if u.endswith('/rest/v1/rpc/visio_hangup')]
+        cancel = [u for u in sent if '/realtime/v1/api/broadcast/' in u and '/events/ring' in u]
+        check(len(hang) == 1, f'S2a pagehide : visio_hangup envoyé en keepalive ({sent})')
+        check(len(cancel) == 1 and 'visio-u%3A' in cancel[0], 'S2a pagehide : « ça sonne » cancel envoyé à l\'élève')
         # Ce que le vrai serveur ferait de ces deux requêtes : appel terminé, message livré à l'app
         app.evaluate("id => { const c = __sb.vi.calls.find(x => x.id === id); c.state = 'ended'; c.rev = (c.rev || 0) + 9; }", cid)
         app.evaluate("([to, id]) => __visioDeliver({ topic: 'visio-u:' + to, event: 'ring', payload: { t: 'cancel', call: id } })", [app.evaluate('__sb.meId()'), cid])

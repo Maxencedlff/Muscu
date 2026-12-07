@@ -60,7 +60,7 @@ PAGE = {
     ],
 }
 
-FAKE_PLAN_READER = """
+FAKE_PLAN_READER = __import__('no_prod').NO_PROD_JS + """
 (() => {
   const pr = window.__pr = Object.assign({
     pages: [%(page)s], error: null, sources: { photos: true, camera: true, scan: true },

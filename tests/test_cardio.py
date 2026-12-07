@@ -23,7 +23,7 @@ H = 3600_000
 NOW = local_ms(2026, 10, 28, 19, 0, tz=PARIS)
 
 
-FAKE_SHELL = """
+FAKE_SHELL = __import__('no_prod').NO_PROD_JS + """
 window.__hk = { list: %s, calls: 0 };
 window.Capacitor = {
   isNativePlatform: () => true,

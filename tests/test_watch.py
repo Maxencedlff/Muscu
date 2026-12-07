@@ -21,7 +21,7 @@ LOT = 'watch'
 R = Results(LOT)
 ENGINE, DEVICE, THEME = 'chromium', 'Pixel 7', 'dark'
 
-FAKE_SHELL = """
+FAKE_SHELL = __import__('no_prod').NO_PROD_JS + """
 window.__watch = { sent: [], listeners: {}, retained: %(retained)s };
 window.__sc = { inbox: %(inbox)s, listeners: [], fireOnListen: %(fire)s, takes: 0 };
 window.__watch.emit = (ev, data) => (__watch.listeners[ev] || []).forEach(fn => fn(data));

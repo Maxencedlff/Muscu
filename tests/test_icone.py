@@ -21,7 +21,7 @@ LABELS_BUILD = ['Orange', 'Fonte rouillée', 'Craie', 'Bleue', 'Noël']
 AVAILABLE_BUILD = "['AppIcon-Bleue', 'AppIcon-Craie', 'AppIcon-Inversee', 'AppIcon-Noel', 'AppIcon-Rouille', 'AppIcon-Signature']"
 
 # Coquille iOS factice. Les autres modules natifs répondent {} sans rien faire.
-FAKE_SHELL = """
+FAKE_SHELL = __import__('no_prod').NO_PROD_JS + """
 window.__icon = { name: %s, supported: %s, available: %s, calls: [], fail: false };
 window.Capacitor = {
   isNativePlatform: () => true,

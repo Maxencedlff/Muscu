@@ -30,7 +30,7 @@ NOW = local_ms(2026, 11, 2, 21, 0, tz=PARIS)
 # sessionStorage (survit à un rechargement, comme le trousseau ; une clé retirée simule un nouvel iPhone où le
 # trousseau iCloud n'est pas encore arrivé). __vaultMode règle la réponse de la feuille d'iOS : 'ok', 'cancel',
 # 'hold' (attend __vaultRelease()), 'fail'. Comme le module : clé absente = NOT_FOUND sans feuille d'iOS.
-FAKE_SHELL = """
+FAKE_SHELL = __import__('no_prod').NO_PROD_JS + """
 window.__vaultCalls = [];
 window.__vaultMode = 'ok';
 window.__vaultBio = 'faceID';
@@ -452,7 +452,7 @@ def t_sans_code_ni_biometrie(bench):
 
 def t_sans_module(bench):
     """Coquille sans le module natif, et navigateur : coffre indisponible, photos en clair jamais touchées."""
-    bare = """window.Capacitor = { isNativePlatform: () => true, isPluginAvailable: () => false,
+    bare = __import__('no_prod').NO_PROD_JS + """window.Capacitor = { isNativePlatform: () => true, isPluginAvailable: () => false,
       registerPlugin: () => new Proxy({}, { get: (_, m) => (m === 'then' ? undefined : async () => ({})) }) };"""
     with bench.frozen_page(NOW, 'webkit', 'iPhone 13', 'light') as page:
         shell(page, bare)
