@@ -11,6 +11,8 @@ let addProg       = 'ppl'; // programme de la séance passée (celui de la séan
 let addPrev       = {};  // valeurs de la dernière séance, affichées en placeholder
 let editSessionId = null;
 let addNotes      = '';
+let editOrig      = null;    // copie complète de la séance modifiée, prise à l'ouverture : « Remettre » une séance qui
+                             // n'est plus dans Supprimés récemment garde tous ses champs (hidden, tempo, prise, records…)
 let pastSaving    = false;   // enregistrement en cours (accès vérifié) : un double toucher sur OK n'enregistre qu'une fois
 
 // Brouillon de la séance passée : dans localStorage, comme la séance en cours (iOS peut tuer l'app en
@@ -18,7 +20,7 @@ let pastSaving    = false;   // enregistrement en cours (accès vérifié) : un 
 const ADD_DRAFT_KEY = 'ppl_add_draft';
 let addSnapshot = null;
 function addState() {
-  return JSON.stringify({ addCat, addDate, addSets, addExtras, addNotes, addProg, editSessionId });
+  return JSON.stringify({ addCat, addDate, addSets, addExtras, addNotes, addProg, editSessionId, editOrig });
 }
 function addDirty() { return addSnapshot !== null && addState() !== addSnapshot; }
 
@@ -52,6 +54,7 @@ function restoreAddDraft() {
     if (!d || typeof d.addSets !== 'object' || !d.addSets) return false;
     ({ addCat, addDate, addSets, addExtras, addNotes, addProg } = d);
     editSessionId = d.editSessionId || null;
+    editOrig = editSessionId && d.editOrig?.id === editSessionId ? d.editOrig : null;
     addExtras = Array.isArray(addExtras) ? addExtras : [];
     addProgFresh = null;
     // Valeurs de la dernière séance (indications grises, « Reprendre ») : recalculées, elles ne sont pas saisies
@@ -332,12 +335,18 @@ function storePastSession(exercises, { revive = false } = {}) {
   if (!data.history) data.history = [];
   let entry = null, old = null;
   if (editSessionId) {
-    const idx = data.history.findIndex(h => h.id === editSessionId);
-    if (idx === -1) {
-      if (!revive) return null;
-      entry = { id: editSessionId, programme: addProg, category: addCat, date: timestamp, notes: hasVisible(addNotes) ? clipText(addNotes.trim(), SESSION_NOTES_MAX).trim() : '', exercises };
-      data.history.push(entry);
-    } else {
+    let idx = data.history.findIndex(h => h.id === editSessionId);
+    if (idx === -1 && revive) {
+      // Remise sous son identifiant depuis la copie prise à l'ouverture (tous ses champs, dont hidden : une séance
+      // masquée aux abonnés le reste), puis corrigée comme d'habitude. Sans copie (brouillon d'une version d'avant) :
+      // seulement les champs du formulaire
+      const base = editOrig?.id === editSessionId ? JSON.parse(JSON.stringify(editOrig))
+        : { id: editSessionId, programme: addProg, category: addCat, date: timestamp, notes: '', exercises: [] };
+      data.history.push(base);
+      idx = data.history.length - 1;
+    }
+    if (idx === -1) return null;
+    {   // séance modifiée : remplacée en gardant ses champs
       old = data.history[idx];
       // Superset, tempo, prise et note de la séance d'origine : repris par exercice (exId, sinon nom)
       const was = e => (old.exercises || []).find(o => (o.exId && o.exId === e.exId && occOf(o) === occOf(e))) || (old.exercises || []).find(o => normName(o.name) === normName(e.name));
@@ -366,6 +375,7 @@ function storePastSession(exercises, { revive = false } = {}) {
   }
   data.history.sort((a, b) => b.date - a.date);
   editSessionId = null;
+  editOrig = null;
   // Records notés (js/data/records.js) : ceux de cette séance, puis ceux des séances d'après, qui ont pu
   // en gagner ou en perdre (à l'ancienne place aussi, si la séance a changé de date ou de séance type)
   if (entry) {
@@ -423,6 +433,7 @@ registerActions({
     addCat        = firstSession();
     addDate       = localISO();
     editSessionId = null;
+    editOrig = null;
     addNotes      = '';
     initAddSets(addCat);
     navigate('add-session');
@@ -432,6 +443,7 @@ registerActions({
     if (!session) return;
     if (!(await accessGate())) return;   // mode lecture seule : l'abonnement est proposé
     editSessionId = session.id;
+    editOrig = JSON.parse(JSON.stringify(session));
     addProg = entryProg(session);
     addCat  = session.category;
     addDate = localISO(session.date);
@@ -530,6 +542,7 @@ registerActions({
       if (choice === 'discard') {
         addSnapshot = null;   // pas de « Ignorer les modifications ? » : le choix vient d'être fait
         editSessionId = null;
+        editOrig = null;
         goBack();
         showToast('Modifications abandonnées');
         return;

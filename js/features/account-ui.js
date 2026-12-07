@@ -158,6 +158,7 @@ function methodCellHtml({ provider, label }) {
 
 function renderAccount() {
   const back = { title: 'Compte' };
+  if (account.retryAt) setTimeout(retryCountdown, 0);   // ligne d'état affichée une fois l'écran posé
   if (!accountAvailable()) return `<div class="view view--grouped account-view">${navBar(back)}<div class="scr"></div></div>`;
   if (!account.user) {
     // iPhone restauré (compte de l'appareil sans session) : on dit avec quoi se reconnecter ; session
@@ -405,16 +406,20 @@ onAccountChange(kind => {
   retryCountdown();
 });
 
-// Compte à rebours du prochain essai (« nouvel essai dans 12 s ») : la ligne d'état suit chaque seconde tant qu'un essai
-// est prévu, sans redessiner l'écran
+// Compte à rebours du prochain essai (« nouvel essai dans 12 s ») : la ligne d'état suit chaque seconde, sans redessiner
+// l'écran, seulement tant qu'un essai est prévu ET que la ligne est affichée (écran Compte) ; arrêté sinon
 let retryTick = null;
+function syncStatusShown() {
+  const el = document.getElementById('syncStatus');
+  return el && el.offsetParent !== null ? el : null;
+}
 function retryCountdown() {
-  if (!account.retryAt) { clearInterval(retryTick); retryTick = null; return; }
+  if (!account.retryAt || !syncStatusShown()) { clearInterval(retryTick); retryTick = null; return; }
   if (retryTick) return;
   retryTick = setInterval(() => {
-    if (!account.retryAt) { clearInterval(retryTick); retryTick = null; return; }
-    const status = document.getElementById('syncStatus');
-    if (status) status.textContent = syncStatusText();
+    const status = syncStatusShown();
+    if (!account.retryAt || !status) { clearInterval(retryTick); retryTick = null; return; }
+    status.textContent = syncStatusText();
   }, 1000);
 }
 
@@ -467,8 +472,10 @@ function newAccountNotice(res) {
 function signedInToast(res) {
   if (res.reason === 'sync') {
     const what = res.newDevice ? 'chargement des séances' : 'sauvegarde';
-    return res.error === 'offline' ? `Connecté. Pas d'Internet : ${what} dès que le réseau revient`
-      : `Connecté. ${what[0].toUpperCase() + what.slice(1)} impossible pour le moment, l'app réessaiera toute seule`;
+    if (res.error === 'offline') return `Connecté. Pas d'Internet : ${what} dès que le réseau revient`;
+    // Réseau là, serveur muet : nouveaux essais automatiques (js/data/account.js, scheduleSyncRetry)
+    if (res.error === 'unreachable') return 'Connecté. Serveur injoignable, nouvel essai dans quelques secondes';
+    return `Connecté. ${what[0].toUpperCase() + what.slice(1)} impossible pour le moment, l'app réessaiera toute seule`;
   }
   // Court (une ligne de toast sur un iPhone SE) : « 120 séances récupérées, 3 sauvegardées »
   const parts = [];

@@ -287,6 +287,37 @@ def t_suppr_question_fermee(bench, eng, dev, theme):
         R.check(not page.errors, f'{t} question fermée : erreurs JS {page.errors[:2]}')
 
 
+def t_remettre_masquee_corbeille_videe(bench, eng, dev, theme):
+    """Séance masquée aux abonnés (hidden), supprimée ailleurs pendant la correction, corbeille vidée, « Remettre » :
+    recréée depuis la copie prise à l'ouverture, toujours masquée (ici et sur le serveur), avec la correction."""
+    t = tag(dev, theme)
+    with bench.page(eng, dev, theme) as page:
+        open_app(page, theme)
+        R.check(sign_in(page), f'{t} masquée : première synchro')
+        n0 = page.evaluate('data.history.length')
+        hid = page.evaluate("() => { const h = data.history[0]; h.hidden = true; h.notes = 'note d\\'origine'; save(true); return h.id; }")
+        page.evaluate(SYNC)
+        page.evaluate(SERVER_COMMIT)
+        hid2, _ = deleted_while_editing(page, 19)
+        R.check(hid2 == hid, f'{t} masquée : la séance masquée est celle corrigée')
+        page.evaluate('() => { emptyTrash(); save(true); }')
+        R.check(page.evaluate(TRASH_REPS, hid) is None and page.evaluate(REPS, hid) is None, f'{t} masquée : corbeille vidée')
+        page.click('[data-action="save-past-session"]')
+        page.wait_for_selector('.ios-dialog')
+        settle(page)
+        tap_dialog(page, 'Remettre')
+        got = page.evaluate("id => { const h = data.history.find(x => x.id === id); return h && { hidden: h.hidden, notes: h.notes, reps: h.exercises[0].sets[0].reps }; }", hid)
+        R.check(got and got['hidden'] is True and got['reps'] == '19' and got['notes'] == "note d'origine",
+                f'{t} masquée : remise masquée, avec la correction et ses champs ({got})')
+        R.check(page.evaluate('data.history.length') == n0 and not dup_ids(page), f'{t} masquée : aucun doublon')
+        page.evaluate('__sb.upserted = []')
+        page.evaluate(SYNC)
+        mine = upserts_of(page, hid)
+        R.check(len(mine) == 1 and not mine[0]['deleted_at'] and mine[0]['data'].get('hidden') is True,
+                f'{t} masquée : envoyée une fois, toujours masquée sur le serveur ({[r["data"].get("hidden") for r in mine]})')
+        R.check(not page.errors, f'{t} masquée : erreurs JS {page.errors[:2]}')
+
+
 def t_edition_rechargee(bench, eng, dev, theme):
     """Piège : appli tuée et rechargée pendant la correction, la suppression arrivée entre-temps : le brouillon revient,
     avec le bandeau, et « Remettre » enregistre la saisie (aucune perte, aucun doublon)."""
@@ -475,8 +506,18 @@ def t_reseau_revenu_serveur_muet(bench, eng, dev, theme):
         page.wait_for_timeout(1200)
         st2 = page.evaluate("document.getElementById('syncStatus')?.innerText || ''")
         R.check(st2 != st and 'nouvel essai dans' in st2, f'{t} serveur muet : compte à rebours ({st!r} → {st2!r})')
+        R.check(page.evaluate('retryTick !== null'), f'{t} serveur muet : compte à rebours actif sur l\'écran Compte')
+        page.evaluate("navigate('history')")
+        page.wait_for_selector('.view.history')
+        page.wait_for_timeout(1300)
+        R.check(page.evaluate('retryTick === null'), f'{t} serveur muet : compte à rebours arrêté hors de l\'écran Compte')
+        page.evaluate("navigate('account')")
+        page.wait_for_selector('.account-view')
+        page.wait_for_timeout(300)
+        # Essai en cours entre-temps (aucun prévu) : rien à décompter
+        R.check(page.evaluate('retryTick !== null || account.retryAt === null'), f'{t} serveur muet : compte à rebours repris au retour sur Compte')
         page.evaluate('__net.mode = "ok"')
-        page.wait_for_function('id => (__sb.upserted || []).some(r => r.id === id)', arg=hid, timeout=10000)
+        page.wait_for_function('id => (__sb.upserted || []).some(r => r.id === id)', arg=hid, timeout=20000)
         page.wait_for_function('() => !account.syncing')
         mine = upserts_of(page, hid)
         R.check(len(mine) == 1 and mine[0]['data']['exercises'][0]['sets'][0]['reps'] == '27',
@@ -485,6 +526,9 @@ def t_reseau_revenu_serveur_muet(bench, eng, dev, theme):
         st = page.evaluate("document.getElementById('syncStatus')?.innerText || ''")
         R.check(st.startswith('Sauvegardé') and page.evaluate('account.retryAt') is None, f'{t} serveur muet : « Sauvegardé » ensuite ({st!r})')
         R.check(page.evaluate('__net.maxInflight') <= 2, f'{t} serveur muet : jamais d\'essais en double ({page.evaluate("__net.maxInflight")})')
+        # Toast de connexion quand la première synchro trouve le serveur muet : il le dit, sans « Pas d'Internet »
+        tx = page.evaluate("signedInToast({ reason: 'sync', error: 'unreachable' })")
+        R.check('Serveur injoignable' in tx and "Pas d'Internet" not in tx, f'{t} serveur muet : toast de connexion précis ({tx!r})')
         R.check(not page.errors, f'{t} serveur muet : erreurs JS {page.errors[:2]}')
 
 
@@ -593,6 +637,6 @@ def t_se_texte_agrandi(bench):
 
 
 if __name__ == '__main__':
-    run_main(R, [t_suppr_pendant_edition_remettre, t_suppr_pendant_edition_abandonner, t_suppr_question_fermee, t_edition_rechargee,
+    run_main(R, [t_suppr_pendant_edition_remettre, t_suppr_pendant_edition_abandonner, t_suppr_question_fermee, t_remettre_masquee_corbeille_videe, t_edition_rechargee,
                  t_double_ok, t_correction_hors_ligne, t_reponse_perdue, t_suppression_reseau_lent, t_reseau_revenu_serveur_muet],
              once=[t_essais_espaces, t_se_texte_agrandi])
