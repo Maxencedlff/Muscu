@@ -101,6 +101,7 @@ Un renommage de classe touche CSS, gabarits HTML et tests ensemble.
 | `util.js` | `uid`, `$`, `esc` (échappement HTML), `localISO`, formats français : nombres (`fmtNum`), durées (`fmtClock`, `fmtRest`, `fmtDuration`), dates (`fmtDate(ts, style)`, `fmtTime`), `icon`, `clone`, `num` (saisie bornée), `normName`, `sameEx`, `plural`, `daysAgo` (jours du calendrier écoulés : « hier », « il y a N jours »), clés d'exercice (`nameKey`, `exKey` ; voir `recordKey`), `entryProg(h)` (programme d'une séance, `ppl` si absent), `describedAdd` / `describedRemove` (liste `aria-describedby`, partagée par les dialogues et les champs) |
 | `dialogs.js` | Annonces VoiceOver (`announce`), `showToast`, `dialog` (alerte et feuille d'actions iOS), gestion du modal (inert + retour du focus), `confirmSheet`, `askNumber`, `askText` |
 | `haptics-audio.js` | `haptic`, bips et sons (`beep`, `timerDone`, `validationSound`, `finishSound`, `recordSound`), déverrouillage de l'audio au premier geste |
+| `sound-cues.js` | Sons programmés des minuteurs (décompte 3-2-1 et GO du repos, secondes de l'effort, tempo) : `startCueTimer(id, plan)`, `refreshCues`, `stopCueTimer`, `cuePlayed`, `cuesFromClock` ; les sons à venir partent d'un bloc, chacun à son instant (écarts tenus par la lecture, pas par les tics JS), un son en retard de plus de 300 ms est sauté |
 
 ### js/data/
 

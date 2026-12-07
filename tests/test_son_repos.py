@@ -38,7 +38,10 @@ window.Capacitor = {
   PluginHeaders: [{ name: 'MdlfSound', methods: [{ name: 'play', rtype: 'promise' }, { name: 'diagnostics', rtype: 'promise' }] }],
   registerPlugin: (pluginName) => {
     if (pluginName === 'MdlfSound') return {
-      play: async (o) => { __snd.plays.push({ freq: o.notes[0].freq, duck: o.duck, at: Date.now() }); },
+      // Un bloc de sons programmés (js/core/sound-cues.js) compte pour un son par mélodie, à son instant ; une note
+      // muette (annulation par la coquille publiée) ne compte pas
+      play: async (o) => { let last = -1; for (const n of o.notes) { if (n.vol > 0 && (last < 0 || n.start - last > 0.15))
+        __snd.plays.push({ freq: n.freq, duck: o.duck, at: Date.now() + Math.round(n.start * 1000) }); last = n.start; } },
       diagnostics: async () => JSON.parse(JSON.stringify(__snd.diag)),
     };
     if (pluginName === 'Share') return { share: async (o) => { window.__shared = o; } };
@@ -65,9 +68,13 @@ def end_rest_soon(page, ms=2600):
     """Séance push, repos ouvert, puis fin du repos ramenée à `ms` ms (notification reprogrammée)."""
     page.evaluate("startSession('push')")
     settle(page)
-    page.evaluate(f"openRest(90); restEndTime = Date.now() + {ms}; resumeRestCountdown(); syncNativeRest();")
+    page.evaluate("openRest(90)")
     page.wait_for_timeout(150)   # attente voulue : vider ce que l'ouverture du repos a joué, bien avant le décompte (repère des sons attendus)
-    page.evaluate("__snd.plays = []; __snd.notif = []")
+    # Vidé AVANT de rapprocher la fin : le bloc du décompte est noté dès son envoi (js/core/sound-cues.js)
+    page.evaluate("__snd.plays = []")
+    page.evaluate(f"restEndTime = Date.now() + {ms}; resumeRestCountdown(); syncNativeRest();")
+    page.wait_for_timeout(150)   # attente voulue : la notification reprogrammée sur la nouvelle fin, puis oubliée (repère)
+    page.evaluate("__snd.notif = []")
 
 
 def after_defer(notif, end):

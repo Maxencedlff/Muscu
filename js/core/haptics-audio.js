@@ -48,8 +48,9 @@ function wakeAudio() {
 // Une note sinusoïdale, comme la lecture iOS (SoundPlugin.swift, render()) : attaque de 4 ms puis
 // décroissance exponentielle jusqu'à 0,001 sur la durée. at : départ en secondes depuis maintenant,
 // programmé sur l'horloge audio (les partiels d'un même son partent ensemble, sans le flou d'un setTimeout).
+// Rend l'oscillateur (arrêté par stop(0) pour annuler une note programmée : js/core/sound-cues.js), null sans Web Audio.
 function beep(freq, dur = .15, vol = .35, at = 0) {
-  if (!webAudioAllowed()) return;   // app iOS : jamais de Web Audio (voir webAudioAllowed)
+  if (!webAudioAllowed()) return null;   // app iOS : jamais de Web Audio (voir webAudioAllowed)
   try {
     wakeAudio();
     const osc  = audioCtx.createOscillator();
@@ -64,7 +65,8 @@ function beep(freq, dur = .15, vol = .35, at = 0) {
     gain.gain.exponentialRampToValueAtTime(.001 * vol, t0 + dur);
     osc.start(t0);
     osc.stop(t0 + dur);
-  } catch {}
+    return osc;
+  } catch { return null; }
 }
 
 // Volume des bips (Réglages › Sons) : amplitude de chaque note. « Fort » par défaut depuis le 04/11/2026 :
@@ -182,8 +184,9 @@ function soundPlayOf(diag, sinceMs = 0) {
 // Coquille qui confirme la lecture : relu après la fin du son et le délai de confirmation d'iOS (SoundPlugin.swift,
 // PLAY_CONFIRM_SLACK 0,8 s), pour lire « joué » ou « pas joué » plutôt qu'un son encore en route
 const SOUND_CONFIRM_WAIT = 900;   // ms
-function checkNativeSound(sentAt, durationMs = 0) {
-  const wait = SOUND_CHECK_DELAY + (Native.sound?.canSelfTest ? durationMs + SOUND_CONFIRM_WAIT : 0);
+// Coquille plus ancienne : relu peu après le départ de la dernière note (lastStartMs, bloc de sons programmés)
+function checkNativeSound(sentAt, durationMs = 0, lastStartMs = 0) {
+  const wait = SOUND_CHECK_DELAY + (Native.sound?.canSelfTest ? durationMs + SOUND_CONFIRM_WAIT : lastStartMs);
   return new Promise(resolve => {
     if (typeof Native.sound?.diagnostics !== 'function' || !Native.sound.canDuck) { resolve({ ok: true, reasons: [] }); return; }
     setTimeout(async () => {
@@ -204,30 +207,34 @@ function checkNativeSound(sentAt, durationMs = 0) {
 function playMelody(name, opts) { return playNotes(MELODIES[name], name, opts); }
 
 // Joue des notes [freq, start, dur, gain ?] au volume choisi ; name : mélodie d'origine (baisse de la
-// musique, GO rejoué), null pour des notes hors MELODIES (test des hauteurs)
+// musique, GO rejoué), null pour des notes hors MELODIES (test des hauteurs).
+// Sons d'un minuteur (js/core/sound-cues.js, fromCues) : duck dit si la musique baisse, name 'restEnd' pour un bloc
+// qui finit par le GO (rejoué seul s'il est perdu), handles reçoit les oscillateurs Web Audio (annulation).
 // Sons retenus pendant une visio (js/features/visio-ui.js, docs/VISIO.md) : le module natif des bips refixe la session
 // audio d'iOS en lecture seule (.playback), ce qui couperait le micro de l'appel
 let soundsHeld = false;
 function holdSounds(on) { soundsHeld = !!on; }
-function playNotes(raw, name = null, { replay = true } = {}) {
+function playNotes(raw, name = null, { replay = true, duck = null, handles = null, fromCues = false } = {}) {
   if (data.soundOn === false || soundsHeld) return Promise.resolve({ ok: true, reasons: [] });
+  // Lecture iOS : un son ordinaire pendant un minuteur part dans le bloc de ses sons à venir (sinon il les couperait)
+  if (!fromCues && typeof mergeWithCues === 'function' && mergeWithCues(raw)) return Promise.resolve({ ok: true, reasons: [] });
   const vol = soundVol();
   const notes = raw.map(([freq, start, dur, gain = 1]) => ({ freq, start, dur, vol: vol * gain }));
   if (Native.sound.available) {
-    const wantsDuck = data.duckMusic !== false && DUCKED_MELODIES.includes(name);
+    const wantsDuck = data.duckMusic !== false && (duck ?? DUCKED_MELODIES.includes(name));
     const forced = soundNeedsReset && !!Native.sound.canDuck;
     if (forced) soundNeedsReset = false;
     const reset = forced && !!Native.sound.canSelfTest;
     const sentAt = Date.now();
-    Native.sound.play(notes, true, wantsDuck || (forced && !reset), reset);
+    Native.sound.play(notes, true, wantsDuck || (forced && !reset), reset, sentAt);
     const durationMs = 1000 * Math.max(0, ...notes.map(n => n.start + n.dur));
-    return checkNativeSound(sentAt, durationMs).then(res => {
+    return checkNativeSound(sentAt, durationMs, 1000 * Math.max(0, ...notes.map(n => n.start))).then(res => {
       // GO de fin de repos perdu : rejoué une fois, module remis en état par le duck forcé
-      if (!res.ok && replay && name === 'restGo') return playMelody(name, { replay: false });
+      if (!res.ok && replay && (name === 'restGo' || name === 'restEnd')) return playMelody('restGo', { replay: false });
       return res;
     });
   }
-  notes.forEach(n => beep(n.freq, n.dur, n.vol, n.start));
+  notes.forEach(n => { const osc = beep(n.freq, n.dur, n.vol, n.start); if (osc && handles) handles.push(osc); });
   return Promise.resolve({ ok: true, reasons: [] });
 }
 
@@ -243,22 +250,21 @@ function sayCount(n) {
   } catch {}
 }
 
-function restCountBeep() { playMelody('restCount'); }
-
-function timerDone() {
-  const played = playMelody('restGo');
+// scheduled : lecture du GO déjà programmé avec le décompte (js/core/sound-cues.js, cuePlayed), sinon il part ici
+function timerDone(scheduled = null) {
+  const played = scheduled || playMelody('restGo');
   if (data.vibrateOn !== false && !Native.haptic('success') && navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400]);
   return played;
 }
 
 // Réglages › Sons › « Tester la fin de repos » : la vraie séquence, 3-2-1 puis GO, avec les réglages
-// (volume, baisser la musique). Résout l'état relu après le GO.
-function testRestEndSound() {
-  return new Promise(resolve => {
-    [0, 1000, 2000].forEach(t => setTimeout(restCountBeep, t));
-    setTimeout(() => resolve(playMelody('restGo')), 3000);
-  });
+// (volume, baisser la musique), en un seul bloc comme dans une vraie fin de repos (js/core/sound-cues.js) : une seconde
+// juste entre deux sons. Résout l'état relu après le GO.
+function restEndNotes() {
+  const at = (name, t) => MELODIES[name].map(([f, s, d, g = 1]) => [f, t + s, d, g]);
+  return [...at('restCount', 0), ...at('restCount', 1), ...at('restCount', 2), ...at('restGo', 3)];
 }
+function testRestEndSound() { return playNotes(restEndNotes(), 'restEnd', { duck: true }); }
 
 // Réglages › Sons › « Diagnostic du son » (coquille du 21/11/2026) : la vraie fin de repos (3-2-1 puis GO,
 // une seconde d'écart, volume et « Baisser la musique » choisis) confiée d'un bloc au module natif, qui
