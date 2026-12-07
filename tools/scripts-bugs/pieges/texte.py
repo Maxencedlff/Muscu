@@ -1,0 +1,110 @@
+"""texte : texte agrandi au maximum courant d'iOS (28 px, type-xl et type-xxl de l'app) sur le plus petit écran (iPhone SE).
+
+Chaque contexte de téléphone (is_mobile) prend l'écran de l'iPhone SE de Playwright (320 × 568) ; tous les contextes ont
+la racine à 28 px (comme Réglages › Accessibilité › Taille du texte, que l'app lit par la taille de police de html).
+Après chaque geste, une fois l'app au repos, le piège cherche :
+  - textes coupés : points de suspension CSS ou ligne sans retour qui déborde (même règle que verif_ui --ux) ;
+  - textes qui se chevauchent : deux textes visibles dont les lignes se recouvrent, dans le même calque (pas un
+    contenu qui défile sous la barre d'onglets) ;
+  - page plus large que l'écran (défilement horizontal).
+Chaque constat n'est noté qu'une fois par test.
+"""
+from bugs import PiegeBase, ev, repos
+
+TAILLE = '28px'
+SE = {'width': 320, 'height': 568}
+
+CSS_JS = r"""(() => {
+  const css = 'html { font-size: %s !important; }';
+  const put = () => { try { const s = new CSSStyleSheet(); s.replaceSync(css);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; } catch {} };
+  if (document.documentElement) put(); else addEventListener('DOMContentLoaded', put);
+  addEventListener('DOMContentLoaded', () => { try { if (typeof checkTypeSize === 'function') checkTypeSize(); } catch {} });
+})();""" % TAILLE
+
+CONSTATS_JS = r"""() => {
+  const out = [];
+  const vis = el => { const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false;
+    const s = getComputedStyle(el); if (r.width <= 1 && r.height <= 1 && s.overflow === 'hidden') return false;
+    return s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0.05 && !el.closest('[aria-hidden=true],[inert]'); };
+  const nom = el => (el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''));
+  const txt = el => (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 50);
+  const dansEcran = r => r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+  // 1. Textes coupés
+  for (const el of document.body.querySelectorAll('*')) {
+    if (!el.childNodes.length || !vis(el)) continue;
+    const s = getComputedStyle(el);
+    if ((s.textOverflow === 'ellipsis' || (s.overflowX !== 'visible' && s.whiteSpace === 'nowrap')) && el.scrollWidth > el.clientWidth + 1 && txt(el)
+        && dansEcran(el.getBoundingClientRect()))
+      out.push(['texte coupé', nom(el) + ' « ' + txt(el) + ' »']);
+  }
+  // 2. Chevauchements : lignes de texte (nœuds texte directs) de deux éléments différents qui se recouvrent
+  const calque = el => { for (let n = el; n && n !== document.body; n = n.parentElement) { const p = getComputedStyle(n).position;
+    if (p === 'fixed' || p === 'sticky') return n; } return null; };
+  const lignes = [];
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const r = document.createRange();
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (!n.textContent.trim() || !n.parentElement || !vis(n.parentElement)) continue;
+    r.selectNodeContents(n);
+    for (const b of r.getClientRects()) if (b.width > 2 && b.height > 2 && dansEcran(b)) lignes.push({ el: n.parentElement, b, c: calque(n.parentElement) });
+    if (lignes.length > 1500) break;
+  }
+  const vus = new Set();
+  for (let i = 0; i < lignes.length; i++) for (let j = i + 1; j < lignes.length; j++) {
+    const a = lignes[i], b = lignes[j];
+    if (a.el === b.el || a.c !== b.c || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+    const dx = Math.min(a.b.right, b.b.right) - Math.max(a.b.left, b.b.left), dy = Math.min(a.b.bottom, b.b.bottom) - Math.max(a.b.top, b.b.top);
+    if (dx > 4 && dy > Math.min(a.b.height, b.b.height) * 0.4) {
+      // Le texte du dessous est-il vraiment visible ? (pas couvert par un fond opaque : élément du dessus au point)
+      const x = (Math.max(a.b.left, b.b.left) + Math.min(a.b.right, b.b.right)) / 2, y = (Math.max(a.b.top, b.b.top) + Math.min(a.b.bottom, b.b.bottom)) / 2;
+      const top = document.elementFromPoint(x, y);
+      if (!top || !(a.el.contains(top) || b.el.contains(top) || top.contains(a.el) || top.contains(b.el))) continue;
+      const k = txt(a.el) + '|' + txt(b.el);
+      if (vus.has(k)) continue; vus.add(k);
+      out.push(['textes qui se chevauchent', '« ' + txt(a.el) + ' » (' + nom(a.el) + ') et « ' + txt(b.el) + ' » (' + nom(b.el) + ')']);
+    }
+  }
+  // 3. Page plus large que l'écran
+  const se = document.scrollingElement;
+  if (se && se.scrollWidth > innerWidth + 1) out.push(['page plus large que l\'écran', se.scrollWidth + ' px pour ' + innerWidth]);
+  return out.slice(0, 30);
+}"""
+
+
+class Piege(PiegeBase):
+    nom = 'texte'
+    resume = 'Texte agrandi (28 px) sur iPhone SE : textes coupés, chevauchements, page trop large'
+    proba = 1.0
+
+    def __init__(self, *a):
+        super().__init__(*a)
+        self.vus = set()
+
+    def debut_test(self):
+        self.vus = set()
+
+    def options_contexte(self, opts):
+        if opts.get('is_mobile'):
+            opts['viewport'] = dict(SE)
+            opts['screen'] = dict(SE)
+        return opts
+
+    def preparer_contexte(self, ctx):
+        ctx.add_init_script(CSS_JS)
+
+    def apres_action(self, action):
+        if not self.m.tirage():
+            return
+        page = action.page
+        repos(page, 5000)
+        try:
+            constats = ev(page, CONSTATS_JS)
+        except Exception:
+            return
+        for titre, detail in constats:
+            if (titre, detail) in self.vus:
+                continue
+            self.vus.add((titre, detail))
+            self.m.declenches += 1
+            self.m.signaler(page, titre, detail, gravite='moyen')

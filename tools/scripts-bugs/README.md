@@ -1,0 +1,141 @@
+# Scripts bugs
+
+Rejoue les tests E2E existants (`tests/test_*.py`, Playwright) dans des **situations piège**, sans réécrire un seul test :
+app tuée par iOS en pleine action, réseau coupé ou lent, double toucher, horloge à minuit ou à la fin du mois, texte
+agrandi sur iPhone SE, app passée en arrière-plan. Les campagnes du 06 et du 07/12/2026 ont trouvé environ 70 erreurs
+que la suite verte ne voyait pas, presque toutes dans ces familles. Le catalogue des familles est dans
+`docs/SCRIPTS_BUGS.md`.
+
+## Lancer
+
+Un seul test, un seul piège (le plus rapide pour rejouer un constat du rapport : la commande y est écrite) :
+
+```sh
+cd tests
+PPL_BUG=tue PPL_BUG_GRAINE=3 PPL_DEV='iPhone 13' PPL_THEME=dark PPL_URL=http://127.0.0.1:<port>/ python3 test_lot7_seance.py
+```
+
+Toute la suite (ou des lots) sous plusieurs pièges, avec tri et rapport :
+
+```sh
+PPL_URL=http://127.0.0.1:<port>/ PPL_DEVICES='iPhone 13' PPL_THEMES=dark PPL_JOBS=2 \
+  python3 tools/scripts-bugs/lancer.py --pieges tue,double,horloge:minuit --graine 7 lot7_seance eau
+# rapport : $PPL_SCRATCH/scripts-bugs-rapport/rapport.html (et .md)
+```
+
+Sur GitHub : workflow **Scripts bugs** (`.github/workflows/scripts-bugs.yml`), chaque nuit et à la demande
+(choix des pièges, des parts, des lots et de la graine). Matrice piège × part, rapport en artefact
+`scripts-bugs-rapport` et dans le résumé du run. Ne publie rien, aucun secret.
+
+| Variable | Rôle |
+|---|---|
+| `PPL_BUG` | `<piège>[:<variante>]`, ex. `tue`, `horloge:finmois` ; `aucun` = moteur sans piège (témoin) |
+| `PPL_BUG_GRAINE` | graine du hasard (défaut 1). Le tirage d'un test ne dépend que de la graine et du test : rejoué seul, il retombe sur la même étape |
+| `PPL_BUG_PROBA` | probabilité de déclenchement par geste (sinon celle du piège) |
+
+## Les pièges
+
+| Piège | Ce qu'il fait | Ce qu'il signale lui-même |
+|---|---|---|
+| `tue` | à un geste tiré au hasard : arrière-plan, stockage gelé (processus tué), rechargement ; puis le test s'arrête | saisie perdue, clé effacée ou données raccourcies au redémarrage, changement en mémoire jamais enregistré |
+| `reseau` | coupe le réseau 1 à 3 gestes (faux serveur, autres origines, `navigator.onLine`, événements) | — (erreurs JS et vérifications en échec) |
+| `lent` | 2 à 3 s de plus sur chaque appel au serveur, 1 à 3 gestes | — |
+| `double` | chaque toucher est refait 80 ms après au même point, si la même cible y est encore | envoi en double au serveur, doublon dans les données |
+| `horloge` | `minuit`, `finmois`, `an`, `3mois`, `fuseau` (UTC+14) ; données des tests décalées pareil | — |
+| `texte` | racine à 28 px, écran de l'iPhone SE | textes coupés, textes qui se chevauchent, page plus large que l'écran |
+| `onglet` | arrière-plan 0,2 à 2 s puis retour, au hasard | saisie effacée, clé effacée, données raccourcies |
+
+Pour tous, le moteur note aussi chaque **erreur JS** de la page (avec l'étape) et chaque **vérification du test en
+échec** (`Results.check`), avec l'étape, les derniers gestes et une capture.
+
+## Lire le rapport
+
+Chaque constat est classé par le lanceur, qui rejoue seul chaque processus où quelque chose a cloché, deux fois :
+sans piège (`PPL_BUG=aucun`, le témoin) et avec le même piège et la même graine (le rejeu).
+
+- **piège** : absent du témoin et revenu au rejeu (dû au piège, reproductible), ou signalé par le piège lui-même ;
+- **instable** : absent du témoin ET du rejeu : hasard de la machine, ou piège sensible au minutage (rejouer à la main) ;
+- **normal** : échoue aussi sans piège (la suite a déjà ce problème).
+
+« Dû au piège » ne veut pas dire « bug de l'app » : un test qui vérifie un envoi juste après le geste échoue sous
+`reseau` même quand l'app fait bien son travail (elle renverra plus tard). Le tri final, vrai bug ou faux positif,
+reste humain ; chaque faux positif compris doit devenir une règle du piège (liste d'exceptions, condition) pour
+que le taux baisse d'une nuit à l'autre.
+
+## Écrire un piège
+
+Un fichier `tools/scripts-bugs/pieges/<nom>.py` avec une classe `Piege` qui dérive de `bugs.PiegeBase`. Le nom du
+fichier est la valeur de `PPL_BUG`. Le plus petit exemple est `pieges/aucun.py`. Toutes les méthodes sont facultatives :
+
+```python
+from bugs import PiegeBase, ev, repos, stockage
+
+
+class Piege(PiegeBase):
+    nom = 'exemple'
+    resume = 'Une phrase pour le rapport'
+    proba = 0.2                 # par geste (PPL_BUG_PROBA la remplace)
+    variantes = ()              # ex. ('minuit', 'finmois') : PPL_BUG=exemple:finmois ; la première est le défaut
+
+    def options_contexte(self, opts):   # avant Browser.new_context : fuseau, taille d'écran…
+        return opts
+
+    def preparer_contexte(self, ctx):   # scripts posés avant l'app (ctx.add_init_script), routes
+        ...
+
+    def preparer_page(self, page):      # page créée, pas encore chargée (horloge…)
+        ...
+
+    def debut_test(self):               # nouveau test (run_main) : remettre l'état du piège à zéro
+        ...
+
+    def horloge(self, t):               # le test appelle page.clock.install(time=t) : rendre t, déplacé ou non
+        return t
+
+    def avant_action(self, action):     # juste avant un geste
+        ...
+
+    def apres_action(self, action):     # juste après : c'est là qu'on piège
+        if not self.m.tirage():         # hasard du test, rejouable
+            return
+        self.m.declenches += 1          # compté dans le rapport (« Déclenchés »)
+        page = action.page
+        ...
+        self.m.signaler(page, 'titre court du constat', 'détails', gravite='fort')
+
+    def fin_contexte(self, ctx):        # contexte sur le point d'être fermé
+        ...
+```
+
+`action` : `genre` (`clic`, `saisie`, `touche`), `methode` (`click`, `fill`…), `cible` (sélecteur), `page`, `locator`
+(quand on peut le retrouver), `etape`, et `infos`, un carnet libre entre `avant_action` et `apres_action`.
+
+Le moteur (`self.m`) donne : `tirage(p=None)`, `rng` (hasard du test), `signaler(page, titre, details, gravite,
+capture=True)`, `declenches`, `test` (fichier, test, appareil, thème). Pour arrêter un test que le piège a rendu
+impossible à continuer (page rechargée au milieu d'un parcours) : `raise FinDuTest()` ; il n'est pas compté en échec.
+Outils communs de `bugs.py` : `ev(page, js, arg)` (evaluate brut), `repos(page)` (attendre l'app au repos sans
+échouer), `stockage(page)`, `tableaux_stockage`, `retrecis` (données raccourcies), `visibilite(page, 'hidden')` avec
+`VISIBILITE_JS`, `reseau(page, coupe, lent)` avec `RESEAU_JS`, `CHAMPS_JS` (saisies à l'écran).
+
+Règles :
+- **Rejouable** : tout hasard passe par `self.m.tirage()` ou `self.m.rng`, jamais `random` seul.
+- **Les gestes du piège ne sont pas des étapes** : le moteur appelle les méthodes du piège hors piège, un clic fait
+  dedans n'est pas re-piégé.
+- **Pas de faux positif connu** : un signal doit montrer un vrai problème pour l'utilisateur. Ce qui est volontairement
+  éphémère (recherche, champ marqué `data-bug-ephemere`, horodatages) est exclu dans le piège, avec la raison en
+  commentaire.
+- **Le titre d'un signal est fixe** (« saisie perdue »), les valeurs vont dans les détails : le rapport regroupe par titre.
+- Ajouter le piège à la liste du workflow (`scripts-bugs.yml`, entrée `pieges` et valeur par défaut de la matrice) et
+  au tableau ci-dessus.
+
+## Comment ça s'accroche
+
+`tests/fixtures.py` importe `bugs.py` si `PPL_BUG` est posé ; `bugs.activer()` enrobe dans Playwright les gestes
+(`click`, `tap`, `fill`, `type`, `press`, `check`, `select_option`… de `Page`, `Locator` et `ElementHandle`),
+`Browser.new_context`, `Browser.new_page`, `BrowserContext.new_page`, `BrowserContext.close` et `Clock.install`. Rien
+d'autre ne change dans les tests ; sans `PPL_BUG`, aucun de ces enrobages n'existe. `run_main` signale le début de
+chaque test au moteur (graine du test) et laisse passer `FinDuTest` ; `Results.check` lui transmet chaque échec.
+
+Événements (une ligne JSON chacun) dans `$PPL_SCRATCH/scripts-bugs/evenements/`, captures dans
+`$PPL_SCRATCH/scripts-bugs/captures/`. `lancer.py` les lit, rejoue et trie ; `rapport.py <dossier>` rassemble les
+`resultat.json` d'un dossier et de ses sous-dossiers (artefacts des parts de la CI) en `rapport.md` et `rapport.html`.
