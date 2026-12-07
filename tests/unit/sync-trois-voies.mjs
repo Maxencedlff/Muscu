@@ -279,6 +279,91 @@ export default function ({ test, run, reset, assert, sameJSON }) {
     assert.equal(r.c1, 'Biceps', 'renommée sur l\'iPhone seulement : son nom');
   });
 
+  // ── Programme créé supprimé ou renommé sur un appareil (constat N8 de l'audit du 07/12) ──
+  test('synchro à trois voies : programme supprimé sur l\'iPad pendant une séance hors ligne sur l\'iPhone, il reste supprimé des deux côtés', () => {
+    const r = call(`${PERSO}
+      // Suppression comme dans l'app (js/features/programme.js) : archivé, retiré de Mes programmes
+      ipad.userProgrammes.u_x.archived = true; ipad.myProgrammes = ['ppl', 'custom'];
+      iphone.programmes.ppl.timers.pull = 1796000000000;
+      iphone.history.push({ id: 'h2', programme: 'ppl', category: 'pull', date: 1796000000000, exercises: [] });
+      sync(); sanitizeData(iphone);
+      const phone = { my: iphone.myProgrammes, archived: iphone.userProgrammes.u_x.archived };
+      // L'iPhone renvoie son profil ; l'iPad (inchangé depuis son envoi) le reçoit
+      const ipadMeta = emptySyncMeta('u1'); noteServerProfile(ipadMeta, profilePayload(ipad));
+      applyRemoteProfile(ipad, { doc: profilePayload(iphone), updated_at: 't10' }, ipadMeta); sanitizeData(ipad);
+      return { phone, pad: { my: ipad.myProgrammes, archived: ipad.userProgrammes.u_x.archived }, timer: iphone.programmes.ppl.timers.pull };`);
+    sameJSON(r.phone, { my: ['ppl', 'custom'], archived: true }, 'iPhone : supprimé, hors de Mes programmes');
+    sameJSON(r.pad, { my: ['ppl', 'custom'], archived: true }, 'iPad : ne revient pas');
+    assert.equal(r.timer, 1796000000000, 'séance de l\'iPhone gardée');
+  });
+
+  test('synchro à trois voies : programme actif sur l\'iPhone supprimé sur l\'iPad, l\'iPhone passe au programme de l\'iPad', () => {
+    const r = call(`${PERSO}
+      iphone.activeProgramme = ipad.activeProgramme = 'u_x'; meta.progBase = null; noteServerProfile(meta, profilePayload(ipad));
+      ipad.userProgrammes.u_x.archived = true; ipad.myProgrammes = ['ppl', 'custom']; ipad.activeProgramme = 'custom';
+      iphone.programmes.u_x.timers.s1 = 1796000000000;
+      sync(); sanitizeData(iphone);
+      return { active: iphone.activeProgramme, my: iphone.myProgrammes, archived: iphone.userProgrammes.u_x.archived };`);
+    sameJSON(r, { active: 'custom', my: ['ppl', 'custom'], archived: true });
+  });
+
+  test('synchro à trois voies : programme renommé d\'un côté, le nouveau nom est gardé ; restauré d\'un côté, il revient', () => {
+    const r = call(`${PERSO}
+      ipad.userProgrammes.u_x.name = 'Force 5x5';
+      iphone.programmes.u_x.timers.s1 = 1796000000000;
+      sync(); sanitizeData(iphone);
+      const a = iphone.userProgrammes.u_x.name;
+      // Renommé sur l'iPhone, rien sur l'iPad : le nom de l'iPhone
+      const meta2 = emptySyncMeta('u1'); noteServerProfile(meta2, profilePayload(acc));
+      const phone2 = clone(acc); phone2.userProgrammes.u_x.name = 'Haut du corps'; const pad2 = clone(acc); pad2.weeklyGoal = 5;
+      applyRemoteProfile(phone2, { doc: profilePayload(pad2), updated_at: 't9' }, meta2);
+      // Supprimé avant la dernière synchro, restauré sur l'iPad : il revient sur l'iPhone
+      const gone = clone(acc); gone.userProgrammes.u_x.archived = true; gone.myProgrammes = ['ppl', 'custom'];
+      const meta3 = emptySyncMeta('u1'); noteServerProfile(meta3, profilePayload(gone));
+      const phone3 = clone(gone), pad3 = clone(gone); pad3.userProgrammes.u_x.archived = false; pad3.myProgrammes = ['ppl', 'custom', 'u_x'];
+      phone3.programmes.ppl.timers.pull = 1796000000000;
+      applyRemoteProfile(phone3, { doc: profilePayload(pad3), updated_at: 't9' }, meta3); sanitizeData(phone3);
+      return { a, b: phone2.userProgrammes.u_x.name, c: phone3.userProgrammes.u_x.archived, my: phone3.myProgrammes };`);
+    sameJSON(r, { a: 'Force 5x5', b: 'Haut du corps', c: false, my: ['ppl', 'custom', 'u_x'] });
+  });
+
+  test('synchro à trois voies : base notée sans les champs des programmes (version d\'avant), règle d\'avant sans erreur', () => {
+    const r = call(`${PERSO}
+      delete meta.progBase.progs; meta.progBase.h = progBaseHash(meta.progBase);
+      const ok = progBaseOf(meta) !== null;
+      ipad.userProgrammes.u_x.archived = true; ipad.myProgrammes = ['ppl', 'custom'];
+      iphone.programmes.ppl.timers.pull = 1796000000000;
+      sync(); sanitizeData(iphone);
+      return { ok, archived: iphone.userProgrammes.u_x.archived, my: iphone.myProgrammes };`);
+    // Règle d'avant : le programme de cet appareil (non supprimé) gagne, il est remis dans Mes programmes
+    sameJSON(r, { ok: true, archived: false, my: ['ppl', 'custom', 'u_x'] });
+    // Une base d'avant ce champ garde la même empreinte : toujours valable après la mise à jour
+    assert.equal(call(`${PERSO} const { progs, ...old } = meta.progBase; return progBaseHash(old) === syncHash({ programmes: old.programmes, myProgrammes: old.myProgrammes, sessions: old.sessions });`), true);
+  });
+
+  test('synchro à trois voies : séance faite hors ligne dans une séance type supprimée ailleurs, son nom reste dans l\'historique', () => {
+    const r = call(`${PERSO}
+      drop(ipad, 'u_x', 's2'); drop(ipad, 'custom', 'c2');
+      iphone.programmes.u_x.timers.s2 = 1796000000000;
+      iphone.history.push({ id: 'h2', programme: 'u_x', category: 's2', date: 1796000000000, exercises: [] },
+        { id: 'h3', programme: 'custom', category: 'c2', date: 1796000000000, exercises: [] });
+      sync(); sanitizeData(iphone);
+      data = iphone;
+      const out = { keys: sessionKeys('u_x'), keysC: sessionKeys('custom'), label: rawLabel('s2', 'u_x'), labelC: rawLabel('c2', 'custom'),
+        retired: iphone.userProgrammes.u_x.sessions.s2?.retired };
+      // L'iPad reçoit le profil de l'iPhone : la séance retirée (nom de l'historique) sans qu'elle revienne dans ses listes
+      const ipadMeta = emptySyncMeta('u1'); noteServerProfile(ipadMeta, profilePayload(ipad));
+      applyRemoteProfile(ipad, { doc: profilePayload(iphone), updated_at: 't10' }, ipadMeta); sanitizeData(ipad);
+      data = ipad;
+      return { ...out, pad: sessionKeys('u_x'), padLabel: rawLabel('s2', 'u_x') };`);
+    sameJSON(r, { keys: ['s1'], keysC: ['c1'], label: 'B', labelC: 'Gainage', retired: true, pad: ['s1'], padLabel: 'B' });
+    // Sans séance faite dedans : supprimée pour de bon (test plus haut, rien de gardé)
+    const gone = call(`${PERSO}
+      drop(ipad, 'u_x', 's2'); iphone.programmes.u_x.timers.s1 = 1796000000000;
+      sync(); return 's2' in iphone.userProgrammes.u_x.sessions;`);
+    assert.equal(gone, false);
+  });
+
   test('synchro à trois voies : base des séances absente ou abîmée, règle d\'avant', () => {
     for (const spoil of ['delete meta.progBase.sessions', 'meta.progBase.sessions.u_x.s2.label = "x"']) {
       const r = call(`${PERSO}
