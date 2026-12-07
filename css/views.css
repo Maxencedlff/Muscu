@@ -36,6 +36,15 @@
 .add-prog-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 32px; }
 .add-prog-row__name { font-size: var(--fs-subhead); font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .add-free-hint { color: var(--label2); font-size: var(--fs-footnote); text-align: center; margin: var(--sp-4) var(--gutter); line-height: 1.4; }
+/* Séance modifiée supprimée sur un autre appareil pendant la correction (js/features/add-session.js, editTargetGone) */
+.add-gone {
+  display: flex; align-items: flex-start; gap: 10px; margin: var(--sp-3) var(--gutter) 0; padding: 10px 14px;
+  border-radius: var(--r-md); background: var(--fill2); color: var(--label);
+  font-size: var(--fs-subhead); line-height: 1.35;
+}
+.add-gone > svg { flex-shrink: 0; margin-top: 1px; color: var(--orange-text); }
+.add-gone__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.add-gone__text b { font-weight: 600; }
 
 .date-row   { display: flex; align-items: center; gap: var(--sp-3); }
 .date-label { font-size: var(--fs-subhead); color: var(--label2); flex-shrink: 0; }

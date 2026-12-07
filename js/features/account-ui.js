@@ -110,9 +110,20 @@ function savedAtText(ts) {
   return `le ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} à ${time}`;
 }
 
+// « dans 12 s », « dans 5 min » : délai avant le prochain essai automatique (js/data/account.js, scheduleSyncRetry)
+function retryInText(at, now = Date.now()) {
+  const s = Math.max(1, Math.ceil((at - now) / 1000));
+  return s < 60 ? `dans ${s} s` : `dans ${Math.ceil(s / 60)} min`;
+}
+
 function syncStatusText() {
   if (account.syncing) return 'Sauvegarde…';
   if (account.error === 'offline') return 'Pas d\'Internet : sauvegarde dès que le réseau revient';
+  // Réseau là, serveur muet : jamais « Pas d'Internet » ; l'heure du prochain essai est dite
+  if (account.error === 'unreachable') {
+    if (account.retryAt) return `${account.netBack ? 'Réseau revenu' : 'Serveur injoignable'}, nouvel essai ${retryInText(account.retryAt)}`;
+    return account.netBack ? 'Réseau revenu, serveur injoignable pour le moment' : 'Serveur injoignable pour le moment';
+  }
   if (account.error === 'conflict') return 'Synchro en conflit avec un autre appareil, nouvel essai à la prochaine synchro';
   if (account.error) return `Sauvegarde impossible pour le moment. Les séances restent sur ${thisPhone()}, l'app réessaiera toute seule`;
   // Heure fixe plutôt que « il y a N min » : la ligne n'est redessinée qu'à la sauvegarde suivante
@@ -389,7 +400,21 @@ onAccountChange(kind => {
   if (status) status.textContent = syncStatusText();
   const btn = document.querySelector('[data-action="account-sync"]');
   if (btn) btn.disabled = account.syncing;
+  retryCountdown();
 });
+
+// Compte à rebours du prochain essai (« nouvel essai dans 12 s ») : la ligne d'état suit chaque seconde tant qu'un essai
+// est prévu, sans redessiner l'écran
+let retryTick = null;
+function retryCountdown() {
+  if (!account.retryAt) { clearInterval(retryTick); retryTick = null; return; }
+  if (retryTick) return;
+  retryTick = setInterval(() => {
+    if (!account.retryAt) { clearInterval(retryTick); retryTick = null; return; }
+    const status = document.getElementById('syncStatus');
+    if (status) status.textContent = syncStatusText();
+  }, 1000);
+}
 
 // ── Choix quand un autre compte se connecte ─────────────────
 
