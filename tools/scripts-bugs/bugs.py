@@ -100,6 +100,11 @@ class PiegeBase:
         « attendue » (le test vérifie un envoi que l'app fera au retour du réseau), triée à part dans le rapport."""
         return False
 
+    def hors_sujet(self, label):
+        """Raison (texte court) si l'échec de cette vérification du test ne dit rien de l'app sous ce piège (test écrit
+        pour un autre réglage : texte de taille normale…), sinon '' ; classé « hors sujet » dans le rapport, pas à trier."""
+        return ''
+
 
 # ─────────────────────────────────────────────────────────────
 #  Outils communs aux pièges
@@ -438,7 +443,11 @@ class Moteur:
             pendant = bool(self.piege.pendant())
         except Exception:
             pendant = False
-        self.ecrire('echec', label=str(label)[:600], journal=self.journal[-8:], pendant=pendant,
+        try:
+            hors = str(self.piege.hors_sujet(str(label)) or '')
+        except Exception:
+            hors = ''
+        self.ecrire('echec', label=str(label)[:600], journal=self.journal[-8:], pendant=pendant, hors_sujet=hors,
                     capture=self.capture(self.page_courante, 'echec'))
 
     # ── gestes ──
