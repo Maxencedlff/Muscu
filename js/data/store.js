@@ -544,6 +544,8 @@ function cleanHistoryEntry(h) {
   if (typeof h.id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(h.id)) h.id = uid();
   if (h.healthSaved !== undefined && h.healthSaved !== true) delete h.healthSaved;   // app iOS : déjà envoyée à Santé
   if (h.hidden !== undefined && h.hidden !== true) delete h.hidden;   // masquée aux abonnés (social), absent sinon
+  // Fin d'une séance passée minuit, datée de son début (entryEnd, js/core/util.js) : après le début, au plus SESSION_MAX_MS
+  if (h.endedAt !== undefined && !(Number.isFinite(h.endedAt) && h.endedAt > h.date && h.endedAt - h.date <= SESSION_MAX_MS)) delete h.endedAt;
   // Note de séance (bilan) : un texte ou rien. Jamais coupée ici (lancement, synchro, restauration) : seule la saisie est
   // bornée (SESSION_NOTES_MAX) ; une note plus longue d'avant reste entière, le serveur la garde dans sessions.data
   if (h.notes !== undefined && typeof h.notes !== 'string') delete h.notes;
@@ -728,15 +730,18 @@ function save(quiet = false) {
   }
 }
 
-// Date de la dernière séance d'une catégorie d'un programme, null s'il n'y en a aucune
+// Date de la dernière séance d'une catégorie d'un programme (sa fin : séance passée minuit, entryEnd), null s'il n'y en
+// a aucune
 function latestSessionDate(progKey, cat, d = data) {
   return (d.history || [])
     .filter(h => h.category === cat && entryProg(h) === progKey)
-    .reduce((best, h) => (best === null || h.date > best ? h.date : best), null);
+    .reduce((best, h) => (best === null || entryEnd(h) > best ? entryEnd(h) : best), null);
 }
 
 // Délais de récupération du programme actif : avancés jusqu'à la dernière séance de l'historique.
 // Une séance plus ancienne ne recule jamais un délai ; « Passer le délai » est gardé à part (skipped).
+// Séance datée dans le futur : le délai prend sa date telle quelle (la même sur tous les appareils, jamais renvoyée
+// d'un appareil à l'autre) ; c'est la lecture qui la ramène à l'heure de sa découverte (clockSeenAt).
 function syncTimersFromHistory() {
   onActiveProgramme(() => {
     const p = prog();
@@ -751,7 +756,7 @@ function syncTimersFromHistory() {
 // Séance retirée de l'historique : si c'est elle qui fixait le délai, il recule à la précédente
 function releaseTimer(entry) {
   const p = data.programmes[entryProg(entry)];
-  if (!p?.timers || p.timers[entry.category] !== entry.date) return;
+  if (!p?.timers || p.timers[entry.category] !== entryEnd(entry)) return;
   p.timers[entry.category] = latestSessionDate(entryProg(entry), entry.category);
 }
 

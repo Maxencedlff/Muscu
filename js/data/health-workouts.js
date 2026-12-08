@@ -72,8 +72,8 @@ function loggedInHistory(w, history) {
       .reduce((a, e) => a + (e.sets || []).reduce((b, s) => b + (parseInt(s.reps) || 0), 0), 0);
     if (!minutes) return false;
     if (h.duration > 0) {
-      const start = h.date - h.duration;
-      const overlap = Math.min(w.end, h.date) - Math.max(w.start, start);
+      const start = entryStart(h);
+      const overlap = Math.min(w.end, entryEnd(h)) - Math.max(w.start, start);
       return overlap > 0.5 * Math.min(w.end - w.start, h.duration);
     }
     return Math.abs(minutes - w.duration / 60) <= LOGGED_DURATION_TOLERANCE * (w.duration / 60);

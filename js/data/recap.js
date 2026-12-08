@@ -41,7 +41,8 @@ function recapPeriod(kind, ts = Date.now(), now = Date.now()) {
     key = 'w' + localISO(start);
     const a = new Date(start), b = new Date(addDays(start, 6));
     const yr = b.getFullYear() !== thisYear ? ` ${b.getFullYear()}` : '';
-    const day = (x, style) => x.toLocaleDateString('fr-FR', { day: 'numeric', ...(style ? { month: style } : {}) });
+    // « 1er – 7 mars » : jour par fmtDayNum, mois lu à chaque appel (fuseau du moment, comme weekStart)
+    const day = (x, style) => `${fmtDayNum(x)}${style ? ` ${x.toLocaleDateString('fr-FR', { month: style })}` : ''}`;
     label = a.getMonth() === b.getMonth() ? `${day(a)} – ${day(b, 'long')}${yr}` : `${day(a, 'long')} – ${day(b, 'long')}${yr}`;
     short = a.getMonth() === b.getMonth() ? `${day(a)} – ${day(b, 'short')}${yr}` : `${day(a, 'short')} – ${day(b, 'short')}${yr}`;
   } else if (kind === 'month') {
@@ -82,7 +83,7 @@ function recapSessions(history, p) {
 function recapTotals(sessions) {
   return sessions.reduce((t, h) => {
     t.sessions++;
-    t.duration += h.duration > 0 ? h.duration : 0;
+    t.duration += boundDuration(h.duration);   // jamais négative (horloge changée pendant la séance)
     t.volume   += sessionVolume(h.exercises || [], entryBodyKg(h));
     t.sets     += (h.exercises || []).reduce((a, e) => a + workSets(e.sets).length, 0);
     return t;
@@ -218,7 +219,7 @@ function recapGainPct(rec) {
 }
 function recapRecordTexts(rec) {
   const u = unitLbl(), r = rec.rec, b = rec.before?.value ?? null, has = b != null;
-  const day = ts => new Date(ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  const day = ts => fmtDate(ts, 'dayMonth');
   const since = rec.before?.date ? ` depuis ton record du ${day(rec.before.date)}` : '';
   const g = recapRecordGain(rec), gain = g ? `${g}${since}` : '';   // même gain que la liste (recapRecordGain)
   const reps = `× ${plural(rec.r, 'rep', 'reps')}`;
@@ -303,15 +304,15 @@ const RECAP_SLOTS = [
   ['matin', 'le matin', 5, 12], ['midi', 'le midi', 12, 14], ['apres-midi', 'l\'après-midi', 14, 18],
   ['soir', 'le soir', 18, 23], ['nuit', 'la nuit', 23, 5],
 ];
-// Heure de début d'une séance : la date d'une séance enregistrée est sa fin (summary.js, comme
-// health-workouts.js), le début est donc date − durée
-const recapStartOf = h => h.date - (h.duration > 0 ? h.duration : 0);
+// Heure de début d'une séance (entryStart, js/core/util.js) : la date d'une séance enregistrée est sa fin, son début
+// date − durée ; une séance passée minuit (depuis le 08/12) est datée de son début, sa fin est dans endedAt
+const recapStartOf = h => entryStart(h);
 function recapSlotOf(ts) {
   const h = new Date(ts).getHours();
   return (RECAP_SLOTS.find(([, , a, b]) => h >= a && h < b) || RECAP_SLOTS.at(-1))[0];
 }
 function recapFavSlot(sessions) {
-  const counts = {}, timed = sessions.filter(h => h.duration > 0);
+  const counts = {}, timed = sessions.filter(h => boundDuration(h.duration) > 0);
   timed.forEach(h => { const s = recapSlotOf(recapStartOf(h)); counts[s] = (counts[s] || 0) + 1; });
   const fav = recapFavourite(counts);
   if (!fav) return null;
@@ -400,7 +401,7 @@ function recapProfile(history, p, sessions, favSlot, favDay, now = Date.now()) {
       lines.push(['Bien réparti', `${recapCap(even.slice(0, -1).join(', '))} et ${even.at(-1)} : chacun plus de ${Math.round(RECAP_ALL_BODY.share * 100)}\u00a0% de tes séries`]);
     }
   }
-  const timed = sessions.filter(h => h.duration > 0);
+  const timed = sessions.filter(h => boundDuration(h.duration) > 0);
   if (timed.length >= 2 && timed.every(h => recapSlotOf(recapStartOf(h)) === 'matin' && new Date(recapStartOf(h)).getHours() < RECAP_EARLY_HOUR)) {
     lines.push(['Tôt le matin', `Toujours commencé avant ${RECAP_EARLY_HOUR} h · ${timed.length} séances ${recapTimedOf(timed.length, sessions.length)}`]);
   } else if (favSlot) lines.push(recapSlotLine(favSlot));
@@ -546,7 +547,7 @@ function recapDefis(p, now = Date.now(), d = data) {
 // « cette semaine » ou « la semaine du 19 octobre », « en octobre » (« en octobre 2025 » une autre année), « en 2026 »
 function recapDefiSpan(p, now = Date.now()) {
   const thisYear = new Date(now).getFullYear(), y = new Date(p.start).getFullYear();
-  if (p.kind === 'week') return now >= p.start && now < p.end ? 'cette semaine' : `la semaine du ${new Date(p.start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`;
+  if (p.kind === 'week') return now >= p.start && now < p.end ? 'cette semaine' : `la semaine du ${fmtDate(p.start, 'dayMonth')}`;
   if (p.kind === 'month') return `en ${RECAP_MONTH_NAME(new Date(p.start).getMonth())}${y !== thisYear ? ` ${y}` : ''}`;
   return `en ${y}`;
 }
@@ -619,7 +620,7 @@ const RECAP_SUMMARY_LINES = 4;   // lignes du dernier écran (au-delà, l'image 
 
 // Date d'un fait dans le texte : « 4 octobre » (mois, année), « jeudi 15 octobre » (semaine)
 function recapDay(ts, kind) {
-  return new Date(ts).toLocaleDateString('fr-FR', { ...(kind === 'week' ? { weekday: 'long' } : {}), day: 'numeric', month: 'long' });
+  return fmtDate(ts, kind === 'week' ? 'day' : 'dayMonth');
 }
 
 // Palier de séances franchi dans la semaine ou le mois (le plus haut), en une phrase : « Ce mois-ci : ta
@@ -695,7 +696,7 @@ function recapPages(st) {
       lead, title: r.name, value: t.to, unit: t.unit, from: t.from,
       caption: t.sub,
       box: t.gain ? `${recapGainPct(r)}${t.since}` : '',
-      curve: !many && r.curve ? r.curve.map(x => ({ date: x.date, w: x.w, label: new Date(x.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) })) : null,
+      curve: !many && r.curve ? r.curve.map(x => ({ date: x.date, w: x.w, label: fmtDate(x.date, 'short') })) : null,
       listTitle: rest.length ? (rest.length > 1 ? 'Autres records' : 'Autre record') : '',
       list: rest.slice(0, RECAP_OTHER_RECORDS).map(x => ({ name: x.name, value: recapNb(x.value), gain: recapGainPct(x) })),
       more: rest.length > RECAP_OTHER_RECORDS ? `et ${plural(rest.length - RECAP_OTHER_RECORDS, 'autre record', 'autres records')}` : '',
@@ -719,7 +720,7 @@ function recapPages(st) {
       bars: st.months ? { values: st.months, top: st.topMonth ? st.topMonth.m : -1 } : null,
       box: st.topMonth ? `Mois le plus actif : ${st.topMonth.label}, ${plural(st.topMonth.count, 'séance', 'séances')}` : '', share: 'Partager' };
   } else if (recapRegShown(reg)) {
-    const short = ts => new Date(ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+    const short = ts => fmtDate(ts, 'short');
     streak = { id: 'streak', tone: 'accent', kicker: 'RÉGULARITÉ', value: String(reg.hit), unit: kind === 'week' ? '' : `sur ${reg.total}`,
       caption: kind === 'week' ? `semaines sur les ${reg.total} dernières avec ${reg.target} séances ou plus` : `semaines avec ${reg.target} séances ou plus`,
       note: recapRegIsUsual(reg)

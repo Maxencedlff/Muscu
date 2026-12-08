@@ -115,9 +115,9 @@ function mergeBlocks(blocks) {
 function healthWorkoutPlan(h, { kg = null, typicalMs = 60 * 60_000 } = {}) {
   const exercises = (h?.exercises || []).filter(ex => workSets(ex.sets || []).length);
   if (!exercises.length) return [];
-  const timed = h.duration > 0;
-  const dur = timed ? h.duration : typicalMs;
-  const start = timed ? h.date - dur : h.date, end = start + dur;
+  const timed = boundDuration(h.duration) > 0;
+  const dur = timed ? boundDuration(h.duration) : typicalMs;
+  const start = timed ? entryStart(h) : h.date, end = start + dur;
 
   const isMachineCardio = ex => measureOf(ex) === 'cardio' && !!HEALTH_MACHINE_ACTIVITY[machineOf(ex)?.name];
   let blocks = [];

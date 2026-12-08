@@ -170,7 +170,7 @@ function historyCell(h, index, labels) {
   const other  = progId !== data.activeProgramme && progId !== FREE;
   const parts  = [plural((h.exercises || []).length, 'exercice', 'exercices')];
   if (vol > 0) parts.push(fmtVolume(vol));
-  if (h.duration) parts.push(fmtDuration(h.duration));
+  if (boundDuration(h.duration)) parts.push(fmtDuration(boundDuration(h.duration)));   // durée impossible (négative) : rien
   // Records de la séance (recordCount, js/data/records.js : même règle que le bilan et Progrès) : médaille et nombre, à
   // côté de la date
   const recs = recordCount(h);
@@ -316,7 +316,7 @@ function renderHistoryDetail(id) {
   // L'heure n'a de sens que pour une séance chronométrée (une séance passée n'a pas d'heure)
   // « · 13:11 » d'un seul tenant (.hdhead__time, nowrap) : l'heure ne se coupe jamais (« 1 / 3:11 » en AX33) ni ne
   // laisse son point seul en bout de ligne ; il passe à la ligne entier si la date remplit déjà la ligne
-  if (h.duration) when = `${esc(when)} <span class="hdhead__time">·\u00a0${fmtTime(h.date)}</span>`;
+  if (h.duration) when = `${esc(when)} <span class="hdhead__time">·\u00a0${esc(entryTimeText(h))}</span>`;   // passée minuit : « 23:50 → 00:10 »
   const vol   = sessionVolume(h.exercises || [], entryBodyKg(h));
   const nSets = (h.exercises || []).reduce((a, e) => a + workSets(e.sets).length, 0);   // séries de travail
   const index = chosenMusclesIndex();
@@ -341,7 +341,7 @@ function renderHistoryDetail(id) {
           ${art}
         </section>
         <div class="tiles">
-          <div class="tile"><span class="tile__val num">${h.duration ? fmtDuration(h.duration) : '—'}</span><span class="tile__lbl">Durée</span></div>
+          <div class="tile"><span class="tile__val num">${boundDuration(h.duration) ? fmtDuration(boundDuration(h.duration)) : '—'}</span><span class="tile__lbl">Durée</span></div>
           <div class="tile"><span class="tile__val num">${vol > 0 ? fmtVolume(vol) : '—'}</span><span class="tile__lbl">Soulevé</span></div>
           <div class="tile"><span class="tile__val num">${nSets}</span><span class="tile__lbl">${nSets > 1 ? 'Séries' : 'Série'}</span></div>
         </div>

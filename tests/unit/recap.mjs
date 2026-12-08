@@ -446,7 +446,7 @@ export default function ({ test, run, reset, assert, app, sameJSON }) {
     const pg = app.recapPages(st).find(p => p.id === 'records');
     assert.equal(pg.kicker, '6 RECORDS CE MOIS-CI');
     assert.equal(pg.lead, 'Plus forte progression', 'dit pourquoi celui-là (la période est dans le surtitre)');
-    assert.equal(pg.box, '+1\u00a0kg (+10\u00a0%) depuis ton record du 1 octobre');
+    assert.equal(pg.box, '+1\u00a0kg (+10\u00a0%) depuis ton record du 1er octobre');
     assert.equal(pg.listTitle, 'Autres records');
     sameJSON(pg.list.map(x => [x.name, x.gain]), [['Leg curl machine', '+2,5\u00a0kg (+6\u00a0%)'], ['Squat barre', '+5\u00a0kg (+5\u00a0%)'], ['Extension quadriceps', '+2,5\u00a0kg (+5\u00a0%)']]);
     assert.equal(pg.list[1].value, '105\u00a0kg\u00a0×\u00a08');

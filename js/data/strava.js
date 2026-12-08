@@ -98,7 +98,7 @@ function stravaDescription(h) {
   const done = (h.exercises || []).filter(e => stravaDoneSets(e).length);
   const nSets = done.reduce((a, e) => a + stravaDoneSets(e).length, 0);
   const vol = sessionVolume(done, null);
-  const head = [fmtDuration(h.duration), plural(nSets, 'série', 'séries'), vol > 0 ? fmtVolume(vol) : '']
+  const head = [fmtDuration(boundDuration(h.duration)), plural(nSets, 'série', 'séries'), vol > 0 ? fmtVolume(vol) : '']
     .filter(Boolean).join(' · ').replace(/ /g, ' ');
   const lines = [head, ''];
   for (const e of done) {
@@ -113,8 +113,8 @@ function stravaDescription(h) {
 // Séance qu'on peut envoyer : voir l'en-tête
 function stravaExportable(h, nowMs = Date.now()) {
   if (!h || typeof h !== 'object' || isHealthEntry(h) || isImportedEntry(h) || !STRAVA_ID_RE.test(String(h.id || ''))) return false;
-  if (!(h.duration >= 60_000) || !Number.isFinite(h.date)) return false;
-  const start = h.date - h.duration;
+  if (!(boundDuration(h.duration) >= 60_000) || !Number.isFinite(h.date)) return false;
+  const start = entryStart(h);
   if (start < nowMs - STRAVA_PAST_DAYS * 86400_000 || start > nowMs + 3600_000) return false;
   return (h.exercises || []).some(e => stravaDoneSets(e).length > 0);
 }
@@ -125,8 +125,8 @@ function stravaActivity(h, nowMs = Date.now()) {
   const name = String(rawLabel(h.category, entryProg(h)) || 'Séance').replace(/\s+/g, ' ').trim().slice(0, 100) || 'Séance';
   return {
     session_id: h.id, name, ...stravaSport(h),
-    start_date_local: stravaLocalDate(h.date - h.duration),
-    elapsed_time: Math.min(86400, Math.round(h.duration / 1000)),
+    start_date_local: stravaLocalDate(entryStart(h)),
+    elapsed_time: Math.min(86400, Math.round(boundDuration(h.duration) / 1000)),   // borne du serveur, en plus de SESSION_MAX_MS
     description: stravaDescription(h),
   };
 }

@@ -156,7 +156,7 @@ function sessionReview(row, rows) {
     bodyKg,
     prev,
     volDelta: prev ? volumeDelta(both ? volume : reviewVolume(s.exercises), reviewVolume(prev.s.exercises, both ? prevKg : null)) : null,
-    durGap: prev ? durationDelta(s.duration, prev.s.duration) : null,
+    durGap: prev ? durationDelta(boundDuration(s.duration), boundDuration(prev.s.duration)) : null,
     exercises: s.exercises.map(ex => {
       const p = prevExercise(ex, row, rows);
       return { ex, volume: reviewExVolume(ex, bodyKg), reps: doneSets(ex).reduce((a, x) => a + (parseInt(x.reps) || 0), 0), prev: p, trend: p ? exerciseTrend(ex, p.ex) : null };

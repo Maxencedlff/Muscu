@@ -27,7 +27,7 @@ function restoreFromTrash(id) {
   renoteRecords(entry);   // records notés de la séance et de celles d'après (js/data/records.js)
   // Le délai de récupération reprend la date de la séance si elle est la plus récente de sa catégorie
   const timers = data.programmes[entryProg(entry)]?.timers;
-  if (timers && entry.date > (timers[entry.category] || 0)) timers[entry.category] = entry.date;
+  if (timers && entryEnd(entry) > (timers[entry.category] || 0)) timers[entry.category] = entryEnd(entry);
   return entry;
 }
 

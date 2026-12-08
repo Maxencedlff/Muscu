@@ -19,7 +19,7 @@ function newsletterSubText() {
   if (!st) return newsletter.error ? `Lettre d'information indisponible. ${newsletterErrorText(newsletter.error)}` : 'Chargement…';
   if (!st.hasEmail) return NEWSLETTER_NO_EMAIL_TEXT;
   return st.subscribed && st.consentedAt
-    ? `Inscrit depuis le ${new Date(st.consentedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`
+    ? `Inscrit depuis le ${fmtDate(st.consentedAt, 'dayMonthYear')}`
     : 'Désactivée';
 }
 

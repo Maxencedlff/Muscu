@@ -28,16 +28,20 @@ function fmtWait(ms) {
 // cette séance, sinon null.
 const CARDIO_RECOVERY_H = 24;
 function catStatus(cat, now = Date.now()) {
-  const p = prog();
-  const cd = getCooldown(cat) * 3600_000, skipped = p.skipped?.[cat] ?? -Infinity;
-  const own = p.timers[cat] || null;
+  // Délai et délai passé lus tels qu'ils comptent ici : une date du futur vaut l'heure de sa découverte (clockSeenAt)
+  const pid = progFocusId();
+  const cd = getCooldown(cat) * 3600_000, skipped = skippedSeen(pid, cat, now) ?? -Infinity;
+  const own = timerSeen(pid, cat, now) || null;
   let best = own && own > skipped ? { date: own, readyAt: own + cd, by: null } : null;
   const rec = sessionRecovery(cat, { cd, after: skipped });
   if (rec && rec.readyAt > (best?.readyAt || 0)) {
     const e = rec.entry, mine = e.category === cat && entryProg(e) === data.activeProgramme;
     best = { date: rec.date, readyAt: rec.readyAt, by: mine ? null : rec };
   }
-  const last = best?.date ?? null, readyAt = best?.readyAt || 0;
+  const last = best?.date ?? null;
+  // Jamais plus que la récupération normale : une séance datée après maintenant (horloge en avance, autre appareil) compte
+  // comme faite maintenant, pas dans des semaines (« Prête dans 94 j », tour « programmes et dates » du 07/12)
+  const readyAt = best ? best.readyAt - Math.max(0, best.date - now) : 0;
   const remaining = last ? readyAt - now : 0;
   return { last, readyAt, remaining, ready: remaining <= 0, by: remaining > 0 ? best.by : null };
 }
@@ -48,20 +52,31 @@ function catStatus(cat, now = Date.now()) {
 // { date, entry }. Une sortie de Santé trop courte (trajet détecté par la montre) ne compte pas
 // (healthCountsForRecovery) ; elle reste affichée dans l'Historique.
 // Gardé tant que l'historique, Santé et les muscles déclarés ne changent pas (l'accueil le lit pour chaque séance).
+// Fin de la séance (passée minuit : endedAt) ; datée dans le futur (horloge avancée puis remise à l'heure, autre appareil
+// en avance) : l'heure où cet appareil l'a vue (entryEndSeen, js/data/store.js). Sa date n'est jamais changée :
+// l'Historique et le calendrier l'affichent telle quelle.
+function recoveryDateOf(entry, now) {
+  return entryEndSeen(entry, now);
+}
 let muscleLastCache = { key: null, map: null };
 function muscleLastWorked() {
-  const h = data.history || [], fromHealth = healthEntries().filter(healthCountsForRecovery);
-  const key = `${h.length}:${h[0]?.id}:${h[0]?.date}:${fromHealth.length}:${fromHealth[0]?.id}:${JSON.stringify(data.exerciseMuscles || {})}:${JSON.stringify([...chosenMusclesIndex()])}`;
+  const h = data.history || [], fromHealth = healthEntries().filter(healthCountsForRecovery), now = Date.now();
+  // Séances datées dans le futur : la clé change quand l'une d'elles passe la marge ou quand son délai bouge
+  const ahead = h.filter(x => isFutureDate(entryEnd(x), now)).map(x => `${x.id}@${recoveryDateOf(x, now)}`).join(',');
+  const key = `${h.length}:${h[0]?.id}:${h[0]?.date}:${fromHealth.length}:${fromHealth[0]?.id}:${ahead}:${JSON.stringify(data.exerciseMuscles || {})}:${JSON.stringify([...chosenMusclesIndex()])}`;
   if (muscleLastCache.key === key) return muscleLastCache.map;
   const map = new Map(), index = chosenMusclesIndex();
-  [...h, ...fromHealth].forEach(entry => (entry.exercises || []).forEach(e => {
-    if (!(e.sets || []).some(s => (parseInt(s?.reps) || 0) > 0)) return;
-    const kind = measureOf(e) === 'cardio' ? 'cardio' : 'force';
-    exerciseMuscles(e, index).primary.forEach(m => {
-      const w = map.get(m) || {};
-      if (!(w[kind]?.date >= entry.date)) { w[kind] = { date: entry.date, entry }; map.set(m, w); }
+  [...h, ...fromHealth].forEach(entry => {
+    const date = recoveryDateOf(entry, now);
+    (entry.exercises || []).forEach(e => {
+      if (!(e.sets || []).some(s => (parseInt(s?.reps) || 0) > 0)) return;
+      const kind = measureOf(e) === 'cardio' ? 'cardio' : 'force';
+      exerciseMuscles(e, index).primary.forEach(m => {
+        const w = map.get(m) || {};
+        if (!(w[kind]?.date >= date)) { w[kind] = { date, entry }; map.set(m, w); }
+      });
     });
-  }));
+  });
   muscleLastCache = { key, map };
   return map;
 }
@@ -202,8 +217,8 @@ function cellStatusHtml(cat) {
 function sessionMinutes(cat, progId = progFocusId()) {
   const p = progId;
   const durs = (data.history || [])
-    .filter(h => h.category === cat && entryProg(h) === p && h.duration > 5 * 60000)
-    .slice(0, 5).map(h => h.duration).sort((a, b) => a - b);
+    .filter(h => h.category === cat && entryProg(h) === p && boundDuration(h.duration) > 5 * 60000)
+    .slice(0, 5).map(h => boundDuration(h.duration)).sort((a, b) => a - b);
   const exs = data.programmes[p]?.exercises?.[cat] || (PROGRAMMES[p]?.defaults?.[cat] || []).map(([, sets]) => ({ sets }));
   const ms = durs.length ? durs[Math.floor(durs.length / 2)]
     : exs.reduce((a, ex) => a + (ex.sets || 0), 0) * 150_000;
@@ -497,7 +512,9 @@ async function sessionActions(cat) {
   if (choice === 'order') return openSessionOrder();
   if (choice === 'skip') {
     const p = prog();
-    (p.skipped ||= {})[cat] = Date.now();
+    // Jamais avant le délai enregistré (séance datée dans le futur par une horloge en avance) : sinon le nettoyage le
+    // retirerait ; il compte ici à l'heure de sa découverte (skippedSeen)
+    (p.skipped ||= {})[cat] = Math.max(Date.now(), p.timers?.[cat] || 0);
     save(); render();
     showToast(`${rawLabel(cat)} est disponible`);
     return;

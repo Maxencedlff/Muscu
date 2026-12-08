@@ -61,7 +61,7 @@ function buildSummary(entry) {
   });
   const records = [...noted.map(r => ({ name: r.ex, label: notedLabel(r), txt: notedValueTxt(r) })), ...e1rm];
   return {
-    id: entry.id, programme: entry.programme, category: entry.category, date: entry.date,
+    id: entry.id, programme: entry.programme, category: entry.category, date: entry.date, endedAt: entry.endedAt,
     duration: entry.duration, sets: entry.exercises.reduce((a, e) => a + workSets(e.sets).length, 0),   // séries de travail
     volume: cur, delta: prevH ? curCommon - prev : null, records, rows,
     recordCount: noted.length,   // « N records battus » : la règle de l'historique et de Progrès (recordCount), sans le 1RM estimé
@@ -207,7 +207,7 @@ function renderSummary() {
   if (!sm) return renderDashboard();
   const meta = sessionMeta(sm.category, sm.programme);
   const h    = data.history.find(x => x.id === sm.id);
-  const date = fmtDate(sm.date, 'day') + ' · ' + fmtTime(sm.date);
+  const date = fmtDate(sm.date, 'day') + ' · ' + entryTimeText(sm);   // passée minuit : « dimanche 28 février · 23:50 → 00:10 »
   // Médailles animées au premier affichage seulement (le bilan se redessine : poids du corps, muscles…)
   const pop = !sm.shown;
   sm.shown = true;
@@ -286,7 +286,7 @@ function flushSummaryNotes() {
 
 // Feuille « Terminer la séance ? » : 'save', 'discard' ou rien (continuer)
 function askFinishSession(done, total) {
-  const dur = fmtDuration(Date.now() - activeSession.startedAt);
+  const dur = fmtDuration(boundDuration(Date.now() - activeSession.startedAt));
   return dialog({ type: 'sheet',
     title: done ? 'Terminer la séance ?' : 'Aucune série validée',
     message: done ? `${done} / ${total} séries · ${dur}` : 'Valide au moins une série pour enregistrer la séance.',
@@ -306,12 +306,17 @@ function leaveSession(message) {
 
 // Entrée d'historique : seules les séries validées, exercices vides écartés
 function sessionHistoryEntry(sp, sc) {
+  const end = Date.now(), start = activeSession.startedAt;
+  // Passée minuit (commencée la veille, finie ce jour) : datée de son début, fin gardée dans endedAt (entryEnd, js/core/util.js).
+  // Pas pour une horloge changée pendant la séance (début après la fin, ou plus long que SESSION_MAX_MS)
+  const overnight = Number.isFinite(start) && start < end && end - start <= SESSION_MAX_MS && localISO(start) !== localISO(end);
   const entry = {
     id:         uid(),
     programme:  sp,
     category:   sc,
-    date:       Date.now(),
-    duration:   Date.now() - activeSession.startedAt,
+    date:       overnight ? start : end,
+    ...(overnight ? { endedAt: end } : {}),
+    duration:   boundDuration(end - start),   // jamais négative ni de plusieurs jours (horloge changée)
     notes:      hasVisible(sessionNotes) ? clipText(sessionNotes.trim(), SESSION_NOTES_MAX).trim() : '',
     ...(storableBodyKg() ? { bodyKg: storableBodyKg() } : {}),
     ...(newSessionHidden() ? { hidden: true } : {}),   // Réglages › Social et coach › Séances visibles par défaut éteint
@@ -353,7 +358,7 @@ async function saveSessionEntry() {
   const entry     = sessionHistoryEntry(sp, sc);
   // Records battus, notés dans la séance (partagés avec elle : amis, coach) ; tableau vide sans record
   entry.records   = sessionRecords(entry, data.history);
-  timers[sc] = entry.date;
+  timers[sc] = entryEnd(entry);   // récupération depuis la fin, même datée de la veille (passée minuit)
   data.history.unshift(entry);
   recomputePRFromHistory();
   if (save(true)) return entry;

@@ -48,6 +48,7 @@ const SCRIPTS = [
   'js/data/design.js',
   'js/data/plan-aliases.js',
   'js/data/store.js',
+  'js/data/clock-seen.js',
   'js/data/records.js',
   'js/data/accessors.js',
   'js/data/goals.js',
@@ -2394,6 +2395,8 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 
 // ── Dates du calendrier : semaines, jours écoulés (tests dans dates.mjs) ──
 (await import('./dates.mjs')).default({ test, run, reset, assert, app });
+// ── Horloge changée, durées impossibles, « 1er » du mois, heures d'un programme importé, 07/12 (tests dans horloge.mjs) ──
+(await import('./horloge.mjs')).default({ test, run, reset, assert });
 // ── Séances et exercices : programme, clés, volume (tests dans entries.mjs) ──
 (await import('./entries.mjs')).default({ test, run, reset, assert, app, sameJSON });
 // ── Tempo : notation, préréglages, sens de départ, phrase d'aide, horloge des phases (tests dans tempo.mjs) ──

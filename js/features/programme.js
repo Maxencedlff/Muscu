@@ -72,7 +72,10 @@ function progSquareHtml(id, pm) {
   if (focus) return `<span class="psq psq--img" aria-hidden="true"><img class="mgc__img" src="img/muscles/${focus}.webp" alt="" width="600" height="400" decoding="async"></span>`;
   const levels = exs.length ? programmeLevels(exs) : {};
   if (Object.keys(levels).length) return `<span class="psq psq--body" aria-hidden="true">${bodyMapHtml(levels, { view: 'both' })}</span>`;
-  return `<span class="psq">${esc(pm.name.charAt(0).toUpperCase())}</span>`;
+  // Programme sans exercice : vignette de la même taille que les autres (noms alignés), première lettre ou chiffre du nom
+  // (« <b>Prise… » donnait « < »), sinon un haltère
+  const letter = String(pm.name || '').match(/[\p{L}\p{N}]/u)?.[0];
+  return `<span class="psq psq--empty" aria-hidden="true">${letter ? esc(letter.toUpperCase()) : icon('dumbbell', 20)}</span>`;
 }
 
 // Séance du programme en carte illustrée, comme « Autres séances » sur l'accueil : nom, muscles, exercices, séries et
@@ -181,7 +184,7 @@ function renderMyProgrammes() {
   const info = id => {
     const pm = progMeta(id), keys = sessionKeys(id);
     const names = isUserProg(id)
-      ? (keys.map(k => esc(rawLabel(k, id))).join(' · ') || 'Aucune séance')
+      ? (keys.map(k => esc(sessionTitle(k, id))).join(' · ') || 'Aucune séance')   // copie de PPL : « Pousser · Tirer · Jambes », comme sa page
       : Object.values(pm.sessions).map(x => sessionPlainName(x.label) || x.label).join(' · ');
     return { pm, names };
   };

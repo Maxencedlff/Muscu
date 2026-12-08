@@ -320,7 +320,7 @@ function dietMealPlanRowHtml(x, day) {
 function dietReuseDayWord(from, day) {
   const t = new Date(`${day}T12:00:00`).getTime();
   if (localISO(t - 86400000) === from) return 'd\'hier';
-  return `du ${new Date(`${from}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' })}`;
+  return `du ${fmtDate(new Date(`${from}T12:00:00`), 'weekdayNum')}`;
 }
 function dietMealReuseRowHtml(meal, day) {
   const d0 = day || dietDayKey(), src = dietMealReuseSource(data, data.dietActive, meal.id, d0);

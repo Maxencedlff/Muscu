@@ -107,7 +107,7 @@ function savedAtText(ts) {
   const days = daysAgo(ts);
   if (days <= 0) return `aujourd'hui à ${time}`;
   if (days === 1) return `hier à ${time}`;
-  return `le ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} à ${time}`;
+  return `le ${fmtDate(d, 'short')} à ${time}`;
 }
 
 // « dans 12 s », « dans 5 min » : délai avant le prochain essai automatique (js/data/account.js, scheduleSyncRetry)
