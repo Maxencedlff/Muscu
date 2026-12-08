@@ -44,15 +44,40 @@ function progFieldLists(doc) {
   if (isPlainObj(doc.userProgrammes)) for (const [id, up] of Object.entries(doc.userProgrammes)) if (isPlainObj(up)) out[id] = progFieldsOf(up);
   return out;
 }
-// progs absent (base notée avant ce champ) : hors de l'empreinte (stableJson ignore undefined), la base reste valable
-const progBaseHash = b => syncHash({ programmes: b.programmes, myProgrammes: b.myProgrammes, sessions: b.sessions, progs: b.progs });
+// Réglages simples du profil (objectif de la semaine, unité, repos par défaut…), à trois voies eux aussi : l'objectif changé
+// sur l'iPad n'est plus annulé parce que l'iPhone a fait une séance ou changé un exercice avant de synchroniser
+// (scripts bugs T03, deux-appareils.mjs). Absents de la base (notée par une version d'avant) : la règle d'avant
+const PROFILE_SETTINGS = ['activeProgramme', 'defaultRest', 'unit', 'weeklyGoal', 'exEquip', 'onboarded', 'sideFirst', 'silhouette', 'level', 'sessionVisibleDefault'];
+function profileSettingsOf(doc) {
+  const out = {};
+  for (const k of PROFILE_SETTINGS) if (doc?.[k] !== undefined) out[k] = JSON.parse(JSON.stringify(doc[k]));
+  return out;
+}
+// progs, settings absents (base notée avant ces champs) : hors de l'empreinte (stableJson ignore undefined), la base reste valable
+const progBaseHash = b => syncHash({ programmes: b.programmes, myProgrammes: b.myProgrammes, sessions: b.sessions, progs: b.progs, settings: b.settings });
 // Base enregistrée en même temps que l'empreinte du profil du compte (meta.profileHash) : partout où l'appareil sait
 // ce qu'il y a sur le compte (identique, reçu, envoyé). ph : l'empreinte qu'elle accompagne. Une version d'avant ce
 // champ (retour arrière de l'app) met à jour meta.profileHash sans toucher la base : périmée, elle est refusée
+// Profil envoyé dont la réponse peut se perdre (réseau coupé après l'écriture du serveur) : ce qu'il faudrait noter s'il
+// est arrivé. Relu tel quel du compte ensuite (même empreinte), c'est le nôtre : la base commune devient lui, sinon
+// nos propres changements y passeraient pour des changements faits ailleurs (un exercice supprimé ici revenait)
+function noteProfileInflight(meta, doc, hash = syncHash(doc)) {
+  const tmp = { userId: meta.userId };
+  noteServerProfile(tmp, doc, hash);
+  meta.profileInflight = { profileHash: tmp.profileHash, profileCore: tmp.profileCore, dietPlans: tmp.dietPlans, progBase: tmp.progBase };
+}
+function adoptProfileInflight(meta, remoteHash) {
+  const f = meta.profileInflight;
+  if (!f || typeof f !== 'object' || f.profileHash !== remoteHash) return false;
+  Object.assign(meta, f);
+  delete meta.profileInflight;
+  return true;
+}
 function noteServerProfile(meta, doc, hash = syncHash(doc)) {
+  delete meta.profileInflight;
   meta.profileHash = hash; meta.profileCore = profileCoreHash(doc); meta.dietPlans = dietPlanHashes(doc.dietPlans);
   const p = { programmes: isPlainObj(doc.programmes) ? progStrip(doc.programmes) : {}, myProgrammes: Array.isArray(doc.myProgrammes) ? doc.myProgrammes.slice() : null,
-    sessions: progSessionLists(doc), progs: progFieldLists(doc) };
+    sessions: progSessionLists(doc), progs: progFieldLists(doc), settings: profileSettingsOf(doc) };
   meta.progBase = { u: meta.userId ?? null, ph: hash, h: progBaseHash(p), ...p };
 }
 // Base sûre ou null : même compte, notée avec l'empreinte du compte que connaît cet appareil (sinon périmée : une
@@ -294,5 +319,15 @@ function mergeProgFields(d, local, remote, base, remoteWins) {
       d.activeProgramme = ok(other) ? other : (d.myProgrammes || [])[0] || 'ppl';
       if (Array.isArray(d.myProgrammes) && !d.myProgrammes.includes(d.activeProgramme)) d.myProgrammes = [...d.myProgrammes, d.activeProgramme];
     }
+  }
+}
+
+// Réglages simples (PROFILE_SETTINGS) à trois voies avec la base : changé d'un seul côté → ce côté ; des deux → le gagnant.
+// local : valeurs d'avant la fusion (profileSettingsOf) ; remote : document du compte
+function mergeProfileSettings(d, local, remote, base, remoteWins) {
+  if (!isPlainObj(base.settings)) return;
+  for (const k of PROFILE_SETTINGS) {
+    const v = merge3Value(base.settings[k], local[k], remote[k], remoteWins);
+    if (v === undefined || v === null && local[k] === undefined && remote[k] === undefined) delete d[k]; else d[k] = v;
   }
 }

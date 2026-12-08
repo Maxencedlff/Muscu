@@ -142,9 +142,26 @@ function sessionCoreHash(payload) { const { records, ...rest } = payload || {}; 
 // l'empreinte qu'il accompagne (knownCore)
 function notePushed(meta, id, hash, core) {
   meta.pushed[id] = hash;
+  if (meta.inflight) delete meta.inflight[id];
   meta.pushedCore ||= {};
   if (hash === 'deleted' || core == null) delete meta.pushedCore[id]; else meta.pushedCore[id] = { hash, core };
 }
+// Séances en cours d'envoi (meta.inflight[id] = empreinte envoyée), notées avant la requête et oubliées dès qu'elle
+// répond (notePushed). Réponse perdue après l'écriture du serveur (scripts bugs T03) : la séance est sur le compte sans
+// que l'appareil le sache. Sans cette note, la supprimer ici ne partait jamais (elle revenait), et la corriger ici
+// était écrasé par la version du compte (« empreinte inconnue : le compte fait foi »)
+function noteInflight(meta, upserts) {
+  meta.inflight ||= {};
+  for (const u of upserts) meta.inflight[u.id] = { hash: u.hash, core: u.core };
+}
+// Séance supprimée ici dont l'envoi est resté sans réponse : la version du compte est la nôtre (ou ne diffère que par
+// ses records, renotés par l'autre appareil)
+function inflightIs(meta, id, hash, core) {
+  const f = meta.inflight?.[id];
+  return !!f && typeof f === 'object' && (f.hash === hash || f.core === core);
+}
+// Empreinte connue d'une séance : celle du compte, sinon celle d'un envoi sans réponse
+function knownHash(meta, id) { return meta.pushed[id] ?? meta.inflight?.[id]?.hash; }
 // Empreinte sans records de la séance sur le serveur, ou null si elle n'est pas sûre : une version
 // d'avant pushedCore (retour arrière de l'app) écrit meta.pushed[id] sans toucher pushedCore, et une
 // valeur seule (format du 31/10/2026, jamais publié) ne dit pas pour quelle empreinte elle a été notée
@@ -258,6 +275,7 @@ function planSessionPush(history, meta) {
     if (meta.pushed[h.id] !== hash) upserts.push({ id: h.id, data, hash, core: sessionCoreHash(data) });
   }
   const deletes = Object.keys(meta.pushed).filter(id => meta.pushed[id] !== 'deleted' && !local.has(id));
+  for (const id of Object.keys(meta.inflight || {})) if (meta.pushed[id] === undefined && !local.has(id)) deletes.push(id);
   return { upserts, deletes };
 }
 
@@ -292,7 +310,7 @@ function applyRemoteSessions(history, rows, meta) {
   for (const row of rows) {
     if (!row || typeof row.id !== 'string') continue;
     const i = byId.get(row.id), local = i === undefined ? null : out[i];
-    const known = meta.pushed[row.id];
+    const known = knownHash(meta, row.id);
     const core = knownCore(meta, row.id);
     const changedHere = !!local && known !== undefined && !sessionUnchangedSince(known, local, core);
     if (row.deleted_at) {
@@ -305,7 +323,7 @@ function applyRemoteSessions(history, rows, meta) {
     if (!local) {
       // supprimée ici, suppression encore à envoyer (empreinte de l'ancien format : même séance renvoyée
       // avec son nom par un appareil à jour)
-      if (known === remoteHash || known === legacySessionHash(row.data)) continue;
+      if (known === remoteHash || known === legacySessionHash(row.data) || (core != null && core === remoteCore) || inflightIs(meta, row.id, remoteHash, remoteCore)) continue;
       out.push(remoteEntry(row.data, row.id));
       byId.set(row.id, out.length - 1);
       applied.push(out[out.length - 1]);
@@ -463,11 +481,12 @@ function applyRemoteProfile(d, remote, meta, history = d.history) {
   // annulait les réglages changés ailleurs
   const localServerDoc = profilePayloadForServer(d).doc;
   const remoteHash = syncHash(doc), localHash = syncHash(localServerDoc);
+  adoptProfileInflight(meta, remoteHash);   // notre propre envoi resté sans réponse : base commune à jour
   if (localHash === remoteHash) { noteServerProfile(meta, doc, remoteHash); return false; }
   const localDiet = Object.fromEntries(SYNC_DIET_ALL_KEYS.map(k => [k, d[k]]));
   const localDefis = { defis: d.defis, defisRecap: d.defisRecap };
   const localChoice = { design: d.design, planAliases: d.planAliases, planAliasesAt: d.planAliasesAt };
-  const blank = isBlankData(d);
+  const blank = meta.profileHash == null && isBlankData(d);
   const before = Object.fromEntries(Object.entries(d.userProgrammes || {}).filter(([, up]) => Array.isArray(up?.order)).map(([k, up]) => [k, up.order.slice()]));
   // Inchangé ici : empreinte égale, ou égale sans l'ordre des séances ajouté par une version précédente,
   // ou égale sans la version de l'app (SYNC_PROFILE_VOLATILE : notée au démarrage, avant la synchro)
@@ -498,6 +517,7 @@ function applyRemoteProfile(d, remote, meta, history = d.history) {
   // Base commune (fusion à trois voies) : jamais au premier lien, où le compte gagne et rien n'est commun
   const base = remoteWins ? null : progBaseOf(meta);
   const localProg = { programmes: d.programmes, userProgrammes: d.userProgrammes, customSessions: d.customSessions };   // avant la fusion
+  const localSettings = profileSettingsOf(d);
   for (const [k, v] of Object.entries(doc)) {
     if (SYNC_DIET_ALL_KEYS.includes(k) || SYNC_DEFIS_KEYS.includes(k) || SYNC_CHOICE_KEYS.includes(k)) continue;
     const both = SYNC_UNION_KEYS.includes(k) && v && typeof v === 'object' && d[k] && typeof d[k] === 'object';
@@ -516,6 +536,8 @@ function applyRemoteProfile(d, remote, meta, history = d.history) {
     else if (both) d[k] = remoteWins ? { ...d[k], ...v } : { ...v, ...d[k] };
     else if (remoteWins || d[k] === undefined) d[k] = v;
   }
+  // Réglages simples (objectif, unité…) : à trois voies avec la base
+  if (base) mergeProfileSettings(d, localSettings, doc, base, remoteWins);
   // Listes des séances (userProgrammes, customSessions) : à trois voies avec la base, exercices accordés à la liste
   if (base) mergeProgSessions(d, localProg, doc, base, remoteWins, history);
   keepLocalOrders(d, before);

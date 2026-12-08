@@ -14,16 +14,16 @@ import { rng } from './proprietes.mjs';
 // true : bug présent dans le code de ce dépôt (correction pas encore fusionnée)
 export const BUGS_CONNUS = {
   // SB-434 : séance supprimée ici qui revient parce que l'autre appareil n'a fait que renoter ses records
-  recordsResurrection: true,
+  recordsResurrection: false,
   // SB-435 : appareil relié au compte mais sans séance ni programme créé, traité comme un appareil neuf : le compte
   // écrase ce qu'il a changé (exercice ajouté, réglé, supprimé)
-  appareilVide: true,
+  appareilVide: false,
   // SB-436 : réglage changé sur un appareil (objectif de la semaine, unité, repos par défaut…) annulé par l'autre,
   // qui a seulement fait une séance ou changé un exercice avant de synchroniser
-  reglagesSansBase: true,
+  reglagesSansBase: false,
   // SB-437 : réponse perdue après l'écriture du serveur (réseau coupé) : la séance supprimée ensuite revient, une
   // correction faite ensuite est écrasée par la version du compte
-  reponsePerdue: true,
+  reponsePerdue: false,
   // SB-438 : deux synchros en même temps ; l'appareil qui reçoit une séance la renote et la renvoie (records seuls
   // changés), mais d'après la copie d'avant la correction faite sur l'autre : la correction est écrasée. Pas encore de
   // correction proposée (choix de conception : ne plus renvoyer une séance reçue pour ses seuls records, ou envoi

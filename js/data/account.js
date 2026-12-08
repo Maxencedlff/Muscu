@@ -1008,6 +1008,7 @@ async function syncNow() {
     const toPush = plan.upserts.filter(u => !syncLockedIds.has(u.id));
     for (let i = 0; i < toPush.length; i += SYNC_BATCH) {
       const batch = toPush.slice(i, i + SYNC_BATCH);
+      noteInflight(meta, batch); keepMeta();   // avant la requête : réponse perdue après l'écriture (js/data/sync.js)
       const sent = await pushSessionRows(batch,
         u => ({ user_id: userId, id: u.id, data: u.data, client_mod: now, deleted_at: null }));
       alive();
@@ -1038,6 +1039,7 @@ async function syncNow() {
       account.dietTooBig = sized.dietDropped;
       account.defisTooBig = sized.defisDropped;   // défis restés sur l'iPhone (garde de taille, js/data/sync.js)
       if (docHash === meta.profileHash) break;
+      noteProfileInflight(meta, doc, docHash); keepMeta();   // même raison (js/data/sync-programmes.js)
       let up;
       if (serverAt) {
         const { data: rowsUp, error } = await sb.from('profiles').update({ doc }).eq('user_id', userId).eq('updated_at', serverAt).select('updated_at');
