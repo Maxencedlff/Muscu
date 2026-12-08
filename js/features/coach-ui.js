@@ -225,7 +225,7 @@ function coachCodeSheet() {
     body: `<div class="coach-sheet">
         <label class="coach-sheet__label" for="coachCode">Code reçu de ${coachWord('ton')}</label>
         <input class="coach-code-input" id="coachCode" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off"
-               spellcheck="false" enterkeyhint="go" placeholder="Ex : K7M2-QX9P-R4TD" aria-describedby="coachCodeHelp">
+               spellcheck="false" enterkeyhint="go" placeholder="K7M2-QX9P-R4TD" aria-describedby="coachCodeHelp">
         <p class="coach-sheet__hint" id="coachCodeHelp" aria-live="polite">8 ou 12 lettres et chiffres. Tu peux coller tout le message d'invitation.</p>
       </div>`,
     onConfirm: async panel => {

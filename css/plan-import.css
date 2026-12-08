@@ -39,10 +39,11 @@ body.light .view--grouped .cell.pimp-row--check, body.light .view--grouped .cell
 .pimp-ai-more { margin: 8px var(--gutter) 0; text-align: center; }
 .pimp-ai-link { min-height: 44px; padding: 10px 12px; color: var(--label2); font-size: var(--fs-subhead); text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; }
 .pimp-ai-done { color: var(--label); }
-/* Pastille « Nouveau » sur « Importer un programme » : grise, casse normale, jamais l'orange (réservé aux boutons) */
+/* Pastille « Nouveau » sur « Importer un programme » : grise, casse normale, jamais l'orange (réservé aux boutons) ; fond
+   --fill2, plus clair que --fill (4,4:1 en sombre) : texte --label2 à 4,9:1 sur les cases, clair et sombre (tour du 08/12) */
 /* Place qui manque (texte agrandi, iPhone SE) : la pastille passe sous le libellé au lieu d'être coupée */
 .cell:has(> .pimp-new) { flex-wrap: wrap; row-gap: 4px; }
 .pimp-new {
-  flex: none; margin-left: auto; padding: 2px 8px; border-radius: var(--r-pill); background: var(--fill); color: var(--label2);
+  flex: none; margin-left: auto; padding: 2px 8px; border-radius: var(--r-pill); background: var(--fill2); color: var(--label2);
   font-size: var(--fs-caption); font-weight: 600; line-height: 1.3; text-transform: none; letter-spacing: normal;
 }

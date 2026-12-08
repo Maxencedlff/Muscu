@@ -103,9 +103,14 @@ function refreshCommentsList() {
 // ── Saisie ──────────────────────────────────────────────────
 
 // Hauteur du champ ajustée au texte (5 lignes au plus, puis défilement dans le champ)
+// Champ qui grandit avec le texte jusqu'à 140 px, plafond ramené à un nombre entier de lignes : en grand texte (28 px), la
+// dernière ligne n'est jamais coupée à moitié ; écrit à la fin, le champ montre la fin (tour élève ↔ coach du 08/12)
 function fitCommentInput(el) {
   el.style.height = 'auto';
-  el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+  const s = getComputedStyle(el), lh = parseFloat(s.lineHeight), pad = (parseFloat(s.paddingTop) || 0) + (parseFloat(s.paddingBottom) || 0);
+  const max = lh > 0 ? Math.max(1, Math.floor((140 - pad) / lh)) * lh + pad : 140;
+  el.style.height = `${Math.min(el.scrollHeight, max)}px`;
+  if (el.scrollHeight > el.clientHeight && el.selectionEnd === el.value.length) el.scrollTop = el.scrollHeight;
 }
 document.addEventListener('input', e => {
   const el = e.target;

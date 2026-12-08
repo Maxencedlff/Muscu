@@ -57,7 +57,7 @@ html.type-xl .cat-sel-btn { flex: 1 1 auto; min-height: 44px; padding: 4px 10px;
 .date-input {
   flex: 1; background: var(--fill2); border: 1px solid transparent;
   border-radius: var(--r-sm); color: var(--label); font-size: var(--fs-input);
-  padding: 9px 12px; font-family: inherit;
+  padding: 9px 12px; font-family: inherit; min-height: 44px;   /* 42 pt sans : « Proposer une visio », tour élève ↔ coach du 08/12 */
   color-scheme: light dark;
 }
 .date-input:focus { outline: none; border-color: var(--tint); }

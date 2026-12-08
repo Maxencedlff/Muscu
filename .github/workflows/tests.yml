@@ -325,6 +325,14 @@ jobs:
           PPL_ENGINES: ${{ matrix.engine }}
           HOME: /root
         run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_extremes.py
+      # Tour « élève ↔ coach, tous les écrans » du 08/12 : contrastes (rouge, date, pastille « Nouveau »), textes coupés (liste
+      # des élèves, aides des bilans, bandeau de semaine, exemple du code, champ de message en texte 28 px), zones de 44 pt
+      - name: Écrans élève ↔ coach (contrastes, textes coupés, 44 pt), ${{ matrix.engine }}
+        timeout-minutes: 10
+        env:
+          PPL_ENGINES: ${{ matrix.engine }}
+          HOME: /root
+        run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_ecrans.py
       # Visio (docs/VISIO.md) : l'app et le site s'appellent pour de vrai (WebRTC entre deux Chromium, fausses caméras),
       # sombre et clair ; Chromium seulement (seul moteur avec de faux périphériques de capture en ligne de commande)
       - name: Visio coach ↔ élève, app contre site (WebRTC réel, fausses caméras)
