@@ -225,6 +225,8 @@ export default function ({ test, run, reset, assert }) {
       assert.equal(run('data.history[0].endedAt'), end, 'endedAt gardé au chargement (nettoyage)');
       assert.equal(run('entryStart(data.history[0])'), start);
       assert.equal(run('entryEnd(data.history[0])'), end);
+      assert.equal(run('entryTimeText(data.history[0])'), '23:50 → 00:10', 'heure affichée : début → fin');
+      assert.equal(run(`entryTimeText({ date: ${end}, duration: 1200000 })`), '00:10', 'séance ordinaire : heure de fin');
       atNow(end + 60_000, () => {
         // Semaine : comptée dans celle du dimanche, pas dans la nouvelle
         assert.equal(run('weekStats().count'), 0, 'lundi 0 h 11 : semaine neuve, la séance est restée au dimanche');

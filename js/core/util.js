@@ -383,6 +383,8 @@ function entryProg(h) { return h?.programme || 'ppl'; }
 function entryHasEnd(h) { return Number.isFinite(h?.endedAt) && Number.isFinite(h?.date) && h.endedAt > h.date; }
 function entryEnd(h) { return entryHasEnd(h) ? h.endedAt : h?.date; }
 function entryStart(h) { return entryHasEnd(h) ? h.date : h.date - boundDuration(h.duration); }
+// Heure d'une séance chronométrée : « 18:20 » (sa fin), « 23:50 → 00:10 » pour une séance passée minuit (texte brut)
+function entryTimeText(h) { return entryHasEnd(h) ? `${fmtTime(h.date)} → ${fmtTime(h.endedAt)}` : fmtTime(h.date); }
 
 function plural(n, one, many) { return `${n} ${n > 1 ? many : one}`; }
 // Élision devant un mot (souvent un pseudo) : « de max », « d'essai », « que max », « qu'essai ». Voyelle,

@@ -124,6 +124,8 @@ jobs:
         run: bash tests/sql/declencheurs_push_journal_rollback_test.sh
       - name: Retour arrière du signalement en double (préparé, pas appliqué)
         run: bash tests/sql/signalement_doublon_rollback_test.sh
+      - name: Retour arrière de la grâce d'une séance passée minuit (préparé, pas appliqué)
+        run: bash tests/sql/grace_seance_minuit_rollback_test.sh
       - name: Contenu web de l'app iOS
         run: npm ci && npm run web:build
       - name: Lint (ESLint, erreurs réelles)

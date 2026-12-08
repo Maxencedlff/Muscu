@@ -48,6 +48,7 @@ const SCRIPTS = [
   'js/data/design.js',
   'js/data/plan-aliases.js',
   'js/data/store.js',
+  'js/data/clock-seen.js',
   'js/data/records.js',
   'js/data/accessors.js',
   'js/data/goals.js',

@@ -1095,7 +1095,8 @@ function renderCoachSession(uid, id) {
   const f = coachSessions(uid), rv = sessionReview(row, f.rows);
   const who = esc(personName(p));
   let when = capitalize(fmtDate(row.doneAt, 'long'));
-  if (s.duration) when += ` · ${fmtTime(row.doneAt)}`;
+  // Séance passée minuit (endedAt transmis par private.session_public) : « 23:50 → 00:10 », sinon l'heure de fin
+  if (s.duration) when += ` · ${entryHasEnd(s) ? entryTimeText(s) : fmtTime(row.doneAt)}`;
   // « 1re séance Haut » seulement si rien n'a d'« avant » : sinon la ligne contredit les exercices (panel t6)
   const vs = rv.prev ? `vs ${esc(rv.prev.s.label)} du ${esc(fmtDate(rv.prev.doneAt, 'short'))}`
     : f.end && !rv.exercises.some(x => x.prev) ? `1re séance ${esc(s.label)}` : '';

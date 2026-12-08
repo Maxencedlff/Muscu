@@ -397,7 +397,8 @@ function renderSocialSession(owner, id) {
   const s = row.s, p = { user_id: row.owner, username: row.username, avatar: row.avatar };
   const mine = row.owner === social.userId;
   let when = capitalize(fmtDate(row.doneAt, 'long'));
-  if (s.duration) when += ` · ${fmtTime(row.doneAt)}`;
+  // Séance passée minuit (endedAt transmis par private.session_public) : « 23:50 → 00:10 », sinon l'heure de fin
+  if (s.duration) when += ` · ${entryHasEnd(s) ? entryTimeText(s) : fmtTime(row.doneAt)}`;
   const n = seriesCount(s), vol = reviewVolume(s.exercises), rec = friendRecord(row);
   return `
     <div class="view view--grouped social-session-view">

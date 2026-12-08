@@ -61,7 +61,7 @@ function buildSummary(entry) {
   });
   const records = [...noted.map(r => ({ name: r.ex, label: notedLabel(r), txt: notedValueTxt(r) })), ...e1rm];
   return {
-    id: entry.id, programme: entry.programme, category: entry.category, date: entry.date,
+    id: entry.id, programme: entry.programme, category: entry.category, date: entry.date, endedAt: entry.endedAt,
     duration: entry.duration, sets: entry.exercises.reduce((a, e) => a + workSets(e.sets).length, 0),   // séries de travail
     volume: cur, delta: prevH ? curCommon - prev : null, records, rows,
     recordCount: noted.length,   // « N records battus » : la règle de l'historique et de Progrès (recordCount), sans le 1RM estimé
@@ -207,7 +207,7 @@ function renderSummary() {
   if (!sm) return renderDashboard();
   const meta = sessionMeta(sm.category, sm.programme);
   const h    = data.history.find(x => x.id === sm.id);
-  const date = fmtDate(sm.date, 'day') + ' · ' + fmtTime(sm.date);
+  const date = fmtDate(sm.date, 'day') + ' · ' + entryTimeText(sm);   // passée minuit : « dimanche 28 février · 23:50 → 00:10 »
   // Médailles animées au premier affichage seulement (le bilan se redessine : poids du corps, muscles…)
   const pop = !sm.shown;
   sm.shown = true;

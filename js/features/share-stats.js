@@ -99,7 +99,7 @@ function shareStoryStats(entry, { history = data.history, max = SHARE_MAX_HIGHLI
     title:    sessionTitle(entry.category, prog),   // même nom que le bilan (« Tirer », pas « Pull » : juges du 26/11)
     color:    sessionMeta(entry.category, prog).color || 'var(--label2)',
     day:      fmtDate(entry.date, sameYear ? 'day' : 'long'),      // « samedi 17 octobre »
-    time:     entry.duration ? fmtTime(entry.date) : '',          // une séance passée n'a pas d'heure
+    time:     entry.duration ? entryTimeText(entry) : '',          // une séance passée n'a pas d'heure ; passée minuit : « 23:50 → 00:10 »
     duration: boundDuration(entry.duration) ? (boundDuration(entry.duration) < 60000 ? '< 1\u00a0min' : fmtDuration(boundDuration(entry.duration))) : null,   // jamais « 0 min » (juges du 26/11)
     volume:   volume > 0 ? fmtVolume(volume) : null,
     sets:     exercises.reduce((a, ex) => a + workSets(ex.sets).length, 0),   // séries de travail

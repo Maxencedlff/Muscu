@@ -304,8 +304,8 @@ const RECAP_SLOTS = [
   ['matin', 'le matin', 5, 12], ['midi', 'le midi', 12, 14], ['apres-midi', 'l\'après-midi', 14, 18],
   ['soir', 'le soir', 18, 23], ['nuit', 'la nuit', 23, 5],
 ];
-// Heure de début d'une séance : la date d'une séance enregistrée est sa fin (summary.js, comme
-// health-workouts.js), le début est donc date − durée
+// Heure de début d'une séance (entryStart, js/core/util.js) : la date d'une séance enregistrée est sa fin, son début
+// date − durée ; une séance passée minuit (depuis le 08/12) est datée de son début, sa fin est dans endedAt
 const recapStartOf = h => entryStart(h);
 function recapSlotOf(ts) {
   const h = new Date(ts).getHours();
