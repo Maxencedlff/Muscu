@@ -365,6 +365,9 @@ html.type-xl .history .hist-tools .seg-full .segmented__btn { margin: 0; padding
 html.type-xl .history .hist-tools .seg-full .segmented__btn::after { inset: 0; }
 html.type-xl .history .hist-tools .seg-full .segmented__btn::before { display: none; }
 html.type-xl .history .hist-tools .seg-full .segmented__btn:last-child:nth-child(odd) { grid-column: 1 / -1; }   /* pas de case vide */
+/* … sauf « Filtrer… » : dernier dans le HTML mais deuxième à l'écran (les séances sont cachées), il va à côté de « Toutes »
+   au lieu de laisser une demi-rangée vide sous lui (vu sur les captures du 08/12) */
+html.type-xl .history .hist-tools .hist-seg .segmented__btn.hist-seg__xl:last-child:nth-child(odd) { grid-column: auto; }
 /* Texte agrandi, bas du détail : « Partager ma séance » et « Supprimer de l'historique » alignés à gauche tous les deux,
    l'icône contre le texte (plus centrée seule sur sa ligne) */
 html.type-xl .history-detail .share-btn { justify-content: flex-start; text-align: left; }
