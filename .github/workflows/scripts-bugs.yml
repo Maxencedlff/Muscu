@@ -52,11 +52,11 @@ jobs:
       contents: read
       actions: read   # T05 : dernière mise à jour à chaud publiée (ota.yml)
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0 # T05 relit la version publiée avant (git show)
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -93,14 +93,14 @@ jobs:
     env:
       PLAYWRIGHT_VERSION: 1.62.0
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0 # app d'avant les blocs relue par git archive (tests/app_avant.sh)
       - name: Playwright et polices
         run: bash tests/ci_conteneur.sh
       # Site du coach (lot « coach ») : construit par tests/test_coach_web.py avec supabase-js du package-lock
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - name: Dépendances (site du coach)
@@ -132,7 +132,7 @@ jobs:
             --graine "$GRAINE" --sortie "$GITHUB_WORKSPACE/sortie-bugs/$NOM" $LOTS
       - name: Résultat
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: scripts-bugs-${{ env.NOM }}
           # Dossier du dépôt (même chemin dans le conteneur et pour l'action) : depuis RUNNER_TEMP, seul resultat.json passait
@@ -150,10 +150,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: scripts-bugs-*
           path: rapport
@@ -161,7 +161,7 @@ jobs:
         run: |
           python3 tools/scripts-bugs/rapport.py rapport
           head -c 60000 rapport/rapport.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: scripts-bugs-rapport
           path: rapport
