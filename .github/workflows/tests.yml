@@ -35,7 +35,9 @@ concurrency:
 jobs:
   unit:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 35 min : unitaires, puis toutes les migrations SQL et leurs retours arrière, rejoués un par un (tests/sql), qui
+    # prennent maintenant 19 à 20 min à eux seuls ; à 20, le run 48019918719 sur main a été annulé en plein contrôle
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
