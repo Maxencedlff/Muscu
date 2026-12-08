@@ -29,6 +29,8 @@ function wipeLocalData() {
   Native.eraseCloudOnNextSave();   // app iOS : la copie iCloud est vidée elle aussi
   vaultReset();                    // coffre à photos refermé et vidé, clé retirée du trousseau iCloud (js/data/photo-vault.js)
   if (typeof coachPosterForgetDevice === 'function') coachPosterForgetDevice();   // affiche du coach : réglages et photo d'origine
+  // Brouillons de saisie (note, code-barres, aliment, objectifs) et plans en composition : rien ne reste d'une saisie
+  try { for (const k of Object.keys(localStorage)) if (/^ppl_(note_draft|scan_draft|draft_|diet_composing)/.test(k)) localStorage.removeItem(k); } catch { /* stockage illisible */ }
   save();
 }
 

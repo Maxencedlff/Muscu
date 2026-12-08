@@ -9,7 +9,11 @@
 // ne s'ouvre que si le focus est donné pendant le toucher), à la place du bouton OK
 // guard : feuille de saisie. Champs modifiés depuis l'ouverture : Annuler, le fond, Échap ou le glissé demandent avant
 // de jeter la saisie (toucher le fond pour fermer le clavier est un geste courant sur iPhone)
-function sheet({ title = '', cancel = 'Annuler', confirm = 'OK', body = '', onConfirm = null, onCancel = null, focus = null, guard = false } = {}) {
+// draft : { key, extra, onRestore } brouillon de la saisie (champs à id), gardé à chaque frappe sous key, rendu dans les
+// champs à la réouverture (moins d'un jour après) et effacé à la fermeture, OK comme Annuler. extra() : état de plus
+// gardé avec (unité choisie…), rendu à onRestore(extra) avant l'affichage. Scripts bugs du 08/12 : iOS qui tue l'app
+// pendant la saisie d'un aliment ou d'objectifs jetait tout
+function sheet({ title = '', cancel = 'Annuler', confirm = 'OK', body = '', onConfirm = null, onCancel = null, focus = null, guard = false, draft = null } = {}) {
   return new Promise(resolve => {
     const root = document.createElement('div');
     const id = 'sheet-' + uid();
@@ -38,6 +42,7 @@ function sheet({ title = '', cancel = 'Annuler', confirm = 'OK', body = '', onCo
     const close = (val) => {
       if (done) return;
       done = true;
+      if (draft) sheetDraftClear(draft.key);
       root.classList.add('sheet-root--out');
       setTimeout(() => { root.remove(); prevFocus?.focus?.(); }, reduceMotion.matches ? 0 : 220);
       resolve(val);
@@ -84,12 +89,39 @@ function sheet({ title = '', cancel = 'Annuler', confirm = 'OK', body = '', onCo
     });
 
     document.body.appendChild(root);
-    if (guard) snap = sheetFieldsState(panel);
+    if (guard) snap = sheetFieldsState(panel);   // avant le brouillon : rendu, il compte comme une saisie à ne pas jeter
+    if (draft) {
+      const d = sheetDraftRead(draft.key);
+      if (d) {
+        for (const [fid, v] of Object.entries(d.v)) { const el = panel.querySelector(`#${CSS.escape(fid)}`); if (el && typeof v === 'string') el.value = v; }
+        draft.onRestore?.(d.extra);
+      }
+      const keep = () => sheetDraftWrite(draft.key, panel, draft.extra?.());
+      panel.addEventListener('input', keep);
+      panel.addEventListener('change', keep);
+    }
     const field = focus && $(focus, root);
     if (field) field.focus({ preventScroll: true });
     else setTimeout(() => $('.sheet__btn--confirm', root)?.focus({ preventScroll: true }), 50);
   });
 }
+
+// Brouillon d'une feuille de saisie (option draft de sheet) : { at, v: { id du champ: valeur }, extra }
+const SHEET_DRAFT_MS = 24 * 3600e3;
+function sheetDraftRead(key) {
+  try {
+    const d = JSON.parse(localStorage.getItem(key) || 'null');
+    if (d && d.v && typeof d.v === 'object' && Date.now() - d.at < SHEET_DRAFT_MS) return d;
+    if (d) localStorage.removeItem(key);
+  } catch { /* stockage illisible */ }
+  return null;
+}
+function sheetDraftWrite(key, panel, extra) {
+  const v = {};
+  for (const el of panel.querySelectorAll('input[id], textarea[id], select[id]')) if (el.type !== 'checkbox' && el.type !== 'radio' && el.type !== 'file') v[el.id] = el.value;
+  try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), v, ...(extra !== undefined ? { extra } : {}) })); } catch { /* stockage plein */ }
+}
+function sheetDraftClear(key) { try { localStorage.removeItem(key); } catch { /* rien */ } }
 
 // Valeurs des champs d'une feuille, pour savoir si la saisie a changé (guard)
 function sheetFieldsState(panel) {
