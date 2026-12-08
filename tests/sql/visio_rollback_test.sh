@@ -24,8 +24,9 @@ psql avant -f "$here/supabase_stub.sql"
 # et se démonte avant elle (supabase/rollback/ORDRE.md) ; il reste hors des deux bases ici
 voip="$root/supabase/migrations/20261203010000_visio_voip.sql"
 # 20261203050000_rgpd_durees.sql réécrit private.visio_purge : elle se défait avant la visio (supabase/rollback/ORDRE.md),
-# elle n'est donc pas dans la base de comparaison
-for m in "$root"/supabase/migrations/*.sql; do [ "$m" = "$mine" ] || [ "$m" = "$voip" ] || [ "$(basename "$m")" = 20261203050000_rgpd_durees.sql ] || psql avant -f "$m"; done
+# elle n'est donc pas dans la base de comparaison ; de même les trois du 08/12 (occupé, notifications, appels manqués),
+# qui s'appuient sur la visio et se démontent avant elle
+for m in "$root"/supabase/migrations/*.sql; do [ "$m" = "$mine" ] || [ "$m" = "$voip" ] || [ "$(basename "$m")" = 20261203050000_rgpd_durees.sql ] || [[ "$(basename "$m")" = 202612080[123]0000_visio_* ]] || psql avant -f "$m"; done
 command psql -X -q -h "$tmp" -p "$port" -U postgres -d postgres -c "create database apres template avant"
 psql apres -f "$mine"
 # Un appel et une visio planifiée : le retour arrière passe avec des lignes dans la table

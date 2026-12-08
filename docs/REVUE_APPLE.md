@@ -48,7 +48,7 @@ Limite d'App Store Connect : 4000 caractères ; la note fait moins (vérifié pa
 >
 > New program for a student (new, iPad coach mode and coach.mdlf.app): student's page › "+ Nouveau programme pour <student>".
 >
-> Video calls (new; 1.2, 2.5.4, 2.5.14, 5.1.1): "Appel vidéo" in Social › My coach and on a student's page (also coach.mdlf.app). Only coach and followed student, never if blocked, not under Communication Limits. WebRTC, end-to-end encrypted; Cloudflare TURN relay if needed, cannot decrypt. Not recorded; metadata kept 30 days; 90 min max. Rings 45 s (new: also with the app closed, CallKit via PushKit VoIP, 2.5.4: one push per real incoming call from the linked coach or student, always shown in CallKit; it holds only the call ID and username; not in Phone recents; off in China); or scheduled by the coach, accepted by the student, local reminders. "En appel" banner with duration; mute, camera, switch, hang up; "Plus" › Report (last 50 messages, handled within 24 h) and Block. Camera and microphone texts name calls and check-ins. "audio" background mode only keeps the microphone on when the screen locks. Test: demo coach on coach.mdlf.app or a 2nd device, a demo student, "Appel vidéo".
+> Video calls (new; 1.2, 2.5.4, 2.5.14, 5.1.1): "Appel vidéo" in Social › My coach and on a student's page (also coach.mdlf.app). Only coach and followed student, never if blocked, not under Communication Limits. WebRTC, end-to-end encrypted; Cloudflare TURN relay if needed, cannot decrypt. Not recorded; metadata kept 30 days; 90 min max. Rings 45 s (new: also with the app closed, CallKit via PushKit VoIP, 2.5.4: one push per real incoming call from the linked coach or student, always shown in CallKit; it holds only the call ID and username; not in Phone recents; off in China); or scheduled by the coach, accepted by the student, local reminders. "En appel" banner with duration; mute, camera, switch, hang up; "Plus" › Report (last 50 messages, handled within 24 h) and Block. Camera and microphone texts name calls and check-ins. When the app is closed, the call rings through CallKit (VoIP push, "voip" background mode only; Settings › "Sonner quand l'app est fermée" can turn it off). The "audio" background mode has been removed in this build (guideline 2.5.4). Test: demo coach on coach.mdlf.app or a 2nd device, a demo student, "Appel vidéo".
 >
 > Contact: Maxence de La Fouchardière, contact@mdlf.app, [NUMÉRO DE TÉLÉPHONE].
 
@@ -352,13 +352,15 @@ Fonction nouvelle (docs/IMPORT_IA.md), donc dans une **build**, jamais à chaud 
 Fonction nouvelle (docs/VISIO.md), donc dans une **build** : actions `visio-call` (et la planification) déclarées dans
 `features.json` (`coach.visio-appel`, `coach.visio-planifiee`), à ajouter à `store/derniere-build.json` à l'approbation.
 La build change aussi le natif : `MediaCaptureGate` (caméra et micro de la vue web réservés à la page de l'app), textes
-`NSCameraUsageDescription` et `NSMicrophoneUsageDescription`, mode de fond `audio`.
+`NSCameraUsageDescription` et `NSMicrophoneUsageDescription`, et à l'origine le mode de fond `audio` (retiré le 07/12/2026 après
+le refus 2.5.4 : il ne reste que le mode `voip`, section 6.10).
 
 - **1.2** (contenu entre utilisateurs) : seulement un coach et son élève lié, jamais au hasard ; Signaler et Bloquer
   depuis l'appel ; contact publié (contact@mdlf.app).
 - **2.5.14** : bandeau « En appel » et durée affichés tout l'appel ; iOS ajoute son point vert.
-- **2.5.4** : mode de fond `audio` justifié par l'appel (micro gardé à l'écran verrouillé). À retirer si l'examen le
-  conteste : la visio marche sans, mais s'arrête quand l'écran se verrouille.
+- **2.5.4** : le mode de fond `audio` a été refusé à l'examen et **retiré le 07/12/2026** ; seul reste le mode `voip`
+  (sonnerie app fermée par CallKit). Sans `audio`, le micro peut se couper quand l'écran se verrouille ou que l'app
+  passe en arrière-plan ; un appel lancé qui sonne encore est raccroché aussitôt (docs/VISIO.md).
 - **5.1.1** : textes caméra et micro qui nomment l'appel vidéo ; un refus est respecté (« Caméra ou micro refusés »).
 - **App Privacy** : rien de nouveau de « collecté » au sens d'Apple (le flux n'est pas conservé au-delà du temps réel ;
   les métadonnées d'appel servent seulement au fonctionnement, liées au compte déjà déclaré). Voir docs/VISIO.md,

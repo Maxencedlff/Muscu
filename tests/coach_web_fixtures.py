@@ -26,6 +26,7 @@ from zoneinfo import ZoneInfo
 
 from fake_account import FAKE_ACCOUNT
 from fake_checkins import FAKE_CHECKINS
+import no_prod  # noqa: F401,E402  garde : aucune page de test ne joint le vrai Supabase (tests/no_prod.py)
 
 # Scripts bugs (tools/scripts-bugs/README.md) : PPL_BUG=<piège> rejoue aussi ces tests dans une situation piège, sans les
 # réécrire. Chaque open_desk() est un test pour le moteur (nom : fonction appelante, moteur, largeur) ; bug_echec() lui

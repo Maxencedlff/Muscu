@@ -17,7 +17,7 @@ LOT = 'android'
 R = Results(LOT)
 
 # %s : 'android' ou 'ios' ; %s : Health Connect disponible (true / false)
-FAKE_SHELL = """
+FAKE_SHELL = __import__('no_prod').NO_PROD_JS + """
 window.__health = { asked: 0, available: %s };
 window.Capacitor = {
   isNativePlatform: () => true,

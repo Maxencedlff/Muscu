@@ -102,6 +102,20 @@ export default function ({ test, run, assert, sameJSON, nativeContext, ROOT }) {
     });
   });
 
+  test('visio VoIP (chasse 07/12) : « Sonner quand l\'app est fermée » éteint pendant l\'inscription → rejoué ensuite, jeton retiré', async () => {
+    await withFakes({}, async () => {
+      run('voip.again = null; voip.next = null');
+      const first = run('voipSync(true)');            // inscription en cours (attente du jeton)
+      const off = run('voipSync(false)');             // interrupteur éteint pendant ce temps
+      assert.equal(await first, true);
+      await off;
+      assert.ok(run('__vcalls').some(c => c.startsWith('push_voip_unregister')), 'la demande n\'est pas oubliée');
+      assert.equal(run(`localStorage.getItem('mdlf_voip')`), null);
+      assert.equal(run('voip.busy'), null);
+      run('voip.again = null; voip.next = null');
+    });
+  });
+
   test('visio VoIP : magasin chinois → jamais inscrit, jeton déjà inscrit retiré', async () => {
     await withFakes({ status: { available: false, reason: 'region' } }, async () => {
       run(`localStorage.setItem('mdlf_voip', JSON.stringify({ userId: 'u-test', token: '${TOKEN}' }))`);

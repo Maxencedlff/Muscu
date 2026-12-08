@@ -100,10 +100,18 @@ function openPushTarget(p) {
     navigate(makeRoute(t.screen, ...t.params));
   }
   if (t.tab === 'friends') { if (!socialHiddenByAge()) socialRefresh(); coachRefresh(); }
+  // Visio : liste relue (rappels locaux reprogrammés : une visio annulée ne sonne plus, une acceptée a les siens)
+  if (PUSH_VISIO_KINDS.has(p?.kind) && account.user && typeof visioRefresh === 'function') visioRefresh();
 }
 Native.push.onTap(p => { try { openPushTarget(p); } catch { /* écran indisponible : l'app s'ouvre simplement */ } });
-// Reçue app ouverte : badges du social et du coach relus sans attendre
-Native.push.onReceive(() => { if (account.user) { socialRefresh({ minAge: 0 }); coachRefresh(); } });
+// Reçue app ouverte : badges du social et du coach relus sans attendre ; une visio planifiée changée, la liste aussi
+// (rappels locaux reprogrammés tout de suite)
+Native.push.onReceive(p => {
+  if (!account.user) return;
+  socialRefresh({ minAge: 0 });
+  coachRefresh();
+  if (PUSH_VISIO_KINDS.has(p?.kind) && typeof visioRefresh === 'function') visioRefresh();
+});
 
 // Échec d'un allumage ou d'une réactivation : refus d'iOS expliqué avec un lien vers Réglages, sinon un message
 async function pushExplainFailure(reason) {

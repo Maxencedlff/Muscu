@@ -12,6 +12,7 @@ import time
 import contextlib
 import datetime
 from zoneinfo import ZoneInfo
+import no_prod  # noqa: F401,E402  garde : aucune page de test ne joint le vrai Supabase (tests/no_prod.py)
 
 # ── Typographie française de l'app (frTypo, js/core/util.js) ──
 # L'app pose une espace fine insécable (U+202F) avant ? ! ; et une espace insécable (U+00A0, panel vague 4) avant : »,

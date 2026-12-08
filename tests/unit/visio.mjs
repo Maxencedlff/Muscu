@@ -32,7 +32,7 @@ export default function ({ test, run, assert, sameJSON }) {
 
   test('visio : appel qui sonne chez moi pendant 45 s seulement, jamais mon propre appel', () => {
     const t0 = Date.parse('2026-12-01T17:00:00Z');
-    const calls = `[cleanVisioCall(${row({})})]`;
+    const calls = `visioStampSeen([cleanVisioCall(${row({})})], ${t0}, new Map())`;
     assert.ok(run(`visioIncoming(${calls}, ${t0 + 44_000})`));
     assert.equal(run(`visioIncoming(${calls}, ${t0 + 46_000})`), null);
     assert.equal(run(`visioIncoming([cleanVisioCall(${row({ mine: true })})], ${t0 + 1000})`), null);
@@ -588,5 +588,156 @@ export default function ({ test, run, assert, sameJSON }) {
     // 700 Go au pire (deux flux de 1,25 Mbit/s) ≈ 622 heures d'appel relayé par mois
     const hours = 700e9 / (2 * 1.25e6 / 8 * 3600);
     assert.ok(hours > 620 && hours < 625, String(hours));
+  });
+
+  // ── Chasse du 07/12 : visio, appels et notifications ──
+
+  test('visio (chasse 07/12) : horloge en avance ou en retard → ça sonne quand même 45 s, comptées depuis l\'arrivée ici', () => {
+    const t0 = Date.parse('2026-12-01T17:00:00Z');
+    // Appareil en avance de 60 s : avant, now - createdAt = 60 s → jamais de sonnerie
+    const ahead = `visioStampSeen([cleanVisioCall(${row({})})], ${t0 + 60_000}, new Map())`;
+    assert.ok(run(`visioIncoming(${ahead}, ${t0 + 61_000})`), 'en avance : sonne');
+    assert.ok(run(`visioIncoming(${ahead}, ${t0 + 104_000})`), 'encore 45 s depuis l\'arrivée');
+    assert.equal(run(`visioIncoming(${ahead}, ${t0 + 106_000})`), null);
+    assert.equal(run(`visioRingLeft(${ahead}[0], ${t0 + 70_000})`), 35_000);
+    // En retard de 10 min : la sonnerie ne dure pas 10 min de plus
+    const behind = `visioStampSeen([cleanVisioCall(${row({})})], ${t0 - 600_000}, new Map())`;
+    assert.equal(run(`visioIncoming(${behind}, ${t0 - 600_000 + 46_000})`), null);
+    // Vu une fois : gardé d'une lecture à l'autre (la sonnerie ne repart pas de zéro)
+    const kept = run(`(() => { const m = new Map(); visioStampSeen([cleanVisioCall(${row({})})], 1000, m); return visioStampSeen([cleanVisioCall(${row({})})], 9000, m)[0].seenAt; })()`);
+    assert.equal(kept, 1000);
+    // Seuls les appels immédiats qui sonnent sont datés
+    assert.equal(run(`visioStampSeen([cleanVisioCall(${row({ state: 'live' })})], 5, new Map())[0].seenAt`), undefined);
+  });
+
+  test('visio (chasse 07/12) : relecture demandée pendant une lecture → rejouée à la fin, jamais perdue', async () => {
+    run('visioReset(null)');
+    const ring = row({ id: OTHER, with: ID });
+    const r = await run(`(async () => {
+      let n = 0, release;
+      const rpc = () => { n++; if (n === 1) return new Promise(res => { release = () => res({ ok: true, data: { calls: [] } }); });
+        return Promise.resolve({ ok: true, data: { calls: [${ring}] } }); };
+      const first = visioRefresh({ rpc });
+      const second = visioRefresh({ rpc });   // « ça sonne » pendant la première lecture
+      release();
+      await first; await second;
+      return { n, calls: visio.calls.map(c => c.state), again: visio.again };
+    })()`);
+    assert.equal(r.n, 2, 'une seconde lecture est partie');
+    sameJSON(r.calls, ['ringing'], 'l\'appel arrivé entre-temps est vu');
+    assert.equal(r.again, null);
+    run('visioReset(null)');
+  });
+
+  test('visio (chasse 07/12) : appel décroché ici, appelant parti pendant que ça sonnait → fin « absent », jamais d\'attente sans fin', async () => {
+    const h = run(`${harness}`);
+    const tm = h.timers();
+    // L'élève décroche (instant: false), l'appelant n'est plus là
+    const call = run('visioCallOpen')({ callId: ID, asCoach: false, transport: h.transport([]), fetchIce: async () => null, media: h.media(),
+      makePc: c => new h.FakePc(c), timers: tm, instant: false, waitMs: run('VISIO_CALLER_WAIT_MS') });
+    await call.ready;
+    assert.equal(call.state().phase, 'waiting');
+    assert.ok(tm.list.some(t => t.ms === 30_000), 'délai de 30 s armé');
+    call.answered();   // la liste dit « live » : rien ne change pour l'appelé
+    assert.ok(tm.list.some(t => t.ms === 30_000) && !tm.list.some(t => t.ms === 60_000));
+    tm.fire(30_000);
+    assert.equal(call.state().reason, 'absent');
+    assert.equal(run(`visioEndText('absent')`), 'L\'autre a quitté l\'appel');
+    // Visio planifiée rejointe (sans waitMs) : elle attend l'autre, sans délai
+    const tm2 = h.timers();
+    const plan = run('visioCallOpen')({ callId: ID, asCoach: false, transport: h.transport([]), fetchIce: async () => null, media: h.media(),
+      makePc: c => new h.FakePc(c), timers: tm2, instant: false });
+    await plan.ready;
+    assert.ok(!tm2.list.some(t => [30_000, 45_000].includes(t.ms)));
+    // L'appelant est là : le délai tombe dès son « bonjour »
+    const tc = h.timers(), ts = h.timers();
+    const coach = run('visioCallOpen')({ callId: OTHER, asCoach: true, transport: h.transport([]), fetchIce: async () => null, media: h.media(), makePc: c => new h.FakePc(c), timers: tc, instant: true });
+    await coach.ready;
+    const student = run('visioCallOpen')({ callId: OTHER, asCoach: false, transport: h.transport([]), fetchIce: async () => null, media: h.media(), makePc: c => new h.FakePc(c), timers: ts, instant: false, waitMs: 30_000 });
+    await student.ready;
+    await h.settle();
+    assert.ok(!ts.list.some(t => t.ms === 30_000), 'délai arrêté : l\'appelant est arrivé');
+    assert.equal(student.state().phase, 'live');
+    await coach.hangup(); await h.settle();
+  });
+
+  test('visio (chasse 07/12) : liste relue, appel « live » sans l\'autre depuis 75 s → fini ; occupé', () => {
+    const live = `[cleanVisioCall(${row({ state: 'live' })})]`;
+    assert.equal(run(`visioGoneFromList('${ID}', 1000, ${live}, 2000, { alone: true, now: 1000 + 76_000 })`), 'absent');
+    assert.equal(run(`visioGoneFromList('${ID}', 1000, ${live}, 2000, { alone: true, now: 1000 + 30_000 })`), null, 'trop tôt');
+    assert.equal(run(`visioGoneFromList('${ID}', 1000, ${live}, 2000, { alone: false, now: 1000 + 600_000 })`), null, 'l\'autre est là');
+    // Occupé : fin propre, texte, et end('busy') depuis l'écran
+    const s = run(`visioReduce({ ...visioInitial(0), phase: 'waiting' }, { type: 'busy' })`);
+    assert.equal(s.reason, 'busy');
+    assert.equal(run(`visioEndText('busy')`), 'Occupé : déjà en appel');
+    assert.equal(run(`visioReduce({ ...visioInitial(0), phase: 'live' }, { type: 'absent' }).reason`), 'absent');
+  });
+
+  test('visio (chasse 07/12) : page fermée pendant un appel → serveur et autre prévenus en keepalive', () => {
+    const sent = run(`(() => { const out = []; const ok = visioBeacon({ url: 'https://x.supabase.co', key: 'pk', token: 'jwt' }, '${ID}', '${OTHER}',
+      (u, o) => { out.push({ u, keepalive: o.keepalive, auth: o.headers.Authorization, apikey: o.headers.apikey, body: JSON.parse(o.body) }); return Promise.resolve(); });
+      return { ok, out }; })()`);
+    assert.equal(sent.ok, true);
+    sameJSON(sent.out[0], { u: 'https://x.supabase.co/rest/v1/rpc/visio_hangup', keepalive: true, auth: 'Bearer jwt', apikey: 'pk', body: { call: ID } });
+    sameJSON(sent.out[1], { u: `https://x.supabase.co/realtime/v1/api/broadcast/${encodeURIComponent('visio-u:' + OTHER)}/events/ring?private=true`,
+      keepalive: true, auth: 'Bearer jwt', apikey: 'pk', body: { t: 'cancel', call: ID } });
+    assert.equal(run(`visioBeacon({ url: 'u', key: 'k', token: null }, '${ID}', '${OTHER}', () => { throw new Error('jamais'); })`), false, 'sans jeton : rien');
+    assert.equal(run(`visioBeacon({ url: 'u', key: 'k', token: 't' }, 'pas-un-id', '${OTHER}', () => { throw new Error('jamais'); })`), false);
+  });
+
+  test('visio (chasse 07/12) : appel manqué gardé 24 h, montré une fois, effacé au rappel', () => {
+    run(`__vmUser = account.user; account.user = { id: 'compte-a' }`);
+    run(`localStorage.removeItem('mdlf_visio_missed')`);
+    const t0 = Date.parse('2026-12-01T17:00:00Z');
+    run(`visioMissedNote(cleanVisioCall(${row({})}), ${t0})`);
+    run(`visioMissedNote(cleanVisioCall(${row({})}), ${t0 + 5})`);   // noté deux fois : une seule trace
+    run(`visioMissedNote(cleanVisioCall(${row({ mine: true, id: OTHER })}), ${t0})`);   // mon propre appel : jamais
+    sameJSON(run(`visioMissedFor([], CHAT_COACH, visioMissedLoad(), ${t0 + 60_000})`), { id: ID, at: t0, count: 1 });
+    assert.equal(run(`visioMissedFor([], CHAT_COACH, visioMissedLoad(), ${t0 + 25 * H})`), null, 'plus de 24 h');
+    assert.equal(run(`visioMissedFor([], '${OTHER}', visioMissedLoad(), ${t0 + 60_000})`), null, 'autre conversation');
+    // Le serveur renvoie aussi les manqués (visio_list) : réunis, sans doublon
+    const srv = `[cleanVisioCall(${row({ id: OTHER, state: 'missed', created_at: '2026-12-01T17:10:00Z' })})]`;
+    sameJSON(run(`visioMissedFor(${srv}, CHAT_COACH, visioMissedLoad(), ${t0 + 20 * M})`), { id: OTHER, at: t0 + 10 * M, count: 2 });
+    run(`visioMissedSeen(CHAT_COACH, ${srv})`);
+    assert.equal(run(`visioMissedFor(${srv}, CHAT_COACH, visioMissedLoad(), ${t0 + 20 * M})`), null, 'rappelé : plus montré');
+    run(`visioMissedNote(cleanVisioCall(${row({})}), ${t0})`);
+    assert.equal(run(`visioMissedFor([], CHAT_COACH, visioMissedLoad(), ${t0 + M})`), null, 'déjà vu : pas noté de nouveau');
+    {   // stockage abîmé : rien de cassé
+      run(`localStorage.setItem('mdlf_visio_missed', '{pas du json')`);
+      sameJSON(run('visioMissedLoad()'), { list: [], seen: [] });
+    }
+    run(`localStorage.removeItem('mdlf_visio_missed')`);
+    run(`account.user = __vmUser`);
+  });
+
+  test('visio (audit RSSI 08/12) : appel manqué de A jamais vu par B sur le même appareil (déconnexion, ou clé laissée)', () => {
+    const t0 = Date.parse('2026-12-01T17:00:00Z');
+    run(`__vmUser = account.user; account.user = { id: 'compte-a' }; localStorage.removeItem('mdlf_visio_missed')`);
+    run(`visioMissedNote(cleanVisioCall(${row({})}), ${t0})`);
+    assert.ok(run(`visioMissedFor([], CHAT_COACH, visioMissedLoad(), ${t0 + M})`), 'A voit son appel manqué');
+    // Déconnexion de A (caches d'un compte effacés), connexion de B : rien
+    assert.ok(run('CROSS_USER_CACHE_KEYS.includes("mdlf_visio_missed")'));
+    run('clearCrossUserCaches()');
+    run(`account.user = { id: 'compte-b' }`);
+    assert.equal(run(`visioMissedFor([], CHAT_COACH, visioMissedLoad(), ${t0 + M})`), null, 'B après la déconnexion de A');
+    // Clé laissée par A (session finie sans déconnexion) : rangée par compte, B ne la lit pas
+    run(`account.user = { id: 'compte-a' }; visioMissedNote(cleanVisioCall(${row({})}), ${t0}); account.user = { id: 'compte-b' }`);
+    assert.equal(run(`visioMissedFor([], CHAT_COACH, visioMissedLoad(), ${t0 + M})`), null, 'B ne lit pas la clé de A');
+    // Sans compte : rien n'est gardé
+    run(`account.user = null; localStorage.removeItem('mdlf_visio_missed'); visioMissedNote(cleanVisioCall(${row({})}), ${t0})`);
+    assert.equal(run(`localStorage.getItem('mdlf_visio_missed')`), null);
+    run(`account.user = __vmUser; localStorage.removeItem('mdlf_visio_missed')`);
+  });
+
+  test('visio (chasse 07/12) : rappels locaux avec l\'appel et la conversation ; toucher et push ouvrent la conversation', () => {
+    const now = Date.parse('2026-12-01T10:00:00Z');
+    const plan = run(`visioReminderPlan([cleanVisioCall(${row({ kind: 'scheduled', state: 'accepted', as_coach: true, starts_at: '2026-12-01T10:30:00Z' })})], () => 'Léa', ${now})`);
+    assert.equal(plan.length, 2);
+    assert.ok(plan.every(n => n.call === ID && n.key === OTHER), 'id de l\'appel et clé de la conversation');
+    const t = p => run(`pushTarget(${JSON.stringify(p)}, [])`);
+    sameJSON(t({ kind: 'visio_reminder', ref: '@coach' }), { tab: 'friends', screen: 'coach-mine', params: [], seg: 'students' });
+    sameJSON(t({ kind: 'visio_cancelled', ref: OTHER }), { tab: 'friends', screen: 'coach-student', params: [OTHER], seg: 'students' });
+    for (const kind of ['visio_proposed', 'visio_accepted', 'visio_declined']) assert.equal(t({ kind, ref: '@coach' }).screen, 'coach-mine', kind);
+    sameJSON(t({ kind: 'visio_proposed', ref: '../x' }), { tab: 'friends', screen: null, params: [] });
   });
 }

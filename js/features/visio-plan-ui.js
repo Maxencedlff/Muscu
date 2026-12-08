@@ -105,7 +105,31 @@ async function visioJoinFlow(id) {
   visioOpen(r.call, { instant: false });
 }
 
-onCoachChange(() => visioReminders());
+// Toucher d'un rappel (« Visio avec … maintenant ») : la conversation s'ouvre là où est « Rejoindre », et le bouton de
+// CET appel reçoit le focus dès qu'il est affiché (liste relue au lancement : 20 s au plus)
+let visioFocusCall = null;   // { id, until }
+function visioReminderOpen({ call, key }) {
+  if (!VISIO_UUID.test(call) || (key !== CHAT_COACH && !VISIO_UUID.test(key))) return;
+  visioFocusCall = { id: call, until: Date.now() + 20_000 };
+  openPushTarget({ kind: 'visio_reminder', ref: key });
+  visioFocusJoin();
+}
+function visioFocusJoin() {
+  const f = visioFocusCall;
+  if (!f) return;
+  if (Date.now() > f.until) { visioFocusCall = null; return; }
+  requestAnimationFrame(() => {
+    const b = document.querySelector(`[data-action="visio-join"][data-id="${f.id}"]`);
+    if (!b || visioFocusCall !== f) return;
+    visioFocusCall = null;
+    b.scrollIntoView({ block: 'center' });
+    b.focus({ preventScroll: true });
+  });
+}
+// Abonné une fois tous les scripts lus (openPushTarget est dans js/features/push-ui.js, chargé après)
+document.addEventListener('DOMContentLoaded', () => Native.onVisioReminderTap?.(visioReminderOpen));
+
+onCoachChange(() => { visioReminders(); visioFocusJoin(); });
 
 registerActions({
   'visio-propose': (e, el) => { visioProposeSheet(el.dataset.key); },

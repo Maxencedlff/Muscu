@@ -936,7 +936,7 @@ def p_reglages(r):
 
 # Coquille iOS factice de la build 68 : le module de sons publie sa méthode diagnostics (Capacitor.PluginHeaders),
 # signe que la coquille sait baisser la musique (Native.sound.canDuck) ; tous les autres modules répondent vide
-COQUILLE_SONS_68 = """
+COQUILLE_SONS_68 = __import__('no_prod').NO_PROD_JS + """
 window.Capacitor = {
   isNativePlatform: () => true,
   getPlatform: () => 'ios',
@@ -965,7 +965,7 @@ def p_reglages_sons(r):
 # Coquille iOS factice de la build du 21/11/2026 : MdlfSound publie selfTest (Native.sound.canSelfTest), sans quoi
 # la ligne « Diagnostic du son » n'existe pas. Résultat simulé : tout joué, ou GO muet (moteur arrêté) quand
 # window.__sonMuet est vrai. Presse-papier simulé (window.__copie) : la copie marche sans autorisation du navigateur.
-COQUILLE_SON_DIAG = """
+COQUILLE_SON_DIAG = __import__('no_prod').NO_PROD_JS + """
 window.__sonMuet = false; window.__copie = null;
 Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { window.__copie = t; } } });
 const __sonEtat = { outputs: [{ type: 'Speaker', name: 'Speaker' }], outputVolume: 0.8, otherAudioPlaying: false,

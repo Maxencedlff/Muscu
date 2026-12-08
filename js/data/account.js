@@ -52,12 +52,15 @@ const SYNC_DEBOUNCE_MS = 4000;
 const SYNC_BATCH = 200;
 
 let sb = null;   // client supabase unique (deux clients se voleraient le jeton de rafraîchissement)
-// error : null | 'offline' (réseau) | 'conflict' (profil écrit ailleurs pendant 3 essais) | 'server' (refus du serveur ou stockage plein)
+// error : null | 'offline' (pas de réseau) | 'unreachable' (réseau présent, serveur muet : Wi-Fi de salle, portail captif) | 'conflict' (profil écrit ailleurs pendant 3 essais) | 'server' (refus du serveur ou stockage plein)
 // profile : { username, avatar, changedAt, stored } | null (pas encore de profil) ; google : connexion
 // Google proposée (module natif présent et client Google configuré dans Info.plist)
 // locked : séances que le compte refuse tant que l'abonnement manque (verrou allumé) ; ce n'est pas
 // une erreur de synchro, elles restent sur l'iPhone
-const account = { user: null, syncing: false, lastSync: null, error: null, ready: false, profile: null, google: false, locked: 0 };
+// retryAt : heure du prochain essai automatique après un échec (null : aucun prévu) ; netBack : réseau revenu (événement
+// online) depuis la dernière synchro réussie, pour dire « Réseau revenu » plutôt que « Serveur injoignable »
+const account = { user: null, syncing: false, lastSync: null, error: null, ready: false, profile: null, google: false, locked: 0,
+  retryAt: null, netBack: false };
 let syncTimer = null;
 let applyingRemote = false;   // fusion en cours : son propre enregistrement ne relance pas de synchro
 let syncHeld = false;         // connexion en cours (choix du compte pas encore fait) : aucune synchro
@@ -192,7 +195,7 @@ async function accountInit() {
     sb.auth.onAuthStateChange(onAuthEvent);
     document.addEventListener('visibilitychange', onAccountVisibility);
     // Réseau revenu sans retour dans l'app (Wi-Fi retrouvé en salle) : ce qui attendait part
-    window.addEventListener('online', () => scheduleSync(0));
+    window.addEventListener('online', () => { account.netBack = true; syncRetryStep = 0; scheduleSync(0); });
     const [{ data: { session } }, google] = await Promise.all([sb.auth.getSession(), Native.account.googleAvailable()]);
     account.google = google;
     account.user = session?.user || await storedSessionUser();
@@ -218,6 +221,7 @@ async function accountInit() {
 function onAuthEvent(event, session) {
   if (event === 'SIGNED_OUT') {
     account.user = null; account.lastSync = null; account.error = null;
+    clearSyncRetry();
     // Pas demandé par l'app : compte supprimé ou session révoquée ailleurs
     if (!localSignOut) markSessionEnded();
   }
@@ -232,8 +236,8 @@ function onAuthEvent(event, session) {
 // Rafraîchissement automatique seulement au premier plan (recommandation supabase-js pour une app) ;
 // retour dans l'app : synchro
 function onAccountVisibility() {
-  if (document.visibilityState === 'visible') { sb.auth.startAutoRefresh(); if (account.user) syncNow(); }
-  else sb.auth.stopAutoRefresh();
+  if (document.visibilityState === 'visible') { sb.auth.startAutoRefresh(); syncRetryStep = 0; if (account.user) syncNow(); }
+  else { sb.auth.stopAutoRefresh(); clearSyncRetry(); notifyAccount(); }   // en arrière-plan : plus aucun essai
 }
 
 // Session finie hors de l'app : une synchro en cours s'arrête (génération), mais l'état de synchro
@@ -624,7 +628,7 @@ const CROSS_USER_CACHE_KEYS = [PROFILE_CACHE_KEY, 'mdlf_social', 'mdlf_coach', '
   // Photos de bilan : photos du coffre envoyées à mon coach (docs/PHOTOS_BILAN.md). Pas les clés retenues
   // (mdlf_coach_photo_pin, mdlf_coach_photo_mykey) : des clés publiques rangées par compte, lues pour ce compte
   // seulement, qui doivent survivre à une déconnexion pour qu'un changement de clé se voie encore
-  'mdlf_coach_photos', 'mdlf_coach_form'];
+  'mdlf_coach_photos', 'mdlf_coach_form', 'mdlf_visio_missed'];   // mdlf_visio_missed : appels manqués (js/data/visio.js)
 function clearCrossUserCaches() {
   try { CROSS_USER_CACHE_KEYS.forEach(k => localStorage.removeItem(k)); } catch { /* rien */ }
   if (typeof coachForms === 'object') coachForms.memo = null;   // accord du coach (js/data/coach-form.js) : copie en mémoire
@@ -838,6 +842,7 @@ async function accountCancelNewAccount() {
 // Après chaque enregistrement local : envoi groupé quelques secondes plus tard
 function scheduleSync(delay = SYNC_DEBOUNCE_MS) {
   if (!sb || !account.user || applyingRemote || syncHeld) return;
+  clearSyncRetry();   // une synchro est prévue : l'essai automatique en attente n'a plus lieu d'être (jamais deux)
   clearTimeout(syncTimer);
   syncTimer = setTimeout(syncNow, Math.max(delay, syncHoldUntil - Date.now() + 100));
 }
@@ -890,11 +895,55 @@ async function pushSessionRows(rows, rowOf) {
   return [...left, ...await pushSessionRows(rows.slice(half), rowOf)];
 }
 
-// Erreur de réseau (hors ligne) ou refus du serveur : l'écran ne dit pas la même chose
+// Erreur de réseau (hors ligne), serveur injoignable alors que le réseau est là, ou refus du serveur : l'écran ne dit
+// pas la même chose (« Pas d'Internet » seulement quand l'appareil n'a vraiment pas de réseau)
 function syncErrorKind(e) {
   if (e?.message === 'profile_conflict') return 'conflict';   // 3 écritures d'un autre appareil de suite : rien d'écrasé
-  if (!navigator.onLine || e instanceof TypeError || /fetch|network|load failed/i.test(e?.message || '')) return 'offline';
+  if (!navigator.onLine) return 'offline';
+  if (e instanceof TypeError || /fetch|network|load failed/i.test(e?.message || '')) return 'unreachable';
   return 'server';
+}
+
+// ── Nouveaux essais après un échec ──────────────────────────
+// Réseau revenu mais serveur encore muet (Wi-Fi de la salle, portail captif), serveur en panne : la synchro est
+// retentée toute seule, de plus en plus espacée (5 s, 15 s, 1 min, puis toutes les 5 min), tant qu'il reste quelque
+// chose à envoyer et que l'app est au premier plan. Arrêtée en arrière-plan (onAccountVisibility), repartie au retour.
+// Un seul essai prévu à la fois (retryTimer), jamais pendant une synchro en cours ; toute synchro demandée entre-temps
+// (enregistrement, retour du réseau) le remplace. Sans réseau du tout, rien n'est prévu : l'événement online relance.
+const SYNC_RETRY_MS = [5_000, 15_000, 60_000, 300_000];
+let syncRetryTimer = null;
+let syncRetryStep = 0;   // rang du prochain délai ; remis à zéro après une synchro réussie, au retour du réseau ou dans l'app
+function clearSyncRetry() {
+  clearTimeout(syncRetryTimer);
+  syncRetryTimer = null;
+  account.retryAt = null;
+}
+// Reste-t-il quelque chose à faire avec le serveur ? Séances nouvelles, corrigées ou supprimées ici (hors celles que le
+// verrou refuse : réessayées à l'heure, pushSessionRows), profil changé ici, ou aucune synchro réussie depuis le lancement
+// (les données de l'appareil ne sont pas encore celles du compte)
+function syncHasPending() {
+  if (!account.user) return false;
+  if (account.lastSync == null) return true;
+  try {
+    const meta = loadSyncMeta(account.user.id);
+    const plan = planSessionPush(data.history || [], meta);
+    if (plan.deletes.length || plan.upserts.some(u => !syncLockedIds.has(u.id))) return true;
+    return syncHash(profilePayloadForServer(data).doc) !== meta.profileHash;
+  } catch { return true; }   // état illisible : un essai de plus ne coûte rien
+}
+function scheduleSyncRetry() {
+  clearSyncRetry();
+  if (!sb || !account.user || syncHeld || navigator.onLine === false || document.visibilityState === 'hidden') return;
+  if (!syncHasPending()) return;
+  const delay = SYNC_RETRY_MS[Math.min(syncRetryStep, SYNC_RETRY_MS.length - 1)];
+  syncRetryStep++;
+  account.retryAt = Date.now() + delay;
+  syncRetryTimer = setTimeout(() => {
+    syncRetryTimer = null; account.retryAt = null;
+    // Synchro déjà en cours (lancée à la main, retour dans l'app) : elle prévoira elle-même l'essai suivant si elle échoue
+    if (account.syncing || document.visibilityState === 'hidden') { notifyAccount(); return; }
+    syncNow();
+  }, Math.max(delay, syncHoldUntil - Date.now() + 100));
 }
 
 // Synchronisation complète : réception, fusion, puis envoi. true si tout est passé.
@@ -903,7 +952,9 @@ async function syncNow() {
   if (account.syncing && sb && account.user) { syncAgain = true; return false; }
   if (!sb || !account.user || account.syncing || syncHeld) return false;
   if (Date.now() < syncHoldUntil) { scheduleSync(0); return false; }
+  clearSyncRetry();   // cet essai remplace celui qui était prévu
   account.syncing = true; account.error = null; syncSent = 0;
+  let retry = false;   // échec qui vaut un nouvel essai automatique (scheduleSyncRetry)
   notifyAccount();
   const userId = account.user.id, meta = loadSyncMeta(userId), gen = syncGeneration;
   // État oublié pendant la synchro (effacement, import, changement de compte) : tout s'arrête, rien
@@ -1023,16 +1074,21 @@ async function syncNow() {
     try { localStorage.setItem(SYNC_OWNER_KEY, userId); } catch { /* redemandé au prochain changement de compte */ }
     account.lastSync = Date.now();
     account.locked = syncLockedIds.size;   // séances refusées par le verrou : ni erreur, ni perte
+    account.netBack = false;
+    syncRetryStep = 0;
     return true;
   } catch (e) {
     if (e?.message === 'reset') return false;   // état oublié entre-temps : rien à signaler
-    // Hors ligne ou serveur indisponible : on réessaiera ; jamais de déconnexion ici
+    // Hors ligne ou serveur indisponible : on réessaiera ; jamais de déconnexion ici. Stockage plein : réessayer ne
+    // changerait rien (l'écran le dit, le prochain enregistrement relance)
     account.error = syncErrorKind(e);
+    retry = e?.message !== 'storage';
     return false;
   } finally {
     account.syncing = false;
-    notifyAccount();
     if (syncAgain) { syncAgain = false; scheduleSync(0); }
+    else if (retry) scheduleSyncRetry();
+    notifyAccount();
   }
 }
 

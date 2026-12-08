@@ -8,6 +8,9 @@ Les fichiers `*_down.sql` de ce dossier défont une migration de `supabase/migra
 
 | # | Retour arrière | Dépend de (à démonter avant) | Peut se lancer seul sur la pile complète |
 |---|---|---|---|
+| −48 | `20261208030000_visio_manques_down.sql` (appels manqués : `public.visio_list` reprend le texte de `20261201010000_visio.sql`, plus d'appels manqués dans la liste ; aucune donnée touchée ; l'app ignore simplement leur absence) | rien | oui (vérifié par `tests/sql/visio_manques_rollback_test.sh`) ; à défaire avant le retour arrière de la visio |
+| −47 | `20261208020000_visio_notifications_down.sql` (notifications des visios planifiées : déclencheur `visio_calls_push` et `private.push_on_visio` retirés, notifications `visio_*` encore en file EFFACÉES, contrainte de `push_outbox.kind`, `push_wanted` et `push_valid` repris de `20261125010000_bilans_coach.sql`, `push_open_ref` de `20261031910000_notifications_messages.sql` ; `push-send` peut rester, il ne reçoit plus ces sortes) | rien | oui (vérifié par `tests/sql/visio_notifications_rollback_test.sh`) ; à défaire avant la visio et les bilans (`20261125010000`) |
+| −46 | `20261208010000_visio_occupe_down.sql` (occupé : `private.visio_voip_enqueue` reprend le texte de `20261203010000_visio_voip.sql`, l'écran d'iOS sonne de nouveau chez un appelé déjà en appel ; aucune donnée touchée) | rien | oui (vérifié par `tests/sql/visio_occupe_rollback_test.sh`) ; à défaire avant le push VoIP de la visio |
 | −45 | `20261207030000_signalement_doublon_down.sql` (signalement en double : `private.report_before_insert` reprend son texte de 20261026050000, le même signalement envoyé deux fois redonne deux lignes et deux e-mails ; aucune donnée touchée ; la fonction Edge `report` peut rester, sans l'erreur `duplicate` elle fait comme avant) | rien | oui (vérifié par `tests/sql/signalement_doublon_rollback_test.sh`) ; indépendant des autres lots |
 | −44 | `20261207020000_declencheurs_push_journal_down.sql` (déclencheurs des notifications : `push_on_bravo`, `push_on_follow`, `push_on_coach_note` et `push_on_coach_programme` reprennent le texte de 20261031900000, une notification ratée est de nouveau avalée sans trace au journal ; aucune donnée touchée) | rien | oui (vérifié par `tests/sql/declencheurs_push_journal_rollback_test.sh`) ; indépendant des autres lots |
 | −43 | `20261207010000_purge_historique_cron_down.sql` (purge de l'historique pg_cron : tâche `purge-historique-cron` et `private.cron_history_purge` retirées ; les exécutions déjà effacées de `cron.job_run_details` ne reviennent pas, simple historique ; la table regrossit ensuite sans limite) | rien | oui (vérifié par `tests/sql/purge_historique_cron_rollback_test.sh`) ; indépendant des autres lots |
@@ -216,6 +219,17 @@ Production simulée avec des données dans l'ordre ci-dessus, puis cette liste ;
     nombre de lignes effacées), puis une fois, hors transaction, `vacuum full cron.job_run_details;` pour rendre la place
     au plan gratuit. Retour arrière : `20261207010000_purge_historique_cron_down.sql`.
 
+26. `20261208010000_visio_occupe.sql` (chasse aux erreurs du 07/12/2026, erreur 3) : PRÉPARÉE, PAS APPLIQUÉE. Après
+    `20261203010000_visio_voip.sql`. Plus d'écran d'appel d'iOS chez un appelé déjà en appel (live) ; l'app ouverte
+    répond « occupé ». Retour arrière : `20261208010000_visio_occupe_down.sql`.
+27. `20261208020000_visio_notifications.sql` (erreur 4) : PRÉPARÉE, PAS APPLIQUÉE. Après la visio et les bilans
+    (`20261125010000`). `push-send` (push-policy.js : sortes `visio_*`) se déploie AVANT, sinon ces notifications sont
+    ignorées (`unknown_kind`) ; l'OTA qui ouvre la conversation au toucher peut suivre. Retour arrière :
+    `20261208020000_visio_notifications_down.sql`.
+28. `20261208030000_visio_manques.sql` (erreur 9) : PRÉPARÉE, PAS APPLIQUÉE. Après la visio. `visio_list` renvoie aussi les
+    appels manqués des dernières 24 h (5 au plus) ; une app d'avant les ignore. Retour arrière :
+    `20261208030000_visio_manques_down.sql`.
+
 Mise en production de la vague 3 : `push-send` d'abord (une seule fonction Edge : `index.ts` et `push-policy.js` partent ensemble), puis 11, 12 et 13 dans cet ordre, puis l'OTA. Retour arrière : OTA d'avant, puis 13, 12, 11 défaits dans cet ordre (`push-send` peut rester).
 
 Les fonctions Edge du payant (`verify-purchase`, `appstore-notify`, puis `coach-request-alert`) se déploient juste APRÈS 1 à 3 : elles envoient `p_intro` et `p_environment`, que la base du 28/10 ne connaît pas (docs/PAYANT_V1.md, « Mise en production »).
@@ -261,6 +275,9 @@ bash tests/sql/bilan_modele_version_rollback_test.sh   # contrôle de version de
 bash tests/sql/purge_historique_cron_rollback_test.sh   # purge de l'historique pg_cron : tâche et fonction retirées, schéma d'avant
 bash tests/sql/declencheurs_push_journal_rollback_test.sh   # déclencheurs des notifications : erreurs de nouveau avalées, schéma d'avant
 bash tests/sql/signalement_doublon_rollback_test.sh   # signalement en double : doublon de nouveau accepté, schéma et signalements d'avant
+bash tests/sql/visio_occupe_rollback_test.sh   # visio : pas de sonnerie d'iOS chez un appelé déjà en appel
+bash tests/sql/visio_notifications_rollback_test.sh   # visio : notifications des visios planifiées, file nettoyée
+bash tests/sql/visio_manques_rollback_test.sh   # visio : appels manqués retirés de visio_list
 ```
 
 Postgres local jetable, rien n'est envoyé au projet Supabase.

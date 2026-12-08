@@ -316,6 +316,13 @@ jobs:
         env:
           HOME: /root
         run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_visio.py
+      # Chasse du 07/12 : onglet du site caché, appelant parti pendant que ça sonne, sonnerie pendant une relecture,
+      # occupé, appel manqué (docs/VISIO.md, section 16)
+      - name: Visio, erreurs de la chasse du 07/12 (app contre site)
+        if: matrix.engine == 'chromium'
+        env:
+          HOME: /root
+        run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_visio_chasse.py
       # Mode coach grand écran sur iPad (docs/COACH_IPAD.md) : l'app construite (dist/ avec dist/coach/), 1024 × 1366 et
       # 1366 × 1024, Chromium et WebKit (Firefox n'est pas un moteur d'iPad)
       - name: Mode coach grand écran sur iPad, ${{ matrix.engine }}

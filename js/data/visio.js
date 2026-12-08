@@ -24,11 +24,14 @@ const VISIO_MIN_AHEAD_MS = 5 * 60_000;        // une visio se propose au moins 5
 const VISIO_MAX_AHEAD_MS = 60 * 86400_000;    // …et au plus 60 jours
 const VISIO_NOTIF_BASE = 7200;                // identifiants des rappels locaux (7200 à 7263)
 const VISIO_NOTIF_MAX = 64;
+const VISIO_ALONE_MS = 75_000;                // appel en cours au serveur mais l'autre jamais arrivé ici : fini au bout de 75 s
 const VISIO_STATES = ['ringing', 'proposed', 'accepted', 'live', 'ended', 'declined', 'cancelled', 'missed', 'expired', 'past'];
 
 // ended : appels immédiats finis ici (raccroché, refusé, sonnerie arrêtée) : une liste relue avant que le serveur le
-// sache ne les fait plus jamais sonner ni rouvrir. loadedFrom : heure de DÉPART de la dernière lecture réussie
-const visio = { userId: null, available: null, calls: [], loadedAt: 0, loadedFrom: 0, loading: false, error: null, ended: new Set() };
+// sache ne les fait plus jamais sonner ni rouvrir. loadedFrom : heure de DÉPART de la dernière lecture réussie.
+// again : relecture demandée pendant une lecture en cours (rejouée à sa fin : un « ça sonne » arrivé pendant n'est
+// jamais perdu). seen : id → heure (de CET appareil) où l'appel a été vu sonner pour la première fois.
+const visio = { userId: null, available: null, calls: [], loadedAt: 0, loadedFrom: 0, loading: false, error: null, ended: new Set(), again: null, seen: new Map() };
 let visioSeq = 0;   // +1 au changement de compte : une réponse arrivée après n'écrit plus rien
 
 // ── Logique pure : ce que renvoie le serveur ─────────────────
@@ -55,9 +58,25 @@ function visioArgs(key) { return key === CHAT_COACH ? {} : { student: key }; }
 
 // ── Logique pure : règles de temps ──────────────────────────
 
-// Appel immédiat qui sonne chez moi (lancé par l'autre il y a moins de 45 s)
+// Depuis quand un appel sonne, d'après l'horloge de CET appareil : l'heure où il a été vu sonner pour la première fois
+// (seenAt, posée par visioRefresh et visioPut). Jamais l'heure de création du serveur comparée à l'horloge locale : un
+// appareil en avance de 45 s ne sonnait jamais (chasse du 07/12). Le serveur ne renvoie « ringing » que pendant ses
+// 45 s : seenAt borne seulement une liste lue il y a longtemps.
+function visioRingAge(c, now = Date.now()) { return now - (Number.isFinite(c?.seenAt) ? c.seenAt : now); }
+function visioRingLeft(c, now = Date.now()) { return Math.max(1000, VISIO_RING_MS - visioRingAge(c, now)); }
+// Appel immédiat qui sonne chez moi (le serveur le dit, et vu sonner ici il y a moins de 45 s)
 function visioIncoming(calls, now = Date.now()) {
-  return calls.find(c => c.kind === 'instant' && c.state === 'ringing' && !c.mine && now - c.createdAt < VISIO_RING_MS) || null;
+  return calls.find(c => c.kind === 'instant' && c.state === 'ringing' && !c.mine && visioRingAge(c, now) < VISIO_RING_MS) || null;
+}
+// Pose seenAt sur les appels qui sonnent (gardée d'une lecture à l'autre ; at : départ de la lecture) ; seen est taillé
+function visioStampSeen(calls, at, seen = visio.seen) {
+  for (const c of calls) {
+    if (c.kind !== 'instant' || c.state !== 'ringing') continue;
+    if (!seen.has(c.id)) seen.set(c.id, at);
+    c.seenAt = seen.get(c.id);
+  }
+  if (seen.size > 50) for (const id of [...seen.keys()].slice(0, seen.size - 50)) seen.delete(id);
+  return calls;
 }
 // Visio planifiée acceptée, dans sa fenêtre pour rejoindre (10 min avant, 30 min après la fin prévue)
 function visioJoinWindow(call, now = Date.now()) {
@@ -95,7 +114,7 @@ function visioReminderPlan(calls, nameOf, now = Date.now()) {
     for (const [when, title, body] of [
       [c.startsAt - VISIO_EARLY_MS, `Visio avec ${who} dans 10 min`, `À ${at}. Ouvre l'app pour la rejoindre.`],
       [c.startsAt, `Visio avec ${who} maintenant`, 'Touche pour ouvrir l\'app et rejoindre la visio.'],
-    ]) if (when > now && out.length < VISIO_NOTIF_MAX) out.push({ id: VISIO_NOTIF_BASE + out.length, at: when, title, body, call: c.id });
+    ]) if (when > now && out.length < VISIO_NOTIF_MAX) out.push({ id: VISIO_NOTIF_BASE + out.length, at: when, title, body, call: c.id, key: visioKeyOf(c) });
   }
   return out;
 }
@@ -118,7 +137,8 @@ function visioStateText(call, now = Date.now()) {
 // Phases : media (caméra et micro demandés) → joining (canal de l'appel) → waiting (l'autre n'est pas là) →
 // connecting (négociation WebRTC) → live (image et son) ⇄ reconnecting (réseau perdu) → ended (fin, avec reason).
 // reason : hangup (moi), remote (l'autre a raccroché), denied (caméra ou micro refusés), nomedia (aucune caméra ni
-// micro), failed (connexion impossible ou perdue), no-answer (personne en 45 s), declined, gone (appel plus
+// micro), failed (connexion impossible ou perdue), no-answer (personne en 45 s), declined, busy (l'autre est déjà en
+// appel), absent (j'ai décroché, l'appelant n'est jamais arrivé : parti pendant que ça sonnait), gone (appel plus
 // joignable : lien rompu, blocage), signal (canal injoignable), quota (plafond mensuel du relais : zéro frais), limit
 // (90 minutes atteintes). limitSoon : plus que 10 minutes ; turnLast : plafond atteint pendant l'appel.
 function visioInitial(now = Date.now()) {
@@ -139,6 +159,8 @@ function visioReduce(s, e) {
     case 'failed': return end('failed');
     case 'timeout': return s.phase === 'waiting' || s.phase === 'joining' ? end('no-answer') : s;
     case 'declined': return end('declined');
+    case 'busy': return end('busy');
+    case 'absent': return end('absent');
     case 'bye': return end('remote');
     case 'hangup': return end('hangup');
     case 'gone': return end('gone');
@@ -171,6 +193,7 @@ function visioReturnText(st, now = Date.now()) {
 
 const VISIO_END_TEXT = {
   hangup: 'Appel terminé', remote: 'Appel terminé', declined: 'Appel refusé', 'no-answer': 'Pas de réponse',
+  busy: 'Occupé : déjà en appel', absent: 'L\'autre a quitté l\'appel',
   denied: 'Caméra ou micro refusés', nomedia: 'Aucune caméra ni aucun micro trouvés', failed: 'Connexion perdue',
   gone: 'Appel impossible', signal: 'Connexion impossible', limit: 'Durée maximale atteinte : 90 minutes',
 };
@@ -204,27 +227,35 @@ function visioAvailable() { return !!account.user && visio.available !== false &
 
 function visioReset(userId) {
   visioSeq++;
-  Object.assign(visio, { userId, available: null, calls: [], loadedAt: 0, loadedFrom: 0, loading: false, error: null, ended: new Set() });
+  Object.assign(visio, { userId, available: null, calls: [], loadedAt: 0, loadedFrom: 0, loading: false, error: null, ended: new Set(), again: null, seen: new Map() });
 }
 
-// Relit visio_list (rpc : coachRpc dans l'app, deskRpc sur le site). true si la liste a pu être lue.
+// Relit visio_list (rpc : coachRpc dans l'app, deskRpc sur le site). true si la liste a pu être lue. Demandée pendant
+// une lecture en cours : une seconde lecture part à la fin de celle-ci (la première est peut-être partie avant
+// l'appel qui vient de sonner)
 async function visioRefresh({ rpc = coachRpc, minAge = 0 } = {}) {
-  if (visio.loading || (minAge && Date.now() - visio.loadedAt < minAge)) return !visio.error;
+  if (minAge && Date.now() - visio.loadedAt < minAge) return !visio.error;
+  if (visio.loading) { visio.again = rpc; return !visio.error; }
   const seq = visioSeq, from = Date.now();
   visio.loading = true;
-  const r = await rpc('visio_list', {});
+  let r;
+  try { r = await rpc('visio_list', {}); } catch { r = { ok: false, kind: 'server' }; }
   if (seq !== visioSeq) return false;
   visio.loading = false;
-  if (r.ok) { visio.calls = visioDropEnded(cleanVisioList(r.data)); visio.available = true; visio.error = null; visio.loadedAt = Date.now(); visio.loadedFrom = from; }
+  if (r.ok) { visio.calls = visioStampSeen(visioDropEnded(cleanVisioList(r.data)), from); visio.available = true; visio.error = null; visio.loadedAt = Date.now(); visio.loadedFrom = from; }
   else if (r.kind === 'missing') { visio.available = false; visio.calls = []; visio.error = null; }
   else visio.error = r.kind;
   notifyCoach();
+  const again = visio.again;
+  visio.again = null;
+  if (again) return visioRefresh({ rpc: again });
   return r.ok;
 }
 // Remplace (ou ajoute) une ligne renvoyée par une RPC, puis prévient l'écran
 function visioPut(raw) {
   const c = cleanVisioCall(raw);
   if (!c || !visioDropEnded([c]).length) return null;
+  visioStampSeen([c], Date.now());
   visio.calls = [...visio.calls.filter(x => x.id !== c.id), c];
   notifyCoach();
   return c;
@@ -232,7 +263,8 @@ function visioPut(raw) {
 async function visioAct(fn, args, rpc) {
   const r = await rpc(fn, args);
   if (!r.ok) return { ok: false, kind: r.kind };
-  return { ok: true, call: r.data && typeof r.data === 'object' ? visioPut(r.data) : null };
+  // row : la ligne lue même si l'appel est déjà fini ici (visioPut la refuse alors) ; sert à savoir qui prévenir
+  return { ok: true, call: r.data && typeof r.data === 'object' ? visioPut(r.data) : null, row: cleanVisioCall(r.data) };
 }
 const visioStart = (key, { rpc = coachRpc } = {}) => visioAct('visio_call', visioArgs(key), rpc);
 const visioAnswer = (id, accept, { rpc = coachRpc } = {}) => visioAct('visio_answer', { call: id, accept: !!accept }, rpc);
@@ -285,10 +317,13 @@ function visioDeclineSoon(id, { rpc = coachRpc, ...opts } = {}) { return visioRe
 
 // L'appel immédiat en cours (ouvert à openedAt) a-t-il fini chez l'autre ou au serveur ? Vrai seulement d'après une
 // liste lue APRÈS l'ouverture (une lecture partie avant ne connaît pas encore l'appel). null s'il continue, sinon la
-// raison de fin pour visioCallOpen().end : 'declined' (refusé), 'remote' (absent, fini, manqué)
-function visioGoneFromList(id, openedAt, calls = visio.calls, loadedFrom = visio.loadedFrom) {
+// raison de fin pour visioCallOpen().end : 'declined' (refusé), 'remote' (absent, fini, manqué), 'absent' (en cours au
+// serveur, mais l'autre n'est jamais arrivé ici depuis 75 s : alone = aucun pair vu ; appelant parti pendant que ça
+// sonnait, chasse du 07/12)
+function visioGoneFromList(id, openedAt, calls = visio.calls, loadedFrom = visio.loadedFrom, { alone = false, now = Date.now() } = {}) {
   if (!loadedFrom || loadedFrom <= openedAt) return null;
   const c = calls.find(x => x.id === id);
+  if (c?.state === 'live' && alone && now - openedAt > VISIO_ALONE_MS) return 'absent';
   if (c && ['ringing', 'live'].includes(c.state)) return null;
   return c?.state === 'declined' ? 'declined' : 'remote';
 }
@@ -296,4 +331,82 @@ async function visioCancel(id, { rpc = coachRpc } = {}) {
   const r = await rpc('visio_cancel', { call: id });
   if (r.ok) { visio.calls = visio.calls.map(c => (c.id === id ? { ...c, state: 'cancelled' } : c)); notifyCoach(); }
   return r;
+}
+
+// ── Page fermée ou rechargée pendant un appel : le serveur et l'autre prévenus quand même ──
+// pagehide ne laisse pas finir une requête ordinaire (supabase-js) : visio_hangup et le « ça sonne » cancel partent en
+// fetch keepalive, avec le jeton de session gardé pendant l'appel (cfg = { url, key, token }). Au mieux : sans jeton,
+// hors ligne, rien ne part (l'autre finit seul : 30 s sans l'appelant, chasse du 07/12).
+function visioBeacon(cfg, callId, other, doFetch = typeof fetch === 'function' ? fetch : null) {
+  if (!doFetch || !cfg?.url || !cfg.key || !cfg.token || !VISIO_UUID.test(callId || '')) return false;
+  const headers = { 'Content-Type': 'application/json', apikey: cfg.key, Authorization: `Bearer ${cfg.token}` };
+  const post = (path, body) => {
+    try { Promise.resolve(doFetch(cfg.url + path, { method: 'POST', headers, body: JSON.stringify(body), keepalive: true, credentials: 'omit' })).catch(() => {}); }
+    catch { /* page déjà partie */ }
+  };
+  post('/rest/v1/rpc/visio_hangup', { call: callId });
+  if (VISIO_UUID.test(other || '')) {
+    // Même requête que httpSend de supabase-js (canal privé visio-u:<id>, événement ring)
+    post(`/realtime/v1/api/broadcast/${encodeURIComponent(`visio-u:${other}`)}/events/ring?private=true`, { t: 'cancel', call: callId });
+  }
+  return true;
+}
+// Jeton de session gardé à jour pendant l'appel (pagehide ne peut pas attendre getSession) ; rend une fonction qui arrête
+function visioKeepToken(client, holder, everyMs = 4 * 60_000) {
+  const read = () => Promise.resolve(client?.auth?.getSession?.()).then(r => { holder.token = r?.data?.session?.access_token || holder.token || null; }, () => {});
+  read();
+  const t = setInterval(read, everyMs);
+  return () => clearInterval(t);
+}
+
+// ── Appels manqués : une trace dans l'app ───────────────────
+// Deux sources : les appels immédiats « missed » que le serveur renvoie (visio_list, 24 h, 20261208030000_visio_manques.sql)
+// et ceux notés ici (la sonnerie de l'app ou de l'écran d'iOS s'est arrêtée sans réponse), pour un serveur d'avant.
+// Gardé sur l'appareil : mdlf_visio_missed = { uid, list: [{ id, key, at }], seen: [id] } ; « vu » quand on rappelle.
+// Rangé par compte (uid) et effacé à la déconnexion (CROSS_USER_CACHE_KEYS, js/data/account.js) : le compte suivant
+// sur cet iPhone ne voit jamais les appels manqués d'un autre (audit RSSI du 08/12).
+const VISIO_MISSED_KEY = 'mdlf_visio_missed';
+const VISIO_MISSED_MS = 24 * 3600_000;
+const visioMissedUid = () => (typeof account === 'object' && account?.user?.id) || null;
+function visioMissedLoad() {
+  try {
+    const v = JSON.parse(localStorage.getItem(VISIO_MISSED_KEY));
+    if (!v || !v.uid || v.uid !== visioMissedUid()) return { list: [], seen: [] };
+    const list = Array.isArray(v?.list) ? v.list.filter(m => m && VISIO_UUID.test(m.id) && typeof m.key === 'string' && Number.isFinite(m.at)) : [];
+    const seen = Array.isArray(v?.seen) ? v.seen.filter(id => typeof id === 'string') : [];
+    return { list, seen };
+  } catch { return { list: [], seen: [] }; }
+}
+function visioMissedSave(v) {
+  const uid = visioMissedUid();
+  if (!uid) return;   // sans compte : rien n'est gardé
+  const keep = { uid, list: v.list.slice(-20), seen: v.seen.slice(-40) };
+  try { localStorage.setItem(VISIO_MISSED_KEY, JSON.stringify(keep)); } catch { /* stockage plein ou coupé */ }
+}
+// Appel qui a sonné ici sans réponse (row : ligne de visio_list)
+function visioMissedNote(row, at = Date.now()) {
+  if (!row || row.kind !== 'instant' || row.mine || !VISIO_UUID.test(row.id || '')) return;
+  const v = visioMissedLoad();
+  if (v.list.some(m => m.id === row.id) || v.seen.includes(row.id)) return;
+  v.list.push({ id: row.id, key: visioKeyOf(row), at });
+  visioMissedSave(v);
+}
+// Rappelé (ou ouvert) : les appels manqués de cette conversation ne sont plus montrés
+function visioMissedSeen(key, calls = visio.calls) {
+  const v = visioMissedLoad();
+  const ids = [...v.list.filter(m => m.key === key).map(m => m.id),
+    ...calls.filter(c => c.kind === 'instant' && c.state === 'missed' && !c.mine && visioKeyOf(c) === key).map(c => c.id)];
+  if (!ids.length) return;
+  v.seen = [...v.seen, ...ids.filter(id => !v.seen.includes(id))];
+  v.list = v.list.filter(m => m.key !== key);
+  visioMissedSave(v);
+}
+// Dernier appel manqué d'une conversation, de moins de 24 h et pas encore vu : { id, at } ou null
+function visioMissedFor(calls, key, local = visioMissedLoad(), now = Date.now()) {
+  const server = calls.filter(c => c.kind === 'instant' && c.state === 'missed' && !c.mine && visioKeyOf(c) === key).map(c => ({ id: c.id, at: c.createdAt }));
+  const all = [...server, ...local.list.filter(m => m.key === key)]
+    .filter(m => !local.seen.includes(m.id) && now - m.at < VISIO_MISSED_MS && m.at <= now + 5 * 60_000);
+  if (!all.length) return null;
+  const last = all.reduce((a, b) => (b.at > a.at ? b : a));
+  return { id: last.id, at: last.at, count: new Set(all.map(m => m.id)).size };
 }

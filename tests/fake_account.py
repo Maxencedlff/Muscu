@@ -131,7 +131,7 @@ vérifié comme la migration), push_unregister, push_release (jeton d'un autre c
 sous ['push', fonction, arguments] ; __sb.fail.push = 'offline' pour le hors ligne.
 """
 
-FAKE_ACCOUNT = r"""
+FAKE_ACCOUNT = __import__('no_prod').NO_PROD_JS + r"""
 (() => {
   const opts = Object.assign({ google: true, backup: null }, window.__fakeOpts || {});
   const b64 = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

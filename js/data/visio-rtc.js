@@ -26,6 +26,7 @@ const VISIO_RESTART_MS = 4_000;           // liaison coupée depuis 4 s : repris
 const VISIO_GIVE_UP_MS = 30_000;          // toujours coupée au bout de 30 s : appel perdu
 const VISIO_NEGO_MS = 10_000;             // l'autre est là mais rien ne se relie en 10 s : l'offre est refaite
 const VISIO_ANSWERED_WAIT_MS = 60_000;    // l'autre a décroché (accès à la caméra en cours) : on l'attend 60 s de plus
+const VISIO_CALLER_WAIT_MS = 30_000;      // j'ai décroché un appel immédiat : l'appelant (déjà là) a 30 s pour se montrer
 const VISIO_ICE_REFRESH_MS = 15 * 60_000; // identifiants TURN de 20 min, renouvelés toutes les 15 min pendant l'appel
 const VISIO_LIMIT_MS = 90 * 60_000;       // 90 minutes au plus par appel (le serveur aussi : call_limit)
 const VISIO_LIMIT_WARN_MS = 80 * 60_000;  // avertissement à 80 minutes
@@ -113,7 +114,7 @@ function visioRingListen(client, me, onRing) {
   const ch = client.channel(`visio-u:${me}`, { config: { private: true } });
   ch.on('broadcast', { event: 'ring' }, msg => {
     const p = msg?.payload;
-    if (p && typeof p.call === 'string' && ['ring', 'cancel', 'answered', 'declined'].includes(p.t)) onRing({ t: p.t, call: p.call });
+    if (p && typeof p.call === 'string' && ['ring', 'cancel', 'answered', 'declined', 'busy'].includes(p.t)) onRing({ t: p.t, call: p.call });
   });
   Promise.resolve(client.realtime?.setAuth?.()).catch(() => {}).then(() => ch.subscribe());
   return () => { try { client.removeChannel(ch); } catch { /* déjà fermé */ } };
@@ -126,6 +127,8 @@ function visioRingListen(client, me, onRing) {
 //   transport : visioRealtimeTransport(sb) en vrai ; fetchIce(callId) → { iceServers, policy } ou lève
 //   media     : navigator.mediaDevices ; makePc(config) → RTCPeerConnection ; onChange(instantané) à chaque changement
 //   instant   : appel immédiat (personne au bout de 45 s : « Pas de réponse ») ; une visio planifiée attend l'autre
+//   waitMs    : sans instant, délai pour que l'autre se montre (appel immédiat décroché ici : l'appelant a fermé ou
+//               rechargé sa page pendant que ça sonnait, ou iOS a suspendu son app → fin « absent », jamais une attente sans fin)
 //   beforeMedia : promesse attendue avant de prendre la caméra et le micro (iPhone : l'écran d'appel d'iOS rend la
 //               session audio avant, voir voipHandOff dans js/data/visio-voip.js)
 // Renvoie { state(), localStream(), remoteStream(), setMic(on), setCam(on), switchCamera(), suspend(), resume(),
@@ -332,6 +335,7 @@ function visioCallOpen(opts) {
     if (closed) return;
     dispatch({ type: 'joined' });
     if (instant) waitTimer = T.setTimeout(() => { waitTimer = null; dispatch({ type: 'timeout' }); }, VISIO_WAIT_MS);
+    else if (opts.waitMs > 0 && !remotePeer) waitTimer = T.setTimeout(() => { waitTimer = null; dispatch({ type: 'absent' }); }, opts.waitMs);
     send({ t: 'hello', coach: asCoach });
     armIceRefresh();
   })();
@@ -365,7 +369,7 @@ function visioCallOpen(opts) {
     // L'autre a décroché (« ça sonne » answered, ou liste relue) : plus de « Pas de réponse » à 45 s ; il a encore 60 s
     // pour arriver (demande d'accès à la caméra la première fois)
     answered() {
-      if (closed || s.phase !== 'waiting' || !waitTimer) return;
+      if (closed || !instant || s.phase !== 'waiting' || !waitTimer) return;
       waitTimer = clear(waitTimer);
       waitTimer = T.setTimeout(() => { waitTimer = null; dispatch({ type: 'timeout' }); }, VISIO_ANSWERED_WAIT_MS);
     },
@@ -377,7 +381,7 @@ function visioCallOpen(opts) {
       dispatch({ type: 'hangup' });
       return Promise.resolve();
     },
-    end(reason) { dispatch({ type: reason === 'declined' ? 'declined' : reason === 'gone' ? 'gone' : 'bye' }); },
+    end(reason) { dispatch({ type: ['declined', 'gone', 'busy', 'absent'].includes(reason) ? reason : 'bye' }); },
   };
 
   async function replaceVideo(nextFacing) {

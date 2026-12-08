@@ -107,12 +107,15 @@ function deskVisioUnlayer() { if (!deskVs.live && !deskVs.ring) document.getElem
 function deskVisioOpen(row, { instant }) {
   if (deskVs.live) return;
   const name = deskVisioName(row.with);
-  const live = deskVs.live = { id: row.id, other: row.with, name, el: deskVisioLayer(), call: null, view: null, kind: row.kind, openedAt: Date.now(), caller: instant };
+  const live = deskVs.live = { id: row.id, other: row.with, name, el: deskVisioLayer(), call: null, view: null, kind: row.kind, openedAt: Date.now(), caller: instant, token: null };
+  live.stopToken = visioKeepToken(deskClient(), live);   // pour prévenir le serveur et l'élève si l'onglet se ferme
   live.view = visioViewMount(live.el, { name, asCoach: row.asCoach, canFlip: false, canBlock: true,
     onHangup: () => { if (!live.closing) live.call.hangup(); }, onReport: () => deskVisioReport(), onBlock: () => deskVisioBlock(),
     // Réduit : le site redevient utilisable, l'appel continue (barre « Revenir » en haut) ; rouvert : le site passe dessous
     onMinimize: mini => { if (deskVs.live === live) document.getElementById('app').inert = !mini || !!deskVs.ring; } });
   live.call = visioCallOpen({ callId: row.id, asCoach: row.asCoach, instant, transport: visioRealtimeTransport(deskClient()), fetchIce: deskVisioIce,
+    // Appel de l'élève décroché ici : il a 30 s pour se montrer (app fermée ou suspendue pendant que ça sonnait)
+    waitMs: !instant && row.kind === 'instant' ? VISIO_CALLER_WAIT_MS : 0,
     onChange: st => { visioRingbackFor(live, st); live.view.update(st); if (st.phase === 'ended') deskVisioClosing(live, st); } });
   live.view.attach(live.call);
   live.view.update(live.call.state());
@@ -122,6 +125,7 @@ function deskVisioOpen(row, { instant }) {
 function deskVisioClosing(live, st) {
   if (live.closing) return;
   live.closing = true;
+  live.stopToken?.();
   if (visioSoundNow() === 'ringback') visioSoundStop();
   if (live.kind === 'instant') visioMarkEnded(live.id);
   if (st.reason !== 'remote' && st.reason !== 'gone') {
@@ -188,13 +192,15 @@ async function deskVisioBlock() {
 // ── Appel qui sonne (un élève m'appelle) ────────────────────
 
 function deskVisioRingShow(row) {
-  if (deskVs.live || deskVs.ring?.id === row.id || visio.ended.has(row.id)) return;
+  if (deskVs.ring?.id === row.id || visio.ended.has(row.id)) return;
+  // Déjà en appel : l'élève entend « Occupé » au lieu d'attendre 45 s
+  if (deskVs.live) { if (deskVs.live.id !== row.id) deskVisioBusy(row); return; }
   deskVisioRingHide();
   const ring = deskVs.ring = { id: row.id, el: deskVisioLayer(), view: null, timer: null };
   ring.view = visioRingMount(ring.el, { name: deskVisioName(row.with),
     onAccept: () => deskVisioAnswer(row, true), onDecline: () => deskVisioAnswer(row, false) });
-  ring.timer = setTimeout(() => { if (deskVs.ring === ring) deskVisioRingHide(); }, Math.max(1000, VISIO_RING_MS - (Date.now() - row.createdAt)));
-  // Onglet derrière une autre fenêtre : son titre alterne « Appel de lea » tant que ça sonne
+  ring.timer = setTimeout(() => { if (deskVs.ring === ring) deskVisioRingHide(); }, visioRingLeft(row));
+  // Onglet caché ou derrière une autre fenêtre : son titre alterne « Appel de lea » tant que ça sonne
   ring.title = document.title;
   ring.blink = setInterval(() => { document.title = document.title === ring.title ? `Appel de ${deskVisioName(row.with)}` : ring.title; }, 1000);
   // Sonnerie : le navigateur la refuse si la page n'a reçu aucun clic depuis son ouverture (règle d'autolecture de
@@ -212,6 +218,13 @@ function deskVisioRingHide() {
   ring.view.destroy();
   deskVs.ring = null;
   deskVisioUnlayer();
+}
+// Déjà en appel : refusé tout de suite, l'élève prévenu (« Occupé », puis le refus pour une app d'avant)
+async function deskVisioBusy(row) {
+  visioMarkEnded(row.id);
+  visioDeclineSoon(row.id, deskVisioOpts);
+  await visioRingSend(deskClient(), row.with, { t: 'busy', call: row.id });
+  visioRingSend(deskClient(), row.with, { t: 'declined', call: row.id });
 }
 // Répondre : sonnerie arrêtée au clic, appel ouvert une fois le serveur d'accord. Refuser : écran fermé tout de suite,
 // l'élève et le serveur prévenus ensuite
@@ -236,7 +249,8 @@ function deskVisioCheck() {
   const live = deskVs.live;
   if (live && visio.calls.some(c => c.id === live.id && c.state === 'live')) deskVisioAnswered();
   // Appel immédiat fini au serveur (l'élève a raccroché, son « bye » perdu) : fin ici aussi
-  const gone = live && !live.closing && live.kind === 'instant' ? visioGoneFromList(live.id, live.openedAt) : null;
+  const gone = live && !live.closing && live.kind === 'instant'
+    ? visioGoneFromList(live.id, live.openedAt, visio.calls, visio.loadedFrom, { alone: !live.call.state().peer }) : null;
   if (gone) live.call.end(gone);
   if (row) deskVisioRingShow(row);
   else if (deskVs.ring && !visio.calls.some(c => c.id === deskVs.ring.id && c.state === 'ringing')) deskVisioRingHide();
@@ -249,6 +263,7 @@ function deskVisioRingRefresh() {
   visioRefresh(deskVisioOpts);
 }
 function deskVisioOnRing(msg) {
+  if (msg.t === 'busy' && deskVs.live?.id === msg.call) { deskVs.live.call.end('busy'); return; }
   if (msg.t === 'declined' && deskVs.live?.id === msg.call) { deskVs.live.call.end('declined'); return; }
   if (msg.t === 'answered' && deskVs.live?.id === msg.call) deskVisioAnswered();
   // cancel : l'élève a raccroché (ça sonnait, ou pendant l'appel) ; cet appel ne sonnera plus jamais ici
@@ -260,10 +275,11 @@ function deskVisioOnRing(msg) {
   }
   deskVisioRingRefresh();
 }
-// Écoute de mon canal « ça sonne » tant que je suis connecté et l'onglet visible ; liste relue toutes les 30 s (un
-// appel manqué par une coupure du canal sonne quand même)
+// Écoute de mon canal « ça sonne » tant que je suis connecté, onglet caché compris (autre onglet, fenêtre réduite ou
+// recouverte : avant le 07/12, l'écoute s'y coupait et rien ne sonnait) ; liste relue toutes les 30 s (un appel manqué
+// par une coupure du canal sonne quand même). Onglet caché : le titre clignote (deskVisioRingShow).
 function deskVisioSync() {
-  const uid = deskVisioOn() && document.visibilityState === 'visible' ? desk.user.id : null;
+  const uid = deskVisioOn() ? desk.user.id : null;
   if (uid !== deskVs.ringUser) {
     deskVs.ringOff?.();
     deskVs.ringOff = uid ? visioRingListen(deskClient(), uid, deskVisioOnRing) : null;
@@ -284,8 +300,20 @@ function deskVisioTimer() {
 window.addEventListener('load', () => deskVisioTimer());
 // Sonneries préparées au premier clic ou à la première touche (Safari les joue ensuite sans geste)
 visioSoundUnlockOnGesture();
-// Sur ordinateur, changer d'onglet ne coupe pas la caméra : l'élève n'est pas prévenu d'une absence qui n'en est pas une
-document.addEventListener('visibilitychange', () => deskVisioSync());
+// Sur ordinateur, changer d'onglet ne coupe pas la caméra : l'élève n'est pas prévenu d'une absence qui n'en est pas une.
+// Retour sur l'onglet : liste relue tout de suite (le navigateur ralentit les minuteries d'un onglet caché)
+document.addEventListener('visibilitychange', () => {
+  deskVisioSync();
+  if (document.visibilityState === 'visible' && deskVs.ringUser && !deskVs.live) visioRefresh({ ...deskVisioOpts, minAge: 5_000 });
+});
+// Onglet fermé ou rechargé pendant un appel : raccroché, serveur et élève prévenus par des requêtes qui survivent à la
+// page (visioBeacon) ; sans ça, l'élève restait « En attente » (chasse du 07/12)
+window.addEventListener('pagehide', () => {
+  const live = deskVs.live;
+  if (!live || live.closing) return;
+  visioBeacon({ url: DESK_CONFIG.url, key: DESK_CONFIG.publishableKey, token: live.token }, live.id, live.other);
+  live.call.hangup();
+});
 // Liste relue : appel qui sonne, et bouton de la fiche montré ou caché selon que le serveur a la visio
 // Signature de ce que la fiche montre : boutons (visio.available !== false) et visios. Serveur lu pour la première fois
 // sans rien de neuf (null → true, liste vide) : même signature, rien n'est redessiné sous les doigts du coach

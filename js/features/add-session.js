@@ -11,13 +11,16 @@ let addProg       = 'ppl'; // programme de la séance passée (celui de la séan
 let addPrev       = {};  // valeurs de la dernière séance, affichées en placeholder
 let editSessionId = null;
 let addNotes      = '';
+let editOrig      = null;    // copie complète de la séance modifiée, prise à l'ouverture : « Remettre » une séance qui
+                             // n'est plus dans Supprimés récemment garde tous ses champs (hidden, tempo, prise, records…)
+let pastSaving    = false;   // enregistrement en cours (accès vérifié) : un double toucher sur OK n'enregistre qu'une fois
 
 // Brouillon de la séance passée : dans localStorage, comme la séance en cours (iOS peut tuer l'app en
 // arrière-plan, et une relance repart avec un sessionStorage vide)
 const ADD_DRAFT_KEY = 'ppl_add_draft';
 let addSnapshot = null;
 function addState() {
-  return JSON.stringify({ addCat, addDate, addSets, addExtras, addNotes, addProg, editSessionId });
+  return JSON.stringify({ addCat, addDate, addSets, addExtras, addNotes, addProg, editSessionId, editOrig });
 }
 function addDirty() { return addSnapshot !== null && addState() !== addSnapshot; }
 
@@ -51,6 +54,7 @@ function restoreAddDraft() {
     if (!d || typeof d.addSets !== 'object' || !d.addSets) return false;
     ({ addCat, addDate, addSets, addExtras, addNotes, addProg } = d);
     editSessionId = d.editSessionId || null;
+    editOrig = editSessionId && d.editOrig?.id === editSessionId ? d.editOrig : null;
     addExtras = Array.isArray(addExtras) ? addExtras : [];
     addProgFresh = null;
     // Valeurs de la dernière séance (indications grises, « Reprendre ») : recalculées, elles ne sont pas saisies
@@ -142,6 +146,30 @@ function addFormSet(s, { withNotes = false } = {}) {
     ...techFields(s), ...sideFields(s) };
 }
 
+// Séance en cours de modification retirée de l'historique pendant la correction (supprimée sur un autre appareil,
+// synchro arrivée entre-temps, js/data/account.js) : la saisie reste, l'écran le dit, et OK demande s'il faut la remettre
+function editTargetGone() {
+  return !!editSessionId && !(data.history || []).some(h => h.id === editSessionId);
+}
+
+function addGoneBanner() {
+  return `
+      <div class="add-gone" role="status">
+        ${icon('exclamationmark.triangle', 18)}
+        <span class="add-gone__text"><b>Séance supprimée sur un autre appareil.</b> Tes modifications sont gardées : touche OK pour la remettre.</span>
+      </div>`;
+}
+// Données reçues du compte pendant la saisie (js/features/account-ui.js, renderAfterMerge) : seul le bandeau change,
+// posé ou retiré sur place. Jamais de rendu complet ici : un champ en cours de frappe garderait sa valeur, mais le
+// rendu fait à sa sortie remplacerait le bouton OK au milieu du toucher (toucher perdu)
+function addSessionMerged() {
+  const view = document.querySelector('.view.add-session');
+  if (!view) return;
+  const banner = view.querySelector('.add-gone');
+  if (editTargetGone() && !banner) view.querySelector('.add-session-meta')?.insertAdjacentHTML('beforebegin', addGoneBanner());
+  else if (!editTargetGone() && banner) banner.remove();
+}
+
 function addHasReps() {
   return Object.values(addSets).some(sets => (sets || []).some(s => String(s.reps ?? '').trim() !== ''));
 }
@@ -215,6 +243,7 @@ function renderAddSession() {
       ${navBar({ title: editSessionId ? 'Modifier la séance' : 'Séance passée', large: false,
         left: `<button class="navbar__text" data-action="cancel-add-session">Annuler</button>`,
         right: `<button class="navbar__text navbar__text--bold" data-action="save-past-session" ${addHasReps() ? '' : 'disabled'}>${editSessionId ? 'OK' : 'Ajouter'}</button>` })}
+      ${editTargetGone() ? addGoneBanner() : ''}
       <div class="add-session-meta">
         ${progRow}
         ${addProg === FREE ? '' : `<div class="cat-selector">${catBtns}${elsewhere ? '' : `
@@ -291,8 +320,11 @@ function pastSessionExercises() {
   return exercises;
 }
 
-// Ajoute la séance passée à l'historique, ou remplace la séance modifiée
-function storePastSession(exercises) {
+// Ajoute la séance passée à l'historique, ou remplace la séance modifiée. Renvoie la séance enregistrée, ou null si la
+// séance modifiée n'est plus dans l'historique (supprimée ailleurs pendant la correction) : rien n'est alors touché, ni
+// historique ni délai de récupération, et la saisie reste. revive : elle est remise sous son identifiant, avec la saisie
+// (choix « Remettre » quand elle n'est plus dans Supprimés récemment)
+function storePastSession(exercises, { revive = false } = {}) {
   const pData = addProgData();
   const [y, m, d] = addDate.split('-').map(Number);
   // Midi, mais jamais après maintenant : une séance saisie le matin pour aujourd'hui n'est pas dans le futur
@@ -303,8 +335,18 @@ function storePastSession(exercises) {
   if (!data.history) data.history = [];
   let entry = null, old = null;
   if (editSessionId) {
-    const idx = data.history.findIndex(h => h.id === editSessionId);
-    if (idx !== -1) {
+    let idx = data.history.findIndex(h => h.id === editSessionId);
+    if (idx === -1 && revive) {
+      // Remise sous son identifiant depuis la copie prise à l'ouverture (tous ses champs, dont hidden : une séance
+      // masquée aux abonnés le reste), puis corrigée comme d'habitude. Sans copie (brouillon d'une version d'avant) :
+      // seulement les champs du formulaire
+      const base = editOrig?.id === editSessionId ? JSON.parse(JSON.stringify(editOrig))
+        : { id: editSessionId, programme: addProg, category: addCat, date: timestamp, notes: '', exercises: [] };
+      data.history.push(base);
+      idx = data.history.length - 1;
+    }
+    if (idx === -1) return null;
+    {   // séance modifiée : remplacée en gardant ses champs
       old = data.history[idx];
       // Superset, tempo, prise et note de la séance d'origine : repris par exercice (exId, sinon nom)
       const was = e => (old.exercises || []).find(o => (o.exId && o.exId === e.exId && occOf(o) === occOf(e))) || (old.exercises || []).find(o => normName(o.name) === normName(e.name));
@@ -333,6 +375,7 @@ function storePastSession(exercises) {
   }
   data.history.sort((a, b) => b.date - a.date);
   editSessionId = null;
+  editOrig = null;
   // Records notés (js/data/records.js) : ceux de cette séance, puis ceux des séances d'après, qui ont pu
   // en gagner ou en perdre (à l'ancienne place aussi, si la séance a changé de date ou de séance type)
   if (entry) {
@@ -344,11 +387,23 @@ function storePastSession(exercises) {
   // Séance modifiée qui fixait le délai (redatée, autre séance type ou programme) : il recule à la séance d'avant
   if (old && entryProg(old) !== FREE) releaseTimer(old);
   // Séance libre : aucun programme, donc aucun délai de récupération
-  if (addProg === FREE) return;
+  if (addProg === FREE) return entry;
   // Le délai de récupération ne bouge que si cette séance est plus récente
   if (!data.programmes[addProg]) data.programmes[addProg] = pData;
   const timers = data.programmes[addProg].timers;
   if (savedDate > (timers[addCat] || 0)) timers[addCat] = savedDate;
+  return entry;
+}
+
+// Séance modifiée supprimée ailleurs pendant la correction : remettre (avec la saisie) ou abandonner, au choix. Jamais
+// recréée en douce (la suppression de l'autre appareil était voulue), jamais perdue en silence (la saisie reste tant
+// qu'aucun choix n'est fait). Renvoie 'restore', 'discard' ou null (alerte fermée)
+async function askReviveEdited() {
+  return dialog({ type: 'alert', title: 'Séance supprimée',
+    message: 'Cette séance a été supprimée sur un autre appareil. La remettre avec tes modifications ?', actions: [
+      { label: 'Abandonner', value: 'discard', style: 'destructive' },
+      { label: 'Remettre', value: 'restore', style: 'preferred' },
+    ] });
 }
 
 // Exercice choisi dans la feuille d'ajout : il rejoint les ajouts de la séance passée
@@ -378,6 +433,7 @@ registerActions({
     addCat        = firstSession();
     addDate       = localISO();
     editSessionId = null;
+    editOrig = null;
     addNotes      = '';
     initAddSets(addCat);
     navigate('add-session');
@@ -387,6 +443,7 @@ registerActions({
     if (!session) return;
     if (!(await accessGate())) return;   // mode lecture seule : l'abonnement est proposé
     editSessionId = session.id;
+    editOrig = JSON.parse(JSON.stringify(session));
     addProg = entryProg(session);
     addCat  = session.category;
     addDate = localISO(session.date);
@@ -461,7 +518,13 @@ registerActions({
     render();
   },
   'save-past-session': async () => {
-    if (!(await accessGate())) return;   // mode lecture seule : la saisie reste, rien n'est supprimé
+    // Double toucher sur OK pendant la vérification de l'accès : un seul enregistrement (le second créerait une séance
+    // de plus, la modification étant déjà faite)
+    if (pastSaving) return;
+    pastSaving = true;
+    let allowed;
+    try { allowed = await accessGate(); } finally { pastSaving = false; }
+    if (!allowed || currentView() !== 'add-session') return;   // mode lecture seule : la saisie reste, rien n'est supprimé
     const dateEl = $('#addDate');
     if (dateEl) addDate = dateEl.value;
     const notesEl = $('.session-notes-input');
@@ -472,10 +535,33 @@ registerActions({
     if (!exercises.length) { showToast('Ajoute un exercice avec charge et reps'); return; }
 
     const wasEdit = !!editSessionId;
-    storePastSession(exercises);
+    let revived = false;
+    if (editTargetGone()) {
+      const choice = await askReviveEdited();
+      if (currentView() !== 'add-session') return;
+      if (choice === 'discard') {
+        addSnapshot = null;   // pas de « Ignorer les modifications ? » : le choix vient d'être fait
+        editSessionId = null;
+        editOrig = null;
+        goBack();
+        showToast('Modifications abandonnées');
+        return;
+      }
+      if (choice !== 'restore') return;   // alerte fermée : la saisie reste à l'écran
+      // Remise depuis Supprimés récemment (superset, tempo, prise et notes d'origine gardés), puis corrigée comme
+      // d'habitude ; plus dans la corbeille : remise sous son identifiant avec la saisie (storePastSession, revive)
+      if (editTargetGone()) restoreFromTrash(editSessionId);
+      revived = true;
+    }
+    if (!storePastSession(exercises, { revive: revived })) {
+      // Garde-fou : jamais de « Séance modifiée » pour une séance qui n'a pas été enregistrée
+      showToast('Séance introuvable : modifications gardées', { error: true });
+      render();
+      return;
+    }
     recomputePRFromHistory();
     save();
-    showToast(wasEdit ? 'Séance modifiée' : 'Séance ajoutée');
+    showToast(revived ? 'Séance remise avec tes modifications' : wasEdit ? 'Séance modifiée' : 'Séance ajoutée');
     histFilter = 'all';   // une séance d'un autre programme ou libre resterait masquée par le filtre
     routeTo('history');
   },

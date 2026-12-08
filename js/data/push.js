@@ -186,6 +186,7 @@ async function pushReleaseOther(uid) {
 // conversation, décidée par le serveur ('@coach' = CHAT_COACH : avec mon coach ; l'id d'un élève : avec
 // lui), sans dépendre du compte connecté (pas encore chargé quand on touche la notification app fermée).
 const PUSH_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const PUSH_VISIO_KINDS = new Set(['visio_proposed', 'visio_accepted', 'visio_declined', 'visio_cancelled', 'visio_reminder']);
 function pushTarget(p, history = []) {
   const kind = p?.kind, ref = typeof p?.ref === 'string' ? p.ref : '';
   if (kind === 'chat_message') {
@@ -214,6 +215,13 @@ function pushTarget(p, history = []) {
   if (kind === 'coach_programme') return { tab: 'friends', screen: 'coach-mine', params: [] };
   // Bilan demandé ou rappel (ref = id de la demande, docs/BILANS.md) : l'écran du bilan, au-dessus de l'accueil
   if (kind === 'checkin' || kind === 'checkin_reminder') return PUSH_UUID_RE.test(ref) ? { tab: 'train', screen: 'checkin', params: [ref] } : { tab: 'train', screen: null, params: [] };
+  // Visio planifiée proposée, acceptée, refusée, annulée (push-send, 20261208020000_visio_notifications.sql) ou rappel
+  // local touché (visio_reminder) : ref = clé de la conversation ('@coach' : Mon coach ; l'id d'un élève : sa fiche),
+  // là où sont les visios prévues et « Rejoindre »
+  if (PUSH_VISIO_KINDS.has(kind)) {
+    if (ref === CHAT_COACH) return { tab: 'friends', screen: 'coach-mine', params: [], seg: 'students' };
+    return PUSH_UUID_RE.test(ref) ? { tab: 'friends', screen: 'coach-student', params: [ref], seg: 'students' } : { tab: 'friends', screen: null, params: [] };
+  }
   return null;
 }
 
