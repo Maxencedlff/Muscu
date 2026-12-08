@@ -247,7 +247,7 @@ def t_mesures_hevy(bench, eng, dev, theme):
         page.evaluate("navigate('body-measures')")
         page.wait_for_selector('.view.body-measures')
         cell = page.locator('[data-action="open-body-measure"][data-key="waist"]').inner_text()
-        R.check('82' in cell and '1 mars' in cell, f'{t} mesures : Taille dans Progrès « {cell} »')
+        R.check('82' in cell and '1er mars' in cell, f'{t} mesures : Taille dans Progrès « {cell} »')
         # Réimport : rien de plus
         page.evaluate("navigate('backup')")
         page.wait_for_selector('[data-action="import-other-app"]')

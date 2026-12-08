@@ -162,8 +162,9 @@ def check_prog_list(page, t):
     sizes = page.evaluate("""[...document.querySelectorAll('.mp-list [data-action="open-my-prog"] .psq')].filter(e => e.offsetParent)
         .map(e => [e.className, Math.round(e.getBoundingClientRect().width), e.textContent.trim()])""")
     empty = [s for s in sizes if 'psq--empty' in s[0]]
-    R.check(len(empty) == 1 and all(s[1] == sizes[0][1] for s in sizes) and empty[0][2] == 'S',
-            f'{t} vignette du programme vide : même taille que les autres, lettre « S » {sizes}')
+    # « <b>Sèche</b> » : première lettre du nom (« B »), jamais le « < » d'avant
+    R.check(len(empty) == 1 and all(s[1] == sizes[0][1] for s in sizes) and empty[0][2] == 'B',
+            f'{t} vignette du programme vide : même taille que les autres, lettre « B » {sizes}')
 
 
 def t_noms_programmes(bench, eng, dev, theme):
@@ -253,7 +254,8 @@ def check_overnight(page, t, start):
             f'{t} passée minuit : comptée dans la semaine du dimanche')
     page.evaluate("switchTab('history', { reset: true })"); settle(page)
     first = page.locator('.hcell').first.inner_text().replace('\u00a0', ' ')
-    R.check('dim. 28 févr.' in first or 'dimanche' in first.lower(), f'{t} historique : au dimanche « {first[:60]} »')
+    # Vue le lundi : la séance du dimanche s'affiche « Hier » (date du lundi : « Aujourd'hui »)
+    R.check('Hier' in first and 'Aujourd' not in first, f'{t} historique : au dimanche (« Hier ») « {first[:60]} »')
 
 
 def t_passe_minuit(bench, eng, dev, theme):
