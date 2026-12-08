@@ -330,10 +330,13 @@ const Native = (() => {
         const ids = Array.from({ length: 64 }, (_, i) => ({ id: 7200 + i }));
         await LocalNotifications.cancel({ notifications: ids });
         if ((await LocalNotifications.checkPermissions()).display !== 'granted' || !list.length) return;
-        await LocalNotifications.schedule({ notifications: list.slice(0, 64).map(n => ({
-          id: n.id, title: n.title, body: n.body, sound: 'default', schedule: { at: new Date(n.at), allowWhileIdle: true } })) });
+        await LocalNotifications.schedule({ notifications: list.slice(0, 64).map(n => ({ id: n.id, title: n.title, body: n.body, sound: 'default',
+          schedule: { at: new Date(n.at), allowWhileIdle: true }, extra: { visio: n.call, key: n.key } })) });   // extra : pour le toucher
       } catch {}
     },
+    // Toucher d'un rappel de visio → cb({ call, key }) (module LocalNotifications déjà dans l'app : rien de natif à refaire)
+    onVisioReminderTap(cb) { if (isNative && typeof LocalNotifications?.addListener === 'function') quiet(LocalNotifications.addListener('localNotificationActionPerformed', a => {
+      const x = a?.notification?.extra; if (typeof x?.visio === 'string' && typeof x.key === 'string') { try { cb({ call: x.visio, key: x.key }); } catch { /* écran absent */ } } })); },
 
     cancelRestEnd() {
       if (isNative) quiet(LocalNotifications.cancel({ notifications: [{ id: REST_NOTIF_ID }] }));
@@ -625,12 +628,16 @@ const Native = (() => {
       available: isNative && !!cap.isPluginAvailable?.('MdlfSound'),
       canDuck: soundCanDuck,
       canSelfTest: soundCanSelfTest,
-      // alert : lu par la build 67 seulement (vrai = audible en silencieux) ; la build 68 joue tout ainsi.
-      // duck : musique des autres apps baissée le temps du son ; ignoré par une build plus ancienne.
-      // reset : remise en état du module avant le son (session, moteur, catégorie), envoyé seulement à
-      // une coquille qui le comprend (canSelfTest)
-      play(notes, alert = false, duck = false, reset = false) {
-        if (isNative) quiet(Sound.play(reset && soundCanSelfTest ? { notes, alert, duck, reset: true } : { notes, alert, duck }));
+      // alert : lu par la build 67 seulement ; duck : musique baissée le temps du son (build 68 et suivantes) ;
+      // reset : module remis en état avant le son (canSelfTest) ; sentAt (ms) : la coquille qui a stop retire de
+      // l'avance des notes le temps de préparer la session (ignoré avant)
+      play(notes, alert = false, duck = false, reset = false, sentAt = Date.now()) {
+        if (isNative) quiet(Sound.play(reset && soundCanSelfTest ? { notes, alert, duck, reset: true, sentAt } : { notes, alert, duck, sentAt }));
+      },
+      // Coupe le son en cours et les notes programmées (minuteur annulé) ; sans stop : une note muette le remplace (.interrupts)
+      stop() {
+        if (soundHas('stop')) quiet(Sound.stop());
+        else if (isNative) quiet(Sound.play({ notes: [{ freq: 440, start: 0, dur: 0.01, vol: 0 }], alert: false, duck: false }));
       },
       // État du module et son journal (build 68 et suivantes) : { journal, category, sessionActive,
       // engineRunning, otherAudioPlaying, ducking, duckOthers } ; null hors app, build ancienne ou échec.

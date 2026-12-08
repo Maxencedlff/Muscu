@@ -33,6 +33,25 @@ function tempoEffort(ex, s, ei, si) {
   return e;
 }
 
+// Second côté seul, guidé au tempo : le premier a été validé sans le guidage (✓ touché, Apple Watch, Live Activity), ou
+// le guidage s'est arrêté au second sans rep complète. Séance du 07/12 : rowing bûcheron, bras gauche validé d'un ✓,
+// plus aucun ▶ pour le bras droit. Proposé dès que le second côté est l'étape suivante de la série (setNextStep, après les
+// sous-séries du premier côté), quelle que soit la façon dont le premier a été validé : tout se lit dans la série.
+function tempoSide2Due(ex, s) {
+  if (!(measureOf(ex) === 'reps' && ex.tempoGuide === true && parseTempo(ex.tempo)) || !unilateralLimb(ex)) return false;
+  if (!hasSide2(s) || !s.done || s.side2.done) return false;
+  const nx = setNextStep(s);
+  return nx?.side === 2 && nx.k < 0;
+}
+// Effort du second côté seul (only2) : préparation (side2Prep, pas « Change de bras »), puis les reps du second côté ;
+// le premier côté compte pour ce qu'il a validé. null si le second côté n'est pas à faire.
+function tempoSide2Effort(ex, s, ei, si) {
+  if (!tempoSide2Due(ex, s)) return null;
+  const e = tempoEffort(ex, s, ei, si);
+  if (!e) return null;
+  return Object.assign(e, { only2: true, side1Reps: e.reps, side2Start: e.start, side2Prep: true });
+}
+
 // « Bras gauche · » devant le compteur d'un exercice à un bras, '' sinon
 function tempoSidePrefix(e, c) {
   return e.sides === 2 ? `${sideName(activeSession.exercises[e.ei], c.side)} · ` : '';
@@ -64,32 +83,46 @@ function updateTempoUI(e) {
     if (stop) stop.textContent = e.sides === 2 && c.side === 1 ? `${capitalize(limb)} suivant${limb === 'jambe' ? 'e' : ''}` : 'Arrêter';
     if (bar) bar.setAttribute('stroke-dashoffset', goal ? RING_BIG * (1 - (c.rep - 1) / goal) : 0);
   }
-  // Un son à chaque seconde, comme un métronome à 60 : le geste de la phase à son début, un coup léger
-  // ensuite (« Descends » 3 s : geste, tic, tic) ; « Rep N » annoncé à VoiceOver, sans chaque phase (trop bavard)
-  const key = `${c.phase}:${c.side || 1}:${c.rep}:${c.phase === 'prep' ? c.prepLeft : c.phase === 'switch' ? c.switchLeft : c.phaseLeft}`;
+  // Un son à chaque seconde, comme un métronome à 60 (tempoCuePlan, programmé d'avance) ; « Rep N » dit à voix haute et
+  // annoncé à VoiceOver, sans chaque phase (trop bavard)
+  refreshCues();
+  const cue = tempoCue(e, c, effortLastSecond), key = cue.key;
   if (key !== effortLastSecond) {
-    // Nouvelle répétition : changement de rang ou de côté, ou première phase après la préparation (ou le changement de
-    // côté). Le geste de la phase précédé d'un accent, et le numéro dit à voix haute, pour compter sans regarder l'écran
-    const [lastPhase, lastSide, lastRep] = String(effortLastSecond || '').split(':');
-    const sideChanged = !!lastSide && String(c.side || 1) !== lastSide;
-    const fromWait = lastPhase === 'prep' || lastPhase === 'switch';
-    const moving = c.phase !== 'prep' && c.phase !== 'switch' && c.phase !== 'done';
-    const newRep = moving && (fromWait || sideChanged || c.rep !== Number(lastRep));
-    const newPhase = c.phase !== lastPhase || c.rep !== Number(lastRep);
-    if (c.phase === 'prep' || c.phase === 'switch') {
-      playMelody('tick');
+    if (c.phase === 'switch' && cue.lastPhase !== 'switch') {
       // Changement de côté : dit et marqué d'une vibration, comme le gainage latéral
-      if (c.phase === 'switch' && lastPhase !== 'switch') { announce(`Change de ${limb}, au tour ${limb === 'jambe' ? 'de la' : 'du'} ${sideWord(ex, 2)}`); haptic(); }
-    } else if (newRep) {
-      playMelody(TEMPO_REP_NOTES[c.phase] || 'tempoRepDown');
+      announce(`Change de ${limb}, au tour ${limb === 'jambe' ? 'de la' : 'du'} ${sideWord(ex, 2)}`); haptic();
+    } else if (cue.newRep) {
       sayCount(c.rep);
       const rep = goal && c.rep === goal ? 'Dernière rep' : `Rep ${c.rep}`;
-      announce(e.sides === 2 && (fromWait || sideChanged) ? `${sideName(ex, c.side)}, ${rep.toLowerCase()}` : rep);
-      if (fromWait) haptic();
-    } else if (moving) playMelody(newPhase ? tempoPhaseNote(e, c.phase) : 'tempoTick');
+      announce(e.sides === 2 && (cue.fromWait || cue.sideChanged) ? `${sideName(ex, c.side)}, ${rep.toLowerCase()}` : rep);
+      if (cue.fromWait) haptic();
+    }
   }
   effortLastSecond = key;
   if (c.phase === 'done') finishTempo(c.endAt, e.sides === 2 ? c.side1Reps : e.reps, e.sides === 2 ? tempoGoal(e, c) : undefined);
+}
+
+// Seconde d'une série au tempo et son de son passage, depuis la seconde quittée (lastKey) : chaque seconde de préparation
+// et de changement de côté un tic ; nouvelle répétition (changement de rang ou de côté, ou première phase après une
+// attente) le geste de la phase précédé d'un accent ; début de phase son geste ; puis un coup léger chaque seconde
+function tempoCue(e, c, lastKey) {
+  const key = `${c.phase}:${c.side || 1}:${c.rep}:${c.phase === 'prep' ? c.prepLeft : c.phase === 'switch' ? c.switchLeft : c.phaseLeft}`;
+  const [lastPhase, lastSide, lastRep] = String(lastKey || '').split(':');
+  const sideChanged = !!lastSide && String(c.side || 1) !== lastSide;
+  const fromWait = lastPhase === 'prep' || lastPhase === 'switch';
+  const moving = c.phase !== 'prep' && c.phase !== 'switch' && c.phase !== 'done';
+  const newRep = moving && (fromWait || sideChanged || c.rep !== Number(lastRep));
+  const newPhase = c.phase !== lastPhase || c.rep !== Number(lastRep);
+  const melody = c.phase === 'prep' || c.phase === 'switch' ? 'tick'
+    : newRep ? TEMPO_REP_NOTES[c.phase] || 'tempoRepDown'
+    : moving ? (newPhase ? tempoPhaseNote(e, c.phase) : 'tempoTick') : null;
+  return { key, melody, lastPhase, newRep, fromWait, sideChanged };
+}
+
+// Sons d'une série au tempo entre deux instants (js/core/sound-cues.js) ; aucun en pause (app passée en arrière-plan)
+function tempoCuePlan(e, from, to) {
+  if (e.pausedRep) return [];
+  return cuesFromClock((t, lastKey) => tempoCue(e, tempoClock(e, t), lastKey), from, to);
 }
 
 // « Commencer » pendant la préparation ou le changement de côté, « Bras suivant » au premier côté d'un exercice à un
@@ -119,9 +152,10 @@ function stopTempoEarly(e) {
 // la série notée sur une ligne : une ligne, comme avant ; sinon la série passe par bras (tout l'exercice, exSides,
 // js/data/unilateral.js) et le second côté est validé avec ses reps. Le repos part après le second côté seulement.
 function finishTempo(endAt, reps1, reps2) {
-  if (reps2 === undefined) { finishEffort(endAt, reps1); return; }
+  if (reps2 === undefined) { finishEffort(endAt, reps1); return; }   // un seul côté (le second seul en a toujours deux)
   const e = activeSession?.effort;
   if (!e) return;
+  if (e.only2) { finishSide2Tempo(endAt, reps2); return; }
   const ex = activeSession.exercises[e.ei], s = ex?.sets[e.si];
   if (!s || s.done) { finishEffort(endAt, reps1); return; }
   if (!hasSide2(s) && reps2 === reps1) { finishEffort(endAt, reps1); return; }
@@ -137,6 +171,19 @@ function finishTempo(endAt, reps1, reps2) {
   finishEffort(endAt, reps1, { undoSides: () => before.forEach(([y, v]) => { if (v) y.side2 = v; else delete y.side2; }) });
 }
 
+// Fin du second côté guidé seul : validé comme au ✓ de sa ligne (validateSide2, js/features/session-unilateral.js), avec
+// les reps guidées et le repos calé sur la vraie fin. Sans rep complète : rien de validé, la ligne reste à faire (▶ revient).
+function finishSide2Tempo(endAt, reps2) {
+  const { ei, si } = activeSession.effort;
+  clearEffort();                                     // d'abord : plus de seconde validation possible
+  document.querySelector('.sess-sheet--effort')?._close?.();
+  Native.cancelRestEnd();
+  if (reps2 == null) { if (!restActive) endRestActivity(); persistSession(); render(); showToast('Aucune rep complète'); return; }
+  validateSide2({ ei, si }, { reps: reps2, restFrom: endAt });
+  const ex = activeSession.exercises[ei];
+  announce(`Terminé, ${sideWord(ex, 2)} ${reps2}`);
+}
+
 // App en arrière-plan : impossible de guider sans les bips, la série se met en pause à la répétition
 // en cours (l'horloge s'arrête : sur Android et le web les minuteries tournent encore) ; au retour,
 // nouvelle préparation puis reprise à cette répétition, du même côté
@@ -146,6 +193,7 @@ function pauseTempo(e) {
   e.pausedRep = c.rep;
   if (e.sides === 2) { e.pausedSide = c.side; if (c.side === 2) e.side1Reps = c.side1Reps; }
   clearInterval(effortInterval); effortInterval = null;
+  refreshCues();   // sons programmés retirés
   persistSession();
 }
 function resumeTempoAfterPause(e) {

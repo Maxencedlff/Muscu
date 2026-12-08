@@ -22,7 +22,8 @@ const VOIP_EVENT_TYPES = ['incoming', 'answer', 'end', 'mute', 'audio', 'reset']
 const VOIP_END_REASONS = ['declined', 'hangup', 'unanswered', 'remote', 'failed'];
 
 // native : appels connus de l'écran d'iOS, id → { state: 'ringing' | 'answered', at }
-const voip = { userId: null, registered: false, busy: null, region: false, native: new Map() };
+// again : demande arrivée pendant une passe (rejouée ensuite) ; next : promesse de la passe rejouée
+const voip = { userId: null, registered: false, busy: null, again: null, next: null, region: false, native: new Map() };
 
 function voipStored() {
   try { const v = JSON.parse(localStorage.getItem(VOIP_KEY)); return v && typeof v.token === 'string' && typeof v.userId === 'string' ? v : null; } catch { return null; }
@@ -69,11 +70,21 @@ async function voipRpc(fn, args) {
 }
 
 // Met le jeton de cet iPhone en accord avec wanted (appelé à chaque changement du compte ou du coach). Une passe à la
-// fois ; rend la promesse de la passe en cours.
+// fois. Demandée pendant une passe (« Sonner quand l'app est fermée » éteint pendant l'inscription, qui attend le jeton
+// jusqu'à 15 s au premier lancement) : la dernière demande est gardée et rejouée à la fin de la passe, jamais oubliée
+// (chasse du 07/12). Rend la promesse de la passe en cours, ou de la passe rejouée.
 function voipSync(wanted) {
   if (!Native.visioCall?.available) return Promise.resolve(false);
-  if (voip.busy) return voip.busy;
-  voip.busy = voipSyncNow(!!wanted).catch(() => false).finally(() => { voip.busy = null; });
+  if (voip.busy) {
+    voip.again = { wanted: !!wanted };
+    return voip.busy.then(() => voip.next || false);
+  }
+  voip.busy = voipSyncNow(!!wanted).catch(() => false).finally(() => {
+    voip.busy = null;
+    const again = voip.again;
+    voip.again = null;
+    voip.next = again ? voipSync(again.wanted) : null;
+  });
   return voip.busy;
 }
 async function voipSyncNow(wanted) {
@@ -142,7 +153,7 @@ function voipStaleRinging(calls, loadedFrom, now = Date.now()) {
   const out = [];
   for (const [id, n] of voip.native) {
     if (n.state !== 'ringing' || !loadedFrom || loadedFrom <= n.at) continue;
-    if (!calls.some(c => c.id === id && c.state === 'ringing' && now - c.createdAt < VISIO_RING_MS)) out.push(id);
+    if (!calls.some(c => c.id === id && c.state === 'ringing' && visioRingAge(c, now) < VISIO_RING_MS)) out.push(id);
   }
   return out;
 }

@@ -23,9 +23,10 @@ psql -c "insert into auth.users (id) values ('00000000-0000-0000-0000-0000000008
   insert into public.push_prefs (user_id, reactions) values ('00000000-0000-0000-0000-0000000008b1', true);
   insert into public.bravos (session_owner, session_id, user_id) values ('00000000-0000-0000-0000-0000000008b1', 's1', '00000000-0000-0000-0000-0000000008b2');
   do \$\$ begin if (select count(*) from private.push_outbox) <> 1 then raise 'file vide avant le retour arrière'; end if; end \$\$;"
-# Du plus récent au plus ancien (supabase/rollback/ORDRE.md) : push VoIP de la visio (ses fonctions push_voip_* sont
+# Du plus récent au plus ancien (supabase/rollback/ORDRE.md) : notifications des visios planifiées, push VoIP de la visio (ses fonctions push_voip_* sont
 # aussi des push_*), forme du coach (push_actor_forms lit la file), J'aime, résumé des séances, séances des élèves,
 # puis messages et commentaires
+psql -f "$root/supabase/rollback/20261208020000_visio_notifications_down.sql"
 psql -f "$root/supabase/rollback/20261203010000_visio_voip_down.sql"
 psql -f "$root/supabase/rollback/20261122010000_forme_coach_down.sql"
 psql -f "$root/supabase/rollback/20261117060000_reaction_jaime_down.sql"

@@ -26,6 +26,7 @@ from zoneinfo import ZoneInfo
 
 from fake_account import FAKE_ACCOUNT
 from fake_checkins import FAKE_CHECKINS
+import no_prod  # noqa: F401,E402  garde : aucune page de test ne joint le vrai Supabase (tests/no_prod.py)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TZ = ZoneInfo('Europe/Paris')

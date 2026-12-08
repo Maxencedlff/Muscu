@@ -32,6 +32,11 @@ droit lourd, puis allégé ; l'app n'avait qu'un bloc de drop set par série et 
   Mêmes reps des deux côtés : une ligne, comme avant ; sinon tout l'exercice passe par bras (`exSides`), « Annuler »
   le remet. L'arrière-plan reprend au même bras et à la même rep. Horloge : `tempoClock` (sides: 2), js/data/effort-clock.js ;
   écran : js/features/effort-tempo.js ; tests : `tests/unit/tempo.mjs`, `tests/unit/tempo-sons.mjs`, `tests/test_tempo_bras.py`.
+- **Second bras guidé seul** (07/12, rowing bûcheron : bras gauche validé d'un ✓, plus aucun ▶ pour le droit) : dès
+  que le second côté est l'étape suivante de la série (`setNextStep`, après les sous-séries du premier), sa ligne a son
+  ▶ (`tempoSide2Due`), quelle que soit la façon dont le premier a été validé (✓, guidage arrêté au second sans rep,
+  montre, appli rechargée). Effort `only2` : préparation « Bras droit · Mets-toi en place », ses reps, puis seulement
+  ce côté validé (`validateSide2` avec les reps guidées) et le repos calé sur sa fin. Tests : `tests/test_tempo_bras2.py`.
 - Un exercice à deux bras ne change pas : aucune ligne, aucun choix de menu en plus.
 
 ## Décisions

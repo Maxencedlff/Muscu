@@ -230,7 +230,8 @@ function setTechOn(ei, si, t) {
 // étape comme après une série (validateSet) : l'exercice suivant d'un superset s'enchaîne sans repos, sinon le repos
 // habituel de l'exercice. follows : l'étape suit la dernière validation (un rattrapage laisse le repos tel quel).
 // Renvoie { nx: l'étape qui suit, chain: l'exercice enchaîné du superset }.
-function restAfterStep(ei, s, follows) {
+// restFrom : fin réelle du second côté guidé au tempo (finishSide2Tempo, js/features/effort-tempo.js), le repos part de là
+function restAfterStep(ei, s, follows, restFrom = null) {
   const xs = activeSession.exercises, nx = setNextStep(s);
   const allDone = xs.every(e => e.sets.every(st => st.done));
   const group = ssGroupOf(xs, ei);
@@ -239,7 +240,7 @@ function restAfterStep(ei, s, follows) {
     const pause = nx && nx.k >= 0 ? TECHS[setTech(s)].pause : 0;
     if (nx) { if (pause) openRest(pause, false); else stopRest(); }
     else if (allDone || chain) stopRest();
-    else openRest(exRest(xs[restEi(ei)]), false);
+    else openRest(exRest(xs[restEi(ei)]), false, restFrom);
   }
   return { nx, chain };
 }

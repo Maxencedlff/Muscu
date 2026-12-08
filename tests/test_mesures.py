@@ -198,7 +198,7 @@ def t_export_inclut_mesures(bench):
 
 # Coquille iOS factice (build unique : NSCameraUsageDescription et NSPhotoLibraryUsageDescription dans
 # Info.plist, PHOTOS_NATIVE_READY = true) : modules natifs muets
-FAKE_SHELL = """
+FAKE_SHELL = __import__('no_prod').NO_PROD_JS + """
 window.Capacitor = {
   isNativePlatform: () => true,
   registerPlugin: () => new Proxy({}, { get: (_, m) => (m === 'then' ? undefined : async () => ({})) }),

@@ -12,8 +12,11 @@
 // 4. Alerte par e-mail à contact@mdlf.app (API Resend, secret RESEND_API_KEY, jamais dans le dépôt).
 //    Au mieux : si Resend est injoignable ou la clé absente, le signalement reste enregistré
 //    (notified_at nul, requête de rattrapage en bas de la migration 20261026050000_social.sql) et
-//    l'app reçoit quand même { ok: true } ; sinon notified_at est posé.
-// 5. Réponse : { ok: true }.
+//    l'app reçoit quand même { ok: true } ; sinon notified_at est posé. Un seul e-mail par signalement, même
+//    si deux appels se croisent : la ligne est d'abord prise (alertOnce), l'e-mail part ensuite.
+// 5. Réponse : { ok: true }. Même signalement moins de 10 min après (erreur 'duplicate' du déclencheur de
+//    20261207030000_signalement_doublon.sql) : { ok: true, duplicate: true }, et si la ligne d'origine de
+//    l'appelant n'a pas encore d'alerte (Resend en échec au premier envoi), l'alerte est retentée ici.
 //
 // Autre entrée : { report_id } (validateAlert), alerte d'un signalement déjà enregistré par une RPC
 // (report_comment, report_chat : la copie du commentaire ou des messages est gardée côté serveur).
@@ -50,6 +53,24 @@ async function sendAlert(report: ReportRow): Promise<boolean> {
   }
 }
 
+type Admin = ReturnType<typeof adminClient>;
+
+// Alerte au plus une fois par signalement. La ligne est prise d'abord (notified_at posé seulement s'il est encore
+// nul : un seul appel gagne, même en parallèle), puis l'e-mail part. Si Resend échoue, la prise est rendue
+// (notified_at remis à nul) : un réessai de l'app ou la requête de rattrapage reprendra la ligne. Prise impossible
+// (erreur de lecture) : rien n'est envoyé, la ligne reste à rattraper.
+async function alertOnce(admin: Admin, report: ReportRow): Promise<void> {
+  const at = new Date().toISOString();
+  const { data, error } = await admin.from('reports').update({ notified_at: at })
+    .eq('id', report.id).is('notified_at', null).select('id');
+  if (error) { console.error('report: prise de l\'alerte refusée', report.id, error.code); return; }
+  if (!data?.length) return;   // déjà prise (ou déjà envoyée) par un autre appel
+  if (await sendAlert(report)) return;
+  const { error: backErr } = await admin.from('reports').update({ notified_at: null })
+    .eq('id', report.id).eq('notified_at', at);
+  if (backErr) console.error('report: prise de l\'alerte non rendue', report.id, backErr.code);
+}
+
 export async function handler(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
@@ -67,10 +88,7 @@ export async function handler(req: Request): Promise<Response> {
     const { data: row, error: readErr } = await admin.from('reports').select(cols)
       .eq('id', alert.value.report_id).eq('reporter_id', who.user.id).is('notified_at', null).maybeSingle();
     if (readErr) { console.error('report: lecture refusée', readErr.code); return json({ error: 'report' }, 500); }
-    if (row && await sendAlert(row as ReportRow)) {
-      const { error: upErr } = await admin.from('reports').update({ notified_at: new Date().toISOString() }).eq('id', row.id);
-      if (upErr) console.error('report: notified_at non posé', row.id, upErr.code);
-    }
+    if (row) await alertOnce(admin, row as ReportRow);
     return json({ ok: true });
   }
 
@@ -83,17 +101,28 @@ export async function handler(req: Request): Promise<Response> {
     .single();
   if (error) {
     if (error.message === 'rate_limited') return json({ error: 'rate_limited' }, 429);
+    // Même signalement moins de 10 min après (réessai, double toucher) : déjà enregistré (déclencheur de
+    // supabase/migrations/20261207030000_signalement_doublon.sql, même clé). Si l'alerte de la ligne d'origine n'est
+    // pas partie (Resend en échec au premier envoi), elle est retentée ici ; alertOnce garde un seul e-mail.
+    if (error.message === 'duplicate') {
+      const v = input.value;
+      let q = admin.from('reports').select(cols)
+        .eq('reporter_id', who.user.id).eq('target_user', v.target_user).eq('kind', v.kind).eq('reason', v.reason)
+        .is('notified_at', null).gt('created_at', new Date(Date.now() - 10 * 60_000).toISOString());
+      q = v.target_ref === null ? q.is('target_ref', null) : q.eq('target_ref', v.target_ref);
+      q = v.details === null ? q.is('details', null) : q.eq('details', v.details);
+      const { data: prev, error: prevErr } = await q.order('id', { ascending: false }).limit(1).maybeSingle();
+      if (prevErr) console.error('report: lecture du doublon refusée', prevErr.code);
+      else if (prev) await alertOnce(admin, prev as ReportRow);
+      return json({ ok: true, duplicate: true });
+    }
     if (error.code === '23503') return json({ error: 'not_found' }, 404);
     if (error.code === '23514') return json({ error: 'invalid' }, 400);
     console.error('report: insertion refusée', error.code);
     return json({ error: 'report' }, 500);
   }
 
-  const report = data as ReportRow;
-  if (await sendAlert(report)) {
-    const { error: upErr } = await admin.from('reports').update({ notified_at: new Date().toISOString() }).eq('id', report.id);
-    if (upErr) console.error('report: notified_at non posé', report.id, upErr.code);
-  }
+  await alertOnce(admin, data as ReportRow);
   return json({ ok: true });
 }
 

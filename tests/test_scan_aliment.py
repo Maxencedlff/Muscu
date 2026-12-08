@@ -30,7 +30,7 @@ YAOURT = {'status': 1, 'code': POT, 'product': {'product_name_fr': 'Yaourt natur
           'serving_size': '125 g', 'nutriments': {'energy-kcal_100g': 60, 'proteins_100g': 4.2, 'carbohydrates_100g': 5, 'fat_100g': 2.5}}}
 
 # Coquille iOS factice : seul MdlfScanner répond ; window.__scan règle la prochaine lecture
-FAKE_SHELL = """
+FAKE_SHELL = __import__('no_prod').NO_PROD_JS + """
 window.__scan = { code: null, type: 'ean13', mode: 'ok' };
 window.__scanCalls = 0;
 const err = code => { const e = new Error(code); e.code = code; return e; };

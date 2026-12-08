@@ -135,3 +135,6 @@ html.vcall-away .navbar { top: calc(env(safe-area-inset-top, 0px) + 44px); paddi
 
 /* Petits écrans (iPhone SE) et texte agrandi : boutons plus serrés, libellés gardés */
 @media (max-width: 374px) { .vcall__bar { gap: 2px; padding: 8px 6px 6px; } .vcall__btn { min-width: 56px; } .vcall__btn .vcall__ico { padding: 12px; } .vring__bar { gap: 48px; } }
+
+/* Appel manqué (Mon coach, fiche d'un élève) : en rouge comme dans Téléphone, au-dessus de « Rappeler » */
+.visio-missed .cell__title { color: var(--red-text); }

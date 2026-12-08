@@ -65,6 +65,16 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     assert.ok(!JSON.stringify(pushMessage(row({ kind: 'checkin_reminder', ref: req, name: 'Bilan cycle et libido', label: 'Hebdo' }))).match(/cycle|libido|Hebdo/),
       'nom du bilan jamais montré');
     assert.ok(!FORM_KINDS.includes('checkin') && !FORM_KINDS.includes('checkin_reminder'), 'pas de forme demandée pour un bilan');
+    // Visio planifiée (20261208020000_visio_notifications.sql) : pseudo seul, ref = conversation, jamais l'heure
+    sameJSON(pushMessage(row({ kind: 'visio_proposed', ref: '@coach', actor_name: 'kevin' })),
+      { title: 'Visio proposée', body: 'kevin te propose une visio', kind: 'visio_proposed', ref: '@coach' });
+    sameJSON(pushMessage(row({ kind: 'visio_accepted', ref: req, actor_name: 'lea' })),
+      { title: 'Visio acceptée', body: 'lea a accepté ta visio', kind: 'visio_accepted', ref: req });
+    sameJSON(pushMessage(row({ kind: 'visio_declined', ref: req, actor_name: 'lea' })),
+      { title: 'Visio refusée', body: 'lea a refusé ta visio', kind: 'visio_declined', ref: req });
+    sameJSON(pushMessage(row({ kind: 'visio_cancelled', ref: '@coach', actor_name: null })),
+      { title: 'Visio annulée', body: 'Quelqu’un a annulé la visio', kind: 'visio_cancelled', ref: '@coach' });
+    assert.ok(!FORM_KINDS.some(k => k.startsWith('visio_')), 'pas de forme demandée pour une visio');
   });
 
   test('push : rien sans accord, sans appareil ni type connu', async () => {

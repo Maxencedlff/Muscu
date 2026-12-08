@@ -165,17 +165,21 @@ export default function ({ test, assert, sameJSON, ROOT }) {
     // effort-tempo.js chargé seul, l'interface et les sons remplacés par des enregistreurs
     const played = [], said = [];
     const box = {
-      $: () => null, RING_BIG: 1, playMelody: n => played.push([box.now, n]), sayCount: n => said.push(n),
+      $: () => null, RING_BIG: 1, refreshCues() {}, document: { addEventListener() {} }, sayCount: n => said.push(n),
       announce() {}, haptic() {}, finishEffort() {}, persistSession() {},
     };
     const c = vm.createContext(box);
     vm.runInContext('let effortLastSecond = null;\n' + fs.readFileSync(path.join(ROOT, 'js/data/effort-clock.js'), 'utf8')
+      + '\n' + fs.readFileSync(path.join(ROOT, 'js/core/sound-cues.js'), 'utf8')
       + '\n' + fs.readFileSync(path.join(ROOT, 'js/features/effort-tempo.js'), 'utf8')
-      + '\nDate.now = () => this.now; this.updateTempoUI = updateTempoUI;', c);
+      + '\nDate.now = () => this.now; this.updateTempoUI = updateTempoUI; this.tempoCuePlan = tempoCuePlan;', c);
+    // Sons programmés d'avance (js/core/sound-cues.js) : ceux que prévoit la série, à leur instant
+    const plan = (e, from, to) => c.tempoCuePlan(e, from, to).forEach(b => played.push([b.at, b.melody]));
     const serie = (tempo, conFirst) => {
       played.length = 0; said.length = 0; vm.runInContext('effortLastSecond = null', c);
       const e = { kind: 'tempo', start: 2000, prep: 2, tempo, reps: 2, conFirst };
       for (box.now = 0; box.now < 2000 + 2 * 5000; box.now += 100) c.updateTempoUI(e);   // toutes les 100 ms, comme effort.js
+      plan(e, 0, 2000 + 2 * 5000);
       return played.filter(([t]) => t >= 2000).map(([t, n]) => `${(t - 2000) / 1000}:${n}`);
     };
     // 3-1-1-0 en poussant : rep (descente), tic, tic, tic (pause en bas), montée ; deux reps
@@ -193,18 +197,22 @@ export default function ({ test, assert, sameJSON, ROOT }) {
     const played = [], told = [], shakes = [], ended = [];
     const ex = { name: 'Rowing bûcheron un bras', sets: [{ reps: '2' }] };
     const box = {
-      $: () => null, RING_BIG: 1, playMelody: n => played.push([box.now, n]), sayCount() {},
+      $: () => null, RING_BIG: 1, refreshCues() {}, document: { addEventListener() {} }, sayCount() {},
       announce: m => told.push(m), haptic: () => shakes.push(box.now), finishEffort: (at, n) => ended.push([at, n]), persistSession() {},
       activeSession: { exercises: [ex] }, unilateralLimb: () => 'bras', hasSide2: () => false, capitalize: w => w[0].toUpperCase() + w.slice(1),
       sideName: (x, side) => (side === 1 ? 'Bras gauche' : 'Bras droit'), sideWord: (x, side) => (side === 1 ? 'bras gauche' : 'bras droit'),
     };
     const c = vm.createContext(box);
     vm.runInContext('let effortLastSecond = null;\n' + fs.readFileSync(path.join(ROOT, 'js/data/effort-clock.js'), 'utf8')
+      + '\n' + fs.readFileSync(path.join(ROOT, 'js/core/sound-cues.js'), 'utf8')
       + '\n' + fs.readFileSync(path.join(ROOT, 'js/features/effort-tempo.js'), 'utf8')
-      + '\nDate.now = () => this.now; this.updateTempoUI = updateTempoUI;', c);
+      + '\nDate.now = () => this.now; this.updateTempoUI = updateTempoUI; this.tempoCuePlan = tempoCuePlan;', c);
+    // Sons programmés d'avance (js/core/sound-cues.js) : ceux que prévoit la série, à leur instant
+    const plan = (e, from, to) => c.tempoCuePlan(e, from, to).forEach(b => played.push([b.at, b.melody]));
     // 1-0-1-0 : 2 s par rep, 2 reps par bras ; préparation 2 s, bras gauche de 2 à 6 s, changement de 6 à 11 s, bras droit de 11 à 15 s
     const e = { kind: 'tempo', ei: 0, si: 0, start: 2000, prep: 2, tempo: [1, 0, 1, 0], reps: 2, reps2: 2, conFirst: true, sides: 2 };
     box.activeSession.effort = e;
+    plan(e, 0, 15_000);
     for (box.now = 0; box.now <= 15_000 && !ended.length; box.now += 100) c.updateTempoUI(e);
     sameJSON(told, ['Bras gauche, rep 1', 'Dernière rep', 'Change de bras, au tour du bras droit', 'Bras droit, rep 1', 'Dernière rep']);
     assert.ok(shakes.includes(6000), 'vibration au changement de bras');

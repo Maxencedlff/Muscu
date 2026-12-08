@@ -300,7 +300,7 @@ OFF_PRODUCTS = {
     '4006381333931': ({'product_name_fr': ENT, 'brands': SCR}, ['ent', 'script']),
     '3760000000123': ({'product_name_fr': EMOJI, 'brands': RTL}, ['rtl', 'emoji']),
 }
-FAKE_SCANNER = """
+FAKE_SCANNER = __import__('no_prod').NO_PROD_JS + """
 window.__scan = { code: null, type: 'ean13' };
 const scanner = { scan: async () => ({ code: window.__scan.code, type: window.__scan.type }) };
 window.Capacitor = {
