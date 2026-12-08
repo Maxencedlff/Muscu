@@ -19,7 +19,7 @@ import fixtures  # noqa: E402,F401  (textes lus ramenés aux espaces simples, co
 import hashlib  # noqa: E402
 import base64  # noqa: E402
 import json  # noqa: E402
-from coach_web_fixtures import static_server, launch, open_desk, route_apple, COACH_EMAIL, FAKE_CODE, APPLE_SUB  # noqa: E402
+from coach_web_fixtures import static_server, launch, open_desk, route_apple, COACH_EMAIL, FAKE_CODE, APPLE_SUB, bug_echec  # noqa: E402
 
 ENGINES = [e for e in os.environ.get('PPL_ENGINES', 'chromium,firefox,webkit').split(',') if e]
 SIZES = [(1440, 900, False), (1180, 820, True), (820, 1180, True)]
@@ -28,6 +28,7 @@ FAILS = os.path.join(os.environ.get('PPL_SCRATCH', '/tmp/ppl-tests'), 'shots', '
 
 def check(cond, msg):
     if not cond:
+        bug_echec(msg)   # scripts bugs : noté par le moteur (rien sans PPL_BUG)
         raise AssertionError(msg)
 
 

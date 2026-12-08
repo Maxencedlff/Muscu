@@ -13,6 +13,10 @@ Pour chaque piège :
      un signal du piège (saisie perdue, doublon, texte coupé…) est toujours « piège », reproduit ou non ;
   4. resultat.json dans --sortie/<piège>/, captures comprises, puis rapport.md et rapport.html (rapport.py).
 Environnement repris tel quel : PPL_URL, PPL_DEVICES, PPL_THEMES, PPL_JOBS, PPL_OLD_URL…
+
+Site du coach (tests/test_coach_web*.py, hors de run_all.py) : lot « coach » (seul ou avec d'autres lots), et toujours
+quand aucun lot n'est donné (toute la suite). Chaque fichier
+tourne seul, dans un seul moteur (PPL_ENGINES, défaut chromium), PPL_JOBS à la fois ; la part k/N en prend un sur N.
 """
 import argparse
 import concurrent.futures
@@ -63,6 +67,8 @@ def lancer_processus(proc, env_bug, scratch, timeout):
     fichier, appareil, theme = proc
     env = {**os.environ, **env_bug, 'PPL_SCRATCH': scratch}
     env.pop('PPL_SHARD', None)
+    if fichier.startswith('test_coach_web'):
+        env.setdefault('PPL_ENGINES', 'chromium')
     if appareil == 'unique':
         env['PPL_ONCE'] = '1'
         env.pop('PPL_DEV', None), env.pop('PPL_THEME', None)
@@ -77,6 +83,36 @@ def lancer_processus(proc, env_bug, scratch, timeout):
         return 124, (e.stdout or b'').decode() if isinstance(e.stdout, bytes) else (e.stdout or '')
 
 
+def fichiers_coach(part):
+    """test_coach_web*.py ; la part k/N en prend un sur N (test_coach_web.py construit lui-même dist-coach/, le seul à le lire)."""
+    fs = sorted(os.path.basename(f) for f in glob.glob(os.path.join(TESTS, 'test_coach_web*.py')))
+    if part:
+        k, n = (int(x) for x in part.split('/'))
+        fs = [f for i, f in enumerate(fs) if i % n == k - 1]
+    return fs
+
+
+def lancer_coach(env, part, log):
+    """Fichiers du site du coach, chacun dans son processus. Rend les lignes de sortie (même forme que run_all.py)."""
+    fs = fichiers_coach(part)
+    env = {**env, 'PPL_ENGINES': os.environ.get('PPL_ENGINES', 'chromium')}
+    env.pop('PPL_SHARD', None)
+    sortie = []
+
+    def un(f):
+        r = subprocess.run([sys.executable, '-u', f], cwd=TESTS, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        return f, r.returncode, r.stdout
+    with concurrent.futures.ThreadPoolExecutor(int(os.environ.get('PPL_JOBS', '3'))) as ex:
+        resultats = list(ex.map(un, fs))
+    for f, code, out in resultats:
+        log.write(f'─── {f}\n{out}')
+        sortie += [x + '\n' for x in out.splitlines() if x.startswith('  BUG')]
+        ligne = f'═══ {f} [unique] : {"processus OK" if code == 0 else "ÉCHEC"}\n'
+        sortie.append(ligne)
+        print(ligne.rstrip(), flush=True)
+    return sortie
+
+
 def un_piege(spec, args, sortie):
     nom = spec.replace(':', '-')
     dossier = os.path.join(sortie, nom)
@@ -88,16 +124,21 @@ def un_piege(spec, args, sortie):
         env['PPL_SHARD'] = args.part
     t0 = time.time()
     print(f'\n━━━ Piège {spec} (graine {args.graine}) ━━━', flush=True)
+    coach = 'coach' in args.lots or not args.lots   # toute la suite : site du coach compris
+    lots = [x for x in args.lots if x != 'coach']
+    sortie_run = []
     with open(os.path.join(dossier, 'run_all.log'), 'w', encoding='utf-8') as log:
-        p = subprocess.Popen([sys.executable, '-u', 'run_all.py', *args.lots], cwd=TESTS, env=env,
-                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        sortie_run = []
-        for ligne in p.stdout:
-            log.write(ligne)
-            sortie_run.append(ligne)
-            if ligne.startswith('═══') or ligne.startswith('  BUG') or 'processus OK' in ligne:
-                print(ligne.rstrip(), flush=True)
-        p.wait()
+        if lots or not coach:
+            p = subprocess.Popen([sys.executable, '-u', 'run_all.py', *lots], cwd=TESTS, env=env,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            for ligne in p.stdout:
+                log.write(ligne)
+                sortie_run.append(ligne)
+                if ligne.startswith('═══') or ligne.startswith('  BUG') or 'processus OK' in ligne:
+                    print(ligne.rstrip(), flush=True)
+            p.wait()
+        if coach:
+            sortie_run += lancer_coach(env, args.part, log)
     evts = evenements(principal)
     # Processus plantés sans un mot du moteur (délai dépassé, import) : notés tels quels
     plantes = []

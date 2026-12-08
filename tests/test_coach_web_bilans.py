@@ -22,7 +22,7 @@ import traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright  # noqa: E402
 import fixtures  # noqa: E402,F401  (textes lus ramenés aux espaces simples : typo_norm)
-from coach_web_fixtures import static_server, launch, open_desk, COACH_EMAIL, FAKE_CODE  # noqa: E402
+from coach_web_fixtures import static_server, launch, open_desk, COACH_EMAIL, FAKE_CODE, bug_echec  # noqa: E402
 
 ENGINES = [e for e in os.environ.get('PPL_ENGINES', 'chromium,firefox,webkit').split(',') if e]
 SIZES = [(1440, 900, False), (1180, 820, True), (820, 1180, True)]
@@ -31,6 +31,7 @@ FAILS = os.path.join(os.environ.get('PPL_SCRATCH', '/tmp/ppl-tests'), 'shots', '
 
 def check(cond, msg):
     if not cond:
+        bug_echec(msg)   # scripts bugs : noté par le moteur (rien sans PPL_BUG)
         raise AssertionError(msg)
 
 

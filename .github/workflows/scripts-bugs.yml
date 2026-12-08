@@ -13,7 +13,7 @@ on:
     inputs:
       pieges:
         description: 'Pièges (JSON), ex. ["tue","double","horloge:minuit"]'
-        default: '["tue","reseau","lent","double","horloge:minuit","horloge:finmois","horloge:fuseau","horloge:3mois","texte","onglet"]'
+        default: '["tue","reseau","lent","double","horloge:minuit","horloge:finmois","horloge:fuseau","horloge:3mois","texte","onglet","deux"]'
       parts:
         description: 'Parts (JSON), ex. [1,2,3,4] ; « sur » = nombre total de parts'
         default: '[1,2,3,4]'
@@ -21,7 +21,7 @@ on:
         description: 'Nombre total de parts'
         default: '4'
       lots:
-        description: 'Lots à jouer (vide = toute la suite), ex. « lot7_seance eau records »'
+        description: 'Lots à jouer (vide = toute la suite), ex. « lot7_seance eau records » ; « coach » = site du coach'
         default: ''
       graine:
         description: 'Graine (vide = date du jour)'
@@ -45,7 +45,7 @@ jobs:
       fail-fast: false
       max-parallel: 12   # les 20 machines du compte restent partagées avec Tests
       matrix:
-        piege: ${{ fromJSON(github.event.inputs.pieges || '["tue","reseau","lent","double","horloge:minuit","horloge:finmois","horloge:fuseau","horloge:3mois","texte","onglet"]') }}
+        piege: ${{ fromJSON(github.event.inputs.pieges || '["tue","reseau","lent","double","horloge:minuit","horloge:finmois","horloge:fuseau","horloge:3mois","texte","onglet","deux"]') }}
         part: ${{ fromJSON(github.event.inputs.parts || '[1,2,3,4]') }}
     name: ${{ matrix.piege }} ${{ matrix.part }}
     defaults:
@@ -60,6 +60,12 @@ jobs:
           fetch-depth: 0 # app d'avant les blocs relue par git archive (tests/app_avant.sh)
       - name: Playwright et polices
         run: bash tests/ci_conteneur.sh
+      # Site du coach (lot « coach ») : construit par tests/test_coach_web.py avec supabase-js du package-lock
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+      - name: Dépendances (site du coach)
+        run: npm ci --ignore-scripts
       - name: Serveur local de l'app
         run: |
           python -m http.server 8741 > /tmp/serveur.log 2>&1 &

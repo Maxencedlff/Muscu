@@ -28,7 +28,7 @@ import traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright  # noqa: E402
 import fixtures  # noqa: E402
-from coach_web_fixtures import static_server, launch, open_desk, NOW  # noqa: E402
+from coach_web_fixtures import static_server, launch, open_desk, NOW, bug_echec  # noqa: E402
 from fake_account import FAKE_ACCOUNT, FAKE_VAULT  # noqa: E402
 from fake_photo_link import FAKE_PHOTO_LINK  # noqa: E402
 
@@ -44,6 +44,7 @@ except ImportError:
 
 def check(cond, msg):
     if not cond:
+        bug_echec(msg)   # scripts bugs : noté par le moteur (rien sans PPL_BUG)
         raise AssertionError(msg)
 
 

@@ -265,7 +265,7 @@ html.type-xl .feed-card__head { min-height: 0; }
 .social-who:active { opacity: .6; }
 .social-who__name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .social-who--me { margin: 8px 0 0; cursor: default; color: var(--label2); }
-.social-who--me .social-who__name { font-weight: 500; }
+.social-who--me .social-who__name { font-weight: 500; white-space: normal; overflow-wrap: anywhere; }   /* phrase fixe : entière, sur deux lignes en texte agrandi */
 
 /* ── Profil d'un autre ── */
 .social-profile-view .account-hero { padding-bottom: 16px; }

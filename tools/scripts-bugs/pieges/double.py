@@ -29,14 +29,13 @@ import collections
 import json
 import re
 
-from bugs import RESEAU_JS, PiegeBase, ev, json_ou_rien, repos, reseau, stockage
+from bugs import RESEAU_JS, PiegeBase, ev, json_ou_rien, repos, reseau, sans_volatil, stockage
 
 LATENCE_MS = 400
 
 # Lectures et réglages idempotents (refaits à l'identique, sans effet de plus) : jamais des doublons
 LECTURE = re.compile(r'(^set_|_set_|cancel|remove|delete|unblock|leave|^profile_|photos$|state|list|get|feed|search|preview|status|^my_|inbox|threads|overview|seen|mark|badge|refresh|'
                      r'idtoken|getSession|sessions$|messages$|reactions$|activity|weights$|measures$|diet$|check)', re.I)
-VOLATIL = re.compile(r'^(id|uid|_id|key|at|ts|t|date|day|time|when|sid|cid|clientId|created.*|updated.*|start.*|end.*|sent.*|seen.*)$', re.I)
 
 CIBLE_JS = r"""el => {
   const b = el.closest('button, a, [role], [data-action], input, label') || el;
@@ -54,14 +53,6 @@ MEME_JS = r"""([x, y]) => { const c = window.__bugCible; const e = document.elem
   if (c.el.isConnected && (c.el === e || c.el.contains(e))) return true;
   const a = e.closest('[data-action]');
   return !!c.action && !!a && a.dataset.action === c.action && ((e.closest('[data-id]') || {}).dataset?.id || '') === c.id; }"""
-
-
-def sans_volatil(v):
-    if isinstance(v, dict):
-        return {k: sans_volatil(x) for k, x in v.items() if not VOLATIL.match(k)}
-    if isinstance(v, list):
-        return [sans_volatil(x) for x in v]
-    return v
 
 
 def listes(v, chemin, out):

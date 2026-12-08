@@ -25,7 +25,7 @@ import traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright  # noqa: E402
 import fixtures  # noqa: E402,F401
-from coach_web_fixtures import ROOT, static_server, launch, open_desk  # noqa: E402
+from coach_web_fixtures import ROOT, static_server, launch, open_desk, bug_echec  # noqa: E402
 
 ENGINES = [e for e in os.environ.get('PPL_ENGINES', 'chromium,webkit').split(',') if e]
 SHOTS = os.path.join(os.environ.get('PPL_SCRATCH', '/tmp/ppl-tests'), 'shots', 'coach-web-installer')
@@ -52,6 +52,7 @@ IPAD_TOUCH = "Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { get
 
 def check(cond, msg):
     if not cond:
+        bug_echec(msg)   # scripts bugs : noté par le moteur (rien sans PPL_BUG)
         raise AssertionError(msg)
 
 

@@ -33,7 +33,13 @@
 .cat-sel-btn--active { background: var(--segment-on) !important; box-shadow: var(--shadow-seg); color: var(--label) !important; border: none !important; }
 .cat-sel-btn:active  { opacity: .7; }
 .cat-sel-btn--other { flex: 0 0 auto; padding: 0 10px; color: var(--tint); font-weight: 500; }
+/* Texte agrandi (scripts bugs du 07/12 : « Push », « Legs », « Autre… » coupés sur iPhone SE) : les segments passent sur
+   deux rangées, chacun à sa largeur, le texte entier */
+html.type-xl .cat-selector { flex-wrap: wrap; }
+html.type-xl .cat-sel-btn { flex: 1 1 auto; min-height: 44px; padding: 4px 10px; white-space: normal; overflow: visible; }
 .add-prog-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 32px; }
+/* « Changer » jamais rogné par le nom du programme (texte agrandi : « Chan… ») ; le nom passe à la ligne */
+.add-prog-row > .navbar__text { flex-shrink: 0; padding-right: 0; }
 .add-prog-row__name { font-size: var(--fs-subhead); font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .add-free-hint { color: var(--label2); font-size: var(--fs-footnote); text-align: center; margin: var(--sp-4) var(--gutter); line-height: 1.4; }
 
