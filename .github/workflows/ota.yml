@@ -96,6 +96,10 @@ jobs:
           # Un test charge le vrai auth-js de supabase-js (tests/unit/coach-web-google.mjs) : dépendances
           # installées sans scripts, comme dans tests.yml
           npm ci --ignore-scripts
+          # SB-224 : le nom du cache se compare à la version EN LIGNE (manifeste OTA), pas au commit précédent
+          # (faux échec du 08/12 : branche déjà à v293 puis fichier en cache retouché avant la fusion)
+          base=$(curl -fsS "https://ota.mdlf.app/manifest.json?t=$(date +%s)" | python3 -c "import json,sys;print(json.load(sys.stdin)['version'].rsplit('-',1)[-1])" || true)
+          if [ -n "$base" ] && git cat-file -e "${base}^{commit}" 2>/dev/null; then export PPL_BASE_SHA=$(git rev-parse "$base"); fi
           node tests/unit/run.mjs
 
       # Règle 2.5.2 d'Apple et règle du projet (docs/REVUE_APPLE.md, 6.2) : une fonction déclarée dans
