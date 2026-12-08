@@ -66,6 +66,7 @@ CONSTATS_JS = r"""() => {
   // 1. Textes coupés
   for (const el of document.body.querySelectorAll('*')) {
     if (!el.childNodes.length || !vis(el)) continue;
+    { const d = el.closest('details:not([open])'); if (d && !el.closest('summary')) continue; }
     const s = getComputedStyle(el);
     if ((s.textOverflow === 'ellipsis' || (s.overflowX !== 'visible' && s.whiteSpace === 'nowrap')) && el.scrollWidth > el.clientWidth + 1 && txt(el)
         && dansEcran(el.getBoundingClientRect()))
@@ -81,17 +82,31 @@ CONSTATS_JS = r"""() => {
     // Texte réservé à VoiceOver (.sr-text, rogné par clip ou clip-path) : jamais vu à l'écran (faux positifs de l'essai)
     const pe = n.parentElement;
     if (!n.textContent.trim() || !pe || !vis(pe) || pe.closest('.sr-text, .sr-only, .visually-hidden')) continue;
+    // Contenu d'un <details> fermé : Chromium lui garde des rectangles alors que rien n'est dessiné (faux positifs du
+    // 08/12 : lignes envoyées à l'IA sous « Envoyer », « D'où viennent ces chiffres ? », « Ce qui est permis »)
+    const fermé = pe.closest('details:not([open])');
+    if (fermé && !pe.closest('summary')) continue;
     const ps = getComputedStyle(pe);
     if ((ps.clip && ps.clip !== 'auto') || (ps.clipPath && ps.clipPath !== 'none')) continue;
     r.selectNodeContents(n);
     for (const b of r.getClientRects()) if (b.width > 2 && b.height > 2 && dansEcran(b)) lignes.push({ el: n.parentElement, b, c: calque(n.parentElement) });
     if (lignes.length > 1500) break;
   }
-  // Un texte rogné par un parent qui défile ou coupe (feuille qui défile, ligne à points de suspension) n'est pas vu au
+  // Un texte rogné par lui-même ou un parent qui défile ou coupe (feuille qui défile, ligne à points de suspension) n'est pas vu au
   // point de contact : pas de chevauchement (faux positifs de l'essai : « Autre chose » défilé sous « Annuler »)
-  const visibleEn = (el, x, y) => { for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+  // L'élément lui-même compte : les lignes cachées d'un -webkit-line-clamp gardent leurs rectangles sous la ligne suivante
+  // (faux positif du 08/12 : dernier message d'un élève « sur » le nom de l'élève d'en dessous, Coach › Messages)
+  const visibleEn = (el, x, y) => { for (let n = el; n && n !== document.body; n = n.parentElement) {
     const s = getComputedStyle(n); if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
     const q = n.getBoundingClientRect(); if (x < q.left || x > q.right || y < q.top || y > q.bottom) return false; } return true; };
+  // Ligne entièrement cachée par un fond opaque posé au-dessus d'elle (pas un de ses parents) : la carte d'une bulle sur la
+  // légende du dessin (faux positif du 08/12, Progrès › Muscles travaillés). Un bouton qui ne la couvre qu'en partie compte.
+  const opaque = n => { const m = getComputedStyle(n).backgroundColor.match(/[\d.]+/g); return !!m && (m.length < 4 || +m[3] > 0.5); };
+  const cache = (l, x, y) => { for (const n of document.elementsFromPoint(x, y)) {
+    if (n === l.el || n.contains(l.el)) return false;
+    const q = n.getBoundingClientRect();
+    if (!l.el.contains(n) && opaque(n) && q.left <= l.b.left && q.right >= l.b.right && q.top <= l.b.top && q.bottom >= l.b.bottom) return true; }
+    return false; };
   const vus = new Set();
   for (let i = 0; i < lignes.length; i++) for (let j = i + 1; j < lignes.length; j++) {
     const a = lignes[i], b = lignes[j];
@@ -103,6 +118,7 @@ CONSTATS_JS = r"""() => {
       const top = document.elementFromPoint(x, y);
       if (!top || !(a.el.contains(top) || b.el.contains(top) || top.contains(a.el) || top.contains(b.el))) continue;
       if (!visibleEn(a.el, x, y) || !visibleEn(b.el, x, y)) continue;
+      if (cache(a, x, y) || cache(b, x, y)) continue;
       const k = txt(a.el) + '|' + txt(b.el);
       if (vus.has(k)) continue; vus.add(k);
       out.push(['textes qui se chevauchent', '« ' + txt(a.el) + ' » (' + nom(a.el) + ') et « ' + txt(b.el) + ' » (' + nom(b.el) + ')']);
@@ -110,7 +126,13 @@ CONSTATS_JS = r"""() => {
   }
   // 3. Page plus large que l'écran
   const se = document.scrollingElement;
-  if (se && se.scrollWidth > innerWidth + 1) out.push(['page plus large que l\'écran', se.scrollWidth + ' px pour ' + innerWidth]);
+  if (se && se.scrollWidth > innerWidth + 1) {
+    // Le coupable nommé dans les détails : le plus haut élément qui dépasse à droite (son parent tient dans l'écran)
+    const loin = [...document.body.querySelectorAll('*')].filter(el => { const q = el.getBoundingClientRect(), p = el.parentElement;
+      return q.width > 0 && q.right > innerWidth + 1 && !(p && p !== document.body && p.getBoundingClientRect().right > innerWidth + 1); })
+      .slice(0, 3).map(el => nom(el) + ' (' + Math.round(el.getBoundingClientRect().right) + ' px) « ' + txt(el).slice(0, 30) + ' »');
+    out.push(['page plus large que l\'écran', se.scrollWidth + ' px pour ' + innerWidth + (loin.length ? ' : ' + loin.join(', ') : '')]);
+  }
   return out.slice(0, 30);
 }"""
 
