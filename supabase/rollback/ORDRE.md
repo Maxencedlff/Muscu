@@ -8,6 +8,7 @@ Les fichiers `*_down.sql` de ce dossier défont une migration de `supabase/migra
 
 | # | Retour arrière | Dépend de (à démonter avant) | Peut se lancer seul sur la pile complète |
 |---|---|---|---|
+| −50 | `20261208050000_bilan_limite_envoi_down.sql` (bilans à la demande : `public.coach_checkin_send_now` reprend le texte de `20261125010000_bilans_coach.sql`, un envoi qui n'ouvre aucune demande compte de nouveau dans les 30 envois des 24 heures ; aucune donnée touchée ; l'app peut rester) | rien | oui (vérifié par `tests/sql/bilan_limite_envoi_rollback_test.sh`) ; à défaire avant −22 (bilans) |
 | −49 | `20261208040000_grace_seance_minuit_down.sql` (grâce de fin d'abonnement d'une séance passée minuit : `private.sessions_paywall` reprend le texte de `20261203040000_testeurs_verrou.sql`, début d'une séance = `date − duration`, `endedAt` ignoré ; aucune donnée touchée ; l'app peut rester, une séance passée minuit voit seulement sa grâce calculée comme avant ; `private.session_public` reprend le texte de `20261129020000_seance_publique_blocs.sql`, `endedAt` plus transmis aux amis ni au coach) | rien | oui (vérifié par `tests/sql/grace_seance_minuit_rollback_test.sh`) ; à défaire avant −39 (testeurs du verrou) et −30 (blocs de la séance publique), qui réécrivent les mêmes fonctions |
 | −48 | `20261208030000_visio_manques_down.sql` (appels manqués : `public.visio_list` reprend le texte de `20261201010000_visio.sql`, plus d'appels manqués dans la liste ; aucune donnée touchée ; l'app ignore simplement leur absence) | rien | oui (vérifié par `tests/sql/visio_manques_rollback_test.sh`) ; à défaire avant le retour arrière de la visio |
 | −47 | `20261208020000_visio_notifications_down.sql` (notifications des visios planifiées : déclencheur `visio_calls_push` et `private.push_on_visio` retirés, notifications `visio_*` encore en file EFFACÉES, contrainte de `push_outbox.kind`, `push_wanted` et `push_valid` repris de `20261125010000_bilans_coach.sql`, `push_open_ref` de `20261031910000_notifications_messages.sql` ; `push-send` peut rester, il ne reçoit plus ces sortes) | rien | oui (vérifié par `tests/sql/visio_notifications_rollback_test.sh`) ; à défaire avant la visio et les bilans (`20261125010000`) |
@@ -279,6 +280,7 @@ bash tests/sql/signalement_doublon_rollback_test.sh   # signalement en double : 
 bash tests/sql/visio_occupe_rollback_test.sh   # visio : pas de sonnerie d'iOS chez un appelé déjà en appel
 bash tests/sql/visio_notifications_rollback_test.sh   # visio : notifications des visios planifiées, file nettoyée
 bash tests/sql/visio_manques_rollback_test.sh   # visio : appels manqués retirés de visio_list
+bash tests/sql/bilan_limite_envoi_rollback_test.sh   # bilans à la demande : un envoi qui n'ouvre rien compte de nouveau
 ```
 
 Postgres local jetable, rien n'est envoyé au projet Supabase.

@@ -1,6 +1,6 @@
 -- ═══════════════════════════════════════════════════════════
 --  Signalement envoyé deux fois : une seule ligne et un seul e-mail (scripts bugs SB-277, 07/12/2026).
---  PAS APPLIQUÉE EN PRODUCTION sans le feu vert de Maxence. Retour arrière :
+--  APPLIQUÉE EN PRODUCTION. Retour arrière :
 --  supabase/rollback/20261207030000_signalement_doublon_down.sql.
 --
 --  Avant : la fonction Edge report insère à chaque appel. Un réessai après un délai dépassé (le serveur avait déjà

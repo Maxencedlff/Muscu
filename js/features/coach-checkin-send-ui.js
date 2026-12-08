@@ -32,7 +32,9 @@ function coachCheckinSendEnter(uid) {
 registerActions({
   'coach-ck-send': async (e, el) => {
     const uid = el.dataset.uid, who = personName(coachStudent(uid));
-    if (!coachCk.templates) await coachCkSetupLoad({ minAge: 0 });
+    // Liste du coach : celle de la fiche si elle est fraîche, la lecture en cours attendue (jamais les modèles fournis à
+    // un coach qui a les siens)
+    await coachCkSetupLoad();
     const mine = coachCk.templates || [];
     const minutes = items => `environ ${plural(checkinMinutes(items), 'minute', 'minutes')}`;
     const actions = mine.length

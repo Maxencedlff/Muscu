@@ -1348,18 +1348,12 @@ function coachPrescBtnHtml(uid, progId, cat, e) {
 // ── Partage d'un code d'invitation ──────────────────────────
 
 async function shareCoachInvite(code) {
+  // Fin du code dans le message quand elle est connue (code repris, ligne de la liste) ; code tout juste créé : 7 jours
+  const exp = (coach.state?.invites || []).find(i => i.code === code)?.expires_at ?? null;
   // Échec : un seul toast, qui donne le code à dicter ou recopier
-  await shareTextFlow(coachInviteText(code), { title: 'Invitation', copied: 'Invitation copiée, colle-la dans un message',
+  await shareTextFlow(coachInviteText(code, exp), { title: 'Invitation', copied: 'Invitation copiée, colle-la dans un message',
     failed: `Partage impossible. Code : ${code}` });
 }
-// Code de 7 jours encore bon au moins 24 h : « Inviter un élève » le repartage au lieu d'en créer un autre (retours de
-// Sophie du 26/11 : un code créé sans être envoyé, puis un second au toucher suivant). Le plus récent, sinon null
-const COACH_INVITE_KEEP_MS = 86_400_000;
-function coachReusableInvite(now = Date.now()) {
-  const ok = (coach.state?.invites || []).filter(i => i.expires_at - now >= COACH_INVITE_KEEP_MS).sort((a, b) => b.expires_at - a.expires_at);
-  return ok[0]?.code || null;
-}
-
 // Pseudo obligatoire pour rejoindre un coach (le coach reconnaît son élève à son pseudo), comme pour les
 // amis : sans pseudo, explication puis écran du pseudo (texte du coach). force : le serveur l'a demandé
 async function coachEnsureUsername(force = false) {
@@ -1369,6 +1363,49 @@ async function coachEnsureUsername(force = false) {
   if (go !== true) return false;
   await openAuthFlow({ step: 'username', mode: 'profile', context: 'coach' });
   return !!account.profile?.username;
+}
+
+// Programme envoyé (fiche de l'élève) : ouvert dans sa page, modifiable, « Renvoyer à <élève> » en bas. Envoyé depuis le
+// site du coach : copié d'abord dans mes programmes (coachCopySent), ou remis à jour si l'élève a reçu une version plus
+// récente depuis. Une copie PAR ÉLÈVE (js/data/coach-sent.js) ; ce que j'ai modifié sans le renvoyer n'est jamais
+// remplacé en silence : la question est posée d'abord (relecture du 08/12)
+let coachSentOpening = false;
+async function coachSentOpen(el) {
+  const { uid, prog } = el.dataset;
+  let local = coachLocalOfSent(prog, data, uid);
+  const up = local && data.userProgrammes[local];
+  const at = coachStudent(uid)?.sent?.find(x => x.id === prog)?.sentAt || 0;
+  const copy = up?.sentId === prog;
+  // Copie d'un autre élève, ou d'avant la règle (sans élève) : prise pour cet élève, remise à sa version
+  const stale = copy && (at > (up.sentSyncAt || 0) || up.sentTo !== uid);
+  let replace = !local || stale;
+  if (replace && local && coachCopyModified(data, local)) {
+    const pick = await dialog({ type: 'sheet', title: `${personName(coachStudent(uid))} a une autre version`,
+      message: `Tu as modifié « ${up.name} » sans le renvoyer. Remplacer tes modifications par la version que ${personName(coachStudent(uid))} a reçue ?`,
+      actions: [{ label: 'Remplacer par sa version', value: 'replace', style: 'destructive' },
+        { label: 'Garder mes modifications', value: 'keep' }, { label: 'Annuler', style: 'cancel' }] });
+    if (!pick) return;
+    replace = pick === 'replace';
+    // Gardées : la copie devient celle de cet élève, toujours « modifiée » (rien n'est marqué comme reçu)
+    if (!replace && up.sentTo !== uid) { up.sentTo = uid; save(); }
+  }
+  if (replace) {
+    el.disabled = true;
+    const r = await coachLoadSentProgs(uid, { maxAge: 0 });
+    el.disabled = false;
+    const sent = r.ok ? r.data[prog] : null;
+    if (sent) { local = coachCopySent(data, prog, sent, at, uid) || local; save(); }
+    // Serveur sans coach_student_programmes, ou envoi illisible : rien à ouvrir, on le dit
+    if (!local) { if (r.ok) showToast('Programme illisible ici. Modifie-le sur ton site.', { error: true }); else coachToast(r); return; }
+  }
+  // Une seule séance (cas courant d'un programme fait pour un élève) : droit dans ses exercices (« Créer un superset »,
+  // « Renvoyer à … »), la page du programme dessous pour le retour ; sinon la page du programme et ses séances
+  const sessions = progSessionsOf(data, local);
+  if (sessions.length !== 1) { navigate(makeRoute('programmes', local)); return; }
+  editorEditing = false;
+  const next = navClone(nav);
+  next.stacks[next.tab].push(makeRoute('programmes', local), makeRoute('editor', sessions[0].key));
+  navCommit(next, 'push', 'push');
 }
 
 // ── Actions ─────────────────────────────────────────────────
@@ -1497,6 +1534,13 @@ registerActions({
     const m = coachMany, { uid, prog } = el.dataset;
     if (!m || m.busy || !m.ids.size) return;
     const ids = [...m.ids].filter(id => coachStudent(id));
+    // Élèves cochés partis entre-temps (retirés, ou ont quitté) : jamais « envoyé à 0 élève », on dit pourquoi rien ne part
+    if (!ids.length) {
+      m.ids.clear();
+      await dialog({ title: 'Rien n\'a été envoyé', message: 'Les élèves cochés ne te suivent plus. Coche d\'autres élèves.', actions: [{ label: 'OK', style: 'preferred' }] });
+      render();
+      return;
+    }
     const limit = coachSendLimit();
     if (ids.length > limit) {
       await dialog({ title: 'Trop d\'élèves d\'un coup', message: `La limite est de ${limit} envois sur 24 heures (30, plus 2 par élève). Décoche ${plural(ids.length - limit, 'élève', 'élèves')}.`, actions: [{ label: 'OK', style: 'preferred' }] });
@@ -1569,30 +1613,11 @@ registerActions({
     if (progId === NEW) { await newProgrammeFlow({ student: uid }); return; }
     navigate(makeRoute('coach-send', uid, progId));
   },
-  // Programme envoyé (fiche de l'élève) : ouvert dans sa page, modifiable, « Renvoyer à <élève> » en bas. Envoyé depuis le
-  // site du coach : copié d'abord dans mes programmes (coachCopySent), ou remis à jour si le site l'a renvoyé depuis
+  // Programme envoyé (fiche de l'élève) : coachSentOpen
   'coach-sent-open': async (e, el) => {
-    const { uid, prog } = el.dataset;
-    let local = coachLocalOfSent(prog);
-    const up = local && data.userProgrammes[local];
-    const at = coachStudent(uid)?.sent?.find(x => x.id === prog)?.sentAt || 0;
-    if (!local || (up?.sentId === prog && at > (up.sentSyncAt || 0))) {
-      el.disabled = true;
-      const r = await coachLoadSentProgs(uid, { maxAge: 0 });
-      el.disabled = false;
-      const sent = r.ok ? r.data[prog] : null;
-      if (sent) { local = coachCopySent(data, prog, sent, at) || local; save(); }
-      // Serveur sans coach_student_programmes, ou envoi illisible : rien à ouvrir, on le dit
-      if (!local) { if (r.ok) showToast('Programme illisible ici. Modifie-le sur ton site.', { error: true }); else coachToast(r); return; }
-    }
-    // Une seule séance (cas courant d'un programme fait pour un élève) : droit dans ses exercices (« Créer un superset »,
-    // « Renvoyer à … »), la page du programme dessous pour le retour ; sinon la page du programme et ses séances
-    const sessions = progSessionsOf(data, local);
-    if (sessions.length !== 1) { navigate(makeRoute('programmes', local)); return; }
-    editorEditing = false;
-    const next = navClone(nav);
-    next.stacks[next.tab].push(makeRoute('programmes', local), makeRoute('editor', sessions[0].key));
-    navCommit(next, 'push', 'push');
+    if (coachSentOpening) return;   // double toucher : une seule question, une seule lecture
+    coachSentOpening = true;
+    try { await coachSentOpen(el); } finally { coachSentOpening = false; }
   },
   'coach-send-go': async (e, el) => {
     const { uid, prog } = el.dataset;

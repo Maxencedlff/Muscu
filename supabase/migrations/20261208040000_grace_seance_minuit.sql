@@ -1,6 +1,6 @@
 -- ═══════════════════════════════════════════════════════════
 --  Grâce de fin d'abonnement : séance passée minuit datée de son début (dates-fix, 08/12/2026, audit m1).
---  PAS APPLIQUÉE EN PRODUCTION sans le feu vert de Maxence. Retour arrière :
+--  APPLIQUÉE EN PRODUCTION. Retour arrière :
 --  supabase/rollback/20261208040000_grace_seance_minuit_down.sql.
 --
 --  Avant : private.sessions_paywall prend le début d'une séance à « date − duration » (date = fin). Depuis le 08/12,

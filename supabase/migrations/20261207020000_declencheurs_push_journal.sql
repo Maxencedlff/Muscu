@@ -1,6 +1,6 @@
 -- ═══════════════════════════════════════════════════════════
 --  Déclencheurs des notifications : plus aucune erreur avalée sans trace (scripts bugs, SB-271, 07/12/2026).
---  PAS APPLIQUÉE EN PRODUCTION sans le feu vert de Maxence. Retour arrière :
+--  APPLIQUÉE EN PRODUCTION. Retour arrière :
 --  supabase/rollback/20261207020000_declencheurs_push_journal_down.sql
 --
 --  Le 01/11 (8b32be57), push_on_comment et push_on_chat_message ont reçu « raise warning » au lieu de

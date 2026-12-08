@@ -524,6 +524,9 @@ function cleanFromCoach(up) {
   // Copie d'un programme envoyé depuis le site du coach (coachCopySent) : son identifiant d'envoi et la date de l'envoi copié
   if (up.sentId !== undefined && !(typeof up.sentId === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(up.sentId))) { delete up.sentId; delete up.sentSyncAt; }
   if (up.sentSyncAt !== undefined && !(up.sentId && Number.isFinite(up.sentSyncAt) && up.sentSyncAt >= 0)) delete up.sentSyncAt;
+  // … l'élève de cette copie (une copie par élève) et l'empreinte du programme à la date de cet envoi
+  if (up.sentTo !== undefined && !(up.sentId && typeof up.sentTo === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(up.sentTo))) delete up.sentTo;
+  if (up.sentHash !== undefined && !(up.sentId && typeof up.sentHash === 'string' && up.sentHash.length <= 16)) delete up.sentHash;
   if (up.fromCoach === undefined) return;
   const f = up.fromCoach;
   if (!f || typeof f !== 'object' || typeof f.coachId !== 'string' || f.coachId.length > 64) { delete up.fromCoach; return; }

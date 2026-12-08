@@ -169,7 +169,7 @@ function coachWeekSummaryHtml(uid) {
 }
 
 // En tête de Mes élèves : « 7 derniers jours » (glissants, comme le signal de chaque élève), trois chiffres d'un coup d'œil (records battus, élèves à relancer,
-// nouveautés à lire), avec la même couleur que les lignes (vert ↑, orange, teinte). Rien à toucher : c'est
+// séances pas encore vues, toutes dates), avec la même couleur que les lignes (vert ↑, orange, teinte). Rien à toucher : c'est
 // la liste triée en dessous qui mène aux élèves. VoiceOver lit une phrase.
 let coachTeamWeekAsked = '';   // élèves sans faits pour lesquels la progression a déjà été relue
 function coachTeamWeekHtml(students) {
@@ -189,12 +189,14 @@ function coachTeamWeekHtml(students) {
   const now = Date.now();
   const w = teamWeekSummary(students, st => coachStudentProgress(st, now));
   const tile = (val, lbl, tone) => `<span class="team-week__tile${val ? ` team-week__tile--${tone}` : ''}"><span class="team-week__val num">${val && tone === 'up' ? `${medalSvg(14)} ` : ''}${val}</span> <span class="team-week__lbl">${lbl}</span></span>`;
-  const spoken = `7 derniers jours : ${plural(w.records, 'record', 'records')}, ${plural(w.warn, 'élève', 'élèves')} à relancer, ${plural(w.fresh, 'séance', 'séances')} à voir.`;
+  // Séances pas encore vues : toutes dates (new_sessions du serveur, depuis la dernière visite de la fiche), pas les 7 jours
+  // du titre ; le libellé dit donc un état, « non vue », pas « à voir » cette semaine (relecture du 08/12)
+  const spoken = `7 derniers jours : ${plural(w.records, 'record', 'records')}, ${plural(w.warn, 'élève', 'élèves')} à relancer. En tout, ${plural(w.fresh, 'séance pas encore vue', 'séances pas encore vues')}.`;
   return `
         <div class="group-title">7 derniers jours</div>
         <div class="team-week" role="img" aria-label="${esc(spoken)}">
           ${tile(w.records, w.records > 1 ? 'records' : 'record', 'up')}
           ${tile(w.warn, 'à relancer', 'warn')}
-          ${tile(w.fresh, w.fresh > 1 ? 'séances à voir' : 'séance à voir', 'new')}
+          ${tile(w.fresh, w.fresh > 1 ? 'séances non vues' : 'séance non vue', 'new')}
         </div>`;
 }

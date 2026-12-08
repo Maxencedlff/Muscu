@@ -1,6 +1,6 @@
 -- ═══════════════════════════════════════════════════════════
---  Visio planifiée : notifications push (chasse aux erreurs du 07/12/2026, erreur 4). ÉCRITE, PAS APPLIQUÉE : attend
---  le feu vert de Maxence, après 20261201010000_visio.sql et 20261125010000_bilans_coach.sql. Retour arrière :
+--  Visio planifiée : notifications push (chasse aux erreurs du 07/12/2026, erreur 4). APPLIQUÉE EN
+--  PRODUCTION le 08/12/2026, après 20261201010000_visio.sql et 20261125010000_bilans_coach.sql. Retour arrière :
 --  supabase/rollback/20261208020000_visio_notifications_down.sql. Tests : tests/sql/visio_notifications_test.sql et
 --  tests/sql/visio_notifications_rollback_test.sh. Contrat : docs/NOTIFICATIONS.md.
 --

@@ -20,6 +20,25 @@ async function coachSendDiet(student, planId) {
   if (r?.ok) coachRecordSent(student, v.progId, Date.now(), v.data.diet.name);
   return coachSendRate(r);
 }
+// Plan envoyé à plusieurs élèves, avec des refus (coachSendQueue) : ce que dit l'écran. Vraie cause d'arrêt (avant : la
+// cause du 1er refus, « doit d'abord accepter les plans », pour un arrêt dû à la limite des 24 h : relecture du 08/12) ;
+// élèves qui ont reçu le plan (ils ont donc accepté les plans), élèves qui ne les ont pas acceptés nommés et décochés
+// (un nouvel essai serait refusé pareil). nameOf(uid) : son nom ; errText(kind) : texte d'un refus.
+// → { title, message, uncheck: [uid] } ; les élèves non décochés restent cochés pour un nouvel essai
+function dietSendReport(r, total, nameOf, errText = coachErrorText) {
+  const names = uids => { const n = uids.map(nameOf); return n.length > 3 ? `${n.slice(0, 2).join(', ')} et ${plural(n.length - 2, 'autre élève', 'autres élèves')}` : n.join(', ').replace(/, ([^,]*)$/, ' et $1'); };
+  const refused = r.failed.filter(x => x.kind === 'diet_not_accepted').map(x => x.uid);
+  const other = r.failed.filter(x => x.kind !== 'diet_not_accepted');
+  const parts = [];
+  if (r.sent.length) parts.push(`Reçu par ${names(r.sent)}.`);
+  if (refused.length) parts.push(`${names(refused)} ${refused.length > 1 ? 'n\'ont' : 'n\'a'} pas encore accepté les plans de nutrition dans ${refused.length > 1 ? 'leur' : 'son'} app : ${refused.length > 1 ? 'décochés' : 'décoché'}.`);
+  if (r.rate) parts.push(errText('send_rate'));
+  else if (other.length) parts.push(errText(other[0].kind));
+  const rest = other.length + (r.left || 0);
+  if (rest) parts.push(`${plural(rest, 'élève reste coché', 'élèves restent cochés')} pour un nouvel essai.`);
+  return { title: r.sent.length ? `Envoyé à ${r.sent.length} sur ${total}` : 'Rien n\'a été envoyé', message: parts.join(' '), uncheck: [...r.sent, ...refused] };
+}
+
 // Plan de d prêt à partir (app et appli web du coach, qui lit les plans du compte) : un des miens, avec au moins un
 // aliment, 200 Ko au plus. → { ok: true, progId, data } ou { ok: false, kind }
 function coachDietPayload(d, planId) {

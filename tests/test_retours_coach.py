@@ -370,6 +370,13 @@ def t_inviter(bench, eng, dev, theme):
         settle(page)
         R.check(len(ccalls(page, 'coach_create_invite')) == n0 + 1 and len(page.evaluate('window.__shared')) == 2 and codes[0] in page.evaluate('window.__shared[1]'),
                 f'{t} deuxième toucher : le même code repartagé, aucun doublon')
+        again = page.evaluate('window.__shared[1]')
+        R.check("valable jusqu'au" in again and '7 jours' not in again, f'{t} code repartagé : sa vraie fin, pas « 7 jours » ({again!r})')
+        # Code qui expire dans 2 jours : plus repartagé, un nouveau est créé (relecture du 08/12)
+        page.evaluate("coach.state.invites.forEach(i => { i.expires_at = Date.now() + 2 * 86400000; }); render()")
+        page.click('[data-action="coach-invite"]')
+        settle(page)
+        R.check(len(ccalls(page, 'coach_create_invite')) == n0 + 2, f'{t} code bientôt expiré : un nouveau code créé')
         shot(page, LOT, f'09-inviter-{t}')
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
