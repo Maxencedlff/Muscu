@@ -48,6 +48,17 @@ if os.environ.get('PPL_BUG'):
             os._exit(0)
         _hook(t, v, tb)
     _sys.excepthook = _fin_du_test
+    # Exception d'un cas (délai dépassé…) : main() l'imprime puis sort en échec ; notée au moteur avec son étape, sinon le
+    # rapport ne disait que « processus en échec sans vérification notée »
+    import traceback as _tb
+    _print_exc = _tb.print_exc
+
+    def _print_exc_note(*a, **k):
+        e = _sys.exc_info()[1]
+        if e is not None and not isinstance(e, AssertionError):   # AssertionError : déjà notée par check()
+            BUGS.echec(f'exception {type(e).__name__}: {str(e).splitlines()[0] if str(e) else ""}')
+        return _print_exc(*a, **k)
+    _tb.print_exc = _print_exc_note
 
 
 def bug_echec(msg):

@@ -10,6 +10,8 @@ Pour chaque piège :
        - « normal » : l'échec existe aussi sans piège (la suite échoue déjà, ce n'est pas le piège) ;
        - « piège » : absent du témoin et revenu au rejeu (dû au piège, reproductible) ;
        - « instable » : absent du témoin et du rejeu (hasard de la machine, ou piège sensible au minutage) ;
+       - « attendu » : vérification faite pendant que le piège agit (réseau coupé ou lent, ou au geste qui le rétablit) :
+         le test vérifie un envoi que l'app fera au retour du réseau ; seules celles d'après comptent « à trier » ;
      un signal du piège (saisie perdue, doublon, texte coupé…) est toujours « piège », reproduit ou non ;
   4. resultat.json dans --sortie/<piège>/, captures comprises, puis rapport.md et rapport.html (rapport.py).
 Environnement repris tel quel : PPL_URL, PPL_DEVICES, PPL_THEMES, PPL_JOBS, PPL_OLD_URL…
@@ -187,6 +189,8 @@ def un_piege(spec, args, sortie):
             e['classe'] = 'piège'
         elif k in temoin:
             e['classe'] = 'normal'
+        elif e.get('pendant'):
+            e['classe'] = 'attendu'   # vérifié pendant la coupure (ou au geste qui la finit) : l'app renverra plus tard
         else:
             e['classe'] = 'piège' if k in rejeu else 'instable'
         e['reproduit'] = k in rejeu

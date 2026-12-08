@@ -21,6 +21,7 @@ class Piege(PiegeBase):
 
     def __init__(self, *a):
         super().__init__(*a)
+        self.fini_a = -1
         self.reste = 0
 
     def preparer_contexte(self, ctx):
@@ -31,6 +32,7 @@ class Piege(PiegeBase):
         if self.reste:
             self.reste -= 1
             if not self.reste:
+                self.fini_a = self.m.etape
                 reseau(page, False)
             else:
                 reseau(page, True)   # page rechargée entre-temps : la coupure est reposée
@@ -39,6 +41,10 @@ class Piege(PiegeBase):
             self.m.declenches += 1
             self.reste = self.m.rng.randint(1, 3)
             reseau(page, True)
+
+    def pendant(self):
+        # Coupure (ou lenteur) en cours, ou finie à ce geste : l'app n'a pas encore eu le temps de renvoyer
+        return self.reste > 0 or self.fini_a == self.m.etape
 
     def fin_contexte(self, ctx):
         self.reste = 0

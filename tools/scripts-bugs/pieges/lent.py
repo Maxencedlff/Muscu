@@ -1,7 +1,9 @@
 """lent : réseau très lent par moments (4G faible) : 2 à 3 s de plus sur chaque appel au serveur.
 
 Après un geste, avec la probabilité du piège (défaut 25 %), chaque appel au faux serveur et aux autres origines
-attend 2 à 3 s (tiré au hasard, graine fixe) pendant les 1 à 3 gestes suivants (bugs.RESEAU_JS). L'app reste
+attend 2 à 3 s (tiré au hasard, graine fixe) pendant les 1 à 3 gestes suivants (bugs.RESEAU_JS) ; un appel qui suit le
+précédent de moins de 1,5 s attend 3 fois moins à chaque maillon (200 ms au moins) : la connexion est déjà établie, et
+trois délais pleins dépassaient le settle() de 10 s des tests (vérifications « à trier » de l'essai du 07/12). L'app reste
 « occupée » pour settle() : le test attend la réponse comme un utilisateur patient. Ce qui casse : délais trop courts
 dans l'app (« Connexion impossible » alors que la réponse arrive), réponses dans le désordre (la plus ancienne
 écrase la plus récente), écran qui change avant la réponse.

@@ -95,6 +95,11 @@ class PiegeBase:
     def fin_contexte(self, ctx):
         """Contexte sur le point d'être fermé."""
 
+    def pendant(self):
+        """Vrai si le piège est en train d'agir (réseau coupé ou lent) : une vérification qui échoue à ce moment est
+        « attendue » (le test vérifie un envoi que l'app fera au retour du réseau), triée à part dans le rapport."""
+        return False
+
 
 # ─────────────────────────────────────────────────────────────
 #  Outils communs aux pièges
@@ -330,7 +335,7 @@ def reseau(page, coupe, lent=0):
 
 
 # Champs saisis par l'utilisateur et encore à l'écran : valeur différente de celle écrite par l'app (defaultValue), hors
-# recherche, mot de passe, fichier, cases ; identité du champ (id, name, data-*, libellé) pour le retrouver après.
+# recherche, mot de passe, fichier, cases, connexion ; identité du champ (id, name, data-*, libellé) pour le retrouver après.
 CHAMPS_JS = r"""() => {
   const vis = el => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && !el.closest('[aria-hidden=true],[inert]'); };
@@ -339,7 +344,10 @@ CHAMPS_JS = r"""() => {
     if (!vis(el)) continue;
     const t = (el.type || '').toLowerCase();
     if (el.matches('input') && ['search', 'password', 'file', 'checkbox', 'radio', 'hidden', 'button', 'submit', 'range', 'color'].includes(t)) continue;
-    if (el.closest('[role=search], .search, [data-bug-ephemere]')) continue;
+    // Connexion (feuille .auth de l'app, formulaires e-mail et code du site du coach) : adresse retapée en quelques
+    // secondes, et un code à usage unique ne doit jamais être gardé (faux positifs du 08/12, tue avec le faux serveur)
+    if (el.closest('[role=search], .search, [data-bug-ephemere], .auth, form[data-form="email"], form[data-form="code"]')
+        || el.autocomplete === 'one-time-code') continue;
     const v = el.isContentEditable ? el.innerText.trim() : el.value;
     const d = el.isContentEditable ? '' : el.defaultValue;
     if (!v || !String(v).trim() || v === d) continue;
@@ -426,7 +434,12 @@ class Moteur:
 
     def echec(self, label):
         """Une vérification du test a échoué (Results.check)."""
-        self.ecrire('echec', label=str(label)[:600], journal=self.journal[-8:], capture=self.capture(self.page_courante, 'echec'))
+        try:
+            pendant = bool(self.piege.pendant())
+        except Exception:
+            pendant = False
+        self.ecrire('echec', label=str(label)[:600], journal=self.journal[-8:], pendant=pendant,
+                    capture=self.capture(self.page_courante, 'echec'))
 
     # ── gestes ──
     @contextlib.contextmanager

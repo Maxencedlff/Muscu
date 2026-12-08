@@ -11,11 +11,12 @@ connectée au faux serveur (window.__sb avec une session) et qui synchronise (sy
      si l'écran de B ne s'y prête pas (feuille ouverte sur A seulement), B n'a fait que le geste d'avant : c'est
      encore deux appareils qui divergent, le cas est noté dans les détails ;
   4. synchros A, B, A, B (syncNow), puis on compare l'historique (data.history) des deux appareils :
-     - perte : une séance attendue (avant le geste, ou ajoutée par A ou B, et supprimée par aucun) manque ;
-     - résurrection : une séance supprimée par A ou par B revient ;
+     - perte : une séance attendue (avant le geste, ou ajoutée par A ou B, et jamais supprimée sur le serveur) manque ;
+     - résurrection : une séance supprimée sur le serveur (deleted_at reçu) est encore là, ou y est renvoyée vivante ;
      - doublon : un identifiant deux fois, ou plus d'exemplaires d'un même contenu que n'en avaient A et B ensemble ;
      - appareils différents après synchro : pas les mêmes séances, ou pas le même contenu pour une même séance.
-Puis le test s'arrête (FinDuTest) : A a reçu les changements de B, la suite du test ne vaut plus.
+Un appareil déconnecté ou vidé après le geste (« Supprimer toutes les données ») ne synchronise plus : il n'est pas
+comparé (le compte garde les séances). Puis le test s'arrête (FinDuTest) : A a reçu les changements de B, la suite du test ne vaut plus.
 
 Le profil synchronisé (programmes, plans diète : table profiles) n'est pas partagé ici : chaque appareil garde son faux
 serveur pour lui ; seules les séances sont comparées.
@@ -66,6 +67,9 @@ SERVEUR_A_JS = r"""() => { const m = new Map();
   return [...m.values()]; }"""
 
 HISTOIRE_JS = "() => JSON.parse(JSON.stringify((data && data.history) || []))"
+# Appareil encore relié au compte (un appareil déconnecté ou vidé, « Supprimer toutes les données », ne synchronise plus :
+# le compte garde ses séances, rien à comparer pour lui)
+CONNECTE_JS = "() => { try { return !!(window.__sb && window.__sb.session && typeof account !== 'undefined' && account.user); } catch { return false; } }"
 SYNC_JS = "async () => { try { await syncNow(); return ''; } catch (e) { return String(e && e.message || e); } }"
 
 
@@ -81,10 +85,12 @@ class Piege(PiegeBase):
     def __init__(self, *a):
         super().__init__(*a)
         self.serveur, self.fait = {}, False
+        self.supprimes, self.ressuscites = set(), set()
         self.horodatage = itertools.count()
 
     def debut_test(self):
         self.serveur, self.fait = {}, False
+        self.supprimes, self.ressuscites = set(), set()
 
     # ── serveur partagé (binding appelé par les deux pages) ──
     def _maintenant(self):
@@ -96,7 +102,12 @@ class Piege(PiegeBase):
             return sorted(self.serveur.values(), key=lambda r: (r['updated_at'] or '', r['id']))
         for r in (patch if isinstance(patch, list) else [patch] if patch else []):
             if isinstance(r, dict) and r.get('id') is not None:
-                self.serveur[r['id']] = {'id': r['id'], 'data': r.get('data'), 'deleted_at': r.get('deleted_at'), 'updated_at': self._maintenant()}
+                i = r['id']
+                if r.get('deleted_at'):
+                    self.supprimes.add(i)
+                elif i in self.supprimes:
+                    self.ressuscites.add(i)   # supprimée sur le serveur, renvoyée vivante par un appareil
+                self.serveur[i] = {'id': i, 'data': r.get('data'), 'deleted_at': r.get('deleted_at'), 'updated_at': self._maintenant()}
         return None
 
     def preparer_contexte(self, ctx):
@@ -129,6 +140,8 @@ class Piege(PiegeBase):
         repos(a, 8000)
         for r in ev(a, SERVEUR_A_JS) or []:
             self.serveur[r['id']] = {**r, 'updated_at': r['updated_at'] or self._maintenant()}
+            if r.get('deleted_at'):
+                self.supprimes.add(r['id'])
         ev(a, '() => { window.__bugDeuxOn = true; }')
         ctx_a = a.context
         ctx_b = ctx_a._bug_browser.new_context(**ctx_a._bug_opts)
@@ -151,6 +164,7 @@ class Piege(PiegeBase):
             rejoue = self._rejouer(action, b)
             repos(b, 8000)
             post_a, post_b = ev(a, HISTOIRE_JS), ev(b, HISTOIRE_JS)
+            connecte = {'A': bool(ev(a, CONNECTE_JS)), 'B': bool(ev(b, CONNECTE_JS))}
             erreurs = []
             for p in (a, b, a, b):
                 e = ev(p, SYNC_JS)
@@ -158,7 +172,7 @@ class Piege(PiegeBase):
                     erreurs.append(e[:120])
                 repos(p, 8000)
             fin_a, fin_b = ev(a, HISTOIRE_JS), ev(b, HISTOIRE_JS)
-            self._comparer(a, av['avant'], post_a, post_b, fin_a, fin_b,
+            self._comparer(a, av['avant'], post_a, post_b, fin_a, fin_b, connecte,
                            f"geste rejoué sur B : {'oui' if rejoue else 'non (' + str(action) + ')'}" + (f" ; synchro : {erreurs[:2]}" if erreurs else ''))
         finally:
             try:
@@ -180,32 +194,45 @@ class Piege(PiegeBase):
         except Exception:
             return False
 
-    def _comparer(self, page, avant, post_a, post_b, fin_a, fin_b, contexte):
-        ids = lambda h: {x.get('id') for x in h if isinstance(x, dict)}
-        pre, ia, ib, fa, fb = ids(avant), ids(post_a), ids(post_b), ids(fin_a), ids(fin_b)
-        suppr = (pre - ia) | (pre - ib)
-        attendu = (pre | ia | ib) - suppr
+    def _comparer(self, page, avant, post_a, post_b, fin_a, fin_b, connecte, contexte):
+        """Séances attendues : celles d'avant le geste et celles ajoutées par A ou B, moins celles SUPPRIMÉES SUR LE SERVEUR
+        (deleted_at reçu). Une séance qui manque seulement sur un appareil vidé ou déconnecté n'est pas supprimée : le
+        compte la garde (« Supprimer toutes les données » efface l'appareil, pas le compte : faux positif du 08/12)."""
+        ids = lambda h: [x.get('id') for x in h if isinstance(x, dict)]
+        pre, ia, ib = set(ids(avant)), set(ids(post_a)), set(ids(post_b))
+        suppr = set(self.supprimes)
+        attendu = (pre | (ia if connecte['A'] else set()) | (ib if connecte['B'] else set())) - suppr
         m = self.m
-        for nom, fin in (('A', fin_a), ('B', fin_b)):
+        if self.ressuscites:
+            m.signaler(page, 'résurrection après synchro entre deux appareils', f'serveur : séance supprimée renvoyée vivante {sorted(map(str, self.ressuscites))[:6]} ; {contexte}')
+        finales = {}
+        for nom, post, fin in (('A', post_a, fin_a), ('B', post_b, fin_b)):
+            if not connecte[nom]:
+                continue
             f = ids(fin)
-            if attendu - f:
-                m.signaler(page, 'perte après synchro entre deux appareils', f'appareil {nom} : {sorted(map(str, attendu - f))[:6]} ; {contexte}')
-            if suppr & f:
-                m.signaler(page, 'résurrection après synchro entre deux appareils', f'appareil {nom} : {sorted(map(str, suppr & f))[:6]} ; {contexte}')
-            n_ids = collections.Counter(x.get('id') for x in fin if isinstance(x, dict))
-            deux_fois = [i for i, n in n_ids.items() if n > 1]
+            finales[nom] = fin
+            if attendu - set(f):
+                m.signaler(page, 'perte après synchro entre deux appareils', f'appareil {nom} : {sorted(map(str, attendu - set(f)))[:6]} ; {contexte}')
+            if suppr & set(f):
+                m.signaler(page, 'résurrection après synchro entre deux appareils', f'appareil {nom}, supprimée sur le serveur et encore là : {sorted(map(str, suppr & set(f)))[:6]} ; {contexte}')
+            deux_fois = [i for i, n in collections.Counter(f).items() if n > 1]
             if deux_fois:
                 m.signaler(page, 'doublon après synchro entre deux appareils', f'appareil {nom}, même identifiant : {deux_fois[:6]} ; {contexte}')
                 continue
-            # Contenus : pas plus d'exemplaires que A et B n'en avaient ensemble (chaque séance comptée une fois)
-            attendus = [x for x in post_a if x.get('id') in attendu] + [x for x in post_b if x.get('id') in attendu - ia]
+            # Contenus : pas plus d'exemplaires qu'avant la synchro (chaque séance comptée une fois, A puis B)
+            par_id = {}
+            for x in (post_a if connecte['A'] else []) + (post_b if connecte['B'] else []) + list(avant):
+                par_id.setdefault(x.get('id'), x)
+            attendus = [par_id[i] for i in attendu if i in par_id]
             trop = collections.Counter(contenu(x) for x in fin) - collections.Counter(contenu(x) for x in attendus)
             if trop:
                 m.signaler(page, 'doublon après synchro entre deux appareils', f'appareil {nom}, même séance sous deux identifiants : {list(trop)[0][:200]} ; {contexte}')
-        if fa != fb:
-            m.signaler(page, 'appareils différents après synchro', f'A seul : {sorted(map(str, fa - fb))[:4]}, B seul : {sorted(map(str, fb - fa))[:4]} ; {contexte}', gravite='moyen')
-        else:
-            ca = {x.get('id'): contenu(x) for x in fin_a}
-            diff = [i for i, x in ((x.get('id'), contenu(x)) for x in fin_b) if ca.get(i) != x]
-            if diff:
-                m.signaler(page, 'appareils différents après synchro', f'même séance, contenu différent : {diff[:4]} ; {contexte}', gravite='moyen')
+        if len(finales) == 2:
+            fa, fb = set(ids(finales['A'])), set(ids(finales['B']))
+            if fa != fb:
+                m.signaler(page, 'appareils différents après synchro', f'A seul : {sorted(map(str, fa - fb))[:4]}, B seul : {sorted(map(str, fb - fa))[:4]} ; {contexte}', gravite='moyen')
+            else:
+                ca = {x.get('id'): contenu(x) for x in finales['A']}
+                diff = [i for i, x in ((x.get('id'), contenu(x)) for x in finales['B']) if ca.get(i) != x]
+                if diff:
+                    m.signaler(page, 'appareils différents après synchro', f'même séance, contenu différent : {diff[:4]} ; {contexte}', gravite='moyen')
