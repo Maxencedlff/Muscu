@@ -191,4 +191,10 @@ Vrais bugs vus par cet essai, corrigés le 08/12 (branche sb-fix2) :
   piège : window.open en accesseur, un test qui le remplace garde le relevé de sortie (juridique, maj_obligatoire) ;
 - reseau : « Hors ligne » passe avant « Connecte-toi » dans l'aide de l'IA. Le cas de l'essai était en fait juste : la
   connexion du test (accountSignInWith, hors geste) avait échoué pendant la coupure, le compte n'était pas connecté ;
-- texte : voir l'essai suivant.
+- texte : les 59 signaux venaient surtout d'un état impossible (test qui retire type-xl ou remet la racine à 17 px pour
+  mesurer la mise en page normale) : plus relevés ; vrais corrigés : carte de reconnexion, titre d'une séance au nom
+  hostile, noms sans coupure, « Reps en réserve » et Strava dans l'écran, « Filtrer… » à côté de « Toutes » dans
+  l'Historique ; faux chevauchements retirés (details fermé, lignes cachées d'un line-clamp, ligne couverte par une
+  carte), coupable nommé quand la page est trop large ; barre de séance coupée exprès (.livebar__title). Les 123
+  « à trier » écrites pour le texte normal sont classées « hors sujet » (Piege.hors_sujet, colonne du rapport) : seules
+  restent à trier les vérifications « rien de coupé / rien qui déborde / rien qui se chevauche ».

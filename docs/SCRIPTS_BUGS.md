@@ -671,7 +671,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-130 | Mot long non coupable qui déborde (lien en demi-gras sur Galaxy S8) ; titres rognés en xxxLarge sur SE | Césure et retour à la ligne vérifiés | toutes | vécu 27/11 (18611454), 18/10 audit n°17 | P1 | piège PPL_BUG=texte | en partie : tests/test_lot6.py ; reste à faire |
+| SB-130 | Mot long non coupable qui déborde (lien en demi-gras sur Galaxy S8) ; titres rognés en xxxLarge sur SE | Césure et retour à la ligne vérifiés | toutes | vécu 27/11 (18611454), 18/10 audit n°17 | P1 | piège PPL_BUG=texte | en partie : tests/test_lot6.py, piège PPL_BUG=texte chaque nuit (vraie mise en page d'iOS à 28 px, iPhone SE ; vérifications écrites pour le texte normal classées « hors sujet » depuis le 08/12) ; reste à faire |
 
 ### Apple Watch
 
