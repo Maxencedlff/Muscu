@@ -29,7 +29,7 @@ const TROP_LONGS = [
   ['js/features/nutrition-ui.js', 1200, 'écrans de la nutrition (jour, repas, feuilles) : déjà en partie découpé (diet-editor, diet-week, diet-qty)'],
   ['js/features/diet-editor.js', 1050, 'éditeur de plan diète : un seul écran à état local, à découper avec la nutrition'],
   ['js/data/account.js', 1065, 'synchro du compte (Trousseau, copies sur l\'appareil, envoi des séances) : code sensible, découpage seulement avec ses tests de synchro ; 1065 le 07/12 : échec d\'écriture de l\'état de synchro signalé (saveSyncMeta, audit RSSI)'],
-  ['js/platform/native.js', 1000, 'pont natif unique par choix (ARCHITECTURE.md, « Coquilles natives ») : un objet Native par module natif'],
+  ['js/platform/native.js', 1005, 'pont natif unique par choix (ARCHITECTURE.md, « Coquilles natives ») : un objet Native par module natif ; 1005 le 08/12 : toucher des rappels de visio (onVisioReminderTap), seul accès au module LocalNotifications'],
   ['js/features/social-ui.js', 950, 'écrans du Social (fil, personnes, profil) : déjà en partie découpé (reactions-ui, comments-ui, social-me-ui)'],
   ['js/data/coach.js', 950, 'contrat Coach V1 (appels RPC et nettoyage) : déjà en partie découpé (coach-*.js), le reste partage un état'],
   ['js/data/recap.js', 900, 'récaps : calculs de toutes les périodes sur la même lecture de l\'historique'],

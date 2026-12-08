@@ -624,9 +624,7 @@ const CROSS_USER_CACHE_KEYS = [PROFILE_CACHE_KEY, 'mdlf_social', 'mdlf_coach', '
   // Photos de bilan : photos du coffre envoyées à mon coach (docs/PHOTOS_BILAN.md). Pas les clés retenues
   // (mdlf_coach_photo_pin, mdlf_coach_photo_mykey) : des clés publiques rangées par compte, lues pour ce compte
   // seulement, qui doivent survivre à une déconnexion pour qu'un changement de clé se voie encore
-  'mdlf_coach_photos', 'mdlf_coach_form',
-  // Appels manqués de la visio (js/data/visio.js) : jamais vus par le compte suivant sur cet appareil
-  'mdlf_visio_missed'];
+  'mdlf_coach_photos', 'mdlf_coach_form', 'mdlf_visio_missed'];   // mdlf_visio_missed : appels manqués (js/data/visio.js)
 function clearCrossUserCaches() {
   try { CROSS_USER_CACHE_KEYS.forEach(k => localStorage.removeItem(k)); } catch { /* rien */ }
   if (typeof coachForms === 'object') coachForms.memo = null;   // accord du coach (js/data/coach-form.js) : copie en mémoire
