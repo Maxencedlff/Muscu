@@ -255,7 +255,8 @@ def t_deux_eleves(bench, eng, dev, theme):
             row.wait_for()
             row.scroll_into_view_if_needed()
             if dbl:
-                row.dblclick()
+                # Double toucher : l'action reçue deux fois de suite, avant que la question ne s'affiche
+                page.evaluate(f"(() => {{ const b = [...document.querySelectorAll('.coach-student-view .coach-sent[data-prog=\"{pid}\"]')].pop(); handleAction(null, b, 'coach-sent-open'); handleAction(null, b, 'coach-sent-open'); }})()")
             else:
                 row.click()
             settle(page)

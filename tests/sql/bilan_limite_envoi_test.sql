@@ -41,4 +41,10 @@ begin
   end;
 end $$;
 reset role;
+-- Comptes du test retirés : les autres tests (parrainage : codes créés ce mois-ci) ne les voient pas
 delete from private.social_rate where user_id = '00000000-0000-0000-0000-0000005e0101';
+delete from public.coach_checkin_requests where coach_id = '00000000-0000-0000-0000-0000005e0101';
+delete from public.coach_checkin_templates where coach_id = '00000000-0000-0000-0000-0000005e0101';
+delete from public.coach_links where coach_id = '00000000-0000-0000-0000-0000005e0101';
+delete from public.user_profiles where user_id in ('00000000-0000-0000-0000-0000005e0101', '00000000-0000-0000-0000-0000005e0102');
+delete from auth.users where id in ('00000000-0000-0000-0000-0000005e0101', '00000000-0000-0000-0000-0000005e0102');

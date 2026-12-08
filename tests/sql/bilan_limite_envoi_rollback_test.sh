@@ -23,7 +23,7 @@ psql avant -f "$here/supabase_stub.sql"
 for m in "$root"/supabase/migrations/*.sql; do [ "$m" = "$mine" ] || psql avant -f "$m"; done
 command psql -X -q -h "$tmp" -p "$port" -U postgres -d postgres -c "create database apres template avant"
 # Comptes et modèle du test retirés : chaque passage du test repart de zéro
-clean() { psql apres -c "delete from private.social_rate; delete from public.coach_checkin_requests; delete from public.coach_checkin_templates where id = '00000000-0000-4000-8000-0000005e0103'; delete from public.coach_links where coach_id = '00000000-0000-0000-0000-0000005e0101'; delete from public.user_profiles where user_id in ('00000000-0000-0000-0000-0000005e0101', '00000000-0000-0000-0000-0000005e0102'); delete from auth.users where id in ('00000000-0000-0000-0000-0000005e0101', '00000000-0000-0000-0000-0000005e0102')" >/dev/null; }
+clean() { psql apres -c "delete from private.social_rate; delete from public.coach_checkin_requests; delete from public.coach_checkin_templates where coach_id = '00000000-0000-0000-0000-0000005e0101'; delete from public.coach_links where coach_id = '00000000-0000-0000-0000-0000005e0101'; delete from public.user_profiles where user_id in ('00000000-0000-0000-0000-0000005e0101', '00000000-0000-0000-0000-0000005e0102'); delete from auth.users where id in ('00000000-0000-0000-0000-0000005e0101', '00000000-0000-0000-0000-0000005e0102')" >/dev/null; }
 psql apres -f "$mine"
 psql apres -f "$here/bilan_limite_envoi_test.sql" >/dev/null
 psql apres -f "$down"
