@@ -12,8 +12,9 @@ function calc1RM(weight, reps) {
   const r = parseInt(reps) || 0;
   if (w <= 0 || r <= 0 || r > 12) return null;
   // Une seule répétition : le 1RM est la charge soulevée (Epley donnerait + 3,3 %, plus que le vrai maximum)
-  if (r === 1) return Math.round(w * 10) / 10;
-  return Math.round(w * (1 + r / 30) * 10) / 10;
+  const rm = r === 1 ? Math.round(w * 10) / 10 : Math.round(w * (1 + r / 30) * 10) / 10;
+  // Charge hors de tout domaine (Infinity, 1e308 d'une sauvegarde abîmée) : pas de 1RM plutôt qu'« Infinity kg » (SB-169)
+  return Number.isFinite(rm) ? rm : null;
 }
 
 // Recalcule PR, 1RM estimé et dernière série de chaque exercice à partir de l'historique

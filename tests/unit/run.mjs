@@ -182,26 +182,39 @@ class MemoryStorage {
 }
 
 const toasts = [];
-const sandbox = {
-  console,
-  AbortController, setTimeout, clearTimeout,   // vérification des mises à jour à chaud
-  SCREENS: new Map(),     // écrans déclarés par js/features/nutrition-ui.js (routeur hors de ce contexte)
-  setInterval: () => 0,   // passage de minuit de Nutrition (js/features/nutrition-ui.js) : jamais lancé ici
-  atob,                                        // lecture des jetons du compte (jwtPayload)
-  btoa, TextEncoder, TextDecoder, Blob, crypto: globalThis.crypto,   // coffre à photos (js/data/photo-vault.js)
-  localStorage: new MemoryStorage(),
-  navigator: {},
-  document: { querySelector: () => null, getElementById: () => null },
-  // Seule dépendance hors donnée : le toast « Stockage plein » de save() (js/core/dialogs.js)
-  showToast: (msg, opts = {}) => { toasts.push({ msg, ...opts }); },
-  announce: () => {},   // annonces VoiceOver (js/core/dialogs.js, hors de ce contexte)
-  makeReorderable: () => {},   // glisser pour réordonner (js/ui/reorder.js, hors de ce contexte : accueil « Changer l'ordre »)
-};
-sandbox.window = sandbox;
-const ctx = vm.createContext(sandbox);
-for (const file of SCRIPTS) {
-  vm.runInContext(fs.readFileSync(path.join(ROOT, file), 'utf8'), ctx, { filename: file });
+// Contexte de l'app : tous les SCRIPTS chargés dans un « realm » neuf. Le contexte principal des tests en est un ;
+// les tests à plusieurs appareils (deux-appareils.mjs, version-avant.mjs) en créent un par appareil, chacun avec son
+// stockage, ses minuteries et son horloge (over : valeurs qui remplacent celles par défaut). scripts : liste à charger,
+// extra : scripts chargés après (écrans de la séance, seance-proprietes.mjs), root : racine d'où les lire (une version
+// d'avant extraite par git, version-avant.mjs)
+const SOURCES = new Map();
+function appContext(over = {}, { scripts = SCRIPTS, extra = [], root = ROOT } = {}) {
+  const box = {
+    console,
+    AbortController, setTimeout, clearTimeout,   // vérification des mises à jour à chaud
+    SCREENS: new Map(),     // écrans déclarés par js/features/nutrition-ui.js (routeur hors de ce contexte)
+    setInterval: () => 0,   // passage de minuit de Nutrition (js/features/nutrition-ui.js) : jamais lancé ici
+    atob,                                        // lecture des jetons du compte (jwtPayload)
+    btoa, TextEncoder, TextDecoder, Blob, crypto: globalThis.crypto,   // coffre à photos (js/data/photo-vault.js)
+    localStorage: new MemoryStorage(),
+    navigator: {},
+    document: { querySelector: () => null, getElementById: () => null },
+    // Seule dépendance hors donnée : le toast « Stockage plein » de save() (js/core/dialogs.js)
+    showToast: (msg, opts = {}) => { toasts.push({ msg, ...opts }); },
+    announce: () => {},   // annonces VoiceOver (js/core/dialogs.js, hors de ce contexte)
+    makeReorderable: () => {},   // glisser pour réordonner (js/ui/reorder.js, hors de ce contexte : accueil « Changer l'ordre »)
+    ...over,
+  };
+  box.window = box;
+  const c = vm.createContext(box);
+  for (const file of [...scripts, ...extra]) {
+    const full = path.join(root, file);
+    if (!SOURCES.has(full)) SOURCES.set(full, fs.readFileSync(full, 'utf8'));
+    vm.runInContext(SOURCES.get(full), c, { filename: file });
+  }
+  return c;
 }
+const ctx = appContext();
 
 const run = code => vm.runInContext(code, ctx);
 const app = ctx;
@@ -2560,6 +2573,13 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 (await import('./sw-cache.mjs')).default({ test, assert, ROOT });          // ASSETS et nom du cache (SB-224, SB-225)
 (await import('./safari15.mjs')).default({ test, assert, ROOT });          // syntaxe du site pour Safari 15 (SB-399)
 (await import('./globaux.mjs')).default({ test, assert, ROOT });           // noms globaux en double (SB-421)
+
+// ── Scripts bugs, vague 2 : tests par propriétés et version d'avant (tirages à graine, proprietes.mjs) ──
+(await import('./deux-appareils.mjs')).default({ test, assert, sameJSON, appContext });   // T03 : SB-042, SB-056, SB-057
+(await import('./bugs-synchro.mjs')).default({ test, assert, appContext });               // T03 : bugs trouvés (SB-434 à SB-437)
+(await import('./regles-proprietes.mjs')).default({ test, run, reset, assert });         // T31 : règles métier (F08)
+(await import('./seance-proprietes.mjs')).default({ test, assert, appContext });          // T31 : état d'une série (SB-135)
+(await import('./version-avant.mjs')).default({ test, assert, appContext, ROOT });        // T05 : version publiée avant (SB-231)
 
 // ── Exécution ───────────────────────────────────────────────
 

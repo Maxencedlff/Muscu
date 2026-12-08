@@ -41,6 +41,39 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Tests par propriétés (tests/unit/proprietes.mjs : T03 deux appareils, T31 règles métier et état d'une série, T05
+  # version publiée avant) avec 20 fois plus de cas tirés au hasard qu'à chaque envoi ; une graine en échec se rejoue
+  # en local (PROP_SEED=<graine> UNIT_ONLY=<nom du test> node tests/unit/run.mjs). Rapport, jamais une garde.
+  proprietes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read   # T05 : dernière mise à jour à chaud publiée (ota.yml)
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # T05 relit la version publiée avant (git show)
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Propriétés, 20 fois plus de cas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROP_RUNS: '20'
+          UNIT_ONLY: 'scripts bugs'
+        run: |
+          set -o pipefail
+          node tests/unit/run.mjs 2>&1 | tee proprietes.txt
+      - name: Résumé
+        if: always()
+        run: |
+          { echo '### Tests par propriétés (PROP_RUNS=20)'; echo '```'; grep -E 'ÉCHEC|rejouer|BUG CONNU|tests unitaires' proprietes.txt || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
   piege:
     runs-on: ubuntu-24.04
     timeout-minutes: 75

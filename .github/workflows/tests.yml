@@ -38,6 +38,9 @@ jobs:
     # 35 min : unitaires, puis toutes les migrations SQL et leurs retours arrière, rejoués un par un (tests/sql), qui
     # prennent maintenant 19 à 20 min à eux seuls ; à 20, le run 48019918719 sur main a été annulé en plein contrôle
     timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read   # T05 (tests/unit/version-avant.mjs) : dernière mise à jour à chaud publiée (runs réussis d'ota.yml)
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -55,6 +58,7 @@ jobs:
       - name: Tests unitaires
         env:
           PPL_BASE_SHA: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}   # T05 : version publiée avant (sinon le manifeste public de l'OTA)
         run: node tests/unit/run.mjs
       # Postgres local jetable (préinstallé sur ubuntu-latest) : RLS, GRANT et déclencheurs des migrations
       - name: Migrations Supabase (Postgres local, rien d'envoyé au projet)
