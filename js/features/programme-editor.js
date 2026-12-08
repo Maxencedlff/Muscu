@@ -44,14 +44,16 @@ function exEditedOf(route) {
 // Brouillon de Programme › Exercice gardé sur l'appareil à chaque saisie et réglage : iOS qui tue l'app pendant la
 // saisie jetait tout (scripts bugs du 08/12, nom d'un nouvel exercice). Rendu à la réouverture du même écran (même
 // programme, même séance, même exercice ou nouvel exercice) moins d'un jour après ; effacé par OK, Annuler, Supprimer
-// ou le retour (abandon voulu, comme le brouillon en mémoire)
-const EX_DRAFT_KEY = 'ppl_ex_draft', EX_DRAFT_MS = 24 * 3600e3;
+// ou le retour (abandon voulu, comme le brouillon en mémoire). Rendu seulement après une relance (boot : lancement qui
+// l'a écrit) : pendant un même lancement, l'écran rouvert repart de l'exercice, comme avant (pires testeurs : une
+// saisie refusée puis quittée revenait dans le cas suivant)
+const EX_DRAFT_KEY = 'ppl_ex_draft', EX_DRAFT_MS = 24 * 3600e3, EX_DRAFT_BOOT = Math.random().toString(36).slice(2);
 const EX_DRAFT_FIELDS = { targetText: '#exTarget', repMaxText: '#exRepMax', repMinText: '#exRepMin' };
 function exDraftStoredFor(route, ex) {
   try {
     const s = JSON.parse(localStorage.getItem(EX_DRAFT_KEY) || 'null');
     if (!s || typeof s.d !== 'object' || !s.d || !(Date.now() - s.at < EX_DRAFT_MS)) { if (s) localStorage.removeItem(EX_DRAFT_KEY); return null; }
-    if (s.route !== route || s.prog !== progFocusId() || s.exId !== (ex ? exIdOf(ex) : null)) return null;
+    if (s.boot === EX_DRAFT_BOOT || s.route !== route || s.prog !== progFocusId() || s.exId !== (ex ? exIdOf(ex) : null)) return null;
     const { route: _r, _init, ...d } = s.d;
     return d;
   } catch { return null; }
@@ -70,7 +72,7 @@ function exDraftKeep() {
   if (name) d.name = name.value;
   const ex = exEditedOf(route);
   try {
-    if (changed) localStorage.setItem(EX_DRAFT_KEY, JSON.stringify({ at: Date.now(), route, prog: progFocusId(), exId: ex ? exIdOf(ex) : null, d }));
+    if (changed) localStorage.setItem(EX_DRAFT_KEY, JSON.stringify({ at: Date.now(), boot: EX_DRAFT_BOOT, route, prog: progFocusId(), exId: ex ? exIdOf(ex) : null, d }));
     else localStorage.removeItem(EX_DRAFT_KEY);
   } catch { /* stockage plein : le brouillon reste en mémoire */ }
 }

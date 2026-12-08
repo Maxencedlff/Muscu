@@ -77,13 +77,13 @@ def t_nom_programme(bench, eng, dev, theme):
     t = tag(dev, theme)
     with bench.page(eng, dev, theme) as page:
         seed(page, theme, ppl_v2_today_json(), extra={'ppl_welcome_seen': '1'}); settle(page); no_tour(page)
-        page.evaluate("newProgrammeFlow()")
+        page.evaluate("void newProgrammeFlow()")
         page.wait_for_selector('.ios-dialog__input')
         page.locator('.ios-dialog__input').press_sequentially('Force 5×5')
         store = snap(page)
     cm, page = reopen_killed(bench, eng, dev, theme, store)
     try:
-        page.evaluate("newProgrammeFlow()")
+        page.evaluate("void newProgrammeFlow()")
         page.wait_for_selector('.ios-dialog__input')
         v = page.input_value('.ios-dialog__input')
         R.check(v == 'Force 5×5', f'{t} : nom du programme rendu ({v!r})')
@@ -99,14 +99,14 @@ def t_mensurations(bench, eng, dev, theme):
     t = tag(dev, theme)
     with bench.page(eng, dev, theme) as page:
         seed(page, theme, ppl_v2_today_json(), extra={'ppl_welcome_seen': '1'}); settle(page); no_tour(page)
-        page.evaluate("addMeasuresSheet()")
+        page.evaluate("void addMeasuresSheet()")
         page.wait_for_selector('#bmIn-chest')
         page.locator('#bmIn-chest').fill('96,2')
         page.locator('#bmIn-hips').fill('95')
         store = snap(page)
     cm, page = reopen_killed(bench, eng, dev, theme, store)
     try:
-        page.evaluate("addMeasuresSheet()")
+        page.evaluate("void addMeasuresSheet()")
         page.wait_for_selector('#bmIn-chest')
         got = [page.input_value('#bmIn-chest'), page.input_value('#bmIn-hips')]
         R.check(got == ['96,2', '95'], f'{t} : mensurations rendues ({got})')
