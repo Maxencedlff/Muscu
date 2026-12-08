@@ -323,14 +323,22 @@ def t_brouillon_code(bench):
 LIVE = '.sheet-root:not(.sheet-root--out)'
 
 
+def attendre(page, sel, attache=False):
+    """wait_for_selector qui dit lequel manque (le message de Playwright n'en garde que la première ligne)."""
+    try:
+        page.wait_for_selector(sel, state='attached' if attache else 'visible', timeout=15000)
+    except Exception:
+        raise AssertionError(f'{sel} absent (vue {page.evaluate("typeof currentRoute === \'function\' ? JSON.stringify(currentRoute()) : location.hash")})') from None
+
+
 def relancer_plan(page):
     """App tuée puis rouverte sur le plan (le stockage est déjà écrit à chaque frappe) ; « Ajouter des repas types »
     déjà choisi : il ne doit pas revenir (dietComposing gardé)."""
     page.reload()
-    page.wait_for_selector('#app > *')
+    attendre(page, '#app > *')
     settle(page)
     page.evaluate("navigate(makeRoute('diet-plan', 'd_scan01'))")
-    page.wait_for_selector('.diet-plan-view')
+    attendre(page, '.diet-plan-view')
     settle(page)
 
 
@@ -342,9 +350,9 @@ def t_brouillons_nutrition(bench):
         # 1. Formulaire « Nouvel aliment » depuis un code introuvable : six champs et code-barres rendus à la réouverture
         add_food_sheet(page)
         scan(page, UNKNOWN, type_='ean8')
-        page.wait_for_selector('.fscan__state [data-fscan="create"]')
+        attendre(page, '.fscan__state [data-fscan="create"]')
         page.click('[data-fscan="create"]')
-        page.wait_for_selector('#dietFoodName')
+        attendre(page, '#dietFoodName')
         page.fill('#dietFoodName', 'Barre maison')
         for k, v in (('K', '380'), ('P', '30'), ('C', '40'), ('F', '12'), ('Portion', '45')):
             page.fill(f'#dietFood{k}', v)
@@ -354,13 +362,13 @@ def t_brouillons_nutrition(bench):
         # Rouvert par « Créer un aliment » (sans scan) : le code-barres revient avec le brouillon
         add_food_sheet(page)
         page.click('.sheet-root [data-pick="new"]')
-        page.wait_for_selector('#dietFoodName')
+        attendre(page, '#dietFoodName')
         vals = {k: page.input_value(f'#dietFood{k}') for k in ('Name', 'K', 'P', 'C', 'F', 'Portion')}
         R.check(vals == {'Name': 'Barre maison', 'K': '380', 'P': '30', 'C': '40', 'F': '12', 'Portion': '45'}, f'nouvel aliment : six champs rendus après la relance ({vals})')
         R.check('9638 5074' in page.inner_text('.diet-form').replace('\u202f', ' ').replace('\u00a0', ' '), 'nouvel aliment : code-barres rendu après la relance')
         # 2. OK : gardé dans Mes aliments tout de suite, avant la quantité ; brouillon effacé
         page.click(f'{LIVE} .sheet__btn--confirm')
-        page.wait_for_selector('.ios-dialog__input, .qty__mode')   # une portion : la feuille de quantité en portions
+        attendre(page, '.ios-dialog__input, .qty__mode')   # une portion : la feuille de quantité en portions
         stored = page.evaluate("JSON.parse(localStorage.getItem('ppl_v2')).dietFoods || []")
         R.check(any(f.get('name') == 'Barre maison' and f.get('code') == UNKNOWN for f in stored), 'aliment perso validé : enregistré avant la quantité')
         R.check(page.evaluate("localStorage.getItem('ppl_draft_food')") is None, 'aliment perso validé : brouillon effacé')
@@ -368,12 +376,12 @@ def t_brouillons_nutrition(bench):
         R.check(page.evaluate(f"!!dietFoodByCode(data.dietFoods, '{UNKNOWN}')"), 'aliment perso validé, app tuée pendant la quantité : toujours dans Mes aliments')
         # 3. Objectifs du jour tapés, pas validés : rendus à la réouverture, effacés à l'annulation
         page.click('[data-action="diet-targets"]')
-        page.wait_for_selector(f'{LIVE} #dietT_kcal', state='attached')
+        attendre(page, f'{LIVE} #dietT_kcal', attache=True)
         page.evaluate("""() => { const s = document.querySelector('.sheet-root:not(.sheet-root--out)');
             for (const [id, v] of [['dietT_kcal', '2100'], ['dietT_c', '250']]) { const el = s.querySelector('#' + id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } }""")
         relancer_plan(page)
         page.click('[data-action="diet-targets"]')
-        page.wait_for_selector(f'{LIVE} #dietT_kcal', state='attached')
+        attendre(page, f'{LIVE} #dietT_kcal', attache=True)
         got = page.evaluate("() => ['dietT_kcal', 'dietT_c'].map(id => document.querySelector('.sheet-root:not(.sheet-root--out) #' + id).value)")
         R.check(got == ['2100', '250'], f'objectifs du jour : saisie rendue après la relance ({got})')
         page.evaluate("document.querySelector('.sheet-root:not(.sheet-root--out) .sheet__btn--cancel').click()")
