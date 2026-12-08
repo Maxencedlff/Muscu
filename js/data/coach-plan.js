@@ -218,6 +218,10 @@ async function coachPlanRefresh() {
   return true;
 }
 
+// Refus du serveur pour le planning : « introuvable » y veut dire phase supprimée ou élève parti, jamais « code »
+// (relecture du 08/12 : le message des codes d'invitation s'affichait sur le planning)
+function planErr(r) { return r.kind === 'not_found' ? { ...r, kind: 'plan_not_found' } : r; }
+
 // Coach : enregistrer une phase (création si f.id est vide). Renvoie { ok } ou { ok: false, kind }
 async function coachPlanSave(student, f) {
   const a = planSaveArgs(student, f);
@@ -232,7 +236,7 @@ async function coachPlanSave(student, f) {
   planNoteMissing(r);
   if (r.ok) { (plan.coach ||= {})[student] = cleanPlanPhases(r.data, true); writePlanCache(); }
   notifyCoach();
-  return r.ok ? { ok: true } : r;
+  return r.ok ? { ok: true } : planErr(r);
 }
 
 async function coachPlanDelete(student, id) {
@@ -246,7 +250,7 @@ async function coachPlanDelete(student, id) {
   planNoteMissing(r);
   if (r.ok) { (plan.coach ||= {})[student] = cleanPlanPhases(r.data, true); writePlanCache(); }
   notifyCoach();
-  return r.ok ? { ok: true } : r;
+  return r.ok ? { ok: true } : planErr(r);
 }
 
 // ── Déclencheurs ────────────────────────────────────────────

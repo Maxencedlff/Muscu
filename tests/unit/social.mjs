@@ -248,4 +248,131 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     assert.ok(!/https?:/.test(run(`friendInviteText('max')`)));
     assert.match(run(`friendInviteText('')`), /onglet Social/);
   });
+
+  // Réseau simulé : chaque appel sb.rpc attend qu'on le libère (release(i, …)), le serveur traite à ce moment
+  const FAKE_NET = `
+    const net = { calls: [], server: { my: null, n: 1 }, states: [] };
+    const tick = () => new Promise(r => setTimeout(r, 0));
+    sb = { rpc: (fn, args) => new Promise(res => net.calls.push({ fn, args, res })) };
+    net.release = (i, fail) => {
+      const c = net.calls[i];
+      if (fail) return c.res({ data: null, error: { message: fail } });
+      if (c.fn === 'set_reaction') {
+        const s = net.server;
+        s.n += (c.args.kind ? 1 : 0) - (s.my ? 1 : 0); s.my = c.args.kind;
+        return c.res({ data: { reactions: s.my ? { like: s.n - (s.my === 'like' ? 0 : 1), ...(s.my !== 'like' ? { [s.my]: 1 } : {}) } : { like: s.n }, my_reaction: s.my }, error: null });
+      }
+      if (c.fn === 'feed') return c.res({ data: c.args.rows, error: null });
+      return c.res({ data: c.args && c.args.data, error: null });
+    };
+  `;
+  const withFakeNet = body => run(`(async () => {
+    const u = account.user, realSb = sb, feeds = social.feeds;
+    try {
+      account.user = { id: 'me' };
+      ${FAKE_NET}
+      social.feeds = { '': { rows: [cleanFeedRow({ owner: 'lea', username: 'lea', id: 's1', done_at: 5, s: { date: 5 }, reactions: { like: 1 }, my_reaction: null })], end: true, loading: false, error: null, loadedAt: 1 } };
+      const row = () => socialSessionOf('lea', 's1');
+      ${body}
+    } finally { account.user = u; sb = realSb; social.feeds = feeds; reactionSync = {}; }
+  })()`);
+
+  test('réactions : réponses dans le désordre, la plus ancienne n\'écrase pas la dernière action (❤️ puis retiré vite)', async () => {
+    const r = await withFakeNet(`
+      const p1 = socialSetReaction('lea', 's1', 'like');
+      const afterTap1 = [row().my, row().bravos];
+      const p2 = socialSetReaction('lea', 's1', null);   // retiré pendant que le ❤️ part
+      await tick();
+      const inFlight = net.calls.length;                 // un seul envoi à la fois
+      net.release(0);                                    // réponse du ❤️ (ancienne) : arrive après le retrait
+      await tick(); await tick();
+      const afterOld = [row().my, row().bravos];
+      net.release(1);                                    // réponse du retrait
+      const res = await Promise.all([p1, p2]);
+      return { afterTap1, inFlight, afterOld, final: [row().my, row().bravos], server: net.server.my,
+        sent: net.calls.map(c => c.args.kind), res };
+    `);
+    sameJSON(r.afterTap1, ['like', 2], 'affiché tout de suite');
+    assert.equal(r.inFlight, 1, 'le 2e envoi attend la réponse du 1er (ordre gardé sur le serveur)');
+    sameJSON(r.afterOld, [null, 1], 'la réponse ancienne (❤️ « 2 ») n\'écrase pas le retrait affiché');
+    sameJSON(r.final, [null, 1], 'aligné sur la dernière réponse : plus de ❤️');
+    assert.equal(r.server, null);
+    sameJSON(r.sent, ['like', null]);
+    sameJSON(r.res, [{ ok: true }, { ok: true }]);
+  });
+
+  test('réactions : trois touchers pendant un envoi, seule la dernière voulue part ; déjà sur le serveur : rien', async () => {
+    const r = await withFakeNet(`
+      const ps = [socialSetReaction('lea', 's1', 'like'), socialSetReaction('lea', 's1', null), socialSetReaction('lea', 's1', 'clap')];
+      await tick(); net.release(0); await tick(); await tick();
+      const mid = net.calls.map(c => c.args.kind);
+      net.release(1); await Promise.all(ps);
+      const a = [row().my, net.server.my, net.calls.length];
+      // ❤️ en vol, retiré puis remis : le serveur l'a déjà, pas de 2e envoi
+      const qs = [socialSetReaction('lea', 's1', 'like'), socialSetReaction('lea', 's1', 'clap'), socialSetReaction('lea', 's1', 'like')];
+      await tick(); net.release(2); await Promise.all(qs);
+      return { mid, a, b: [row().my, net.server.my, net.calls.length] };
+    `);
+    sameJSON(r.mid, ['like', 'clap'], 'le retrait intermédiaire n\'est jamais envoyé');
+    sameJSON(r.a, ['clap', 'clap', 2]);
+    sameJSON(r.b, ['like', 'like', 3], '❤️ déjà sur le serveur : un seul envoi');
+  });
+
+  test('réactions : la dernière action refusée remet l\'état du serveur ; une ancienne refusée ne touche à rien', async () => {
+    const r = await withFakeNet(`
+      const p1 = socialSetReaction('lea', 's1', 'like');
+      const p2 = socialSetReaction('lea', 's1', 'clap');
+      await tick(); net.release(0, 'boom'); await tick(); await tick();
+      const mid = row().my;
+      net.release(1, 'TypeError: Failed to fetch');
+      const res = await Promise.all([p1, p2]);
+      return { mid, final: [row().my, row().bravos], res };
+    `);
+    assert.equal(r.mid, 'clap', 'refus de l\'ancien envoi : la dernière action reste affichée');
+    sameJSON(r.final, [null, 1], 'dernière refusée : remis comme sur le serveur');
+    sameJSON(r.res, [{ ok: true }, { ok: false, kind: 'offline' }]);
+  });
+
+  test('réactions : un fil demandé avant le toucher ne remet pas l\'ancienne réaction', async () => {
+    const r = await withFakeNet(`
+      social.feeds[''].end = false;
+      const load = socialLoadFeed('');
+      await tick();
+      const p = socialSetReaction('lea', 's1', 'like');
+      await tick();
+      net.calls[0].args.rows = [{ owner: 'lea', username: 'lea', id: 's1', done_at: 5, s: { date: 5 }, reactions: { like: 1 }, my_reaction: null }];
+      net.release(0); await load;
+      const mid = row().my;
+      net.release(1); await p;
+      return [mid, row().my, net.server.my];
+    `);
+    sameJSON(r, ['like', 'like', 'like']);
+  });
+
+  test('suivre, accepter, bloquer : relecture demandée pendant une lecture refaite après (pas d\'état périmé)', async () => {
+    const r = await run(`(async () => {
+      const u = account.user, realSb = sb, saved = { ...social };
+      try {
+        account.user = { id: 'me' };
+        ${FAKE_NET}
+        social.loading = false;
+        const st = pending => ({ enabled: true, pending_in: pending.map(id => ({ user_id: id, username: id })) });
+        const states = () => net.calls.filter(c => c.fn === 'social_state');
+        const a = socialRefresh();                 // lue avant la 2e acceptation
+        await tick();
+        const b = socialRefresh();                 // demandée pendant : pas ignorée
+        states()[0].args = { data: st(['hugo']) };
+        net.release(net.calls.indexOf(states()[0])); await tick(); await tick();
+        const n = states().length;
+        states()[1].args = { data: st([]) };
+        net.release(net.calls.indexOf(states()[1]));
+        const res = await Promise.all([a, b]);
+        return { n, res, pending: social.state.pending_in.length, loading: social.loading };
+      } finally { account.user = u; sb = realSb; Object.assign(social, saved); }
+    })()`);
+    assert.equal(r.n, 2, 'une 2e lecture de social_state part après la 1re');
+    sameJSON(r.res, [true, true]);
+    assert.equal(r.pending, 0, 'état final : celui lu après la dernière action');
+    assert.equal(r.loading, false);
+  });
 }

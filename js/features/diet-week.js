@@ -274,20 +274,11 @@ function renderDietSend(planId, uid) {
 }
 SCREENS.set('diet-send', { render: (planId, uid) => renderDietSend(planId, uid), enter: () => { if (account.user) coachRefresh(); } });
 
-// Un envoi par élève, 3 à la fois ; arrêté au premier refus de limite
-async function dietSendMany(uids, planId) {
-  const queue = uids.slice(), sent = [], failed = [];
-  let rate = false;
-  const worker = async () => {
-    while (queue.length && !rate) {
-      const uid = queue.shift(), r = await coachSendDiet(uid, planId);
-      if (r.ok) sent.push(uid);
-      else { if (r.kind === 'send_rate') rate = true; failed.push({ uid, kind: r.kind }); }
-      if (dietSendSel) { dietSendSel.done = sent.length + failed.length; const b = $('#dietSendGo'); if (b) b.textContent = dietSendBtnText(dietSendSel); }
-    }
-  };
-  await Promise.all([1, 2, 3].map(worker));
-  return { sent, failed, rate, left: queue.length };
+// Un envoi par élève, 3 à la fois ; arrêté au premier refus de limite (coachSendQueue, js/data/coach.js)
+function dietSendMany(uids, planId) {
+  return coachSendQueue(uids, uid => coachSendDiet(uid, planId), { workers: 3, onStep: n => {
+    if (dietSendSel) { dietSendSel.done = n; const b = $('#dietSendGo'); if (b) b.textContent = dietSendBtnText(dietSendSel); }
+  } });
 }
 const dietSendError = kind => (kind === 'too_big' ? 'Plan trop gros pour être envoyé : retire des jours ou des aliments.' : coachErrorText(kind));
 
@@ -388,6 +379,8 @@ registerActions({
     const m = dietSendSel, planId = el.dataset.id, plan = dietPlanOf(planId);
     if (!m || m.busy || !m.ids.size || !plan) return;
     const ids = [...m.ids].filter(id => coachStudent(id)), limit = coachSendLimit();
+    // Élèves cochés partis entre-temps : rien à envoyer, dit tel quel (jamais « envoyé à 0 élève »)
+    if (!ids.length) { m.ids.clear(); showToast('Les élèves cochés ne te suivent plus : rien n\'a été envoyé.', { error: true }); render(); return; }
     if (ids.length > limit) { showToast(`${limit} envois au plus sur 24 heures`, { error: true }); return; }
     // Confirmation qui nomme les élèves et dit les jours loin de l'objectif (coach débutant, panel du 18/11 : « peur
     // d'écraser le plan du mauvais élève », « rien ne m'empêche d'envoyer un plan à moitié rempli »)
@@ -415,9 +408,10 @@ registerActions({
       dietSendSel = null; goBack(); coachRefresh();
       return;
     }
-    r.sent.forEach(id => m.ids.delete(id));
-    await dialog({ title: r.sent.length ? `Envoyé à ${r.sent.length} sur ${ids.length}` : 'Rien n\'a été envoyé',
-      message: `${dietSendError(r.failed[0].kind)} ${plural(r.failed.length + r.left, 'élève reste coché', 'élèves restent cochés')}.`, actions: [{ label: 'OK', style: 'preferred' }] });
+    // Vraie cause, élèves servis et élèves sans accord nommés ; servis et sans accord décochés (js/data/coach-diet.js)
+    const rep = dietSendReport(r, ids.length, id => personName(coachStudent(id)), dietSendError);
+    rep.uncheck.forEach(id => m.ids.delete(id));
+    await dialog({ title: rep.title, message: rep.message, actions: [{ label: 'OK', style: 'preferred' }] });
     render(); coachRefresh();
   },
 });

@@ -87,7 +87,8 @@ function quickComments(rows, { record = false } = {}) {
 // ── Fils ────────────────────────────────────────────────────
 
 function commentsOf(owner, id) {
-  return comments.threads[commentKey(owner, id)] ||= { rows: [], end: false, loading: false, error: null, loadedAt: 0, triedAt: 0 };
+  // gone : commentaires que j'ai supprimés (envoi en cours ou fait) ; une page lue avant ne les remet pas
+  return comments.threads[commentKey(owner, id)] ||= { rows: [], end: false, loading: false, error: null, loadedAt: 0, triedAt: 0, gone: new Set() };
 }
 // Commentaires montrés (sans ceux que j'ai signalés)
 function commentsShown(owner, id) {
@@ -117,7 +118,7 @@ async function commentsLoad(owner, id, { more = false, minAge = 0 } = {}) {
   t.loading = false;
   if (!r.ok) { t.error = r.kind; notifySocial(); return r; }
   const raw = Array.isArray(r.data) ? r.data : [];
-  const page = raw.map(cleanComment).filter(Boolean).sort((a, b) => a.id - b.id);
+  const page = raw.map(cleanComment).filter(c => c && !t.gone.has(c.id)).sort((a, b) => a.id - b.id);
   rememberPeople(page);
   if (more) {
     const known = new Set(t.rows.map(c => c.id));
@@ -160,15 +161,21 @@ async function commentsAdd(owner, id, text) {
   return { ok: true, data: c };
 }
 
-// Supprimer (le mien, ou n'importe lequel sur ma séance) : retiré tout de suite, remis si le serveur refuse
+// Supprimer (le mien, ou n'importe lequel sur ma séance) : retiré tout de suite, remis si le serveur refuse.
+// Seul ce commentaire est remis (pas tout le fil d'avant) : deux suppressions rapprochées dont la 1re
+// échoue ne font pas revenir la 2e, et un fil relu entre-temps est gardé.
 async function commentsDelete(owner, id, commentId) {
   const t = commentsOf(owner, id);
-  const before = t.rows;
+  const removed = t.rows.find(c => c.id === commentId);
+  t.gone.add(commentId);
   t.rows = t.rows.filter(c => c.id !== commentId);
   notifySocial();
+  const seq = commentsSeq;
   const r = await socialRpc('delete_comment', { comment_id: commentId });
+  if (seq !== commentsSeq) return { ok: false, kind: 'signed_out' };
   if (!r.ok || r.data !== true) {
-    t.rows = before;
+    t.gone.delete(commentId);
+    if (removed && !t.rows.some(c => c.id === commentId)) t.rows = [...t.rows, removed].sort((a, b) => a.id - b.id);
     notifySocial();
     return r.ok ? { ok: false, kind: 'not_found' } : r;
   }

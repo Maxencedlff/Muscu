@@ -85,7 +85,7 @@ Coach (vérifie `private.is_coach(me)` ; pour un élève, `private.coach_require
 | `coach_group_delete(id uuid)` | null |
 | `coach_schedule_save(template uuid, student uuid, grp uuid, freq text, weekday int, monthday int, send_hour int, timezone text, remind_after_h int, due_after_h int, paused boolean)` | le planning (créé ou remplacé pour ce modèle et cette cible) ; `next_at` recalculé |
 | `coach_schedule_delete(id uuid)` | null |
-| `coach_checkin_send_now(template uuid, students uuid[])` | `{ sent }` : demandes créées tout de suite (« À la demande ») ; 30 envois par 24 h (`rate_limited`) ; une demande déjà ouverte du même modèle n'est pas doublée |
+| `coach_checkin_send_now(template uuid, students uuid[])` | `{ sent }` : demandes créées tout de suite (« À la demande ») ; 30 envois par 24 h (`rate_limited`) ; une demande déjà ouverte du même modèle n'est pas doublée ; avec `20261208050000_bilan_limite_envoi.sql` (préparée, pas appliquée), un appel qui n'ouvre aucune demande ne compte plus dans la limite |
 | `coach_checkins_overview()` | `[{ request_id, student_id, name, sent_at, due_at, answered_at, reviewed: bool }]` : demandes des 35 derniers jours de mes élèves liés, non bloqués (tableau de bord, « Bilans reçus ») |
 | `coach_student_checkins(student uuid, lim int default 26)` | `[{ id, template_id, name, items, period_start, sent_at, due_at, answered_at, cancelled_at, answers: { clé: valeur }, review: { reply, score, reviewed_at, sent } \| null }]`, du plus récent au plus ancien |
 | `coach_checkin_review(request uuid, reply text, score int, send boolean)` | la review ; `send` false = brouillon ; `send` true : l'élève la voit (`student_checkins`) ; l'appli web poste aussi la réponse dans la conversation par `chat_send` |

@@ -126,9 +126,11 @@ function sheetDraftWrite(key, panel, extra, scope) {
 }
 function sheetDraftClear(key) { try { localStorage.removeItem(key); } catch { /* rien */ } }
 
-// Valeurs des champs d'une feuille, pour savoir si la saisie a changé (guard)
+// Valeurs des champs d'une feuille, pour savoir si la saisie a changé (guard). Les <output> comptent : un compteur à
+// boutons (durée d'une phase du planning, ± semaine) est une saisie comme une autre (relecture du 08/12 : changer la
+// seule durée puis Annuler fermait sans « Ignorer la saisie ? »)
 function sheetFieldsState(panel) {
-  return JSON.stringify([...panel.querySelectorAll('input, textarea, select')].map(el => (el.type === 'checkbox' || el.type === 'radio') ? el.checked : el.value));
+  return JSON.stringify([...panel.querySelectorAll('input, textarea, select, output')].map(el => (el.type === 'checkbox' || el.type === 'radio') ? el.checked : el.value));
 }
 
 // Clavier ouvert : la feuille suit la zone visible (js/ui/keyboard.js)

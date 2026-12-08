@@ -1,6 +1,6 @@
 -- ═══════════════════════════════════════════════════════════
 --  Visio : ne pas faire sonner l'écran d'iOS d'un appelé déjà en appel (chasse aux erreurs du 07/12/2026, erreur 3).
---  ÉCRITE, PAS APPLIQUÉE : attend le feu vert de Maxence, après 20261203010000_visio_voip.sql. Retour arrière :
+--  APPLIQUÉE EN PRODUCTION. Après 20261203010000_visio_voip.sql. Retour arrière :
 --  supabase/rollback/20261208010000_visio_occupe_down.sql. Tests : tests/sql/visio_occupe_test.sql et
 --  tests/sql/visio_occupe_rollback_test.sh.
 --

@@ -59,6 +59,7 @@ const SCRIPTS = [
   'js/data/account.js',
   'js/data/age-range.js',
   'js/data/social.js',
+  'js/data/social-reactions.js',
   'js/data/comments.js',
   'js/data/coach.js',
   'js/data/coach-sent.js',
@@ -2548,6 +2549,8 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 (await import('./seance-passee.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
 (await import('./nuit-app.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
 (await import('./coach-sent.mjs')).default({ test, run, reset, assert });
+// Coach de l'app, relecture ligne à ligne du 08/12 : renvoi dans la minute, copies par élève, bilans, invitations…
+(await import('./coach-relecture.mjs')).default({ test, run, reset, assert, ROOT });
 // Erreur 50 : synchro des programmes à trois voies entre deux appareils du même compte
 (await import('./sync-trois-voies.mjs')).default({ test, run, reset, assert, sameJSON });
 

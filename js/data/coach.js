@@ -206,17 +206,27 @@ function normalizeCoachCode(raw) {
   const c = String(raw ?? '').toUpperCase().replace(/[\s-]/g, '');
   return COACH_CODE_RE.test(c) ? c : null;
 }
-// Message d'invitation partagé par le coach : dit où aller dans l'app (pas de lien : app en TestFlight)
-function coachInviteText(code) {
+// Message d'invitation partagé par le coach : dit où aller dans l'app (pas de lien : app en TestFlight).
+// expiresAt : fin du code de 7 jours quand elle est connue (code repartagé, ligne de la liste) : sa vraie date, pas
+// « 7 jours » pour un code qui expire plus tôt (relecture du 08/12)
+function coachInviteText(code, expiresAt = null) {
   const c = String(code || '');
   // Code permanent (12 caractères) : écrit en trois groupes, sans date de fin
   const shown = c.length === 12 ? formatCoachCode(c) : c;
   // Élève offert (décision du 16/11/2026) : promis seulement verrou allumé ET abonnement coach en cours
   // (tout est ouvert sinon, et sans abonnement coach rien n'est offert)
   const offered = paywallOn() && typeof coachPro !== 'undefined' && !!coachPro.tier?.product_id;
-  const end = c.length !== 12 ? 'Il est valable 7 jours.'
+  const end = c.length !== 12 ? (Number.isFinite(expiresAt) ? `Il est valable jusqu'au ${fmtDate(expiresAt, 'day')} à ${fmtTime(expiresAt)}.` : 'Il est valable 7 jours.')
     : offered ? 'Avec ce code, tu n\'as rien à payer : ton accès est compris dans mon abonnement coach.' : 'Ce code n\'expire pas.';
   return `Je te propose de te suivre sur MDLF Training. Dans l'app : Social › Rejoindre ${coachWord('un')}, puis saisis le code ${shown}. ${end}`;
+}
+// Code de 7 jours encore bon au moins 6 jours : « Inviter un élève » le repartage au lieu d'en créer un autre (retours de
+// Sophie du 26/11 : un code créé sans être envoyé, puis un second au toucher suivant). Le plus récent, sinon null.
+// 6 jours et non 24 h (relecture du 08/12) : un code repartagé pour « une semaine » expirait parfois le lendemain
+const COACH_INVITE_KEEP_MS = 6 * 86_400_000;
+function coachReusableInvite(now = Date.now()) {
+  const ok = (coach.state?.invites || []).filter(i => i.expires_at - now >= COACH_INVITE_KEEP_MS).sort((a, b) => b.expires_at - a.expires_at);
+  return ok[0]?.code || null;
 }
 // Code permanent : K7M2QX9PR4TD → K7M2-QX9P-R4TD (les tirets sont ignorés à la saisie)
 function formatCoachCode(code) {
@@ -257,6 +267,11 @@ const COACH_ERROR_TEXT = {
   get tier_full() { return `${myCoachWord('Ton')} a atteint la limite de son abonnement : ${myCoachWord('il')} doit passer au palier supérieur.`; },
   not_found: 'Introuvable : ce code est peut-être le tien, ou l\'élève ne te suit plus.',
   rate_limited: 'Trop de tentatives. Réessaie dans une heure.',
+  // Limites des 24 heures glissantes du serveur : leur vraie durée, pas « une heure » (relecture du 08/12)
+  invite_rate: 'Limite atteinte : 20 codes créés sur 24 heures. Partage un code de la liste, ou réessaie demain.',
+  checkin_gone: 'Ce bilan n\'existe plus : il a été supprimé sur coach.mdlf.app. Choisis-en un autre.',
+  checkin_rate: 'Limite atteinte : 30 bilans envoyés sur 24 heures. Réessaie demain.',
+  template_limit: 'Tu as déjà 50 modèles de bilan : supprimes-en un sur coach.mdlf.app, puis réessaie.',
   // Envoi d'un programme ou d'un plan diète : limite glissante sur 24 h (20261117020000_charge_coach.sql, point 3)
   send_rate: 'Limite d\'envoi atteinte : 30 envois plus 2 par élève, sur 24 heures. Réessaie dans 24 h.',
   too_long: 'Texte trop long.',
@@ -275,6 +290,7 @@ const COACH_ERROR_TEXT = {
   invalid_phase: 'Vérifie l\'objectif, la date de début et la durée (1 à 52 semaines).',
   overlap: 'Cette phase chevauche une autre phase de cet élève : change sa date ou sa durée.',
   too_many: 'Cet élève a déjà 30 phases : supprime d\'anciennes phases d\'abord.',
+  plan_not_found: 'Cette phase n\'existe plus, ou cet élève ne te suit plus.',
   // Photos de bilan (js/data/coach-photos.js)
   get not_ready() { return `${myCoachWord('Ton')} n'a pas encore activé la réception des photos.`; },
   get key_changed() { return `${myCoachWord('Ton')} a changé de clé : réessaie.`; },
@@ -645,7 +661,7 @@ async function coachLeave() {
 // Coach : invitations
 async function coachCreateInvite() {
   const r = await coachRpc('coach_create_invite');
-  if (!r.ok) return r;
+  if (!r.ok) return r.kind === 'rate_limited' ? { ...r, kind: 'invite_rate' } : r;   // 20 codes sur 24 h (serveur)
   await coachRefresh();
   return COACH_CODE_RE.test(r.data) ? { ok: true, data: r.data } : { ok: false, kind: 'server' };
 }
@@ -724,7 +740,12 @@ async function coachSendProgramme(student, progId, over = null) {
   const r = await coachRpc('coach_send_programme', { student, prog_id: sendId, data: v.data });
   if (r.ok) {
     coachRecordSent(student, sendId, Date.now(), v.data.name);
-    if (sendId !== progId) { data.userProgrammes[progId].sentSyncAt = Date.now(); save(); }
+    // Ce que l'élève a maintenant : la mémoire d'une minute le sait tout de suite (relecture du 08/12 : rouvrir Envoyer
+    // dans la minute reprenait l'ancienne charge, et le renvoi l'écrasait chez l'élève)
+    coachSentProgsSet(student, sendId, v.data);
+    const up = sendId !== progId ? data.userProgrammes[progId] : null;
+    // Copie d'un programme du site renvoyée à SON élève : à jour de ce qu'il a reçu (plus de modification non envoyée)
+    if (up && (!up.sentTo || up.sentTo === student)) { up.sentSyncAt = Date.now(); const h = coachCopyHash(data, progId); if (h) up.sentHash = h; save(); }
   }
   return coachSendRate(r);
 }
@@ -850,45 +871,6 @@ function coachUnusedSent(student, sessions) {
   return Object.entries(sent).map(([progId, v]) => ({ progId, sentAt: sentEntry(v).at }))
     .filter(({ progId, sentAt }) => !sessions.some(r => coachSentIdOf(r.s.programme, me) === progId && r.doneAt >= sentAt));
 }
-// Nom d'un programme que j'ai envoyé : le mien s'il existe encore, sinon celui gardé à l'envoi
-// Ce que j'ai vraiment envoyé à cet élève (coach_student_programmes, migration 20261126010000) : les programmes envoyés
-// depuis le site du coach (w_…) n'existent pas sur l'iPhone, ni leurs charges. Leurs noms sont retenus dans mes envois
-// (coachRecordSent) ; les programmes nettoyés gardés en mémoire une minute. → { ok, data: { [prog_id]: programme }, changed }
-// (changed : un nom de plus ou corrigé dans mes envois).
-// Serveur sans la fonction (PGRST202) : { ok: false }, l'écran garde ce qu'il sait.
-const coachSentProgsMemo = new Map();   // élève → { at, data, pending }
-function coachLoadSentProgs(student, { maxAge = 60_000 } = {}) {
-  const m = coachSentProgsMemo.get(student);
-  if (m?.pending) return m.pending;
-  if (m?.at && Date.now() - m.at < maxAge) return Promise.resolve(m.data ? { ok: true, data: m.data } : m.fail);
-  const pending = (async () => {
-    const r = await coachRpc('coach_student_programmes', { student });
-    if (!r.ok) { coachSentProgsMemo.set(student, { at: Date.now(), data: null, fail: r }); return r; }   // pas de nouvel essai avant une minute
-    const out = {};
-    let changed = false;
-    const known = coachSentMap()[student] || {};
-    for (const x of Array.isArray(r.data) ? r.data : []) {
-      if (!x || typeof x.id !== 'string' || !COACH_PROG_ID_RE.test(x.id) || isDietSentId(x.id)) continue;
-      const prog = cleanSentProgramme(x.data);
-      if (!prog) continue;
-      out[x.id] = prog;
-      if (sentEntry(known[x.id]).name !== prog.name) { coachRecordSent(student, x.id, coachTime(x.sent_at) ?? sentEntry(known[x.id]).at, prog.name); changed = true; }
-    }
-    coachSentProgsMemo.set(student, { at: Date.now(), data: out });
-    return { ok: true, data: out, changed };
-  })();
-  coachSentProgsMemo.set(student, { ...(m || {}), pending });
-  return pending;
-}
-
-function coachSentName(student, progId) {
-  if (data.userProgrammes?.[progId] && !data.userProgrammes[progId].archived) return data.userProgrammes[progId].name;
-  if (PROGRAMMES[progId] && progId !== 'custom') return PROGRAMMES[progId].name;
-  const copy = coachLocalOfSent(progId);   // programme du site rouvert dans l'app
-  if (copy) return data.userProgrammes[copy].name;
-  return sentEntry(coachSentMap()[student]?.[progId]).name || data.userProgrammes?.[progId]?.name || 'Programme supprimé';
-}
-
 // Programmes envoyés à cet élève et ce qu'il en a fait : [{ progId, sentAt, state }], state = 'unseen'
 // (pas encore ouvert), 'unused' (vu, pas encore de séance avec depuis l'envoi), 'used' (vu, séance faite).
 // Source : sent de coach_state ; sinon (serveur sans ce champ) mes envois gardés sur l'appareil, réduits à

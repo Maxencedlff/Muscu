@@ -618,16 +618,20 @@ do $$ begin
     raise 'cycle après retrait'; end if;
 end $$;
 
--- Limite : 30 envois à la demande par 24 h
+-- Limite : 30 envois à la demande par 24 h. 29 envois déjà comptés (un envoi qui ouvre une demande compte avec la
+-- migration d'avant comme avec 20261208050000_bilan_limite_envoi.sql) ; le 30e passe, le 31e est refusé
+reset role;
+delete from private.social_rate where user_id = pg_temp.bu('k') and action = 'checkin_send';
+insert into private.social_rate (user_id, action) select pg_temp.bu('k'), 'checkin_send' from generate_series(1, 29);
+delete from public.coach_checkin_requests r where r.student_id = pg_temp.bu('v') and r.template_id = (select v from pg_temp.bk where k = 'copie');
+set role authenticated;
 do $$
-declare n int;
 begin
   perform pg_temp.blogin('k');
-  for n in 1..30 loop
-    exit when pg_temp.berr(format('select public.coach_checkin_send_now(%L, %L)', (select v from pg_temp.bk where k = 'copie'), array[pg_temp.bu('v')])) = 'rate_limited';
-  end loop;
-  if n > 28 or pg_temp.berr(format('select public.coach_checkin_send_now(%L, %L)', (select v from pg_temp.bk where k = 'copie'), array[pg_temp.bu('v')])) <> 'rate_limited' then
-    raise 'limite des envois (% passés)', n; end if;
+  if pg_temp.berr(format('select public.coach_checkin_send_now(%L, %L)', (select v from pg_temp.bk where k = 'copie'), array[pg_temp.bu('v')])) <> 'ok' then
+    raise 'limite des envois : 30e envoi refusé'; end if;
+  if pg_temp.berr(format('select public.coach_checkin_send_now(%L, %L)', (select v from pg_temp.bk where k = 'copie'), array[pg_temp.bu('v')])) <> 'rate_limited' then
+    raise 'limite des envois : 31e envoi accepté'; end if;
 end $$;
 reset role;
 delete from private.social_rate where user_id = pg_temp.bu('k') and action = 'checkin_send';

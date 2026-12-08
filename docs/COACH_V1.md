@@ -19,7 +19,7 @@ Hors V1 : paiement, push, plusieurs coachs pour un élève, groupes d'élèves (
 
 ## Données
 - `user_profiles.coach_at timestamptz` : non nul = coach. Écrit seulement par l'administrateur (aucune RPC ne le pose). La migration ne touche aucun compte : Maxence est déclaré coach par une commande SQL lancée à part.
-- `coach_invites (code text primary key, coach_id, created_at, expires_at)` : code d'invitation de 8 caractères lisibles (sans 0/O/1/I), valable 7 jours, au plus 5 codes actifs par coach.
+- `coach_invites (code text primary key, coach_id, created_at, expires_at)` : code d'invitation de 8 caractères lisibles (sans 0/O/1/I), valable 7 jours, au plus 5 codes actifs par coach. « Inviter un élève » repartage un code à qui il reste au moins 6 jours (sinon il en crée un) ; le message d'un code repartagé dit sa vraie date de fin.
 - `coach_links (coach_id, student_id unique, created_at)` : un élève a au plus UN coach. Limite d'élèves = palier de l'abonnement coach (`tier_full`, 20261030), au moins 50 verrou éteint ; `team_full` ne sort plus.
 - `coach_programmes (coach_id, student_id, id text, data jsonb, sent_at, seen_at)`, clé `(student_id, id)` : programmes envoyés. `data` = programme complet (voir plus bas), 200 Ko au plus.
 - `coach_notes (coach_id, student_id, session_id text, text, updated_at, seen_at)`, clé `(student_id, session_id)` : commentaire du coach sur une séance de l'élève, 1000 caractères au plus, `seen_at` pour le badge.
@@ -261,7 +261,7 @@ Parcours réel d'une coach peu à l'aise avec la technique, sur iPhone SE, puis 
   un toast). Sans compte coach : « Partager ce programme ».
 - **Fiche d'un élève** : « Charges par exercice » (js/data/coach-ex-progress.js : la série de travail la plus lourde de
   chaque séance, 12 semaines) ; « Envoyer un bilan » (js/data/coach-checkin-send.js : un de mes modèles, sinon un modèle
-  fourni enregistré à la volée, puis `coach_checkin_send_now` ; docs/BILANS.md), dernière demande et son état dessous.
+  fourni, réutilisé s'il existe déjà, enregistré une seule fois sinon, puis `coach_checkin_send_now` ; docs/BILANS.md), dernière demande et son état dessous.
   Serveur sans les bilans : rien n'apparaît.
 - **Chiffres** : « N records en 7 jours » compte tous les records des séances (plus un par exercice), comme les cartes ;
   la carte de tête prend le volume de la page de la séance (`sessionReview`) ; le résumé de Mes élèves attend la

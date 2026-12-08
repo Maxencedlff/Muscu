@@ -224,5 +224,100 @@ def t_rouvrir(bench, eng, dev, theme):
         R.check(not page.errors, f'{t} élève : aucune erreur JS {page.errors}')
 
 
+def t_deux_eleves(bench, eng, dev, theme):
+    """Relecture du 08/12 : le même programme du site envoyé à hugo (80 kg) et à léa (60 kg). Rouvert depuis chacun,
+    une copie par élève : la modification faite pour hugo (85 kg, pas renvoyée) n'est jamais écrasée par la version de
+    léa ; hugo reçoit ensuite une version plus récente du site : la question est posée (Garder / Remplacer), une seule
+    fois même au double toucher, et la copie modifiée survit à la donnée relue du stockage. Question lue avec le texte
+    agrandi (28 px) : entière, boutons non coupés (iPhone SE en local, appareils de la CI sinon)."""
+    t = tag(dev, theme)
+    site = site_programme(bench, theme)
+    pid = site['id']
+    lea_data = json.loads(json.dumps(site['data']))
+    lea_data['sessions'][0]['exercises'][0]['load'] = 60
+    with bench.frozen_page(NOW, eng, dev, theme) as page:
+        open_app(page, theme)
+        signin(page, 'elkoue')
+        ids = page.evaluate("""([p, lea, at]) => {
+            const me = __sb.meId(); __sb.makeCoach(me);
+            const hugo = __sb.addPerson({ username: 'hugo', avatar: '🐻', social: false });
+            const leaId = __sb.addPerson({ username: 'lea', avatar: '🦊', social: false });
+            __sb.link(me, hugo, Date.now() - 20 * 86400000); __sb.link(me, leaId, Date.now() - 20 * 86400000);
+            __sb.co.progs.push({ coach: me, student: hugo, id: p.id, data: p.data, sent_at: at, seen: true });
+            __sb.co.progs.push({ coach: me, student: leaId, id: p.id, data: lea, sent_at: at, seen: true });
+            return { hugo, lea: leaId }; }""", [site, lea_data, iso(NOW - 2 * 86400_000)])
+        page.evaluate('coachRefresh()')
+        settle(page)
+
+        def open_from(uid, dbl=False):
+            page.evaluate(f"navigate(makeRoute('coach-student', '{uid}'))")
+            row = page.locator(f'.coach-student-view .coach-sent[data-prog="{pid}"]').last
+            row.wait_for()
+            row.scroll_into_view_if_needed()
+            if dbl:
+                # Double toucher : l'action reçue deux fois de suite, avant que la question ne s'affiche
+                page.evaluate(f"(() => {{ const b = [...document.querySelectorAll('.coach-student-view .coach-sent[data-prog=\"{pid}\"]')].pop(); handleAction(null, b, 'coach-sent-open'); handleAction(null, b, 'coach-sent-open'); }})()")
+            else:
+                row.click()
+            settle(page)
+
+        def squat(local):
+            return page.evaluate(f"Object.values(data.programmes['{local}'].exercises)[0][0].load")
+
+        page.evaluate("routeTo('friends')")
+        open_from(ids['hugo'])
+        page.wait_for_selector('.view.editor')
+        h = page.evaluate(f"coachLocalOfSent('{pid}', data, '{ids['hugo']}')")
+        page.evaluate(f"Object.values(data.programmes['{h}'].exercises)[0][0].load = 85; save()")   # modifié pour hugo, pas renvoyé
+        open_from(ids['lea'])
+        page.wait_for_selector('.view.editor')
+        l = page.evaluate(f"coachLocalOfSent('{pid}', data, '{ids['lea']}')")
+        R.check(bool(h) and bool(l) and h != l, f'{t} une copie par élève ({h}, {l})')
+        R.check(page.locator('.ios-dialog').count() == 0, f'{t} léa : sa copie s\'ouvre sans question')
+        R.check(squat(l) == 60 and squat(h) == 85, f'{t} léa a sa version (60 kg), la modification pour hugo reste (85 kg) ({squat(l)}, {squat(h)})')
+        btn = page.inner_text('.view.editor .prog-send-btn').replace('\u00a0', ' ').strip()
+        R.check(btn == 'Renvoyer à lea', f'{t} copie de léa : « Renvoyer à lea » ({btn!r})')
+        # Retour par hugo : sa copie, pas celle de léa
+        open_from(ids['hugo'])
+        page.wait_for_selector('.view.editor')
+        R.check(page.locator('.ios-dialog').count() == 0 and squat(h) == 85, f'{t} retour par hugo : sa copie, 85 kg')
+        # Le site renvoie à hugo une version plus récente (95 kg) ; app rechargée entre-temps
+        newer = json.loads(json.dumps(site['data']))
+        newer['sessions'][0]['exercises'][0]['load'] = 95
+        page.evaluate("""([p, d, at, u]) => { const x = __sb.co.progs.find(q => q.id === p && q.student === u); x.data = d; x.sent_at = at; x.seen = false; }""",
+                      [pid, newer, iso(NOW - 3600_000), ids['hugo']])
+        # App relancée : la donnée relue du stockage (loadData, sanitizeData) ; le faux serveur, lui, vit dans la page
+        page.evaluate('data = loadData()')
+        page.evaluate('coachRefresh()')
+        settle(page)
+        R.check(squat(h) == 85, f'{t} app rechargée : modification non envoyée gardée')
+        open_from(ids['hugo'], dbl=True)
+        page.wait_for_selector('.ios-dialog')
+        R.check(page.locator('.ios-dialog').count() == 1, f'{t} double toucher : une seule question ({page.locator(".ios-dialog").count()})')
+        labels = [x.strip() for x in page.locator('.ios-dialog__btn').all_inner_texts()]
+        R.check('Remplacer par sa version' in labels and 'Garder mes modifications' in labels, f'{t} question : remplacer ou garder ({labels})')
+        big = page.add_style_tag(content='html { font-size: 28px !important; }')
+        page.evaluate("window.dispatchEvent(new Event('resize'))")
+        settle(page)
+        fit = page.evaluate("""() => [...document.querySelectorAll('.ios-dialog__btn, .ios-dialog')].every(e => {
+            const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth + 0.5 && e.scrollWidth <= e.clientWidth + 1; })""")
+        R.check(fit, f'{t} texte agrandi : question entière, boutons non coupés')
+        shot(page, LOT, f'7b-autre-version-texte-agrandi-{t}')
+        big.evaluate('e => e.remove()')
+        settle(page)
+        shot(page, LOT, f'7-autre-version-{t}')
+        tap_dialog(page, 'Garder mes modifications')
+        page.wait_for_selector('.view.editor')
+        R.check(squat(h) == 85, f'{t} « Garder » : 85 kg gardés')
+        open_from(ids['hugo'])
+        page.wait_for_selector('.ios-dialog')
+        tap_dialog(page, 'Remplacer par sa version')
+        page.wait_for_selector('.view.editor')
+        R.check(squat(h) == 95 and squat(l) == 60, f'{t} « Remplacer » : la version de hugo (95 kg), léa intacte ({squat(h)}, {squat(l)})')
+        n = page.evaluate(f"Object.values(data.userProgrammes).filter(u => u.sentId === '{pid}').length")
+        R.check(n == 2, f'{t} deux copies en tout ({n})')
+        R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
+
+
 if __name__ == '__main__':
-    run_main(R, [t_rouvrir])
+    run_main(R, [t_rouvrir, t_deux_eleves])
