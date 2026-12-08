@@ -47,8 +47,10 @@ class Action:
     """Un geste de l'utilisateur : genre (« clic », « saisie », « touche »), méthode Playwright, cible lisible, page,
     et le localisateur quand on peut le retrouver (pour lire la cible avant le geste)."""
 
-    def __init__(self, genre, methode, cible, page, locator=None):
+    def __init__(self, genre, methode, cible, page, locator=None, args=(), kwargs=None, sur_page=False):
         self.genre, self.methode, self.cible, self.page, self.locator = genre, methode, cible, page, locator
+        # Arguments du geste, pour le rejouer ailleurs (piège « deux ») : sur_page = appelé sur Page (args[0] = sélecteur)
+        self.args, self.kwargs, self.sur_page = tuple(args), dict(kwargs or {}), sur_page
         self.etape = 0
         self.infos = {}   # carnet libre du piège entre avant_action et apres_action
 
@@ -92,6 +94,11 @@ class PiegeBase:
 
     def fin_contexte(self, ctx):
         """Contexte sur le point d'être fermé."""
+
+    def pendant(self):
+        """Vrai si le piège est en train d'agir (réseau coupé ou lent) : une vérification qui échoue à ce moment est
+        « attendue » (le test vérifie un envoi que l'app fera au retour du réseau), triée à part dans le rapport."""
+        return False
 
 
 # ─────────────────────────────────────────────────────────────
@@ -166,6 +173,19 @@ def retrecis(avant, apres, ignorer=()):
     return garde
 
 
+# Champs qui changent d'un appareil ou d'un enregistrement à l'autre sans changer la donnée (identifiants, horodatages) :
+# ignorés quand on compare deux éléments par leur contenu (doublons)
+VOLATIL = re.compile(r'^(id|uid|_id|key|at|ts|t|date|day|time|when|sid|cid|clientId|created.*|updated.*|start.*|end.*|sent.*|seen.*)$', re.I)
+
+
+def sans_volatil(v):
+    if isinstance(v, dict):
+        return {k: sans_volatil(x) for k, x in v.items() if not VOLATIL.match(k)}
+    if isinstance(v, list):
+        return [sans_volatil(x) for x in v]
+    return v
+
+
 # Visibilité pilotée par le piège : document.visibilityState et document.hidden suivent __bugVis.set('hidden' | 'visible'),
 # qui envoie visibilitychange comme iOS quand l'app passe en arrière-plan puis revient. À poser sur le contexte.
 VISIBILITE_JS = r"""(() => {
@@ -203,10 +223,18 @@ RESEAU_JS = r"""(() => {
     const avant = B.coupe; B.coupe = !!coupe; B.lent = lent || 0;
     if (avant !== B.coupe) dispatchEvent(new Event(B.coupe ? 'offline' : 'online'));
   };
+  // Appels qui s'enchaînent (le suivant part moins de 1,5 s après la fin du précédent : lecture puis écriture, pages
+  // d'une liste) : délai divisé par 3 à chaque maillon, 200 ms au moins. Trois délais pleins de 3 s dépassaient le
+  // settle() de 10 s des tests (faux positifs de « lent » à l'essai du 07/12) ; une 4G faible ralentit surtout le
+  // premier appel (connexion à établir), les suivants réutilisent la connexion.
+  B.fin = 0; B.serie = 0;
   const attendre = async () => {
     if (B.lent > 0) {
+      const t0 = Date.now();
+      B.serie = t0 - B.fin < 1500 ? B.serie + 1 : 0;
+      const ms = B.serie ? Math.max(200, Math.round(B.lent / 3 ** B.serie)) : B.lent;
       const I = window.__idle; if (I) I.busy++;
-      try { await new Promise(r => setTimeout(r, B.lent)); } finally { if (I) I.busy--; }
+      try { await new Promise(r => setTimeout(r, ms)); } finally { if (I) I.busy--; B.fin = Date.now(); }
     }
     return B.coupe;
   };
@@ -245,13 +273,69 @@ RESEAU_JS = r"""(() => {
 })();"""
 
 
+# État du faux serveur des tests (window.__sb, tests/fake_account.py) en JSON : données seulement (fonctions, nœuds et
+# références circulaires laissés de côté). Il vit dans la page : un rechargement le remettrait à zéro (compte disparu).
+ETAT_SB_JS = r"""() => {
+  if (!window.__sb) return null;
+  const vus = new WeakSet();
+  try {
+    return JSON.stringify(window.__sb, (k, v) => {
+      if (typeof v === 'function' || (typeof Node !== 'undefined' && v instanceof Node)) return undefined;
+      if (v && typeof v === 'object') { if (vus.has(v)) return undefined; vus.add(v); }
+      return v;
+    });
+  } catch { return null; }
+}"""
+
+# Rend l'état du faux serveur relevé par ETAT_SB_JS au prochain chargement de la page (à poser par page.add_init_script,
+# avec l'état en argument). Les scripts des tests (faux serveur, données de départ) tournent d'abord, puis l'état est
+# recopié DANS leurs objets (mêmes références : les fermetures du faux serveur voient l'état rendu ; tableaux remplacés,
+# objets fusionnés clé par clé, fonctions gardées). Moment : premier ajout du parseur au document (observateur), qui
+# vient après tous les scripts d'initialisation et avant le premier script de l'app ; à défaut, DOMContentLoaded.
+# sessionStorage « __bugSb » : une seule fois par onglet, les rechargements suivants gardent l'état vivant.
+RESTAURE_SB_JS = r"""(etat => {
+  const cle = '__bugSb:' + etat.id;
+  try { if (sessionStorage.getItem(cle)) return; } catch {}
+  const objet = v => v && typeof v === 'object' && !Array.isArray(v);
+  const fusion = (dst, src) => {
+    for (const k of Object.keys(src)) {
+      const a = dst[k], b = src[k];
+      if (typeof a === 'function') continue;
+      if (Array.isArray(a) && Array.isArray(b)) { a.length = 0; a.push(...b); }
+      else if (objet(a) && objet(b)) fusion(a, b);
+      else dst[k] = b;
+    }
+  };
+  let fait = false;
+  const rendre = () => {
+    if (fait || !window.__sb) return;
+    fait = true;
+    try { fusion(window.__sb, JSON.parse(etat.json)); } catch (e) { console.warn('scripts bugs : état du faux serveur non rendu', e); }
+    try { sessionStorage.setItem(cle, '1'); } catch {}
+  };
+  const mo = new MutationObserver(() => { mo.disconnect(); rendre(); });
+  mo.observe(document, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', rendre);
+})"""
+
+
+def garder_faux_serveur(page):
+    """Relève l'état du faux serveur et le fait rendre au prochain chargement de la page. Vrai si la page en a un."""
+    json_ = ev(page, ETAT_SB_JS)
+    if not json_:
+        return False
+    import uuid
+    page.add_init_script(f'{RESTAURE_SB_JS}({json.dumps({"id": uuid.uuid4().hex, "json": json_})});')
+    return True
+
+
 def reseau(page, coupe, lent=0):
     """Coupe ou rétablit le réseau de la page, avec un délai (ms) par appel."""
     ev(page, '([c, l]) => window.__bug && window.__bug.regler(c, l)', [bool(coupe), int(lent)])
 
 
 # Champs saisis par l'utilisateur et encore à l'écran : valeur différente de celle écrite par l'app (defaultValue), hors
-# recherche, mot de passe, fichier, cases ; identité du champ (id, name, data-*, libellé) pour le retrouver après.
+# recherche, mot de passe, fichier, cases, connexion ; identité du champ (id, name, data-*, libellé) pour le retrouver après.
 CHAMPS_JS = r"""() => {
   const vis = el => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && !el.closest('[aria-hidden=true],[inert]'); };
@@ -260,7 +344,10 @@ CHAMPS_JS = r"""() => {
     if (!vis(el)) continue;
     const t = (el.type || '').toLowerCase();
     if (el.matches('input') && ['search', 'password', 'file', 'checkbox', 'radio', 'hidden', 'button', 'submit', 'range', 'color'].includes(t)) continue;
-    if (el.closest('[role=search], .search, [data-bug-ephemere]')) continue;
+    // Connexion (feuille .auth de l'app, formulaires e-mail et code du site du coach) : adresse retapée en quelques
+    // secondes, et un code à usage unique ne doit jamais être gardé (faux positifs du 08/12, tue avec le faux serveur)
+    if (el.closest('[role=search], .search, [data-bug-ephemere], .auth, form[data-form="email"], form[data-form="code"]')
+        || el.autocomplete === 'one-time-code') continue;
     const v = el.isContentEditable ? el.innerText.trim() : el.value;
     const d = el.isContentEditable ? '' : el.defaultValue;
     if (!v || !String(v).trim() || v === d) continue;
@@ -347,7 +434,12 @@ class Moteur:
 
     def echec(self, label):
         """Une vérification du test a échoué (Results.check)."""
-        self.ecrire('echec', label=str(label)[:600], journal=self.journal[-8:], capture=self.capture(self.page_courante, 'echec'))
+        try:
+            pendant = bool(self.piege.pendant())
+        except Exception:
+            pendant = False
+        self.ecrire('echec', label=str(label)[:600], journal=self.journal[-8:], pendant=pendant,
+                    capture=self.capture(self.page_courante, 'echec'))
 
     # ── gestes ──
     @contextlib.contextmanager
@@ -462,7 +554,8 @@ def _accrocher():
                                 page, loc = self.owner_frame().page, None
                         except Exception:
                             return f(self, *a, **k)
-                        act = Action(genre, nom, _selecteur(self, a, k), page, loc)
+                        act = Action(genre, nom, _selecteur(self, a, k), page, loc, a, k, cls is Page) if cls is not ElementHandle \
+                            else Action(genre, nom, _selecteur(self, a, k), page, loc)
                         if genre == 'saisie' and a and cls is not Page:
                             act.infos['texte'] = a[0]
                         elif genre == 'saisie' and len(a) > 1:
@@ -475,7 +568,9 @@ def _accrocher():
     nc = Browser.new_context
 
     def new_context(self, **opts):
-        ctx = nc(self, **m.piege.options_contexte(dict(opts)))
+        opts = m.piege.options_contexte(dict(opts))
+        ctx = nc(self, **opts)
+        ctx._bug_opts, ctx._bug_browser = opts, self
         with m.hors_piege():
             m.piege.preparer_contexte(ctx)
         return ctx
@@ -500,6 +595,20 @@ def _accrocher():
         return page
     BrowserContext.new_page = new_page
 
+    # Scripts posés avant l'app par les tests (faux serveur, données, réglages) : retenus sur le contexte ou la page, pour
+    # monter un second appareil identique (piège « deux »)
+    for cls_ in (BrowserContext, Page):
+        ais = cls_.add_init_script
+        if getattr(ais, '_bug', False):
+            continue
+
+        def add_init_script(self, script=None, path=None, ais=ais):
+            if not m.dedans():
+                self.__dict__.setdefault('_bug_scripts', []).append((script, path))
+            return ais(self, script=script, path=path)
+        add_init_script._bug = True
+        cls_.add_init_script = add_init_script
+
     cl = BrowserContext.close
 
     def close(self, *a, **k):
@@ -520,6 +629,7 @@ def _accrocher():
             if isinstance(t, datetime.datetime):
                 t = t.timestamp()
             t = m.piege.horloge(t)
+        self._bug_t = t   # horloge posée par le test (piège « deux » : second appareil à la même heure)
         return ci(self, time=t) if t is not None else ci(self)
     Clock.install = install
 

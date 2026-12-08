@@ -1,8 +1,9 @@
 """Pertes de données de l'élève trouvées par la campagne du 07/12/2026, vérifiées dans le vrai navigateur :
 - notes du bilan de fin tapées puis l'app mise en arrière-plan aussitôt (avant les 300 ms de l'enregistrement) : gardées
   (js/features/summary.js, flushSummaryNotes, appelé par js/app/init.js à visibilitychange et pagehide) ;
-- note d'exercice et note de série en cours de frappe dans l'alerte, app tuée : brouillon gardé à chaque lettre, rendu
-  quand la même note est rouverte (js/features/session-notes.js, noteDraftRead), effacé dès qu'un choix est fait.
+- note d'exercice et note de série en cours de frappe dans l'alerte, app tuée : brouillon gardé à chaque lettre, montré
+  au retour (« Note pas enregistrée : … » à sa place, scripts bugs du 07/12), rendu quand la même note est rouverte
+  (js/features/session-notes.js, noteDraftRead), effacé dès qu'un choix est fait.
 « App tuée » : copie du stockage à cet instant dans un nouvel onglet, sans pagehide ni minuterie (comme iOS qui tue l'app).
 
 Lancer : PPL_DEV="iPhone 13" PPL_THEME=dark python3 test_pertes_0712.py (ou run_all.py pertes_0712).
@@ -84,7 +85,12 @@ def t_note_alerte(bench, eng, dev, theme):
     cm, page = reopen_killed(bench, eng, dev, theme, store)
     try:
         R.check(page.locator('.view.session').count() == 1, f'{t} : séance rouverte après le kill')
-        btn = page.locator('[data-action="ex-note"][data-ei="0"]').first
+        # Scripts bugs du 07/12 : la note interrompue se voit au retour, sans avoir à rouvrir l'alerte pour la retrouver
+        line = page.locator('.ex-card[data-ei="0"] .ex-note--draft')
+        txt = line.inner_text() if line.count() else ''
+        R.check('Note pas enregistrée' in txt and 'Coudes serrés, 2 s en bas' in txt, f'{t} : note interrompue montrée sous le nom ({txt!r})')
+        R.check('Reprendre la note' in (line.get_attribute('aria-label') or '') if line.count() else False, f'{t} : VoiceOver dit « Reprendre la note »')
+        btn = line if line.count() else page.locator('[data-action="ex-note"][data-ei="0"]').first
         btn.scroll_into_view_if_needed(); btn.click()
         page.wait_for_selector('.ios-dialog__input')
         v = page.input_value('.ios-dialog__input')
@@ -92,6 +98,7 @@ def t_note_alerte(bench, eng, dev, theme):
         tap_dialog(page, 'Enregistrer'); settle(page)
         R.check(page.evaluate("activeSession.exercises[0].note") == 'Coudes serrés, 2 s en bas', f'{t} : note enregistrée')
         R.check(page.evaluate("localStorage.getItem('ppl_note_draft')") is None, f'{t} : brouillon effacé après le choix')
+        R.check(page.locator('.ex-note--draft').count() == 0, f'{t} : plus de « Note pas enregistrée » après le choix')
         # Note de série : même chose ; une autre note (exercice suivant) ne reçoit jamais ce brouillon et ne l'efface pas
         page.locator('[data-action="set-note"][data-ei="0"][data-si="1"]').first.click()
         page.wait_for_selector('.ios-dialog__input')
@@ -108,12 +115,17 @@ def t_note_alerte(bench, eng, dev, theme):
         R.check(page.input_value('.ios-dialog__input') == '', f'{t} : autre note, champ vide')
         tap_dialog(page, 'Annuler'); settle(page)
         R.check('Dernière rep' in (page.evaluate("localStorage.getItem('ppl_note_draft')") or ''), f'{t} : « Annuler » sur une autre note : brouillon de la série gardé')
+        prev = page.locator('.session-set[data-ei="0"][data-si="1"] .set-note-prev--draft')
+        R.check(prev.count() == 1 and 'Dernière rep difficile' in prev.inner_text(), f'{t} : note de série interrompue montrée sous la ligne')
+        lbl = page.locator('.set-note-btn[data-ei="0"][data-si="1"]').first.get_attribute('aria-label') or ''
+        R.check('pas enregistrée : Dernière rep difficile' in lbl, f'{t} : VoiceOver dit la note de série pas enregistrée ({lbl})')
         page.locator('[data-action="set-note"][data-ei="0"][data-si="1"]').first.click()
         page.wait_for_selector('.ios-dialog__input')
         v = page.input_value('.ios-dialog__input')
         R.check(v == 'Dernière rep difficile', f'{t} : note de série en cours de frappe rendue ({v!r})')
         tap_dialog(page, 'Annuler'); settle(page)
         R.check(page.evaluate("localStorage.getItem('ppl_note_draft')") is None, f'{t} : « Annuler » sur cette note : brouillon jeté')
+        R.check(page.locator('.set-note-prev--draft').count() == 0, f'{t} : plus rien sous la ligne après « Annuler »')
         R.check(not page.errors, f'{t} : aucune erreur JS {page.errors[:2]}')
     finally:
         cm.__exit__(None, None, None)

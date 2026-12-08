@@ -23,6 +23,15 @@ PPL_URL=http://127.0.0.1:<port>/ PPL_DEVICES='iPhone 13' PPL_THEMES=dark PPL_JOB
 # rapport : $PPL_SCRATCH/scripts-bugs-rapport/rapport.html (et .md)
 ```
 
+Site du coach (`tests/test_coach_web*.py`, hors de `run_all.py`) : lot `coach`, seul ou avec d'autres, et toujours
+compris quand aucun lot n'est donné. Chaque fichier tourne seul, dans un moteur (`PPL_ENGINES`, défaut chromium) ;
+chaque `open_desk()` est un test pour le moteur, `check()` lui passe ses échecs, et un piège qui arrête un test arrête le
+fichier sans échec (ses cas s'enchaînent dans un seul `main()`).
+
+```sh
+PPL_URL=http://127.0.0.1:<port>/ python3 tools/scripts-bugs/lancer.py --pieges tue,deux coach
+```
+
 Sur GitHub : workflow **Scripts bugs** (`.github/workflows/scripts-bugs.yml`), chaque nuit et à la demande
 (choix des pièges, des parts, des lots et de la graine). Matrice piège × part, rapport en artefact
 `scripts-bugs-rapport` et dans le résumé du run. Ne publie rien, aucun secret.
@@ -37,13 +46,14 @@ Sur GitHub : workflow **Scripts bugs** (`.github/workflows/scripts-bugs.yml`), c
 
 | Piège | Ce qu'il fait | Ce qu'il signale lui-même |
 |---|---|---|
-| `tue` | à un geste tiré au hasard : arrière-plan, stockage gelé (processus tué), rechargement ; puis le test s'arrête | saisie perdue, clé effacée ou données raccourcies au redémarrage, changement en mémoire jamais enregistré |
+| `tue` | à un geste tiré au hasard : arrière-plan, stockage gelé (processus tué), rechargement ; puis le test s'arrête. Le faux serveur (compte, site du coach) garde son état d'un chargement à l'autre, comme un vrai serveur | saisie perdue, clé effacée ou données raccourcies au redémarrage, changement en mémoire jamais enregistré |
 | `reseau` | coupe le réseau 1 à 3 gestes (faux serveur, autres origines, `navigator.onLine`, événements) | — (erreurs JS et vérifications en échec) |
-| `lent` | 2 à 3 s de plus sur chaque appel au serveur, 1 à 3 gestes | — |
+| `lent` | 2 à 3 s de plus sur chaque appel au serveur, 1 à 3 gestes ; un appel qui suit le précédent de moins de 1,5 s attend 3 fois moins (200 ms au moins) | — |
 | `double` | chaque toucher est refait 80 ms après au même point, si la même cible y est encore | envoi en double au serveur, doublon dans les données |
 | `horloge` | `minuit`, `finmois`, `an`, `3mois`, `fuseau` (UTC+14) ; données des tests décalées pareil | — |
 | `texte` | racine à 28 px, écran de l'iPhone SE | textes coupés, textes qui se chevauchent, page plus large que l'écran |
 | `onglet` | arrière-plan 0,2 à 2 s puis retour, au hasard | saisie effacée, clé effacée, données raccourcies |
+| `deux` | une fois par test connecté : second appareil sur le même compte, monté comme le premier juste avant un geste, qui rejoue ce geste ; séances dans un serveur partagé, synchros A, B, A, B | perte, résurrection, doublon après synchro ; appareils différents après synchro |
 
 Pour tous, le moteur note aussi chaque **erreur JS** de la page (avec l'étape) et chaque **vérification du test en
 échec** (`Results.check`), avec l'étape, les derniers gestes et une capture.
@@ -108,14 +118,19 @@ class Piege(PiegeBase):
 ```
 
 `action` : `genre` (`clic`, `saisie`, `touche`), `methode` (`click`, `fill`…), `cible` (sélecteur), `page`, `locator`
-(quand on peut le retrouver), `etape`, et `infos`, un carnet libre entre `avant_action` et `apres_action`.
+(quand on peut le retrouver), `args`, `kwargs` et `sur_page` (pour rejouer le geste ailleurs : sur `Page`, `args[0]` est
+le sélecteur), `etape`, et `infos`, un carnet libre entre `avant_action` et `apres_action`. Un contexte garde ses options
+(`_bug_opts`), son navigateur (`_bug_browser`) et, comme chaque page, les scripts posés par le test (`_bug_scripts`) :
+de quoi monter un second appareil identique.
 
 Le moteur (`self.m`) donne : `tirage(p=None)`, `rng` (hasard du test), `signaler(page, titre, details, gravite,
 capture=True)`, `declenches`, `test` (fichier, test, appareil, thème). Pour arrêter un test que le piège a rendu
 impossible à continuer (page rechargée au milieu d'un parcours) : `raise FinDuTest()` ; il n'est pas compté en échec.
 Outils communs de `bugs.py` : `ev(page, js, arg)` (evaluate brut), `repos(page)` (attendre l'app au repos sans
 échouer), `stockage(page)`, `tableaux_stockage`, `retrecis` (données raccourcies), `visibilite(page, 'hidden')` avec
-`VISIBILITE_JS`, `reseau(page, coupe, lent)` avec `RESEAU_JS`, `CHAMPS_JS` (saisies à l'écran).
+`VISIBILITE_JS`, `reseau(page, coupe, lent)` avec `RESEAU_JS`, `CHAMPS_JS` (saisies à l'écran),
+`garder_faux_serveur(page)` (état du faux serveur rendu au prochain chargement, avec `ETAT_SB_JS` et `RESTAURE_SB_JS`),
+`sans_volatil` (contenu sans identifiants ni horodatages, pour comparer).
 
 Règles :
 - **Rejouable** : tout hasard passe par `self.m.tirage()` ou `self.m.rng`, jamais `random` seul.
@@ -151,3 +166,27 @@ chaque test au moteur (graine du test) et laisse passer `FinDuTest` ; `Results.c
 | onglet | 1/4 | 191 | 15 → 0 | 15/15 (feuille en train de se fermer), 0 après | — |
 | texte | 1/4 | 76 → 14 | 76 → 14 | ~60 % (écran 320 px, textes rognés, .sr-text), corrigés | Push/Pull/Legs/« Autre… », « Avant 32,5 … », charge « 32,5 » coupée dans sa case, « kg par haltère » sur « Reps » |
 | reseau, lent | 1/4 | 139, 216 | 0 | — | 16 et 2 vérifications à trier, surtout attendues (envoi vérifié pendant la coupure ; settle à 10 s dépassé par trois délais de 3 s) |
+
+## Essai du 08/12/2026 (branche sb-fix1, graine 20261208, 4 parts, site du coach compris)
+
+| Piège | Tests | Déclenchés | Signalés | À trier | Attendus | Lecture |
+|---|---|---|---|---|---|---|
+| deux | 578 | 97 | 0 | 0 | — | 1 faux positif au 1er tour (« Supprimer toutes les données » efface l'appareil, pas le compte), corrigé |
+| tue | 505 | 260 | 7 + 6 faibles | 0 | — | vrais : saisies perdues (voir plus bas) ; faux : champs de connexion, exclus |
+| double | 561 | 538 | 2 | 46 | — | faux : sorties de l'app, steppers, flèches, bascules, ligne suivante, alerte suivante (corrigés après cet essai) ; vrais : voir plus bas |
+| reseau | 521 | 604 | 0 | 48 | 61 | « attendus » : vérifiés pendant la coupure ; reste surtout des délais de 30 s du test (parcours bloqué par la coupure) |
+| lent | 580 | 857 | 0 | 1 | — | délais enchaînés raccourcis ; site du coach exclu (pas de suivi __idle) |
+| texte | 579 | 59 | 59 | 123 | — | type-xl enfin posé : vraie mise en page d'iOS à 28 px ; « à trier » surtout des tests écrits pour le texte normal |
+
+Vrais bugs vus par cet essai, pas encore corrigés :
+- tue : nom d'un nouvel exercice (#exName), nom d'un planning du coach (#planName), nom d'un nouveau programme (alerte),
+  commentaire du coach sur une séance (#coachSheetText), mensurations tapées (feuille sans brouillon), code coach ;
+  clé mdlf_checkin_drafts effacée au redémarrage après « Retirer mon accord » (à vérifier) ;
+- double : bouton du chrono d'effort qui change de sens sous le doigt (« Commencer » puis « Bras suivant »), « Plus tard »
+  et « Supprimer » d'une ligne d'éditeur ou de Mes programmes (la ligne suivante prend la place : deux de traitées),
+  social_enable envoyé deux fois ;
+- reseau : « Connecte-toi pour utiliser l'aide de l'IA » au lieu de « Hors ligne » quand le compte n'a pas pu se
+  charger pendant la coupure (à vérifier) ;
+- texte à 28 px sur iPhone SE : filtres de l'Historique, cartes des groupes musculaires (« Lombaires » sur « · Sans
+  matériel »), titre « Nouvelle séance » sous « Annuler », dernier message des élèves, liste de l'alerte de l'aide de
+  l'IA sous « Envoyer », pages 10 à 50 px plus larges que l'écran.

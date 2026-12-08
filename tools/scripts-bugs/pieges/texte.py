@@ -1,14 +1,22 @@
 """texte : texte agrandi au maximum courant d'iOS (28 px, type-xl et type-xxl de l'app) sur le plus petit écran (iPhone SE).
 
-Chaque contexte de téléphone (is_mobile) prend l'écran de l'iPhone SE récent (375 × 667) ; tous les contextes ont
-la racine à 28 px (comme Réglages › Accessibilité › Taille du texte, que l'app lit par la taille de police de html).
-Après chaque geste, une fois l'app au repos, le piège cherche :
+Chaque contexte de téléphone (is_mobile) prend l'écran de l'iPhone SE récent (375 × 667) et la racine à 28 px (comme
+Réglages › Accessibilité › Taille du texte, que l'app lit par la taille de police de html) ; les autres (site du coach
+sur ordinateur) ne sont ni changés ni relevés.
+Juste AVANT chaque geste (l'écran que l'utilisateur a sous les yeux quand il agit), et sur le dernier écran du test, le
+piège cherche (une fois l'app au repos) :
   - textes coupés : points de suspension CSS ou ligne sans retour qui déborde (même règle que verif_ui --ux) ;
   - textes qui se chevauchent : deux textes visibles dont les lignes se recouvrent, dans le même calque (pas un
     contenu qui défile sous la barre d'onglets) ;
   - page plus large que l'écran (défilement horizontal).
-Chaque constat n'est noté qu'une fois par test.
+PPL_BUG_CAPTURES=1 : capture de chaque écran relevé, pour les regarder (clair et sombre). Chaque constat n'est noté
+qu'une fois par test. Avant le geste et pas après : les vérifications du test qui suivent un
+geste (animation du cœur, fondu) ne doivent pas attendre le relevé du piège (faux positifs de l'essai du 07/12,
+t_double_toucher). Un contexte en paysage garde l'écran choisi par le test (t_landscape vérifie la mise en page de
+l'iPhone 13 en paysage, pas celle de l'iPhone SE).
 """
+import os
+
 from bugs import PiegeBase, ev, repos
 
 TAILLE = '28px'
@@ -17,12 +25,20 @@ TAILLE = '28px'
 # 8 à 14 px impossibles sur un iPhone que l'app accepte.
 SE = {'width': 375, 'height': 667}
 
+# Racine à 28 px dès que le document existe (avant le premier script de l'app, comme iOS qui connaît la taille du texte au
+# lancement), puis checkTypeSize() redit à l'app sa taille (classes type-xl, type-xxl). Essai du 07/12 : posée seulement à
+# DOMContentLoaded après seed() (page chargée depuis manifest.json), la feuille arrivait après la lecture de la taille par
+# l'app : texte à 28 px SANS type-xl, mise en page impossible sur un iPhone (« 32,5 … », « kg par haltère » sur « Reps »).
 CSS_JS = r"""(() => {
-  const css = 'html { font-size: %s !important; }';
-  const put = () => { try { const s = new CSSStyleSheet(); s.replaceSync(css);
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; } catch {} };
-  if (document.documentElement) put(); else addEventListener('DOMContentLoaded', put);
-  addEventListener('DOMContentLoaded', () => { try { if (typeof checkTypeSize === 'function') checkTypeSize(); } catch {} });
+  let s;
+  try { s = new CSSStyleSheet(); s.replaceSync('html { font-size: %s !important; }'); } catch { return; }
+  const put = () => { try { if (!document.adoptedStyleSheets.includes(s)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; } catch {} };
+  const dire = () => { try { if (typeof checkTypeSize === 'function' && checkTypeSize() && typeof render === 'function') render(); } catch {} };
+  put();
+  const mo = new MutationObserver(put);
+  mo.observe(document, { childList: true, subtree: true });
+  addEventListener('DOMContentLoaded', () => { mo.disconnect(); put(); dire(); });
+  addEventListener('load', () => { put(); dire(); });
 })();""" % TAILLE
 
 CONSTATS_JS = r"""() => {
@@ -98,19 +114,38 @@ class Piege(PiegeBase):
         self.vus = set()
 
     def options_contexte(self, opts):
-        if opts.get('is_mobile'):
+        v = opts.get('viewport') or {}
+        if opts.get('is_mobile') and v.get('width', 0) <= v.get('height', 1):   # paysage : l'écran choisi par le test est gardé
             opts['viewport'] = dict(SE)
             opts['screen'] = dict(SE)
         return opts
 
     def preparer_contexte(self, ctx):
-        ctx.add_init_script(CSS_JS)
+        # Téléphones seulement : la taille du texte d'iOS (Dynamic Type) ; le site du coach sur ordinateur a ses propres
+        # tests de grand texte (169 « textes coupés » à 1 440 px et 28 px de racine à l'essai du 08/12, hors sujet)
+        if getattr(ctx, '_bug_opts', {}).get('is_mobile'):
+            ctx.add_init_script(CSS_JS)
+
+    def avant_action(self, action):
+        if self.m.tirage():
+            self.relever(action.page)
 
     def apres_action(self, action):
-        if not self.m.tirage():
-            return
-        page = action.page
+        # Mode captures (pour regarder, pas pour trier) : aussi l'écran juste après le geste, celui qu'un test quitte
+        # sans geste (évaluation, retour) ne serait sinon jamais vu ; le minutage du test n'y compte plus
+        if os.environ.get('PPL_BUG_CAPTURES'):
+            self.relever(action.page, 'ecran-apres')
+
+    def fin_contexte(self, ctx):
+        for page in ctx.pages:
+            self.relever(page)
+
+    def relever(self, page, nom='ecran'):
+        if not getattr(page.context, '_bug_opts', {}).get('is_mobile'):
+            return   # ordinateur (site du coach) : pas de texte agrandi posé, rien à relever
         repos(page, 5000)
+        if os.environ.get('PPL_BUG_CAPTURES'):   # voir chaque écran en grand texte (captures/…-ecran-….png), constat ou non
+            self.m.capture(page, nom)
         try:
             constats = ev(page, CONSTATS_JS)
         except Exception:

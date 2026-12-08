@@ -15,14 +15,15 @@ page rechargée (processus web de WKWebView tué par manque de mémoire pendant 
 vue sans aucun événement) ; seul ce qui est déjà enregistré au moment du geste survit.
 Puis le test s'arrête (FinDuTest) : il ne peut pas continuer, l'écran a changé. Un test ne meurt qu'une fois.
 
-Pas appliqué aux pages qui ont le faux serveur (window.__sb, tests/fake_account.py) : il vit dans la page et serait remis
-à zéro par le rechargement (compte disparu), faux positifs garantis. Voir README.md, « Reste à faire ».
+Pages qui ont le faux serveur (window.__sb, tests/fake_account.py : compte connecté, site du coach) : il vit dans la page
+et serait remis à zéro par le rechargement (compte disparu, faux positifs garantis). Son état est relevé juste avant la
+mort et rendu au chargement suivant (bugs.garder_faux_serveur), comme un vrai serveur qui, lui, n'a pas été tué.
 """
 import json
 import re
 
-from bugs import (CHAMPS_JS, VISIBILITE_JS, FinDuTest, PiegeBase, ev, json_ou_rien, repos, retrecis, stockage,
-                  tableaux, tableaux_stockage, visibilite)
+from bugs import (CHAMPS_JS, VISIBILITE_JS, FinDuTest, PiegeBase, ev, garder_faux_serveur, json_ou_rien, repos, retrecis,
+                  stockage, tableaux, tableaux_stockage, visibilite)
 
 # Clés et chemins volontairement éphémères (réécrits à chaque démarrage, horodatages…) : complétés par l'essai réel.
 CLES_EPHEMERES = (r'^ppl_boot', r'^ppl_last_open', r'^sb-', r'^__')
@@ -65,7 +66,7 @@ class Piege(PiegeBase):
         if not m.test['run_main'] or not m.tirage():
             return
         try:
-            appli = ev(page, "() => !!document.querySelector('#app > *') && !window.__sb && !window.__coachId")
+            appli = ev(page, "() => !!document.querySelector('#app > *')")
         except Exception:
             return
         if not appli:
@@ -79,6 +80,7 @@ class Piege(PiegeBase):
         # Processus tué : plus aucune écriture (les gestionnaires de pagehide du rechargement n'enregistrent rien)
         ev(page, """() => { const non = function () {}; for (const n of ['setItem', 'removeItem', 'clear']) Storage.prototype[n] = non; }""")
         st_mort = stockage(page)
+        garder_faux_serveur(page)   # le serveur, lui, n'est pas tué
         page.reload(wait_until='load')
         try:
             page.wait_for_selector('#app > *', timeout=15000)

@@ -10,9 +10,9 @@ import os
 import re
 import sys
 
-ORDRE = ('signal', 'piège', 'faible', 'instable', 'normal')
+ORDRE = ('signal', 'piège', 'faible', 'attendu', 'instable', 'normal')
 NOMS = {'signal': 'Signalé par le piège', 'piège': 'Vérifications en échec seulement sous le piège (à trier)',
-        'faible': 'Signaux faibles', 'instable': 'Instables', 'normal': 'Normaux (échouent aussi sans piège)'}
+        'faible': 'Signaux faibles', 'attendu': 'Pendant la coupure (attendus : l\'app renvoie au retour du réseau)', 'instable': 'Instables', 'normal': 'Normaux (échouent aussi sans piège)'}
 
 
 def classe(c):
@@ -61,8 +61,9 @@ def ecrire(dossier):
         p['erreurs_piege'] += r.get('erreurs_piege', [])
     md = ['# Scripts bugs', '', f'Graine : {res[0]["graine"] if res else "?"}. « Signalé » : vu par le piège lui-même (saisie perdue, '
           'doublon, texte coupé…). « À trier » : vérification du test absente sans piège et revenue au rejeu (le piège change '
-          'ce que le test attend, ou révèle un bug). « Instable » : ni sans piège ni au rejeu. « Normal » : échoue aussi sans piège.', '',
-          '| Piège | Tests | Gestes | Déclenchés | Signalés | À trier | Faibles | Instables | Normaux |', '|---|---|---|---|---|---|---|---|---|']
+          'ce que le test attend, ou révèle un bug). « Attendus » : vérifiés pendant la coupure ou la lenteur (l\'app renvoie au retour du '
+          'réseau). « Instable » : ni sans piège ni au rejeu. « Normal » : échoue aussi sans piège.', '',
+          '| Piège | Tests | Gestes | Déclenchés | Signalés | À trier | Faibles | Attendus | Instables | Normaux |', '|---|---|---|---|---|---|---|---|---|---|']
     for nom, p in par_piege.items():
         n = {c: sum(1 for x in p['constats'] if x['classe'] == c) for c in ORDRE}
         md.append(f'| {nom} | {p["tests"]} | {p["etapes"]} | {p["declenches"]} | ' + ' | '.join(str(n[c]) for c in ORDRE) + ' |')
@@ -73,7 +74,7 @@ def ecrire(dossier):
          'table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--ligne);padding:4px 6px;text-align:left;vertical-align:top}'
          'details{border-bottom:1px solid var(--ligne);padding:6px 0}summary{cursor:pointer}code{font-size:12px;word-break:break-all}'
          'img{max-width:260px;border:1px solid var(--ligne)}.doux{color:var(--doux)}.n{color:var(--accent);font-weight:600}</style>',
-         '<h1>Scripts bugs</h1>', f'<p class="doux">{html.escape(md[2])}</p>', '<table><tr><th>Piège<th>Tests<th>Gestes<th>Déclenchés<th>Signalés<th>À trier<th>Faibles<th>Instables<th>Normaux</tr>']
+         '<h1>Scripts bugs</h1>', f'<p class="doux">{html.escape(md[2])}</p>', '<table><tr><th>Piège<th>Tests<th>Gestes<th>Déclenchés<th>Signalés<th>À trier<th>Faibles<th>Attendus<th>Instables<th>Normaux</tr>']
     for nom, p in par_piege.items():
         n = {c: sum(1 for x in p['constats'] if x['classe'] == c) for c in ORDRE}
         h.append(f'<tr><td>{html.escape(nom)}<td>{p["tests"]}<td>{p["etapes"]}<td>{p["declenches"]}<td class="n">{n["signal"]}<td>' + '<td>'.join(str(n[c]) for c in ORDRE[1:]) + '</tr>')

@@ -30,7 +30,7 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 import fixtures  # noqa: E402,F401
 # Sons de la visio coupés par défaut dans open_desk (sounds=False, voir NO_SOUNDS_JS) : en WebKit Linux, quitter la
 # page vers Google pendant que le premier clic prépare les sons la figeait (redirection jamais affichée).
-from coach_web_fixtures import static_server, launch, open_desk, deadline, ROOT, COACH_EMAIL, FAKE_CODE  # noqa: E402
+from coach_web_fixtures import static_server, launch, open_desk, deadline, ROOT, COACH_EMAIL, FAKE_CODE, bug_echec  # noqa: E402
 ENGINES = [e for e in os.environ.get('PPL_ENGINES', 'chromium,firefox,webkit').split(',') if e]
 UNLINKED_G = "Ce compte Google n'est relié à aucun compte MDLF. Dans l'app : Réglages › Compte › Google › Ajouter, puis réessaie."
 UNLINKED_A = "Cet identifiant Apple n'est relié à aucun compte MDLF. Dans l'app : Réglages › Compte › Apple › Ajouter, puis réessaie."
@@ -39,6 +39,7 @@ GOOGLE_USERS = "Object.values(__sb.users).filter(u => u.identities.some(i => i.p
 
 def check(cond, msg):
     if not cond:
+        bug_echec(msg)   # scripts bugs : noté par le moteur (rien sans PPL_BUG)
         raise AssertionError(msg)
 
 

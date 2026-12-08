@@ -26,9 +26,17 @@ async function dietPickMeal(plan, exceptId, title) {
   return dialog({ type: 'sheet', title, actions: [...others.map(m => ({ label: m.name, value: m.id })), { label: 'Annuler', style: 'cancel' }] });
 }
 function dietMealsNoun(plan) { return dietPersonal(plan) ? 'Tes repas types' : 'Les repas prévus'; }
-// Plans dont la personne a demandé à composer des repas types (le temps de la session : tant qu'aucun aliment n'y est,
-// l'écran du plan ne montre que les objectifs)
-const dietComposing = new Set();
+// Plans dont la personne a demandé à composer des repas types (tant qu'aucun aliment n'y est, l'écran du plan ne montre
+// que les objectifs). Gardé dans le stockage : après une relance, « Ajouter des repas types » ne revenait plus demander
+// ce qui était déjà choisi (scripts bugs du 08/12)
+const DIET_COMPOSING_KEY = 'ppl_diet_composing';
+const dietComposing = (() => {
+  let ids = [];
+  try { ids = JSON.parse(localStorage.getItem(DIET_COMPOSING_KEY) || '[]'); } catch { /* illisible : rien */ }
+  const set = new Set(Array.isArray(ids) ? ids.filter(x => typeof x === 'string').slice(-50) : []);
+  const keep = () => { try { if (set.size) localStorage.setItem(DIET_COMPOSING_KEY, JSON.stringify([...set])); else localStorage.removeItem(DIET_COMPOSING_KEY); } catch { /* stockage plein */ } };
+  return { has: id => set.has(id), add: id => { set.add(id); keep(); }, delete: id => { set.delete(id); keep(); } };
+})();
 
 // Titre de la liste : « Plans de nutrition » pour tout le monde, coach compris (juges du 26/11 : « Mes diètes » côté coach,
 // « Plans de nutrition » côté pratiquant, pour le même objet)
@@ -308,7 +316,13 @@ async function dietChooseFood0() {
 
 // Aliment perso : nom et valeurs pour 100 g (étiquette du paquet) ; gardé dans mes aliments.
 // code : code-barres introuvable sur Open Food Facts, gardé pour retrouver l'aliment au prochain scan
+// Brouillon (scripts bugs du 08/12, app tuée pendant la saisie) : les six champs, la famille et le code-barres, rendus à la
+// réouverture de « Nouvel aliment » ; celui d'un autre code-barres est jeté (autre produit)
+const DIET_FOOD_DRAFT = 'ppl_draft_food';
 async function dietNewFood(name = '', { code = null } = {}) {
+  const kept = sheetDraftRead(DIET_FOOD_DRAFT);
+  if (kept && code && kept.extra?.code && kept.extra.code !== code) sheetDraftClear(DIET_FOOD_DRAFT);
+  else if (kept && !code && kept.extra?.code) code = kept.extra.code;
   const field = (id, label, unit, max) => `
       <label class="diet-field"><span class="diet-field__label">${label}</span>
         <input id="${id}" class="diet-field__input num" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="${label}, pour 100 grammes, ${max} au plus">
@@ -334,7 +348,7 @@ async function dietNewFood(name = '', { code = null } = {}) {
       <p class="diet-form__hint">L'énergie de l'étiquette compte aussi les fibres (2 kcal par gramme) et l'alcool (7 kcal par gramme) : elle peut dépasser ce calcul.</p>
       <p class="diet-form__err" id="dietFoodErr" role="alert"></p>
     </div>`;
-  return sheet({ title: 'Nouvel aliment', confirm: 'OK', guard: true, body, focus: '#dietFoodName', onConfirm: panel => {
+  return sheet({ title: 'Nouvel aliment', confirm: 'OK', guard: true, body, focus: '#dietFoodName', draft: { key: DIET_FOOD_DRAFT, extra: () => ({ code }) }, onConfirm: panel => {
     const v = id => $(id, panel).value;
     // Règles de l'aliment perso : js/data/nutrition.js (dietFoodFromForm), partagées avec l'appli web du coach
     const r = dietFoodFromForm({ name: v('#dietFoodName'), k: v('#dietFoodK'), p: v('#dietFoodP'), c: v('#dietFoodC'), f: v('#dietFoodF'),
@@ -356,6 +370,7 @@ async function dietKeepFood(food) {
     return v === 'once' ? { food: dietOwnPick(food) } : null;
   }
   dietKeepOwnFood(data, food);
+  save();   // gardé dès OK : tuée avant la quantité, l'app le perdait (scripts bugs du 08/12) ; le scan faisait déjà ainsi
   return { food: dietOwnPick(food) };
 }
 
@@ -508,7 +523,11 @@ async function dietTargetsSheet(plan) {
   // pExact : grammes exacts derrière le champ tant qu'il n'est pas retouché (144 g affichés « 1,9 g/kg » restent
   // 144 g, pas 142 : l'arrondi du ratio ne change jamais un objectif en silence)
   let perKg = !!kg && data.dietProteinPerKg === true, proposal = null, pExact = t.p ?? null;
-  const p = sheet({ title: 'Objectifs du jour', confirm: 'OK', body, onConfirm: panel => {
+  let restored = false;
+  const p = sheet({ title: 'Objectifs du jour', confirm: 'OK', body,
+    // Brouillon des champs tapés et de l'unité des protéines, par plan (scripts bugs du 08/12, app tuée pendant la saisie)
+    draft: { key: `ppl_draft_targets:${plan.id}`, extra: () => ({ perKg }), onRestore: x => { restored = true; perKg = !!kg && x?.perKg === true; pExact = null; } },
+    onConfirm: panel => {
     // Règles de saisie : js/data/nutrition.js (dietTargetsFromForm), partagées avec l'appli web du coach
     const val = q => { const x = $(q, panel); return x ? x.value : undefined; };
     const r = dietTargetsFromForm({ kcal: val('#dietT_kcal'), p: val('#dietT_p'), c: val('#dietT_c'), f: val('#dietT_f'),
@@ -543,7 +562,7 @@ async function dietTargetsSheet(plan) {
     else if (raw) { const r = dietProteinPerKg(num(raw, 1, DIET_TARGET_MAX.p), kg); line = r ? `Soit ${fmtNum(r, 1)} g/kg pour ${kgTxt}` : ''; }
     $('#dietTPkg', root).textContent = line;
   };
-  if (unitBtn && perKg && t.p) pIn.value = fmtNum(dietProteinPerKg(t.p, kg), 1);
+  if (unitBtn && perKg && t.p && !restored) pIn.value = fmtNum(dietProteinPerKg(t.p, kg), 1);
   paintP();
   // Carte « Proposition » : calculée à l'ouverture avec le poids du moment (un nouveau poids la met à jour), jamais
   // appliquée sans « Appliquer ». Il ne reste à choisir que l'objectif et l'activité, gardés pour la fois suivante

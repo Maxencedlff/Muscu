@@ -28,6 +28,44 @@ from fake_account import FAKE_ACCOUNT
 from fake_checkins import FAKE_CHECKINS
 import no_prod  # noqa: F401,E402  garde : aucune page de test ne joint le vrai Supabase (tests/no_prod.py)
 
+# Scripts bugs (tools/scripts-bugs/README.md) : PPL_BUG=<piège> rejoue aussi ces tests dans une situation piège, sans les
+# réécrire. Chaque open_desk() est un test pour le moteur (nom : fonction appelante, moteur, largeur) ; bug_echec() lui
+# passe chaque vérification en échec ; un test arrêté par le piège (FinDuTest, page rechargée au milieu d'un parcours)
+# termine le processus sans échec : ces tests s'enchaînent dans un seul main() et ne peuvent pas reprendre au suivant.
+BUGS = None
+if os.environ.get('PPL_BUG'):
+    import sys as _sys
+    _sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'scripts-bugs'))
+    import bugs as _bugs
+    BUGS = _bugs.activer()
+    _hook = _sys.excepthook
+
+    def _fin_du_test(t, v, tb):
+        if issubclass(t, _bugs.FinDuTest):
+            BUGS.fin_test()
+            print('  fin du test (piège), processus arrêté sans échec', flush=True)
+            _sys.stdout.flush()
+            os._exit(0)
+        _hook(t, v, tb)
+    _sys.excepthook = _fin_du_test
+    # Exception d'un cas (délai dépassé…) : main() l'imprime puis sort en échec ; notée au moteur avec son étape, sinon le
+    # rapport ne disait que « processus en échec sans vérification notée »
+    import traceback as _tb
+    _print_exc = _tb.print_exc
+
+    def _print_exc_note(*a, **k):
+        e = _sys.exc_info()[1]
+        if e is not None and not isinstance(e, AssertionError):   # AssertionError : déjà notée par check()
+            BUGS.echec(f'exception {type(e).__name__}: {str(e).splitlines()[0] if str(e) else ""}')
+        return _print_exc(*a, **k)
+    _tb.print_exc = _print_exc_note
+
+
+def bug_echec(msg):
+    """Vérification en échec : notée par le moteur des scripts bugs (rien sans PPL_BUG)."""
+    if BUGS:
+        BUGS.echec(msg)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TZ = ZoneInfo('Europe/Paris')
 # Mardi 24 novembre 2026, 15 h à Paris : semaine 48, lundi 23
@@ -376,6 +414,9 @@ def open_desk(browser, url, *, width, height=900, theme='dark', touch=False, see
     coach les découvre (tests/test_coach_web_installer.py). ctx_opts : options de plus du contexte (user_agent…).
     sounds=False (défaut) : faux Audio (NO_SOUNDS_JS) à la place des sons de la visio ; sounds=True : vrais sons
     (tests/test_visio.py seulement)."""
+    if BUGS:
+        import sys as _s
+        BUGS.debut_test(f'{_s._getframe(1).f_code.co_name} {browser.browser_type.name} {width}px', '', theme)
     copts = dict(viewport={'width': width, 'height': height}, color_scheme=theme, locale='fr-FR', timezone_id='Europe/Paris',
                  has_touch=touch, device_scale_factor=1, service_workers='allow' if install else 'block')
     ctx = browser.new_context(**{**copts, **(ctx_opts or {})})

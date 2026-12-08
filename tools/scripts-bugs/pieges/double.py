@@ -2,7 +2,7 @@
 
 Avant chaque clic ou toucher (pas les cases à cocher : deux touchers les remettent comme avant, c'est voulu), le piège
 retient le centre de la cible. 80 ms après le premier, si la même cible est toujours sous le doigt (même élément, ou
-bouton redessiné avec le même data-action et data-id), il touche une deuxième fois au même endroit, comme un vrai
+bouton redessiné avec les mêmes data-* : action, exercice, série, identifiant), il touche une deuxième fois au même endroit, comme un vrai
 doigt (souris au point, pas un clic Playwright qui attendrait). Si la cible a disparu ou est couverte (feuille
 ouverte), rien : ce n'est plus le même bouton.
 
@@ -12,11 +12,18 @@ de l'app (« busy ») le bloquent. Sans latence, le 2e toucher tombait APRÈS la
 chaque appel (bugs.RESEAU_JS), comme une bonne 4G.
 
 Cibles exclues, parce que deux touchers y font deux choses voulues : les bascules (aria-pressed, aria-checked,
-aria-expanded, rôles switch, checkbox, radio, tab), les boutons qui s'ajoutent ou se répètent par nature (data-action
+aria-expanded, rôles switch, checkbox, radio, tab), les zones où le double toucher est un geste (data-like-zone : ❤️ sur
+la séance d'un ami, comme Instagram), les boutons qui s'ajoutent ou se répètent par nature (data-action
 en *add*, *plus*, *minus*, *inc*, *dec*, *step*, attributs data-step, data-wstep, data-qstep, data-d, id en Inc/Dec,
-texte « + » ou « − ») : deux « +10 pompes » font 20, c'est voulu ; et « Retour » (deux touchers remontent deux écrans).
+texte « + » ou « − ») : deux « +10 pompes » font 20, c'est voulu ; « Retour » (deux touchers remontent deux écrans) ;
+les flèches et « Suivant » (data-dir, actions en *next*, *prev*, *week*, *month* : deux touchers avancent de deux, comme
+une page de bienvenue d'iOS).
 Réglages, annulations et suppressions refaits à l'identique (set_*, cancel_*, remove_*…) et lectures ne comptent pas
 comme envois en double : sans effet de plus côté serveur.
+
+Pas de 2e toucher non plus quand le 1er a fait sortir de l'app (lien, App Store, Réglages, feuille de partage : sur
+iPhone l'écran n'est plus là), ni sur un bouton redessiné dans une autre fenêtre (alerte suivante) ; un bouton redessiné
+n'est « le même » que si ses data-* et ceux de ses ancêtres sont les mêmes (ligne suivante venue sous le doigt : non).
 
 Ce qu'il cherche ensuite, à chaque geste :
   - envoi en double : deux appels identiques de suite au faux serveur (window.__sb.calls) qui écrivent (pas les lectures) ;
@@ -29,39 +36,60 @@ import collections
 import json
 import re
 
-from bugs import RESEAU_JS, PiegeBase, ev, json_ou_rien, repos, reseau, stockage
+from bugs import RESEAU_JS, PiegeBase, ev, json_ou_rien, repos, reseau, sans_volatil, stockage
 
 LATENCE_MS = 400
 
 # Lectures et réglages idempotents (refaits à l'identique, sans effet de plus) : jamais des doublons
-LECTURE = re.compile(r'(^set_|_set_|cancel|remove|delete|unblock|leave|^profile_|photos$|state|list|get|feed|search|preview|status|^my_|inbox|threads|overview|seen|mark|badge|refresh|'
+LECTURE = re.compile(r'(^set_|_set_|cancel|remove|delete|unblock|leave|^profile_|photos$|state|list|get|feed|search|preview|status|^my_|inbox|threads|overview|seen|mark|badge|refresh|openSettings|'
                      r'idtoken|getSession|sessions$|messages$|reactions$|activity|weights$|measures$|diet$|check)', re.I)
-VOLATIL = re.compile(r'^(id|uid|_id|key|at|ts|t|date|day|time|when|sid|cid|clientId|created.*|updated.*|start.*|end.*|sent.*|seen.*)$', re.I)
 
-CIBLE_JS = r"""el => {
-  const b = el.closest('button, a, [role], [data-action], input, label') || el;
+CIBLE_JS = r"""el => { const MODALE = '.ios-dialog, .sheet-root, .sess-sheet, .auth, .onb, .tour';
+  // Rien de touchable sous le doigt (fond de page, « click body » pour fermer le clavier) : pas d'action à doubler, et un
+  // double clic y sélectionne un mot (faux positif du 08/12 : « / » du site du coach tapé dans la sélection)
+  const b = el.closest('button, a, [role], [data-action], input, label');
+  if (!b) { window.__bugCible = null; return false; }
   const act = (el.closest('[data-action]') || {}).dataset?.action || '';
   const txt = (b.textContent || '').trim();
   const attrs = [...b.attributes].map(a => a.name + '=' + a.value).join(' ');
-  if (/\b(data-(w|q)?step|data-d=|id=\S*(inc|dec|plus|minus)\b)/i.test(attrs) || /^(back|close|cancel|sheet-close)$/.test(act)
-      || b.closest('[aria-pressed], [aria-checked], [aria-expanded], [role=switch], [role=checkbox], [role=radio], [role=tab], [role=option]')
+  if (/\b(data-(w|q)?step|data-d=|data-dir=|data-z=|data-tunit|id=\S*(inc|dec|plus|minus)\b)/i.test(attrs)
+      || /(^|-)(back|close|cancel)$/.test(act) || /(next|prev|week|month|-kind$)/i.test(act)
+      || b.closest('[aria-pressed], [aria-checked], [aria-expanded], [role=switch], [role=checkbox], [role=radio], [role=tab], [role=option], [data-like-zone]')
       || /^(input|select)$/i.test(b.tagName) || /(add|plus|minus|inc|dec|step|more|less|stepper|toggle|fav|like|react)/i.test(act)
       || /^[+\-−–]/.test(txt)) { window.__bugCible = null; return false; }
-  window.__bugCible = { el, action: (el.closest('[data-action]') || {}).dataset?.action || '',
-  id: (el.closest('[data-id]') || {}).dataset?.id || '' }; return true; }"""
+  window.__bugSortie = 0;
+  window.__bugCible = { el, act: window.__bugSig(el.closest('[data-action]')), modal: el.closest(MODALE) }; return true; }"""
+# Même cible au 2e toucher : le même élément, ou le bouton redessiné avec EXACTEMENT les mêmes data-* (action, exercice,
+# série, identifiant…). Comparer data-action et data-id seuls prenait le ✓ de la série 1 pour celui de la série 2
+# (aucun data-id, le défilement vers la série 1 l'amenait sous le doigt) : faux positif de l'essai du 07/12 (t_views).
 MEME_JS = r"""([x, y]) => { const c = window.__bugCible; const e = document.elementFromPoint(x, y);
-  if (!c || !e) return false;
+  if (!c || !e || window.__bugSortie) return false;
   if (c.el.isConnected && (c.el === e || c.el.contains(e))) return true;
   const a = e.closest('[data-action]');
-  return !!c.action && !!a && a.dataset.action === c.action && ((e.closest('[data-id]') || {}).dataset?.id || '') === c.id; }"""
-
-
-def sans_volatil(v):
-    if isinstance(v, dict):
-        return {k: sans_volatil(x) for k, x in v.items() if not VOLATIL.match(k)}
-    if isinstance(v, list):
-        return [sans_volatil(x) for x in v]
-    return v
+  // Bouton redessiné : dans la même fenêtre (une alerte qui en remplace une autre arrive en glissant sur iOS, jamais
+  // sous un doigt qui rebondit en 80 ms : « OK » de la suivante n'est pas le même bouton)
+  return !!c.act && !!a && window.__bugSig(a) === c.act
+    && a.closest('.ios-dialog, .sheet-root, .sess-sheet, .auth, .onb, .tour') === (c.modal && c.modal.isConnected ? c.modal : null); }"""
+# Le 1er toucher a fait sortir de l'app (lien, App Store, Réglages, feuille de partage d'iOS) : sur iPhone, l'écran n'est
+# plus là pour un 2e toucher. Les coquilles de test répondent tout de suite : sans ce relevé, deux pages ouvertes et deux
+# partages (faux positifs du 08/12 : maj_obligatoire, juridique, retours_coach, social_v2, payant)
+SORTIE_JS = r"""(() => { const marque = () => { window.__bugSortie = Date.now(); };
+  const o = window.open; window.open = function (...a) { marque(); return o.apply(this, a); };
+  if (navigator.share) { const sh = navigator.share.bind(navigator); navigator.share = (...a) => { marque(); return sh(...a); }; }
+  addEventListener('click', ev => { const l = ev.target.closest && ev.target.closest('a[href]');
+    if (l && (l.target === '_blank' || new URL(l.href, location.href).origin !== location.origin)) marque(); }, true);
+  const natif = () => { try { if (typeof Native === 'undefined' || Native.__bugSortie) return;
+    for (const k of Object.keys(Native)) if (typeof Native[k] === 'function' && /(share|open|store|settings|url|link)/i.test(k)) {
+      const f = Native[k]; Native[k] = function (...a) { marque(); return f.apply(this, a); }; }
+    Native.__bugSortie = true; } catch {} };
+  addEventListener('DOMContentLoaded', natif); addEventListener('load', natif); })();"""
+# Signature d'une cible : ses data-* et ceux de ses ancêtres (5 au plus qui en portent) : « Supprimer » de la ligne 5 et
+# celui de la ligne 6 venue à sa place ont le même data-action, pas la même ligne (data-i, data-id sur la ligne :
+# faux positifs du 08/12, éditeur de programme et Mes programmes)
+SIG_JS = r"""(() => { window.__bugSig = n => { const out = [];
+  for (let k = 0; n && n !== document.body && k < 5; n = n.parentElement) {
+    const d = Object.entries(n.dataset || {}); if (d.length) { out.push(d.sort()); k++; } }
+  return JSON.stringify(out); }; })();"""
 
 
 def listes(v, chemin, out):
@@ -104,6 +132,8 @@ class Piege(PiegeBase):
 
     def preparer_contexte(self, ctx):
         ctx.add_init_script(RESEAU_JS)
+        ctx.add_init_script(SIG_JS)
+        ctx.add_init_script(SORTIE_JS)
 
     def avant_action(self, action):
         action.infos['ok'] = False
