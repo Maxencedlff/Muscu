@@ -39,7 +39,10 @@ LECTURE = re.compile(r'(^set_|_set_|cancel|remove|delete|unblock|leave|^profile_
                      r'idtoken|getSession|sessions$|messages$|reactions$|activity|weights$|measures$|diet$|check)', re.I)
 
 CIBLE_JS = r"""el => {
-  const b = el.closest('button, a, [role], [data-action], input, label') || el;
+  // Rien de touchable sous le doigt (fond de page, « click body » pour fermer le clavier) : pas d'action à doubler, et un
+  // double clic y sélectionne un mot (faux positif du 08/12 : « / » du site du coach tapé dans la sélection)
+  const b = el.closest('button, a, [role], [data-action], input, label');
+  if (!b) { window.__bugCible = null; return false; }
   const act = (el.closest('[data-action]') || {}).dataset?.action || '';
   const txt = (b.textContent || '').trim();
   const attrs = [...b.attributes].map(a => a.name + '=' + a.value).join(' ');

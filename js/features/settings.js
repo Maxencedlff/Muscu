@@ -427,6 +427,7 @@ function settingsButtonHtml() {
 }
 
 // ── Actions ─────────────────────────────────────────────────
+let pitchTestRunning = false;   // « Tester les hauteurs » en cours (4 bips, 2,4 s)
 registerActions({
   'set-profile-age': async () => {
     const v = await askProfileNumber({ title: 'Âge', message: `Facultatif, reste sur ${thisPhone()}. Sert aux objectifs de nutrition et au programme sur mesure. Laisse vide pour le supprimer.`,
@@ -476,11 +477,16 @@ registerActions({
     await testRestEndSound();
     if (!$('#sound-diag')?.hidden && !Native.sound.canSelfTest) showSoundDiagnostics();
   },
-  // Quatre bips de 440 à 1320 Hz ; le numéro du bip en cours s'allume (on dit jusqu'où on entend)
+  // Quatre bips de 440 à 1320 Hz ; le numéro du bip en cours s'allume (on dit jusqu'où on entend). Un toucher pendant le
+  // test ne le relance pas : deux suites mêlées (440, 440, 660, 660…) ne disent plus rien (scripts bugs du 08/12, double)
   'sound-test-pitch': async (e, el) => {
-    const steps = el.querySelectorAll('.pitch-steps__n');
-    steps.forEach(n => n.classList.remove('pitch-steps__n--on'));
-    await testPitches(i => steps[i]?.classList.add('pitch-steps__n--on'));
+    if (pitchTestRunning) return;
+    pitchTestRunning = true;
+    try {
+      const steps = el.querySelectorAll('.pitch-steps__n');
+      steps.forEach(n => n.classList.remove('pitch-steps__n--on'));
+      await testPitches(i => steps[i]?.classList.add('pitch-steps__n--on'));
+    } finally { pitchTestRunning = false; }
   },
   'setting-vibrate': () => {
     data.vibrateOn = !data.vibrateOn; save(); render();
