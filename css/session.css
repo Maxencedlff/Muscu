@@ -904,8 +904,9 @@ html.type-xl .order-link { white-space: normal; text-align: left; min-width: 0; 
 .ex-note__text { min-width: 0; overflow-wrap: anywhere; }
 .ex-note__lbl { font-weight: 600; }
 .ex-grip + .ex-note { margin-top: -14px; }
-/* Note tapée puis interrompue (app tuée) : son étiquette en teinte, pour dire qu'elle attend un choix */
-.ex-note--draft .ex-note__lbl, .set-note-prev--draft .set-note-prev__lbl { color: var(--tint); }
+/* Note tapée puis interrompue (app tuée) : son étiquette en couleur du texte (plus marquée que le gris des notes), pour
+   dire qu'elle attend un choix ; jamais l'orange, réservé aux actions */
+.ex-note--draft .ex-note__lbl, .set-note-prev--draft .set-note-prev__lbl { color: var(--label); }
 /* Carte repliée : note sous le résumé (icône grise = étiquette), lien texte « Note » / « Modifier la note » dessous */
 .ex-summary__note { display: flex; align-items: flex-start; gap: 4px; font-size: var(--fs-footnote); line-height: 1.059rem; color: var(--label2); overflow-wrap: anywhere; }
 .ex-summary__note > span { min-width: 0; }

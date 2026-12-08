@@ -293,6 +293,30 @@ def t_sans_module(bench):
         R.check(not page.errors, f'caméra refusée : aucune erreur JS {page.errors[:2]}')
 
 
+def t_brouillon_code(bench):
+    """Chiffres tapés puis app tuée (scripts bugs du 07/12) : rendus dans le champ à la réouverture, effacés au choix."""
+    with bench.frozen_page(NOW, 'webkit', 'iPhone 13', 'dark') as page:
+        off = open_plan(page, 'dark', shell=False)
+        add_food_sheet(page)
+        page.click('.diet-cand--scan')
+        page.wait_for_selector('.ios-dialog__input')
+        page.locator('.ios-dialog__input').press_sequentially('30176204')
+        R.check('30176204' in (page.evaluate("localStorage.getItem('ppl_scan_draft')") or ''), 'code-barres : chiffres gardés à la frappe')
+        page.reload()
+        page.wait_for_selector('#app > *')
+        settle(page)
+        page.evaluate("navigate(makeRoute('diet-plan', 'd_scan01'))")
+        page.wait_for_selector('.diet-plan-view [data-action="diet-add-food"]')
+        add_food_sheet(page)
+        page.click('.diet-cand--scan')
+        page.wait_for_selector('.ios-dialog__input')
+        R.check(page.input_value('.ios-dialog__input') == '30176204', f'code-barres : chiffres rendus après la relance ({page.input_value(".ios-dialog__input")!r})')
+        tap_dialog(page, 'Annuler')
+        settle(page)
+        R.check(page.evaluate("localStorage.getItem('ppl_scan_draft')") is None and not off.calls, 'code-barres : « Annuler » jette le brouillon, rien envoyé')
+        R.check(not page.errors, f'code-barres : aucune erreur JS {page.errors[:2]}')
+
+
 def t_grand_texte(bench):
     """Texte agrandi (33 px) sur iPhone SE : feuille et fiche sans débordement."""
     css = "(() => { const st = document.createElement('style'); st.textContent = 'html { font: 33px -apple-system, system-ui, sans-serif !important; }'; const put = () => { if (!document.documentElement) return false; document.documentElement.appendChild(st); return true; }; if (!put()) new MutationObserver((m, o) => { if (put()) o.disconnect(); }).observe(document, { childList: true }); })()"
@@ -326,4 +350,4 @@ SCAN_DEVICES = 'iPhone 13,iPhone SE,iPhone 17,iPhone 17 Pro Max,iPhone Air'
 if __name__ == '__main__':
     if not os.environ.get('PPL_DEVICES') and not os.environ.get('PPL_DEV'):
         os.environ['PPL_DEVICES'] = SCAN_DEVICES
-    run_main(R, [t_scan, t_pot], once=[t_sans_module, t_grand_texte])
+    run_main(R, [t_scan, t_pot], once=[t_sans_module, t_brouillon_code, t_grand_texte])
