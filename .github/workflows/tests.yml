@@ -51,6 +51,8 @@ jobs:
       - name: Dépendances pour les tests unitaires
         run: npm ci --ignore-scripts
       - name: Tests unitaires
+        env:
+          PPL_BASE_SHA: ${{ github.event.before }}
         run: node tests/unit/run.mjs
       # Postgres local jetable (préinstallé sur ubuntu-latest) : RLS, GRANT et déclencheurs des migrations
       - name: Migrations Supabase (Postgres local, rien d'envoyé au projet)

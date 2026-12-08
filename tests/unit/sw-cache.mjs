@@ -57,16 +57,25 @@ export default function ({ test, assert, ROOT }) {
       const now = parse(read(conf.sw), conf);
       const files = [conf.sw, ...now.list.filter(a => a !== '/').map(a => conf.base + a.replace(/^\//, ''))]
         .filter(f => fs.existsSync(path.join(ROOT, f)));
-      // Base : main ; sur main lui-même (rien d'autre à comparer), le premier parent
-      const bases = head === main ? [`${head}^1`] : ['origin/main'];
-      for (const base of bases) {
+      // Base : main ; sur main lui-même, ses parents. Un commit de fusion poussé en avance rapide a pour 1er parent la
+      // branche (déjà au nouveau nom) et pour autre parent l'ancien main : il suffit que le nom diffère d'UN parent dont
+      // les fichiers ont changé (le main publié), sinon chaque fusion d'une branche à jour échouerait (faux positif du 08/12).
+      // Sur la CI d'un envoi sur main, l'état publié avant l'envoi (github.event.before) est la vraie base.
+      const before0 = process.env.PPL_BASE_SHA;
+      const okBefore = before0 && !/^0+$/.test(before0) && (() => { try { git(ROOT, 'cat-file', '-e', `${before0}^{commit}`); return true; } catch { return false; } })();
+      const parents = head === main ? (okBefore ? [before0] : git(ROOT, 'rev-list', '--parents', '-n', '1', head).split(' ').slice(1)) : ['origin/main'];
+      const errsHere = [];
+      let okParent = false;
+      for (const base of parents) {
         let before;
         try { before = parse(git(ROOT, 'show', `${base}:${conf.sw}`), conf); } catch { continue; }
         const changed = git(ROOT, 'diff', '--name-only', base, '--', ...files).split('\n').filter(Boolean)
           .filter(f => f !== conf.sw || JSON.stringify(parse(read(f), conf).list) !== JSON.stringify(before.list));
         if (changed.length && now.cache === before.cache)
-          errs.push(`${conf.sw} : ${conf.cacheVar} = '${now.cache}' comme ${base}, mais ${changed.length} fichier(s) en cache changé(s) : ${changed.slice(0, 5).join(', ')}`);
+          errsHere.push(`${conf.sw} : ${conf.cacheVar} = '${now.cache}' comme ${base}, mais ${changed.length} fichier(s) en cache changé(s) : ${changed.slice(0, 5).join(', ')}`);
+        else okParent = true;
       }
+      if (!okParent) errs.push(...errsHere);
     }
     assert.deepEqual(errs, []);
   });
