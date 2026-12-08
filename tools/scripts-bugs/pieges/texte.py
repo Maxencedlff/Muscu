@@ -11,7 +11,8 @@ piège cherche (une fois l'app au repos) :
 PPL_BUG_CAPTURES=1 : capture de chaque écran relevé, pour les regarder (clair et sombre). Chaque constat n'est noté
 qu'une fois par test. Avant le geste et pas après : les vérifications du test qui suivent un
 geste (animation du cœur, fondu) ne doivent pas attendre le relevé du piège (faux positifs de l'essai du 07/12,
-t_double_toucher). Un contexte en paysage garde son orientation (667 × 375 : t_landscape).
+t_double_toucher). Un contexte en paysage garde l'écran choisi par le test (t_landscape vérifie la mise en page de
+l'iPhone 13 en paysage, pas celle de l'iPhone SE).
 """
 import os
 
@@ -112,11 +113,10 @@ class Piege(PiegeBase):
         self.vus = set()
 
     def options_contexte(self, opts):
-        if opts.get('is_mobile'):
-            v = opts.get('viewport') or {}
-            se = dict(SE) if v.get('width', 0) <= v.get('height', 1) else {'width': SE['height'], 'height': SE['width']}
-            opts['viewport'] = dict(se)
-            opts['screen'] = dict(se)
+        v = opts.get('viewport') or {}
+        if opts.get('is_mobile') and v.get('width', 0) <= v.get('height', 1):   # paysage : l'écran choisi par le test est gardé
+            opts['viewport'] = dict(SE)
+            opts['screen'] = dict(SE)
         return opts
 
     def preparer_contexte(self, ctx):
@@ -126,14 +126,20 @@ class Piege(PiegeBase):
         if self.m.tirage():
             self.relever(action.page)
 
+    def apres_action(self, action):
+        # Mode captures (pour regarder, pas pour trier) : aussi l'écran juste après le geste, celui qu'un test quitte
+        # sans geste (évaluation, retour) ne serait sinon jamais vu ; le minutage du test n'y compte plus
+        if os.environ.get('PPL_BUG_CAPTURES'):
+            self.relever(action.page, 'ecran-apres')
+
     def fin_contexte(self, ctx):
         for page in ctx.pages:
             self.relever(page)
 
-    def relever(self, page):
+    def relever(self, page, nom='ecran'):
         repos(page, 5000)
         if os.environ.get('PPL_BUG_CAPTURES'):   # voir chaque écran en grand texte (captures/…-ecran-….png), constat ou non
-            self.m.capture(page, 'ecran')
+            self.m.capture(page, nom)
         try:
             constats = ev(page, CONSTATS_JS)
         except Exception:
