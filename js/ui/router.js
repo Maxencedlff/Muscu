@@ -378,7 +378,10 @@ function show(dir = 'none') {
   document.documentElement.dataset.navDir = dir;
   try {
     const vt = document.startViewTransition(update);
-    vt.finished.finally(() => { delete document.documentElement.dataset.navDir; });
+    // Une navigation pendant une transition (toucher d'une notification, double toucher) annule la précédente :
+    // ready et finished rejettent alors en AbortError, sans conséquence ; rejet capté pour ne pas remonter d'erreur
+    vt.ready.catch(() => {});
+    vt.finished.catch(() => {}).finally(() => { delete document.documentElement.dataset.navDir; });
   } catch { update(); }
 }
 
