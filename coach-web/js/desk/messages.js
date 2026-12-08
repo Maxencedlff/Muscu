@@ -173,7 +173,7 @@ function deskChatListHtml(activeId) {
   const rows = deskChatRows(view.dash, ms.q, Date.now());
   const items = rows.map(x => `<li><a class="row msg-row${x.id === activeId ? ' on' : ''}" href="#/messages/${encodeURIComponent(x.id)}"${x.id === activeId ? ' aria-current="true"' : ''}>
       ${deskAvatar(x.name)}<span class="grow"><span class="mr-top"><b${x.unread ? ' class="unr"' : ''}>${esc(x.name)}</b><span class="t2">${esc(x.time)}</span></span>
-      <span class="t2 prev${x.unread ? ' strong' : ''}">${esc(x.preview)}</span></span>
+      <span class="t2 prev${x.unread ? ' strong' : ''}" dir="auto">${esc(x.preview)}</span></span>
       ${x.unread ? `<span class="badge" aria-label="${esc(plural(x.unread, 'message non lu', 'messages non lus'))}">${x.unread}</span>` : ''}</a></li>`).join('');
   return `<h1 class="title" id="h-msg">Messages</h1>
     <label class="search msg-search">${deskIcon('search', 'sm')}<span class="sr">Rechercher un élève</span><input id="mq" type="search" placeholder="Rechercher un élève" value="${esc(ms.q)}" autocomplete="off" maxlength="${SEARCH_MAX}"></label>
@@ -184,7 +184,7 @@ function deskChatListHtml(activeId) {
 
 function deskBubbleHtml(m) {
   const t = fmtTime(m.at);
-  return `<div class="bub ${m.mine ? 'tx' : 'rx'}" data-mid="${m.id}"><p><span class="sr">${m.mine ? 'Toi' : 'Message reçu'}, ${esc(t)} : </span>${esc(m.body)}</p><small aria-hidden="true">${esc(t)}</small></div>`;
+  return `<div class="bub ${m.mine ? 'tx' : 'rx'}" data-mid="${m.id}"><p dir="auto"><span class="sr" dir="ltr">${m.mine ? 'Toi' : 'Message reçu'}, ${esc(t)} : </span>${esc(m.body)}</p><small aria-hidden="true">${esc(t)}</small></div>`;
 }
 function deskEventHtml(e, id, name) {
   if (e.type === 'checkin') {
@@ -192,12 +192,12 @@ function deskEventHtml(e, id, name) {
       <a class="btn link" href="#/eleve/${encodeURIComponent(id)}/bilans/${encodeURIComponent(e.id)}">${e.replied ? 'Ouvrir le bilan' : 'Répondre au bilan'}</a></div>`;
   }
   const open = ms.note?.sid === e.id;
-  const head = `<div class="ref">${deskIcon('programmes', 'sm')}<span class="grow">${esc(`Séance « ${e.label} » terminée à ${fmtTime(e.at)}`)}${e.note && !open ? `<span class="ref-note">${esc(`Ton commentaire : « ${e.note} »`)}</span>` : ''}</span>
+  const head = `<div class="ref">${deskIcon('programmes', 'sm')}<span class="grow">${esc(`Séance « ${e.label} » terminée à ${fmtTime(e.at)}`)}${e.note && !open ? `<span class="ref-note" dir="auto">${esc(`Ton commentaire : « ${e.note} »`)}</span>` : ''}</span>
     ${open ? '' : `<button type="button" class="btn link" data-ms="note-open" data-sid="${esc(e.id)}">${e.note ? 'Modifier le commentaire' : 'Commenter la séance'}</button>`}</div>`;
   if (!open) return head;
   const len = Array.from(ms.note.text).length;
   return `${head}<div class="note-ed group pad"><label class="fld sm" for="note-in"><span>${esc(`Commentaire sur la séance « ${e.label} »`)}</span></label>
-    <textarea id="note-in" rows="3" maxlength="${COACH_NOTE_MAX}" placeholder="Ex : garde 2 minutes de repos sur le squat." aria-describedby="note-count">${esc(ms.note.text)}</textarea>
+    <textarea dir="auto" id="note-in" rows="3" maxlength="${COACH_NOTE_MAX}" placeholder="Ex : garde 2 minutes de repos sur le squat." aria-describedby="note-count">${esc(ms.note.text)}</textarea>
     <p class="gfoot flat" id="note-count">${len} sur ${COACH_NOTE_MAX} caractères. ${esc(name)} le voit sous sa séance.</p>
     <div class="ck-acts"><button type="button" class="btn" data-ms="note-cancel">Annuler</button>
       ${e.note ? `<button type="button" class="btn danger" data-ms="note-del" ${ms.noteBusy ? 'disabled' : ''}>Supprimer</button>` : ''}
@@ -231,7 +231,7 @@ function deskThreadHtml(id, { inFiche = false } = {}) {
     ${off ? `<p class="chat-off"><span class="grow">${esc(`Notifications coupées chez ${name} : ton message sera là dès que ${name} ouvrira l'app.`)}</span>
       <button type="button" class="btn link" data-ms="nudge">${esc(`Copier un mot pour prévenir ${name}`)}</button></p>` : ''}
     <div class="chat-in"><label class="sr" for="chat-in">${esc(`Message à ${name}`)}</label>
-      <textarea id="chat-in" data-key="${esc(id)}" rows="1" placeholder="${esc(`Écrire à ${name}`)}" autocomplete="off" aria-describedby="chat-count chat-help"${cnt.over ? ' aria-invalid="true"' : ''}>${esc(draft)}</textarea>
+      <textarea dir="auto" id="chat-in" data-key="${esc(id)}" rows="1" placeholder="${esc(`Écrire à ${name}`)}" autocomplete="off" aria-describedby="chat-count chat-help"${cnt.over ? ' aria-invalid="true"' : ''}>${esc(draft)}</textarea>
       <button type="button" class="send" data-ms="send" aria-label="Envoyer le message" ${c.sending || chatProblem(draft) ? 'disabled' : ''}>${deskIcon('send')}</button></div>
     ${ms.failed?.id === id ? `<p class="chat-fail" role="alert"><span class="grow">${esc(deskChatFailText(ms.failed.kind))}</span><button type="button" class="btn link" data-ms="send" ${c.sending ? 'disabled' : ''}>Réessayer</button></p>` : ''}
     <p class="chat-cnt${cnt.over ? ' over' : ''}" id="chat-count" aria-live="polite">${esc(cnt.text)}</p>

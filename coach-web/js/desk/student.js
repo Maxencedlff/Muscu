@@ -68,7 +68,7 @@ function deskStudentHtml(d, ui, tab = 'weeks') {
   const sinceTxt = r.st.since ? `suivi depuis le ${fmtDate(Date.parse(r.st.since), 'short')}` : '';
   const sub = [r.phase?.text, sinceTxt].filter(Boolean).join(' · ');
   const head = `<div class="crumb"><a href="#/">${deskIcon('back', 'xs')}Élèves</a></div>
-  <div class="head st-head">${deskAvatar(r.name, 'lg')}<div class="grow"><h1>${esc(r.name)}</h1><div class="sub">${esc(sub)}</div></div>
+  <div class="head st-head">${deskAvatar(r.name, 'lg')}<div class="grow"><h1 dir="auto" title="${esc(r.name)}">${esc(r.name)}</h1><div class="sub">${esc(sub)}</div></div>
     <div class="head-btns">${tab === 'messages' ? '' : `<a class="btn" href="${base}/messages">${deskIcon('messages', 'sm')}Écrire</a>`}
       ${deskVisioBtnHtml(r)}<button type="button" class="btn tint" data-pg="send-mine">${deskIcon('send', 'sm')}Envoyer un programme</button></div></div>
   ${deskVisioPlanHtml(r)}${deskDraftBannerHtml({ sid: r.id })}<div class="tabs"><div class="seg" role="tablist" aria-label="Fiche de ${esc(r.name)}">${tabs}</div></div>`;

@@ -197,7 +197,7 @@ function deskDtEditorHtml(r) {
       </div>
       <aside class="dt-side" aria-label="Bilan et objectifs">${deskDtSummaryHtml(s, dayName)}${deskDtTargetsHtml(day, dayName)}
         <section class="gblock"><h3 class="gh"><label for="dt-consigne">Consigne du plan</label></h3>
-          <textarea id="dt-consigne" class="dt-ta" data-dt-f="consigne" rows="3" maxlength="${CONSIGNE_MAX}" placeholder="Par exemple : bois un grand verre d'eau à chaque repas">${esc(plan.consigne || '')}</textarea>
+          <textarea dir="auto" id="dt-consigne" class="dt-ta" data-dt-f="consigne" rows="3" maxlength="${CONSIGNE_MAX}" placeholder="Par exemple : bois un grand verre d'eau à chaque repas">${esc(plan.consigne || '')}</textarea>
           <div class="gfoot">${esc(`Lue par l'élève sous le nom du plan. ${CONSIGNE_MAX} caractères au plus.`)}</div></section>
         ${dt.src === 'account' ? '<div class="gblock"><button type="button" class="btn danger wide" data-dt="delete">' + deskIcon('trash', 'sm') + 'Supprimer ce plan</button></div>' : ''}
       </aside>
@@ -220,7 +220,7 @@ function deskDtMealHtml(day, m, i, n, plan) {
   const items = m.items.map(it => deskDtItemHtml(m, it, others)).join('');
   const opts = open ? `<div class="dt-opts" id="dt-opts-${id}" role="group" aria-label="${esc(`Options de ${m.name}`)}">
       <div class="fld sm"><label for="dt-mn-${id}">Nom du repas</label><input id="dt-mn-${id}" data-dt-f="mealname" data-meal="${esc(m.id)}" maxlength="${DIET_NAME_MAX}" autocomplete="off" value="${esc(m.name)}"></div>
-      <div class="fld sm"><label for="dt-note-${id}">Consigne du repas</label><textarea id="dt-note-${id}" class="dt-ta" data-dt-f="mealnote" data-meal="${esc(m.id)}" rows="2" maxlength="${DIET_NOTE_MAX}" placeholder="Par exemple : 1 h avant la séance">${esc(m.note || '')}</textarea></div>
+      <div class="fld sm"><label for="dt-note-${id}">Consigne du repas</label><textarea dir="auto" id="dt-note-${id}" class="dt-ta" data-dt-f="mealnote" data-meal="${esc(m.id)}" rows="2" maxlength="${DIET_NOTE_MAX}" placeholder="Par exemple : 1 h avant la séance">${esc(m.note || '')}</textarea></div>
       <div class="ck-acts">
         <button type="button" class="btn" data-dt="meal-up" data-meal="${esc(m.id)}" ${i === 0 ? 'aria-disabled="true"' : ''}>${deskIcon('up', 'sm')}Monter</button>
         <button type="button" class="btn" data-dt="meal-down" data-meal="${esc(m.id)}" ${i === n - 1 ? 'aria-disabled="true"' : ''}>${deskIcon('down', 'sm')}Descendre</button>
@@ -232,7 +232,7 @@ function deskDtMealHtml(day, m, i, n, plan) {
     <div class="dt-mh">
       <button type="button" class="ck-grip dt-grip" id="dt-grip-${id}" data-dt-grip="${esc(m.id)}" aria-label="${esc(`Déplacer ${m.name}, position ${i + 1} sur ${n}`)}" aria-describedby="dt-grip-help">${deskIcon('grip', 'sm')}</button>
       <div class="grow"><h3 class="dt-mt">${esc(m.name)}</h3><span class="t2 num">${m.items.length ? dtPair(esc(`${dtN(t.kcal)} kcal · ${dtMacros(t)}`), esc(`${dtN(t.kcal)} kilocalories, ${dtMacrosSpoken(t)}`)) : 'Aucun aliment'}</span>
-        ${m.note && !open ? `<span class="cons">${esc(`« ${m.note} »`)}</span>` : ''}</div>
+        ${m.note && !open ? `<span class="cons" dir="auto">${esc(`« ${m.note} »`)}</span>` : ''}</div>
       <button type="button" class="btn link" data-dt="opts" data-meal="${esc(m.id)}" id="dt-ob-${id}" aria-expanded="${open}" aria-controls="dt-opts-${id}">Options<span class="sr">${esc(`, ${m.name}`)}</span></button>
     </div>
     ${opts}
@@ -252,7 +252,7 @@ function deskDtItemHtml(m, it, others) {
     : '<span class="muted">g</span>';
   const move = others.length ? deskCkSelectHtml(`dt-mv-${id}`, `Déplacer ${name} vers un autre repas`, [['', 'Déplacer…'], ...others.map(o => [o.id, o.name])], '', `data-dt-f="move" data-meal="${esc(m.id)}" data-item="${esc(it.id)}"`) : '';
   return `<li class="dt-it">
-    <div class="dt-in"><b>${esc(name)}</b><small>${esc(`${src}${it.ecalc ? ' · kcal calculées' : ''}${it.por ? ` · ${dietQtyText(it)}` : ''}`)}</small></div>
+    <div class="dt-in"><b dir="auto">${esc(name)}</b><small>${esc(`${src}${it.ecalc ? ' · kcal calculées' : ''}${it.por ? ` · ${dietQtyText(it)}` : ''}`)}</small></div>
     <div class="dt-q"><input class="in w" id="dt-q-${id}" data-dt-f="qty" data-meal="${esc(m.id)}" data-item="${esc(it.id)}" inputmode="decimal" autocomplete="off" value="${esc(dtQtyField(it))}" aria-label="${esc(`Quantité de ${name}, en ${it.por ? it.por.pl : 'grammes'}`)}">${unitSel}</div>
     <div class="dt-k num"><b>${dtPair(esc(`${dtN(mac.kcal)} kcal`), esc(`${dtN(mac.kcal)} kilocalories`))}</b><small>${dtPair(esc(dtMacros(mac)), esc(dtMacrosSpoken(mac)))}</small></div>
     <div class="dt-a"><button type="button" class="btn link" data-dt="swap" data-meal="${esc(m.id)}" data-item="${esc(it.id)}">Équivalents<span class="sr">${esc(` de ${name}`)}</span></button>${move}

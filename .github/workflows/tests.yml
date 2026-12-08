@@ -315,6 +315,14 @@ jobs:
           PPL_ENGINES: ${{ matrix.engine }}
           HOME: /root
         run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_textes.py
+      # Tour « site coach, données extrêmes » du 08/12 : charge hors limites gardée avec un message, séries et reps
+      # ramenées aux règles avec un message, pseudo de 20 lettres coupé, nom sans espace, 60 exercices reçus, arabe
+      - name: Données extrêmes du site coach, ${{ matrix.engine }}
+        timeout-minutes: 6
+        env:
+          PPL_ENGINES: ${{ matrix.engine }}
+          HOME: /root
+        run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_extremes.py
       # Visio (docs/VISIO.md) : l'app et le site s'appellent pour de vrai (WebRTC entre deux Chromium, fausses caméras),
       # sombre et clair ; Chromium seulement (seul moteur avec de faux périphériques de capture en ligne de commande)
       - name: Visio coach ↔ élève, app contre site (WebRTC réel, fausses caméras)

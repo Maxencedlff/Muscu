@@ -47,7 +47,7 @@ function deskLoadsHtml(r, loads) {
   const rows = list.map((x, i) => {
     const on = x === sel, last = x.points[x.points.length - 1], ch = exerciseLoadChange(x);
     return `<button type="button" class="row ld-row${on ? ' on' : ''}" id="ld-${i}" data-ld="pick" data-key="${esc(x.key)}" aria-pressed="${on}">
-      <span class="grow"><span class="blk">${esc(x.name)}</span><span class="t2 num blk">${esc(`${fmtNum(last.kg, 1)} kg × ${last.reps}`)} · ${esc(ch ? deskLdChange(ch) : plural(x.points.length, 'séance', 'séances'))}</span></span>
+      <span class="grow"><span class="blk" dir="auto">${esc(x.name)}</span><span class="t2 num blk">${esc(`${fmtNum(last.kg, 1)} kg × ${last.reps}`)} · ${esc(ch ? deskLdChange(ch) : plural(x.points.length, 'séance', 'séances'))}</span></span>
       ${on ? deskIcon('check', 'sm') : ''}</button>`;
   }).join('');
   const more = loads.length > DESK_LD_SHOWN ? `<button type="button" class="btn link more" id="ld-more" data-ld="more" aria-expanded="${deskLd.all}">${deskLd.all ? 'Voir moins d\'exercices' : `Voir les ${loads.length} exercices`}</button>` : '';
