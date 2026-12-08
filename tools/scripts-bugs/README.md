@@ -23,6 +23,15 @@ PPL_URL=http://127.0.0.1:<port>/ PPL_DEVICES='iPhone 13' PPL_THEMES=dark PPL_JOB
 # rapport : $PPL_SCRATCH/scripts-bugs-rapport/rapport.html (et .md)
 ```
 
+Site du coach (`tests/test_coach_web*.py`, hors de `run_all.py`) : lot `coach`, seul ou avec d'autres, et toujours
+compris quand aucun lot n'est donné. Chaque fichier tourne seul, dans un moteur (`PPL_ENGINES`, défaut chromium) ;
+chaque `open_desk()` est un test pour le moteur, `check()` lui passe ses échecs, et un piège qui arrête un test arrête le
+fichier sans échec (ses cas s'enchaînent dans un seul `main()`).
+
+```sh
+PPL_URL=http://127.0.0.1:<port>/ python3 tools/scripts-bugs/lancer.py --pieges tue,deux coach
+```
+
 Sur GitHub : workflow **Scripts bugs** (`.github/workflows/scripts-bugs.yml`), chaque nuit et à la demande
 (choix des pièges, des parts, des lots et de la graine). Matrice piège × part, rapport en artefact
 `scripts-bugs-rapport` et dans le résumé du run. Ne publie rien, aucun secret.
@@ -37,13 +46,14 @@ Sur GitHub : workflow **Scripts bugs** (`.github/workflows/scripts-bugs.yml`), c
 
 | Piège | Ce qu'il fait | Ce qu'il signale lui-même |
 |---|---|---|
-| `tue` | à un geste tiré au hasard : arrière-plan, stockage gelé (processus tué), rechargement ; puis le test s'arrête | saisie perdue, clé effacée ou données raccourcies au redémarrage, changement en mémoire jamais enregistré |
+| `tue` | à un geste tiré au hasard : arrière-plan, stockage gelé (processus tué), rechargement ; puis le test s'arrête. Le faux serveur (compte, site du coach) garde son état d'un chargement à l'autre, comme un vrai serveur | saisie perdue, clé effacée ou données raccourcies au redémarrage, changement en mémoire jamais enregistré |
 | `reseau` | coupe le réseau 1 à 3 gestes (faux serveur, autres origines, `navigator.onLine`, événements) | — (erreurs JS et vérifications en échec) |
-| `lent` | 2 à 3 s de plus sur chaque appel au serveur, 1 à 3 gestes | — |
+| `lent` | 2 à 3 s de plus sur chaque appel au serveur, 1 à 3 gestes ; un appel qui suit le précédent de moins de 1,5 s attend 3 fois moins (200 ms au moins) | — |
 | `double` | chaque toucher est refait 80 ms après au même point, si la même cible y est encore | envoi en double au serveur, doublon dans les données |
 | `horloge` | `minuit`, `finmois`, `an`, `3mois`, `fuseau` (UTC+14) ; données des tests décalées pareil | — |
 | `texte` | racine à 28 px, écran de l'iPhone SE | textes coupés, textes qui se chevauchent, page plus large que l'écran |
 | `onglet` | arrière-plan 0,2 à 2 s puis retour, au hasard | saisie effacée, clé effacée, données raccourcies |
+| `deux` | une fois par test connecté : second appareil sur le même compte, monté comme le premier juste avant un geste, qui rejoue ce geste ; séances dans un serveur partagé, synchros A, B, A, B | perte, résurrection, doublon après synchro ; appareils différents après synchro |
 
 Pour tous, le moteur note aussi chaque **erreur JS** de la page (avec l'étape) et chaque **vérification du test en
 échec** (`Results.check`), avec l'étape, les derniers gestes et une capture.
@@ -108,14 +118,19 @@ class Piege(PiegeBase):
 ```
 
 `action` : `genre` (`clic`, `saisie`, `touche`), `methode` (`click`, `fill`…), `cible` (sélecteur), `page`, `locator`
-(quand on peut le retrouver), `etape`, et `infos`, un carnet libre entre `avant_action` et `apres_action`.
+(quand on peut le retrouver), `args`, `kwargs` et `sur_page` (pour rejouer le geste ailleurs : sur `Page`, `args[0]` est
+le sélecteur), `etape`, et `infos`, un carnet libre entre `avant_action` et `apres_action`. Un contexte garde ses options
+(`_bug_opts`), son navigateur (`_bug_browser`) et, comme chaque page, les scripts posés par le test (`_bug_scripts`) :
+de quoi monter un second appareil identique.
 
 Le moteur (`self.m`) donne : `tirage(p=None)`, `rng` (hasard du test), `signaler(page, titre, details, gravite,
 capture=True)`, `declenches`, `test` (fichier, test, appareil, thème). Pour arrêter un test que le piège a rendu
 impossible à continuer (page rechargée au milieu d'un parcours) : `raise FinDuTest()` ; il n'est pas compté en échec.
 Outils communs de `bugs.py` : `ev(page, js, arg)` (evaluate brut), `repos(page)` (attendre l'app au repos sans
 échouer), `stockage(page)`, `tableaux_stockage`, `retrecis` (données raccourcies), `visibilite(page, 'hidden')` avec
-`VISIBILITE_JS`, `reseau(page, coupe, lent)` avec `RESEAU_JS`, `CHAMPS_JS` (saisies à l'écran).
+`VISIBILITE_JS`, `reseau(page, coupe, lent)` avec `RESEAU_JS`, `CHAMPS_JS` (saisies à l'écran),
+`garder_faux_serveur(page)` (état du faux serveur rendu au prochain chargement, avec `ETAT_SB_JS` et `RESTAURE_SB_JS`),
+`sans_volatil` (contenu sans identifiants ni horodatages, pour comparer).
 
 Règles :
 - **Rejouable** : tout hasard passe par `self.m.tirage()` ou `self.m.rng`, jamais `random` seul.

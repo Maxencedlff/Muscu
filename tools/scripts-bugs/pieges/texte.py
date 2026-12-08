@@ -2,12 +2,15 @@
 
 Chaque contexte de téléphone (is_mobile) prend l'écran de l'iPhone SE récent (375 × 667) ; tous les contextes ont
 la racine à 28 px (comme Réglages › Accessibilité › Taille du texte, que l'app lit par la taille de police de html).
-Après chaque geste, une fois l'app au repos, le piège cherche :
+Juste AVANT chaque geste (l'écran que l'utilisateur a sous les yeux quand il agit), et sur le dernier écran du test, le
+piège cherche (une fois l'app au repos) :
   - textes coupés : points de suspension CSS ou ligne sans retour qui déborde (même règle que verif_ui --ux) ;
   - textes qui se chevauchent : deux textes visibles dont les lignes se recouvrent, dans le même calque (pas un
     contenu qui défile sous la barre d'onglets) ;
   - page plus large que l'écran (défilement horizontal).
-Chaque constat n'est noté qu'une fois par test.
+Chaque constat n'est noté qu'une fois par test. Avant le geste et pas après : les vérifications du test qui suivent un
+geste (animation du cœur, fondu) ne doivent pas attendre le relevé du piège (faux positifs de l'essai du 07/12,
+t_double_toucher). Un contexte en paysage garde son orientation (667 × 375 : t_landscape).
 """
 from bugs import PiegeBase, ev, repos
 
@@ -17,12 +20,20 @@ TAILLE = '28px'
 # 8 à 14 px impossibles sur un iPhone que l'app accepte.
 SE = {'width': 375, 'height': 667}
 
+# Racine à 28 px dès que le document existe (avant le premier script de l'app, comme iOS qui connaît la taille du texte au
+# lancement), puis checkTypeSize() redit à l'app sa taille (classes type-xl, type-xxl). Essai du 07/12 : posée seulement à
+# DOMContentLoaded après seed() (page chargée depuis manifest.json), la feuille arrivait après la lecture de la taille par
+# l'app : texte à 28 px SANS type-xl, mise en page impossible sur un iPhone (« 32,5 … », « kg par haltère » sur « Reps »).
 CSS_JS = r"""(() => {
-  const css = 'html { font-size: %s !important; }';
-  const put = () => { try { const s = new CSSStyleSheet(); s.replaceSync(css);
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; } catch {} };
-  if (document.documentElement) put(); else addEventListener('DOMContentLoaded', put);
-  addEventListener('DOMContentLoaded', () => { try { if (typeof checkTypeSize === 'function') checkTypeSize(); } catch {} });
+  let s;
+  try { s = new CSSStyleSheet(); s.replaceSync('html { font-size: %s !important; }'); } catch { return; }
+  const put = () => { try { if (!document.adoptedStyleSheets.includes(s)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; } catch {} };
+  const dire = () => { try { if (typeof checkTypeSize === 'function' && checkTypeSize() && typeof render === 'function') render(); } catch {} };
+  put();
+  const mo = new MutationObserver(put);
+  mo.observe(document, { childList: true, subtree: true });
+  addEventListener('DOMContentLoaded', () => { mo.disconnect(); put(); dire(); });
+  addEventListener('load', () => { put(); dire(); });
 })();""" % TAILLE
 
 CONSTATS_JS = r"""() => {
@@ -99,17 +110,24 @@ class Piege(PiegeBase):
 
     def options_contexte(self, opts):
         if opts.get('is_mobile'):
-            opts['viewport'] = dict(SE)
-            opts['screen'] = dict(SE)
+            v = opts.get('viewport') or {}
+            se = dict(SE) if v.get('width', 0) <= v.get('height', 1) else {'width': SE['height'], 'height': SE['width']}
+            opts['viewport'] = dict(se)
+            opts['screen'] = dict(se)
         return opts
 
     def preparer_contexte(self, ctx):
         ctx.add_init_script(CSS_JS)
 
-    def apres_action(self, action):
-        if not self.m.tirage():
-            return
-        page = action.page
+    def avant_action(self, action):
+        if self.m.tirage():
+            self.relever(action.page)
+
+    def fin_contexte(self, ctx):
+        for page in ctx.pages:
+            self.relever(page)
+
+    def relever(self, page):
         repos(page, 5000)
         try:
             constats = ev(page, CONSTATS_JS)

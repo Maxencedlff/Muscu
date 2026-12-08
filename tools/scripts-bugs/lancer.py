@@ -118,7 +118,11 @@ def un_piege(spec, args, sortie):
     dossier = os.path.join(sortie, nom)
     shutil.rmtree(dossier, ignore_errors=True)
     os.makedirs(dossier)
-    principal = os.path.join(dossier, 'principal')
+    # Fichiers de travail des tests (PPL_SCRATCH) hors du dossier de sortie : sur GitHub, la sortie est dans le dépôt, et
+    # t_service_worker, qui recopie le dépôt dans PPL_SCRATCH, s'y recopiait lui-même sans fin (« normal » à l'essai du 07/12)
+    travail = os.path.join(os.environ.get('PPL_SCRATCH', '/tmp/ppl-tests'), 'scripts-bugs-travail', nom)
+    shutil.rmtree(travail, ignore_errors=True)
+    principal = os.path.join(travail, 'principal')
     env = {**os.environ, 'PPL_BUG': spec, 'PPL_BUG_GRAINE': str(args.graine), 'PPL_RETRY': '0', 'PPL_SCRATCH': principal}
     if args.part:
         env['PPL_SHARD'] = args.part
@@ -157,8 +161,8 @@ def un_piege(spec, args, sortie):
     temoin, rejeu = set(), set()
     def rejouer(proc):
         tag = re.sub(r'\W+', '_', '-'.join(proc))
-        s1 = os.path.join(dossier, 'temoin', tag)
-        s2 = os.path.join(dossier, 'rejeu', tag)
+        s1 = os.path.join(travail, 'temoin', tag)
+        s2 = os.path.join(travail, 'rejeu', tag)
         c1, _ = lancer_processus(proc, {'PPL_BUG': 'aucun', 'PPL_BUG_GRAINE': str(args.graine)}, s1, args.timeout)
         c2, _ = lancer_processus(proc, {'PPL_BUG': spec, 'PPL_BUG_GRAINE': str(args.graine)}, s2, args.timeout)
         return proc, c1, evenements(s1), evenements(s2)
@@ -204,7 +208,7 @@ def un_piege(spec, args, sortie):
            'processus_rejoues': len(a_rejouer), 'constats': constats}
     with open(os.path.join(dossier, 'resultat.json'), 'w', encoding='utf-8') as fh:
         json.dump(res, fh, ensure_ascii=False, indent=1)
-    shutil.rmtree(os.path.join(dossier, 'temoin'), ignore_errors=True)
+    shutil.rmtree(travail, ignore_errors=True)
     n = {c: sum(1 for x in constats if x['classe'] == c) for c in ('piège', 'normal', 'instable')}
     print(f'Piège {spec} : {res["tests"]} tests, {res["declenches"]} déclenchements ; constats : {n["piège"]} dus au piège, '
           f'{n["normal"]} normaux, {n["instable"]} instables ({res["duree"]} s)', flush=True)

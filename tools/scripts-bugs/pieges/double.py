@@ -2,7 +2,7 @@
 
 Avant chaque clic ou toucher (pas les cases à cocher : deux touchers les remettent comme avant, c'est voulu), le piège
 retient le centre de la cible. 80 ms après le premier, si la même cible est toujours sous le doigt (même élément, ou
-bouton redessiné avec le même data-action et data-id), il touche une deuxième fois au même endroit, comme un vrai
+bouton redessiné avec les mêmes data-* : action, exercice, série, identifiant), il touche une deuxième fois au même endroit, comme un vrai
 doigt (souris au point, pas un clic Playwright qui attendrait). Si la cible a disparu ou est couverte (feuille
 ouverte), rien : ce n'est plus le même bouton.
 
@@ -12,7 +12,8 @@ de l'app (« busy ») le bloquent. Sans latence, le 2e toucher tombait APRÈS la
 chaque appel (bugs.RESEAU_JS), comme une bonne 4G.
 
 Cibles exclues, parce que deux touchers y font deux choses voulues : les bascules (aria-pressed, aria-checked,
-aria-expanded, rôles switch, checkbox, radio, tab), les boutons qui s'ajoutent ou se répètent par nature (data-action
+aria-expanded, rôles switch, checkbox, radio, tab), les zones où le double toucher est un geste (data-like-zone : ❤️ sur
+la séance d'un ami, comme Instagram), les boutons qui s'ajoutent ou se répètent par nature (data-action
 en *add*, *plus*, *minus*, *inc*, *dec*, *step*, attributs data-step, data-wstep, data-qstep, data-d, id en Inc/Dec,
 texte « + » ou « − ») : deux « +10 pompes » font 20, c'est voulu ; et « Retour » (deux touchers remontent deux écrans).
 Réglages, annulations et suppressions refaits à l'identique (set_*, cancel_*, remove_*…) et lectures ne comptent pas
@@ -43,16 +44,19 @@ CIBLE_JS = r"""el => {
   const txt = (b.textContent || '').trim();
   const attrs = [...b.attributes].map(a => a.name + '=' + a.value).join(' ');
   if (/\b(data-(w|q)?step|data-d=|id=\S*(inc|dec|plus|minus)\b)/i.test(attrs) || /^(back|close|cancel|sheet-close)$/.test(act)
-      || b.closest('[aria-pressed], [aria-checked], [aria-expanded], [role=switch], [role=checkbox], [role=radio], [role=tab], [role=option]')
+      || b.closest('[aria-pressed], [aria-checked], [aria-expanded], [role=switch], [role=checkbox], [role=radio], [role=tab], [role=option], [data-like-zone]')
       || /^(input|select)$/i.test(b.tagName) || /(add|plus|minus|inc|dec|step|more|less|stepper|toggle|fav|like|react)/i.test(act)
       || /^[+\-−–]/.test(txt)) { window.__bugCible = null; return false; }
-  window.__bugCible = { el, action: (el.closest('[data-action]') || {}).dataset?.action || '',
-  id: (el.closest('[data-id]') || {}).dataset?.id || '' }; return true; }"""
+  const sig = n => n ? JSON.stringify(Object.entries(n.dataset).sort()) : '';
+  window.__bugCible = { el, act: sig(el.closest('[data-action]')) }; return true; }"""
+# Même cible au 2e toucher : le même élément, ou le bouton redessiné avec EXACTEMENT les mêmes data-* (action, exercice,
+# série, identifiant…). Comparer data-action et data-id seuls prenait le ✓ de la série 1 pour celui de la série 2
+# (aucun data-id, le défilement vers la série 1 l'amenait sous le doigt) : faux positif de l'essai du 07/12 (t_views).
 MEME_JS = r"""([x, y]) => { const c = window.__bugCible; const e = document.elementFromPoint(x, y);
   if (!c || !e) return false;
   if (c.el.isConnected && (c.el === e || c.el.contains(e))) return true;
   const a = e.closest('[data-action]');
-  return !!c.action && !!a && a.dataset.action === c.action && ((e.closest('[data-id]') || {}).dataset?.id || '') === c.id; }"""
+  return !!c.act && !!a && JSON.stringify(Object.entries(a.dataset).sort()) === c.act; }"""
 
 
 def listes(v, chemin, out):
