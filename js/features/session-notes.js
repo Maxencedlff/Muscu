@@ -70,6 +70,8 @@ function exNoteShown(ex) {
 // Ligne grise sous le nom : « Dernière note : … » (ou « Note : … » écrite pendant la séance). Rien sans note.
 // tag : lettre du superset (A1, B…) quand la carte en réunit plusieurs
 function exNoteLineHtml(ex, ei, tag = '') {
+  const draft = noteDraftRead(`ex:${ei}`);
+  if (draft?.trim()) return noteDraftLineHtml(ex, ei, tag, draft);
   const n = exNoteShown(ex);
   if (!n) return '';
   const lbl = n.own ? 'Note' : 'Dernière note';
@@ -77,6 +79,16 @@ function exNoteLineHtml(ex, ei, tag = '') {
       <button class="ex-note" data-action="ex-note" data-ei="${ei}" aria-label="${tag ? `${esc(ex.name)}, ` : ''}${lbl} : ${esc(n.text)}. Modifier la note">
         ${tag ? `<span class="ss-tag ss-tag--sm" aria-hidden="true">${tag}</span>` : icon('note', 14)}
         <span class="ex-note__text" aria-hidden="true"><span class="ex-note__lbl">${lbl} :</span> ${esc(n.text)}</span>
+      </button>`;
+}
+
+// Note tapée puis interrompue (app tuée pendant la frappe, scripts bugs du 07/12) : montrée à sa place, sous le nom,
+// tant qu'aucun choix n'est fait ; un toucher rouvre l'alerte avec ce texte, à enregistrer ou à annuler
+function noteDraftLineHtml(ex, ei, tag, draft) {
+  return `
+      <button class="ex-note ex-note--draft" data-action="ex-note" data-ei="${ei}" aria-label="${tag ? `${esc(ex.name)}, ` : ''}Note pas enregistrée : ${esc(draft)}. Reprendre la note">
+        ${tag ? `<span class="ss-tag ss-tag--sm" aria-hidden="true">${tag}</span>` : icon('note', 14)}
+        <span class="ex-note__text" aria-hidden="true"><span class="ex-note__lbl">Note pas enregistrée :</span> ${esc(draft)}</span>
       </button>`;
 }
 
@@ -128,13 +140,17 @@ function setNoteBtnHtml(ex, ei, s, si, prevHtml, prevSpoken, who = '') {
   const own = cleanNote(s?.note), last = !own && !s?.done ? cleanNote(s?.prev?.note) : null;
   // La série et l'exercice sont dits par la tête de ligne et le groupe (js/features/session.js, renderSetRow)
   const of = who ? ` ${who}` : '';
-  const what = own ? `Note${of} : ${esc(own)}. Modifier la note`
+  const draft = noteDraftRead(`set:${ei}:${si}`)?.trim();
+  const what = draft ? `Note${of} pas enregistrée : ${esc(draft)}. Reprendre la note`
+    : own ? `Note${of} : ${esc(own)}. Modifier la note`
     : `Ajouter une note${of}${last ? `. La dernière fois : ${esc(last)}` : ''}`;
   return `<button class="set-prev set-note-btn num${own ? ' set-note-btn--on' : ''}" data-action="set-note" data-ei="${ei}" data-si="${si}" aria-label="${prevSpoken ? `Avant ${prevSpoken}. ` : ''}${what}"><span class="set-note-btn__val">${prevHtml}</span>${own ? `<span class="set-note-btn__ico">${icon('note.fill', 14)}</span>` : ''}</button>`;
 }
 // Sous la ligne, seulement quand il y a quoi lire : la note de la série, sinon (série à faire) celle de la même série la
 // dernière fois. Lue par VoiceOver dans le bouton ci-dessus et la phrase de la série validée ; ici, un toucher l'ouvre
 function setNotePreviewHtml(ei, s, si) {
+  const draft = noteDraftRead(`set:${ei}:${si}`);
+  if (draft?.trim()) return `<span class="set-note-prev set-note-prev--draft" data-action="set-note" data-ei="${ei}" data-si="${si}" aria-hidden="true"><span class="set-note-prev__lbl">Note pas enregistrée :</span> ${esc(draft)}</span>`;
   const own = cleanNote(s?.note), last = !own && !s?.done ? cleanNote(s?.prev?.note) : null;
   if (!own && !last) return '';
   return `<span class="set-note-prev" data-action="set-note" data-ei="${ei}" data-si="${si}" aria-hidden="true">${last ? '<span class="set-note-prev__lbl">La dernière fois :</span> ' : ''}${esc(own || last)}</span>`;

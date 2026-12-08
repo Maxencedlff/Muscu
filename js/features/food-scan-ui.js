@@ -25,18 +25,41 @@ function foodScanButtonHtml() {
   return `<button class="diet-cand diet-cand--scan" data-pick="scan">${icon('barcode', 20)}<span class="diet-cand__name">Produit de marque\u00a0? <b>${Native.scanner.available ? 'Scanner' : 'Saisir le code-barres'}</b></span></button>`;
 }
 
+// Chiffres en cours de frappe (scripts bugs du 07/12 : perdus si iOS tue l'app pendant la frappe) : gardés à chaque
+// chiffre, rendus dans le champ à la prochaine ouverture de « Code-barres » (moins d'un jour après), effacés dès qu'un
+// choix est fait (Rechercher ou Annuler)
+const FSCAN_DRAFT_KEY = 'ppl_scan_draft';
+const FSCAN_DRAFT_MS = 24 * 3600e3;
+function foodScanDraftRead() {
+  try {
+    const d = JSON.parse(localStorage.getItem(FSCAN_DRAFT_KEY) || 'null');
+    if (d && typeof d.text === 'string' && Date.now() - d.at < FSCAN_DRAFT_MS) return d.text.slice(0, 20);
+    if (d) localStorage.removeItem(FSCAN_DRAFT_KEY);
+  } catch { /* stockage illisible */ }
+  return '';
+}
+function foodScanDraftWrite(text) {
+  try {
+    if (String(text).trim()) localStorage.setItem(FSCAN_DRAFT_KEY, JSON.stringify({ at: Date.now(), text: String(text).slice(0, 20) }));
+    else localStorage.removeItem(FSCAN_DRAFT_KEY);
+  } catch { /* stockage plein */ }
+}
+function foodScanDraftClear() { try { localStorage.removeItem(FSCAN_DRAFT_KEY); } catch { /* rien */ } }
+
 // Chiffres tapés à la main : code normalisé (EAN-13 ou EAN-8) ou null (annulé)
 async function foodScanTypeCode(message = 'Tape les chiffres écrits sous les barres du paquet.') {
-  let value = '';
+  let value = foodScanDraftRead();
   for (;;) {
-    const raw = await dialog({ title: 'Code-barres', message, input: { value, placeholder: '3017620422003', digits: true }, actions: [
+    const raw = await dialog({ title: 'Code-barres', message, input: { value, placeholder: '3017620422003', digits: true, onInput: foodScanDraftWrite }, actions: [
       { label: 'Annuler', style: 'cancel' },
       { label: 'Rechercher', style: 'preferred' },
     ] });
+    foodScanDraftClear();
     if (raw === null || !String(raw).trim()) return null;
     const code = normBarcode(raw);
     if (code) return code;
     value = String(raw).trim();
+    foodScanDraftWrite(value);   // redemandé : les chiffres tapés restent gardés tant qu'aucun choix n'est fait
     message = 'Ce code ne tient pas. Un code-barres a 13 chiffres, parfois 8 ou 12.';
   }
 }
