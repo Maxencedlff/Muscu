@@ -360,7 +360,7 @@ def t_brouillons_nutrition(bench):
         R.check('9638 5074' in page.inner_text('.diet-form').replace('\u202f', ' ').replace('\u00a0', ' '), 'nouvel aliment : code-barres rendu après la relance')
         # 2. OK : gardé dans Mes aliments tout de suite, avant la quantité ; brouillon effacé
         page.click(f'{LIVE} .sheet__btn--confirm')
-        page.wait_for_selector('.ios-dialog__input')
+        page.wait_for_selector('.ios-dialog__input, .qty__mode')   # une portion : la feuille de quantité en portions
         stored = page.evaluate("JSON.parse(localStorage.getItem('ppl_v2')).dietFoods || []")
         R.check(any(f.get('name') == 'Barre maison' and f.get('code') == UNKNOWN for f in stored), 'aliment perso validé : enregistré avant la quantité')
         R.check(page.evaluate("localStorage.getItem('ppl_draft_food')") is None, 'aliment perso validé : brouillon effacé')
