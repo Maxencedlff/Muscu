@@ -16,7 +16,7 @@
      (--accent-fill) ; liens, actions en texte, anneaux et coches dans la couleur du texte, les liens en demi-gras (fin du fichier) */
   --accent: var(--label); --accent-text: var(--label); --accent-tint: var(--fill); --accent-fill: #B8460F; --on-accent: #FFFFFF;
   --green: #34C759; --green-text: #1F7A35; --gold: #A86F00;
-  --badge: #C70012; --red-text: #C70012;   /* un seul rouge, celui de l'app (--red-text) foncé d'un cran : 4,8:1 sur un bouton gris (tests/test_ecrans_eleve_coach.py) */
+  --badge: #C70012; --red-text: #C70012;   /* un seul rouge, celui de l'app (--red-text) foncé d'un cran : 4,8:1 sur un bouton gris (tests/test_coach_web_ecrans.py) */
   --heat: #FF453A;
   --font: "SF Pro Text", "SF Pro", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-d: "SF Pro Display", "SF Pro", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;

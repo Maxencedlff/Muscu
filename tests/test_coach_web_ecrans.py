@@ -1,8 +1,8 @@
 """Tour « élève ↔ coach, tous les écrans » du 08/12 : contrastes, zones de toucher et textes coupés corrigés, gardés ici.
 Site du coach à 768 et 1440 px, app à iPhone SE en texte 28 px et iPad portrait ; sombre et clair.
 
-    python3 tests/test_ecrans_eleve_coach.py
-    PPL_ENGINES=chromium python3 tests/test_ecrans_eleve_coach.py
+    python3 tests/test_coach_web_ecrans.py
+    PPL_ENGINES=chromium python3 tests/test_coach_web_ecrans.py
 
 Site du coach (coach-web) :
  1. contraste de 4,5:1 au moins : date sous la dernière séance (Programme de l'élève), « Supprimer ce bilan », boutons
@@ -18,6 +18,7 @@ App :
  8. pastille « Nouveau » (Importer un programme) à 4,5:1 au moins, iPad en sombre et en clair ;
  9. « J'ai 15 ans ou plus » (Rejoindre un coach) : interrupteur de 44 pt touché au doigt, coché, « Accepter » actif.
 
+Lancé dans le job coach-web de tests.yml (nom en test_coach_web* : hors de run_all.py, qui n'attend que des run_main).
 Faux Supabase (tests/fake_account.py, fake_visio.py, fake_checkins.py) : aucune requête ne sort. Captures :
 $PPL_SCRATCH/shots/ecrans-eleve-coach/. Un navigateur à la fois, sans fenêtre.
 """
