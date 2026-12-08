@@ -15,7 +15,9 @@ Cibles exclues, parce que deux touchers y font deux choses voulues : les bascule
 aria-expanded, rôles switch, checkbox, radio, tab), les zones où le double toucher est un geste (data-like-zone : ❤️ sur
 la séance d'un ami, comme Instagram), les boutons qui s'ajoutent ou se répètent par nature (data-action
 en *add*, *plus*, *minus*, *inc*, *dec*, *step*, attributs data-step, data-wstep, data-qstep, data-d, id en Inc/Dec,
-texte « + » ou « − ») : deux « +10 pompes » font 20, c'est voulu ; et « Retour » (deux touchers remontent deux écrans).
+texte « + » ou « − ») : deux « +10 pompes » font 20, c'est voulu ; « Retour » (deux touchers remontent deux écrans) ;
+les flèches et « Suivant » (data-dir, actions en *next*, *prev*, *week*, *month* : deux touchers avancent de deux, comme
+une page de bienvenue d'iOS).
 Réglages, annulations et suppressions refaits à l'identique (set_*, cancel_*, remove_*…) et lectures ne comptent pas
 comme envois en double : sans effet de plus côté serveur.
 
@@ -46,12 +48,12 @@ CIBLE_JS = r"""el => {
   const act = (el.closest('[data-action]') || {}).dataset?.action || '';
   const txt = (b.textContent || '').trim();
   const attrs = [...b.attributes].map(a => a.name + '=' + a.value).join(' ');
-  if (/\b(data-(w|q)?step|data-d=|id=\S*(inc|dec|plus|minus)\b)/i.test(attrs) || /^(back|close|cancel|sheet-close)$/.test(act)
+  if (/\b(data-(w|q)?step|data-d=|data-dir=|id=\S*(inc|dec|plus|minus)\b)/i.test(attrs) || /^(back|close|cancel|sheet-close)$/.test(act)
+      || /(next|prev|week|month)/i.test(act)
       || b.closest('[aria-pressed], [aria-checked], [aria-expanded], [role=switch], [role=checkbox], [role=radio], [role=tab], [role=option], [data-like-zone]')
       || /^(input|select)$/i.test(b.tagName) || /(add|plus|minus|inc|dec|step|more|less|stepper|toggle|fav|like|react)/i.test(act)
       || /^[+\-−–]/.test(txt)) { window.__bugCible = null; return false; }
-  const sig = n => n ? JSON.stringify(Object.entries(n.dataset).sort()) : '';
-  window.__bugCible = { el, act: sig(el.closest('[data-action]')) }; return true; }"""
+  window.__bugCible = { el, act: window.__bugSig(el.closest('[data-action]')) }; return true; }"""
 # Même cible au 2e toucher : le même élément, ou le bouton redessiné avec EXACTEMENT les mêmes data-* (action, exercice,
 # série, identifiant…). Comparer data-action et data-id seuls prenait le ✓ de la série 1 pour celui de la série 2
 # (aucun data-id, le défilement vers la série 1 l'amenait sous le doigt) : faux positif de l'essai du 07/12 (t_views).
@@ -59,7 +61,14 @@ MEME_JS = r"""([x, y]) => { const c = window.__bugCible; const e = document.elem
   if (!c || !e) return false;
   if (c.el.isConnected && (c.el === e || c.el.contains(e))) return true;
   const a = e.closest('[data-action]');
-  return !!c.act && !!a && JSON.stringify(Object.entries(a.dataset).sort()) === c.act; }"""
+  return !!c.act && !!a && window.__bugSig(a) === c.act; }"""
+# Signature d'une cible : ses data-* et ceux de ses ancêtres (5 au plus qui en portent) : « Supprimer » de la ligne 5 et
+# celui de la ligne 6 venue à sa place ont le même data-action, pas la même ligne (data-i, data-id sur la ligne :
+# faux positifs du 08/12, éditeur de programme et Mes programmes)
+SIG_JS = r"""(() => { window.__bugSig = n => { const out = [];
+  for (let k = 0; n && n !== document.body && k < 5; n = n.parentElement) {
+    const d = Object.entries(n.dataset || {}); if (d.length) { out.push(d.sort()); k++; } }
+  return JSON.stringify(out); }; })();"""
 
 
 def listes(v, chemin, out):
@@ -102,6 +111,7 @@ class Piege(PiegeBase):
 
     def preparer_contexte(self, ctx):
         ctx.add_init_script(RESEAU_JS)
+        ctx.add_init_script(SIG_JS)
 
     def avant_action(self, action):
         action.infos['ok'] = False

@@ -8,7 +8,7 @@ trois délais pleins dépassaient le settle() de 10 s des tests (vérifications 
 dans l'app (« Connexion impossible » alors que la réponse arrive), réponses dans le désordre (la plus ancienne
 écrase la plus récente), écran qui change avant la réponse.
 """
-from bugs import RESEAU_JS, PiegeBase, reseau
+from bugs import RESEAU_JS, PiegeBase, ev, reseau
 
 
 class Piege(PiegeBase):
@@ -29,7 +29,9 @@ class Piege(PiegeBase):
             self.reste -= 1
             reseau(page, False, self.delai if self.reste else 0)
             return
-        if self.m.tirage():
+        # Seulement où le test sait attendre l'app (window.__idle de settle()) : le site du coach n'a pas ce suivi, ses
+        # vérifications juste après un envoi tombaient pendant le délai (faux positifs du 08/12, coach_web_bilans, v4)
+        if self.m.tirage() and ev(page, '() => !!window.__idle'):
             self.m.declenches += 1
             self.reste = self.m.rng.randint(1, 3)
             self.delai = self.m.rng.randint(2000, 3000)

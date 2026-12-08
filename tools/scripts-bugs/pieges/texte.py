@@ -1,7 +1,8 @@
 """texte : texte agrandi au maximum courant d'iOS (28 px, type-xl et type-xxl de l'app) sur le plus petit écran (iPhone SE).
 
-Chaque contexte de téléphone (is_mobile) prend l'écran de l'iPhone SE récent (375 × 667) ; tous les contextes ont
-la racine à 28 px (comme Réglages › Accessibilité › Taille du texte, que l'app lit par la taille de police de html).
+Chaque contexte de téléphone (is_mobile) prend l'écran de l'iPhone SE récent (375 × 667) et la racine à 28 px (comme
+Réglages › Accessibilité › Taille du texte, que l'app lit par la taille de police de html) ; les autres (site du coach
+sur ordinateur) ne sont ni changés ni relevés.
 Juste AVANT chaque geste (l'écran que l'utilisateur a sous les yeux quand il agit), et sur le dernier écran du test, le
 piège cherche (une fois l'app au repos) :
   - textes coupés : points de suspension CSS ou ligne sans retour qui déborde (même règle que verif_ui --ux) ;
@@ -120,7 +121,10 @@ class Piege(PiegeBase):
         return opts
 
     def preparer_contexte(self, ctx):
-        ctx.add_init_script(CSS_JS)
+        # Téléphones seulement : la taille du texte d'iOS (Dynamic Type) ; le site du coach sur ordinateur a ses propres
+        # tests de grand texte (169 « textes coupés » à 1 440 px et 28 px de racine à l'essai du 08/12, hors sujet)
+        if getattr(ctx, '_bug_opts', {}).get('is_mobile'):
+            ctx.add_init_script(CSS_JS)
 
     def avant_action(self, action):
         if self.m.tirage():
@@ -137,6 +141,8 @@ class Piege(PiegeBase):
             self.relever(page)
 
     def relever(self, page, nom='ecran'):
+        if not getattr(page.context, '_bug_opts', {}).get('is_mobile'):
+            return   # ordinateur (site du coach) : pas de texte agrandi posé, rien à relever
         repos(page, 5000)
         if os.environ.get('PPL_BUG_CAPTURES'):   # voir chaque écran en grand texte (captures/…-ecran-….png), constat ou non
             self.m.capture(page, nom)
