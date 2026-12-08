@@ -228,9 +228,8 @@ def t_deux_eleves(bench, eng, dev, theme):
     """Relecture du 08/12 : le même programme du site envoyé à hugo (80 kg) et à léa (60 kg). Rouvert depuis chacun,
     une copie par élève : la modification faite pour hugo (85 kg, pas renvoyée) n'est jamais écrasée par la version de
     léa ; hugo reçoit ensuite une version plus récente du site : la question est posée (Garder / Remplacer), une seule
-    fois même au double toucher, et la copie modifiée survit à la donnée relue du stockage. iPhone SE : feuille lue avec le texte agrandi."""
-    if theme != 'light':
-        return
+    fois même au double toucher, et la copie modifiée survit à la donnée relue du stockage. Question lue avec le texte
+    agrandi (28 px) : entière, boutons non coupés (iPhone SE en local, appareils de la CI sinon)."""
     t = tag(dev, theme)
     site = site_programme(bench, theme)
     pid = site['id']
@@ -296,13 +295,15 @@ def t_deux_eleves(bench, eng, dev, theme):
         R.check(page.locator('.ios-dialog').count() == 1, f'{t} double toucher : une seule question ({page.locator(".ios-dialog").count()})')
         labels = [x.strip() for x in page.locator('.ios-dialog__btn').all_inner_texts()]
         R.check('Remplacer par sa version' in labels and 'Garder mes modifications' in labels, f'{t} question : remplacer ou garder ({labels})')
-        if dev == 'iPhone SE':
-            page.add_style_tag(content='html { font-size: 28px !important; }')
-            page.evaluate("window.dispatchEvent(new Event('resize'))")
-            settle(page)
-            fit = page.evaluate("""() => [...document.querySelectorAll('.ios-dialog__btn, .ios-dialog')].every(e => {
-                const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth + 0.5 && e.scrollWidth <= e.clientWidth + 1; })""")
-            R.check(fit, f'{t} texte agrandi : question entière, boutons non coupés')
+        big = page.add_style_tag(content='html { font-size: 28px !important; }')
+        page.evaluate("window.dispatchEvent(new Event('resize'))")
+        settle(page)
+        fit = page.evaluate("""() => [...document.querySelectorAll('.ios-dialog__btn, .ios-dialog')].every(e => {
+            const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth + 0.5 && e.scrollWidth <= e.clientWidth + 1; })""")
+        R.check(fit, f'{t} texte agrandi : question entière, boutons non coupés')
+        shot(page, LOT, f'7b-autre-version-texte-agrandi-{t}')
+        big.evaluate('e => e.remove()')
+        settle(page)
         shot(page, LOT, f'7-autre-version-{t}')
         tap_dialog(page, 'Garder mes modifications')
         page.wait_for_selector('.view.editor')
