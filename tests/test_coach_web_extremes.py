@@ -110,6 +110,8 @@ def numbers(page, t):
     n1 = page.evaluate("JSON.stringify(window.__sb.co.progs.find(p => p.student === window.__lea && p.id === 'seche4').data)")
     check(n0 == n1, f'{t} : 999 kg puis Envoyer, rien n\'est parti')
     check('500 kg au plus' in page.evaluate(ERR, k), f'{t} : 999 kg puis Envoyer, message sous le champ')
+    # Le rendu qui suit un clic attend la fin du clic (deskPgRenderSafe, 1 s) : la saisie suivante est relue après
+    page.wait_for_timeout(1100)
     # Séries : arrondies, ramenées de 1 à 10, avec un message
     for val, want, word in (('12,5', 10, '10 séries au plus'), ('3,5', 4, 'Arrondi à 4 séries'), ('0', 1, '1 série au moins'),
                             ('-3', 1, '1 série au moins'), ('99', 10, '10 séries au plus'), ('abc', 10, 'valeur d\'avant gardée'), ('4', 4, '')):
