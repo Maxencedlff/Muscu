@@ -78,4 +78,31 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
       assert.ok(sql.includes(`'${t.replace(/'/g, "''")}'`), `${t} absente de tests/sql/commentaires_test.sql`);
     }
   });
+
+  test('commentaires : deux suppressions rapprochées, la 1re refusée ne fait pas revenir la 2e ; un fil lu avant ne la remet pas', async () => {
+    const r = await run(`(async () => {
+      const u = account.user, realSb = sb, threads = comments.threads;
+      const tick = () => new Promise(res => setTimeout(res, 0));
+      const calls = [];
+      try {
+        account.user = { id: 'me' };
+        comments.threads = {};
+        sb = { rpc: (fn, args) => new Promise(res => calls.push({ fn, args, res })) };
+        const c = (id, body) => ({ id, user_id: 'lea', username: 'lea', body, at: new Date(id * 1000).toISOString(), mine: false, can_delete: true });
+        const t = commentsOf('me', 's1');
+        t.rows = [c(1, 'a'), c(2, 'b'), c(3, 'c')].map(cleanComment);
+        const load = commentsLoad('me', 's1');                 // relecture partie avant les suppressions
+        const d1 = commentsDelete('me', 's1', 1), d2 = commentsDelete('me', 's1', 2);
+        calls[1].res({ data: null, error: { message: 'boom' } });   // 1re refusée
+        calls[2].res({ data: true, error: null });                  // 2e faite
+        await Promise.all([d1, d2]);
+        const afterDel = t.rows.map(x => x.id);
+        calls[0].res({ data: [c(1, 'a'), c(2, 'b'), c(3, 'c')], error: null });   // page lue avant : contient encore le 2
+        await load; await tick();
+        return { afterDel, afterLoad: t.rows.map(x => x.id) };
+      } finally { account.user = u; sb = realSb; comments.threads = threads; }
+    })()`);
+    sameJSON(r.afterDel, [1, 3], 'le 1 revient (refusé), le 2 reste supprimé');
+    sameJSON(r.afterLoad, [1, 3], 'la page lue avant la suppression ne remet pas le 2');
+  });
 }

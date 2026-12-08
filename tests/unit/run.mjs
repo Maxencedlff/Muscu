@@ -59,6 +59,7 @@ const SCRIPTS = [
   'js/data/account.js',
   'js/data/age-range.js',
   'js/data/social.js',
+  'js/data/social-reactions.js',
   'js/data/comments.js',
   'js/data/coach.js',
   'js/data/coach-sent.js',
