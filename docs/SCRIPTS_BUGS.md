@@ -1,6 +1,6 @@
 # Scripts bugs : catalogue des bugs possibles de MDLF Training
 
-*Mis à jour le 07/12/2026. Source : 286 bugs réellement vécus (avril à décembre 2026) et 333 tests tirés du web et de GitHub, fusionnés sans doublon.*
+*Mis à jour le 08/12/2026 (vague 2 : tests par propriétés T03, T31, T05). Source : 286 bugs réellement vécus (avril à décembre 2026) et 333 tests tirés du web et de GitHub, fusionnés sans doublon.*
 
 ## À quoi ça sert
 
@@ -31,7 +31,7 @@ Les tests sont rangés **par famille de bug** (les six premières suivent la gri
 | piège PPL_BUG=… | Le testeur de pièges (tools/scripts-bugs) rejoue les E2E existants, site du coach compris (lot « coach »), dans la situation piège, sans les réécrire : tue, onglet, reseau, lent, double, horloge, texte, deux. |
 | E2E dédié | Un test Playwright écrit pour ce scénario (tests/test_*.py). |
 | unitaire | Test node:test (tests/unit/*.mjs) sur la logique ; « contrôle statique » = lecture du code (lint, recherche, contrat). |
-| propriété fast-check | Test par propriétés ou par modèle : des milliers de suites d'opérations tirées au hasard, avec un invariant à tenir. |
+| propriété fast-check | Test par propriétés ou par modèle : des milliers de suites d'opérations tirées au hasard, avec un invariant à tenir. Depuis le 08/12 : tests/unit/proprietes.mjs (tirages à graine, PROP_SEED pour rejouer un échec, PROP_RUNS pour multiplier les cas), sans fast-check tant qu'aucune réduction automatique n'est nécessaire ; faux serveur des tests à deux appareils : tests/unit/faux-serveur.mjs. |
 | pgTAP/SQL | Test SQL sur la base locale (tests/sql), avec rôles simulés et deux transactions concurrentes. |
 | Deno | Test des fonctions Edge (tests/deno) avec fetch simulé. |
 | CI de nuit | Trop long ou trop large pour chaque envoi : workflow GitHub de nuit (scripts-bugs.yml, captures, sonde de prod). |
@@ -52,21 +52,21 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 ## En chiffres
 
-- **433 tests** dans 27 familles : **274 P1**, 114 P2, 45 P3.
-- **État** : 139 déjà couverts, 117 en partie, 177 à faire.
-- **P1** : 137 couverts, 76 en partie, 61 à faire.
+- **437 tests** dans 27 familles : **278 P1**, 114 P2, 45 P3.
+- **État** : 144 déjà couverts, 120 en partie, 173 à faire.
+- **P1** : 141 couverts, 79 en partie, 58 à faire.
 - **Exigent un vrai iPhone** (ou le simulateur iOS) : 37 tests.
 
 | Famille | Tests | P1 | Couverts | En partie | À faire |
 |---|---|---|---|---|---|
 | [F01. Fermeture de l'app et pertes de données](#f01) | 22 | 18 | 10 | 5 | 7 |
 | [F02. Réseau, hors ligne et session expirée](#f02) | 19 | 11 | 4 | 4 | 11 |
-| [F03. Deux appareils, synchro et fusion](#f03) | 25 | 24 | 17 | 5 | 3 |
+| [F03. Deux appareils, synchro et fusion](#f03) | 29 | 28 | 18 | 9 | 2 |
 | [F04. Double toucher, concurrence et réentrance](#f04) | 20 | 12 | 8 | 3 | 9 |
-| [F05. Horloge, dates et fuseaux](#f05) | 26 | 12 | 9 | 3 | 14 |
+| [F05. Horloge, dates et fuseaux](#f05) | 26 | 12 | 10 | 2 | 14 |
 | [F06. Petits écrans, texte agrandi et iPad](#f06) | 20 | 13 | 5 | 8 | 7 |
-| [F07. Séance : état retenu, minuteurs et sons](#f07) | 20 | 8 | 4 | 3 | 13 |
-| [F08. Règles métier, calculs et unités](#f08) | 26 | 12 | 8 | 11 | 7 |
+| [F07. Séance : état retenu, minuteurs et sons](#f07) | 20 | 8 | 5 | 4 | 11 |
+| [F08. Règles métier, calculs et unités](#f08) | 26 | 12 | 10 | 10 | 6 |
 | [F09. Saisie, textes, Unicode et import](#f09) | 20 | 9 | 7 | 6 | 7 |
 | [F10. Stockage local, cycle de vie de la WebView et pont Capacitor](#f10) | 25 | 14 | 3 | 6 | 16 |
 | [F11. Mises à jour à chaud (OTA), service worker et cache](#f11) | 20 | 13 | 3 | 4 | 13 |
@@ -290,7 +290,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-042 | Fusion incorrecte entre deux appareils (perte, doublon, résurrection, référence pendante, donnée dérivée qui fait gagner un côté) | Générateur fc.commands : ajouter, supprimer, renommer, archiver, déplacer, séance hors ligne, masquer, Annuler, import, sur A et B ; synchros dans tous les ordres ; invariants de convergence | Synchro, Programmes, Séances | vécu 26/10 à 07/12 (22 bugs) ; externe : https://itunes.apple.com/us/rss/customerreviews/id=464254577/sortby=mostrecent/json | P1 | propriété fast-check + piège PPL_BUG=deux + CI de nuit | en partie : tests/unit/sync.mjs, tests/unit/sync-trois-voies.mjs (cas vécus), piège PPL_BUG=deux (séances, depuis le 08/12) ; reste à faire |
+| SB-042 | Fusion incorrecte entre deux appareils (perte, doublon, résurrection, référence pendante, donnée dérivée qui fait gagner un côté) | Générateur fc.commands : ajouter, supprimer, renommer, archiver, déplacer, séance hors ligne, masquer, Annuler, import, sur A et B ; synchros dans tous les ordres ; invariants de convergence | Synchro, Programmes, Séances | vécu 26/10 à 07/12 (22 bugs) ; externe : https://itunes.apple.com/us/rss/customerreviews/id=464254577/sortby=mostrecent/json | P1 | propriété fast-check + piège PPL_BUG=deux + CI de nuit | en partie : tests/unit/sync.mjs, tests/unit/sync-trois-voies.mjs (cas vécus), piège PPL_BUG=deux (séances, depuis le 08/12), tests/unit/deux-appareils.mjs (T03, 08/12 : séances, exercices, programmes, séances types, réglages, hors ligne, horloge décalée, synchros dans tous les ordres et en même temps, changement de compte ; convergence, ni perte, ni résurrection, ni doublon, ni envoi en boucle) ; reste masquer et import dans le modèle, et les bugs SB-434 à SB-437 à corriger |
 | SB-043 | Exercice ajouté sur l'iPad disparaît dès qu'une séance est faite hors ligne sur l'iPhone (« le plus récent gagne » sans base) | A ajoute un exercice, B hors ligne fait une séance, synchro : l'exercice reste | Synchro | vécu 06/12 nuit n°2, 07/12 erreur 50 (e822c193, da726761) | P1 | propriété fast-check | déjà couvert par tests/unit/sync-trois-voies.mjs |
 | SB-044 | Exercice supprimé ici, programme retiré de « Mes programmes », programme supprimé ou renommé sur l'iPad : revient | Supprimer sur A, synchro A puis B : jamais de retour (archived et name dans la base) | Synchro, Mes programmes | vécu 06/12 audit RSSI M1-M2 (c771cc9e), 07/12 N8 (5c0d27c0) | P1 | propriété fast-check | déjà couvert par tests/unit/sync-trois-voies.mjs, tests/unit/nuit-app.mjs |
 | SB-045 | Séances d'un programme (sessions, customSessions) supprimées d'un côté reviennent ou se perdent ; exercices orphelins | Supprimer une séance type sur A, modifier sur B : règle unique, aucun orphelin | Synchro | vécu 07/12 audit RSSI majeur 1 (7888bfbd) | P1 | propriété fast-check | déjà couvert par tests/unit/sync-trois-voies.mjs |
@@ -302,6 +302,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
 | SB-048 | Premier lien d'un appareil non vierge : exercices doublés (6 deviennent 12, ids aléatoires), programmes créés écrasés par le compte | Appareil avec programme perso, ppl par défaut, réglages ; relier à un compte existant : pas de doublon, rien écrasé sans question | Compte, Synchro | vécu 06/12 nuit n°31 (e822c193), audit RSSI B1 (c771cc9e) | P1 | propriété fast-check + E2E dédié | déjà couvert par tests/unit/nuit-app.mjs, tests/unit/sync-trois-voies.mjs |
+| SB-435 | Appareil déjà relié au compte mais sans séance ni programme créé, traité comme un appareil neuf : le compte écrase l'exercice ajouté, réglé ou supprimé ici | A sans séance ajoute un exercice, B change un réglage : l'exercice reste (« vierge » seulement au premier lien) | Synchro, Programme | vécu 08/12, trouvé par les scripts bugs T03 (tests/unit/deux-appareils.mjs) | P1 | propriété fast-check | en partie : reproduction tests/unit/bugs-synchro.mjs (« BUG CONNU » à chaque lancement) ; correction proposée sur la branche sb-vague2-synchro, pas encore sur main |
 
 ### Empreintes
 
@@ -316,6 +317,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 |---|---|---|---|---|---|---|---|
 | SB-051 | Profil de plus de 900 Ko : l'iPhone gagne à chaque synchro (comparaison sur la forme locale, pas sur la forme envoyée) | Profil > 900 Ko sur A, réglage changé sur B : B gagne | Synchro du profil | vécu 06/12 nuit n°36 (e822c193) | P1 | unitaire | déjà couvert par tests/unit/nuit-app.mjs |
 | SB-052 | Compte sans profil et deux appareils qui synchronisent en même temps : profil du premier écrasé (23505 pas relu) | Deux créations simultanées : le second relit et refusionne | Synchro du profil | vécu 06/12 nuit n°40 (e822c193) | P1 | unitaire + pgTAP/SQL | déjà couvert par tests/unit/nuit-app.mjs |
+| SB-436 | Réglage changé sur un appareil (objectif de la semaine, unité, repos par défaut) annulé par l'autre, qui a seulement fait une séance ou changé un exercice avant de synchroniser | B change l'objectif, A fait une séance hors ligne : l'objectif de B reste (réglages à trois voies avec la base) | Synchro, Réglages | vécu 08/12, trouvé par les scripts bugs T03 (tests/unit/deux-appareils.mjs) | P1 | propriété fast-check | en partie : reproduction tests/unit/bugs-synchro.mjs (« BUG CONNU » à chaque lancement) ; correction proposée sur la branche sb-vague2-synchro, pas encore sur main |
 
 ### Séances
 
@@ -324,9 +326,11 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | SB-053 | Séance masquée aux abonnés redevient visible à cause d'une ancienne correction hors ligne de l'autre appareil (champ fusionné sans date) | Masquer sur A, vieille correction sur B, synchro : reste masquée | Social, Synchro | vécu 06/12 nuit n°35 (e822c193) | P1 | propriété fast-check | déjà couvert par tests/unit/nuit-app.mjs |
 | SB-054 | Plus de 1 000 séances : une séance sautée pour toujours à la 1re synchro (pagination par décalage) | Insérer pendant la lecture paginée : curseur (date, id), rien sauté | Synchro | vécu 06/12 nuit n°37 (e822c193) ; externe : https://github.com/orgs/supabase/discussions/3765 | P1 | unitaire + pgTAP/SQL | déjà couvert par tests/unit/nuit-app.mjs |
 | SB-055 | Séance enregistrée pendant une synchro en cours : envoyée seulement au prochain déclencheur | Enregistrer pendant une synchro en vol : nouvelle synchro à la fin | Synchro | vécu 06/12 nuit n°32 (e822c193) | P1 | unitaire | déjà couvert par tests/unit/nuit-app.mjs |
-| SB-056 | Séance terminée hors ligne sur A, modifiée en ligne sur B : doublon ou résultat aléatoire | A hors ligne termine, B modifie une série, A revient : déterministe, sans doublon | Synchro | externe : https://www.developsense.com/resource/htsm.pdf | P1 | propriété fast-check + Toxiproxy | en partie : tests/unit/sync.mjs ; reste à faire |
-| SB-057 | Opérations en file rejouées dans le désordre (supprimer avant créer) | Permutations de la file : état serveur = application séquentielle du journal | Synchro | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P1 | propriété fast-check | à faire |
+| SB-056 | Séance terminée hors ligne sur A, modifiée en ligne sur B : doublon ou résultat aléatoire | A hors ligne termine, B modifie une série, A revient : déterministe, sans doublon | Synchro | externe : https://www.developsense.com/resource/htsm.pdf | P1 | propriété fast-check + Toxiproxy | déjà couvert par tests/unit/deux-appareils.mjs (T03) |
+| SB-057 | Opérations en file rejouées dans le désordre (supprimer avant créer) | Permutations de la file : état serveur = application séquentielle du journal | Synchro | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P1 | propriété fast-check | en partie : tests/unit/deux-appareils.mjs (T03 : synchros dans un ordre au hasard, deux en même temps ; réponses perdues dès la correction de SB-437) ; reste la permutation de la file d'envoi elle-même |
 | SB-058 | Historique qui disparaît après déconnexion, réinstallation ou changement d'appareil | 500 séances, toutes les opérations de compte : même nombre et même empreinte SHA-256 | Compte, Synchro | externe : https://itunes.apple.com/us/rss/customerreviews/id=464254577/sortby=mostrecent/json | P1 | E2E dédié + CI de nuit | en partie : tests/unit/sync.mjs ; reste à faire |
+| SB-434 | Séance supprimée sur un appareil qui revient, parce que l'autre appareil n'a fait que renoter ses records (donnée dérivée) | A supprime une séance pendant que B la renvoie avec d'autres records : elle ne revient pas (empreinte sans records comparée, applyRemoteSessions) | Synchro, Records | vécu 08/12, trouvé par les scripts bugs T03 (tests/unit/deux-appareils.mjs) | P1 | propriété fast-check | en partie : reproduction tests/unit/bugs-synchro.mjs (« BUG CONNU » à chaque lancement) ; correction proposée sur la branche sb-vague2-synchro, pas encore sur main |
+| SB-437 | Réponse perdue après l'écriture du serveur (réseau coupé) : la séance supprimée ensuite revient, une correction faite ensuite est écrasée par la version du compte | Faux serveur qui écrit puis coupe la réponse : envoi noté avant la requête (meta.inflight), suppression et correction gardées | Synchro | vécu 08/12, trouvé par les scripts bugs T03 (tests/unit/deux-appareils.mjs) | P1 | propriété fast-check | en partie : reproduction tests/unit/bugs-synchro.mjs (« BUG CONNU » à chaque lancement) ; correction proposée sur la branche sb-vague2-synchro, pas encore sur main |
 
 ### Annuler et import
 
@@ -473,8 +477,8 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-088 | Arithmétique en millisecondes (jour = 86 400 000 ms) : séance du dimanche 23 h non comptée la semaine du changement d'heure, limites des 12 semaines décalées | TZ=Europe/Paris, semaines du 28/03 et du 25/10 : comptes exacts en jours du calendrier | Accueil, Progrès | vécu 26/10 (9f1e61bb) ; externe : https://infiniteundo.com/post/25326999628/falsehoods-programmers-believe-about-time ; https://www.creativedeletion.com/2015/01/28/falsehoods-programmers-date-time-zones.html | P1 | unitaire + piège PPL_BUG=horloge | déjà couvert par tests/unit/dates.mjs |
-| SB-089 | isoWeek faux en 2027 (05/04 à 00:05 tombe en W14), streak cassé ; semaine à cheval sur deux années | Semaines ISO du 28/12/2026 au 03/01/2027 et d'avril 2027 comparées à une référence | Série de jours, Défis | vécu 18/10 audit n°18 ; externe : https://infiniteundo.com/post/25326999628/falsehoods-programmers-believe-about-time | P1 | unitaire | en partie : tests/unit/dates.mjs ; reste à faire |
+| SB-088 | Arithmétique en millisecondes (jour = 86 400 000 ms) : séance du dimanche 23 h non comptée la semaine du changement d'heure, limites des 12 semaines décalées | TZ=Europe/Paris, semaines du 28/03 et du 25/10 : comptes exacts en jours du calendrier | Accueil, Progrès | vécu 26/10 (9f1e61bb) ; externe : https://infiniteundo.com/post/25326999628/falsehoods-programmers-believe-about-time ; https://www.creativedeletion.com/2015/01/28/falsehoods-programmers-date-time-zones.html | P1 | unitaire + piège PPL_BUG=horloge | déjà couvert par tests/unit/dates.mjs, tests/unit/regles-proprietes.mjs (T31 : semaines de 2024 à 2032 dans quatre fuseaux) |
+| SB-089 | isoWeek faux en 2027 (05/04 à 00:05 tombe en W14), streak cassé ; semaine à cheval sur deux années | Semaines ISO du 28/12/2026 au 03/01/2027 et d'avril 2027 comparées à une référence | Série de jours, Défis | vécu 18/10 audit n°18 ; externe : https://infiniteundo.com/post/25326999628/falsehoods-programmers-believe-about-time | P1 | unitaire | déjà couvert par tests/unit/dates.mjs, tests/unit/regles-proprietes.mjs (T31 : chaque jour de 2024 à 2032 à 0 h 05, 12 h et 23 h 55, quatre fuseaux, semaines 53 de 2026 et 2032, 05/04/2027) |
 
 ### Textes relatifs
 
@@ -695,7 +699,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-133 | En unilatéral avec tempo, le 2e bras ne propose plus le chrono de préparation si le 1er a été validé sans lui (état retenu à tort d'une série à l'autre) | Série 1 : valider le bras 1 sans le chrono ; bras 2 et séries suivantes : chrono de préparation proposé. Propriété : l'état de préparation est remis à zéro à chaque bras et à chaque série | Séance, Unilatéral, Tempo | vécu 07/12 (signalé par Maxence ; correctif en cours, branche bras2-chrono) | P1 | unitaire + E2E dédié | à faire (tests/test_tempo_bras2.py en cours sur bras2-chrono) |
+| SB-133 | En unilatéral avec tempo, le 2e bras ne propose plus le chrono de préparation si le 1er a été validé sans lui (état retenu à tort d'une série à l'autre) | Série 1 : valider le bras 1 sans le chrono ; bras 2 et séries suivantes : chrono de préparation proposé. Propriété : l'état de préparation est remis à zéro à chaque bras et à chaque série | Séance, Unilatéral, Tempo | vécu 07/12 (signalé par Maxence ; correctif en cours, branche bras2-chrono) | P1 | unitaire + E2E dédié | déjà couvert par tests/unit/seance-proprietes.mjs (T31 : chrono du second côté proposé quelle que soit la validation du premier), tests/test_tempo_bras2.py |
 
 ### Tempo et fin de repos
 
@@ -707,7 +711,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-135 | État d'une série (préparation, côté, technique, note, RIR) qui fuit dans la série ou l'exercice suivant | Modèle fc.commands de la séance (valider, passer, bras suivant, superset, Annuler) : chaque série démarre avec l'état neuf attendu | Séance, Unilatéral, Intensification, Superset | généralisation des deux bugs du 07/12 | P1 | propriété fast-check | à faire |
+| SB-135 | État d'une série (préparation, côté, technique, note, RIR) qui fuit dans la série ou l'exercice suivant | Modèle fc.commands de la séance (valider, passer, bras suivant, superset, Annuler) : chaque série démarre avec l'état neuf attendu | Séance, Unilatéral, Intensification, Superset | généralisation des deux bugs du 07/12 | P1 | propriété fast-check | en partie : tests/unit/seance-proprietes.mjs (T31 : 1 500 séances au hasard, vraies fonctions de validation, unilatéral, superset, drop set, rest-pause, cluster, échauffement, tempo, RIR et note) ; reste « Annuler » dans le modèle |
 | SB-136 | Supprimer le premier, le dernier ou l'unique exercice en cours ; superset dont un membre reste seul | fc.commands : ajouter, supprimer, déplacer, valider ; vue = modèle, superset seul converti | Séance, Superset | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf ; https://www.developsense.com/resource/htsm.pdf | P2 | propriété fast-check | en partie : tests/test_superset.py ; reste à faire |
 | SB-137 | « Faire maintenant » sur un superset commencé casse le tour, « Plus tard » passe au premier de la liste | Superset commencé, réordonner : tour intact | Ordre de la séance | vécu 06/11 (4a4768cd) | P1 | E2E dédié | déjà couvert par tests/test_prise_ordre.py |
 | SB-138 | Réordonner pendant qu'un repos tourne : minuteur détaché de sa série | Glisser-déposer pendant le minuteur : attaché à la bonne série | Séance | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P3 | E2E dédié | à faire |
@@ -756,8 +760,8 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-153 | Reps converties en lbs (exercices au poids du corps) ; changement d'unité qui reconvertit des valeurs déjà converties (×2,2) | Basculer kg/lb N fois : valeur stockée inchangée, seules les charges sont converties | Unités, Historique | vécu 20/04 (c235e38c) ; externe : https://forums.garmin.com/sports-fitness/running-multisport/f/forerunner-265-series/357395/strength-workout-improper-unit-conversion | P1 | propriété fast-check | en partie : tests/unit/run.mjs (toUnitW, fmtW) ; reste à faire |
-| SB-154 | Arrondi aller-retour kg → lb → kg qui dérive (100 kg → 220,5 lb → 100,02 kg) | kg dans [0, 500] au pas de 0,25 : aller-retour stable à 0,25 près | Unités | externe : aide Fitbod (recherche) ; externe : https://www.stevemoser.org/posts/dev/falsehoods-programmers-believe-about-systems-of-measurement.html | P2 | propriété fast-check | à faire |
+| SB-153 | Reps converties en lbs (exercices au poids du corps) ; changement d'unité qui reconvertit des valeurs déjà converties (×2,2) | Basculer kg/lb N fois : valeur stockée inchangée, seules les charges sont converties | Unités, Historique | vécu 20/04 (c235e38c) ; externe : https://forums.garmin.com/sports-fitness/running-multisport/f/forerunner-265-series/357395/strength-workout-improper-unit-conversion | P1 | propriété fast-check | en partie : tests/unit/run.mjs (toUnitW, fmtW), tests/unit/regles-proprietes.mjs (T31 : bascules kg/lb sans reconversion des charges stockées, aller-retour des saisies en lb) ; reste les reps au poids du corps |
+| SB-154 | Arrondi aller-retour kg → lb → kg qui dérive (100 kg → 220,5 lb → 100,02 kg) | kg dans [0, 500] au pas de 0,25 : aller-retour stable à 0,25 près | Unités | externe : aide Fitbod (recherche) ; externe : https://www.stevemoser.org/posts/dev/falsehoods-programmers-believe-about-systems-of-measurement.html | P2 | propriété fast-check | déjà couvert par tests/unit/regles-proprietes.mjs (T31 : 0 à 500 kg au pas de 0,25, aller-retour à 0,05 kg près) |
 | SB-155 | Valeur venue de la montre ou de Santé en lb affichée avec l'étiquette kg | Chaque valeur entrante porte son unité, refus d'un nombre sans unité | Watch, Santé | externe : https://forums.garmin.com/sports-fitness/running-multisport/f/forerunner-265-series/357395/strength-workout-improper-unit-conversion | P2 | unitaire | à faire |
 | SB-156 | Pré-remplissage « la dernière fois » converti deux fois ou pris du mauvais bras | Historique en lb, passage en kg : case convertie une fois ; bon côté en unilatéral | Séance, Unilatéral | vécu (mémoire pré-remplissage) | P1 | unitaire | en partie : tests/test_unilateral.py ; reste à faire |
 
@@ -771,8 +775,8 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-158 | 1RM estimé d'une série d'une rep plus lourd que la charge ; formule hors domaine (0 ou plus de 30 reps) | reps dans [0, 100] : 1RM ≥ charge, fini, 1RM(1 rep) = charge, monotone | Records, Progrès | vécu 06/12 nuit n°30 (7f5082bb) ; externe : https://www.developsense.com/resource/htsm.pdf | P1 | propriété fast-check | en partie : tests/unit/run.mjs (calc1RM) ; reste à faire |
-| SB-159 | Record orphelin après suppression ou import d'une séance (dérivées non recalculées) | Invariant : records = recalcul depuis l'historique après toute opération | Records | vécu 28/04 (79af1ae5) | P1 | propriété fast-check | déjà couvert par tests/unit/records.mjs |
+| SB-158 | 1RM estimé d'une série d'une rep plus lourd que la charge ; formule hors domaine (0 ou plus de 30 reps) | reps dans [0, 100] : 1RM ≥ charge, fini, 1RM(1 rep) = charge, monotone | Records, Progrès | vécu 06/12 nuit n°30 (7f5082bb) ; externe : https://www.developsense.com/resource/htsm.pdf | P1 | propriété fast-check | déjà couvert par tests/unit/run.mjs (calc1RM), tests/unit/regles-proprietes.mjs (T31 : 1RM fini, au plus 1,5 × la charge, égal à la charge pour une rep, croissant avec les reps) |
+| SB-159 | Record orphelin après suppression ou import d'une séance (dérivées non recalculées) | Invariant : records = recalcul depuis l'historique après toute opération | Records | vécu 28/04 (79af1ae5) | P1 | propriété fast-check | déjà couvert par tests/unit/records.mjs, tests/unit/regles-proprietes.mjs (T31 : chaque record bat le précédent du même exercice) |
 
 ### Objectifs
 
@@ -787,7 +791,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
 | SB-163 | Cas vides : frise verte à 0 repas, « Déjeuner · 0 kcal », macros inventées, « très bas » sur un plan en cours, « 0 sur 0 kcal » | Table des cas vide, zéro, sans objectif pour chaque carte de Nutrition | Nutrition | vécu 06-07/11 (7092aef8, bebd8f5e, d40a75cd…) | P1 | unitaire | déjà couvert par tests/unit/nutrition.mjs, tests/unit/nutrition-regles.mjs |
-| SB-164 | Unités nutritionnelles mélangées (kJ seuls, portion de 30 g, valeurs pour 100 g) ; somme flottante 0,30000000000000004 | kJ → kcal (÷ 4,184), portion = 0,3 × valeur pour 100 g ; sommes en entiers | Nutrition, Scanner | externe : https://www.stevemoser.org/posts/dev/falsehoods-programmers-believe-about-systems-of-measurement.html ; https://github.com/kdeldycke/awesome-falsehood | P2 | propriété fast-check | en partie : tests/unit/food-portions.mjs, tests/unit/food-scan.mjs ; reste à faire |
+| SB-164 | Unités nutritionnelles mélangées (kJ seuls, portion de 30 g, valeurs pour 100 g) ; somme flottante 0,30000000000000004 | kJ → kcal (÷ 4,184), portion = 0,3 × valeur pour 100 g ; sommes en entiers | Nutrition, Scanner | externe : https://www.stevemoser.org/posts/dev/falsehoods-programmers-believe-about-systems-of-measurement.html ; https://github.com/kdeldycke/awesome-falsehood | P2 | propriété fast-check | en partie : tests/unit/food-portions.mjs, tests/unit/food-scan.mjs, tests/unit/regles-proprietes.mjs (T31 : totaux = somme des aliments, repas masqués, remplacés, retirés) ; reste les kJ seuls |
 | SB-165 | Produit scanné sans valeurs, valeurs nulles, « 12,5 » en chaîne : NaN à l'écran | page.route sur l'API produits : 404, sans nutriments, null, chaîne | Scanner un aliment | externe : https://www.developsense.com/resource/htsm.pdf | P2 | E2E dédié | en partie : tests/test_scan_aliment.py ; reste à faire |
 
 ### Accueil
@@ -812,7 +816,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-169 | Charge 0, négative, 99999, Infinity, NaN : NaN ou crash à l'écran | fc.double() avec NaN et ±Infinity dans volume, 1RM, progression : fini ou erreur gérée | Records, Progrès | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf ; https://www.developsense.com/resource/htsm.pdf | P2 | propriété fast-check | en partie : tests/unit/run.mjs (weightOk) ; reste à faire |
+| SB-169 | Charge 0, négative, 99999, Infinity, NaN : NaN ou crash à l'écran | fc.double() avec NaN et ±Infinity dans volume, 1RM, progression : fini ou erreur gérée | Records, Progrès | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf ; https://www.developsense.com/resource/htsm.pdf | P2 | propriété fast-check | en partie : tests/unit/run.mjs (weightOk), tests/unit/regles-proprietes.mjs (T31 : 1RM avec NaN, ±Infinity, 1e308 ; « Infinity » corrigé le 08/12, js/data/store.js) ; reste volume et progression |
 | SB-170 | Arrondis de progression à rallonge (38,4375) ; charge impossible proposée (22,3 kg) | Une seule fonction d'arrondi ; suggestions multiples de l'incrément | Progression, Disques | externe : https://www.developsense.com/resource/htsm.pdf ; https://www.stevemoser.org/posts/dev/falsehoods-programmers-believe-about-systems-of-measurement.html | P2 | propriété fast-check | en partie : tests/unit/progression.mjs ; reste à faire |
 
 ### Tri
@@ -1017,7 +1021,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 |---|---|---|---|---|---|---|---|
 | SB-229 | « Nécessite une nouvelle version » quand l'OTA en ligne est plus ancienne que la build ; « disponible » alors que min_build ne dépasse pas la build | Table des comparaisons build/OTA/min_build | Mises à jour | vécu 31/10 (eef8b5e6), 18/11 (5568b5e3) | P1 | unitaire | déjà couvert par tests/unit/min-build.mjs, tests/test_maj_obligatoire.py |
 | SB-230 | Bundle web qui appelle une API native absente de la build installée | Garde des OTA : fonction absente de la dernière build refusée | OTA | externe : https://capgo.app/docs/plugins/updater/api/ | P1 | unitaire | déjà couvert par tests/unit/features.mjs (garde des mises à jour à chaud) |
-| SB-231 | Ancien client (N-1) qui renvoie une donnée sans les champs nouveaux (défi sans days, bloc écrasé, charges du site effacées) | Suite de synchro jouée avec le code N-1 (worktree) contre N, dans les deux sens, par le vrai serveur | Synchro, Défis, Blocs, Coach | vécu 24/11 (3f5c2cd6), 25/11 (51229310), 26/11 (6460e5a1), 01/12 (79ddb49a), 06/12 nuit n°13 (8c5b463c) | P1 | E2E dédié + CI de nuit | en partie : tests/app_avant.sh, tests/test_blocs.py, tests/unit/blocks.mjs ; reste à faire |
+| SB-231 | Ancien client (N-1) qui renvoie une donnée sans les champs nouveaux (défi sans days, bloc écrasé, charges du site effacées) | Suite de synchro jouée avec le code N-1 (worktree) contre N, dans les deux sens, par le vrai serveur | Synchro, Défis, Blocs, Coach | vécu 24/11 (3f5c2cd6), 25/11 (51229310), 26/11 (6460e5a1), 01/12 (79ddb49a), 06/12 nuit n°13 (8c5b463c) | P1 | E2E dédié + CI de nuit | en partie : tests/app_avant.sh, tests/test_blocs.py, tests/unit/blocks.mjs, tests/unit/version-avant.mjs (T05 : version publiée avant, relue par celle-ci puis rendue, deux appareils N-1 et N sur le même compte, champs inconnus jamais effacés ; faux serveur) ; reste le vrai serveur (pile Supabase locale) |
 | SB-232 | Ordre des séances perdu : jsonb trie les clés d'un objet | Aller-retour par le vrai serveur (jsonb) : ordre gardé | Programmes | vécu 03/11 (55564fc6) | P1 | pgTAP/SQL | en partie : tests/test_mes_programmes.py ; reste à faire |
 
 ### OTA
@@ -1959,7 +1963,7 @@ Règle de tri : les P1 d'abord, et parmi eux ceux qu'un piège générique, un t
 | Vague | Contenu | Tests |
 |---|---|---|
 | **1** | P1 automatisables tout de suite : pièges PPL_BUG sur les E2E existants, unitaires, contrôles statiques, pgTAP, Deno | 83 |
-| **2** | P1 qui demandent un E2E dédié, un modèle fast-check ou la CI de nuit (sonde de prod, matrice d'écrans) | 57 |
+| **2** | P1 qui demandent un E2E dédié, un modèle fast-check ou la CI de nuit (sonde de prod, matrice d'écrans) | 61 |
 | **3** | P2 | 100 |
 | **4** | P3, et tout ce qui exige un vrai iPhone | 66 |
 
@@ -1990,11 +1994,11 @@ Règle de tri : les P1 d'abord, et parmi eux ceux qu'un piège générique, un t
 | SB-067 | Double toucher sur un bouton d'action : exécutée deux fois (deux appels vidéo, plusieurs codes d'invitation, deux séances, double Face ID) | piège PPL_BUG=double + pgTAP/SQL | en partie |
 | SB-083 | Code promo ou d'invitation consommé deux fois en parallèle ; casse et espaces mal gérés | pgTAP/SQL | en partie |
 | SB-087 | Test ou écran qui casse selon la date (UTC contre Paris, 1er du mois, février à avril de l'année suivante, 1er janvier) | piège PPL_BUG=horloge + CI de nuit | à faire |
-| SB-089 | isoWeek faux en 2027 (05/04 à 00:05 tombe en W14), streak cassé ; semaine à cheval sur deux années | unitaire | en partie |
+| SB-089 | isoWeek faux en 2027 (05/04 à 00:05 tombe en W14), streak cassé ; semaine à cheval sur deux années | unitaire | déjà couvert |
 | SB-100 | PC en avance de 45 s : l'appel ne sonne jamais (heure de l'appareil comparée à celle du serveur) | piège PPL_BUG=horloge | à faire |
 | SB-113 | Textes coupés sur iPhone SE et en texte agrandi (noms d'exercice, « Entraînem/ent », pseudos, « 21 Séries » hors carte, tuiles « 54 min »…) | piège PPL_BUG=texte + CI de nuit | en partie |
 | SB-130 | Mot long non coupable qui déborde (lien en demi-gras sur Galaxy S8) ; titres rognés en xxxLarge sur SE | piège PPL_BUG=texte | en partie |
-| SB-133 | En unilatéral avec tempo, le 2e bras ne propose plus le chrono de préparation si le 1er a été validé sans lui (état retenu à tort d'une série à l'autre) | unitaire + E2E dédié | à faire |
+| SB-133 | En unilatéral avec tempo, le 2e bras ne propose plus le chrono de préparation si le 1er a été validé sans lui (état retenu à tort d'une série à l'autre) | unitaire + E2E dédié | déjà couvert |
 | SB-134 | Bips 3-2-1 qui vont vite puis ralentissent : tics en retard rattrapés en rafale | unitaire + vrai iPhone | à faire |
 | SB-149 | Web Audio muet à vie après un appel entrant ; AudioContext bloqué sur « interrupted » | unitaire + vrai iPhone | à faire |
 | SB-156 | Pré-remplissage « la dernière fois » converti deux fois ou pris du mauvais bras | unitaire | en partie |
@@ -2057,11 +2061,18 @@ Règle de tri : les P1 d'abord, et parmi eux ceux qu'un piège générique, un t
 | SB-420 | Nouvelle surcouche non neutralisée dans les fixtures (XCUITest iPad rouge) ; captures écrasées puis jugées | unitaire (contrôle statique) | à faire |
 | SB-421 | Noms globaux ou clés en double après fusion (COACH_PAGE, icône video) ; import * qui masque datetime ; apostrophe qui casse une chaîne ; faute de frappe ex_data | unitaire (contrôle statique) | en partie : tests/unit/globaux.mjs, tools/archi/check.mjs ; reste le Python des tests |
 
+### Vague 2 : fait le 08/12 (sans navigateur)
+
+- **T03, deux appareils** (tests/unit/deux-appareils.mjs) : SB-042 (en partie), SB-056, SB-057 (en partie). Quatre bugs de synchro trouvés, SB-434 à SB-437 : reproduits par tests/unit/bugs-synchro.mjs, correction proposée sur la branche `sb-vague2-synchro`, pas publiée. Tant qu'elle n'est pas fusionnée, les tests par propriétés évitent ces quatre situations précises (BUGS_CONNUS) et le disent à chaque lancement.
+- **T31, règles métier** (tests/unit/regles-proprietes.mjs, tests/unit/seance-proprietes.mjs) : SB-088, SB-089, SB-133, SB-153 (en partie), SB-154, SB-158, SB-159, SB-164 (en partie), SB-169 (en partie, 1RM « Infinity » corrigé), SB-135 (en partie).
+- **T05, version publiée avant** (tests/unit/version-avant.mjs, dans tests.yml) : SB-231 (en partie, faux serveur).
+- Nuit : job `proprietes` de scripts-bugs.yml, 20 fois plus de cas.
+
 ### Vagues 2 à 4
 
 Les identifiants, à reprendre dans l'ordre du catalogue :
 
-- **Vague 2** (57) : SB-004, SB-042, SB-056, SB-057, SB-058, SB-063, SB-064, SB-066, SB-072, SB-079, SB-114, SB-115, SB-116, SB-118, SB-123, SB-131, SB-135, SB-153, SB-158, SB-193, SB-202, SB-203, SB-211, SB-222, SB-227, SB-231, SB-242, SB-244, SB-246, SB-248, SB-253, SB-297, SB-310, SB-311, SB-319, SB-321, SB-323, SB-326, SB-332, SB-341, SB-349, SB-367, SB-372, SB-382, SB-383, SB-390, SB-391, SB-392, SB-393, SB-397, SB-402, SB-403, SB-422, SB-423, SB-428, SB-432, SB-433.
+- **Vague 2** (61) : SB-004, SB-042, SB-056, SB-057, SB-058, SB-063, SB-064, SB-066, SB-072, SB-079, SB-114, SB-115, SB-116, SB-118, SB-123, SB-131, SB-135, SB-153, SB-158, SB-193, SB-202, SB-203, SB-211, SB-222, SB-227, SB-231, SB-242, SB-244, SB-246, SB-248, SB-253, SB-297, SB-310, SB-311, SB-319, SB-321, SB-323, SB-326, SB-332, SB-341, SB-349, SB-367, SB-372, SB-382, SB-383, SB-390, SB-391, SB-392, SB-393, SB-397, SB-402, SB-403, SB-422, SB-423, SB-428, SB-432, SB-433, SB-434, SB-435, SB-436, SB-437.
 - **Vague 3** (100) : SB-012, SB-014, SB-015, SB-024, SB-025, SB-026, SB-036, SB-037, SB-038, SB-039, SB-040, SB-065, SB-068, SB-069, SB-080, SB-081, SB-082, SB-085, SB-093, SB-094, SB-102, SB-103, SB-104, SB-106, SB-108, SB-109, SB-112, SB-120, SB-126, SB-127, SB-128, SB-136, SB-140, SB-141, SB-142, SB-143, SB-152, SB-154, SB-155, SB-164, SB-165, SB-169, SB-170, SB-171, SB-172, SB-173, SB-175, SB-176, SB-177, SB-178, SB-181, SB-185, SB-186, SB-187, SB-188, SB-195, SB-198, SB-207, SB-210, SB-212, SB-217, SB-218, SB-220, SB-226, SB-249, SB-250, SB-251, SB-252, SB-254, SB-267, SB-270, SB-273, SB-275, SB-280, SB-281, SB-285, SB-287, SB-290, SB-298, SB-299, SB-301, SB-302, SB-303, SB-304, SB-312, SB-324, SB-325, SB-327, SB-334, SB-350, SB-351, SB-356, SB-370, SB-373, SB-375, SB-395, SB-405, SB-407, SB-413, SB-425.
 - **Vague 4** (66) : SB-011, SB-070, SB-086, SB-098, SB-105, SB-107, SB-110, SB-111, SB-125, SB-129, SB-132, SB-138, SB-139, SB-144, SB-146, SB-150, SB-151, SB-174, SB-189, SB-190, SB-196, SB-197, SB-208, SB-209, SB-214, SB-219, SB-221, SB-223, SB-228, SB-233, SB-237, SB-238, SB-240, SB-241, SB-243, SB-255, SB-268, SB-278, SB-283, SB-286, SB-292, SB-307, SB-308, SB-322, SB-328, SB-329, SB-330, SB-335, SB-338, SB-339, SB-342, SB-343, SB-354, SB-355, SB-357, SB-363, SB-365, SB-366, SB-368, SB-369, SB-371, SB-374, SB-376, SB-401, SB-416, SB-427.
 
