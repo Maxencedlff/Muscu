@@ -455,9 +455,14 @@ function openProgrammePage(id) {
 // fiche de cet élève (« Créer un programme pour camille »), jamais activé. → id, ou null si annulé
 async function newProgrammeFlow({ student = null } = {}) {
   const who = student ? personName(coachStudent(student)) : '';
+  // Nom gardé jusqu'à la fin du parcours (iOS qui tue l'app pendant la saisie ou la question suivante)
+  const draft = `ppl_draft_new_prog${student ? ':' + student : ''}`;
   const name = await askText({ title: 'Nouveau programme', message: student ? `Pour ${who}. Donne-lui un nom.` : 'Donne-lui un nom.',
-    value: student ? `Programme de ${who}`.slice(0, 40) : '', placeholder: 'Ex : Force 5×5', confirm: 'Suivant' });
+    value: student ? `Programme de ${who}`.slice(0, 40) : '', placeholder: 'Ex : Force 5×5', confirm: 'Suivant', draft });
   if (!name) return null;
+  try { return await newProgrammeAfterName(name, student); } finally { textDraftClear(draft); }
+}
+async function newProgrammeAfterName(name, student) {
   const start = await dialog({ type: 'sheet', title: `Partir de quoi pour « ${name} » ?`,
     message: 'Séances et exercices restent modifiables ensuite.',
     actions: [
@@ -566,7 +571,7 @@ registerActions({
     myProgEditing = !myProgEditing; render();
   },
   'remove-my-prog': (e, el) => {
-    if (removeMyProgramme(el.dataset.id)) { save(); render(); haptic(); }
+    if (removeMyProgramme(el.dataset.id)) { save(); render(); haptic(); holdAction('remove-my-prog'); }
   },
   'go-prog-add': () => {
     navigate('prog-add');

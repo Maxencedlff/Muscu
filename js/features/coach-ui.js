@@ -221,7 +221,7 @@ SCREENS.set('coach', { render: () => renderCoachSettings(), enter: () => { coach
 // « Vérification… » sur Suivant pendant l'appel. Renvoie le code accepté par coach_preview, ou null
 function coachCodeSheet() {
   return sheet({
-    title: 'Rejoindre', confirm: 'Suivant', focus: '#coachCode',
+    title: 'Rejoindre', confirm: 'Suivant', focus: '#coachCode', draft: { key: 'mdlf_draft_coach_code' },   // iOS qui tue l'app : code gardé
     body: `<div class="coach-sheet">
         <label class="coach-sheet__label" for="coachCode">Code reçu de ${coachWord('ton')}</label>
         <input class="coach-code-input" id="coachCode" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off"
@@ -1152,8 +1152,9 @@ SCREENS.set('coach-session', { render: (uid, id) => renderCoachSession(uid, id) 
 
 // Feuille du commentaire : champ actif dès l'ouverture (dans le geste : clavier d'iOS), compteur sur 1000,
 // « Laisse vide pour retirer » seulement s'il y a déjà un commentaire
-function coachTextSheet({ title, value, placeholder, max, existing, confirm = 'Envoyer' }) {
-  const p = sheet({ title, confirm, focus: '#coachSheetText',
+// draft : { key, scope } brouillon gardé à chaque frappe (js/ui/sheet.js), iOS qui tue l'app pendant la saisie
+function coachTextSheet({ title, value, placeholder, max, existing, confirm = 'Envoyer', draft = null }) {
+  const p = sheet({ title, confirm, focus: '#coachSheetText', draft,
     body: `<div class="coach-sheet"><textarea class="coach-textarea" id="coachSheetText" rows="6" maxlength="${max}" placeholder="${esc(placeholder)}" aria-label="${esc(title)}" aria-describedby="coachSheetCount">${esc(value)}</textarea>
       <p class="coach-sheet__hint"><span>${existing ? 'Laisse vide pour supprimer le commentaire.' : ''}</span><span class="num coach-sheet__count" id="coachSheetCount">${String(value || '').length}/${max}</span></p></div>`,
     onConfirm: panel => panel.querySelector('#coachSheetText').value,
@@ -1166,7 +1167,9 @@ function coachTextSheet({ title, value, placeholder, max, existing, confirm = 'E
       return drop === true;
     } });
   const ta = $('#coachSheetText');
-  ta?.addEventListener('input', () => { const c = $('#coachSheetCount'); if (c) c.textContent = `${ta.value.length}/${max}`; });
+  const count = () => { const c = $('#coachSheetCount'); if (c && ta) c.textContent = `${ta.value.length}/${max}`; };
+  ta?.addEventListener('input', count);
+  count();   // brouillon rendu
   return p;
 }
 
@@ -1549,7 +1552,7 @@ registerActions({
     const key = uid + '/' + id;
     const value = coachNoteDraft?.key === key ? coachNoteDraft.text : row.note;
     const text = await coachTextSheet({ title: row.note ? 'Modifier' : 'Commenter', value, existing: !!row.note,
-      placeholder: 'Ex : garde 2 minutes de repos sur le squat.', max: COACH_NOTE_MAX });
+      placeholder: 'Ex : garde 2 minutes de repos sur le squat.', max: COACH_NOTE_MAX, draft: { key: 'mdlf_draft_coach_note', scope: key } });
     if (text === null) return;
     const r = await coachSetNote(uid, id, text);
     // Échec (hors ligne) : le texte est gardé pour le prochain essai

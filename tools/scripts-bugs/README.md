@@ -178,15 +178,17 @@ chaque test au moteur (graine du test) et laisse passer `FinDuTest` ; `Results.c
 | lent | 580 | 857 | 0 | 1 | — | délais enchaînés raccourcis ; site du coach exclu (pas de suivi __idle) |
 | texte | 579 | 59 | 59 | 123 | — | type-xl enfin posé : vraie mise en page d'iOS à 28 px ; « à trier » surtout des tests écrits pour le texte normal |
 
-Vrais bugs vus par cet essai, pas encore corrigés :
-- tue : nom d'un nouvel exercice (#exName), nom d'un planning du coach (#planName), nom d'un nouveau programme (alerte),
-  commentaire du coach sur une séance (#coachSheetText), mensurations tapées (feuille sans brouillon), code coach ;
-  clé mdlf_checkin_drafts effacée au redémarrage après « Retirer mon accord » (à vérifier) ;
-- double : bouton du chrono d'effort qui change de sens sous le doigt (« Commencer » puis « Bras suivant »), « Plus tard »
-  et « Supprimer » d'une ligne d'éditeur ou de Mes programmes (la ligne suivante prend la place : deux de traitées),
-  social_enable envoyé deux fois ;
-- reseau : « Connecte-toi pour utiliser l'aide de l'IA » au lieu de « Hors ligne » quand le compte n'a pas pu se
-  charger pendant la coupure (à vérifier) ;
-- texte à 28 px sur iPhone SE : filtres de l'Historique, cartes des groupes musculaires (« Lombaires » sur « · Sans
-  matériel »), titre « Nouvelle séance » sous « Annuler », dernier message des élèves, liste de l'alerte de l'aide de
-  l'IA sous « Envoyer », pages 10 à 50 px plus larges que l'écran.
+Vrais bugs vus par cet essai, corrigés le 08/12 (branche sb-fix2) :
+- tue : brouillons gardés à chaque frappe et rendus à la réouverture du même écran pour le nom d'un nouvel exercice
+  (ppl_ex_draft), le nom d'un nouveau programme (askText avec draft), les mensurations, le code coach, le commentaire du
+  coach sur une séance et une phase du planning (option draft de sheet, scope : la cible visée). Au redémarrage, ils
+  restent dans le stockage (signal faible « gardée mais pas remontrée ») jusqu'à la réouverture de leur écran ;
+  mdlf_checkin_drafts : quitter l'écran « Envoyé » réécrivait un brouillon d'une demande envoyée, que la lecture suivante
+  retirait (clé effacée) : plus de brouillon pour une demande qui n'est plus ouverte ;
+- double : bouton du chrono d'effort inactif 400 ms après un toucher (il change de sens sous le doigt) ; « Plus tard »,
+  « Maintenant », « Retirer » de Mes programmes et le « − » qui montre « Supprimer » : holdAction (js/app/actions.js),
+  boutons de l'action inactifs le temps de l'animation ; social_enable : garde jusqu'à la fin de l'activation ;
+  piège : window.open en accesseur, un test qui le remplace garde le relevé de sortie (juridique, maj_obligatoire) ;
+- reseau : « Hors ligne » passe avant « Connecte-toi » dans l'aide de l'IA. Le cas de l'essai était en fait juste : la
+  connexion du test (accountSignInWith, hors geste) avait échoué pendant la coupure, le compte n'était pas connecté ;
+- texte : voir l'essai suivant.

@@ -73,8 +73,12 @@ MEME_JS = r"""([x, y]) => { const c = window.__bugCible; const e = document.elem
 # Le 1er toucher a fait sortir de l'app (lien, App Store, Réglages, feuille de partage d'iOS) : sur iPhone, l'écran n'est
 # plus là pour un 2e toucher. Les coquilles de test répondent tout de suite : sans ce relevé, deux pages ouvertes et deux
 # partages (faux positifs du 08/12 : maj_obligatoire, juridique, retours_coach, social_v2, payant)
+# window.open est un accesseur : un test qui le remplace ensuite par sa propre coquille (« window.open = u => … »,
+# juridique, maj_obligatoire) garde le relevé, sa fonction est enrobée à l'affectation (faux positifs du 08/12)
 SORTIE_JS = r"""(() => { const marque = () => { window.__bugSortie = Date.now(); };
-  const o = window.open; window.open = function (...a) { marque(); return o.apply(this, a); };
+  const enrobe = f => typeof f !== 'function' ? f : function (...a) { marque(); return f.apply(this, a); };
+  let ouvre = enrobe(window.open);
+  Object.defineProperty(window, 'open', { configurable: true, get: () => ouvre, set: f => { ouvre = enrobe(f); } });
   if (navigator.share) { const sh = navigator.share.bind(navigator); navigator.share = (...a) => { marque(); return sh(...a); }; }
   addEventListener('click', ev => { const l = ev.target.closest && ev.target.closest('a[href]');
     if (l && (l.target === '_blank' || new URL(l.href, location.href).origin !== location.origin)) marque(); }, true);

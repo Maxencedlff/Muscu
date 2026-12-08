@@ -18,6 +18,7 @@ const SOCIAL_VIEWS = ['friends', 'social-profile', 'social-session', 'social-man
 const RULES_URL = 'https://mdlf.app/privacy.html#communaute';
 
 let socialAgeOk = false;       // case « J'ai 15 ans ou plus » de la carte d'activation
+let socialEnabling = false;    // activation en cours (un seul social_enable)
 let socialQuery = '';          // recherche saisie
 let socialResults = null;      // { q, rows } ou { q, error } de la dernière recherche
 let socialSearchTimer = null, socialSearchSeq = 0;
@@ -754,14 +755,19 @@ registerActions({
     await socialRefresh();
     if (socialEnabled()) socialLoadFeed(currentView() === 'social-profile' ? routeParams(currentRoute())[0] : '');
   },
+  // Un seul envoi : l'écran peut être redessiné pendant l'appel (bouton neuf, actif, sous le doigt), un second toucher
+  // renvoyait social_enable (scripts bugs du 08/12) ; la garde tient jusqu'à la fin, pas seulement le bouton touché
   'social-enable': async (e, el) => {
-    if (!account.profile?.username || !socialAgeOk) return;
+    if (socialEnabling || !account.profile?.username || !socialAgeOk) return;
+    socialEnabling = true;
     el.disabled = true;
-    const r = await socialEnable(true);
-    if (!socialToast(r)) { el.disabled = false; return; }
-    haptic();
-    socialLoadFeed('');
-    render();
+    try {
+      const r = await socialEnable(true);
+      if (!socialToast(r)) { el.disabled = false; return; }
+      haptic();
+      socialLoadFeed('');
+      render();
+    } finally { socialEnabling = false; }
   },
   'social-disable': async () => {
     if (!(await confirmSheet('Désactiver le social ?', 'Tu disparais de la recherche et tes séances sont masquées. Tes listes Suivis et Te suivent reviennent si tu réactives.', 'Désactiver'))) return;

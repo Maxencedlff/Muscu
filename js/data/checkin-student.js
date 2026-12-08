@@ -177,6 +177,10 @@ function ckWrite(key, field, value) {
 function checkinDraft(id) { const d = ckRead(CK_DRAFT_KEY, 'drafts')?.drafts?.[id]; return d && typeof d === 'object' ? { answers: d.answers && typeof d.answers === 'object' ? d.answers : {}, skipped: Array.isArray(d.skipped) ? d.skipped : [], at: d.at || 0 } : null; }
 function checkinDraftSave(id, { answers = {}, skipped = [] } = {}) {
   if (!ck.userId || !CHECKIN_UUID_RE.test(id || '')) return;
+  // Demande déjà envoyée, en attente d'envoi ou fermée : plus de brouillon (quitter l'écran « Envoyé » en réécrivait un,
+  // que la lecture suivante retirait aussitôt : clé effacée au redémarrage, scripts bugs du 08/12)
+  const req = ck.requests.find(x => x.id === id);
+  if (req && checkinState(req) !== 'open') return;
   const all = { ...(ckRead(CK_DRAFT_KEY, 'drafts')?.drafts || {}) };
   all[id] = { answers, skipped: [...skipped], at: Date.now() };
   const kept = Object.entries(all).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, CK_DRAFT_MAX);

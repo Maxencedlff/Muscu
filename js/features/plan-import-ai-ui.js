@@ -110,8 +110,9 @@ async function pimpAiShrink(file) {
 // Appel de la fonction serveur : { ok, data } ou { ok: false, kind, limit? } (clé de PAI_ERRORS). signal : Annuler ou le
 // délai de 30 s ; la réponse qui arrive après est ignorée
 async function pimpAiInvoke(body, signal) {
-  if (typeof sb === 'undefined' || !sb || !account?.user) return { ok: false, kind: 'auth' };
+  // Hors ligne d'abord : le compte n'a pas pu se charger pendant la coupure, ce n'est pas une connexion qui manque
   if (navigator.onLine === false) return { ok: false, kind: 'offline' };
+  if (typeof sb === 'undefined' || !sb || !account?.user) return { ok: false, kind: 'auth' };
   const stopped = new Promise(resolve => signal?.addEventListener('abort', () => resolve({ stop: true }), { once: true }));
   try {
     const res = await Promise.race([sb.functions.invoke('plan-import-ai', { body, signal }), stopped]);
@@ -147,8 +148,9 @@ function pimpAiNames(st) {
 async function pimpAskAi() {
   const st = pimp;
   if (!st?.draft || st.ai?.busy) return;
-  if (typeof account === 'undefined' || !account.user) { await dialog({ title: 'Aide de l\'IA', message: PAI_ERRORS.auth, actions: [{ label: 'OK', style: 'preferred' }] }); return; }
+  // Hors ligne avant « Connecte-toi » : pendant une coupure, le compte peut ne pas s'être chargé (scripts bugs du 08/12)
   if (navigator.onLine === false) { showToast(PAI_ERRORS.offline, { error: true }); return; }
+  if (typeof account === 'undefined' || !account.user) { await dialog({ title: 'Aide de l\'IA', message: PAI_ERRORS.auth, actions: [{ label: 'OK', style: 'preferred' }] }); return; }
   // Le corps est prêt AVANT l'accord : la feuille montre exactement les lignes qui partent
   const adv = pimpAiAdvice(st);
   const textBody = adv.mode === 'lines' ? planAiLinesBody(st.draft, adv.targets, { names: pimpAiNames(st) }) : planAiPlanBody(st.text, { names: pimpAiNames(st) });

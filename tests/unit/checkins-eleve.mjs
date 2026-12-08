@@ -141,6 +141,10 @@ export default function ({ test, run, reset, assert, sameJSON }) {
     assert.equal(calls('student_checkin_answer'), 1, 'déjà envoyé : aucun nouvel appel');
     assert.equal(run(`checkinState(checkinById(${j(ID1)}))`), 'sent');
     assert.equal(run(`checkinDraft(${j(ID1)})`), null, 'brouillon effacé à l\'envoi');
+    // Quitter l'écran « Envoyé » réenregistrait un brouillon que la lecture suivante retirait (clé effacée au redémarrage,
+    // scripts bugs du 08/12) : plus aucun brouillon pour une demande envoyée
+    run(`checkinDraftSave(${j(ID1)}, { answers: { weight: '62,2' } })`);
+    assert.equal(run(`checkinDraft(${j(ID1)})`), null, 'demande envoyée : pas de nouveau brouillon');
     // Passé : retiré même s'il avait une valeur
     setup();
     await run('checkinRefresh()');

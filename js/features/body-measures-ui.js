@@ -76,11 +76,14 @@ async function addMeasuresSheet(keys = BODY_MEASURE_KEYS) {
     const series = bodyMeasureSeries(k), last = series[series.length - 1];
     return `
       <label class="sheet-list__row bm-row"><span>${bodyMeasureLabel(k)}</span>
-        <span class="field-suffix"><input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" class="field field--num bm-in" data-key="${k}"
+        <span class="field-suffix"><input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" class="field field--num bm-in" id="bmIn-${k}" data-key="${k}"
           placeholder="${last ? fmtLen(last.cm, { plain: true }) : '—'}" aria-label="${bodyMeasureLabel(k)} en ${unit}"><span>${unit}</span></span>
       </label>`;
   }).join('');
-  const res = await sheet({ title: keys.length === 1 ? bodyMeasureLabel(keys[0]) : 'Mensurations', confirm: 'OK', guard: true, focus: keys.length === 1 ? '.bm-in' : null, body: `
+  // Brouillon : iOS qui tue l'app pendant la saisie jetait les mesures tapées (scripts bugs du 08/12) ; rendu dans la même
+  // unité seulement (des centimètres relus en pouces seraient faux)
+  const res = await sheet({ title: keys.length === 1 ? bodyMeasureLabel(keys[0]) : 'Mensurations', confirm: 'OK', guard: true, focus: keys.length === 1 ? '.bm-in' : null,
+    draft: { key: 'ppl_draft_measures', scope: unit }, body: `
     <div class="date-row bm-date"><label class="date-label" for="bmDate">Date</label><input type="date" id="bmDate" class="date-input" value="${today}" min="2000-01-01" max="${today}"></div>
     <div class="sheet-list">${rows}</div>
     <p class="mpick__foot">${keys.length > 1 ? 'Laisse vide ce que tu n\'as pas mesuré. ' : ''}Mesure détendu, toujours au même endroit.</p>`,

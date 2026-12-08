@@ -93,6 +93,6 @@ function sessionDoLater(ei) {
 }
 
 registerActions({
-  'ex-later': (e, el) => sessionDoLater(parseInt(el.dataset.ei)),
-  'ex-now':   (e, el) => sessionDoNow(parseInt(el.dataset.ei)),
+  'ex-later': (e, el) => { sessionDoLater(parseInt(el.dataset.ei)); holdAction('ex-later'); },
+  'ex-now':   (e, el) => { sessionDoNow(parseInt(el.dataset.ei)); holdAction('ex-now'); },
 });

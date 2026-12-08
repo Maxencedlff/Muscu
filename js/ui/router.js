@@ -399,7 +399,8 @@ function navBoot(start = null) {
 registerActions({
   // Retour : la séance reste en cours, joignable par la mini-barre
   'back': () => {
-    exDraft = null; // brouillon de Programme › Exercice abandonné
+    if (currentView() === 'ex-edit') exDraftDrop();   // brouillon de Programme › Exercice abandonné, gardé ou non
+    exDraft = null;
     goBack();
   },
   // Onglets (tab bar) et écrans empilés dans l'onglet courant

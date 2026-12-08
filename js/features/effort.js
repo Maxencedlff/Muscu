@@ -193,7 +193,18 @@ function finishEffort(endAt, held, opts = {}) {
 
 // Bouton du bas : « Commencer » (passe la préparation ou le changement de côté), « Côté suivant »
 // (chrono libre à deux côtés), « Arrêter » (fin anticipée : le temps tenu est enregistré)
+// Le bouton change de sens sous le doigt (« Commencer » devient « Arrêter » ou « Bras suivant ») : il reste inactif le
+// temps du changement, un second toucher juste après le premier (double toucher, doigt qui rebondit) ne fait donc
+// jamais l'action suivante (scripts bugs du 08/12)
+const EFFORT_STOP_HOLD_MS = 400;
 function stopEffortEarly() {
+  stopEffortStep();
+  const b = activeSession?.effort && $('#effortStop');
+  if (!b || b.disabled) return;
+  b.disabled = true;
+  setTimeout(() => { b.disabled = false; }, EFFORT_STOP_HOLD_MS);
+}
+function stopEffortStep() {
   const e = activeSession?.effort;
   if (!e) return;
   if (e.kind === 'tempo') { stopTempoEarly(e); return; }

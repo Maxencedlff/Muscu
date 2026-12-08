@@ -11,8 +11,10 @@
 // de jeter la saisie (toucher le fond pour fermer le clavier est un geste courant sur iPhone)
 // draft : { key, extra, onRestore } brouillon de la saisie (champs à id), gardé à chaque frappe sous key, rendu dans les
 // champs à la réouverture (moins d'un jour après) et effacé à la fermeture, OK comme Annuler. extra() : état de plus
-// gardé avec (unité choisie…), rendu à onRestore(extra) avant l'affichage. Scripts bugs du 08/12 : iOS qui tue l'app
-// pendant la saisie d'un aliment ou d'objectifs jetait tout
+// gardé avec (unité choisie…), rendu à onRestore(extra) avant l'affichage. scope : ce que vise la saisie (une séance,
+// une phase…) quand la même feuille sert à plusieurs : le brouillon n'est rendu qu'à la même cible, et celui d'une autre
+// cible n'est effacé que si cette feuille-ci a écrit le sien. Scripts bugs du 08/12 : iOS qui tue l'app pendant la saisie
+// d'un aliment, d'objectifs, de mensurations ou d'un commentaire jetait tout
 function sheet({ title = '', cancel = 'Annuler', confirm = 'OK', body = '', onConfirm = null, onCancel = null, focus = null, guard = false, draft = null } = {}) {
   return new Promise(resolve => {
     const root = document.createElement('div');
@@ -38,11 +40,11 @@ function sheet({ title = '', cancel = 'Annuler', confirm = 'OK', body = '', onCo
       b.style.visibility = 'hidden'; b.disabled = true; b.setAttribute('aria-hidden', 'true'); b.tabIndex = -1;
     }
     const prevFocus = document.activeElement;
-    let done = false;
+    let done = false, drafted = false;
     const close = (val) => {
       if (done) return;
       done = true;
-      if (draft) sheetDraftClear(draft.key);
+      if (draft && (drafted || draft.scope === undefined)) sheetDraftClear(draft.key);
       root.classList.add('sheet-root--out');
       setTimeout(() => { root.remove(); prevFocus?.focus?.(); }, reduceMotion.matches ? 0 : 220);
       resolve(val);
@@ -92,11 +94,12 @@ function sheet({ title = '', cancel = 'Annuler', confirm = 'OK', body = '', onCo
     if (guard) snap = sheetFieldsState(panel);   // avant le brouillon : rendu, il compte comme une saisie à ne pas jeter
     if (draft) {
       const d = sheetDraftRead(draft.key);
-      if (d) {
+      if (d && (draft.scope === undefined || d.s === draft.scope)) {
+        drafted = true;
         for (const [fid, v] of Object.entries(d.v)) { const el = panel.querySelector(`#${CSS.escape(fid)}`); if (el && typeof v === 'string') el.value = v; }
         draft.onRestore?.(d.extra);
       }
-      const keep = () => sheetDraftWrite(draft.key, panel, draft.extra?.());
+      const keep = () => { drafted = true; sheetDraftWrite(draft.key, panel, draft.extra?.(), draft.scope); };
       panel.addEventListener('input', keep);
       panel.addEventListener('change', keep);
     }
@@ -106,7 +109,7 @@ function sheet({ title = '', cancel = 'Annuler', confirm = 'OK', body = '', onCo
   });
 }
 
-// Brouillon d'une feuille de saisie (option draft de sheet) : { at, v: { id du champ: valeur }, extra }
+// Brouillon d'une feuille de saisie (option draft de sheet) : { at, v: { id du champ: valeur }, extra, s: scope }
 const SHEET_DRAFT_MS = 24 * 3600e3;
 function sheetDraftRead(key) {
   try {
@@ -116,10 +119,10 @@ function sheetDraftRead(key) {
   } catch { /* stockage illisible */ }
   return null;
 }
-function sheetDraftWrite(key, panel, extra) {
+function sheetDraftWrite(key, panel, extra, scope) {
   const v = {};
   for (const el of panel.querySelectorAll('input[id], textarea[id], select[id]')) if (el.type !== 'checkbox' && el.type !== 'radio' && el.type !== 'file') v[el.id] = el.value;
-  try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), v, ...(extra !== undefined ? { extra } : {}) })); } catch { /* stockage plein */ }
+  try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), v, ...(extra !== undefined ? { extra } : {}), ...(scope !== undefined ? { s: scope } : {}) })); } catch { /* stockage plein */ }
 }
 function sheetDraftClear(key) { try { localStorage.removeItem(key); } catch { /* rien */ } }
 

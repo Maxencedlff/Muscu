@@ -19,19 +19,66 @@ function editExIdxOf(route = currentRoute()) {
   return Number.isInteger(i) && i >= 0 ? i : null;
 }
 
-// Brouillon de l'écran Programme › Exercice affiché : repris de l'exercice s'il vise un autre écran
-function exDraftFor(route) {
+// Brouillon de l'écran Programme › Exercice affiché : repris de l'exercice s'il vise un autre écran, puis de la saisie
+// gardée sur l'appareil pour ce même écran (resume, exDraftStoredFor)
+function exDraftFor(route, resume = true) {
   if (exDraft?.route === route) return exDraft;
-  const i  = editExIdxOf(route);
-  const ex = i === null ? null : (prog().exercises[editorCatOf(route)] || [])[i];
+  const ex = exEditedOf(route);
   exDraft = ex
     ? { route, name: ex.name, sets: ex.sets, rest: ex.rest ?? null, target: ex.target ?? null, repMax: ex.repMax ?? 12, repMin: ex.repMin ?? null, repFixed: fixedReps(ex) !== null, ...intensDraftOf(ex), measure: ex.measure ?? null, tempo: ex.tempo ?? null, tempoGuide: ex.tempoGuide === true, tempoPrep: tempoPrepOf(ex), muscles: draftMuscles(ex), musclesSecondary: draftSecondary(ex), musclesReset: false, ssLeave: false, grip: cleanGrip(ex.grip), equip: customEquipOf(ex.name), role: blockRole(ex) }
     : { route, name: '', sets: 3, rest: null, target: null, repMax: 12, repMin: null, repFixed: false, ...intensDraftOf(null), measure: null, tempo: null, tempoGuide: false, tempoPrep: TEMPO_PREP_DEFAULT, muscles: null, musclesSecondary: null, musclesReset: false, grip: null, equip: null, role: null };
   exDraft._init = exDraftSnapshot(exDraft);
+  // Saisie reprise après coup : l'état initial reste celui de l'exercice, « Annuler » demande donc avant de la jeter
+  const kept = resume && exDraftStoredFor(route, ex);
+  if (kept) { Object.assign(exDraft, kept, { route }); setTimeout(() => showToast('Saisie reprise'), 0); }
   return exDraft;
 }
 // Réglages du brouillon comparables (sans la route ni l'état initial) : sert à savoir s'il a changé
 function exDraftSnapshot(d) { const { route, _init, ...rest } = d; return JSON.stringify(rest); }
+// Exercice modifié par l'écran de la route, null pour un nouvel exercice
+function exEditedOf(route) {
+  const i = editExIdxOf(route);
+  return i === null ? null : (prog().exercises[editorCatOf(route)] || [])[i] || null;
+}
+
+// Brouillon de Programme › Exercice gardé sur l'appareil à chaque saisie et réglage : iOS qui tue l'app pendant la
+// saisie jetait tout (scripts bugs du 08/12, nom d'un nouvel exercice). Rendu à la réouverture du même écran (même
+// programme, même séance, même exercice ou nouvel exercice) moins d'un jour après ; effacé par OK, Annuler, Supprimer
+// ou le retour (abandon voulu, comme le brouillon en mémoire)
+const EX_DRAFT_KEY = 'ppl_ex_draft', EX_DRAFT_MS = 24 * 3600e3;
+const EX_DRAFT_FIELDS = { targetText: '#exTarget', repMaxText: '#exRepMax', repMinText: '#exRepMin' };
+function exDraftStoredFor(route, ex) {
+  try {
+    const s = JSON.parse(localStorage.getItem(EX_DRAFT_KEY) || 'null');
+    if (!s || typeof s.d !== 'object' || !s.d || !(Date.now() - s.at < EX_DRAFT_MS)) { if (s) localStorage.removeItem(EX_DRAFT_KEY); return null; }
+    if (s.route !== route || s.prog !== progFocusId() || s.exId !== (ex ? exIdOf(ex) : null)) return null;
+    const { route: _r, _init, ...d } = s.d;
+    return d;
+  } catch { return null; }
+}
+function exDraftKeep() {
+  if (!exDraft || currentView() !== 'ex-edit' || exDraft.route !== currentRoute()) return;
+  const { route, _init, ...d } = exDraft;
+  const name = $('#exName');
+  let changed = _init !== exDraftSnapshot(exDraft) || (!!name && name.value !== name.defaultValue);
+  for (const [k, sel] of Object.entries(EX_DRAFT_FIELDS)) {
+    const f = $(sel);
+    if (!f) continue;
+    d[k] = f.value;
+    if (f.value !== f.defaultValue) changed = true;
+  }
+  if (name) d.name = name.value;
+  const ex = exEditedOf(route);
+  try {
+    if (changed) localStorage.setItem(EX_DRAFT_KEY, JSON.stringify({ at: Date.now(), route, prog: progFocusId(), exId: ex ? exIdOf(ex) : null, d }));
+    else localStorage.removeItem(EX_DRAFT_KEY);
+  } catch { /* stockage plein : le brouillon reste en mémoire */ }
+}
+function exDraftDrop() { try { localStorage.removeItem(EX_DRAFT_KEY); } catch { /* rien */ } }
+// Chaque frappe, choix ou réglage de l'écran (les réglages passent par des actions de plusieurs fichiers : lus après
+// leur geste), et le passage en arrière-plan
+for (const type of ['input', 'change', 'click']) document.addEventListener(type, () => { if (exDraft) setTimeout(exDraftKeep, 0); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') exDraftKeep(); });
 
 // ── Ajout depuis la Bibliothèque (« lib-pick », js/features/library.js) : le réglage suit tout de suite ──
 // Retour de Maxence (16/11) : « quand tu ajoutes un exercice, il faut recliquer dessus pour le configurer ».
@@ -63,11 +110,17 @@ function progPickExercises(cat, names) {
 function openExEditNew(cat, name = '') {
   const route = makeRoute('ex-edit', cat);
   exDraft = null; exQueue = null;
-  const d = exDraftFor(route);
   name = String(name || '').trim();
-  d.name = name.charAt(0).toUpperCase() + name.slice(1);   // tapé en minuscules : « Hip thrust »
-  d.muscles = null;
-  d._init = exDraftSnapshot(d);   // rien de changé : « Annuler » ferme sans demander
+  name = name.charAt(0).toUpperCase() + name.slice(1);   // tapé en minuscules : « Hip thrust »
+  // Saisie interrompue d'un nouvel exercice de cette séance : reprise si l'on revient sans nom ou avec le même
+  const kept = exDraftStoredFor(route, null);
+  const resume = !!kept && (!name || String(kept.name || '').trim().toLowerCase() === name.toLowerCase());
+  const d = exDraftFor(route, resume);
+  if (!resume) {
+    d.name = name;
+    d.muscles = null;
+    d._init = exDraftSnapshot(d);   // rien de changé : « Annuler » ferme sans demander
+  }
   navigate(route, { replace: true });
 }
 // Position dans les réglages enchaînés de l'écran affiché ({ pos, n }), null hors de cette suite
@@ -545,6 +598,7 @@ registerActions({
     const open = !row.classList.contains('is-del');
     document.querySelectorAll('.ed-row.is-del').forEach(r => r.classList.remove('is-del'));
     row.classList.toggle('is-del', open);
+    holdAction('ed-reveal');   // un double toucher montre « Supprimer » et le laisse là
   },
   'set-cooldown': (e, el) => {
     prog().cooldowns[editorCatOf()] = parseInt(el.dataset.h);
@@ -604,7 +658,7 @@ registerActions({
     const [removed] = list.splice(i, 1);
     ssNormalize(list);
     save();
-    if (currentView() === 'ex-edit') { exDraft = null; exQueue = null; goBack(); } else render();
+    if (currentView() === 'ex-edit') { exDraft = null; exQueue = null; exDraftDrop(); goBack(); } else render();
     showToast(`« ${name} » supprimé`, { action: 'Annuler', duration: 5000, onAction: () => {
       if (list.includes(removed)) return;
       list.splice(Math.min(i, list.length), 0, removed);
@@ -619,7 +673,7 @@ registerActions({
     const draftChanged = exDraft && exDraft._init !== exDraftSnapshot(exDraft);
     if ((fieldsChanged || draftChanged) && !(await confirmSheet('Abandonner les modifications ?', 'Les réglages de cet exercice ne seront pas enregistrés.', 'Abandonner'))) return;
     // Ajout multiple : les exercices restants gardent leurs valeurs par défaut
-    exDraft = null; exQueue = null;
+    exDraft = null; exQueue = null; exDraftDrop();
     goBack();
   },
   'save-ex': async () => {
@@ -718,7 +772,7 @@ registerActions({
     }
     setCustomEquip(name, exDraft?.equip);
     const queued = !!exQueueAt(route);
-    exDraft = null; save();
+    exDraft = null; exDraftDrop(); save();
     if (queued && exQueueNext()) return;
     exQueue = null;
     goBack();

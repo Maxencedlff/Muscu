@@ -272,11 +272,34 @@ async function askNumber({ title, message, messageXl, value, unit, min, max, dec
 
 // max : longueur du champ (40 par défaut, celle du dialogue). Espaces et caractères invisibles seuls : null (rien saisi)
 // validate : message d'un texte refusé, dit sous le champ sans fermer la fenêtre (null : accepté)
-async function askText({ title, message, value = '', placeholder = '', confirm = 'OK', max, validate }) {
-  const raw = await dialog({ title, message, input: { value, placeholder, text: true, max, validate }, actions: [
+// draft : clé d'un brouillon du champ, gardé à chaque frappe et rendu à la réouverture moins d'un jour après (iOS qui
+// tue l'app pendant la saisie, scripts bugs du 08/12) ; effacé par Annuler. Après OK, l'appelant l'efface (textDraftClear)
+// une fois son parcours fini : une question suivante (« Partir de quoi ? ») peut encore être interrompue
+async function askText({ title, message, value = '', placeholder = '', confirm = 'OK', max, validate, draft = null }) {
+  const kept = draft ? textDraftRead(draft) : null;
+  const onInput = draft ? t => textDraftWrite(draft, t, value) : undefined;
+  const raw = await dialog({ title, message, input: { value: kept ?? value, placeholder, text: true, max, validate, onInput }, actions: [
     { label: 'Annuler', style: 'cancel' },
     { label: confirm, style: 'preferred' },
   ] });
+  if (draft && raw == null) textDraftClear(draft);
   const v = (raw ?? '').trim();
   return v && hasVisible(v) ? v : null;
 }
+const TEXT_DRAFT_MS = 24 * 3600e3;
+function textDraftRead(key) {
+  try {
+    const d = JSON.parse(localStorage.getItem(key) || 'null');
+    if (d && typeof d.text === 'string' && Date.now() - d.at < TEXT_DRAFT_MS) return d.text;
+    if (d) localStorage.removeItem(key);
+  } catch { /* stockage illisible */ }
+  return null;
+}
+// Rien de tapé (vide ou valeur proposée) : pas de brouillon
+function textDraftWrite(key, text, initial = '') {
+  try {
+    if (String(text).trim() && text !== initial) localStorage.setItem(key, JSON.stringify({ at: Date.now(), text: String(text) }));
+    else localStorage.removeItem(key);
+  } catch { /* stockage plein */ }
+}
+function textDraftClear(key) { try { localStorage.removeItem(key); } catch { /* rien */ } }

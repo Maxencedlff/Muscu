@@ -246,7 +246,20 @@ async function planPhaseSheet(uid, phase = null) {
   });
   // Titre court sur un écran étroit (iPhone SE) : il tient entre « Annuler » et « Enregistrer »
   const narrow = window.innerWidth < 380;
-  const res = sheet({ title: phase ? (narrow ? 'Modifier' : 'Modifier la phase') : (narrow ? 'Phase' : 'Nouvelle phase'), confirm: 'Enregistrer', guard: true, body,
+  // Brouillon par élève et par phase (iOS qui tue l'app pendant la saisie, scripts bugs du 08/12) : objectif et durée
+  // gardés avec les champs
+  const form = () => [...document.querySelectorAll('.sheet-root .plan-form')].pop();
+  const draft = { key: 'mdlf_draft_plan_phase', scope: `${uid}/${phase?.id || ''}`,
+    extra: () => { const p = form(); return p && { goal: p.querySelector('input[name="planGoal"]:checked')?.value || '', weeks: $('#planWeeks', p).dataset.weeks }; },
+    onRestore: x => {
+      const p = form();
+      if (!p || !x) return;
+      const g = x.goal && p.querySelector(`input[name="planGoal"][value="${CSS.escape(x.goal)}"]`);
+      if (g) { g.checked = true; $('#planName', p).placeholder = planGoal(x.goal).label; }
+      const w = Number(x.weeks);
+      if (w >= 1 && w <= PLAN_MAX_WEEKS) $('#planWeeks', p).dataset.weeks = String(w);
+    } };
+  const res = sheet({ title: phase ? (narrow ? 'Modifier' : 'Modifier la phase') : (narrow ? 'Phase' : 'Nouvelle phase'), confirm: 'Enregistrer', guard: true, body, draft,
     onConfirm: async panel => {
       const v = read(panel);
       if (!v.goal) { showToast('Choisis un objectif', { error: true }); return false; }
@@ -268,7 +281,7 @@ async function planPhaseSheet(uid, phase = null) {
       $('#planWeeksInc', panel).disabled = w >= PLAN_MAX_WEEKS;
       end.textContent = planDayNum(start) === null ? '' : `Fin le ${fmtDate(planTs(planAddDays(start, w * 7 - 1)), 'day')}`;
     };
-    const step = d => { out.dataset.weeks = String(Math.min(PLAN_MAX_WEEKS, Math.max(1, Number(out.dataset.weeks) + d))); haptic(); refresh(); };
+    const step = d => { out.dataset.weeks = String(Math.min(PLAN_MAX_WEEKS, Math.max(1, Number(out.dataset.weeks) + d))); haptic(); refresh(); panel.dispatchEvent(new Event('change', { bubbles: true })); };
     $('#planWeeksDec', panel).addEventListener('click', () => step(-1));
     $('#planWeeksInc', panel).addEventListener('click', () => step(1));
     $('#planStart', panel).addEventListener('input', refresh);
