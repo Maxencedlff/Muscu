@@ -41,6 +41,7 @@ export class FakeServer {
     this.us = 0;               // dernière date donnée, en microsecondes : toujours croissante d'une requête à l'autre
     this.sessions = new Map(); // `${user}/${id}` → { user_id, id, data (JSON), deleted_at, updated_at }
     this.profiles = new Map(); // user → { doc (JSON), updated_at }
+    this.paywall = new Set();  // comptes au verrou de l'abonnement : INSERT d'une séance refusé (P0001 paywall_locked)
     this.writes = [];          // journal des écritures : [table, op, compte, id ou null, appareil]
   }
   // Date d'une requête : heure du serveur, microsecondes croissantes (format de Postgres)
@@ -102,6 +103,8 @@ export class FakeServer {
         return { data: list.slice(0, 1000).map(r => ({ id: r.id, data: JSON.parse(r.data), deleted_at: r.deleted_at, updated_at: r.updated_at })), error: null };
       }
       if (q.op === 'upsert') {
+        // Déclencheur sessions_paywall : une ligne nouvelle (tombstone comprise) fait échouer toute la requête
+        if (this.paywall.has(user) && q.patch.some(row => !this.sessions.has(`${user}/${row.id}`))) return { data: null, error: { code: 'P0001', message: 'paywall_locked' } };
         for (const row of q.patch) {
           if (row.user_id !== user) return { data: null, error: { code: '42501', message: 'new row violates row-level security policy' } };
           this.sessions.set(`${user}/${row.id}`, { user_id: user, id: row.id, data: JSON.stringify(jsonb(row.data)), deleted_at: row.deleted_at || null, updated_at: now });

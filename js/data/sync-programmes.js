@@ -66,7 +66,7 @@ const progBaseHash = b => syncHash({ programmes: b.programmes, myProgrammes: b.m
 function stampProfileWrite(d, meta) {
   meta.dev ||= uid() + uid();
   const write = uid() + uid();
-  d.syncWrites = cleanSyncWrites({ ...(d.syncWrites || {}), [meta.dev]: write }) || { [meta.dev]: write };
+  d.syncWrites = cleanSyncWrites({ ...(d.syncWrites || {}), [meta.dev]: write }, meta.dev) || { [meta.dev]: write };
   return write;
 }
 // write : identifiant de cet envoi, noté aussi dans le profil envoyé (syncWrites[meta.dev], js/data/sync.js)

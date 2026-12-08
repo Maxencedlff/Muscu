@@ -998,7 +998,7 @@ async function syncNow() {
     keepMeta();
 
     // 2. Envoi des séances (par lots) puis du profil
-    const plan = planSessionPush(data.history || [], meta);
+    const plan = planSessionPush(data.history || [], meta, syncLockedIds);
     const now = new Date().toISOString();
     // Droit d'écrire retrouvé (abonnement pris, code utilisé), ou une heure passée : on retente. Le droit qui ne vient
     // que du garde-fou Android (accessLockApplies) ne compte pas : le serveur refuserait encore, règle d'une heure
@@ -1015,7 +1015,7 @@ async function syncNow() {
       // Seules les séances VRAIMENT acceptées sont marquées envoyées : une refusée reste à envoyer
       sent.forEach(u => notePushed(meta, u.id, u.hash, u.core));
       const kept = new Set(sent.map(u => u.id));
-      batch.forEach(u => { if (!kept.has(u.id)) syncLockedIds.add(u.id); });
+      batch.forEach(u => { if (!kept.has(u.id)) { syncLockedIds.add(u.id); delete meta.inflight?.[u.id]; } });   // refusée : jamais sur le serveur
       syncSent += sent.length;
       keepMeta();
     }
@@ -1040,6 +1040,7 @@ async function syncNow() {
       if (syncHash(sized.doc) === meta.profileHash) break;
       const write = stampProfileWrite(data, meta), doc = (sized = profilePayloadForServer(data)).doc, docHash = syncHash(doc);   // accusé (SB-439)
       noteProfileInflight(meta, doc, docHash, write); keepMeta();   // même raison (js/data/sync-programmes.js)
+      applyingRemote = true; try { save(true); } finally { applyingRemote = false; }   // accusé enregistré : pas de renvoi au lancement
       let up;
       if (serverAt) {
         const { data: rowsUp, error } = await sb.from('profiles').update({ doc }).eq('user_id', userId).eq('updated_at', serverAt).select('updated_at');

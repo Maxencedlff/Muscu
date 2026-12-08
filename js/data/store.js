@@ -408,11 +408,13 @@ function sanitizeData(d) {
 // créé non archivé dedans (créé sur un autre appareil, il arrive par la synchro du profil sans que la
 // liste du compte le cite encore). « Perso » (ancien programme unique) seulement s'il est utilisé.
 // Accusés de réception des envois du profil (js/data/sync.js, SB-439) : { appareil: envoi }, textes courts, 20 appareils au
-// plus ; null si vide
-function cleanSyncWrites(v) {
+// plus ; null si vide. keep : cet appareil, rangé en dernier pour n'être jamais celui qui sort au-delà de 20
+function cleanSyncWrites(v, keep = null) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const ok = s => typeof s === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(s);
-  const out = Object.fromEntries(Object.entries(v).filter(([k, w]) => ok(k) && ok(w)).slice(-20));
+  const entries = Object.entries(v).filter(([k, w]) => ok(k) && ok(w) && k !== keep);
+  if (keep && ok(v[keep])) entries.push([keep, v[keep]]);
+  const out = Object.fromEntries(entries.slice(-20));
   return Object.keys(out).length ? out : null;
 }
 function cleanMyProgrammes(d) {

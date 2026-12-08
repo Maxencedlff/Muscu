@@ -2070,6 +2070,7 @@ Règle de tri : les P1 d'abord, et parmi eux ceux qu'un piège générique, un t
 - **T31, règles métier** (tests/unit/regles-proprietes.mjs, tests/unit/seance-proprietes.mjs) : SB-088, SB-089, SB-133, SB-153 (en partie), SB-154, SB-158, SB-159, SB-164 (en partie), SB-169 (en partie, 1RM « Infinity » corrigé), SB-135 (en partie).
 - **T05, version publiée avant** (tests/unit/version-avant.mjs, dans tests.yml) : SB-231 (en partie, faux serveur).
 - Nuit : job `proprietes` de scripts-bugs.yml, 20 fois plus de cas.
+- **Effets acceptés** (décision du 08/12 sur SB-438, audit RSSI de sb-vague2-synchro) : une séance ne part plus pour ses seuls champs dérivés, donc ses records et son nom affiché peuvent rester périmés côté serveur (coach, séance publique, notifications) jusqu'au prochain vrai changement de la séance ; avec un appareil resté sur la version d'avant (N-1), chaque envoi de N-1 entraîne au plus un envoi de N. Corrigés en même temps (audit, tests dans tests/unit/bugs-synchro.mjs et deux-appareils.mjs) : profil renvoyé à chaque lancement à froid (accusé de réception non enregistré), entrée de l'appareil sortie des accusés au-delà de 20, suppression d'une séance refusée par le verrou de l'abonnement renvoyée à chaque synchro.
 
 ### Vagues 2 à 4
 

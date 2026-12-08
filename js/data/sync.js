@@ -57,11 +57,14 @@ const SYNC_CHOICE_KEYS = ['design', 'planAliases', 'planAliasesAt'];
 // identifiant dans le profil du compte même si un autre a écrit par-dessus : son envoi est arrivé, la base commune devient
 // ce qu'il a envoyé (adoptProfileInflight). Hors de l'empreinte « modifié ici », jamais une raison d'envoyer.
 const SYNC_RECEIPT_KEYS = ['syncWrites'];
-function mergeSyncWrites(d, local, remote, dev) {
+// L'entrée de cet appareil : celle du compte, sauf un envoi encore sans réponse (meta.profileInflight.write) ; une ancienne
+// valeur restée en mémoire ou dans data (stampProfileWrite n'enregistre pas data) ne fait jamais repartir le profil au
+// lancement suivant (audit du 08/12, majeur 1)
+function mergeSyncWrites(d, local, remote, meta) {
   const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o);
-  const out = { ...(isObj(remote) ? remote : {}) };
-  if (dev && isObj(local) && typeof local[dev] === 'string') out[dev] = local[dev];
-  const clean = cleanSyncWrites(out);
+  const out = { ...(isObj(remote) ? remote : {}) }, dev = meta?.dev, pending = meta?.profileInflight?.write;
+  if (dev && isObj(local) && typeof local[dev] === 'string' && local[dev] === pending) out[dev] = local[dev];
+  const clean = cleanSyncWrites(out, dev);
   if (clean) d.syncWrites = clean; else delete d.syncWrites;
 }
 // Clés de nutrition copiées seulement avec l'accord de la personne (dietConsent.on, js/data/nutrition.js) :
@@ -152,6 +155,9 @@ function sessionUnchangedSince(known, h, core) {
 // part que si ce contenu a changé (séries, charges, reps, notes, date, séance type, masquage), jamais pour ses seuls
 // champs dérivés ; sinon un appareil qui renote une copie périmée l'envoyait par-dessus une correction faite ailleurs.
 // Les champs dérivés restent donc propres à chaque appareil (le serveur garde ceux du dernier envoi de contenu).
+// Effets acceptés (audit du 08/12) : les records et le nom d'une séance vus par le coach, la séance publique et les
+// notifications peuvent rester périmés côté serveur jusqu'au prochain vrai changement de la séance ; avec un appareil
+// resté sur la version d'avant (qui renvoie encore pour ses records), chacun de ses envois entraîne au plus un envoi ici.
 const SESSION_DERIVED = ['records', 'label'];
 function sessionCoreHash(payload) {
   const rest = { ...(payload || {}) };
@@ -291,7 +297,9 @@ function isBlankData(d) {
 }
 
 // Ce qui doit partir : séances nouvelles ou modifiées ici, et suppressions (tombstones)
-function planSessionPush(history, meta) {
+// locked : séances refusées par le verrou de l'abonnement (js/data/account.js), jamais arrivées sur le serveur : pas de
+// suppression pour elles (aucune ligne à créer, rien qui reparte à chaque synchro)
+function planSessionPush(history, meta, locked = null) {
   const local = new Map(history.map(h => [h.id, h]));
   const upserts = [];
   for (const h of history) {
@@ -305,7 +313,10 @@ function planSessionPush(history, meta) {
   const deletes = Object.keys(meta.pushed).filter(id => meta.pushed[id] !== 'deleted' && !local.has(id));
   // Envoi resté sans réponse d'une séance supprimée ici depuis (nouvelle, ou remise de la corbeille après une suppression
   // déjà envoyée) : sa suppression part aussi
-  for (const id of Object.keys(meta.inflight || {})) if ((meta.pushed[id] === undefined || meta.pushed[id] === 'deleted') && !local.has(id)) deletes.push(id);
+  for (const id of Object.keys(meta.inflight || {})) {
+    if (!(meta.pushed[id] === undefined || meta.pushed[id] === 'deleted') || local.has(id)) continue;
+    if (locked?.has(id)) delete meta.inflight[id]; else deletes.push(id);
+  }
   return { upserts, deletes };
 }
 
@@ -540,7 +551,7 @@ function applyRemoteProfile(d, remote, meta, history = d.history) {
     mergeDietProfile(d, localDiet, remote.doc, true, meta.dietPlans || null);
     mergeDefisProfile(d, localDefis, remote.doc);
     mergeChoiceProfile(d, localChoice, remote.doc);
-    mergeSyncWrites(d, localWrites, remote.doc.syncWrites, meta.dev);
+    mergeSyncWrites(d, localWrites, remote.doc.syncWrites, meta);
     noteServerProfile(meta, doc, remoteHash);
     return true;
   }
@@ -576,7 +587,7 @@ function applyRemoteProfile(d, remote, meta, history = d.history) {
   mergeDietProfile(d, localDiet, remote.doc, remoteWins, meta.dietPlans || null);
   mergeDefisProfile(d, localDefis, remote.doc);
   mergeChoiceProfile(d, localChoice, remote.doc);
-  mergeSyncWrites(d, localWrites, remote.doc.syncWrites, meta.dev);
+  mergeSyncWrites(d, localWrites, remote.doc.syncWrites, meta);
   // Empreinte du compte : le résultat de la fusion, différent, partira au prochain envoi
   noteServerProfile(meta, doc, remoteHash);
   return true;

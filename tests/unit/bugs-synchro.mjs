@@ -137,4 +137,39 @@ export default function ({ test, assert, appContext }) {
     if (BUGS_CONNUS.exerciceEntier) report('SB-440', JSON.stringify(got[0]) !== JSON.stringify([6, 150, 'b']), `exercice ${JSON.stringify(got)}`, 'correction à décider');
     else assert.equal(JSON.stringify(got), JSON.stringify([[6, 150, 'b'], [6, 150, 'b']]), 'séries de B, repos de A, champ de B');
   });
+
+  // Audit RSSI du 08/12 sur sb-vague2-synchro, points 1 à 3
+  test('synchro (audit du 08/12) : relances à froid, jamais un envoi du profil de plus', async () => {
+    const { A, B, server, at } = await pair(await harness());
+    at(); A.kit('addSession', 'push', 50); A.kit('setGoal', 3);
+    at(); assert.equal(await A.sync(1), true); assert.equal(await B.sync(2), true); assert.equal(await A.sync(3), true);
+    const n = server.writes.length;
+    for (let i = 0; i < 4; i++) { at(); A.kit('relaunch'); B.kit('relaunch'); assert.equal(await A.sync(4 + i), true); assert.equal(await B.sync(4 + i), true); }
+    assert.deepEqual(server.writes.slice(n), [], '4 relances : aucune écriture');
+  });
+
+  test('synchro (audit du 08/12) : l\'entrée de cet appareil ne sort jamais des accusés de réception (20 au plus)', async () => {
+    const { A } = await pair(await harness());
+    const r = A.run(`(() => {
+      const v = {}; for (let i = 0; i < 30; i++) v['dev' + i] = 'w' + i;
+      const keep = 'dev0', out = cleanSyncWrites(v, keep), meta = { dev: 'moi' }, d = { syncWrites: v };
+      stampProfileWrite(d, meta);
+      return { n: Object.keys(out).length, kept: out[keep], last: Object.keys(out).at(-1), mine: !!d.syncWrites.moi, n2: Object.keys(d.syncWrites).length };
+    })()`);
+    assert.equal(JSON.stringify(r), JSON.stringify({ n: 20, kept: 'w0', last: 'dev0', mine: true, n2: 20 }));
+  });
+
+  test('synchro (audit du 08/12) : séance refusée par le verrou de l\'abonnement puis supprimée, aucune suppression envoyée', async () => {
+    const { A, server, at } = await pair(await harness());
+    at(); assert.equal(await A.sync(1), true);
+    server.paywall.add('U1');
+    at(); const s = A.kit('addSession', 'push', 50);
+    at(); await A.sync(2);
+    assert.equal(server.sessions.has(`U1/${s}`), false, 'refusée par le verrou');
+    at(); A.kit('deleteSession', s);
+    const n = server.writes.length;
+    for (let i = 0; i < 3; i++) { at(); await A.sync(3 + i); }
+    assert.deepEqual(server.writes.slice(n).filter(w => w[0] === 'sessions'), [], 'aucune ligne de suppression, rien qui reparte');
+    assert.equal(A.run(`Object.keys(loadSyncMeta('U1').inflight || {}).length`), 0, 'plus rien en cours d\'envoi');
+  });
 }

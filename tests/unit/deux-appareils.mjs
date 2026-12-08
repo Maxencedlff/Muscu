@@ -385,6 +385,11 @@ export function deuxAppareils({ assert, appContext }) {
     const before = server.writes.length;
     for (const n of ['A', 'B', 'A']) assert.equal(await devs[n].sync(tick()), true);
     assert.deepEqual(server.writes.slice(before), [], `envoi en boucle après convergence${trace()}`);
+    // Relance à froid de chaque appareil (données relues du stockage, rien en mémoire) puis synchro : toujours rien
+    // (audit du 08/12, majeur 1 : l'accusé de réception du profil le renvoyait à chaque lancement)
+    for (const n of ['A', 'B']) { devs[n].kit('relaunch'); assert.equal(await devs[n].sync(tick()), true); }
+    for (const n of ['A', 'B']) { devs[n].kit('relaunch'); assert.equal(await devs[n].sync(tick()), true); }
+    assert.deepEqual(server.writes.slice(before), [], `envoi après une relance à froid${trace()}`);
   }
 
   return { device, scenario, check };
