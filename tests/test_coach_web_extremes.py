@@ -67,6 +67,7 @@ def shot(page, name, full=False):
     page.screenshot(path=os.path.join(SHOTS, name + '.png'), full_page=full)
     page.wait_for_timeout(150)
     page.errors[:] = [e for e in page.errors if 'Refused to apply a stylesheet' not in e]
+    page.evaluate("window.__csp = (window.__csp || []).filter(x => x !== 'style-src-elem inline')")   # la même, vue par la CSP
 
 
 def go(page, h, wait):
