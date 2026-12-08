@@ -132,7 +132,7 @@ def un_piege(spec, args, sortie):
     lots = [x for x in args.lots if x != 'coach']
     sortie_run = []
     with open(os.path.join(dossier, 'run_all.log'), 'w', encoding='utf-8') as log:
-        if lots or not coach:
+        if lots or not args.lots:   # lots de l'app demandés, ou toute la suite
             p = subprocess.Popen([sys.executable, '-u', 'run_all.py', *lots], cwd=TESTS, env=env,
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             for ligne in p.stdout:

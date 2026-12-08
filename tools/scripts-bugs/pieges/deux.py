@@ -1,7 +1,7 @@
 """deux : deux appareils sur le même compte font la même chose au même moment (iPhone et iPad, téléphone et montre).
 
-Une fois par test, à un geste tiré au hasard, sur une page connectée au faux serveur (window.__sb avec une session) et
-dont l'app synchronise (syncNow) :
+Une fois par test, à un geste tiré au hasard, sur une page de l'app (pas le site du coach, qui ne garde pas de séances)
+connectée au faux serveur (window.__sb avec une session) et qui synchronise (syncNow) :
   1. juste avant le geste, on relève l'appareil A tel qu'il est : stockage, état du faux serveur, adresse ;
   2. A fait son geste ; à partir de là, les séances du compte (table sessions) vivent dans UN serveur partagé, tenu par
      le piège (DEUX_JS : upsert et select du faux client aiguillés vers lui ; il part de ce que le faux serveur de A
@@ -57,7 +57,7 @@ DEUX_JS = r"""(() => {
   try { Object.defineProperty(window, 'supabase', { configurable: true, enumerable: true, get: () => sb, set: v => { sb = pose(v); } }); } catch {}
 })();"""
 
-PRET_JS = "() => !!document.querySelector('#app > *') && !!(window.__sb && window.__sb.session) && typeof syncNow === 'function' && typeof data !== 'undefined'"
+PRET_JS = "() => !!document.querySelector('#app > *') && !window.__coachId && !!(window.__sb && window.__sb.session) && typeof syncNow === 'function' && typeof data !== 'undefined'"
 
 # Ce que le faux serveur de A a déjà : séances du compte (remoteRows) puis derniers envois (upserted), par identifiant
 SERVEUR_A_JS = r"""() => { const m = new Map();

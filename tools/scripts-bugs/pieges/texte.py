@@ -8,10 +8,13 @@ piège cherche (une fois l'app au repos) :
   - textes qui se chevauchent : deux textes visibles dont les lignes se recouvrent, dans le même calque (pas un
     contenu qui défile sous la barre d'onglets) ;
   - page plus large que l'écran (défilement horizontal).
-Chaque constat n'est noté qu'une fois par test. Avant le geste et pas après : les vérifications du test qui suivent un
+PPL_BUG_CAPTURES=1 : capture de chaque écran relevé, pour les regarder (clair et sombre). Chaque constat n'est noté
+qu'une fois par test. Avant le geste et pas après : les vérifications du test qui suivent un
 geste (animation du cœur, fondu) ne doivent pas attendre le relevé du piège (faux positifs de l'essai du 07/12,
 t_double_toucher). Un contexte en paysage garde son orientation (667 × 375 : t_landscape).
 """
+import os
+
 from bugs import PiegeBase, ev, repos
 
 TAILLE = '28px'
@@ -129,6 +132,8 @@ class Piege(PiegeBase):
 
     def relever(self, page):
         repos(page, 5000)
+        if os.environ.get('PPL_BUG_CAPTURES'):   # voir chaque écran en grand texte (captures/…-ecran-….png), constat ou non
+            self.m.capture(page, 'ecran')
         try:
             constats = ev(page, CONSTATS_JS)
         except Exception:
