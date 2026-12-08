@@ -40,6 +40,24 @@ function deskSendableProgs(doc) {
   }).filter(Boolean);
 }
 
+// Ce que le nettoyage de l'app (cleanSentProgramme, js/data/coach.js) ne reprend pas d'un programme reçu : séances
+// au-delà de 20, exercices au-delà de DESK_PG_EX_MAX par séance. Dit au coach dans l'éditeur (un programme de 60
+// exercices s'ouvrait coupé à 40 sans un mot, tour du 08/12) : { sessions: n en trop, cut: [{ label, n }] }, null si rien
+function deskPgCutOf(raw) {
+  const list = Array.isArray(raw?.sessions) ? raw.sessions : [];
+  const cut = list.slice(0, 20).filter(s => Array.isArray(s?.exercises) && s.exercises.length > DESK_PG_EX_MAX)
+    .map(s => ({ label: String(typeof s.label === 'string' && s.label.trim() ? s.label : 'Séance').replace(/\s+/g, ' ').trim().slice(0, 40), n: s.exercises.length }));
+  const sessions = Math.max(0, list.length - 20);
+  return cut.length || sessions ? { sessions, cut } : null;
+}
+// Phrase de deskPgCutOf pour l'éditeur
+function deskPgCutText(c) {
+  if (!c) return '';
+  const parts = c.cut.map(x => `« ${x.label} » reçue avec ${x.n} exercices : ${DESK_PG_EX_MAX} exercices au plus par séance, seuls les ${DESK_PG_EX_MAX} premiers sont repris ici.`);
+  if (c.sessions) parts.push(`${c.sessions > 1 ? `${c.sessions} séances` : '1 séance'} en trop : 20 séances au plus par programme.`);
+  return parts.join(' ');
+}
+
 // Brouillon modifiable : copie du programme envoyé, une clé d'écran par exercice (_k, jamais envoyée)
 function deskPgDraft(sent) {
   const d = JSON.parse(JSON.stringify(sent));
@@ -54,7 +72,35 @@ function deskPgPayload(draft, progId) {
 // Empreinte comparable (changements pas encore envoyés)
 function deskPgSnapshot(draft, progId) { const v = deskPgPayload(draft, progId); return v.ok ? JSON.stringify(v.data) : ''; }
 
-const deskPgInt = (v, lo, hi) => { const n = parseInt(String(v).trim(), 10); return Number.isInteger(n) ? Math.min(hi, Math.max(lo, n)) : null; };
+// Nombre entier saisi (tour « données extrêmes » du 08/12 : « 12,5 » donnait 12 puis 10, « 0 » donnait 1, sans un mot) :
+// virgule acceptée, arrondi au plus proche (12,5 → 13, comme Math.round), puis ramené dans [lo, hi].
+// { n, why } : why null (pris tel quel), 'round' (arrondi), 'lo' / 'hi' (ramené à la borne), 'bad' (illisible, n null)
+function deskPgNum(v, lo, hi) {
+  const raw = String(v ?? '').trim();
+  if (!NUM_RE.test(raw)) return { n: null, why: 'bad' };
+  const x = Number(raw.replace(',', '.')), r = Math.round(x);
+  if (r < lo) return { n: lo, why: 'lo' };
+  if (r > hi) return { n: hi, why: 'hi' };
+  return { n: r, why: r === x ? null : 'round' };
+}
+const deskPgInt = (v, lo, hi) => deskPgNum(v, lo, hi).n;
+// Message court sous le champ quand la saisie n'est pas prise telle quelle (null sinon) ; one / many : « série » / « séries »
+function deskPgNumNote(r, lo, hi, one, many) {
+  const w = n => (n > 1 ? many : one);
+  if (r.why === 'lo') return `${lo} ${w(lo)} au moins.`;
+  if (r.why === 'hi') return `${hi} ${w(hi)} au plus.`;
+  if (r.why === 'round') return `Arrondi à ${r.n} ${w(r.n)}.`;
+  if (r.why === 'bad') return `Nombre entier de ${lo} à ${hi} ; valeur d'avant gardée.`;
+  return null;
+}
+// Charge tapée refusée (hors 0 à 500 kg, ou illisible : « 1e3 », « -5 ») : la charge d'avant reste, ce message le dit.
+// null si la saisie est prise (vide compris : pas de charge prescrite)
+function deskPgKgNote(value) {
+  const raw = String(value ?? '').trim();
+  if (raw === '' || cleanPrescKg(raw) !== null) return null;
+  const x = NUM_RE.test(raw) ? Number(raw.replace(',', '.')) : NaN;
+  return x > PRESC_KG_MAX ? `${PRESC_KG_MAX} kg au plus ; charge d'avant gardée.` : `Charge de 0 à ${PRESC_KG_MAX} kg ; charge d'avant gardée.`;
+}
 
 // Reps d'un exercice pour l'écran : { fixed, lo, hi } (lo null en reps fixes)
 function deskPgReps(e) {
@@ -74,12 +120,14 @@ function deskPgTech(e) {
   return { tech: canTech(e) ? intensTechOf(e) || '' : '', where: intensWhereOf(e) || 'last' };
 }
 
-// Un champ changé par le coach, ramené aux règles de l'app. Rend true si l'exercice a changé.
-function deskPgPatch(e, field, value) {
+// Un champ changé par le coach, ramené aux règles de l'app. Rend true si l'exercice a changé. out.note : message à
+// montrer sous le champ quand la saisie a été refusée ou ramenée aux règles (deskPgNumNote, deskPgKgNote)
+function deskPgPatch(e, field, value, out = {}) {
   const before = JSON.stringify(e);
   const reps = deskPgReps(e), loads = deskPgLoads(e), tech = deskPgTech(e);
   if (field === 'sets') {
-    const n = deskPgInt(value, 1, DESK_PG_SETS_MAX);
+    const r = deskPgNum(value, 1, DESK_PG_SETS_MAX), n = r.n;
+    out.note = deskPgNumNote(r, 1, DESK_PG_SETS_MAX, 'série', 'séries');
     if (n === null) return false;
     e.sets = n;
     // Charge commune gardée en repli (prescKgAt : loads[i], sinon load) : une série ajoutée la reprend
@@ -88,7 +136,9 @@ function deskPgPatch(e, field, value) {
     Object.assign(e, f);
     deskPgSetTech(e, tech.tech, Array.isArray(tech.where) ? tech.where.filter(x => x <= n) : tech.where);
   } else if (field === 'repMax' || field === 'repMin') {
-    const hi = field === 'repMax' ? deskPgInt(value, 1, 100) : reps.hi;
+    const rh = field === 'repMax' ? deskPgNum(value, 1, 100) : null;
+    if (rh) out.note = deskPgNumNote(rh, 1, 100, 'rep', 'reps');
+    const hi = rh ? rh.n : reps.hi;
     if (hi === null) return false;
     e.repMax = hi;
     if (reps.fixed || hi < 2) { e.repFixed = true; delete e.repMin; }
@@ -96,7 +146,8 @@ function deskPgPatch(e, field, value) {
       // Fourchette : le bas reste écrit (un haut seul hors 12 se lirait en reps fixes, fixedReps) ; bas refusé (vide,
       // au-dessus du haut) : celui d'avant, ramené sous le haut
       delete e.repFixed;
-      const typed = field === 'repMin' ? deskPgInt(value, 1, 99) : null;
+      const rl = field === 'repMin' ? deskPgNum(value, 1, 99) : null, typed = rl ? rl.n : null;
+      if (rl) out.note = typed !== null && typed >= hi ? `Le bas doit rester sous le haut (${hi}) ; valeur d'avant gardée.` : deskPgNumNote(rl, 1, 99, 'rep', 'reps');
       const lo = typed !== null && typed < hi ? typed : reps.lo ?? Math.max(1, hi - 4);
       e.repMin = Math.min(lo, hi - 1);
     }
@@ -104,12 +155,17 @@ function deskPgPatch(e, field, value) {
     if (value === 'fixed') { e.repFixed = true; delete e.repMin; }
     else { delete e.repFixed; const lo = Math.max(1, reps.hi - 4); if (lo < reps.hi) e.repMin = lo; }
   } else if (field === 'load') {
-    deskPgSetLoads(e, 'one', cleanPrescKg(String(value).replace(',', '.')), []);
+    // Charge refusée (999, -5, 1e3) : celle d'avant reste (elle partait effacée, sans message, tour du 08/12)
+    out.note = deskPgKgNote(value);
+    if (out.note) return false;
+    deskPgSetLoads(e, 'one', cleanPrescKg(String(value).trim()), []);
   } else if (field.startsWith('loads.')) {
     const n = e.sets || 3, i = parseInt(field.slice(6), 10);
     if (!(i >= 0 && i < n)) return false;
+    out.note = deskPgKgNote(value);
+    if (out.note) return false;
     const own = Array.from({ length: n }, (_, j) => (Array.isArray(e.loads) ? cleanPrescKg(e.loads[j]) : null));
-    own[i] = cleanPrescKg(String(value).replace(',', '.'));
+    own[i] = cleanPrescKg(String(value).trim());
     const f = prescLoadFields({ load: e.load, loads: own }, n);
     delete e.load; delete e.loads;
     Object.assign(e, f);

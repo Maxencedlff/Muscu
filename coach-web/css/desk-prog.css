@@ -7,7 +7,7 @@
 
 /* Réglages d'un exercice : « Enchaîner avec … » */
 .pg-link { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-left: 10px; border-radius: 10px; background: var(--cell2); color: var(--label); font-size: 15px; }
-.pg-link .grow { min-width: 0; }
+.pg-link .grow { min-width: 0; overflow-wrap: anywhere; }   /* « Enchaîner avec » un nom sans espace */
 .pg-link .switch[aria-disabled="true"] { opacity: .45; }
 
 /* Sur la ligne : « Superset » / « Défaire », à gauche de « Réglages » (colonne d'actions élargie) */

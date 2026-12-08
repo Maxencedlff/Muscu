@@ -81,7 +81,7 @@ svg.i.xs { width: 14px; height: 14px; }
 .head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; flex-wrap: wrap; }
 .head .grow { flex: 1; min-width: 220px; }
 .head.tools { margin-bottom: 18px; }
-.st-head h1 { font: 700 26px/1.15 var(--font-d); }
+.st-head h1 { font: 700 26px/1.15 var(--font-d); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* pseudo de 20 lettres : coupé « … », nom entier en title (student.js) */
 .crumb { margin-bottom: 8px; }
 .crumb a { color: var(--accent-text); display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding-right: 10px; font-weight: 500; }
 
@@ -216,8 +216,8 @@ table.wk .wn { font-weight: 600; }
 .ld-guide { stroke: var(--label3); stroke-width: .8; stroke-dasharray: 2 2; }
 .ld-tip { position: absolute; transform: translate(-50%, -100%); background: var(--label); color: var(--bg); font-size: 12.5px; font-weight: 600; padding: 5px 9px; border-radius: 8px; white-space: nowrap; pointer-events: none; }
 .ld-tip.below { transform: translate(-50%, 0); }
-.ld-sub { padding-bottom: 8px; }
-.ld-row { text-align: left; } .ld-row.on { font-weight: 600; } .ld-row .t2 { font-weight: 400; }
+.ld-sub { padding-bottom: 8px; overflow-wrap: anywhere; }
+.ld-row { text-align: left; overflow-wrap: anywhere; } .ld-row.on { font-weight: 600; } .ld-row .t2 { font-weight: 400; }
 
 /* ── Connexion ── */
 .login { min-height: 100vh; display: grid; place-items: center; padding: 32px 16px; outline: none; }
@@ -528,12 +528,13 @@ table.wk th.ckh { white-space: normal; min-width: 84px; max-width: 120px; }
 .pg-list > li + li::before { content: ""; position: absolute; top: 0; left: 14px; right: 0; border-top: .5px solid var(--sep); }
 .pg-hdr { color: var(--label2); font-size: 12.5px; font-weight: 500; padding-top: 11px; padding-bottom: 9px; min-height: 0; }
 .pg-ex { min-width: 0; }
-.pg-ex b { font-weight: 600; }
+.pg-ex b { font-weight: 600; overflow-wrap: anywhere; }
 .pg-ex small { display: block; color: var(--label2); font-size: 13px; }
 .cons { display: block; color: var(--label2); font-style: italic; font-size: 13.5px; overflow-wrap: anywhere; }
 .pg-c { min-width: 0; }
 .pg-v { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pg-v.blk { display: block; font-size: 14px; }
+.pg-err { flex-basis: 100%; color: var(--badge); font-size: 12.5px; line-height: 1.3; }   /* saisie refusée ou ramenée aux règles (prog-model.js, deskPgNumNote) */
 .pg-l { display: none; }
 .pg-act { justify-self: end; }
 .pg-act .btn { padding: 10px 8px; }

@@ -362,7 +362,7 @@ async function deskLoadSentProgs(student) {
   if (!r.ok) return r;
   const rows = (Array.isArray(r.data) ? r.data : []).filter(x => x && typeof x.id === 'string' && COACH_PROG_ID_RE.test(x.id));
   const meta = x => ({ id: x.id, sentAt: coachTime(x.sent_at) ?? 0, seen: x.seen === true });
-  const programmes = rows.filter(x => !isDietSentId(x.id)).map(x => ({ ...meta(x), data: cleanSentProgramme(x.data) })).filter(x => x.data);
+  const programmes = rows.filter(x => !isDietSentId(x.id)).map(x => ({ ...meta(x), data: cleanSentProgramme(x.data), cut: deskPgCutOf(x.data) })).filter(x => x.data);
   const diets = rows.filter(x => isDietSentId(x.id)).map(x => ({ ...meta(x), data: cleanSentDiet(x.data) })).filter(x => x.data);
   const by = (a, b) => b.sentAt - a.sentAt;
   return { ok: true, data: { programmes: programmes.sort(by), diets: diets.sort(by) } };

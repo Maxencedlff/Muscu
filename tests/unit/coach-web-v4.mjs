@@ -324,4 +324,46 @@ export default function ({ test, assert, ROOT }) {
     assert.match(run(`deskNtHtml(view.dash.rows[0], { ...view.student, diet: { shared: false, days: {} } })`), /ne partage pas/);
     assert.match(run(`deskMessagesHtml({ name: 'messages', id: null })`), /Choisis une conversation/);
   });
+
+  // Tour « site coach, données extrêmes » du 08/12 : rien n'est plus changé ni effacé en silence
+  test('coach web v4 : saisies hors limites, valeur d\'avant gardée ou ramenée aux règles, avec un message', () => {
+    const P = (e, f, v) => run(`(() => { const e = ${J(e)}, out = {}; const ch = deskPgPatch(e, ${J(f)}, ${J(v)}, out); return { e, ch, note: out.note ?? null }; })()`);
+    for (const v of ['999', '-5', '1e3', 'abc', '500,5']) {
+      const r = P({ name: 'Rowing', sets: 3, load: 50 }, 'load', v);
+      assert.equal(r.e.load, 50, `charge ${v} : celle d'avant reste`);
+      assert.equal(r.ch, false);
+      assert.match(r.note, v === '999' || v === '500,5' ? /^500 kg au plus/ : /^Charge de 0 à 500 kg/, v);
+    }
+    const ok = P({ name: 'Rowing', sets: 3, load: 50 }, 'load', ' 12,5 ');
+    assert.equal(J([ok.e.load, ok.note]), J([12.5, null]), 'charge juste : aucun message');
+    assert.equal(P({ name: 'Rowing', sets: 3, load: 50 }, 'load', '').e.load, undefined, 'vide : pas de charge prescrite, sans message');
+    const ps = P({ name: 'DC', sets: 3, loads: [45, 42.5, 40] }, 'loads.2', '999');
+    assert.equal(J([ps.e.loads, ps.ch]), J([[45, 42.5, 40], false]), 'série par série : la charge d\'avant reste');
+    assert.match(ps.note, /^500 kg au plus/);
+    const sets = v => { const r = P({ name: 'X', sets: 4 }, 'sets', v); return [r.e.sets, r.note]; };
+    assert.equal(J(sets('12,5')), J([10, '10 séries au plus.']), '12,5 arrondi à 13, ramené à 10');
+    assert.equal(J(sets('3,5')), J([4, 'Arrondi à 4 séries.']), 'arrondi au plus proche');
+    assert.equal(J(sets('2,4')), J([2, 'Arrondi à 2 séries.']));
+    assert.equal(J(sets('0')), J([1, '1 série au moins.']));
+    assert.equal(J(sets('-3')), J([1, '1 série au moins.']));
+    assert.equal(J(sets('99')), J([10, '10 séries au plus.']));
+    assert.equal(J(sets('abc')), J([4, 'Nombre entier de 1 à 10 ; valeur d\'avant gardée.']));
+    assert.equal(J(sets('6')), J([6, null]));
+    const hi = P({ name: 'X', sets: 3, repMin: 8, repMax: 12 }, 'repMax', '999');
+    assert.equal(J([hi.e.repMax, hi.e.repMin, hi.note]), J([100, 8, '100 reps au plus.']), 'reps 999 : 100, avec un message');
+    const z = P({ name: 'X', sets: 3, repMin: 8, repMax: 12 }, 'repMax', '0');
+    assert.equal(J([z.e.repMax, z.note]), J([1, '1 rep au moins.']));
+    const lo = P({ name: 'X', sets: 3, repMin: 8, repMax: 12 }, 'repMin', '0');
+    assert.equal(J([lo.e.repMin, lo.note]), J([1, '1 rep au moins.']));
+    const lh = P({ name: 'X', sets: 3, repMin: 8, repMax: 12 }, 'repMin', '15');
+    assert.equal(lh.e.repMin, 8, 'bas au-dessus du haut : celui d\'avant');
+    assert.match(lh.note, /sous le haut \(12\)/);
+    // Programme reçu au-delà des limites de l'app : ce qui n'est pas repris, dit au coach
+    const big = { name: 'Gros', sessions: [{ key: 'a', label: 'Séance 1', exercises: Array.from({ length: 60 }, (_, i) => ({ name: `E${i}`, sets: 3 })) }, { key: 'b', label: 'B', exercises: [{ name: 'Squat', sets: 3 }] }] };
+    const cut = run(`deskPgCutOf(${J(big)})`);
+    assert.equal(J(cut), J({ sessions: 0, cut: [{ label: 'Séance 1', n: 60 }] }));
+    assert.match(run(`deskPgCutText(${J(cut)})`), /« Séance 1 » reçue avec 60 exercices : 40 exercices au plus par séance/);
+    assert.equal(run(`deskPgCutOf(${J({ name: 'P', sessions: [{ key: 'a', label: 'A', exercises: [{ name: 'S', sets: 3 }] }] })})`), null, 'dans les limites : rien à dire');
+    assert.match(run(`deskPgCutText(deskPgCutOf(${J({ name: 'P', sessions: Array.from({ length: 22 }, (_, i) => ({ key: 's' + i, label: 'S', exercises: [] })) })}))`), /^2 séances en trop : 20 séances au plus/);
+  });
 }

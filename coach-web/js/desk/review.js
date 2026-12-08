@@ -76,18 +76,18 @@ function deskRvPanelHtml(d, r) {
   const media = typeof deskMdSectionHtml === 'function' ? deskMdSectionHtml(r.id, cur) : '';
   const figures = cmp.figures.length ? `<div class="stats rv-figs" aria-label="Chiffres du bilan">${cmp.figures.map(f => deskRvFigureHtml(f, cmpWeek)).join('')}</div>` : '';
   const answers = `<section aria-labelledby="h-ans"><h2 class="gh" id="h-ans">Réponses</h2><ul class="group" aria-labelledby="h-ans">${cmp.answers.map(a => `<li><div class="row rv-a">
-    <span class="rv-l">${esc(a.label)}</span><span class="grow${a.none ? ' muted' : ''} rv-t">${esc(a.text)}</span>${a.delta !== null && a.delta !== undefined ? `<span class="v">${esc(a.delta === 0 ? `= S${cmpWeek}` : `${a.delta > 0 ? '+' : '−'}${Math.abs(a.delta)} depuis S${cmpWeek}`)}</span>` : ''}
+    <span class="rv-l">${esc(a.label)}</span><span class="grow${a.none ? ' muted' : ''} rv-t" dir="auto">${esc(a.text)}</span>${a.delta !== null && a.delta !== undefined ? `<span class="v">${esc(a.delta === 0 ? `= S${cmpWeek}` : `${a.delta > 0 ? '+' : '−'}${Math.abs(a.delta)} depuis S${cmpWeek}`)}</span>` : ''}
   </div></li>`).join('') || '<li><div class="row"><span class="grow muted">Aucune autre réponse.</span></div></li>'}</ul>
     <div class="gfoot">${prev ? esc(`Écarts entre ${t.title.toLowerCase()} et ${pt.title.toLowerCase()}.`) : 'Choisis un bilan précédent pour voir les écarts.'}${cmp.answers.some(a => a.none) ? ` « Pas de réponse » : ${esc(r.name)} a passé ce suivi.` : ''}</div></section>`;
   const dr = deskRvDraft(cur), sent = !!cur.review?.sent;
   const len = Array.from(dr.reply).length;
   const reply = sent
-    ? `<section class="gblock" aria-labelledby="h-rep"><h2 class="gh" id="h-rep">Ta réponse à ${esc(r.name)}</h2><div class="group pad"><p class="rv-sent">${esc(cur.review.reply)}</p></div>
+    ? `<section class="gblock" aria-labelledby="h-rep"><h2 class="gh" id="h-rep">Ta réponse à ${esc(r.name)}</h2><div class="group pad"><p class="rv-sent" dir="auto">${esc(cur.review.reply)}</p></div>
       ${rv.chatFail?.request === cur.id
     ? `<div class="gfoot rv-fail" role="alert"><span class="grow">Envoyée dans le bilan, mais pas encore dans vos messages.</span><button type="button" class="btn link" data-rv="chat-retry" ${rv.busy ? 'disabled' : ''}>Réessayer</button></div>`
     : `<div class="gfoot green">${deskIcon('check', 'xs')} Envoyée${cur.review.at ? ` le ${esc(fmtDate(cur.review.at, 'short'))}` : ''}, aussi dans vos messages${cur.review.score ? ` · note ${cur.review.score} sur 10` : ''}.</div>`}</section>`
     : `<section class="gblock" aria-labelledby="h-rep"><h2 class="gh" id="h-rep"><label for="rv-reply">Ta réponse à ${esc(r.name)}</label></h2>
-      <div class="group pad"><textarea id="rv-reply" rows="6" maxlength="${CHECKIN_REPLY_MAX}" placeholder="Ce qui va bien, ce qu'on ajuste cette semaine…" aria-describedby="rv-count">${esc(dr.reply)}</textarea></div>
+      <div class="group pad"><textarea dir="auto" id="rv-reply" rows="6" maxlength="${CHECKIN_REPLY_MAX}" placeholder="Ce qui va bien, ce qu'on ajuste cette semaine…" aria-describedby="rv-count">${esc(dr.reply)}</textarea></div>
       <div class="gfoot" id="rv-count">${len} sur ${CHECKIN_REPLY_MAX} caractères${cur.review && !sent ? ' · brouillon enregistré' : ''}</div>
       <h2 class="gh gap" id="h-score">Note de la semaine</h2>
       <div class="scores" role="radiogroup" aria-labelledby="h-score">${Array.from({ length: 10 }, (_, i) => `<button type="button" role="radio" id="score-${i + 1}" aria-checked="${dr.score === i + 1}" class="${dr.score === i + 1 ? 'on' : ''}" data-rv="score" data-v="${i + 1}">${i + 1}</button>`).join('')}</div>
