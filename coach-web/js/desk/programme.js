@@ -125,7 +125,7 @@ function deskPgRowHtml(e, at, rows, name, xs = [e], sess = { exercises: xs }) {
   const gap = deskPgLoadGap(e, last);
   const gapHtml = gap ? `<span class="warn blk pg-gap">${esc(`Prescrit ${fmtNum(gap.presc, 2)} kg, fait ${fmtNum(gap.done, 2)} kg`)}</span>${gap.next !== gap.presc
     ? `<button type="button" class="btn link pg-next" data-pg="use-next" data-k="${k}" data-v="${gap.next}">${esc(`Prescrire ${fmtNum(gap.next, 2)} kg`)}<span class="sr">${esc(`, ${e.name}`)}</span></button>` : ''}` : '';
-  const lastCell = last ? `<span class="tnum">${esc(last.text)}</span>${last.word ? `<span class="${last.status === 'under' ? 'warn' : 'green'} blk">${esc(last.word)}</span>` : ''}<small class="blk faint">${esc(fmtDate(last.doneAt, 'short'))}</small>${gapHtml}`
+  const lastCell = last ? `<span class="tnum">${esc(last.text)}</span>${last.word ? `<span class="${last.status === 'under' ? 'warn' : 'green'} blk">${esc(last.word)}</span>` : ''}<small class="blk muted">${esc(fmtDate(last.doneAt, 'short'))}</small>${gapHtml}`
     : `<span class="${reps ? 'muted' : 'faint'}">${reps ? 'Pas encore fait' : '—'}</span>`;
   const open = pg.open === k, bn = deskPgBlockName(at.block);
   const grip = at.nb > 1 ? `<button type="button" class="pg-grip" id="pg-grip-${k}" data-pg="grip" data-k="${k}" data-pg-grip="${k}" title="Glisser pour déplacer ; Alt + flèches au clavier"

@@ -15,7 +15,8 @@
   /* 27/11, choix de Maxence (« option 2 », comme l'app, css/liens.css) : l'orange n'est qu'aux boutons pleins à texte blanc
      (--accent-fill) ; liens, actions en texte, anneaux et coches dans la couleur du texte, les liens en demi-gras (fin du fichier) */
   --accent: var(--label); --accent-text: var(--label); --accent-tint: var(--fill); --accent-fill: #B8460F; --on-accent: #FFFFFF;
-  --green: #34C759; --green-text: #1F7A35; --badge: #D70015; --gold: #A86F00;
+  --green: #34C759; --green-text: #1F7A35; --gold: #A86F00;
+  --badge: #C70012; --red-text: #C70012;   /* un seul rouge, celui de l'app (--red-text) foncé d'un cran : 4,8:1 sur un bouton gris (tests/test_ecrans_eleve_coach.py) */
   --heat: #FF453A;
   --font: "SF Pro Text", "SF Pro", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-d: "SF Pro Display", "SF Pro", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -36,6 +37,7 @@
     --row-cur: #323236;
     --accent: var(--label); --accent-text: var(--label); --accent-tint: var(--fill); --accent-fill: #CA4D10;   /* texte blanc 4,6:1 */
     --green: #30D158; --green-text: #30D158; --gold: #FFD60A;
+    --red-text: #FF6961;   /* rouge d'Apple à contraste renforcé (#FF453A n'était qu'à 3,2:1 sur un bouton gris) : 6:1 sur les cases, 4,5:1 sur un bouton gris ; les pastilles gardent le rouge foncé à texte blanc */
   }
 }
 
@@ -172,10 +174,10 @@ svg.i.xs { width: 14px; height: 14px; }
 .lst .who { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .who-t { min-width: 0; }
 .who-t b { font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.who-t small { color: var(--label2); font-size: 13px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who-t small { color: var(--label2); font-size: 13px; line-height: 1.3; display: block; overflow-wrap: anywhere; }   /* phase en entier, sur deux lignes s'il le faut */
 .who-t .when-n { display: none; }
 .todo { display: flex; flex-direction: column; gap: 3px; font-size: 14px; min-width: 0; }
-.todo > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.todo > span { line-height: 1.3; overflow-wrap: anywhere; }   /* « À faire » toujours lisible en entier : retour à la ligne, jamais de points de suspension */
 .todo .badge { margin-right: 6px; }
 .when { color: var(--label2); font-size: 13.5px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chev { color: var(--label3); display: flex; }
@@ -228,8 +230,8 @@ table.wk .wn { font-weight: 600; }
 .fld { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--label2); }
 .fld input { min-height: 50px; border-radius: 12px; border: 1px solid var(--sep); background: var(--cell); padding: 0 14px; font-size: 17px; color: var(--label); }
 .fld input:focus { outline: 3px solid var(--accent); outline-offset: 1px; }
-.fld input[aria-invalid="true"] { border-color: var(--badge); }
-.err { color: var(--badge); font-size: 14px; min-height: 1.4em; }
+.fld input[aria-invalid="true"] { border-color: var(--red-text); }
+.err { color: var(--red-text); font-size: 14px; min-height: 1.4em; }
 .note { color: var(--label2); font-size: 13.5px; margin-top: 16px; line-height: 1.45; }
 /* Information neutre en haut du formulaire (session fermée pour inactivité) : ni rouge ni bordure sur le champ */
 .login-card .info { background: var(--cell); color: var(--label); border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.4; margin-bottom: 14px; }
@@ -302,8 +304,10 @@ table.wk .wn { font-weight: 600; }
 .tabs .seg a { flex: 1; }
 .seg .badge { font-size: 11.5px; min-width: 19px; height: 19px; }
 .head-btns { display: flex; flex-wrap: wrap; gap: 10px; }
-.btn.danger { background: rgba(215,0,21,.12); color: var(--badge); }
-.danger-t, .row.act.danger-t { color: var(--badge); }
+/* Destructif comme l'app (.btn--danger) : bouton gris, texte rouge (fond rosé : 3,9:1) ; sur le gris du commentaire, couleur des cases */
+.btn.danger { color: var(--red-text); }
+.danger-t, .row.act.danger-t { color: var(--red-text); }
+.note-ed .btn.danger { background: var(--cell); }
 .t2.blk, .blk { display: block; }
 .gap-t { margin-top: 16px; }
 .group.pad { padding: 12px 14px; }
@@ -333,8 +337,8 @@ table.wk .wn { font-weight: 600; }
 .ed-col { min-width: 0; }
 .ck-g { margin-bottom: 20px; }
 @container (min-width: 560px) { .ed-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-.ck-errs { color: var(--badge); font-size: 14px; margin-bottom: 12px; }
-.ck-err { color: var(--badge); font-size: 13px; padding: 0 14px 8px 92px; }
+.ck-errs { color: var(--red-text); font-size: 14px; margin-bottom: 12px; }
+.ck-err { color: var(--red-text); font-size: 13px; padding: 0 14px 8px 92px; }
 
 .ck-list > li { position: relative; }
 .ck-list > li + li::before { content: ""; position: absolute; top: 0; right: 0; left: 92px; border-top: .5px solid var(--sep); }
@@ -346,7 +350,7 @@ table.wk .wn { font-weight: 600; }
 .ck-main { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 4px 6px 4px 0; }
 .ck-main .grow { min-width: 0; }
 .ck-main b { font-weight: 400; display: block; }
-.ck-main small { display: block; color: var(--label2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ck-main small { display: block; color: var(--label2); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }   /* aide en entier, à la ligne */
 .ck-ic { color: var(--label2); display: flex; }
 @container (max-width: 640px) { .ed-cols .ck-ic { display: none; } }
 .ck-row.off .ck-main b { color: var(--label2); }
@@ -422,7 +426,7 @@ table.wk .wn { font-weight: 600; }
 /* Onglet Bilans de la fiche élève */
 .rv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-bottom: 16px; }
 .rv-nav { display: flex; align-items: center; gap: 4px; flex: 1 1 360px; min-width: 0; padding: 0 4px; }
-.rv-cur { min-width: 0; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-cur { min-width: 0; text-align: center; line-height: 1.3; padding: 4px 0; overflow-wrap: anywhere; }   /* semaine et date en entier, sur deux lignes à 768 px */
 .btn.ic { padding: 10px; min-width: 44px; }
 .btn[aria-disabled="true"] { opacity: .4; cursor: default; }
 .rv-bar .sel { flex: 0 1 280px; min-width: 0; }
@@ -510,11 +514,11 @@ table.wk th.ckh { white-space: normal; min-width: 84px; max-width: 120px; }
 .chat-in { display: flex; align-items: flex-end; gap: 10px; padding: 10px 12px 2px 16px; border-top: .5px solid var(--sep); }
 .chat-in textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 180px; border: 0; border-radius: 22px; background: var(--cell2); font: inherit; font-size: 16px;
   line-height: 1.4; color: var(--label); padding: 11px 16px; resize: none; }
-.chat-in textarea[aria-invalid="true"] { box-shadow: inset 0 0 0 1.5px var(--badge); }
+.chat-in textarea[aria-invalid="true"] { box-shadow: inset 0 0 0 1.5px var(--red-text); }
 .send { width: 44px; height: 44px; border-radius: 50%; background: var(--accent-tint); color: var(--accent-text); display: grid; place-items: center; flex: none; }
 .send[disabled] { opacity: .45; cursor: default; }
 .chat-cnt { min-height: 20px; font-size: 12.5px; color: var(--label2); padding: 0 16px 6px; text-align: right; }
-.chat-cnt.over { color: var(--badge); }
+.chat-cnt.over { color: var(--red-text); }
 .msg-side { position: sticky; top: 24px; min-width: 0; }
 .cols.msgc { grid-template-columns: minmax(0, 1fr) 300px; }
 .msg-brief { display: block; }
@@ -534,7 +538,7 @@ table.wk th.ckh { white-space: normal; min-width: 84px; max-width: 120px; }
 .pg-c { min-width: 0; }
 .pg-v { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pg-v.blk { display: block; font-size: 14px; }
-.pg-err { flex-basis: 100%; color: var(--badge); font-size: 12.5px; line-height: 1.3; }   /* saisie refusée ou ramenée aux règles (prog-model.js, deskPgNumNote) */
+.pg-err { flex-basis: 100%; color: var(--red-text); font-size: 12.5px; line-height: 1.3; }   /* saisie refusée ou ramenée aux règles (prog-model.js, deskPgNumNote) */
 .pg-l { display: none; }
 .pg-act { justify-self: end; }
 .pg-act .btn { padding: 10px 8px; }
@@ -614,7 +618,7 @@ svg.bar { display: block; width: 100%; height: 6px; margin-top: 7px; }
 .pg-set .seg { flex-wrap: nowrap; }
 .pg-set .sel, .pg-set .sel select { width: 100%; }
 /* Envoi refusé (limite, réseau) : la phrase et « Réessayer » sur une ligne */
-.chat-fail, .rv-fail { display: flex; align-items: center; gap: 8px; color: var(--badge); font-size: 13.5px; }
+.chat-fail, .rv-fail { display: flex; align-items: center; gap: 8px; color: var(--red-text); font-size: 13.5px; }
 .chat-fail { padding: 4px 16px 0; }
 
 /* ── Plans diète : liste, éditeur (repas | bilan et objectifs), dialogues de recherche et d'équivalents ── */
@@ -668,7 +672,7 @@ li + li > .dt-it::before, .dt-items > li + li::before { content: ""; position: a
 .dt-a .btn.link { padding: 10px 8px; }
 .dt-a .sel select { width: 128px; text-overflow: ellipsis; background: transparent; color: var(--accent-text); font-size: 15px; padding-right: 26px; }
 .dt-a .sel svg { color: var(--accent-text); }
-.btn.link.danger { background: none; color: var(--badge); }
+.btn.link.danger { background: none; color: var(--red-text); }
 .dt-add { min-height: 48px; }
 .dt-addmeal { margin-top: 18px; }
 .dt-tg { padding: 4px 0; }
@@ -679,7 +683,7 @@ li + li > .dt-it::before, .dt-items > li + li::before { content: ""; position: a
 .dt-range .in { width: 64px; }
 .dt-tf .muted { min-width: 26px; }
 .dt-side .gblock .btn.link { margin-top: 4px; padding-left: 14px; }
-.in[aria-invalid="true"] { border-color: var(--badge); }
+.in[aria-invalid="true"] { border-color: var(--red-text); }
 
 /* Dialogues de l'éditeur : plus larges, liste qui défile seule */
 dialog.dt-dlg { width: min(640px, calc(100vw - 32px)); }
@@ -779,7 +783,7 @@ dialog.phz.zoomed .phz-view { cursor: grab; }
 .shop-dlg .shop-train .btn.ic { min-width: 44px; min-height: 44px; justify-content: center; font-size: 18px; }
 /* Visio (docs/VISIO.md) : visios prévues sous l'en-tête de la fiche, dialogue « Proposer une visio » */
 .vs-plan { margin: 0 0 16px; }
-.vs-plan .row .btn { min-height: 40px; }
+.vs-plan .row .btn { min-height: 44px; }   /* « Rejoindre » et « Annuler » : 44 px de toucher, comme tous les boutons */
 .vs-form { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
 .vs-form input[type="date"], .vs-form input[type="time"] { min-height: 50px; }
 .vs-sel { min-height: 50px; border-radius: 12px; border: 1px solid var(--sep); background: var(--cell); padding: 0 12px; font: inherit; font-size: 17px; color: var(--label); }
