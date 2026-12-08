@@ -53,8 +53,8 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 ## En chiffres
 
 - **439 tests** dans 27 familles : **280 P1**, 114 P2, 45 P3.
-- **État** : 144 déjà couverts, 122 en partie, 173 à faire.
-- **P1** : 141 couverts, 81 en partie, 58 à faire.
+- **État** : 144 déjà couverts, 123 en partie, 172 à faire.
+- **P1** : 141 couverts, 82 en partie, 57 à faire.
 - **Exigent un vrai iPhone** (ou le simulateur iOS) : 37 tests.
 
 | Famille | Tests | P1 | Couverts | En partie | À faire |
@@ -62,7 +62,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | [F01. Fermeture de l'app et pertes de données](#f01) | 22 | 18 | 10 | 5 | 7 |
 | [F02. Réseau, hors ligne et session expirée](#f02) | 19 | 11 | 4 | 4 | 11 |
 | [F03. Deux appareils, synchro et fusion](#f03) | 31 | 30 | 18 | 11 | 2 |
-| [F04. Double toucher, concurrence et réentrance](#f04) | 20 | 12 | 8 | 3 | 9 |
+| [F04. Double toucher, concurrence et réentrance](#f04) | 20 | 12 | 8 | 4 | 8 |
 | [F05. Horloge, dates et fuseaux](#f05) | 26 | 12 | 10 | 2 | 14 |
 | [F06. Petits écrans, texte agrandi et iPad](#f06) | 20 | 13 | 5 | 8 | 7 |
 | [F07. Séance : état retenu, minuteurs et sons](#f07) | 20 | 8 | 5 | 4 | 11 |
