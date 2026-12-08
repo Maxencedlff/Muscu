@@ -22,6 +22,8 @@
 //    (session_reactions, seulement les personnes que j'ai acceptées), activité de Mon profil
 //    (my_activity), vue côté serveur (mark_activity_seen : la pastille repart de zéro), et mes séances
 //    telles que mes abonnés les voient (my_shown_sessions, fil SOCIAL_ME).
+//  - Envoi de ma réaction (ordre gardé, réponses anciennes ignorées) et réactions reçues sur mes séances :
+//    js/data/social-reactions.js (état reactionSync déclaré ici, remis à zéro par socialReset).
 //  - Commentaires libres sur une séance : js/data/comments.js (mêmes appels socialRpc, erreurs traduites
 //    ici) ; un commentaire reçu sur une de mes séances est une ligne « comment » de l'activité.
 //  - Résultats : { ok: true, data } ou { ok: false, kind }. L'écran (js/features/social-ui.js)
@@ -71,6 +73,14 @@ const social = { userId: null, state: null, cached: null, loading: false, error:
   feeds: {}, people: {}, reactions: {}, reactionsAt: 0, who: {}, activity: null, seenAt: 0 };
 const socialListeners = [];
 let socialSeq = 0;   // +1 à chaque changement de compte : une réponse arrivée après n'écrit plus rien
+// Envois de réaction en cours, par séance (clé owner/id) : { seq, busy, confirmed }. seq : numéro de la
+// dernière action locale (toucher) ; busy : promesse de l'envoi en vol, un seul à la fois, pour que le
+// serveur traite les touchers dans l'ordre ; confirmed : dernier état connu du serveur ({ reactions, my }).
+// Une réponse plus ancienne que la dernière action n'écrit rien à l'écran : seule la dernière décide.
+// reactionTouched : horloge de la dernière action par séance, pour qu'un fil demandé avant ne l'efface pas.
+let reactionSync = {};
+let reactionClock = 0;
+const reactionTouched = {};
 
 function onSocialChange(fn) { socialListeners.push(fn); }
 function notifySocial() { for (const fn of socialListeners) { try { fn(); } catch { /* écran absent */ } } }
@@ -433,6 +443,7 @@ function socialPerson(userId) { return social.people[userId] || null; }
 // Compte changé (connexion, déconnexion, autre compte) : tout repart de zéro, lecture en arrière-plan
 function socialReset(userId) {
   socialSeq++;
+  reactionSync = {};
   Object.assign(social, { userId, state: null, cached: userId ? readSocialCache(userId) : null, loading: false, error: null, loadedAt: 0,
     feeds: {}, people: {}, reactions: {}, reactionsAt: 0, who: {}, activity: null, seenAt: 0 });
 }
@@ -454,14 +465,39 @@ async function socialRpc(fn, args) {
 
 // Relit social_state (et les réactions reçues si le social est activé). minAge : pas de relecture si le
 // dernier état a moins de minAge ms. Renvoie true si l'état a pu être lu.
+// Une seule lecture à la fois. Relecture demandée pendant une lecture (suivre, accepter, bloquer… juste
+// après une autre action) : refaite une fois la lecture en cours finie, car celle-ci a pu partir avant
+// l'action et rendrait un état périmé (ex. deux demandes acceptées vite : la 2e resterait affichée).
+let socialRefreshRun = null;     // promesse de la lecture en cours
+let socialRefreshAgain = false;  // relecture demandée pendant la lecture en cours
 async function socialRefresh({ minAge = 0 } = {}) {
-  if (!sb || !account.user || social.loading) return false;
+  if (!sb || !account.user) return false;
+  if (social.loading) {
+    if (minAge) return false;
+    socialRefreshAgain = true;
+    return socialRefreshRun || false;
+  }
   if (minAge && social.state && Date.now() - social.loadedAt < minAge) return true;
   social.loading = true;
-  const seq = socialSeq, askedAt = Date.now();
+  const seq = socialSeq;
+  socialRefreshRun = (async () => {
+    let ok;
+    do {
+      socialRefreshAgain = false;
+      ok = await socialReadState(seq);
+    } while (ok !== null && socialRefreshAgain && seq === socialSeq);
+    return !!ok;
+  })();
+  return socialRefreshRun;
+}
+// Une lecture de social_state : true (lue), false (échec), null (compte changé entre-temps : rien écrit)
+async function socialReadState(seq) {
+  social.loading = true;
+  const askedAt = Date.now();
   const r = await socialRpc('social_state');
-  if (seq !== socialSeq) return false;
-  social.loading = false;
+  if (seq !== socialSeq) return null;
+  // Une autre lecture est demandée : on garde loading pour qu'elle passe par cette boucle
+  if (!socialRefreshAgain) social.loading = false;
   if (!r.ok) { social.error = r.kind; notifySocial(); return false; }
   social.state = cleanSocialState(r.data);
   // Activité vue pendant la lecture : la réponse, partie avant, ne rallume pas la pastille
@@ -579,7 +615,7 @@ async function socialLoadFeed(key = '', { more = false } = {}) {
   if (f.loading || (more && f.end)) return { ok: true };
   f.loading = true;
   f.triedAt = social.loadedAt;   // essai fait avec cet état (socialFeedNeedsLoad)
-  const seq = socialSeq;
+  const seq = socialSeq, askedClock = reactionClock;
   notifySocial();
   const last = more ? f.rows[f.rows.length - 1] : null;
   let r;
@@ -595,6 +631,12 @@ async function socialLoadFeed(key = '', { more = false } = {}) {
   f.loading = false;
   if (!r.ok) { f.error = r.kind; notifySocial(); return r; }
   const rows = (Array.isArray(r.data) ? r.data : []).map(cleanFeedRow).filter(Boolean);
+  // Réaction touchée pendant la lecture : la page, lue avant, ne la remet pas comme avant
+  for (const x of rows) {
+    if ((reactionTouched[x.owner + '/' + x.id] || 0) <= askedClock) continue;
+    const cur = socialSessionOf(x.owner, x.id);
+    if (cur) Object.assign(x, { reactions: cur.reactions, my: cur.my, bravos: cur.bravos, mine: cur.mine });
+  }
   rememberPeople(rows.map(x => ({ user_id: x.owner, username: x.username, avatar: x.avatar })));
   const seen = new Set(more ? f.rows.map(x => x.owner + '/' + x.id) : []);
   f.rows = [...(more ? f.rows : []), ...rows.filter(x => !seen.has(x.owner + '/' + x.id))];
@@ -622,59 +664,6 @@ function socialSessionOf(owner, id) {
     if (row) return row;
   }
   return null;
-}
-
-// Ma réaction posée, changée ou retirée (kind null) : affichée tout de suite sur chaque copie de la
-// séance (fil et profil), corrigée par la réponse du serveur, ou annulée s'il refuse
-async function socialSetReaction(owner, id, kind) {
-  kind = kind == null ? null : validReaction(kind);
-  const copies = Object.values(social.feeds).map(f => f.rows.find(r => r.owner === owner && r.id === id)).filter(Boolean);
-  if (!copies.length) return { ok: false, kind: 'not_found' };
-  if (copies[0].my === kind) return { ok: true };
-  const before = { reactions: copies[0].reactions, my: copies[0].my };
-  const set = (reactions, my) => copies.forEach(c => { c.reactions = reactions; c.my = my; c.bravos = reactionTotal(reactions); c.mine = !!my; });
-  set(withMyReaction(before.reactions, before.my, kind), kind);
-  notifySocial();
-  const r = await socialRpc('set_reaction', { owner, session_id: id, kind });
-  if (!r.ok) { set(before.reactions, before.my); notifySocial(); return r; }
-  if (r.data && typeof r.data === 'object' && r.data.reactions) { set(cleanReactionCounts(r.data.reactions), validReaction(r.data.my_reaction)); notifySocial(); }
-  return { ok: true };
-}
-
-// Réactions reçues sur mes séances (Historique) : { total, top, counts } par séance ; minAge comme socialRefresh
-async function socialLoadMyReactions({ minAge = 0 } = {}) {
-  if (minAge && Date.now() - social.reactionsAt < minAge) return;
-  social.reactionsAt = Date.now();
-  const r = await socialRpc('my_reactions');
-  if (!r.ok) return;
-  const next = {};
-  for (const x of Array.isArray(r.data) ? r.data : []) {
-    if (typeof x?.session_id !== 'string') continue;
-    const counts = cleanReactionCounts(x.reactions);
-    if (reactionTotal(counts)) next[x.session_id] = { total: reactionTotal(counts), top: reactionsTop(counts, 1)[0], counts };
-  }
-  if (JSON.stringify(next) === JSON.stringify(social.reactions)) return;
-  social.reactions = next;
-  notifySocial();
-}
-function myReactions(sessionId) { return social.reactions[sessionId] || null; }
-
-// Qui a réagi à ma séance : { rows, loading, error, loadedAt } ; relu à chaque ouverture (minAge)
-function sessionWho(sessionId) { return social.who[sessionId] || null; }
-async function socialLoadWho(sessionId, { minAge = 0 } = {}) {
-  const w = social.who[sessionId] ||= { rows: [], loading: false, error: null, loadedAt: 0 };
-  if (w.loading || (minAge && Date.now() - w.loadedAt < minAge)) return;
-  w.loading = true;
-  const seq = socialSeq;
-  const r = await socialRpc('session_reactions', { session_id: sessionId });
-  if (seq !== socialSeq) return;
-  w.loading = false;
-  if (!r.ok) { w.error = r.kind; notifySocial(); return; }
-  w.rows = (Array.isArray(r.data) ? r.data : []).map(cleanWhoRow).filter(Boolean);
-  w.error = null;
-  w.loadedAt = Date.now();
-  rememberPeople(w.rows);
-  notifySocial();
 }
 
 // Activité de Mon profil : { rows, end, loading, error, loadedAt }. Première page (more : false) ou la
