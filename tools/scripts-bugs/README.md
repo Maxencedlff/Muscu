@@ -166,3 +166,27 @@ chaque test au moteur (graine du test) et laisse passer `FinDuTest` ; `Results.c
 | onglet | 1/4 | 191 | 15 → 0 | 15/15 (feuille en train de se fermer), 0 après | — |
 | texte | 1/4 | 76 → 14 | 76 → 14 | ~60 % (écran 320 px, textes rognés, .sr-text), corrigés | Push/Pull/Legs/« Autre… », « Avant 32,5 … », charge « 32,5 » coupée dans sa case, « kg par haltère » sur « Reps » |
 | reseau, lent | 1/4 | 139, 216 | 0 | — | 16 et 2 vérifications à trier, surtout attendues (envoi vérifié pendant la coupure ; settle à 10 s dépassé par trois délais de 3 s) |
+
+## Essai du 08/12/2026 (branche sb-fix1, graine 20261208, 4 parts, site du coach compris)
+
+| Piège | Tests | Déclenchés | Signalés | À trier | Attendus | Lecture |
+|---|---|---|---|---|---|---|
+| deux | 578 | 97 | 0 | 0 | — | 1 faux positif au 1er tour (« Supprimer toutes les données » efface l'appareil, pas le compte), corrigé |
+| tue | 505 | 260 | 7 + 6 faibles | 0 | — | vrais : saisies perdues (voir plus bas) ; faux : champs de connexion, exclus |
+| double | 561 | 538 | 2 | 46 | — | faux : sorties de l'app, steppers, flèches, bascules, ligne suivante, alerte suivante (corrigés après cet essai) ; vrais : voir plus bas |
+| reseau | 521 | 604 | 0 | 48 | 61 | « attendus » : vérifiés pendant la coupure ; reste surtout des délais de 30 s du test (parcours bloqué par la coupure) |
+| lent | 580 | 857 | 0 | 1 | — | délais enchaînés raccourcis ; site du coach exclu (pas de suivi __idle) |
+| texte | 579 | 59 | 59 | 123 | — | type-xl enfin posé : vraie mise en page d'iOS à 28 px ; « à trier » surtout des tests écrits pour le texte normal |
+
+Vrais bugs vus par cet essai, pas encore corrigés :
+- tue : nom d'un nouvel exercice (#exName), nom d'un planning du coach (#planName), nom d'un nouveau programme (alerte),
+  commentaire du coach sur une séance (#coachSheetText), mensurations tapées (feuille sans brouillon), code coach ;
+  clé mdlf_checkin_drafts effacée au redémarrage après « Retirer mon accord » (à vérifier) ;
+- double : bouton du chrono d'effort qui change de sens sous le doigt (« Commencer » puis « Bras suivant »), « Plus tard »
+  et « Supprimer » d'une ligne d'éditeur ou de Mes programmes (la ligne suivante prend la place : deux de traitées),
+  social_enable envoyé deux fois ;
+- reseau : « Connecte-toi pour utiliser l'aide de l'IA » au lieu de « Hors ligne » quand le compte n'a pas pu se
+  charger pendant la coupure (à vérifier) ;
+- texte à 28 px sur iPhone SE : filtres de l'Historique, cartes des groupes musculaires (« Lombaires » sur « · Sans
+  matériel »), titre « Nouvelle séance » sous « Annuler », dernier message des élèves, liste de l'alerte de l'aide de
+  l'IA sous « Envoyer », pages 10 à 50 px plus larges que l'écran.
