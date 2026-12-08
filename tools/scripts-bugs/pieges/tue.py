@@ -72,7 +72,10 @@ class Piege(PiegeBase):
         if not appli:
             return
         m.declenches += 1
-        champs = ev(page, CHAMPS_JS)
+        # Geste qui jette la saisie exprès (« Ignorer la saisie », « Supprimer le brouillon », « Abandonner ») : rien à
+        # retrouver (faux positif du 08/12, t_feuille_saisie)
+        jette = re.search(r'Ignorer la saisie|Supprimer le brouillon|Abandonner', str(action.cible or ''), re.I)
+        champs = [] if jette else ev(page, CHAMPS_JS)
         memoire = ev(page, "() => { try { return typeof data !== 'undefined' ? JSON.stringify(data) : null; } catch { return null; } }")
         if self.variante == 'fond':
             visibilite(page, 'hidden')

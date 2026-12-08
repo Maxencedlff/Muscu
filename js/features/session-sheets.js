@@ -663,8 +663,10 @@ registerActions({
     const list = $('#axList');
     if (list) { list.innerHTML = axListHtml($('#axSearch')?.value || ''); list.scrollTop = 0; }
   },
+  // La feuille se ferme en glissant : un second toucher sur la même ligne ajoutait l'exercice deux fois (scripts bugs du 08/12)
   'ax-pick': (e, el) => {
     axPick(el.dataset.name);
+    holdAction('ax-pick');
   },
   'add-session-ex': () => {
     openAddExSheet();
