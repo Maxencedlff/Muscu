@@ -16,8 +16,16 @@ t_double_toucher). Un contexte en paysage garde l'écran choisi par le test (t_l
 l'iPhone 13 en paysage, pas celle de l'iPhone SE).
 """
 import os
+import re
 
 from bugs import PiegeBase, ev, repos
+
+# Vérifications des tests écrites pour le texte de taille normale (« sur une ligne », « visible sans défiler », hauteur en
+# px, « 3 lignes au plus »…) : à 28 px elles échouent sans que l'app ait tort (iOS passe à la ligne, la page défile). Essai
+# du 08/12 : 123 « à trier », toutes de ce genre. Classées « hors sujet » (Piege.hors_sujet) ; seules restent à trier
+# celles qui vérifient ce qui doit tenir à toute taille de texte : rien de coupé, rien qui déborde de l'écran, rien qui
+# se chevauche (les mêmes règles que le piège lui-même).
+TOUTE_TAILLE = re.compile(r'texte coup|lignes? coup|aucun texte|déborde|débordement|chevauch|plus large', re.I)
 
 TAILLE = '28px'
 # iPhone SE 2e et 3e génération (375 × 667 points), le plus petit iPhone des iOS récents. Le profil « iPhone SE » de
@@ -43,6 +51,12 @@ CSS_JS = r"""(() => {
 
 CONSTATS_JS = r"""() => {
   const out = [];
+  // Test qui a changé la taille ou les classes du texte à la main (type-xl retiré pour mesurer la mise en page normale,
+  // racine remise à 17 px) : état impossible sur un iPhone (l'app pose type-xl d'après la taille), rien à relever.
+  // Faux positifs de l'essai du 08/12 : filtres de l'Historique, « Nouvelle séance » sous « Annuler », cartes des muscles
+  // sans type-xl (test_lot5, test_muscles, test_mots_yn2 le retirent)
+  const h = document.documentElement, fs = parseFloat(getComputedStyle(h).fontSize);
+  if (typeof checkTypeSize === 'function' && (h.classList.contains('type-xl') !== fs > 17 * 1.3 || h.classList.contains('type-xxl') !== fs > 17 * 1.6)) return out;
   const vis = el => { const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false;
     const s = getComputedStyle(el); if (r.width <= 1 && r.height <= 1 && s.overflow === 'hidden') return false;
     return s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0.05 && !el.closest('[aria-hidden=true],[inert]'); };
@@ -112,6 +126,9 @@ class Piege(PiegeBase):
 
     def debut_test(self):
         self.vus = set()
+
+    def hors_sujet(self, label):
+        return '' if TOUTE_TAILLE.search(label) else 'test écrit pour le texte de taille normale'
 
     def options_contexte(self, opts):
         v = opts.get('viewport') or {}
