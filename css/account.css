@@ -285,13 +285,13 @@ html.type-xl .auth-alt { grid-auto-flow: row; }
 /* Reconnexion : titre sur la largeur, action dessous, alignée à gauche. La croix (44 pt de zone, cercle
    de 26) en haut à droite par-dessus le texte, qui ne lui laisse que la place du cercle : « Reprends ta
    sauvegarde » sur une ligne même sur un iPhone SE (sélecteur doublé : prime sur la règle du SE ci-dessous) */
-.account-card.account-card--reconnect { column-gap: 0; position: relative; display: grid; grid-template-columns: 1fr; align-items: start; padding-top: 12px; padding-bottom: 2px; }
+.account-card.account-card--reconnect { column-gap: 0; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; padding-top: 12px; padding-bottom: 2px; }
 .account-card--reconnect .account-card__text { grid-row: 1; padding-top: 2px; padding-right: 30px; }
 .account-card--reconnect .account-card__close { position: absolute; top: 3px; right: 2px; margin-top: 0; }
 .account-card--reconnect .account-card__btn { grid-row: 2; justify-self: start; padding: 0; }
 /* Toute autre carte sur iPhone SE ou mini (titre et action ne tiennent pas côte à côte) : même disposition */
 @media (max-width: 374px) {
-  .account-card { display: grid; grid-template-columns: 1fr auto; align-items: start; column-gap: 4px; padding-top: 12px; padding-bottom: 2px; }
+  .account-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 4px; padding-top: 12px; padding-bottom: 2px; }
   .account-card__text { grid-column: 1; grid-row: 1; padding-top: 2px; }
   .account-card__close { grid-column: 2; grid-row: 1; margin-top: -9px; }
   .account-card__btn { grid-column: 1 / -1; grid-row: 2; justify-self: start; padding: 0; }
@@ -382,11 +382,16 @@ body.light .onb__body:not(.onb__body--on) .body-map { opacity: .5; }
    de conteneur suivent la taille de texte du conteneur. */
 .dashboard .home { container: home / inline-size; }
 @container home (max-width: 19em) {
-  .account-card { display: grid; grid-template-columns: 1fr auto; align-items: start; column-gap: 4px; padding-top: 12px; padding-bottom: 2px; }
+  .account-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 4px; padding-top: 12px; padding-bottom: 2px; }
   .account-card__text { grid-column: 1; grid-row: 1; padding-top: 2px; }
   .account-card__close { grid-column: 2; grid-row: 1; margin-top: -9px; }
   .account-card__btn { grid-column: 1 / -1; grid-row: 2; justify-self: start; padding: 0; }
 }
+
+/* Texte agrandi : l'action passe à la ligne entre les mots (« Me reconnecter avec Google » ne tient pas sur une ligne à
+   28 px sur iPhone SE : la carte débordait de l'écran de 36 à 53 px, scripts bugs du 08/12). La colonne en minmax(0, 1fr)
+   ci-dessus garde la carte dans l'écran. */
+html.type-xl .account-card__btn { white-space: normal; text-align: left; max-width: 100%; }
 
 /* ── Photo de profil : mention « Pro » et feuille ── */
 .pro-tag {

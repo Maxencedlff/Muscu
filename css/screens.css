@@ -14,6 +14,10 @@
 .type-xl .scr-title { font-size: min(1.647rem, 11vw); line-height: 1.2; }
 .type-xl .exhead__title { min-width: 0; max-width: 100%; white-space: normal; font-size: min(1.647rem, 10vw); }   /* grand titre d'une fiche (« Développé incliné barre ») : à la ligne entre les mots, jamais hors de l'écran sur SE */
 .type-xl .scr-title:not(:has(> svg, > img, > .icon, > span)) { display: block; -webkit-hyphens: auto; hyphens: auto; }
+/* Titre avec une pastille ou une icône (séance d'un ami, séance vue par le coach) : il reste en flex, et seul « anywhere »
+   laisse son texte passer sous sa largeur minimale ; la pastille ne rétrécit pas, le texte garde toute la ligne et ne se
+   coupe qu'au bord de l'écran (« "><script>… » de 106 px trop large, scripts bugs du 08/12) */
+html.type-xl .scr-title:has(> svg, > img, > .icon, > span) { overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }
 .scr-sub { font-size: 0.882rem; color: var(--label2); margin-bottom: 4px; }
 
 /* ── Listes groupées (cellules iOS) ── */
@@ -639,6 +643,9 @@ html.type-xl body { overflow-wrap: normal; }
 html.type-xl .ex-card__name, html.type-xl .ex-howto__text, html.type-xl .ss-member__name, html.type-xl .ss-member__name .ex-howto__text,
 html.type-xl .sum-row__name, html.type-xl .chat-msg__bubble, html.type-xl .rs__title, html.type-xl .sheet__title, html.type-xl .hcell__title,
 html.type-xl .social-row__name, html.type-xl .targets__name { overflow-wrap: normal; word-break: normal; -webkit-hyphens: auto; hyphens: auto; }
+/* Un « mot » sans coupure possible ni césure (pseudo ou nom d'exercice collé de 80 lettres, « &lt;b&gt;… ») passe quand
+   même à la ligne au bord de l'écran : break-word ne coupe qu'un mot plus long que toute la ligne (scripts bugs du 08/12) */
+html.type-xl .social-row__name, html.type-xl .targets__name { overflow-wrap: break-word; }
 /* Mini-barre de repos : le chrono sur sa ligne, −15 / +15 dessous, puis Passer (le chrono disparaissait, « 2:0 ») */
 /* Vague 3-t4 : la mini-barre réduite au chrono et à Passer (elle couvrait la série suivante sur 4 rangées) ; −15 / +15
    et « Ensuite » restent dans la feuille Repos, qu'ouvre le chrono */
@@ -702,6 +709,7 @@ html.type-xl .ex-card__head > .ex-card__name { flex-basis: 100%; }
 /* Dernier mot et ⓘ insécables à toutes les tailles : le nom a toute la largeur (ⓘ seul sur sa ligne en AX2, panel t5) */
 /* Reps en réserve : pastilles à la taille de leur texte (« 4+ » passait sur deux lignes) */
 html.type-xl .rir__btns { flex-wrap: wrap; }
+html.type-xl .rir__lbl { white-space: normal; }   /* « Reps en réserve · A2 · Série 2 » : 10 px de trop sur iPhone SE */
 html.type-xl .rir__btn { width: auto; min-width: 44px; height: auto; min-height: 44px; padding: 0 10px; border-radius: 22px; white-space: nowrap; }
 /* Bilan : une tuile par ligne, les lignes d'exercice et de record passent à la ligne */
 html.type-xl .sum-tiles { grid-template-columns: 1fr; }

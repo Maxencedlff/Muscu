@@ -26,3 +26,8 @@
   color: var(--tint); font: inherit; font-weight: 700; font-size: var(--fs-body);
 }
 .strava-view-link:active { opacity: .6; }
+/* Texte agrandi : « View on Strava » passe sous « Sur Strava » (sur la même ligne, les deux libellés se recouvraient à
+   28 px sur iPhone SE, scripts bugs du 08/12) */
+html.type-xl .strava-sent { flex-wrap: wrap; column-gap: 12px; padding-top: 8px; padding-bottom: 8px; }
+html.type-xl .strava-sent > .cell__body, html.type-xl .strava-sent > .sum-row__main { flex: 1 0 auto; }
+html.type-xl .strava-view-link { padding-left: 0; text-align: left; }

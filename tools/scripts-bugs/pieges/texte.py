@@ -25,7 +25,14 @@ from bugs import PiegeBase, ev, repos
 # du 08/12 : 123 « à trier », toutes de ce genre. Classées « hors sujet » (Piege.hors_sujet) ; seules restent à trier
 # celles qui vérifient ce qui doit tenir à toute taille de texte : rien de coupé, rien qui déborde de l'écran, rien qui
 # se chevauche (les mêmes règles que le piège lui-même).
-TOUTE_TAILLE = re.compile(r'texte coup|lignes? coup|aucun texte|déborde|débordement|chevauch|plus large', re.I)
+TOUTE_TAILLE = re.compile(r'texte coup|aucun texte|déborde|débordement|chevauch|plus large', re.I)
+# … sauf ces vérifications-là, écrites pour la mise en page normale malgré leurs mots (essai du 08/12) : « Demande » et son
+# statut « côte à côte » (iOS passe la valeur sous le libellé), chrono de la mini-barre de repos « à gauche de » Passer
+# (Passer passe dessous), test_panel_apple qui attend 320 px (1er iPhone SE) quand le piège pose 375
+NORMAL_MALGRE_TOUT = re.compile(r'côte à côte|chrono de la barre sans chevauchement|rien ne déborde.{0,30}\(375', re.I)
+# Textes coupés voulus à toute taille : barre de la séance en cours (une ligne, comme le mini-lecteur d'iOS ; le titre
+# entier est dans la séance, qu'elle ouvre)
+COUPES_VOULUES = '.livebar__title'
 
 TAILLE = '28px'
 # iPhone SE 2e et 3e génération (375 × 667 points), le plus petit iPhone des iOS récents. Le profil « iPhone SE » de
@@ -67,6 +74,7 @@ CONSTATS_JS = r"""() => {
   for (const el of document.body.querySelectorAll('*')) {
     if (!el.childNodes.length || !vis(el)) continue;
     { const d = el.closest('details:not([open])'); if (d && !el.closest('summary')) continue; }
+    if (el.matches('__COUPES__')) continue;
     const s = getComputedStyle(el);
     if ((s.textOverflow === 'ellipsis' || (s.overflowX !== 'visible' && s.whiteSpace === 'nowrap')) && el.scrollWidth > el.clientWidth + 1 && txt(el)
         && dansEcran(el.getBoundingClientRect()))
@@ -135,6 +143,8 @@ CONSTATS_JS = r"""() => {
   }
   return out.slice(0, 30);
 }"""
+CONSTATS_JS = CONSTATS_JS.replace('__COUPES__', COUPES_VOULUES)
+
 
 
 class Piege(PiegeBase):
@@ -150,7 +160,9 @@ class Piege(PiegeBase):
         self.vus = set()
 
     def hors_sujet(self, label):
-        return '' if TOUTE_TAILLE.search(label) else 'test écrit pour le texte de taille normale'
+        if TOUTE_TAILLE.search(label) and not NORMAL_MALGRE_TOUT.search(label):
+            return ''
+        return 'test écrit pour le texte de taille normale'
 
     def options_contexte(self, opts):
         v = opts.get('viewport') or {}
