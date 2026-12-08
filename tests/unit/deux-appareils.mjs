@@ -286,8 +286,18 @@ export function deuxAppareils({ assert, appContext }) {
     const trace = () => `\njournal : ${log.map(e => `${e.step}:${e.dev}:${e.kind}:${e.id}${e.marker != null ? '=' + e.marker : ''}`).join(' ')}`;
     // Convergence : mêmes séances, même profil, et c'est ce que le serveur a
     assert.deepEqual(Object.keys(sa.sessions).sort(), Object.keys(sb.sessions).sort(), `mêmes séances sur A et B${trace()}`);
-    for (const id of Object.keys(sa.sessions)) assert.equal(sa.sessions[id], sb.sessions[id], `séance ${id} identique sur A et B${trace()}`);
-    assert.deepEqual(Object.keys(server.liveSessions('U1')).sort(), Object.keys(sa.sessions).sort(), `le serveur a les mêmes séances${trace()}`);
+    // Contenu saisi identique partout (A, B, serveur) ; les champs dérivés (records, nom affiché) restent propres à chaque
+    // appareil et ne partent qu'avec un changement de contenu (décision du 08/12, SB-438). Calculé ici, pareil pour deux
+    // versions de l'app (T05)
+    const stable = v => Array.isArray(v) ? `[${v.map(stable).join(',')}]` : v && typeof v === 'object' ? `{${Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => `${JSON.stringify(k)}:${stable(v[k])}`).join(',')}}` : JSON.stringify(v ?? null);
+    const content = h => { const rest = { ...(h || {}) }; for (const k of ['records', 'label', 'bodyKg']) delete rest[k]; return stable(rest); };
+    const ca = new Map(sa.history.map(h => [h.id, content(h)])), cb = new Map(sb.history.map(h => [h.id, content(h)]));
+    const live = server.liveSessions('U1');
+    for (const id of Object.keys(sa.sessions)) {
+      assert.equal(ca.get(id), cb.get(id), `séance ${id} identique sur A et B${trace()}`);
+      assert.equal(content({ ...live[id], id }), ca.get(id), `séance ${id} identique sur le serveur${trace()}`);
+    }
+    assert.deepEqual(Object.keys(live).sort(), Object.keys(sa.sessions).sort(), `le serveur a les mêmes séances${trace()}`);
     if (commonProfile) {
       // Clés triées (comme syncHash) : l'ordre des clés d'un objet n'a pas de sens (jsonb le change)
       const stable = v => Array.isArray(v) ? `[${v.map(stable).join(',')}]` : v && typeof v === 'object' ? `{${Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => `${JSON.stringify(k)}:${stable(v[k])}`).join(',')}}` : JSON.stringify(v ?? null);

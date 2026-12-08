@@ -609,12 +609,13 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     })()`);
     try {
       assert.equal(r.ok1, true);
-      sameJSON(r.first, [{ id: 'a', label: 'Push' }, { id: 'b', label: 'Pull', hidden: true }], 'toutes renvoyées une fois, avec leur nom, hidden gardé, jamais bodyKg');
+      // Le nom affiché est un champ dérivé (décision du 08/12, SB-438) : il ne fait jamais repartir une séance
+      sameJSON(r.first, [], 'aucune séance renvoyée pour son seul nom');
       assert.equal(r.unchanged, true, 'historique local intact (aucune perte, aucun écrasement)');
       assert.equal(r.ok2, true);
       assert.equal(r.second, 0, 'synchro suivante : plus rien à renvoyer');
       assert.equal(r.noLabelStored, true, 'le nom n\'est jamais stocké dans l\'historique');
-      sameJSON(r.third, [['a', 'ailleurs', 'Push']], 'version d\'un appareil sans label reçue puis renvoyée une fois avec le nom');
+      sameJSON(r.third, [], 'version d\'un appareil sans label reçue, pas renvoyée pour son seul nom');
       assert.equal(r.bodyKg, 72, 'poids du corps local gardé');
     } finally { run(undoIos); }
   });
@@ -714,7 +715,8 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     assert.equal(r.notes, 'corrigée sur l\'iPad', 'version distante appliquée');
     // Recalculés avec l'historique de cet appareil (P, 110 kg, est passée avant) : S1 ne bat plus rien
     sameJSON(r.records, [], 'records de S1 recalculés après la version distante');
-    sameJSON(r.push.sort(), ['P', 'S1'], 'S1 repart avec ses records recalculés (P, nouvelle, aussi)');
+    // Records recalculés : champ dérivé, S1 ne repart pas pour eux (décision du 08/12, SB-438) ; P, nouvelle, part
+    sameJSON(r.push.sort(), ['P'], 'seule P part');
     assert.equal(r.unchanged, true, 'records seuls changés : toujours « inchangée ici »');
   });
 
@@ -783,12 +785,13 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
         try { return sessionRecords(histA[0], histA); } finally { bodyShare = orig; } })());
       const sent = [];
       for (let round = 0; round < 4; round++) sent.push([sync(A), sync(B)]);
-      return { diverge, sent, same: JSON.stringify(A.hist) === JSON.stringify(B.hist) };
+      const content = hist => JSON.stringify(hist.map(h => sessionCoreHash(sessionPayload(h))));
+      return { diverge, sent, same: content(A.hist) === content(B.hist) };
     })()`, {});
     assert.equal(r.diverge, true, 'les deux bibliothèques notent bien des records différents');
-    sameJSON(r.sent[0], [2, 1], '1er tour : A envoie ses séances, B renvoie S1 avec ses records');
+    sameJSON(r.sent[0], [2, 0], '1er tour : A envoie ses séances, B ne renvoie rien pour ses seuls records (SB-438)');
     sameJSON(r.sent.slice(1), [[0, 0], [0, 0], [0, 0]], 'ensuite plus rien ne part');
-    assert.equal(r.same, true, 'les deux appareils ont la même version de chaque séance');
+    assert.equal(r.same, true, 'les deux appareils ont le même contenu de chaque séance (records propres à chacun)');
   });
 
   test('synchro : pushedCore laissé périmé par une version précédente (retour arrière), pas de suppression erronée', () => {

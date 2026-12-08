@@ -39,7 +39,7 @@
 const SYNC_PROFILE_KEYS = ['activeProgramme', 'programmes', 'userProgrammes', 'customSessions', 'defaultRest', 'unit',
   'weeklyGoal', 'exEquip', 'onboarded', 'exerciseMuscles', 'exerciseMusclesSecondary', 'exerciseEquip', 'sideFirst', 'silhouette', 'myProgrammes',
   'level', 'sessionVisibleDefault', 'appVersion', 'appSeenAt', 'dietPlans', 'dietActive', 'dietFoods', 'dietFoodsGone', 'dietConsent',
-  'defis', 'defisRecap', 'design', 'planAliases', 'planAliasesAt'];
+  'defis', 'defisRecap', 'design', 'planAliases', 'planAliasesAt', 'syncWrites'];
 // defis (js/data/defis.js, docs/DEFIS.md) : toujours fusionnés (mergeDefis : réglages au plus récent, ajouts réunis
 // moins ceux retirés), jamais recopiés tels quels, dans toutes les branches de applyRemoteProfile ; defisRecap
 // (« Défis dans les récaps », { on, at }) : le choix le plus récent gagne, absent du compte il reste tel quel ici.
@@ -52,6 +52,18 @@ const SYNC_DEFIS_KEYS = ['defis', 'defisRecap'];
 // planAliases et planAliasesAt : même chose, fusion datée clé par clé (mergePlanAliases, js/data/plan-aliases.js) ; une
 // correction faite à l'import ne fait pas gagner cet appareil sur le reste du profil
 const SYNC_CHOICE_KEYS = ['design', 'planAliases', 'planAliasesAt'];
+// syncWrites ({ appareil: identifiant du dernier envoi du profil }, SB-439) : accusés de réception. Chaque appareil y note
+// son propre envoi ; les autres le recopient tel quel en fusionnant. Un appareil dont la réponse s'est perdue retrouve son
+// identifiant dans le profil du compte même si un autre a écrit par-dessus : son envoi est arrivé, la base commune devient
+// ce qu'il a envoyé (adoptProfileInflight). Hors de l'empreinte « modifié ici », jamais une raison d'envoyer.
+const SYNC_RECEIPT_KEYS = ['syncWrites'];
+function mergeSyncWrites(d, local, remote, dev) {
+  const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o);
+  const out = { ...(isObj(remote) ? remote : {}) };
+  if (dev && isObj(local) && typeof local[dev] === 'string') out[dev] = local[dev];
+  const clean = cleanSyncWrites(out);
+  if (clean) d.syncWrites = clean; else delete d.syncWrites;
+}
 // Clés de nutrition copiées seulement avec l'accord de la personne (dietConsent.on, js/data/nutrition.js) :
 // sans accord, ou accord retiré, elles ne partent pas et le profil envoyé les efface du serveur. L'accord
 // lui-même ({ on, at }) part toujours : un refus fait sur un appareil vaut pour les autres.
@@ -122,12 +134,12 @@ function legacySessionHash(h) { const { bodyKg, label, ...rest } = h; return syn
 // actuel, ou celle de l'ancien format (appareil mis à jour depuis : la séance n'a pas changé pour autant ;
 // elle repartira une fois avec son nom, planSessionPush, si le compte ne l'a pas modifiée entre-temps)
 //
-// Records notés (h.records) : donnée dérivée, recalculée ici par renoteRecords (js/data/records.js) quand
+// Records notés (h.records) et nom affiché : données dérivées ; records recalculés ici par renoteRecords (js/data/records.js) quand
 // une séance passée est ajoutée, modifiée ou supprimée. Ce recalcul ne compte pas comme « modifié ici » :
 // meta.pushedCore[id] garde l'empreinte de la séance sans ses records (sessionCoreHash), et une séance
 // dont seuls les records ont changé reste « inchangée ici ». Sinon une suppression faite ailleurs serait
-// ignorée (séance ressuscitée) ou une correction faite ailleurs écrasée. Les records repartent quand même
-// (planSessionPush compare l'empreinte complète) ; après une version distante appliquée, ils sont
+// ignorée (séance ressuscitée) ou une correction faite ailleurs écrasée. Les records repartent
+// seulement avec un changement de contenu (planSessionPush, SB-438) ; après une version distante appliquée, ils sont
 // recalculés ici (renoteMerged). État de synchro d'avant ce champ (pas de pushedCore) : repris à la
 // première synchro (applyRemoteSessions) pour les séances inchangées ici ; seuls des records renotés
 // avant cette première synchro comptent encore comme « modifiés ici ». core : knownCore(meta, id).
@@ -135,8 +147,20 @@ function sessionUnchangedSince(known, h, core) {
   return known === syncHash(sessionPayload(h)) || known === legacySessionHash(h)
     || (core != null && core === sessionCoreHash(sessionPayload(h)));
 }
-// Empreinte d'une séance telle qu'elle part (payload), sans ses records notés
-function sessionCoreHash(payload) { const { records, ...rest } = payload || {}; return syncHash(rest); }
+// Empreinte du CONTENU SAISI d'une séance (payload) : sans ses champs dérivés, recalculés par chaque appareil à partir
+// de son historique et de ses programmes (records notés, nom affiché label). Décision du 08/12 (SB-438) : une séance ne
+// part que si ce contenu a changé (séries, charges, reps, notes, date, séance type, masquage), jamais pour ses seuls
+// champs dérivés ; sinon un appareil qui renote une copie périmée l'envoyait par-dessus une correction faite ailleurs.
+// Les champs dérivés restent donc propres à chaque appareil (le serveur garde ceux du dernier envoi de contenu).
+const SESSION_DERIVED = ['records', 'label'];
+function sessionCoreHash(payload) {
+  const rest = { ...(payload || {}) };
+  for (const k of SESSION_DERIVED) delete rest[k];
+  return syncHash(rest);
+}
+// Format de pushedCore : 2 = empreinte du contenu sans records NI label (08/12). Une empreinte d'avant (sans v) n'est
+// plus comparable : reprise comme un état d'avant pushedCore (applyRemoteSessions)
+const SESSION_CORE_V = 2;
 // Empreintes de la séance telle qu'elle est sur le serveur (hash : complète, core : sans les records),
 // ou 'deleted' (core oublié). pushedCore[id] garde la paire { hash, core } : core ne vaut que pour
 // l'empreinte qu'il accompagne (knownCore)
@@ -144,7 +168,7 @@ function notePushed(meta, id, hash, core) {
   meta.pushed[id] = hash;
   if (meta.inflight) delete meta.inflight[id];
   meta.pushedCore ||= {};
-  if (hash === 'deleted' || core == null) delete meta.pushedCore[id]; else meta.pushedCore[id] = { hash, core };
+  if (hash === 'deleted' || core == null) delete meta.pushedCore[id]; else meta.pushedCore[id] = { hash, core, v: SESSION_CORE_V };
 }
 // Séances en cours d'envoi (meta.inflight[id] = empreinte envoyée), notées avant la requête et oubliées dès qu'elle
 // répond (notePushed). Réponse perdue après l'écriture du serveur (scripts bugs T03) : la séance est sur le compte sans
@@ -168,7 +192,7 @@ function knownHash(meta, id) { return meta.pushed[id] ?? meta.inflight?.[id]?.ha
 function knownCore(meta, id) {
   const known = meta.pushed?.[id], c = meta.pushedCore?.[id];
   if (known === undefined || known === 'deleted' || !c || typeof c !== 'object') return null;
-  return c.hash === known && typeof c.core === 'string' ? c.core : null;
+  return c.hash === known && typeof c.core === 'string' && c.v === SESSION_CORE_V ? c.core : null;
 }
 // Séance reçue du compte : sans son nom (recalculé ici à l'envoi, jamais stocké dans l'historique)
 function remoteEntry(rowData, id) { const { label, ...rest } = rowData; return { ...rest, id }; }
@@ -248,7 +272,7 @@ const SYNC_PROFILE_VOLATILE = ['appVersion', 'appSeenAt'];
 // appVersion) est égale à celle-ci tant que rien d'autre n'a changé
 function profileCoreHash(doc) {
   const out = { ...(doc || {}) };
-  for (const k of [...SYNC_PROFILE_VOLATILE, ...SYNC_DEFIS_KEYS, ...SYNC_CHOICE_KEYS]) delete out[k];
+  for (const k of [...SYNC_PROFILE_VOLATILE, ...SYNC_DEFIS_KEYS, ...SYNC_CHOICE_KEYS, ...SYNC_RECEIPT_KEYS]) delete out[k];
   return syncHash(out);
 }
 // Ordres locaux des séances, gardés quand le profil reçu n'en a pas encore (compte rempli par une version
@@ -272,10 +296,16 @@ function planSessionPush(history, meta) {
   const upserts = [];
   for (const h of history) {
     const data = sessionPayload(h), hash = syncHash(data);
-    if (meta.pushed[h.id] !== hash) upserts.push({ id: h.id, data, hash, core: sessionCoreHash(data) });
+    if (meta.pushed[h.id] === hash) continue;
+    // Seuls ses champs dérivés (records, nom affiché) diffèrent du compte : elle ne part pas (SB-438)
+    const core = sessionCoreHash(data), known = knownCore(meta, h.id);
+    if (known != null && known === core) continue;
+    upserts.push({ id: h.id, data, hash, core });
   }
   const deletes = Object.keys(meta.pushed).filter(id => meta.pushed[id] !== 'deleted' && !local.has(id));
-  for (const id of Object.keys(meta.inflight || {})) if (meta.pushed[id] === undefined && !local.has(id)) deletes.push(id);
+  // Envoi resté sans réponse d'une séance supprimée ici depuis (nouvelle, ou remise de la corbeille après une suppression
+  // déjà envoyée) : sa suppression part aussi
+  for (const id of Object.keys(meta.inflight || {})) if ((meta.pushed[id] === undefined || meta.pushed[id] === 'deleted') && !local.has(id)) deletes.push(id);
   return { upserts, deletes };
 }
 
@@ -304,7 +334,7 @@ function applyRemoteSessions(history, rows, meta) {
     const known = meta.pushed[h.id];
     if (known === undefined || known === 'deleted' || knownCore(meta, h.id) != null) continue;
     const payload = sessionPayload(h);
-    if (known === syncHash(payload)) meta.pushedCore[h.id] = { hash: known, core: sessionCoreHash(payload) };
+    if (known === syncHash(payload)) meta.pushedCore[h.id] = { hash: known, core: sessionCoreHash(payload), v: SESSION_CORE_V };
     else delete meta.pushedCore[h.id];
   }
   for (const row of rows) {
@@ -481,11 +511,12 @@ function applyRemoteProfile(d, remote, meta, history = d.history) {
   // annulait les réglages changés ailleurs
   const localServerDoc = profilePayloadForServer(d).doc;
   const remoteHash = syncHash(doc), localHash = syncHash(localServerDoc);
-  adoptProfileInflight(meta, remoteHash);   // notre propre envoi resté sans réponse : base commune à jour
+  adoptProfileInflight(meta, remoteHash, remote.doc);   // notre propre envoi resté sans réponse : base commune à jour
   if (localHash === remoteHash) { noteServerProfile(meta, doc, remoteHash); return false; }
   const localDiet = Object.fromEntries(SYNC_DIET_ALL_KEYS.map(k => [k, d[k]]));
   const localDefis = { defis: d.defis, defisRecap: d.defisRecap };
   const localChoice = { design: d.design, planAliases: d.planAliases, planAliasesAt: d.planAliasesAt };
+  const localWrites = d.syncWrites;
   const blank = meta.profileHash == null && isBlankData(d);
   const before = Object.fromEntries(Object.entries(d.userProgrammes || {}).filter(([, up]) => Array.isArray(up?.order)).map(([k, up]) => [k, up.order.slice()]));
   // Inchangé ici : empreinte égale, ou égale sans l'ordre des séances ajouté par une version précédente,
@@ -501,7 +532,7 @@ function applyRemoteProfile(d, remote, meta, history = d.history) {
     const ownVersion = Object.fromEntries(SYNC_PROFILE_VOLATILE.filter(k => d[k] !== undefined).map(k => [k, d[k]]));
     // Nutrition : jamais recopiée telle quelle (ni effacée parce que le compte ne l'a pas) : mergeDietProfile
     for (const k of SYNC_PROFILE_KEYS) {
-      if (SYNC_DIET_ALL_KEYS.includes(k) || SYNC_DEFIS_KEYS.includes(k) || SYNC_CHOICE_KEYS.includes(k)) continue;
+      if (SYNC_DIET_ALL_KEYS.includes(k) || SYNC_DEFIS_KEYS.includes(k) || SYNC_CHOICE_KEYS.includes(k) || SYNC_RECEIPT_KEYS.includes(k)) continue;
       if (k in doc) d[k] = doc[k]; else if (blank || SYNC_ABSENT_IS_CHOICE.includes(k)) delete d[k];
     }
     Object.assign(d, ownVersion);
@@ -509,6 +540,7 @@ function applyRemoteProfile(d, remote, meta, history = d.history) {
     mergeDietProfile(d, localDiet, remote.doc, true, meta.dietPlans || null);
     mergeDefisProfile(d, localDefis, remote.doc);
     mergeChoiceProfile(d, localChoice, remote.doc);
+    mergeSyncWrites(d, localWrites, remote.doc.syncWrites, meta.dev);
     noteServerProfile(meta, doc, remoteHash);
     return true;
   }
@@ -519,7 +551,7 @@ function applyRemoteProfile(d, remote, meta, history = d.history) {
   const localProg = { programmes: d.programmes, userProgrammes: d.userProgrammes, customSessions: d.customSessions };   // avant la fusion
   const localSettings = profileSettingsOf(d);
   for (const [k, v] of Object.entries(doc)) {
-    if (SYNC_DIET_ALL_KEYS.includes(k) || SYNC_DEFIS_KEYS.includes(k) || SYNC_CHOICE_KEYS.includes(k)) continue;
+    if (SYNC_DIET_ALL_KEYS.includes(k) || SYNC_DEFIS_KEYS.includes(k) || SYNC_CHOICE_KEYS.includes(k) || SYNC_RECEIPT_KEYS.includes(k)) continue;
     const both = SYNC_UNION_KEYS.includes(k) && v && typeof v === 'object' && d[k] && typeof d[k] === 'object';
     // Mes programmes, premier lien seulement : la liste des deux côtés réunie (un programme créé ici avant la connexion
     // reste dans la liste). Ensuite, la version locale gagne comme les autres réglages : un programme retiré ici ne
@@ -544,6 +576,7 @@ function applyRemoteProfile(d, remote, meta, history = d.history) {
   mergeDietProfile(d, localDiet, remote.doc, remoteWins, meta.dietPlans || null);
   mergeDefisProfile(d, localDefis, remote.doc);
   mergeChoiceProfile(d, localChoice, remote.doc);
+  mergeSyncWrites(d, localWrites, remote.doc.syncWrites, meta.dev);
   // Empreinte du compte : le résultat de la fusion, différent, partira au prochain envoi
   noteServerProfile(meta, doc, remoteHash);
   return true;

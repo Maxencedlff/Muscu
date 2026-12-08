@@ -164,7 +164,10 @@ export default function ({ test, assert, appContext, ROOT }) {
         if (!h) continue;   // supprimée pendant le scénario
         assert.deepEqual([h._futur?.v, h.exercises[0]?._futur, h.exercises[0]?.sets?.[0]?._futur], [1, 'ex', 's'], `champs futurs de la séance gardés sur ${who}`);
         const ex = Object.values(snap.doc.programmes.ppl.exercises).flat().find(e => e.id === ids.ex);
-        if (ex) assert.equal(ex._futur, 'prog-ex', `champ futur de l'exercice du programme gardé sur ${who}`);
+        // Exercice aussi changé par l'appareil N-1 sans connaître le champ : sa version entière gagne (règle de la version
+        // publiée avant SB-440, corrigée depuis : champ par champ) ; vérifié seulement sinon
+        const n1Touched = sc.log.some(e => e.dev === 'A' && ['ex-edit', 'ex-move'].includes(e.kind) && e.id === ids.ex);
+        if (ex && !n1Touched) assert.equal(ex._futur, 'prog-ex', `champ futur de l'exercice du programme gardé sur ${who}`);
         assert.equal(snap.doc.userProgrammes?.[ids.pid]?._futur, 'up', `champ futur du programme gardé sur ${who}`);
       }
       const row = sc.server.liveSessions('U1')[ids.sid];

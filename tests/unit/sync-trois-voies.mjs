@@ -116,11 +116,21 @@ export default function ({ test, run, reset, assert, sameJSON }) {
     assert.equal(r.names[2], 'Dips', 'l\'ajout passe après le groupe');
     sameJSON(r.tags, { 0: 'A1', 1: 'A2' });
     const o = call(`${SETUP}
-      // iPad : superset A+B ; iPhone : A modifié (conflit sur A, cet appareil gagne : A sans groupe) → B ne reste pas seul
+      // iPad : superset A+B ; iPhone : séries de A changées. Champ par champ (SB-440) : A garde ses séries ET son groupe,
+      // le superset reste entier ; jamais un groupe d'un seul exercice
       push(ipad)[0].ss = 'bb2'; push(ipad)[1].ss = 'bb2'; push(iphone)[0].sets = 6;
       sync();
-      return push(iphone).filter(e => e.ss).length;`);
-    assert.equal(o, 0, 'aucun groupe orphelin');
+      const x = push(iphone);
+      return { n: x.filter(e => e.ss).length, sets: x[0].sets, ss: [x[0].ss, x[1].ss] };`);
+    sameJSON(o, { n: 2, sets: 6, ss: ['bb2', 'bb2'] }, 'superset gardé entier, séries de l\'iPhone gardées');
+    // Même exercice changé des deux côtés sur le même champ : le gagnant d'avant (cet appareil), et aucun groupe orphelin
+    const o2 = call(`${SETUP}
+      push(ipad)[0].ss = 'bb2'; push(ipad)[1].ss = 'bb2'; push(ipad)[0].sets = 2; push(iphone)[0].sets = 6; push(iphone)[0].ss = 'zz9';
+      sync();
+      const x = push(iphone), groups = {};
+      x.forEach(e => { if (e.ss) groups[e.ss] = (groups[e.ss] || 0) + 1; });
+      return { sets: x[0].sets, lone: Object.values(groups).filter(n => n < 2).length };`);
+    sameJSON(o2, { sets: 6, lone: 0 }, 'conflit : cet appareil gagne, aucun groupe orphelin');
     const d = call(`${SETUP}
       // Superset défait sur l'iPad, séance sur l'iPhone : défait ici aussi
       for (const dev of [acc, ipad, iphone]) { push(dev)[0].ss = 'cc3'; push(dev)[1].ss = 'cc3'; }

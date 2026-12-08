@@ -1035,11 +1035,11 @@ async function syncNow() {
     let serverAt = prof?.updated_at || null;
     for (let attempt = 0; ; attempt++) {
       // Garde de taille (js/data/sync.js) : des plans diète trop lourds ne bloquent jamais le reste du profil
-      const sized = profilePayloadForServer(data), doc = sized.doc, docHash = syncHash(doc);
-      account.dietTooBig = sized.dietDropped;
-      account.defisTooBig = sized.defisDropped;   // défis restés sur l'iPhone (garde de taille, js/data/sync.js)
-      if (docHash === meta.profileHash) break;
-      noteProfileInflight(meta, doc, docHash); keepMeta();   // même raison (js/data/sync-programmes.js)
+      let sized = profilePayloadForServer(data);
+      account.dietTooBig = sized.dietDropped; account.defisTooBig = sized.defisDropped;   // restés ici (garde de taille, js/data/sync.js)
+      if (syncHash(sized.doc) === meta.profileHash) break;
+      const write = stampProfileWrite(data, meta), doc = (sized = profilePayloadForServer(data)).doc, docHash = syncHash(doc);   // accusé (SB-439)
+      noteProfileInflight(meta, doc, docHash, write); keepMeta();   // même raison (js/data/sync-programmes.js)
       let up;
       if (serverAt) {
         const { data: rowsUp, error } = await sb.from('profiles').update({ doc }).eq('user_id', userId).eq('updated_at', serverAt).select('updated_at');

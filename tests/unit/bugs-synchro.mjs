@@ -1,40 +1,16 @@
 // ═══════════════════════════════════════════════════════════
-//  Bugs de synchro trouvés par les scripts bugs T03 (deux-appareils.mjs) le 08/12/2026, PAS ENCORE CORRIGÉS sur main.
-//  Correction proposée, non publiée (SB-434 à SB-437) : branche sb-vague2-synchro (js/data/sync.js, js/data/sync-programmes.js,
-//  js/data/account.js). Tant qu'elle n'est pas fusionnée :
-//  - chaque bug a ici sa reproduction minimale, qui affiche « BUG CONNU » à chaque lancement ; si elle ne reproduit
-//    plus le bug, le test échoue pour qu'on retire le bug de BUGS_CONNUS (le test devient alors un test de régression) ;
-//  - les tests par propriétés de deux-appareils.mjs évitent ces quatre situations précises (BUGS_CONNUS), et seulement
-//    elles : toutes les autres règles restent vérifiées.
-//  Rien n'est masqué en silence : la liste est ici, dans docs/SCRIPTS_BUGS.md (SB-434 à SB-439) et dans chaque sortie.
+//  Bugs de synchro trouvés par les scripts bugs T03 (deux-appareils.mjs) le 08/12/2026, SB-434 à SB-440 : une
+//  reproduction minimale de chacun, devenue test de régression une fois corrigé (branche sb-vague2-synchro).
+//  BUGS_CONNUS : bugs encore présents dans le code de ce dépôt. Pour un bug de la liste, sa reproduction affiche
+//  « BUG CONNU » au lieu d'échouer (et échoue s'il ne se reproduit plus), et les tests par propriétés de
+//  deux-appareils.mjs évitent sa situation précise. Vide : tout est vérifié pleinement.
 // ═══════════════════════════════════════════════════════════
 import { FakeServer } from './faux-serveur.mjs';
 import { rng } from './proprietes.mjs';
 
-// true : bug présent dans le code de ce dépôt (correction pas encore fusionnée)
-export const BUGS_CONNUS = {
-  // SB-434 : séance supprimée ici qui revient parce que l'autre appareil n'a fait que renoter ses records
-  recordsResurrection: false,
-  // SB-435 : appareil relié au compte mais sans séance ni programme créé, traité comme un appareil neuf : le compte
-  // écrase ce qu'il a changé (exercice ajouté, réglé, supprimé)
-  appareilVide: false,
-  // SB-436 : réglage changé sur un appareil (objectif de la semaine, unité, repos par défaut…) annulé par l'autre,
-  // qui a seulement fait une séance ou changé un exercice avant de synchroniser
-  reglagesSansBase: false,
-  // SB-437 : réponse perdue après l'écriture du serveur (réseau coupé) : la séance supprimée ensuite revient, une
-  // correction faite ensuite est écrasée par la version du compte
-  reponsePerdue: false,
-  // SB-438 : deux synchros en même temps ; l'appareil qui reçoit une séance la renote et la renvoie (records seuls
-  // changés), mais d'après la copie d'avant la correction faite sur l'autre : la correction est écrasée. Pas encore de
-  // correction proposée (choix de conception : ne plus renvoyer une séance reçue pour ses seuls records, ou envoi
-  // conditionné côté serveur)
-  recordsEcrasent: true,
-  // SB-439 : envoi du profil écrit par le serveur mais réponse perdue, puis l'autre appareil écrit par-dessus : les
-  // changements de cet appareil passent pour faits ailleurs à la fusion suivante (un exercice supprimé ici revient).
-  // Correction partielle proposée sur sb-vague2-synchro (profil en cours d'envoi noté) ; le cas « l'autre a écrit
-  // par-dessus » reste ouvert
-  reponsePerdueProfil: true,
-};
+// Clé → true : bug présent (recordsResurrection SB-434, appareilVide SB-435, reglagesSansBase SB-436, reponsePerdue SB-437,
+// recordsEcrasent SB-438, reponsePerdueProfil SB-439, exerciceEntier SB-440). Tous corrigés le 08/12 : liste vide
+export const BUGS_CONNUS = {};
 
 export default function ({ test, assert, appContext }) {
   // Deux appareils A et B sur U1, liés et synchronisés, A avec une séance push « P0 » de base
@@ -129,5 +105,36 @@ export default function ({ test, assert, appContext }) {
     const w = A.snapshot().history.find(h => h.id === s)?.exercises?.[0]?.sets?.[0]?.weight;
     if (BUGS_CONNUS.recordsEcrasent) report('SB-438', w !== '65', `correction écrasée (charge ${w} au lieu de 65)`, 'correction à décider (choix de conception)');
     else assert.equal(w, '65', 'la correction reste');
+  });
+
+  test('bug de synchro SB-439 : envoi du profil sans réponse puis écrit par-dessus, l\'exercice supprimé ensuite ne revient pas', async () => {
+    const { A, B, at } = await pair(await harness());
+    at(); A.kit('addSession', 'push', 50);
+    at(); assert.equal(await A.sync(1), true); assert.equal(await B.sync(2), true);
+    const ex = A.state().ex.push[1];
+    at(); A.kit('editExercise', 'push', ex, 120);
+    A.st.lose = 1;   // le serveur écrit le profil, la réponse ne revient pas
+    at(); assert.equal(await A.sync(3), false);
+    A.st.lose = 0;
+    at(); B.kit('setGoal', 4); assert.equal(await B.sync(4), true);   // B écrit par-dessus
+    at(); A.kit('deleteExercise', 'push', ex);
+    at(); assert.equal(await A.sync(5), true); assert.equal(await B.sync(6), true);
+    const back = A.state().ex.push.includes(ex) || B.state().ex.push.includes(ex);
+    if (BUGS_CONNUS.reponsePerdueProfil) report('SB-439', back, 'exercice supprimé revenu', 'correction à décider');
+    else assert.equal(back, false, 'l\'exercice supprimé ne revient pas');
+  });
+
+  test('bug de synchro SB-440 : même exercice changé des deux côtés (séries ici, repos là-bas), les deux changements gardés', async () => {
+    const { A, B, at } = await pair(await harness());
+    at(); A.kit('addSession', 'push', 50);
+    at(); assert.equal(await A.sync(1), true); assert.equal(await B.sync(2), true);
+    const ex = A.state().ex.push[0];
+    at(); B.run(`data.programmes.ppl.exercises.push.find(e => e.id === ${JSON.stringify(ex)}).sets = 6; data.programmes.ppl.exercises.push.find(e => e.id === ${JSON.stringify(ex)})._futur = 'b'; save(true)`);
+    assert.equal(await B.sync(3), true);
+    at(); A.kit('editExercise', 'push', ex, 150);
+    at(); assert.equal(await A.sync(4), true); assert.equal(await B.sync(5), true);
+    const got = [A, B].map(d => { const e = d.snapshot().doc.programmes.ppl.exercises.push.find(x => x.id === ex); return [e.sets, e.rest, e._futur]; });
+    if (BUGS_CONNUS.exerciceEntier) report('SB-440', JSON.stringify(got[0]) !== JSON.stringify([6, 150, 'b']), `exercice ${JSON.stringify(got)}`, 'correction à décider');
+    else assert.equal(JSON.stringify(got), JSON.stringify([[6, 150, 'b'], [6, 150, 'b']]), 'séries de B, repos de A, champ de B');
   });
 }

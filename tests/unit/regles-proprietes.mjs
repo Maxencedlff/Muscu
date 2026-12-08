@@ -29,7 +29,7 @@ export default function ({ test, run, reset, assert }) {
       const at = `calc1RM(${J(w)}, ${J(r)}) = ${rm}`;
       if (rm === null) continue;
       assert.ok(Number.isFinite(rm), `${at} : fini`);
-      assert.ok(rm > 0, `${at} : positif`);
+      assert.ok(rm >= 0, `${at} : jamais négatif (une charge de quelques grammes s'arrondit à 0)`);
       assert.ok(rm <= 1.5 * kg + 0.05, `${at} : au plus 1,5 × la charge`);
       assert.ok(rm >= kg - 0.05, `${at} : au moins la charge`);
       assert.ok(Math.abs(one - Math.round(kg * 10) / 10) < 1e-9, `calc1RM(${J(w)}, 1) = ${one} : la charge`);

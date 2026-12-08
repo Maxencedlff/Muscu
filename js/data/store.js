@@ -325,6 +325,7 @@ function sanitizeData(d) {
   // Dictionnaire appris de l'import de programme (js/data/plan-aliases.js) : { clé de mots : nom d'exercice } et leurs
   // dates (planAliasesAt, pierres tombales comprises) ; 600 au plus, les plus anciennes sortent (même règle partout)
   planAliasesSanitize(d);   // js/data/plan-aliases.js, chargé avant ce fichier
+  if (d.syncWrites !== undefined) { const w = cleanSyncWrites(d.syncWrites); if (w) d.syncWrites = w; else delete d.syncWrites; }
   // Matériel des exercices créés par la personne : { nom normalisé: identifiant de EQUIPMENT } (validé à la lecture,
   // customEquipOf : la liste du matériel est chargée après ce fichier)
   if (d.exerciseEquip !== undefined) {
@@ -406,6 +407,14 @@ function sanitizeData(d) {
 // Toujours : ids existants, sans doublon, l'actif dedans (ajouté en fin s'il manque), chaque programme
 // créé non archivé dedans (créé sur un autre appareil, il arrive par la synchro du profil sans que la
 // liste du compte le cite encore). « Perso » (ancien programme unique) seulement s'il est utilisé.
+// Accusés de réception des envois du profil (js/data/sync.js, SB-439) : { appareil: envoi }, textes courts, 20 appareils au
+// plus ; null si vide
+function cleanSyncWrites(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const ok = s => typeof s === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(s);
+  const out = Object.fromEntries(Object.entries(v).filter(([k, w]) => ok(k) && ok(w)).slice(-20));
+  return Object.keys(out).length ? out : null;
+}
 function cleanMyProgrammes(d) {
   const created = Object.keys(d.userProgrammes || {}).filter(id => !d.userProgrammes[id].archived);
   const used = id => id !== 'custom' || Object.values(d.customSessions || {}).some(s => !s?.retired) || d.activeProgramme === 'custom';

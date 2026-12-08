@@ -61,15 +61,28 @@ const progBaseHash = b => syncHash({ programmes: b.programmes, myProgrammes: b.m
 // Profil envoyé dont la réponse peut se perdre (réseau coupé après l'écriture du serveur) : ce qu'il faudrait noter s'il
 // est arrivé. Relu tel quel du compte ensuite (même empreinte), c'est le nôtre : la base commune devient lui, sinon
 // nos propres changements y passeraient pour des changements faits ailleurs (un exercice supprimé ici revenait)
-function noteProfileInflight(meta, doc, hash = syncHash(doc)) {
+// Accusé de réception d'un envoi du profil : identifiant noté dans data.syncWrites sous celui de cet appareil (meta.dev,
+// tiré au premier envoi, rangé avec l'état de synchro du compte). Renvoie l'identifiant
+function stampProfileWrite(d, meta) {
+  meta.dev ||= uid() + uid();
+  const write = uid() + uid();
+  d.syncWrites = cleanSyncWrites({ ...(d.syncWrites || {}), [meta.dev]: write }) || { [meta.dev]: write };
+  return write;
+}
+// write : identifiant de cet envoi, noté aussi dans le profil envoyé (syncWrites[meta.dev], js/data/sync.js)
+function noteProfileInflight(meta, doc, hash = syncHash(doc), write = null) {
   const tmp = { userId: meta.userId };
   noteServerProfile(tmp, doc, hash);
-  meta.profileInflight = { profileHash: tmp.profileHash, profileCore: tmp.profileCore, dietPlans: tmp.dietPlans, progBase: tmp.progBase };
+  meta.profileInflight = { write, state: { profileHash: tmp.profileHash, profileCore: tmp.profileCore, dietPlans: tmp.dietPlans, progBase: tmp.progBase } };
 }
-function adoptProfileInflight(meta, remoteHash) {
+// Profil du compte relu : notre envoi est arrivé s'il est identique à ce qui est parti, ou s'il porte encore notre accusé
+// de réception (un autre appareil a écrit par-dessus en le recopiant)
+function adoptProfileInflight(meta, remoteHash, remoteDoc = null) {
   const f = meta.profileInflight;
-  if (!f || typeof f !== 'object' || f.profileHash !== remoteHash) return false;
-  Object.assign(meta, f);
+  if (!f || typeof f !== 'object' || !f.state || typeof f.state !== 'object') return false;
+  const ours = f.state.profileHash === remoteHash || (typeof f.write === 'string' && !!meta.dev && remoteDoc?.syncWrites?.[meta.dev] === f.write);
+  if (!ours) return false;
+  Object.assign(meta, f.state);
   delete meta.profileInflight;
   return true;
 }
@@ -156,8 +169,13 @@ function ssRegroupMerged(xs) {
 }
 // Un exercice des deux côtés : modifié d'un seul côté → ce côté, des deux → le gagnant. Les valeurs recalculées ici
 // (PROG_DERIVED) restent celles de cet appareil
+// Modifié des deux côtés (SB-440, 08/12) : champ par champ avec la base (merge3Value), le gagnant seulement pour un même
+// champ changé des deux côtés ; avant, l'exercice entier du gagnant effaçait le champ changé ou ajouté de l'autre côté
+// (repos réglé ici, séries changées sur l'iPad : les séries de l'iPad perdues)
 function merge3Exercise(b, l, r, remoteWins) {
-  const win = b && sameStripped(l, b) ? r : b && sameStripped(r, b) ? l : sameStripped(l, r) ? l : remoteWins ? r : l;
+  const both = b && !sameStripped(l, b) && !sameStripped(r, b) && !sameStripped(l, r) && isPlainObj(b) && isPlainObj(l) && isPlainObj(r);
+  const win = both ? merge3Value(progStrip(b), progStrip(l), progStrip(r), remoteWins)
+    : b && sameStripped(l, b) ? r : b && sameStripped(r, b) ? l : sameStripped(l, r) ? l : remoteWins ? r : l;
   if (win === l) return l;
   const out = { ...win };
   for (const k of PROG_DERIVED) if (k in l) out[k] = l[k]; else delete out[k];
