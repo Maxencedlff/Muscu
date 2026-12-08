@@ -56,7 +56,7 @@ export class FakeServer {
   profile(user) { const p = this.profiles.get(user); return p ? JSON.parse(p.doc) : null; }
 
   // Client Supabase vu par un appareil. dev : { name : nom de l'appareil (journal des écritures), user: () => id du compte connecté ou null, offline: () => bool,
-  // lose: () => bool (réponse perdue après écriture), parse: JSON.parse du realm de l'appareil }
+  // lose: table => bool (réponse perdue après écriture), parse: JSON.parse du realm de l'appareil }
   client(dev) {
     const srv = this;
     const fail = () => Promise.reject(new TypeError('Failed to fetch'));
@@ -68,7 +68,7 @@ export class FakeServer {
           const user = dev.user();
           if (!user) return Promise.resolve({ data: null, error: { message: 'JWT expired', code: 'PGRST301' } });
           const out = srv.exec(q, user, dev.name || '?');
-          if (q.op !== 'select' && dev.lose()) return fail();   // écrit, mais l'appareil ne le sait pas
+          if (q.op !== 'select' && dev.lose(q.table)) return fail();   // écrit, mais l'appareil ne le sait pas
           // Réponse copiée dans le realm de l'appareil (objets de sa page, comme ceux d'un vrai fetch)
           return Promise.resolve(dev.parse(JSON.stringify(out)));
         };

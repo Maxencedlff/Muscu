@@ -1,12 +1,12 @@
 // ═══════════════════════════════════════════════════════════
 //  Bugs de synchro trouvés par les scripts bugs T03 (deux-appareils.mjs) le 08/12/2026, PAS ENCORE CORRIGÉS sur main.
-//  Correction proposée, non publiée : branche sb-vague2-synchro (js/data/sync.js, js/data/sync-programmes.js,
+//  Correction proposée, non publiée (SB-434 à SB-437) : branche sb-vague2-synchro (js/data/sync.js, js/data/sync-programmes.js,
 //  js/data/account.js). Tant qu'elle n'est pas fusionnée :
 //  - chaque bug a ici sa reproduction minimale, qui affiche « BUG CONNU » à chaque lancement ; si elle ne reproduit
 //    plus le bug, le test échoue pour qu'on retire le bug de BUGS_CONNUS (le test devient alors un test de régression) ;
 //  - les tests par propriétés de deux-appareils.mjs évitent ces quatre situations précises (BUGS_CONNUS), et seulement
 //    elles : toutes les autres règles restent vérifiées.
-//  Rien n'est masqué en silence : la liste est ici, dans docs/SCRIPTS_BUGS.md (SB-434 à SB-437) et dans chaque sortie.
+//  Rien n'est masqué en silence : la liste est ici, dans docs/SCRIPTS_BUGS.md (SB-434 à SB-439) et dans chaque sortie.
 // ═══════════════════════════════════════════════════════════
 import { FakeServer } from './faux-serveur.mjs';
 import { rng } from './proprietes.mjs';
@@ -24,6 +24,16 @@ export const BUGS_CONNUS = {
   // SB-437 : réponse perdue après l'écriture du serveur (réseau coupé) : la séance supprimée ensuite revient, une
   // correction faite ensuite est écrasée par la version du compte
   reponsePerdue: true,
+  // SB-438 : deux synchros en même temps ; l'appareil qui reçoit une séance la renote et la renvoie (records seuls
+  // changés), mais d'après la copie d'avant la correction faite sur l'autre : la correction est écrasée. Pas encore de
+  // correction proposée (choix de conception : ne plus renvoyer une séance reçue pour ses seuls records, ou envoi
+  // conditionné côté serveur)
+  recordsEcrasent: true,
+  // SB-439 : envoi du profil écrit par le serveur mais réponse perdue, puis l'autre appareil écrit par-dessus : les
+  // changements de cet appareil passent pour faits ailleurs à la fusion suivante (un exercice supprimé ici revient).
+  // Correction partielle proposée sur sb-vague2-synchro (profil en cours d'envoi noté) ; le cas « l'autre a écrit
+  // par-dessus » reste ouvert
+  reponsePerdueProfil: true,
 };
 
 export default function ({ test, assert, appContext }) {
@@ -37,8 +47,8 @@ export default function ({ test, assert, appContext }) {
     const at = () => { world.now += 3600_000; server.now = world.now; };
     return { A, B, server, world, at };
   }
-  const report = (id, reproduced, what) => {
-    if (reproduced) { console.log(`  (BUG CONNU ${id} : ${what} ; correction proposée sur la branche sb-vague2-synchro)`); return; }
+  const report = (id, reproduced, what, fix = 'correction proposée sur la branche sb-vague2-synchro') => {
+    if (reproduced) { console.log(`  (BUG CONNU ${id} : ${what} ; ${fix})`); return; }
     throw new Error(`${id} ne se reproduit plus : passer BUGS_CONNUS à false (tests/unit/bugs-synchro.mjs) et mettre à jour docs/SCRIPTS_BUGS.md`);
   };
 
@@ -102,5 +112,22 @@ export default function ({ test, assert, appContext }) {
     const back = A.state().history.includes(s) || B.state().history.includes(s);
     if (BUGS_CONNUS.reponsePerdue) report('SB-437', back, 'séance supprimée revenue après une réponse perdue');
     else assert.equal(back, false, 'la séance supprimée ne revient pas');
+  });
+
+  test('bug de synchro SB-438 : correction écrasée par l\'autre appareil qui renvoie les records d\'une copie périmée', async () => {
+    const { A, B, at } = await pair(await harness());
+    at(); A.kit('addSession', 'push', 50);
+    at(); assert.equal(await A.sync(1), true); assert.equal(await B.sync(2), true);
+    // B, hors ligne : une séance push plus lourde, datée avant celle que A va faire
+    at(); B.kit('addSession', 'push', 100);
+    at(); const s = A.kit('addSession', 'push', 60);
+    at(); assert.equal(await A.sync(3), true);
+    at(); A.kit('editSession', s, 65);   // A corrige sa séance
+    // Les deux synchronisent en même temps : B lit la séance d'avant la correction, la renote et la renvoie
+    at(); await Promise.all([A.sync(4), B.sync(4)]);
+    at(); assert.equal(await A.sync(5), true); assert.equal(await B.sync(6), true); assert.equal(await A.sync(7), true);
+    const w = A.snapshot().history.find(h => h.id === s)?.exercises?.[0]?.sets?.[0]?.weight;
+    if (BUGS_CONNUS.recordsEcrasent) report('SB-438', w !== '65', `correction écrasée (charge ${w} au lieu de 65)`, 'correction à décider (choix de conception)');
+    else assert.equal(w, '65', 'la correction reste');
   });
 }

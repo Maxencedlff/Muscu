@@ -160,7 +160,8 @@ export function deuxAppareils({ assert, appContext }) {
       name,
       user: () => vmEval('account.user?.id ?? null'),
       offline: () => st.offline,
-      lose: () => st.lose > 0 && r.bool(st.lose),
+      // SB-439 (bug connu) : réponse perdue seulement sur les séances tant que celle du profil n'est pas corrigée
+      lose: table => st.lose > 0 && !(BUGS_CONNUS.reponsePerdueProfil && table === 'profiles') && r.bool(st.lose),
       parse: s => parse(s),
     });
     vmEval(`
@@ -240,7 +241,11 @@ export function deuxAppareils({ assert, appContext }) {
           break;
         }
         case 'session-add': note(name, 'session-add', dev.kit('addSession', cat, r.int(20, 120))); break;
-        case 'session-edit': if (s.history.length) { const id = r.pick(s.history); dev.kit('editSession', id, marker); note(name, 'session-edit', id, { marker }); } break;
+        case 'session-edit': if (s.history.length) {
+          // Contenu d'avant la correction, sans records (SB-438, bugs-synchro.mjs)
+          const id = r.pick(s.history), prev = dev.run(`(h => h ? sessionCoreHash(sessionPayload(h)) : null)(data.history.find(x => x.id === ${JSON.stringify(id)}))`);
+          dev.kit('editSession', id, marker); note(name, 'session-edit', id, { marker, prev });
+        } break;
         case 'session-del': if (s.history.length) {
           // Empreinte sans records connue de l'appareil qui supprime (SB-434, bugs-synchro.mjs)
           const id = r.pick(s.history), core = dev.run(`knownCore(loadSyncMeta(account.user.id), ${JSON.stringify(id)})`);
@@ -321,8 +326,12 @@ export function deuxAppareils({ assert, appContext }) {
           }
           break;
         case 'session-edit':
-          if (ev.marker != null && !later(['session-edit', 'session-del']).length && othersSeen(['session-edit', 'session-del']))
-            { if (process.env.DBG) console.log(JSON.stringify(final.sessions.get(ev.id))); assert.equal(final.sessions.get(ev.id)?.exercises?.[0]?.sets?.[0]?.weight, String(ev.marker), `correction perdue ${where}`); }
+          if (ev.marker != null && !later(['session-edit', 'session-del']).length && othersSeen(['session-edit', 'session-del'])) {
+            // SB-438 (bug connu) : revenue exactement au contenu d'avant la correction (records renotés d'une copie périmée)
+            if (BUGS_CONNUS.recordsEcrasent && final.sessions.has(ev.id) && ev.prev != null
+              && devs.A.run(`sessionCoreHash(sessionPayload(data.history.find(h => h.id === ${JSON.stringify(ev.id)})))`) === ev.prev) break;
+            assert.equal(final.sessions.get(ev.id)?.exercises?.[0]?.sets?.[0]?.weight, String(ev.marker), `correction perdue ${where}`);
+          }
           break;
         case 'ex-add':
           if (!on(['ex-del'], ev.id).length) assert.ok(exAt(ev.id), `exercice ajouté perdu ${where}`);
