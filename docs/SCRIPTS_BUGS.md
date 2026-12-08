@@ -28,7 +28,7 @@ Les tests sont rangés **par famille de bug** (les six premières suivent la gri
 
 | Moyen | Ce que c'est |
 |---|---|
-| piège PPL_BUG=… | Le testeur de pièges (tools/scripts-bugs, branche pieges) rejoue les E2E existants dans la situation piège, sans les réécrire : tue, onglet, reseau, lent, double, horloge, texte. |
+| piège PPL_BUG=… | Le testeur de pièges (tools/scripts-bugs) rejoue les E2E existants, site du coach compris (lot « coach »), dans la situation piège, sans les réécrire : tue, onglet, reseau, lent, double, horloge, texte, deux. |
 | E2E dédié | Un test Playwright écrit pour ce scénario (tests/test_*.py). |
 | unitaire | Test node:test (tests/unit/*.mjs) sur la logique ; « contrôle statique » = lecture du code (lint, recherche, contrat). |
 | propriété fast-check | Test par propriétés ou par modèle : des milliers de suites d'opérations tirées au hasard, avec un invariant à tenir. |
@@ -45,7 +45,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 |---|---|---|---|---|
 | **Fermeture** | L'app est tuée par iOS, rechargée ou passée en arrière-plan au milieu d'une saisie ; une feuille est fermée par le fond. | La saisie revient, ou une confirmation est demandée. Rien n'est enregistré à moitié. | PPL_BUG=tue, PPL_BUG=onglet | F01 |
 | **Réseau** | Hors ligne, réseau lent (2 à 3 s), 401 au moment d'envoyer, 5xx, refus métier (paywall_locked, rate_limited). | Le texte est gardé, le message est juste, rien n'est marqué « envoyé » à tort, la reprise passe par le même compte. | PPL_BUG=reseau, PPL_BUG=lent | F02 |
-| **Deux appareils** | La même donnée modifiée, supprimée ou ajoutée sur l'iPhone et l'iPad (ou le site), synchros dans tous les ordres, une version d'avant sur l'un des deux. | Convergence, ni doublon, ni résurrection, ni perte ; l'ancien client n'efface rien. | propriété fast-check (fc.commands), deux contextes Playwright, app_avant.sh | F03 |
+| **Deux appareils** | La même donnée modifiée, supprimée ou ajoutée sur l'iPhone et l'iPad (ou le site), synchros dans tous les ordres, une version d'avant sur l'un des deux. | Convergence, ni doublon, ni résurrection, ni perte ; l'ancien client n'efface rien. | propriété fast-check (fc.commands), PPL_BUG=deux (deux contextes Playwright sur le même compte), app_avant.sh | F03 |
 | **Double toucher** | Chaque bouton touché deux fois à 80 ms ; l'action relancée ou la cible changée pendant qu'elle est en vol. | Une seule exécution, résultat appliqué à la cible d'origine, demande tardive relancée, jamais perdue. | PPL_BUG=double, fc.scheduler, deux transactions SQL | F04 |
 | **Horloge** | Minuit franchi écran ouvert, 1er du mois, 31/12, changement d'heure, fuseau lointain, horloge de l'appareil décalée de ±60 s. | Dates, libellés relatifs, défis et minuteurs justes ; les minuteurs se calent sur l'heure réelle. | PPL_BUG=horloge (minuit, finmois, an, 3mois, fuseau) | F05 |
 | **iPhone SE et iPad** | Écran de 320 px, texte agrandi (AX33), iPad en paysage et en Split View, site à 412 px. | Rien de coupé, rien de caché sous une barre, aucun défilement en largeur. | PPL_BUG=texte, verif_ui --ux, test_textes_se.py | F06 |
@@ -112,7 +112,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-001 | Une saisie (champ, éditeur, feuille) est perdue quand l'app est tuée, rechargée ou la feuille fermée | Inventaire des champs (tools/champs) ; pour chacun : taper, puis geler le stockage sans pagehide, pagehide à 0/100/299 ms, recharger, fermer la feuille par le fond. Attendu : saisie rendue ou confirmation | toutes | vécu 06/12 (Elkoue) et 07/12 (campagne) ; externe : https://apps.apple.com/us/app/truecoach/id1439127794 (plainte TrueCoach) | P1 | piège PPL_BUG=tue + piège PPL_BUG=onglet | en partie : tests/test_pertes_0712.py, tests/test_nuit_app.py (cas vécus) ; reste à faire |
+| SB-001 | Une saisie (champ, éditeur, feuille) est perdue quand l'app est tuée, rechargée ou la feuille fermée | Inventaire des champs (tools/champs) ; pour chacun : taper, puis geler le stockage sans pagehide, pagehide à 0/100/299 ms, recharger, fermer la feuille par le fond. Attendu : saisie rendue ou confirmation | toutes | vécu 06/12 (Elkoue) et 07/12 (campagne) ; externe : https://apps.apple.com/us/app/truecoach/id1439127794 (plainte TrueCoach) | P1 | piège PPL_BUG=tue + piège PPL_BUG=onglet | en partie : tests/test_pertes_0712.py, tests/test_nuit_app.py (cas vécus), tests/test_scan_aliment.py (code-barres, « Nouvel aliment », objectifs du jour, 08/12) ; tue joue aussi les écrans du faux serveur et le site du coach ; reste à faire |
 
 ### Séance passée
 
@@ -137,7 +137,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-006 | Message au coach en cours, import collé, note d'exercice ou de série dans l'alerte perdus si iOS ferme l'app | Taper, tuer l'app (copie du stockage), rouvrir le même écran : brouillon rendu, effacé seulement après envoi ou choix | Messages, Import de programme, Notes | vécu 06/12 nuit n°9-10 (8c5b463c), 07/12 campagne (a8e607cb) | P1 | piège PPL_BUG=tue | déjà couvert par tests/unit/nuit-app.mjs, tests/test_pertes_0712.py |
+| SB-006 | Message au coach en cours, import collé, note d'exercice ou de série dans l'alerte perdus si iOS ferme l'app | Taper, tuer l'app (copie du stockage), rouvrir le même écran : brouillon rendu, effacé seulement après envoi ou choix | Messages, Import de programme, Notes | vécu 06/12 nuit n°9-10 (8c5b463c), 07/12 campagne (a8e607cb) | P1 | piège PPL_BUG=tue | déjà couvert par tests/unit/nuit-app.mjs, tests/test_pertes_0712.py (note interrompue montrée au retour depuis le 08/12) |
 
 ### Bilan de fin
 
@@ -290,7 +290,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-042 | Fusion incorrecte entre deux appareils (perte, doublon, résurrection, référence pendante, donnée dérivée qui fait gagner un côté) | Générateur fc.commands : ajouter, supprimer, renommer, archiver, déplacer, séance hors ligne, masquer, Annuler, import, sur A et B ; synchros dans tous les ordres ; invariants de convergence | Synchro, Programmes, Séances | vécu 26/10 à 07/12 (22 bugs) ; externe : https://itunes.apple.com/us/rss/customerreviews/id=464254577/sortby=mostrecent/json | P1 | propriété fast-check + CI de nuit | en partie : tests/unit/sync.mjs, tests/unit/sync-trois-voies.mjs (cas vécus) ; reste à faire |
+| SB-042 | Fusion incorrecte entre deux appareils (perte, doublon, résurrection, référence pendante, donnée dérivée qui fait gagner un côté) | Générateur fc.commands : ajouter, supprimer, renommer, archiver, déplacer, séance hors ligne, masquer, Annuler, import, sur A et B ; synchros dans tous les ordres ; invariants de convergence | Synchro, Programmes, Séances | vécu 26/10 à 07/12 (22 bugs) ; externe : https://itunes.apple.com/us/rss/customerreviews/id=464254577/sortby=mostrecent/json | P1 | propriété fast-check + piège PPL_BUG=deux + CI de nuit | en partie : tests/unit/sync.mjs, tests/unit/sync-trois-voies.mjs (cas vécus), piège PPL_BUG=deux (séances, depuis le 08/12) ; reste à faire |
 | SB-043 | Exercice ajouté sur l'iPad disparaît dès qu'une séance est faite hors ligne sur l'iPhone (« le plus récent gagne » sans base) | A ajoute un exercice, B hors ligne fait une séance, synchro : l'exercice reste | Synchro | vécu 06/12 nuit n°2, 07/12 erreur 50 (e822c193, da726761) | P1 | propriété fast-check | déjà couvert par tests/unit/sync-trois-voies.mjs |
 | SB-044 | Exercice supprimé ici, programme retiré de « Mes programmes », programme supprimé ou renommé sur l'iPad : revient | Supprimer sur A, synchro A puis B : jamais de retour (archived et name dans la base) | Synchro, Mes programmes | vécu 06/12 audit RSSI M1-M2 (c771cc9e), 07/12 N8 (5c0d27c0) | P1 | propriété fast-check | déjà couvert par tests/unit/sync-trois-voies.mjs, tests/unit/nuit-app.mjs |
 | SB-045 | Séances d'un programme (sessions, customSessions) supprimées d'un côté reviennent ou se perdent ; exercices orphelins | Supprimer une séance type sur A, modifier sur B : règle unique, aucun orphelin | Synchro | vécu 07/12 audit RSSI majeur 1 (7888bfbd) | P1 | propriété fast-check | déjà couvert par tests/unit/sync-trois-voies.mjs |
