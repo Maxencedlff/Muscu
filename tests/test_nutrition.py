@@ -500,8 +500,11 @@ def t_coach_eleve(bench, eng, dev, theme):
         page.click('#dietSendGo')
         tap_dialog(page, 'Envoyer')
         page.wait_for_selector('.ios-dialog:has-text("Rien n\'a été envoyé")')
-        R.check("Ton élève doit d'abord accepter les plans de nutrition dans son app." in page.inner_text('.ios-dialog:has-text("Rien n\'a été envoyé")') and not page.evaluate("__sb.co.progs.length"), f'{t} coach : refus clair sans l\'accord de l\'élève')
+        # L'élève qui n'a pas accepté est nommé et décoché (relecture du 08/12) : un nouvel essai serait refusé pareil
+        msg = page.inner_text('.ios-dialog:has-text("Rien n\'a été envoyé")')
+        R.check("lea n'a pas encore accepté les plans de nutrition dans son app" in msg and not page.evaluate("__sb.co.progs.length"), f'{t} coach : refus clair sans l\'accord de l\'élève ({msg!r})')
         tap_dialog(page, 'OK')
+        R.check(page.locator('.diet-send-view .coach-pick--on').count() == 0, f'{t} coach : élève sans accord décochée')
         page.evaluate(f"__sb.co.shares.push({{ student: '{uid}', coach: __sb.meId(), kind: 'diet', granted_at: new Date().toISOString() }})")
         page.evaluate("dietSendSel = null; goBack()")
         settle(page)
