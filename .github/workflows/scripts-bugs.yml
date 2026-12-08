@@ -26,6 +26,12 @@ on:
       graine:
         description: 'Graine (vide = date du jour)'
         default: ''
+      themes:
+        description: 'Thèmes (PPL_THEMES), ex. « dark » ou « light,dark »'
+        default: 'dark'
+      captures:
+        description: 'Capturer chaque écran relevé par le piège texte (1 = oui)'
+        default: ''
 
 permissions:
   contents: read
@@ -77,7 +83,8 @@ jobs:
           PPL_URL: http://localhost:8741/
           PPL_OLD_URL: http://localhost:8742/
           PPL_DEVICES: iPhone 13
-          PPL_THEMES: dark
+          PPL_THEMES: ${{ github.event.inputs.themes || 'dark' }}
+          PPL_BUG_CAPTURES: ${{ github.event.inputs.captures }}
           PPL_JOBS: '3'
           PIEGE: ${{ matrix.piege }}
           PART: ${{ matrix.part }}/${{ github.event.inputs.sur || '4' }}
@@ -100,6 +107,7 @@ jobs:
             sortie-bugs/*/*/resultat.json
             sortie-bugs/*/*/run_all.log
             sortie-bugs/*/*/captures
+            sortie-bugs/*/*/ecrans
           retention-days: 14
           if-no-files-found: warn
 

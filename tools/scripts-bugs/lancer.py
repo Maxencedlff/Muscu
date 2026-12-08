@@ -144,6 +144,11 @@ def un_piege(spec, args, sortie):
         if coach:
             sortie_run += lancer_coach(env, args.part, log)
     evts = evenements(principal)
+    # PPL_BUG_CAPTURES=1 (piège texte) : chaque écran relevé, gardé pour être regardé (artefact, dossier ecrans/)
+    if os.environ.get('PPL_BUG_CAPTURES'):
+        for f in glob.glob(os.path.join(principal, 'scripts-bugs', 'captures', '*-ecran-*.png')):
+            os.makedirs(os.path.join(dossier, 'ecrans'), exist_ok=True)
+            shutil.copy(f, os.path.join(dossier, 'ecrans', os.path.basename(f)))
     # Processus plantés sans un mot du moteur (délai dépassé, import) : notés tels quels
     plantes = []
     for ligne in sortie_run:
