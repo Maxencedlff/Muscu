@@ -24,6 +24,7 @@ export default function ({ test, run, reset, assert }) {
   // Séance de jambes enregistrée l'horloge avancée, puis l'app relancée à la vraie date
   function futureLegs() {
     reset();
+    run('clockSeenForget()');
     atNow(AHEAD, () => run(`data.history = [${legsEntry('fut', AHEAD)}]; data.programmes.ppl.timers.legs = ${AHEAD}; save(true);`));
     atNow(REAL, () => run('data = loadData(); syncTimersFromHistory();'));
   }
@@ -36,27 +37,31 @@ export default function ({ test, run, reset, assert }) {
       assert.equal(st.ready, false, 'jambes faites « tout à l\'heure » : pas prêtes tout de suite');
       assert.ok(st.remaining > 0 && st.remaining <= cd, `reste ${st.remaining / D} j, au plus la récupération (${cd / D} j)`);
       assert.equal(run('data.history[0].date'), AHEAD, 'date de la séance gardée telle quelle');
-      assert.equal(run('data.programmes.ppl.timers.legs'), REAL, 'délai ramené à maintenant');
+      assert.equal(run('data.programmes.ppl.timers.legs'), AHEAD, 'donnée synchronisée jamais réécrite');
+      assert.equal(run('timerSeen("ppl", "legs")'), REAL, 'lu à l\'heure de sa découverte');
     });
-    // Relancée le lendemain puis après la récupération : le délai ne repart pas de chaque lancement
+    // Relancée le lendemain puis après la récupération : l'heure de découverte ne bouge pas
     atNow(REAL + D, () => {
       run('data = loadData(); syncTimersFromHistory();');
-      assert.equal(run('data.programmes.ppl.timers.legs'), REAL, 'délai ramené une seule fois');
+      assert.equal(run('timerSeen("ppl", "legs")'), REAL, 'découverte gardée d\'un lancement à l\'autre');
       assert.ok(run('catStatus("legs").remaining') <= cd - D + 60_000, 'le temps restant diminue');
     });
     atNow(REAL + cd + H, () => {
       run('data = loadData(); syncTimersFromHistory();');
       assert.equal(run('catStatus("legs").ready'), true, 'prête après la récupération normale');
       assert.equal(run('catStatus("push").ready'), true, 'les autres séances ne sont pas retenues');
+      assert.equal(run('data.programmes.ppl.timers.legs'), AHEAD, 'toujours rien de réécrit');
     });
   });
 
   test('horloge remise à l\'heure : « Ignorer le délai » libère la séance, la séance suivante compte normalement', () => {
     futureLegs();
     atNow(REAL + H, () => {
-      run('(prog().skipped ||= {}).legs = Date.now(); save(true);');
+      // Comme l'action « Ignorer le délai » (js/features/dashboard.js)
+      run('(prog().skipped ||= {}).legs = Math.max(Date.now(), prog().timers.legs || 0); save(true);');
       assert.equal(run('catStatus("legs").ready'), true, 'délai ignoré : prête');
       run('data = loadData();');
+      assert.equal(run('data.programmes.ppl.skipped?.legs'), AHEAD, 'délai ignoré gardé par le nettoyage');
       assert.equal(run('catStatus("legs").ready'), true, 'toujours prête après une relance');
     });
     // Nouvelle séance de jambes à la vraie date : elle bloque de nouveau, comme d'habitude
@@ -68,25 +73,60 @@ export default function ({ test, run, reset, assert }) {
 
   test('horloge remise à l\'heure : séance libre datée dans le futur, muscles retenus au plus la récupération', () => {
     reset();
+    run('clockSeenForget()');
     const cd = run('getCooldown("legs")') * H;
     atNow(REAL, () => {
       run(`data.history = [{ id: 'lib', date: ${AHEAD}, programme: 'free', category: 'free', exercises: [{ name: 'Squat barre', sets: [{ weight: '100', reps: '5' }] }] }]`);
       const st = run('catStatus("legs")');
-      assert.ok(st.remaining <= cd, `séance libre du futur : ${st.remaining / D} j au plus ${cd / D}`);
+      assert.ok(st.remaining > 0 && st.remaining <= cd, `séance libre du futur : ${st.remaining / D} j au plus ${cd / D}`);
     });
+    atNow(REAL + cd + H, () => assert.equal(run('catStatus("legs").ready'), true, 'puis prête'));
   });
 
-  test('synchro : séance et délai d\'un autre appareil en avance ramenés à maintenant, quelques minutes d\'avance tolérées', () => {
+  test('synchro, audit M1 : deux appareils, A en avance de 30 min, le délai n\'est plus renvoyé à chaque synchro', () => {
     reset();
-    atNow(REAL, () => {
-      run(`data.history = [${legsEntry('autre', REAL + 30 * D)}]; data.programmes.ppl.timers.legs = ${REAL + 30 * D};
-        data.programmes.ppl.timers.push = ${REAL + 2 * 60_000}; data.programmes.ppl.skipped = { pull: ${REAL + 30 * D} }; sanitizeData(data);`);
-      assert.equal(run('data.programmes.ppl.timers.legs'), REAL, 'délai d\'un appareil en avance : maintenant');
-      assert.equal(run('data.programmes.ppl.timers.push'), REAL + 2 * 60_000, 'deux minutes d\'avance : gardé (marge)');
-      assert.equal(run('data.history.length'), 1, 'séance gardée');
-      assert.equal(run('data.history[0].date'), REAL + 30 * D, 'date de la séance gardée');
-      assert.ok(run('catStatus("legs").remaining') <= run('getCooldown("legs")') * H);
-    });
+    run('clockSeenForget()');
+    const A_NOW = REAL + 30 * 60_000;
+    const cd = run('getCooldown("legs")') * H;
+    const r = atNow(REAL, () => run(`(() => {
+      const clone = o => JSON.parse(JSON.stringify(o));
+      const acc = makeDefaultData();
+      const metaA = emptySyncMeta('u1'), metaB = emptySyncMeta('u1');
+      noteServerProfile(metaA, profilePayload(acc)); noteServerProfile(metaB, profilePayload(acc));
+      const A = clone(acc), B = clone(acc);
+      // A (horloge en avance) fait sa séance de jambes et envoie son profil
+      const e = ${legsEntry('a1', A_NOW)};
+      A.history = [e]; A.programmes.ppl.timers.legs = ${A_NOW};
+      let server = profilePayload(A); noteServerProfile(metaA, server);
+      const sends = [];
+      for (let round = 0; round < 3; round++) {
+        // B reçoit le profil, la séance, nettoie et avance ses délais comme au lancement
+        B.history = [clone(e)];
+        applyRemoteProfile(B, { doc: server, updated_at: 't' + round }, metaB);
+        sanitizeData(B);
+        const was = data; data = B; syncTimersFromHistory(); data = was;
+        const outB = profilePayload(B);
+        sends.push(syncHash(outB) !== syncHash(server));
+        noteServerProfile(metaB, outB); server = outB;
+        // A reçoit ce que B a laissé
+        applyRemoteProfile(A, { doc: server, updated_at: 'a' + round }, metaA);
+        sanitizeData(A);
+        const outA = profilePayload(A);
+        sends.push(syncHash(outA) !== syncHash(server));
+        noteServerProfile(metaA, outA); server = outA;
+      }
+      data = B;
+      return { sends, timerB: B.programmes.ppl.timers.legs, timerA: A.programmes.ppl.timers.legs, hist: B.history.length };
+    })()`));
+    assert.equal(JSON.stringify(r.sends), JSON.stringify([false, false, false, false, false, false]), 'aucun profil renvoyé');
+    assert.equal(r.timerA, A_NOW); assert.equal(r.timerB, A_NOW, 'le même délai des deux côtés, rien de perdu');
+    assert.equal(r.hist, 1);
+    // Sur B, la séance devient prête après sa récupération (comptée depuis sa découverte, ici REAL)
+    atNow(REAL + 60_000, () => assert.equal(run('catStatus("legs").ready'), false));
+    atNow(REAL + cd + 40 * 60_000, () => assert.equal(run('catStatus("legs").ready'), true, 'prête sur B'));
+    // Heure de découverte : clé locale, jamais dans le profil envoyé
+    assert.equal(run('JSON.stringify(profilePayload(data)).includes("clock")'), false);
+    assert.ok(run('localStorage.getItem(CLOCK_SEEN_KEY)'));
   });
 
   test('horloge remise à l\'heure : supprimer la séance datée dans le futur libère son délai', () => {

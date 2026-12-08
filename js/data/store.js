@@ -271,12 +271,6 @@ function sanitizeData(d) {
     // Consigne d'un programme que je coache (programme intégré : pas de userProgrammes, js/data/coach.js)
     if (p.consigne !== undefined) { const c = cleanConsigne(p.consigne); if (c) p.consigne = c; else delete p.consigne; }
     Object.keys(p.timers).forEach(cat => { if (p.timers[cat] != null && !Number.isFinite(p.timers[cat])) p.timers[cat] = null; });
-    // Délai daté dans le futur (horloge avancée puis remise à l'heure, autre appareil en avance) : ramené à maintenant,
-    // la séance attend sa récupération normale à partir d'ici au lieu de rester bloquée des mois. L'historique garde la
-    // date de la séance telle quelle (affichée dans la liste et le calendrier).
-    const clockNow = Date.now();
-    Object.keys(p.timers).forEach(cat => { if (isFutureDate(p.timers[cat], clockNow)) p.timers[cat] = clockNow; });
-    if (isObj(p.skipped)) Object.keys(p.skipped).forEach(cat => { if (isFutureDate(p.skipped[cat], clockNow)) p.skipped[cat] = clockNow; });
     if (p.orderAt !== undefined && !(Number.isFinite(p.orderAt) && p.orderAt > 0)) delete p.orderAt;   // « Perso » : dernier changement d'ordre
     // Délai passé à la main : n'a de sens que tant qu'aucune séance plus récente n'a été faite
     if (p.skipped !== undefined) {
@@ -736,40 +730,74 @@ function save(quiet = false) {
   }
 }
 
-// Date de la dernière séance d'une catégorie d'un programme, null s'il n'y en a aucune. now : les séances datées dans le
-// futur par rapport à cette heure sont ignorées (isFutureDate)
-function latestSessionDate(progKey, cat, d = data, now = null) {
+// Date de la dernière séance d'une catégorie d'un programme (sa fin : séance passée minuit, entryEnd), null s'il n'y en
+// a aucune
+function latestSessionDate(progKey, cat, d = data) {
   return (d.history || [])
-    .filter(h => h.category === cat && entryProg(h) === progKey && (now === null || !isFutureDate(entryEnd(h), now)))
-    .reduce((best, h) => (best === null || entryEnd(h) > best ? entryEnd(h) : best), null);   // fin : séance passée minuit
+    .filter(h => h.category === cat && entryProg(h) === progKey)
+    .reduce((best, h) => (best === null || entryEnd(h) > best ? entryEnd(h) : best), null);
 }
 
 // Délais de récupération du programme actif : avancés jusqu'à la dernière séance de l'historique.
 // Une séance plus ancienne ne recule jamais un délai ; « Passer le délai » est gardé à part (skipped).
-// Séance datée dans le futur (isFutureDate) : ignorée ici ; son délai, ramené à l'heure de sa découverte par sanitizeData
-// (ou posé maintenant s'il n'y en avait aucun), n'est plus touché aux lancements suivants : la séance redevient prête
-// après sa récupération normale au lieu d'attendre la date de la séance (tour « programmes et dates », 07/12).
+// Séance datée dans le futur : le délai prend sa date telle quelle (la même sur tous les appareils, jamais renvoyée
+// d'un appareil à l'autre) ; c'est la lecture qui la ramène à l'heure de sa découverte (clockSeenAt).
 function syncTimersFromHistory() {
-  const now = Date.now();
   onActiveProgramme(() => {
     const p = prog();
     sessionKeys().forEach(cat => {
-      const latest = latestSessionDate(data.activeProgramme, cat, data, now), cur = p.timers[cat] || 0;
-      if (latest !== null && latest > cur) p.timers[cat] = latest;
-      else if (!cur && isFutureDate(latestSessionDate(data.activeProgramme, cat), now)) p.timers[cat] = now;
+      const latest = latestSessionDate(data.activeProgramme, cat);
+      if (latest !== null && latest > (p.timers[cat] || 0)) p.timers[cat] = latest;
     });
   });
   save();
 }
 
-// Séance retirée de l'historique : si c'est elle qui fixait le délai, il recule à la précédente. Une séance datée dans
-// le futur fixait le délai ramené à l'heure de sa découverte (plus tôt que sa date) : il recule aussi.
+// Séance retirée de l'historique : si c'est elle qui fixait le délai, il recule à la précédente
 function releaseTimer(entry) {
   const p = data.programmes[entryProg(entry)];
-  const cur = p?.timers?.[entry.category];
-  if (!p?.timers || (cur !== entryEnd(entry) && !(isFutureDate(entryEnd(entry)) && cur != null && cur < entryEnd(entry)))) return;
-  p.timers[entry.category] = latestSessionDate(entryProg(entry), entry.category, data, Date.now());
+  if (!p?.timers || p.timers[entry.category] !== entryEnd(entry)) return;
+  p.timers[entry.category] = latestSessionDate(entryProg(entry), entry.category);
 }
+
+// ── Horloge en avance (tour « programmes et dates » du 07/12, audit M1 du 08/12) ──
+// Date plus loin que CLOCK_MARGIN_MS dans le futur (horloge avancée puis remise à l'heure, autre appareil du compte en
+// avance) : lue comme l'heure où CET appareil l'a vue pour la première fois. La séance attend alors sa récupération
+// normale au lieu de rester bloquée des mois. Rien n'est réécrit dans la donnée synchronisée : deux appareils aux
+// horloges différentes ne se renvoient jamais le délai (avant l'audit, chacun réécrivait programmes à chaque synchro).
+// Clé locale, jamais synchronisée : { u: compte, seen: { clé: { t: date lue, at: découverte } } }, effacée à la
+// déconnexion voulue et à l'effacement de l'appareil (js/data/account.js).
+const CLOCK_SEEN_KEY = 'mdlf_clock_seen';
+function clockSeenUser() {
+  try { return (typeof account === 'object' && account?.user?.id) || null; } catch { return null; }
+}
+function clockSeenAt(key, t, now = Date.now()) {
+  if (!isFutureDate(t, now)) return t;
+  const u = clockSeenUser();
+  let st = null;
+  try { st = JSON.parse(localStorage.getItem(CLOCK_SEEN_KEY) || 'null'); } catch { st = null; }
+  if (!st || typeof st !== 'object' || !st.seen || typeof st.seen !== 'object' || (st.u && u && st.u !== u)) st = { u, seen: {} };
+  const cur = st.seen[key];
+  if (cur && cur.t === t && Number.isFinite(cur.at) && cur.at <= now) return cur.at;
+  // Nouvelle date du futur (ou horloge reculée encore plus) : vue maintenant ; les dates redevenues passées sont oubliées
+  Object.keys(st.seen).forEach(k => { if (!isFutureDate(st.seen[k]?.t, now)) delete st.seen[k]; });
+  st.seen[key] = { t, at: now };
+  st.u ||= u;
+  try { localStorage.setItem(CLOCK_SEEN_KEY, JSON.stringify(st)); } catch { /* stockage plein : relu « maintenant » */ }
+  return now;
+}
+function clockSeenForget() { try { localStorage.removeItem(CLOCK_SEEN_KEY); } catch { /* rien */ } }
+// Délai et délai passé d'une séance, tels qu'ils comptent ici (null s'il n'y en a pas)
+function timerSeen(progId, cat, now = Date.now()) {
+  const t = data.programmes?.[progId]?.timers?.[cat];
+  return Number.isFinite(t) ? clockSeenAt(`t:${progId}:${cat}`, t, now) : null;
+}
+function skippedSeen(progId, cat, now = Date.now()) {
+  const t = data.programmes?.[progId]?.skipped?.[cat];
+  return Number.isFinite(t) ? clockSeenAt(`s:${progId}:${cat}`, t, now) : null;
+}
+// Fin d'une séance telle qu'elle compte ici pour la récupération
+function entryEndSeen(h, now = Date.now()) { return clockSeenAt(`h:${h.id}`, entryEnd(h), now); }
 
 // Niveaux possibles du premier lancement (data.level, trainingLevel) : déclarés avant le chargement
 // ci-dessous, qui les vérifie (sanitizeData)
