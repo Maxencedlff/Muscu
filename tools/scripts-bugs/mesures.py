@@ -84,6 +84,12 @@ MESURE_JS = r"""(opt) => {
   const bloc = e => { let x = e; while (x && x !== B && (st(x).display === 'inline' || st(x).display === 'contents')) x = x.parentElement; return x; };
   const alpha = c => { const m = String(c).match(/[\d.]+/g); return !m ? 0 : m.length < 4 ? 1 : +m[3]; };
   const coupesVoulues = opt.coupesVoulues || '';
+  // Le texte n est-il dessiné au point (x, y) ? (un bouton transparent dont le libellé est ailleurs ne cache rien)
+  const sous = (n, x, y) => { const q = document.createRange(); q.selectNodeContents(n);
+    return [...q.getClientRects()].some(b => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom); };
+  // Placé exprès hors du flux (chiffre posé au-dessus de sa barre, pastille sur un coin) : sa boîte ne le contient pas
+  const place = (e, jusqua) => { for (let x = e; x && x !== jusqua; x = x.parentElement) if (st(x).position === 'absolute') return true; return false; };
+  const emoji = t => /^[\s\p{Extended_Pictographic}\u200d\ufe0f]+$/u.test(t);
 
   // 1. Page qui défile de côté, élément qui sort de l'écran (le plus haut seulement : son parent tient dans l'écran)
   const hors = [];
@@ -91,7 +97,7 @@ MESURE_JS = r"""(opt) => {
     && !(e.ownerSVGElement));
   for (const e of tous) {
     const r = e.getBoundingClientRect();
-    if (r.width < 1 || r.height < 1 || !(r.right > W + 1 || r.left < -1)) continue;
+    if (r.width < 1 || r.height < 1 || r.bottom <= 0 || r.top >= H || !(r.right > W + 1 || r.left < -1)) continue;
     if (invisible(e) || st(e).position === 'fixed' || defileCote(e)) continue;
     const vp = visiblePart(r, e.parentElement, false);   // coupé par une boîte qui tient dans l'écran (bande qui glisse) : pas hors de l'écran
     if (!vp || (vp.right <= W + 1 && vp.left >= -1)) continue;
@@ -112,7 +118,8 @@ MESURE_JS = r"""(opt) => {
     const noeuds = [...e.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim());
     if (!noeuds.length) continue;
     const r = e.getBoundingClientRect();
-    if (r.width < 1 || r.height < 1 || invisible(e)) continue;
+    // Partie affichée seulement (le bas de la page est mesuré après défilement) : chaque constat se voit sur sa capture
+    if (r.width < 1 || r.height < 1 || r.bottom <= 0 || r.top >= H || invisible(e)) continue;
     if (coupesVoulues && e.closest(coupesVoulues)) continue;
     const s = st(e);
     // 2. coupé net : le texte dépasse d'une boîte qui le cache, sans « … » ni limite de lignes voulue
@@ -139,6 +146,7 @@ MESURE_JS = r"""(opt) => {
     if (!enBande) for (let x = bloc(e); x && x !== B && x !== D; x = x.parentElement) {
       const sx = st(x);
       if (!(alpha(sx.backgroundColor) > 0.05 || sx.backgroundImage !== 'none' || parseFloat(sx.borderTopWidth) > 0 && parseFloat(sx.borderBottomWidth) > 0)) continue;
+      if (place(e, x) || emoji(e.textContent)) break;   // chiffre au-dessus de sa barre, émoji plus grand que son rond : voulu
       const rb = x.getBoundingClientRect();
       const d = vis.find(l => l.t.right > rb.right + 2 || l.t.left < rb.left - 2 || l.t.bottom > rb.bottom + 2 || l.t.top < rb.top - 2);
       if (d) ajoute('boite', e, `${nom(e)} hors de ${nom(x).slice(0, 60)}`, [d.t, rb]);
@@ -164,15 +172,19 @@ MESURE_JS = r"""(opt) => {
         const sc = st(c);
         if (+sc.opacity < 0.05) { peint = false; break; }
         if (alpha(sc.backgroundColor) > 0.3 || sc.backgroundImage !== 'none' || ['IMG', 'VIDEO', 'CANVAS', 'svg', 'INPUT', 'TEXTAREA'].includes(c.tagName)
-            || [...c.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) peint = true;
+            || [...c.childNodes].some(n => n.nodeType === 3 && n.textContent.trim() && sous(n, x, y))) peint = true;
       }
       if (!peint) continue;
       ajoute('cache', e, `${nom(e)} sous ${nom(dessus).slice(0, 60)}`, [t, dessus.getBoundingClientRect()]);
       break;
     }
-    if (lignes.length < 4000) for (const l of vis) lignes.push({ e, b: bloc(e), c: fixe(e), t: l.t, court: e.textContent.trim().length <= 1 || /^[\s\p{P}\p{S}]*$/u.test(e.textContent) });
+    if (lignes.length < 4000) for (const l of vis) if (l.t.bottom > 0 && l.t.top < H) lignes.push({ e, b: bloc(e), c: fixe(e), t: l.t, court: e.textContent.trim().length <= 1 || /^[\s\p{P}\p{S}]*$/u.test(e.textContent) });
   }
 
+  // Collés sans espace : une lettre ou un chiffre de chaque côté (« publicationsUtile ») ; un code coupé en morceaux
+  // (« BM5T- » « PRZF- »), un séparateur « · » ou une ponctuation collés : voulu
+  const colles = (a, b) => { const [g, d] = a.t.left < b.t.left ? [a, b] : [b, a];
+    return /[\p{L}\p{N}]$/u.test(g.e.textContent.trim()) && /^[\p{L}\p{N}]/u.test(d.e.textContent.trim()); };
   // 6. Deux textes de blocs différents qui se chevauchent ou se collent (lignes triées par hauteur : voisines seulement)
   lignes.sort((a, b) => a.t.top - b.t.top);
   for (let i = 0; i < lignes.length; i++) for (let j = i + 1; j < lignes.length && lignes[j].t.top < lignes[i].t.bottom; j++) {
@@ -186,7 +198,7 @@ MESURE_JS = r"""(opt) => {
       if (x >= 0 && x <= W && y >= 0 && y <= H) { const top = document.elementFromPoint(x, y);
         if (!top || !(a.e.contains(top) || b.e.contains(top) || top.contains(a.e) || top.contains(b.e))) continue; }
       ajoute('chevauche', a.e, `« ${txt(a.e)} » (${nom(a.e).split(' ')[0]}) et « ${txt(b.e)} » (${nom(b.e).split(' ')[0]})`, [a.t, b.t]);
-    } else if (dy > hmin * 0.5 && dx > -2 && dx <= 0.5 && !a.court && !b.court) {
+    } else if (dy > hmin * 0.5 && dx > -2 && dx <= 0.5 && !a.court && !b.court && colles(a, b)) {
       ajoute('colles', a.e, `« ${txt(a.e)} » et « ${txt(b.e)} »`, [a.t, b.t]);
     }
   }
