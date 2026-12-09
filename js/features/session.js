@@ -963,7 +963,7 @@ function renderSetRow(ex, ei, s, si, cur, tag) {
       <div class="session-set ${isCur ? 'session-set--current' : ''} ${editing ? 'session-set--editing' : ''} ${warm ? 'session-set--warmup' : ''}" ${isCur ? 'aria-current="step"' : ''} data-ei="${ei}" data-si="${si}">
         ${firstCol}
         ${setNoteBtnHtml(ex, ei, s, si, `${s.prev ? '<span class="set-prev__lbl" aria-hidden="true">Avant </span>' : ''}${prev}`, prevSpoken(s, m), sideNoteWho(ex, si, s, 1))}
-        <input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" class="set-input num" ${wAttr}
+        <input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" class="set-input num" ${wAttr} ${m === 'cardio' ? '' : kgAttr(s.weight)}
                value="${esc(wVal)}" placeholder="${prevW || '—'}" aria-label="${sideOf ? sideFieldName(ex, 1, 'w') : `${loadSpoken(ex)}, en ${m === 'cardio' ? 'kilomètres' : unitLbl()}`}">
         <input type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="${editing ? 'done' : 'next'}" autocomplete="off" class="set-input set-input--required num" ${rAttr}
                value="${esc(rVal)}" placeholder="${esc(setGoal(ex, s))}" aria-label="${sideOf ? sideFieldName(ex, 1, 'r') : countSpoken(ex)}">
@@ -1131,7 +1131,9 @@ function fillFollowingSets(ex, si, field) {
 function syncFilledInputs(ex, ei, field, list) {
   for (const j of list) {
     const el = document.querySelector(`[data-action="set-${field}"][data-ei="${ei}"][data-si="${j}"]`);
-    if (el && el !== document.activeElement) el.value = field === 'weight' ? fmtW(ex.sets[j].weight, { plain: true }) : ex.sets[j].reps;
+    if (!el || el === document.activeElement) continue;
+    if (field === 'weight') { el.value = fmtW(ex.sets[j].weight, { plain: true }); el.dataset.kg = ex.sets[j].weight ?? ''; }   // inputW
+    else el.value = ex.sets[j].reps;
   }
 }
 
@@ -1330,7 +1332,7 @@ function saveEditedSet() {
   if (m === 'cardio' ? !distOk(firstRaw) : !weightOk(firstRaw)) { flagInvalid(wIn, m === 'cardio' ? distMsg() : weightMsg()); return false; }
   const reps = num(rRaw, 1, MEASURES[m].max, true);
   if (reps === null) { flagInvalid(rIn, MEASURES[m].msg); return false; }
-  if (m === 'cardio') setDist(s, firstRaw); else s.weight = storeW(firstRaw ?? '');
+  if (m === 'cardio') setDist(s, firstRaw); else s.weight = keepW(s.weight, firstRaw ?? '');   // ✓ sans changement : charge intacte
   s.reps   = String(reps);
   editingSet = null;
   document.activeElement?.blur?.();

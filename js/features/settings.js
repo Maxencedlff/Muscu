@@ -17,11 +17,20 @@ function agoText(ts) {
   return `il y a ${days} jours`;
 }
 
-// Efface les données de cet appareil (copie de secours locale gardée, copie iCloud vidée aussi). Avec un
-// compte, l'appelant détache d'abord l'appareil (accountForgetDevice) : rien n'est supprimé du compte.
+// Clés de cet appareil gardées par l'effacement (wipeLocalData) : réglages de l'appareil et repères techniques, rien de
+// personnel (thème, bulle de la barre d'état, Bienvenue vue, bandeau de mise à jour, état de la copie iCloud, version de
+// la coquille, première ouverture et verrou public de l'essai, sonnerie de la visio, calendrier de l'historique déplié)
+const WIPE_KEEP_KEYS = new Set(['ppl_theme', 'ppl_statusbar_hint', 'ppl_welcome_seen', 'ppl_native_update_dismissed',
+  'ppl_cloud_ready', 'ppl_cloud_sent', 'ppl_restored', 'mdlf_shell_runtime', 'mdlf_first_seen', 'mdlf_paywall_anon',
+  'mdlf_voip_ring', 'mdlf_hist_cal']);
+
+// Efface les données de cet appareil, copie iCloud vidée aussi. Avec un compte, l'appelant détache d'abord l'appareil
+// (accountForgetDevice) : rien n'est supprimé du compte. Appelé quand l'utilisateur demande l'effacement (« Supprimer
+// toutes les données », « Compte supprimé › Les supprimer aussi ») : AUCUNE copie de secours n'est faite ni gardée
+// (ppl_v2_backup en gardait une complète, tour « compte et réglages » du 09/12 ; privacy.html : « tout effacer de ton
+// appareil »), et toute clé ppl_ ou mdlf_ de l'utilisateur part : brouillons, caches du compte, séance en cours,
+// ancienne donnée ppl_v1. Seuls restent les réglages de l'appareil (WIPE_KEEP_KEYS) et la donnée neuve (ppl_v2).
 function wipeLocalData() {
-  // Copie de secours sans les mensurations : la confirmation promet leur effacement
-  try { const { bodyMeasures, ...rest } = data; localStorage.setItem(BACKUP_KEY, JSON.stringify(rest)); } catch {}
   if (activeSession) endSession();
   defiCancelReminders();           // rappels des défis effacés avec eux
   data = freshData();
@@ -29,8 +38,9 @@ function wipeLocalData() {
   Native.eraseCloudOnNextSave();   // app iOS : la copie iCloud est vidée elle aussi
   vaultReset();                    // coffre à photos refermé et vidé, clé retirée du trousseau iCloud (js/data/photo-vault.js)
   if (typeof coachPosterForgetDevice === 'function') coachPosterForgetDevice();   // affiche du coach : réglages et photo d'origine
-  // Brouillons de saisie (note, code-barres, aliment, objectifs) et plans en composition : rien ne reste d'une saisie
-  try { for (const k of Object.keys(localStorage)) if (/^ppl_(note_draft|scan_draft|draft_|diet_composing)/.test(k)) localStorage.removeItem(k); } catch { /* stockage illisible */ }
+  try {
+    for (const k of Object.keys(localStorage)) if (/^(ppl|mdlf)_/.test(k) && !WIPE_KEEP_KEYS.has(k)) localStorage.removeItem(k);
+  } catch { /* stockage illisible */ }
   save();
 }
 
@@ -125,7 +135,7 @@ ${renderAccessSettingsGroup()}
             <span class="cell__body"><span class="cell__title">Tester la fin de repos</span></span>
           </button>` : ''}
           ${soundOn ? `<button class="cell cell--action" data-action="sound-test-pitch">
-            ${cellIco('music', 'sable')}
+            ${cellIco('ear', 'sable')}
             <span class="cell__body"><span class="cell__title">Tester les aigus</span>
               <span class="cell__sub">Retiens le numéro du dernier bip entendu</span></span>
             <span class="cell__value pitch-steps" aria-hidden="true">${PITCH_TEST.map((_, i) => `<span class="pitch-steps__n">${i + 1}</span>`).join(' · ')}</span>

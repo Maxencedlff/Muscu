@@ -87,6 +87,12 @@ function repsInput(el) {
   return v;
 }
 
+// Charge d'un champ dont le rendu a posé data-kg (la charge stockée derrière la valeur affichée) : inchangée tant que
+// le champ montre encore cette valeur, convertie seulement si l'utilisateur l'a changée (keepW, js/data/accessors.js)
+function inputW(el) { return keepW(el?.dataset?.kg, el?.value ?? ''); }
+// Attribut data-kg d'un champ de charge (inputW) : '' sans charge stockée
+function kgAttr(kg) { return `data-kg="${esc(kg === null || kg === undefined ? '' : String(kg))}"`; }
+
 function weightMsg() {
   return `Poids entre 0 et ${data.unit === 'lbs' ? '2205' : '1000'} ${unitLbl()}`;
 }

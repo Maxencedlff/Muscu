@@ -146,7 +146,7 @@ function subRowHtml(ex, ei, s, si, x, k, side = 1) {
       <div class="session-set session-set--sub ${cur ? 'session-set--subcur' : ''}" ${cur ? 'aria-current="step" ' : ''}${at}>
         ${withSideTag(`<span class="set-n tech-tag" aria-hidden="true">${tag}</span>`, ex, s, side)}
         <span class="set-prev num">${x.prev ? '<span class="visually-hidden">La dernière fois </span>' : ''}${prev}</span>
-        <input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" class="set-input num" data-action="sub-weight" ${at}
+        <input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" class="set-input num" data-action="sub-weight" ${at} ${kgAttr(kg)}
                value="${esc(fmtW(kg, { plain: true }))}" placeholder="—" aria-label="${loadSpoken(ex)}, ${spoken}, en ${unitLbl()}">
         <input type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" class="set-input set-input--required num" data-action="sub-reps" ${at}
                value="${esc(goal)}" placeholder="reps" aria-label="Répétitions, ${spoken}">
@@ -271,7 +271,7 @@ function validateSub(ds) {
   const xs = activeSession.exercises;
   const follows = techCurrentSub(xs, activeSession.lastDone)?.ei === ei && activeSession.lastDone.si === si;
   const restBefore = restSnapshot();
-  x.weight = wIn ? storeW(wIn.value) : two ? side2SubWeightKg(s, k, techOpts(ex)) : subWeightKg(s, k, techOpts(ex));
+  x.weight = wIn ? inputW(wIn) : two ? side2SubWeightKg(s, k, techOpts(ex)) : subWeightKg(s, k, techOpts(ex));
   delete x.auto;
   x.reps = String(reps);
   x.done = true;
@@ -306,7 +306,7 @@ document.addEventListener('input', e => {
   if (a !== 'sub-weight' && a !== 'sub-reps') return;
   const x = techSubAt(e.target.dataset)?.x;
   if (!x || x.done) return;
-  if (a === 'sub-weight') { x.weight = storeW(e.target.value); delete x.auto; } else x.reps = repsInput(e.target);
+  if (a === 'sub-weight') { x.weight = inputW(e.target); delete x.auto; } else x.reps = repsInput(e.target);
   persistSession();
 });
 

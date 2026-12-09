@@ -692,8 +692,10 @@ registerActions({
     const repFixed = exDraft?.repFixed === true;   // reps fixes : un seul nombre, jamais de bas
     if (targetIn) {
       const targetRaw = targetIn.value.trim();
-      if (targetRaw && (!weightOk(targetRaw) || !(parseFloat(storeW(targetRaw)) > 0))) { flagInvalid(targetIn, targetMsg()); return; }
-      target = targetRaw ? parseFloat(storeW(targetRaw)) : null;
+      // Objectif affiché inchangé : la charge stockée reste telle quelle (keepW), même en lb
+      const targetKg = targetRaw ? parseFloat(keepW(exDraft?.target, targetRaw)) : null;
+      if (targetRaw && (!weightOk(targetRaw.replace(/[\s\u00a0\u202f]/g, '')) || !(targetKg > 0))) { flagInvalid(targetIn, targetMsg()); return; }
+      target = targetKg;
     }
     if (repIn) {
       const repRaw = repIn.value.trim();

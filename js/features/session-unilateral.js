@@ -127,7 +127,7 @@ function side2RowHtml(ex, ei, s, si, tag) {
       <div class="session-set session-set--side ${cur ? 'session-set--subcur' : ''}" ${cur ? 'aria-current="step" ' : ''}${at}>
         ${play || `<span class="visually-hidden">${name}${exOf}</span>${no}`}
         ${setNoteBtnHtml(ex, ei, s, si, `${x.prev ? '<span class="set-prev__lbl" aria-hidden="true">Avant </span>' : ''}${prev}`, prevTxt(x), sideNoteWho(ex, si, s, 2))}
-        <input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" class="set-input num" data-action="side-weight" ${at}
+        <input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" class="set-input num" data-action="side-weight" ${at} ${kgAttr(side2WeightKg(s))}
                value="${esc(fmtW(side2WeightKg(s), { plain: true }))}" placeholder="—" aria-label="${sideFieldName(ex, 2, 'w')}">
         <input type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" class="set-input set-input--required num" data-action="side-reps" ${at}
                value="${esc(reps)}" placeholder="${esc(x.prev?.reps || '')}" aria-label="${sideFieldName(ex, 2, 'r')}">
@@ -152,7 +152,7 @@ function validateSide2(ds, opts = {}) {
   const xs = activeSession.exercises;
   const follows = techCurrentSub(xs, activeSession.lastDone)?.ei === ei && activeSession.lastDone.si === si;
   const restBefore = restSnapshot(), before = { weight: x.weight, reps: x.reps, auto: x.auto };
-  x.weight = wIn ? storeW(wIn.value) : side2WeightKg(s);
+  x.weight = wIn ? inputW(wIn) : side2WeightKg(s);
   delete x.auto;
   x.reps = String(reps);
   x.done = true;
@@ -221,7 +221,7 @@ document.addEventListener('input', e => {
   if (a !== 'side-weight' && a !== 'side-reps') return;
   const x = side2At(e.target.dataset)?.x;
   if (!x || x.done) return;
-  if (a === 'side-weight') { x.weight = storeW(e.target.value); delete x.auto; } else x.reps = repsInput(e.target);
+  if (a === 'side-weight') { x.weight = inputW(e.target); delete x.auto; } else x.reps = repsInput(e.target);
   persistSession();
 });
 

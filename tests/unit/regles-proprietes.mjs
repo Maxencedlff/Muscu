@@ -61,10 +61,11 @@ export default function ({ test, run, reset, assert }) {
       const lbs = Array.from({ length: runs(3000) }, () => r.pick([r.int(0, 2200) / 2, r.int(0, 11000) / 10, 45, 135, 225, 315, 0.5]));
       const back = run(`${J(lbs)}.map(v => fmtW(storeW(String(v).replace('.', ',')), { plain: true }))`);
       back.forEach((b, i) => assert.equal(b, String(lbs[i]).replace('.', ','), `${lbs[i]} lb → kg → lb`));
-      // kg au pas de 0,25 (disques) : affiché en lb, ressaisi tel quel, retombe à 0,05 kg près (SB-154 : pas de dérive)
+      // kg au pas de 0,25 (disques) : affiché en lb, ressaisi tel quel (champ vidé puis retapé), retombe PILE sur la
+      // même charge (SB-154 : pas de dérive ; storeW prend le kg au 0,25 qui se réaffiche à l'identique)
       const kgs = Array.from({ length: runs(2000) }, () => r.int(0, 2000) / 4);
       const rt = run(`${J(kgs)}.map(kg => parseFloat(storeW(fmtW(kg, { plain: true }))))`);
-      rt.forEach((k, i) => assert.ok(Math.abs(k - kgs[i]) <= 0.05, `${kgs[i]} kg → lb → ${k} kg`));
+      rt.forEach((k, i) => assert.equal(k, kgs[i], `${kgs[i]} kg → lb → ${k} kg`));
       // Basculer l'unité N fois ne touche pas aux charges stockées (seul l'affichage change)
       const n = r.int(1, 9);
       const same = run(`(() => { const w = data.history?.[0]; data.history = [{ id: 'u1', date: 1, programme: 'ppl', category: 'push', exercises: [{ name: 'Squat', sets: [{ weight: '102.5', reps: '5' }, { weight: '', reps: '12' }] }] }];
@@ -72,6 +73,37 @@ export default function ({ test, run, reset, assert }) {
         for (let i = 0; i < ${n}; i++) { data.unit = data.unit === 'lbs' ? 'kg' : 'lbs'; sanitizeData(data); }
         return JSON.stringify(data.history) === before; })()`);
       assert.equal(same, true, `historique inchangé après ${n} bascules d'unité`);
+    });
+    reset();
+  });
+
+  test('kg → lb → kg sans modification : la charge stockée reste EXACTEMENT la même (keepW, tour « compte et réglages » du 09/12)', async () => {
+    // Charges stockées de toutes formes : pas des disques, saisies au centième, conversions de lb à 3 décimales, chaînes
+    // et nombres (poids du corps, objectif d'un exercice), « 32.5 » du tour (devenu 32,523 kg et un faux record)
+    await forAll(1, r => {
+      const kgs = Array.from({ length: runs(4000) }, () => r.pick([r.int(0, 4000) / 4, r.int(0, 100000) / 100, r.int(0, 1000000) / 1000, r.int(25, 300)]));
+      const cases = kgs.map((kg, i) => (i % 3 === 0 ? kg : String(kg))).concat(['32.5', 80, '80', '36.287', '102.5', '0', 0.25, '1000']);
+      for (const unit of ['lbs', 'kg']) {
+        reset({ unit });
+        const out = run(`${J(cases)}.map(kg => [keepW(kg, fmtW(kg, { plain: true })), keepW(kg, fmtW(kg)), inputW({ dataset: { kg: String(kg) }, value: fmtW(kg, { plain: true }) })])`);
+        out.forEach(([plain, spaced, field], i) => {
+          const want = String(cases[i]);
+          assert.equal(plain, want, `${unit} : ${J(cases[i])} kg affiché « ${run(`fmtW(${J(cases[i])}, { plain: true })`)} » et validé tel quel → ${plain}`);
+          assert.equal(spaced, want, `${unit} : ${J(cases[i])} kg, affichage avec séparateur de milliers, validé tel quel → ${spaced}`);
+          assert.equal(field, want, `${unit} : champ data-kg ${J(cases[i])} non modifié → ${field}`);
+        });
+        // Basculer kg ↔ lb N fois et valider à chaque fois sans rien changer : toujours la même chaîne
+        const n = r.int(2, 12);
+        const chain = run(`${J(cases.slice(0, 500))}.map(kg => { let w = String(kg); for (let i = 0; i < ${n}; i++) { data.unit = data.unit === 'lbs' ? 'kg' : 'lbs'; w = keepW(w, fmtW(w, { plain: true })); } return w; })`);
+        chain.forEach((w, i) => assert.equal(w, String(cases[i]), `${n} bascules kg ↔ lb, validé tel quel : ${cases[i]} → ${w}`));
+      }
+      // Une valeur CHANGÉE est bien convertie : en lb, la saisie se réaffiche à l'identique
+      reset({ unit: 'lbs' });
+      const typed = Array.from({ length: runs(2000) }, () => r.int(1, 22000) / 10);
+      const back = run(`${J(typed)}.map(v => fmtW(keepW('32.5', String(v).replace('.', ',')), { plain: true }))`);
+      back.forEach((b, i) => assert.equal(b, String(typed[i]).replace('.', ','), `${typed[i]} lb tapé à la place de 71,7 → ${b}`));
+      // Vide ou illisible : comme storeW
+      assert.equal(J(run(`[keepW('32.5', ''), keepW('', '70'), keepW(null, 'abc')]`)), J(['', '31.75', '']));
     });
     reset();
   });

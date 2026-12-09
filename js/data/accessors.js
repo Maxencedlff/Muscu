@@ -219,13 +219,33 @@ function fmtW(kg, { plain = false } = {}) {
   return plain ? String(v).replace('.', ',') : fmtNum(v);
 }
 
-// Saisie dans l'unité affichée → kg stocké (chaîne)
+// Nombre tapé dans un champ de charge : « 71,7 », « 1 032,5 » (séparateur de milliers de fmtW) ; NaN sinon
+const loadTyped = val => parseFloat(String(val ?? '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.'));
+
+// Saisie dans l'unité affichée → kg stocké (chaîne). En lb : le kg le plus rond qui se réaffiche à l'identique, au
+// 0,25 kg (pas des disques, PLATE_MIN) d'abord, sinon au 0,01 kg, sinon au 0,001 kg : 70 lb → 31,75 kg, 45 lb →
+// 20,41 kg, et une charge au 0,25 kg affichée en lb puis ressaisie telle quelle retombe pile sur elle-même.
 function storeW(val) {
   if (val === '' || val == null) return '';
-  const v = parseFloat(String(val).replace(',', '.'));
+  const v = loadTyped(val);
   if (isNaN(v)) return '';
-  if (data.unit === 'lbs') return String(Math.round(v / KG_TO_LBS * 1000) / 1000); // précision pour retomber sur la valeur saisie
-  return String(v);
+  if (data.unit !== 'lbs') return String(v);
+  const kg = v / KG_TO_LBS, shown = Math.round(v * 10) / 10;
+  for (const step of [0.25, 0.01]) {
+    const r = Math.round(Math.round(kg / step) * step * 100) / 100;
+    if (Math.round(r * KG_TO_LBS * 10) / 10 === shown) return String(r);
+  }
+  return String(Math.round(kg * 1000) / 1000);
+}
+
+// Champ prérempli avec la charge stockée shownKg, relu : si la saisie vaut encore ce qui était affiché (même nombre dans
+// l'unité de l'app), la charge reste EXACTEMENT shownKg ; seule une valeur changée est convertie (storeW). Sans cela, une
+// série de 32,5 kg rouverte en lb (« 71,7 ») et validée sans changement devenait 32,523 kg, réaffichée « 32,52 » avec un
+// faux badge « Record charge », et 80 kg de poids du corps 80,01 kg (tour « compte et réglages » du 09/12).
+function keepW(shownKg, val) {
+  const before = toUnitW(shownKg);
+  if (before !== null && loadTyped(val) === before) return String(shownKg).trim();
+  return storeW(val);
 }
 
 // Palier de charge de la double progression, sans signe : « 2,5 kg », « 5 lb » (puce de la séance après

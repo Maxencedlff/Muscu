@@ -543,7 +543,7 @@ registerActions({
       value: data.bodyWeightKg ? fmtW(data.bodyWeightKg, { plain: true }) : '', unit: unitLbl(),
       min: lbs ? 55 : 25, max: lbs ? 660 : 300, decimal: true });
     if (v === null) return;
-    data.bodyWeightKg = parseFloat(storeW(v));
+    data.bodyWeightKg = parseFloat(keepW(data.bodyWeightKg, v));   // OK sans changement : le poids reste tel quel
     logBodyWeight(data.bodyWeightKg);   // courbe de Progrès sans Santé (jamais envoyée sur le compte)
     refreshSummaryBodyKg();
     save(); render(); showToast(`Poids enregistré : ${fmtW(data.bodyWeightKg)} ${unitLbl()}`);   // la valeur gardée (72,5 : la virgule comprise), la ligne pouvant être hors de l'écran
