@@ -89,9 +89,9 @@ const deskPgKg = v => (v === null || v === undefined ? '' : fmtNum(v, 3));
 const deskPgIn = (id, f, k, value, label, { mode = 'numeric', cls = '' } = {}) =>
   `<input class="in ${cls}" id="${id}" data-pg-f="${f}" data-k="${k}" inputmode="${mode}" autocomplete="off" value="${esc(value)}" aria-label="${esc(label)}"${pg.note?.id === id ? ` aria-invalid="true" aria-describedby="pg-err-${k}"` : ''}>`;
 // Saisie refusée ou ramenée aux règles (pg.note, posé au changement : « 500 kg au plus ; charge d'avant gardée. ») :
-// message court sous le champ, dans la colonne du champ (cell : 'sets', 'reps' ou 'load')
-const deskPgNoteCell = f => (f === 'sets' ? 'sets' : f === 'repMin' || f === 'repMax' ? 'reps' : f === 'load' || f.startsWith('loads.') ? 'load' : '');
-const deskPgNoteHtml = (k, cell) => (pg.note && pg.note.k === k && deskPgNoteCell(pg.note.f) === cell ? `<span class="pg-err" id="pg-err-${k}">${esc(pg.note.msg)}</span>` : '');
+// message court sous les champs de la ligne (séries, reps, charge), pas dans la colonne du champ : la colonne Séries
+// (66 px) l'écrasait sur 6 lignes (piège mise_en_page du 09/12, desk-prog.css)
+const deskPgNoteHtml = k => (pg.note && pg.note.k === k && /^(sets|repMin|repMax|load|loads\.)/.test(pg.note.f) ? `<span class="pg-err" id="pg-err-${k}">${esc(pg.note.msg)}</span>` : '');
 // Champ changé : règles de l'app (deskPgPatch), message gardé pour le rendu et dit au lecteur d'écran. Rend le message
 function deskPgApply(t, e, f) {
   const out = {};
@@ -133,12 +133,13 @@ function deskPgRowHtml(e, at, rows, name, xs = [e], sess = { exercises: xs }) {
   const ss = at.block.length > 1 ? ` ss${at.block[0] === e ? ' ss-a' : ''}${at.block.at(-1) === e ? ' ss-z' : ''}` : '';
   return `<li class="pg-row${open ? ' open' : ''}${ss}" data-k="${k}">
     ${grip}${exCell}
-    <div class="pg-c pg-sets"><span class="pg-l" aria-hidden="true">Séries</span><span class="pg-v">${deskPgIn(`pg-sets-${k}`, 'sets', k, e.sets, `Séries, ${e.name}`)}${deskPgNoteHtml(k, 'sets')}</span></div>
-    <div class="pg-c pg-reps"><span class="pg-l" aria-hidden="true">Reps</span><span class="pg-v">${repsCell}${deskPgNoteHtml(k, 'reps')}</span></div>
-    <div class="pg-c pg-load"><span class="pg-l" aria-hidden="true">Charge (kg)</span><span class="pg-v">${loadCell}${deskPgNoteHtml(k, 'load')}</span></div>
+    <div class="pg-c pg-sets"><span class="pg-l" aria-hidden="true">Séries</span><span class="pg-v">${deskPgIn(`pg-sets-${k}`, 'sets', k, e.sets, `Séries, ${e.name}`)}</span></div>
+    <div class="pg-c pg-reps"><span class="pg-l" aria-hidden="true">Reps</span><span class="pg-v">${repsCell}</span></div>
+    <div class="pg-c pg-load"><span class="pg-l" aria-hidden="true">Charge (kg)</span><span class="pg-v">${loadCell}</span></div>
     <div class="pg-c pg-rest"><span class="pg-l" aria-hidden="true">Repos</span><span class="pg-v">${deskPgRestSel(e, `pg-rest-${k}`)}</span></div>
     <div class="pg-c pg-last"><span class="pg-l" aria-hidden="true">La dernière fois</span><span class="pg-v blk">${lastCell}</span></div>
     <div class="pg-act">${deskPgSsBtn(e, sess)}<button type="button" class="btn link" data-pg="open" data-k="${k}" aria-expanded="${open}" aria-controls="pg-set-${k}" id="pg-open-${k}">Réglages<span class="sr">${esc(`, ${e.name}`)}</span></button></div>
+    ${deskPgNoteHtml(k)}
     ${open ? deskPgSettingsHtml(e, at, name, sess) : ''}
   </li>`;
 }

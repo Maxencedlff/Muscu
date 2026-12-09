@@ -267,11 +267,13 @@ def mesurer(page, ellipse=False, coupes_voulues='', defiler=False):
 def signaler(moteur, page, constats, vus, gravite='moyen'):
     """Un signal par titre et par écran : éléments en faute entourés en rouge sur la capture, nouveaux constats seulement
     (vus : ensemble gardé par le piège). Rend le nombre de constats nouveaux."""
-    nouveaux = [c for c in constats if (c[0], c[1]) not in vus]
+    nouveaux = []
+    for c in constats:   # vu en haut puis encore en bas : noté une fois, en haut
+        if (c[0], c[1]) not in vus:
+            vus.add((c[0], c[1]))
+            nouveaux.append(c)
     if not nouveaux:
         return 0
-    for c in nouveaux:
-        vus.add((c[0], c[1]))
     for bas in (False, True):
         lot = [c for c in nouveaux if c[4] == bas]
         if not lot:

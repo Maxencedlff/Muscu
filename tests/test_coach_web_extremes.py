@@ -121,6 +121,13 @@ def numbers(page, t):
         msg = page.evaluate(ERR, k)
         check(sets == want, f'{t} : séries {val!r} → {want} (lu {sets!r})')
         check((word in msg) if word else msg == '', f'{t} : séries {val!r}, message {msg!r} (attendu {word!r})')
+        if val == 'abc':
+            # Message sous les champs de la ligne, pas écrasé dans la colonne Séries de 66 px (6 lignes de 66 px au piège
+            # mise_en_page du 09/12) : 2 lignes au plus, sous le champ des séries
+            box = page.evaluate("""k => { const m = document.getElementById('pg-err-' + k), f = document.getElementById('pg-sets-' + k);
+              const r = m.getBoundingClientRect(), q = f.getBoundingClientRect(), lh = parseFloat(getComputedStyle(m).lineHeight);
+              return { w: r.width, lignes: Math.round(r.height / lh), sous: r.top >= q.bottom - 1, gauche: Math.abs(r.left - q.left) < 2 }; }""", k)
+            check(box['w'] > 200 and box['lignes'] <= 2 and box['sous'] and box['gauche'], f'{t} : message des séries lisible sous la ligne ({box})')
     # Reps : 999 ramenées à 100, avec un message
     typed(page, f'#pg-hi-{k}', '999')
     e = page.evaluate(EX, 'Rowing barre')
