@@ -759,3 +759,5 @@ html.type-xl .cw-ex { flex-wrap: wrap; }
 html.type-xl .cw-ex__val { align-items: flex-start; text-align: left; }
 .cw-note__txt { font-weight: 400; overflow-wrap: anywhere; white-space: normal; }
 .cw-tiles .tile__delta + .tile__delta { margin-top: 2px; }
+.cw-body .cell__title { white-space: normal; overflow-wrap: anywhere; }
+.cw-body .cell__value { flex-shrink: 0; }

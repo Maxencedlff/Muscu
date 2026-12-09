@@ -149,7 +149,7 @@ function coachLastLinesHtml(uid) {
     const sub = l.kind === 'none' ? '' : [plural(l.sets, 'série', 'séries'), l.rir !== null ? `${plural(l.rir, 'rep', 'reps')} en réserve au plus dur` : ''].filter(Boolean).join(' · ');
     // Charge notée : un toucher ouvre sa courbe ; sinon la séance
     const key = normName(l.name), act = l.kind === 'load' && curves.has(key)
-      ? `data-action="coach-ex-progress" data-uid="${esc(uid)}" data-key="${esc(key)}"` : `data-action="coach-open-session" data-uid="${esc(uid)}" data-id="${esc(row.id)}"`;
+      ? `data-action="coach-ex-curve" data-uid="${esc(uid)}" data-key="${esc(key)}"` : `data-action="coach-open-session" data-uid="${esc(uid)}" data-id="${esc(row.id)}"`;
     return `
             <button class="cell cell--nav cw-ex${l.kind === 'none' ? ' cw-ex--none' : ''}" ${act}>
               <span class="cell__body"><span class="cell__title" dir="auto">${esc(l.name)}</span>${sub ? `<span class="cell__sub num">${esc(sub)}</span>` : ''}</span>
@@ -189,11 +189,16 @@ function cwBodyHtml(uid, now = Date.now()) {
     const cur = avg(0, 6), prev = avg(7, 13);
     if (cur !== null) {
       const d = prev !== null ? Math.round((cur - prev) * 10) / 10 : null;
-      const dTxt = d === null ? '' : ` · ${d > 0 ? '+' : d < 0 ? '−' : '±'}${fmtW(Math.abs(d))} ${unitLbl()} en 1 semaine`;
-      out.push(['Poids moyen (7 jours)', `${fmtW(Math.round(cur * 10) / 10)} ${unitLbl()}${dTxt}`]);
+      const dTxt = d === null ? '' : `${d > 0 ? '+' : d < 0 ? '−' : '±'}${fmtW(Math.abs(d))} ${unitLbl()} en 1 semaine`;
+      out.push(['Poids moyen (7 jours)', `${fmtW(Math.round(cur * 10) / 10)} ${unitLbl()}`, dTxt]);
     }
   }
   const df = typeof coachDietOf === 'function' ? coachDietOf(uid) : null;
-  if (df?.loadedAt && df.shared) out.push(['Diète suivie (7 jours)', `${plural(dietShareWeekCount(df, now) || 0, 'jour', 'jours')} sur 7`]);
-  return out.map(([l, v]) => `<div class="cell cw-body"><span class="cell__body"><span class="cell__title">${esc(l)}</span></span><span class="cell__value num">${esc(v)}</span></div>`).join('');
+  if (df?.loadedAt && df.shared) out.push(['Diète suivie (7 jours)', `${dietShareWeekCount(df, now) || 0} sur 7`, 'jours suivis']);
+  return out.map(([l, v, sub]) => `<div class="cell cw-body"><span class="cell__body"><span class="cell__title">${esc(l)}</span>${sub ? `<span class="cell__sub num">${esc(sub)}</span>` : ''}</span><span class="cell__value num">${esc(v)}</span></div>`).join('');
 }
+
+// Ligne d'exercice de la fiche : sa courbe (écran Charges par exercice ouvert sur lui)
+registerActions({
+  'coach-ex-curve': (e, el) => { expSel.set(el.dataset.uid, el.dataset.key); navigate(makeRoute('coach-ex-progress', el.dataset.uid)); },
+});
