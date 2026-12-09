@@ -103,15 +103,16 @@ def t_envoi_et_fiche(bench, eng, dev, theme):
             const { data: _, error } = await sb.rpc('coach_send_programme', { student: id, prog_id: 'u_bloc', data: { name: 'Bloc' } });
             const k = error ? error.message : 'ok'; out[k] = (out[k] || 0) + 1; } return out; }""", ids)
         R.check(res == {'ok': N}, f'{t} programme envoyé à {N} élèves sans refus {res}')
-        # Fiche de l'élève aux 150 séances : 30, puis 30 de plus
+        # Fiche de l'élève aux 150 séances : 30, puis 30 de plus (liste « Séances » seule : la carte et les exercices de la
+        # dernière séance ouvrent aussi une séance, docs/COACH_FICHE_ELEVE.md)
         page.evaluate(f'navigate(makeRoute("coach-student", "{ids[0]}"))')
-        page.wait_for_selector('[data-action="coach-open-session"]')
+        page.wait_for_selector('.coach-sess-list [data-action="coach-open-session"]')
         settle(page)
-        n1 = page.locator('[data-action="coach-open-session"]').count()
+        n1 = page.locator('.coach-sess-list [data-action="coach-open-session"]').count()
         page.locator('[data-action="coach-more"]').first.click()
-        page.wait_for_function(f'() => document.querySelectorAll("[data-action=coach-open-session]").length > {n1}', timeout=15_000)
-        n2 = page.locator('[data-action="coach-open-session"]').count()
-        R.check(n2 - n1 == 30 and 30 <= n1 <= 31, f'{t} fiche : 30 séances puis 30 de plus ({n1}, {n2})')
+        page.wait_for_function(f'() => document.querySelectorAll(".coach-sess-list [data-action=coach-open-session]").length > {n1}', timeout=15_000)
+        n2 = page.locator('.coach-sess-list [data-action="coach-open-session"]').count()
+        R.check(n2 - n1 == 30 and n1 == 30, f'{t} fiche : 30 séances puis 30 de plus ({n1}, {n2})')
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
 
