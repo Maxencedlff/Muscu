@@ -57,7 +57,8 @@ MESURE_JS = r"""(opt) => {
   };
   // Libellés réservés aux lecteurs d'écran, éléments sans rendu, contenu d'un <details> fermé : rien n'est vu à l'écran
   const SR = '.sr, .sr-text, .sr-only, .visually-hidden';
-  const OVERLAY = '.sheet-root, .sheet, .sheet__backdrop, dialog, [role=dialog], [aria-modal=true]';
+  // Calques posés exprès au-dessus du contenu : feuilles, dialogues, bulles (muscle touché sur le dessin, infobulle)
+  const OVERLAY = '.sheet-root, .sheet, .sheet__backdrop, dialog, [role=dialog], [aria-modal=true], [role=tooltip], .btip';
   const memo = new Map();
   const invisible = e => {
     if (!e || e === B || e === D) return false;
@@ -95,6 +96,12 @@ MESURE_JS = r"""(opt) => {
   const glisse = e => { for (let x = e; x && x !== B; x = x.parentElement) { const t = st(x).transform;
     if (t && t !== 'none') { const m = t.match(/matrix(3d)?\(([^)]+)\)/); const v = m ? m[2].split(',').map(Number) : [];
       if (Math.abs(m && m[1] ? v[12] : v[4]) > 1) return true; } } return false; };
+  // « … » posés par l'élément ou un parent qui coupe (texte dans un <span> d'une ligne à points de suspension) : voulu
+  const points = e => { for (let x = e; x && x !== B; x = x.parentElement) { const sx = st(x);
+    if (sx.textOverflow === 'ellipsis' && sx.overflowX !== 'visible') return true; } return false; };
+  // Limite de lignes voulue (-webkit-line-clamp) sur l'élément ou un parent proche : les lignes cachées le sont exprès
+  const limite = e => { for (let x = e, i = 0; x && x !== B && i < 4; x = x.parentElement, i++) { const sx = st(x);
+    if ((sx.webkitLineClamp && sx.webkitLineClamp !== 'none') || sx.display.includes('-webkit-box')) return true; } return false; };
   const emoji = t => /^[\s\p{Extended_Pictographic}\u200d\ufe0f]+$/u.test(t);
 
   // 1. Page qui défile de côté, élément qui sort de l'écran (le plus haut seulement : son parent tient dans l'écran)
@@ -132,7 +139,7 @@ MESURE_JS = r"""(opt) => {
     const fs = parseFloat(s.fontSize) || 16, lh = parseFloat(s.lineHeight) || fs * 1.25;
     const coupeX = e.scrollWidth > e.clientWidth + 1 && ['hidden', 'clip'].includes(s.overflowX);
     const coupeY = e.scrollHeight > e.clientHeight + Math.max(2, fs * 0.25) && ['hidden', 'clip'].includes(s.overflowY)
-      && (s.webkitLineClamp === 'none' || !s.webkitLineClamp) && !s.display.includes('box');
+      && !limite(e);
     if (coupeX && s.textOverflow === 'ellipsis') { if (opt.ellipse) ajoute('ellipse', e, nom(e), [r]); }
     else if (coupeX) ajoute('net', e, `${nom(e)} (${e.scrollWidth} px pour ${e.clientWidth}, à droite)`, [r]);
     if (coupeY) ajoute('net', e, `${nom(e)} (${e.scrollHeight} px pour ${e.clientHeight}, en bas)`, [r]);
@@ -144,7 +151,7 @@ MESURE_JS = r"""(opt) => {
     if (!vis.length) continue;
     const enBande = defileCote(e);
     // 3 bis. coupé de côté par un parent qui cache le dépassement (sans « … » sur l'élément lui-même)
-    if (!enBande && s.textOverflow !== 'ellipsis' && !coupeX && !glisse(e)) {
+    if (!enBande && !points(e) && !coupeX && !glisse(e)) {
       const c = vis.find(l => l.t0.right > l.t.right + 1 || l.t0.left < l.t.left - 1);
       if (c) ajoute('cadre', e, `${nom(e)} (${Math.round(c.t0.right - c.t0.left)} px, ${Math.round(c.t.right - c.t.left)} visibles)`, [c.t]);
     }
@@ -154,7 +161,9 @@ MESURE_JS = r"""(opt) => {
       if (!(alpha(sx.backgroundColor) > 0.05 || sx.backgroundImage !== 'none' || parseFloat(sx.borderTopWidth) > 0 && parseFloat(sx.borderBottomWidth) > 0)) continue;
       if (place(e, x) || emoji(e.textContent)) break;   // chiffre au-dessus de sa barre, émoji plus grand que son rond : voulu
       const rb = x.getBoundingClientRect();
-      const d = vis.find(l => l.t.right > rb.right + 2 || l.t.left < rb.left - 2 || l.t.bottom > rb.bottom + 2 || l.t.top < rb.top - 2);
+      // En hauteur, la ligne (line-height) peut dépasser d'une pastille sans que les lettres en sortent : marge d'un quart de corps
+      const tv = Math.max(2, (lh - fs) / 2 + fs * 0.15);
+      const d = vis.find(l => l.t.right > rb.right + 2 || l.t.left < rb.left - 2 || l.t.bottom > rb.bottom + tv || l.t.top < rb.top - tv);
       if (d) ajoute('boite', e, `${nom(e)} hors de ${nom(x).slice(0, 60)}`, [d.t, rb]);
       break;
     }
@@ -196,6 +205,7 @@ MESURE_JS = r"""(opt) => {
   for (let i = 0; i < lignes.length; i++) for (let j = i + 1; j < lignes.length && lignes[j].t.top < lignes[i].t.bottom; j++) {
     const a = lignes[i], b = lignes[j];
     if (a.e === b.e || a.b === b.b || a.c !== b.c || a.b.contains(b.b) || b.b.contains(a.b)) continue;
+    { const oa = a.e.closest(OVERLAY), ob = b.e.closest(OVERLAY); if (oa !== ob) continue; }   // bulle ou feuille sur le contenu : voulu
     const dx = Math.min(a.t.right, b.t.right) - Math.max(a.t.left, b.t.left), dy = Math.min(a.t.bottom, b.t.bottom) - Math.max(a.t.top, b.t.top);
     const hmin = Math.min(a.t.bottom - a.t.top, b.t.bottom - b.t.top);
     if (dx > 4 && dy > hmin * 0.4) {

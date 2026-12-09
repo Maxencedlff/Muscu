@@ -42,6 +42,10 @@ PAGE = r"""<!doctype html><html><head><meta name=viewport content="width=device-
 <section style="height:60px"><span class="boite" style="position:absolute;bottom:0;left:0;width:20px;height:30px"><span style="position:absolute;bottom:100%">BARRECHIFFRE 4</span></span></section>
 <section style="height:30px"><span>SOUSLIBELLE texte</span><button style="position:absolute;inset:0;background:transparent;border:0;text-align:right">Libellé à droite</button></section>
 <section style="overflow:hidden"><div style="transform:translateX(-120px)">GLISSE ligne balayée pour montrer Supprimer, texte qui sort à gauche</div></section>
+<section><div style="width:120px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"><span>PARENTPOINTS texte long dans un span, « … » posés par le parent</span></div></section>
+<section style="height:40px"><span>SOUSBULLE légende du dessin</span><div class="btip" style="position:absolute;inset:0;background:#333;color:#fff">bulle du muscle touché</div></section>
+<section><span class="boite" style="display:inline-block;height:14px;line-height:28px;font-size:12px;padding:0 4px">PASTILLEA1</span></section>
+<section><div style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;width:120px"><span style="display:block;overflow:hidden;max-height:2.6em">LIMITEPARENT texte long sur plusieurs lignes coupé par la limite de lignes du parent</span></div></section>
 <div class="fixe">BARRE fixe</div>
 <section style="position:relative;top:0">SOUSBARRE</section>
 </body></html>"""
@@ -49,7 +53,7 @@ PAGE = r"""<!doctype html><html><head><meta name=viewport content="width=device-
 DEFAUTS = {'net': 'COUPENET', 'cadre': 'CADRE', 'boite': 'BOITE', 'ecrase': 'ECRASE', 'cache': 'CACHE',
            'chevauche': 'CHEVAUCHE', 'colles': 'COLLE', 'hors': 'HORS'}
 ECARTES = ['POINTS', 'LIMITE', 'LECTEUR', 'FERME', 'SOUSBOUTON', 'SOUSLISTE', 'BANDE', 'BARRE', 'SOUSBARRE', 'CODEA', 'BARRECHIFFRE',
-           'SOUSLIBELLE', 'GLISSE']
+           'SOUSLIBELLE', 'GLISSE', 'PARENTPOINTS', 'SOUSBULLE', 'PASTILLEA1', 'LIMITEPARENT']
 
 
 R = Results('Mesures de mise en page')
