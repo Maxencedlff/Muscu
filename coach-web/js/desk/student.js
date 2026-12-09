@@ -33,10 +33,11 @@ function deskHealthTd(kind, w) {
 function deskWeekRowHtml(w, cols, ctx, ckCols = [], ckReq = null, hCols = []) {
   const name = `<b class="wn">S${w.week}</b>${w.current ? ' <span class="tag">en cours</span>' : ''}<small>${esc(w.range)}${w.phase ? ` · ${esc(w.phase)}` : ''}</small>`;
   const weight = !ctx.weightShared ? deskNa : w.weight ? `${deskKg(w.weight.avg)}${w.weight.delta !== null ? `<small>${esc(deskSigned(w.weight.delta))}</small>` : ''}` : deskNa;
-  const vol = w.volume ? `${fmtNum(Math.round(w.volume / 10) / 100, 2)} t` : deskNa;
+  // Volume en kg, comme « Cette semaine » et l'app (plus de « t » : la grille avant panel refuse les sigles)
+  const vol = w.volume ? fmtNum(Math.round(w.volume)) : deskNa;
   const rec = w.records ? `<span class="gold-t">${deskIcon('trophy', 'xs gold')} ${w.records}</span>` : '<span class="faint">0</span>';
-  const diet = !ctx.dietShared ? deskNa : w.diet && w.diet.noted ? `${w.diet.ok} sur ${w.diet.noted}${w.diet.kcal ? `<small>${esc(fmtNum(w.diet.kcal))} kcal</small>` : ''}` : deskNa;
-  const water = !ctx.dietShared ? deskNa : w.water !== null ? `${deskKg(w.water)} L` : deskNa;
+  const diet = !ctx.dietShared ? deskNa : w.diet && w.diet.noted ? `${w.diet.ok} sur ${w.diet.noted}${w.diet.kcal ? `<small>${esc(fmtNum(w.diet.kcal))} kcal</small>${w.diet.goal ? `<small>sur ${esc(fmtNum(w.diet.goal))}</small>` : ''}` : ''}` : deskNa;
+  const water = !ctx.dietShared ? deskNa : w.water !== null ? `${deskKg(w.water)} L${w.waterGoal ? `<small>sur ${deskKg(w.waterGoal)} L</small>` : ''}` : deskNa;
   const ms = cols.map(k => `<td>${w.measures[k] !== undefined ? esc(deskKg(w.measures[k])) : deskNa}</td>`).join('');
   const ckv = ckCols.length ? deskCkWeekValues(w, ckReq, ckCols) : {};
   const ck = ckCols.map(c => `<td>${ckv[c.key] ? esc(ckv[c.key].text) : deskNa}</td>`).join('');
@@ -90,7 +91,7 @@ function deskStudentHtml(d, ui, tab = 'weeks') {
   const s = deskStudentStats(d.weeks, d.weights, d.now);
   const waist = deskMeasureSummary(d.measures).find(m => m.key === 'waist') || deskMeasureSummary(d.measures)[0] || null;
   const stats = `<div class="stats" aria-label="En bref">
-    <div class="stat"><span class="l">${deskIcon('weight', 'xs')}Poids moyen (7 j)</span>${s.weight ? `<b>${deskKg(s.weight.avg)}<small>kg</small></b><span class="d muted">${s.weight.delta !== null ? `${esc(deskSigned(s.weight.delta, ' kg'))} en 1 sem.` : 'pas de pesée la semaine d\'avant'}</span>` : `<b class="faint">—</b><span class="d muted">${ctx.weightShared ? 'aucune pesée en 7 jours' : 'non partagé'}</span>`}</div>
+    <div class="stat"><span class="l">${deskIcon('weight', 'xs')}Poids moyen (7 j)</span>${s.weight ? `<b>${deskKg(s.weight.avg)}<small>kg</small></b><span class="d muted">${s.weight.delta !== null ? `${esc(deskSigned(s.weight.delta, ' kg'))} en 1 semaine` : 'pas de pesée la semaine d\'avant'}</span>` : `<b class="faint">—</b><span class="d muted">${ctx.weightShared ? 'aucune pesée en 7 jours' : 'non partagé'}</span>`}</div>
     <div class="stat"><span class="l">${deskIcon('diet', 'xs')}Diète suivie</span>${s.diet ? `<b>${s.diet.ok}<small>j sur 7</small></b><span class="d muted">semaine ${s.diet.week}</span>` : `<b class="faint">—</b><span class="d muted">${ctx.dietShared ? 'rien de noté' : 'non partagée'}</span>`}</div>
     <div class="stat"><span class="l">${deskIcon('water', 'xs')}Eau</span>${s.water !== null ? `<b>${deskKg(s.water)}<small>L par jour</small></b><span class="d muted">semaine dernière</span>` : `<b class="faint">—</b><span class="d muted">${ctx.dietShared ? 'rien de noté' : 'non partagée'}</span>`}</div>
     <div class="stat"><span class="l">${deskIcon('trophy', 'xs')}Records</span><b>${s.records}</b><span class="d muted">en 4 semaines</span></div>
@@ -98,7 +99,7 @@ function deskStudentHtml(d, ui, tab = 'weeks') {
   </div>`;
   const table = `<div class="group tscroll" tabindex="0" role="region" aria-label="Semaine par semaine"><table class="wk">
     <caption class="sr">Semaine par semaine, de la semaine en cours vers le passé</caption>
-    <thead><tr><th scope="col">Semaine</th><th scope="col">Poids (kg)</th><th scope="col">Séances</th><th scope="col">Volume</th><th scope="col">Records</th><th scope="col">Diète (jours)</th><th scope="col">Eau</th>${hCols.map(([, l, u]) => `<th scope="col">${esc(l)}<small>${esc(u)}</small></th>`).join('')}${cols.map(k => `<th scope="col">${esc(bodyMeasureLabel(k))} (cm)</th>`).join('')}${ckCols.map(c => `<th scope="col" class="ckh">${esc(c.head)}</th>`).join('')}</tr></thead>
+    <thead><tr><th scope="col">Semaine</th><th scope="col">Poids (kg)</th><th scope="col">Séances</th><th scope="col">Volume (kg)</th><th scope="col">Records</th><th scope="col">Diète (jours)</th><th scope="col">Eau</th>${hCols.map(([, l, u]) => `<th scope="col">${esc(l)}<small>${esc(u)}</small></th>`).join('')}${cols.map(k => `<th scope="col">${esc(bodyMeasureLabel(k))} (cm)</th>`).join('')}${ckCols.map(c => `<th scope="col" class="ckh">${esc(c.head)}</th>`).join('')}</tr></thead>
     <tbody>${w.map(x => deskWeekRowHtml(x, cols, ctx, ckCols, d.checkins, hCols)).join('')}</tbody></table></div>
     <p class="tscroll-hint" id="wk-hint" hidden>${deskIcon('chevron', 'xs')}D'autres colonnes à droite : fais défiler le tableau.</p>
     ${ui.weeks < d.weeks.length ? `<button type="button" class="btn link more" data-action="more-weeks">Afficher les semaines précédentes</button>` : ''}

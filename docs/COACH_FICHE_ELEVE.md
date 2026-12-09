@@ -100,3 +100,27 @@ site (les « 7 derniers jours » glissants restent dans la liste Mes élèves, p
   elle sera décidée (rien n'est publié par ce chantier).
 - Tests : `tests/unit/coach-week.mjs`, `tests/test_fiche_eleve.py` (app : pièges, extrêmes, iPhone SE en texte agrandi,
   iPad, clair et sombre), `tests/test_coach_web_fiche.py` (site : 768, 1024, 1440 px, trois moteurs).
+
+## 4. Panel de 5 coachs (09/12/2026) et ce qui a changé
+
+Débutant 8 élèves, coach chargé 40 élèves, préparateur physique, coach nutrition et recomposition, Elkoue. Tâche : « en
+milieu de semaine, que fait mon élève, est-ce qu'il progresse, qu'est-ce que je dois faire ? ». Les 4 pistes ont été
+validées par les 5 et intégrées :
+
+- **semaine d'avant au même moment** : « 1 de moins que la semaine d'avant à mardi », « aucune séance la semaine d'avant
+  à mardi » (`coachWeekSummary().before`, `coachWeekGapText`), flèches neutres (grises) ;
+- **courbe en un clic** depuis la ligne d'un exercice (site : le bloc Charges par exercice choisit l'exercice et vient à
+  l'écran ; app : l'écran Charges par exercice s'ouvre sur lui) ;
+- **liste des élèves depuis lundi** : colonne « Séances depuis lundi » (7 jours, « 1 sur 4 » faites sur l'habitude),
+  résumé et records depuis lundi ; « En retard » seulement quand les jours qui restent ne suffisent plus
+  (`coachWeekLate`), plus de « moins de séances que d'habitude » un mardi ;
+- **notes de l'élève** de chaque séance depuis lundi, et une douleur notée en tête de « À traiter » avec ses mots
+  (`painInNotes` : « sensible » et « qui tire » ajoutés).
+
+Aussi : un seul accent orange (jours faits, diète suivie, flèche en hausse ; plus de vert), séries et reps en réserve
+sur chaque exercice, kcal et eau face à l'objectif du plan, volume en kg partout (plus de « t »), poids moyen et diète
+sur 7 jours dans « Cette semaine » de l'app quand l'élève les partage.
+
+Pas fait, demande une migration (préparée, NON appliquée) : la douleur sur la ligne de la liste. coach_progress() ne
+renvoie pas les notes ; `supabase/propositions/coach_week_notes.sql` propose une fonction qui les rend pour tous les
+élèves en un appel. À valider avant de la copier dans supabase/migrations/.

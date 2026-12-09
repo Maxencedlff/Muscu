@@ -63,7 +63,8 @@ def session(now, k, label, cat, exercises, prefix, i, records=None, h=18, tz=PAR
 
 def camille_sessions(now=NOW):
     """Cette semaine (jeudi 10) : lundi 7 Push et mercredi 9 Legs (un record) ; avant : 3 séances par semaine."""
-    s = [session(now, 1, 'Legs', 'legs', legs(100, 200), 'c', 0, [{'ex': 'Presse à cuisses', 'kind': 'charge', 'before': 190, 'after': 200}]),
+    s = [{**session(now, 1, 'Legs', 'legs', legs(100, 200), 'c', 0, [{'ex': 'Presse à cuisses', 'kind': 'charge', 'before': 190, 'after': 200}]),
+          'notes': 'Genou un peu sensible en bas du squat, j\'ai baissé la charge.'},
          session(now, 3, 'Push', 'push', push(80, 12), 'c', 1)]
     i = 2
     for w in range(1, 6):
@@ -150,6 +151,7 @@ def t_fiche(bench, eng, dev, theme):
         todo = norm(page.inner_text('.cw-todos'))
         R.check('1 message non lu' in todo and 'Fin de phase dans 3 jours : prévoir la suite' in todo, f'{t} à traiter : message et fin de phase ({todo!r})')
         R.check(page.locator('.cw-todo[data-todo="unread"][data-action="chat-open"]').count() == 1, f'{t} à traiter : le message s\'ouvre')
+        R.check(page.locator('.cw-todo').first.get_attribute('data-todo') == 'pain' and 'Genou un peu sensible' in todo, f'{t} à traiter : la douleur notée en premier, avec ses mots')
         tiles = norm(page.inner_text('.cw-tiles'))
         R.check(tiles.startswith('2') and "3 d'habitude" in tiles and 'Hier' in tiles and 'Records' not in tiles and 'Record' in tiles, f'{t} cases de la semaine ({tiles!r})')
         R.check('kg' in tiles, f'{t} volume de la semaine en kg ({tiles!r})')
@@ -162,6 +164,9 @@ def t_fiche(bench, eng, dev, theme):
         R.check(rows and 'Squat barre' in rows[0] and '100 kg × 5' in rows[0] and '↓ −2,5 kg' in rows[0], f'{t} squat en baisse ({rows[:1]})')
         R.check(len(rows) > 1 and '200 kg × 10' in rows[1] and '↑ +10 kg' in rows[1], f'{t} presse en hausse ({rows[1:2]})')
         R.check(len(rows) > 2 and '40 kg × 12' in rows[2] and '↑' not in rows[2] and '↓' not in rows[2], f'{t} leg curl identique : pas de flèche ({rows[2:3]})')
+        notes = norm(page.inner_text('.cw-notes'))
+        R.check('Genou un peu sensible' in notes and 'Legs' in notes, f'{t} notes de l\'élève lues sans ouvrir la séance ({notes!r})')
+        R.check("de moins que la semaine d'avant à jeudi" in tiles or "autant que la semaine d'avant à jeudi" in tiles or "de plus que la semaine d'avant à jeudi" in tiles, f'{t} comparaison avec la semaine d\'avant ({tiles!r})')
         recs = norm(page.inner_text('.cw-records'))
         R.check('Presse à cuisses' in recs and 'avant 190 kg' in recs, f'{t} record de la semaine avec l\'ancienne valeur ({recs!r})')
         layout(page, t, 'Fiche')
@@ -173,10 +178,11 @@ def t_fiche(bench, eng, dev, theme):
         settle(page)
         R.check(page.locator('.coach-student-view').count() == 1 and page.locator('.coach-session-view').count() == 0, f'{t} pointerdown seul : rien ne s\'ouvre')
         depth = page.evaluate('history.length')
+        # Exercice avec charge : sa courbe en un toucher (panel du 09/12), le bon exercice choisi
         page.locator('.cw-ex').first.dblclick()
-        page.wait_for_selector('.coach-session-view')
+        page.wait_for_selector('.coach-exp-view .scr-title')
         settle(page)
-        R.check('Legs' in page.inner_text('.coach-session-view .scr-title'), f'{t} l\'exercice ouvre la séance')
+        R.check('Squat barre' in page.inner_text('.coach-exp-view .scr-title'), f'{t} l\'exercice ouvre sa courbe ({page.inner_text(".coach-exp-view .scr-title")!r})')
         R.check(page.evaluate('history.length') - depth <= 1, f'{t} double toucher : une seule page ({page.evaluate("history.length") - depth})')
         page.evaluate('goBack()')
         page.wait_for_selector('.coach-student-view .cw-week')

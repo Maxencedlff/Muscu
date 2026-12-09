@@ -102,7 +102,8 @@ SCREENS.set('coach-ex-progress', {
 });
 
 registerActions({
-  'coach-ex-progress': (e, el) => navigate(makeRoute('coach-ex-progress', el.dataset.uid)),
+  // data-key : l'exercice touché sur la fiche (ligne de la dernière séance, js/features/coach-week-ui.js) : sa courbe d'abord
+  'coach-ex-progress': (e, el) => { if (el.dataset.key) expSel.set(el.dataset.uid, el.dataset.key); navigate(makeRoute('coach-ex-progress', el.dataset.uid)); },
   'coach-ex-pick': (e, el) => {
     if (expSel.get(el.dataset.uid) === el.dataset.key) return;
     expSel.set(el.dataset.uid, el.dataset.key);

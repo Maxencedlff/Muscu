@@ -66,7 +66,11 @@ html.type-xl .team-week__tile + .team-week__tile { margin-top: 4px; }
 .review-notes--pain .review-notes__head { color: var(--label2); }
 .review-notes__flag { background: var(--sb-badge); color: var(--white); font-weight: 600; }
 .review-trend, .review-ex__vol, .progress-week__row .cell__value, .coach-code, .plan-stepper output { font-variant-numeric: tabular-nums; }
-.review-trend--up { color: var(--green-text); }
+.review-trend--up { color: var(--accent-link); }
+/* Un seul accent dans les écrans du coach (09/12, retour de Thibault) : jours faits, diète suivie et flèche en hausse
+   dans l'orange de l'app, plus de vert. Pastille pleine en orange du bouton (3,7:1 sur cellule en
+   sombre, 5,4:1 en clair), coche blanche dessus (4,6:1 et 5,4:1) ; flèches et textes en orange des liens (6,2:1, 5,9:1) */
+body .coach-student-view, body .coach-students-view, body .coach-session-view { --check-on: var(--tint-fill); --check-mark: #FFFFFF; }
 /* À relancer : un état, pas une alerte orange */
 .progress-sig--warn { color: var(--label); }
 /* Champs : liseré de focus neutre (la saisie n'est pas une action) */
@@ -156,3 +160,5 @@ html.type-xl .tiles--4 .tile + .tile { border-top: .5px solid var(--sep); }
   .sbc-grow .plan-gantt__bar, .sbc-grow .plan-line__seg { transform-origin: left; animation: sbcGrowX .5s cubic-bezier(.2, .8, .2, 1) both; }
   @keyframes sbcGrowX { from { transform: scaleX(0); } }
 }
+
+.coach-view .team-week__tile--up .team-week__val, .coach-students-view .team-week__tile--up .team-week__val { color: var(--label); }   /* records : la médaille suffit, comme la liste */

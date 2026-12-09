@@ -67,12 +67,15 @@ function deskPhaseLine(phases, now) {
 function deskEndsIn(daysLeft) { return coachEndsIn(daysLeft); }
 function deskPhaseTodo(phases, now) { return coachPhaseTodo(phases, now); }
 
-// Séances de chaque jour des 7 derniers (du plus ancien à aujourd'hui), null sans les faits de coach_progress
+// Semaine en cours, comme la fiche (js/data/coach-week.js, panel du 09/12 : « la liste compte sur 7 jours glissants, la fiche
+// depuis lundi ») : { dots: [{ day, n, next }] du lundi au dimanche, done, habit } ; null sans les faits de coach_progress
 function deskSessionDots(facts, now) {
   if (!facts) return null;
-  const days = deskLastDays(7, now), count = Object.fromEntries(days.map(d => [d, 0]));
-  for (const s of facts.sessions) { const k = localISO(s.at); if (k in count) count[k]++; }
-  return days.map(d => ({ day: d, n: count[d] }));
+  const rows = facts.sessions.map(x => ({ doneAt: x.at, s: { exercises: [], records: x.records } }));
+  const w = coachWeekSummary(rows, { now, complete: facts.from <= cwDayStart(coachWeekStart(now), -21) });
+  const today = (new Date(now).getDay() + 6) % 7;
+  return { dots: w.days.map((n, i) => ({ day: localISO(cwDayStart(w.start, i)), n, next: i > today })), done: w.done, habit: w.habit, records: w.records.length,
+    late: coachWeekLate(w.done, w.habit, now) };
 }
 // Diète de chaque jour des 7 derniers : 'ok' | 'part' | 'off' | 'none' | 'today' ; null si l'élève ne la partage pas
 function deskDietDots(ov, now) {
@@ -83,9 +86,13 @@ function deskDietDots(ov, now) {
 
 // Ce qu'il y a à faire pour un élève, du plus urgent : { kind, tone, text, n? }.
 // act = demande une action du coach (la ligne va dans « À traiter ») ; les autres informent.
-function deskTodo({ st, pr, unread, dietWarn, noprog, ownProg = false, phaseTodo = null, ckToAnswer = 0 }) {
+function deskTodo({ st, pr, unread, dietWarn, noprog, ownProg = false, phaseTodo = null, ckToAnswer = 0, sesDots = null }) {
   const out = [];
-  if (pr.tone === 'warn') out.push({ kind: pr.kind, tone: 'warn', text: pr.text, act: true });
+  // « En baisse » : avec les faits, compté depuis lundi comme la colonne et la fiche (coachWeekLate, panel du 09/12) ; sans
+  // eux, le signal des 7 jours glissants
+  const late = sesDots?.late;
+  if (pr.tone === 'warn' && pr.kind === 'fewer' && sesDots) { if (late) out.push({ kind: 'fewer', tone: 'warn', text: coachWeekLateText(late), act: true }); }
+  else if (pr.tone === 'warn') out.push({ kind: pr.kind, tone: 'warn', text: pr.text, act: true });
   // Bilan reçu, pas encore répondu (coach_checkins_overview, js/desk/checkins-model.js)
   if (ckToAnswer > 0) out.push({ kind: 'checkin', tone: 'warn', n: ckToAnswer, text: ckToAnswer > 1 ? `${ckToAnswer} bilans reçus, à répondre` : 'Bilan reçu, à répondre', act: true });
   if (dietWarn) out.push({ kind: 'diet', tone: 'warn', text: DIET_SHARE_WARN_TEXT, act: true });
@@ -157,7 +164,8 @@ function deskStudentRows({ state, facts = null, plans = null, threads = null, di
 const DESK_FILTERS = Object.freeze([['todo', 'À traiter'], ['all', 'Tous'], ['warn', 'À relancer'], ['fresh', 'Nouveautés'], ['noprog', 'Sans programme']]);
 function deskRowIn(kind, r) {
   if (kind === 'todo') return r.act;
-  if (kind === 'warn') return coachStudentIn('warn', r.st, r.pr) || r.dietWarn;
+  // « En baisse » sur 7 jours glissants mais pas en retard sur la semaine (coachWeekLate) : pas à relancer
+  if (kind === 'warn') return (coachStudentIn('warn', r.st, r.pr) && !(r.pr.kind === 'fewer' && r.sesDots && !r.sesDots.late)) || r.dietWarn;
   if (kind === 'fresh') return coachStudentIn('fresh', r.st, r.pr, r.unread);
   if (kind === 'noprog') return r.noprog;
   return true;
@@ -169,9 +177,9 @@ function deskSearch(rows, query) {
   if (!q) return rows;
   return rows.filter(r => normName(r.name).split(/[\s._-]+/).some(w => w.startsWith(q)) || normName(r.name).startsWith(q));
 }
-// Résumé de la semaine : messages non lus, séances faites en 7 jours, records battus, élèves à relancer
+// Résumé de la semaine : messages non lus, séances faites depuis lundi (7 jours sans les faits de coach_progress), records battus, élèves à relancer
 function deskTeamSummary(rows) {
-  return rows.reduce((a, r) => ({ unread: a.unread + r.unread, sessions: a.sessions + (r.n7 || 0), records: a.records + r.pr.records.length,
+  return rows.reduce((a, r) => ({ unread: a.unread + r.unread, sessions: a.sessions + (r.sesDots ? r.sesDots.done : (r.n7 || 0)), records: a.records + (r.sesDots ? r.sesDots.records : r.pr.records.length),
     warn: a.warn + (deskRowIn('warn', r) ? 1 : 0) }), { unread: 0, sessions: 0, records: 0, warn: 0 });
 }
 // Planning : phases qui finissent dans 7 jours, qui commencent dans 7 jours, élèves sans phase (à planifier)
@@ -259,15 +267,19 @@ function deskWeeks({ sessions = [], weights = null, measures = null, diet = null
     const volume = ws.reduce((a, r) => a + (reviewVolume(r.s.exercises, reviewBodyKg(r.s)) || 0), 0);
     const wk = weights?.shared ? weights.weights.filter(w => inWeek(w.date)).map(w => w.kg) : [];
     const days = Array.from({ length: 7 }, (_, j) => localISO(deskDayStart(start, j)));
-    let dietW = null, water = null;
+    let dietW = null, water = null, waterGoal = null;
     if (diet?.shared) {
       const today = localISO(now);
       const noted = days.filter(d => diet.days[d]);
       const st = noted.map(d => dietShareStatus(diet.days[d], { today: d === today }));
       const kcal = deskAvg(noted.map(d => diet.days[d]).filter(x => x.goal || x.kcal > 0).map(x => x.kcal));
-      dietW = { ok: st.filter(s => s === 'ok').length, noted: noted.length, kcal: kcal === null ? null : Math.round(kcal) };
+      // Objectifs du plan (moyenne des jours notés) : « 1 788 sur 1 800 kcal », « 2,0 sur 2,5 L » (panel du 09/12)
+      const goal = deskAvg(noted.map(d => diet.days[d].goal?.kcal).filter(x => x > 0));
+      dietW = { ok: st.filter(s => s === 'ok').length, noted: noted.length, kcal: kcal === null ? null : Math.round(kcal), goal: goal === null ? null : Math.round(goal) };
       const ml = noted.map(d => diet.days[d].water).filter(x => x > 0);
       water = ml.length ? Math.round(deskAvg(ml) / 100) / 10 : null;
+      const wg = deskAvg(noted.map(d => diet.days[d].waterGoal).filter(x => x > 0));
+      waterGoal = wg === null ? null : Math.round(wg / 100) / 10;
     }
     const m = {};
     if (measures?.shared) for (const [k, list] of Object.entries(measures.measures)) { const v = list.find(x => inWeek(x.date)); if (v) m[k] = v.cm; }
@@ -279,7 +291,7 @@ function deskWeeks({ sessions = [], weights = null, measures = null, diet = null
     out.push({ start, end, week: deskIsoWeek(start), range: deskWeekRange(start), current: i === 0, phase,
       sessions: ws.length, volume: Math.round(volume), records: deskRecordCount(ws),
       weight: wk.length ? { avg: Math.round(deskAvg(wk) * 10) / 10, n: wk.length, delta: null } : null,
-      diet: dietW, water, measures: m, health: deskHealthWeek(health, days) });
+      diet: dietW, water, waterGoal, measures: m, health: deskHealthWeek(health, days) });
   }
   // Écart de poids avec la semaine pesée d'avant (la plus proche dans le passé)
   out.forEach((w, i) => {
@@ -290,11 +302,11 @@ function deskWeeks({ sessions = [], weights = null, measures = null, diet = null
   return out;
 }
 
-// Mensurations à afficher en colonnes : celles qui ont une valeur, dans l'ordre de BODY_MEASURES, 2 au plus (toutes dans
-// le panneau « Mensurations » : le tableau tient sans défilement à 1180 px)
+// Mensurations à afficher en colonnes : la première qui a une valeur, dans l'ordre de BODY_MEASURES (toutes dans le panneau
+// « Mensurations » ; une seule depuis que diète et eau disent leur objectif : le tableau tient à 1440 px, panel du 09/12)
 function deskMeasureColumns(measures) {
   if (!measures?.shared) return [];
-  return BODY_MEASURE_KEYS.filter(k => measures.measures[k]?.length).slice(0, 2);
+  return BODY_MEASURE_KEYS.filter(k => measures.measures[k]?.length).slice(0, 1);
 }
 // Dernière valeur de chaque mensuration et écart depuis la première de la fenêtre : [{ key, label, cm, delta, at, from }]
 function deskMeasureSummary(measures) {

@@ -46,6 +46,9 @@ EXTRA = r"""
     co.links.find(x => x.student === id).seen = now;
     return id;
   };
+  // Une note de Léa sur sa dernière séance (lue sur la fiche sans ouvrir la séance)
+  const lp = sb.so.posts[window.__lea].slice().sort((a, b) => b.data.date - a.data.date)[0];
+  if (lp) lp.data.notes = 'Hip thrust plus facile, genou droit qui tire un peu en fin de séance.';
   window.__vide = add('vide', []);
   window.__gros = add('gros', big);
 })();
@@ -80,9 +83,11 @@ def case(browser, url, engine, w, h, touch, theme):
         st = sp(page.inner_text('.cw-stats'))
         check(st.startswith('Séances\n1') and "d'habitude" in st and 'kg' in st and 'Hier' in st, f'{tag} : quatre chiffres depuis lundi ({st!r})')
         todo = sp(page.inner_text('.cw-desk #h-cw-todo + .group'))
-        check('messages non lus' in todo, f'{tag} : À traiter, messages ({todo!r})')
+        check('messages non lus' in todo and 'genou droit qui tire' in todo, f'{tag} : À traiter, douleur notée et messages ({todo!r})')
         href = page.get_attribute('.cw-todo[data-todo="unread"]', 'href') or ''
         check(href.endswith('/messages'), f'{tag} : le message mène à Messages ({href})')
+        note = sp(page.inner_text('.cw-sess'))
+        check('genou droit qui tire' in note, f'{tag} : notes de l\'élève sur la séance ({note!r})')
         rows = [sp(x) for x in page.locator('.cw-exs .cw-ex').all_inner_texts()]
         check(len(rows) == 4 and all(' kg × 8' in r for r in rows), f'{tag} : 4 exercices en clair ({rows})')
         check(any('↑' in r for r in rows), f'{tag} : flèche en hausse contre la dernière fois ({rows})')

@@ -13,8 +13,9 @@ function deskAvatar(name, cls = '') { return `<span class="av ${cls}" aria-hidde
 
 function deskSesDotsHtml(r) {
   if (!r.sesDots) return `<span class="muted">${r.n7 ? plural(r.n7, 'séance', 'séances') : '—'}</span>`;
-  const label = `Séances des 7 derniers jours : ${r.n7 ? plural(r.n7, 'séance', 'séances') : 'aucune'}`;
-  return `<span class="ses" role="img" aria-label="${esc(label)}">${r.sesDots.map(d => `<i class="${d.n ? 'd' : ''}"></i>`).join('')}<b aria-hidden="true">${r.n7}</b></span>`;
+  const w = r.sesDots, hab = w.habit ? ` sur ${fmtNum(w.habit)}` : '';   // habitude à 0 (reprise) : pas de « 1 sur 0 »
+  const label = `Depuis lundi : ${w.done ? plural(w.done, 'séance', 'séances') : 'aucune séance'}${w.habit ? `, ${fmtNum(w.habit)} d'habitude` : ''}`;
+  return `<span class="ses" role="img" aria-label="${esc(label)}">${w.dots.map(d => `<i class="${d.n ? 'd' : d.next ? 'f' : ''}"></i>`).join('')}<b aria-hidden="true">${w.done}${hab ? `<small>${esc(hab)}</small>` : ''}</b></span>`;
 }
 function deskDietDotsHtml(r) {
   if (r.dietShared === null) return '<span class="faint">—</span>';
@@ -45,16 +46,18 @@ function deskStudentRowHtml(r, now) {
 }
 function deskListHtml(rows, now, label, { header = true } = {}) {
   if (!rows.length) return '';
-  return `<div class="group lst">${header ? `<div class="row hdr" aria-hidden="true"><span>Élève</span><span>Séances (7 j)</span><span>Diète (7 j)</span><span>À faire</span><span class="r">Dernière séance</span><span></span></div>` : ''}
+  return `<div class="group lst">${header ? `<div class="row hdr" aria-hidden="true"><span>Élève</span><span>Séances depuis lundi</span><span>Diète (7 j)</span><span>À faire</span><span class="r">Dernière séance</span><span></span></div>` : ''}
     <ul aria-label="${esc(label)}">${rows.map(r => deskStudentRowHtml(r, now)).join('')}</ul></div>`;
 }
 // Légende des pastilles « Diète (7 j) » (juges du 26/11 : elle n'existait que dans l'onglet Nutrition), sous la liste,
 // seulement si un élève partage sa diète ; « En cours » seulement si une pastille du jour est affichée
+// Légendes sous la liste : séances depuis lundi (même semaine que la fiche), puis diète des 7 derniers jours
 function deskDietLegendHtml(rows) {
+  const ses = rows.some(r => r.sesDots) ? `<div class="legend dash-leg" id="ses-legend"><span class="leg-t">Séances depuis lundi :</span><span><span class="ses"><i class="d"></i></span> Séance</span><span><span class="ses"><i></i></span> Aucune</span><span><span class="ses"><i class="f"></i></span> À venir</span><span>« 2 sur 4 » : faites, sur l'habitude des 3 semaines d'avant</span></div>` : '';
   const st = new Set(rows.flatMap(r => (r.dietDots || []).map(d => d.status)));
-  if (!st.size) return '';
+  if (!st.size) return ses;
   const it = (c, t) => `<span><span class="dp"><i class="${c}"></i></span> ${t}</span>`;
-  return `<div class="legend dash-leg" id="diet-legend"><span class="leg-t">Diète (7 j) :</span>${it('s', 'Suivi')}${it('p', 'Partiel')}${it('n', 'Pas suivi')}${it('z', 'Rien de noté')}${st.has('today') ? it('c', 'Aujourd\'hui, en cours') : ''}</div>`;
+  return `${ses}<div class="legend dash-leg" id="diet-legend"><span class="leg-t">Diète (7 j) :</span>${it('s', 'Suivi')}${it('p', 'Partiel')}${it('n', 'Pas suivi')}${it('z', 'Rien de noté')}${st.has('today') ? it('c', 'Aujourd\'hui, en cours') : ''}</div>`;
 }
 
 function deskInviteHtml(d) {
@@ -90,14 +93,14 @@ function deskDashboardHtml(d, ui) {
   }
   const stats = `<div class="stats summary-inline" aria-label="Cette semaine">
     <div class="stat"><span class="l">${deskIcon('messages', 'xs')}Messages non lus</span><b>${sum.unread}</b></div>
-    <div class="stat"><span class="l">${deskIcon('programmes', 'xs')}Séances en 7 jours</span><b>${sum.sessions}</b></div>
-    <div class="stat"><span class="l">${deskIcon('trophy', 'xs')}Records en 7 jours</span><b>${sum.records}</b></div>
+    <div class="stat"><span class="l">${deskIcon('check', 'xs')}Séances depuis lundi</span><b>${sum.sessions}</b></div>
+    <div class="stat"><span class="l">${deskIcon('trophy', 'xs')}Records depuis lundi</span><b>${sum.records}</b></div>
     <div class="stat"><span class="l">À relancer</span><b>${sum.warn}</b></div></div>`;
   const rail = `<div class="rail">
     <section class="gblock" aria-labelledby="h-week"><h2 class="gh" id="h-week">Cette semaine</h2><div class="group">
       <div class="row">${deskIcon('messages', 'sm')}<div class="grow">Messages non lus</div><div class="v">${sum.unread ? `<span class="badge">${sum.unread}</span>` : '0'}</div></div>
-      <div class="row">${deskIcon('programmes', 'sm')}<div class="grow">Séances en 7 jours</div><div class="v num">${sum.sessions}</div></div>
-      <div class="row"><span class="gold">${deskIcon('trophy', 'sm')}</span><div class="grow">Records battus</div><div class="v num">${sum.records}</div></div>
+      <div class="row">${deskIcon('check', 'sm')}<div class="grow">Séances depuis lundi</div><div class="v num">${sum.sessions}</div></div>
+      <div class="row"><span class="gold">${deskIcon('trophy', 'sm')}</span><div class="grow">Records depuis lundi</div><div class="v num">${sum.records}</div></div>
       <div class="row"><span class="warn">${deskIcon('students', 'sm')}</span><div class="grow">À relancer</div><div class="v num">${sum.warn}</div></div>
     </div></section>
     ${plan.length ? `<section class="gblock" aria-labelledby="h-plan"><h2 class="gh" id="h-plan">Planning</h2><div class="group">${plan.map(p => `<a class="row" href="#/eleve/${encodeURIComponent(p.id)}"><div class="grow">${esc(p.name)}<div class="t2">${esc(p.text)}</div></div><div class="v${p.when ? '' : ' warn'}">${p.when ? esc(fmtDate(p.when, 'short')) : 'À planifier'}</div></a>`).join('')}</div></section>` : ''}

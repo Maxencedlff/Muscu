@@ -12,3 +12,38 @@
 .cw-todo .i { color: var(--label3); }
 @media (max-width: 1239px) { .cols.cw-cols { grid-template-columns: minmax(0, 1fr); } .cw-todo-b { order: 0; } }
 @media (max-width: 520px) { .cw-ex { flex-wrap: wrap; } .cw-ex .v { margin-left: auto; } }
+/* Hausse dans l'orange du site (un seul accent, plus de vert) : texte 5,9:1 sur blanc, 6,2:1 sur cellule sombre */
+.cw-up { color: #A04E00; }
+@media (prefers-color-scheme: dark) { .cw-up { color: #F27A45; } }
+.cw-stats .stat { flex-basis: 110px; }   /* quatre chiffres sur une ligne dès 768 px */
+/* Séances : nombre, puis les 7 jours (lundi à gauche) et la semaine d'avant au même jour */
+.cw-stats .stat b small { font: 500 13px var(--font); color: var(--label2); margin-left: 5px; }
+.cw-stats .d { display: block; }
+.cw-bef { white-space: normal; }
+.cw-days { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.cw-day { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.cw-day small { font-size: 13px; color: var(--label2); line-height: 1; }
+.cw-day i { width: 16px; height: 16px; border-radius: 50%; background: var(--fill2); }
+.cw-day.on i { background: #B8460F; }
+.cw-day.today small { color: var(--label); font-weight: 700; }
+.cw-day.today:not(.on) i { background: none; box-shadow: inset 0 0 0 1.5px var(--label2); }
+.cw-day.next i { background: var(--fill); }
+@media (prefers-color-scheme: dark) { .cw-day.on i { background: #CA4D10; } }
+/* Séances depuis lundi : la choisie montre ses exercices dessous ; notes de l'élève en entier */
+.cw-s { text-align: left; color: inherit; background: none; border: 0; font: inherit; cursor: pointer; align-items: flex-start; }
+.cw-s:hover, button.cw-ex:hover { background: var(--fill); }
+.cw-s .i, button.cw-ex .i { color: var(--label3); flex-shrink: 0; }
+.cw-note { margin-top: 3px; font-size: 14px; color: var(--label); overflow-wrap: anywhere; }
+button.cw-ex { text-align: left; color: inherit; background: none; border: 0; font: inherit; cursor: pointer; }
+/* Liste des élèves : séances depuis lundi, un seul accent (orange) pour les jours faits et la diète suivie */
+.ses i.d, .dp i.s { background: #B8460F; }
+.dp i.p { border-color: #B8460F; }
+.ses i.f { background: none; box-shadow: inset 0 0 0 1px var(--fill2); }
+.ses b small { font-weight: 400; color: var(--label2); margin-left: 3px; }
+.todo .green { color: var(--label); }   /* record : la médaille suffit */
+@media (prefers-color-scheme: dark) { .ses i.d, .dp i.s { background: #CA4D10; } .dp i.p { border-color: #CA4D10; } }
+/* Colonne « Séances depuis lundi » : les 7 jours, puis « 1 sur 4 » en entier dessous (jamais coupé en deux lignes) */
+.c-ses .ses { flex-wrap: wrap; row-gap: 3px; }
+.c-ses .ses b { flex-basis: 100%; margin-left: 0; white-space: nowrap; }
+.cw-note.pain { font-weight: 600; }
+@media (min-width: 1240px) { .cw-day i { width: 20px; height: 20px; } .cw-day small { font-size: 14px; } .cw-days { gap: 8px; } }

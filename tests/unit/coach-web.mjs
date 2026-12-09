@@ -268,10 +268,13 @@ export default function ({ test, assert, ROOT }) {
     assert.equal(bare[0].dietShared, null);
   });
 
-  test('coach web : pastilles des 7 derniers jours, séances et diète partagée', () => {
+  test('coach web : séances depuis lundi (comme la fiche) et diète des 7 derniers jours', () => {
     const rows = dash();
     const nina = rows.find(r => r.id === 'nina'), hugo = rows.find(r => r.id === 'hugo');
-    assert.equal(J(nina.sesDots.map(d => d.n)), J([0, 0, 0, 0, 1, 0, 1]), 'du plus ancien à aujourd\'hui');
+    // Mardi 24 : séances dimanche 22 (semaine d'avant) et aujourd'hui ; lundi à gauche, les jours à venir marqués
+    assert.equal(J(nina.sesDots.dots.map(d => d.n)), J([0, 1, 0, 0, 0, 0, 0]), 'du lundi au dimanche');
+    assert.equal(J(nina.sesDots.dots.map(d => d.next)), J([false, false, true, true, true, true, true]));
+    assert.equal(nina.sesDots.done, 1);
     assert.equal(nina.dietDots.length, 7);
     assert.equal(J(nina.dietDots.slice(3).map(d => d.status)), J(['ok', 'ok', 'ok', 'ok']));
     assert.equal(nina.dietDots[0].status, 'none');
@@ -286,7 +289,7 @@ export default function ({ test, assert, ROOT }) {
     assert.equal(J(run(`deskSearch(${J(rows)}, 'IN').map(r => r.id)`)), J(['ines']));
     assert.equal(run(`deskSearch(${J(rows)}, 'Inès').length`), 1);
     assert.equal(run(`deskSearch(${J(rows)}, '').length`), 5);
-    assert.equal(J(run(`deskTeamSummary(${J(rows)})`)), J({ unread: 2, sessions: 8, records: 0, warn: 2 }));
+    assert.equal(J(run(`deskTeamSummary(${J(rows)})`)), J({ unread: 2, sessions: 3, records: 0, warn: 2 }), 'séances depuis lundi (mardi : lundi et aujourd\'hui)');
     assert.equal(run('deskCodeText("K7MP4QXR9ABC")'), 'K7MP 4QXR 9ABC');
   });
 
@@ -316,7 +319,7 @@ export default function ({ test, assert, ROOT }) {
     const w = weeksOf({ weights, diet, measures, phases: [{ id: 1, goal: 'cut', start: iso(29), weeks: 8 }] });
     assert.equal(J(w[0].weight), J({ avg: 61.9, n: 2, delta: -0.7 }), 'S48 : moyenne 61,9 ; S47 sans pesée : comparée à S46');
     assert.equal(w[1].weight, null);
-    assert.equal(J(w[1].diet), J({ ok: 2, noted: 3, kcal: 2063 }));
+    assert.equal(J(w[1].diet), J({ ok: 2, noted: 3, kcal: 2063, goal: 1800 }));
     assert.equal(w[1].water, 2.5, 'moyenne des jours où l\'eau est notée');
     assert.equal(w[0].diet.noted, 0);
     assert.equal(J(w[1].measures), J({ waist: 68.5 }));

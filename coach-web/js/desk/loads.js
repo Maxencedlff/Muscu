@@ -16,8 +16,8 @@ const deskLd = { sel: new Map(), all: false, shown: null, tip: -1 };
 
 function deskLdChange(ch) {
   if (!ch) return '';
-  if (Math.abs(ch.kg) < 0.01) return `stable sur ${ch.weeks} sem.`;
-  return `${deskSigned(ch.kg, ' kg')} en ${ch.weeks} sem.`;
+  if (Math.abs(ch.kg) < 0.01) return `stable sur ${plural(ch.weeks, 'semaine', 'semaines')}`;
+  return `${deskSigned(ch.kg, ' kg')} en ${plural(ch.weeks, 'semaine', 'semaines')}`;
 }
 const deskLdBubble = p => `${fmtDate(p.date, 'short')} · ${fmtNum(p.kg, 1)} kg × ${p.reps}`;
 

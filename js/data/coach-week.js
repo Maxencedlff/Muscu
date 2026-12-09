@@ -26,7 +26,8 @@ function cwDayStart(ts, days = 0) { const d = new Date(ts); d.setHours(0, 0, 0, 
 function coachWeekStart(ts) { const back = (new Date(ts).getDay() + 6) % 7; return cwDayStart(ts, -back); }
 
 // rows : séances reçues [{ id, doneAt, s }] (du plus récent au plus ancien, coachSessions) ; complete : toutes reçues.
-// → { start, done, covered, days: [7 nombres, lundi → dimanche], volume, records: [{ ex, r, at }], habit, lastAt,
+// → { start, done, covered, days: [7 nombres, lundi → dimanche], volume, records: [{ ex, r, at }], habit,
+//     before: { done, volume } (semaine d'avant au même moment, null si pas reçue), lastAt,
 //     daysSince, rows (séances de la semaine, de la plus récente) }
 function coachWeekSummary(rows, { now = Date.now(), complete = false } = {}) {
   const list = (rows || []).filter(r => r && Number.isFinite(r.doneAt)).slice().sort((a, b) => b.doneAt - a.doneAt);
@@ -49,8 +50,17 @@ function coachWeekSummary(rows, { now = Date.now(), complete = false } = {}) {
     // Arrivé il y a moins de 3 semaines (aucune séance avant) : pas d'habitude inventée
     if (list.some(r => r.doneAt < start)) habit = progressMedian(counts);
   }
+  // Semaine d'avant au même moment (de son lundi jusqu'à maintenant moins 7 jours) : la comparaison juste en milieu de
+  // semaine (panel du 09/12 : « 6 600 kg sans point de comparaison »), seulement si cette semaine-là est reçue en entier
+  let before = null;
+  const bStart = cwDayStart(start, -7);
+  if (complete || oldest < bStart) {
+    const bEnd = now - (start - bStart);
+    const bw = list.filter(r => r.doneAt >= bStart && r.doneAt <= bEnd);
+    before = { done: bw.length, volume: Math.round(bw.reduce((a, r) => a + (reviewVolume(r.s?.exercises, reviewBodyKg(r.s)) || 0), 0)) };
+  }
   const lastAt = list.length ? list[0].doneAt : null;
-  return { start, done: week.length, covered: complete || oldest < start, days, volume, records, habit, lastAt,
+  return { start, done: week.length, covered: complete || oldest < start, days, volume, records, habit, before, lastAt,
     daysSince: lastAt === null ? null : Math.max(0, daysAgo(lastAt, now)), rows: week };
 }
 
@@ -69,7 +79,8 @@ function cwBestSet(ex) {
 }
 
 // Dernière séance en clair : row = la séance, rows = ses séances reçues (comparaison).
-// → { lines: [{ name, kind: 'load' | 'reps' | 'other' | 'none', kg, reps, sets, aid, trend }], more }
+// → { lines: [{ name, kind: 'load' | 'reps' | 'other' | 'none', kg, reps, sets, aid, rir, trend }], more }
+//   rir : la plus petite réserve notée sur ses séries de travail (la série la plus dure), null sans RIR noté
 //   load : charge × reps ; reps : poids du corps, meilleure série ; other : durée, distance, cardio (séries comptées) ;
 //   none : prévu dans la séance, rien de fait.
 function coachSessionLines(row, rows, max = CW_LINES_MAX) {
@@ -77,7 +88,8 @@ function coachSessionLines(row, rows, max = CW_LINES_MAX) {
   const rv = sessionReview(row, rows || []);
   const all = rv.exercises.map(x => {
     const e = x.ex, sets = doneSets(e).length || workSets(e.sets).length;
-    const base = { name: e.name, sets, trend: x.trend || null, aid: false, kg: 0, reps: 0 };
+    const rirs = workSets(e.sets).map(st => cleanRir(st.rir)).filter(v => v !== null);
+    const base = { name: e.name, sets, trend: x.trend || null, aid: false, kg: 0, reps: 0, rir: rirs.length ? Math.min(...rirs) : null };
     if (measureOf(e) !== 'reps') return { ...base, kind: workSets(e.sets).length ? 'other' : 'none' };
     const b = cwBestSet(e);
     if (!b) return { ...base, kind: 'none', sets: 0 };
@@ -113,3 +125,33 @@ function coachAgoShort(daysSince) {
   if (daysSince < 14) return `il y a ${daysSince} j`;
   return `il y a ${Math.floor(daysSince / 7)} sem.`;
 }
+
+// Écart d'un nombre avec la semaine d'avant au même moment : { dir: 'up' | 'down' | 'same', d } ; null sans comparaison
+function coachWeekGap(cur, prev) {
+  if (prev === null || prev === undefined) return null;
+  const d = cur - prev;
+  return { dir: d > 0 ? 'up' : d < 0 ? 'down' : 'same', d };
+}
+// La même comparaison en mots, pour une case : « 112 kg de plus que la semaine d'avant à jeudi », « 1 de moins… »,
+// « autant que… » ; fmt écrit l'écart (« 112 kg », « 1 ») ; null sans comparaison
+function coachWeekGapText(cur, prev, fmt, now) {
+  const g = coachWeekGap(cur, prev);
+  if (!g) return null;
+  const day = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][(new Date(now).getDay() + 6) % 7];
+  const ref = `la semaine d'avant à ${day}`;
+  // Rien la semaine d'avant : le dire, pas « 6 600 kg de plus » (panel du 09/12)
+  if (!prev) return { dir: 'none', text: `aucune séance ${ref}${cur ? '' : ' non plus'}` };
+  return { dir: g.dir, text: g.dir === 'same' ? `autant que ${ref}` : `${fmt(Math.abs(g.d))} de ${g.dir === 'up' ? 'plus' : 'moins'} que ${ref}` };
+}
+
+// En retard sur l'habitude, compté sur la semaine du calendrier (panel du 09/12 : « moins de séances que d'habitude » un
+// mardi contredisait « 1 de plus que la semaine d'avant ») : même en s'entraînant chaque jour qui reste, il ne rejoint
+// plus son habitude. → { done, habit, left } ou null
+function coachWeekLate(done, habit, now = Date.now()) {
+  if (!(habit >= 1)) return null;
+  const left = 6 - (new Date(now).getDay() + 6) % 7;   // jours après aujourd'hui, dimanche compris
+  return done + left < habit ? { done, habit, left } : null;
+}
+function coachWeekLateText(l) { return `En retard : ${l.done} sur ${fmtNum(l.habit)} d'habitude, ${l.left ? `plus que ${plural(l.left, 'jour', 'jours')}` : 'dernier jour'}`; }
+// Séances de la semaine dont les notes parlent de douleur (painInNotes, js/data/session-review.js), de la plus récente
+function coachWeekPain(w) { return (w?.rows || []).filter(r => r.s?.notes && painInNotes(r.s.notes)); }

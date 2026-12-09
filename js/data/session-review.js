@@ -133,6 +133,8 @@ const PAIN_RE = new RegExp('\\b(' + [
   'douleurs?', 'douloureu(x|se|ses)', 'mal', 'genee?s?', 'genante?s?', 'blesse(e|s|es)?', 'blessures?',
   'tendinites?', 'entorses?', 'elongations?', 'dechirures?', 'contractures?', 'crampes?', 'pincements?',
   'tiraillements?', 'craque', 'craquements?', 'coince(e|s|es)?', 'inflamm\\w*', 'lumbago', 'sciatique',
+  // 09/12 (panel des coachs) : « genou un peu sensible », « genou qui tire » ; « sensible » seul reste rare hors douleur
+  'sensibles?', 'qui tire(nt)?',
 ].join('|') + ')\\b');
 function painInNotes(text) {
   const t = normName(text).replace(/\bpas mal\b/g, ' ').replace(/['’]/g, ' ');

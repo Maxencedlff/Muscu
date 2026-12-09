@@ -81,4 +81,28 @@ export default function ({ test, run, assert, sameJSON }) {
     assert.equal(run(`coachPhaseTodo(null, ${NOW})`), null);
     sameJSON([0, 1, 3, 13, 20].map(d => run(`coachAgoShort(${d})`)), ['aujourd\'hui', 'hier', 'il y a 3 j', 'il y a 13 j', 'il y a 2 sem.']);
   });
+
+  test('semaine d\'avant au même moment, écart en mots, « rien » plutôt que « 6 600 kg de plus »', () => {
+    const rows = [row('a', at(9), legs(100, 200)), row('b', at(2, 10), legs(100, 200)), row('c', at(4), legs(100, 200)), row('d', at(5), legs(100, 200))];
+    const w = run(`coachWeekSummary(${JSON.stringify(rows)}, { now: ${NOW}, complete: true })`);
+    sameJSON(w.before, { done: 1, volume: 100 * 9 + 2000 }, 'semaine d\'avant jusqu\'à jeudi 3, 18 h : mercredi 2 compté, vendredi 4 et samedi 5 exclus');
+    assert.equal(run(`coachWeekGapText(1, 2, String, ${NOW}).text`), '1 de moins que la semaine d\'avant à jeudi');
+    assert.equal(run(`coachWeekGapText(2, 2, String, ${NOW}).text`), 'autant que la semaine d\'avant à jeudi');
+    assert.equal(run(`coachWeekGapText(6600, 0, String, ${NOW}).text`), 'aucune séance la semaine d\'avant à jeudi');
+    assert.equal(run(`coachWeekGapText(1, null, String, ${NOW})`), null);
+  });
+
+  test('en retard sur l\'habitude : seulement quand les jours qui restent ne suffisent plus', () => {
+    assert.equal(run(`coachWeekLate(1, 4, ${at(8, 10)})`), null, 'mardi, 1 sur 4 : 5 jours restent');
+    sameJSON(run(`coachWeekLate(0, 4, ${at(11, 10)})`), { done: 0, habit: 4, left: 2 }, 'vendredi, 0 sur 4');
+    assert.equal(run(`coachWeekLateText(coachWeekLate(0, 4, ${at(11, 10)}))`), 'En retard : 0 sur 4 d\'habitude, plus que 2 jours');
+    assert.equal(run(`coachWeekLate(0, 0, ${at(13, 10)})`), null, 'sans habitude');
+    assert.equal(run(`coachWeekLate(2, 3, ${at(13, 10)})`)?.left, 0, 'dimanche : dernier jour');
+    const pain = row('p', at(9), legs(1, 1), { notes: 'Douleur au genou droit' });
+    const ok = row('q', at(8), legs(1, 1), { notes: 'Pas mal du tout' });
+    const w = run(`coachWeekSummary(${JSON.stringify([pain, ok])}, { now: ${NOW}, complete: true })`);
+    sameJSON(run(`coachWeekPain(${JSON.stringify(w)}).map(r => r.id)`), ['p']);
+    sameJSON(['Genou un peu sensible', 'genou droit qui tire en fin de séance', 'Je tire plus lourd au rowing', 'Pas mal du tout'].map(x => run(`painInNotes(${JSON.stringify(x)})`)),
+      [true, true, false, false], 'douleur dite simplement, jamais « je tire » ni « pas mal »');
+  });
 }
