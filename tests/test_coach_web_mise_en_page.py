@@ -1,0 +1,69 @@
+"""Site du coach, éditeur de Programme : mise en page des zones corrigées après le piège mise_en_page du 09/12/2026,
+mesurées avec la règle du piège (tools/scripts-bugs/mesures.py), de 412 à 1 440 px, sombre et clair.
+
+    python3 tests/test_coach_web_mise_en_page.py
+    PPL_ENGINES=chromium python3 tests/test_coach_web_mise_en_page.py
+
+  - barre d'envoi d'un programme modifié (« Changements pas encore envoyés », « Brouillon enregistré », « Annuler les
+    changements ») : l'état n'était plus qu'une colonne étroite et passait sous les boutons, de 412 à 820 px ;
+  - réglages d'un exercice : « Normal / Pré-fatigue / Échauffement » débordait sur « Fourchette » à 1 280 et 1 440 px.
+Faux Supabase des tests (aucun réseau). Un navigateur à la fois, sans fenêtre.
+"""
+import os
+import sys
+import traceback
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools', 'scripts-bugs'))
+from playwright.sync_api import sync_playwright  # noqa: E402
+import fixtures  # noqa: E402,F401
+from coach_web_fixtures import static_server, launch, open_desk  # noqa: E402
+from test_coach_web import check  # noqa: E402
+from mesures import MESURE_JS  # noqa: E402
+
+ENGINES = [e for e in os.environ.get('PPL_ENGINES', 'chromium,webkit').split(',') if e]
+LARGEURS = (412, 820, 1280, 1440)
+
+
+def case(browser, url, engine, width, theme):
+    tag = f'{engine} {width} px {theme}'
+    ctx, page = open_desk(browser, url, width=width, height=900, theme=theme, v4=True, touch=width < 900)
+    try:
+        lea = page.evaluate('window.__lea')
+        page.evaluate(f"location.hash = '#/eleve/{lea}/programme'")
+        page.wait_for_selector('.pg-row[data-k]')
+        k = page.locator('.pg-row[data-k]').first.get_attribute('data-k')
+        page.click(f'#pg-open-{k}')
+        page.fill(f'#pg-cons-{k}', 'Pause de 2 secondes en bas')
+        page.keyboard.press('Tab')
+        page.wait_for_selector('.savebar.stick [data-pg="reset"]')
+        page.wait_for_timeout(300)
+        for zone in ('.savebar', f'.pg-row[data-k="{k}"] .pg-set'):
+            page.locator(zone).first.scroll_into_view_if_needed()
+            page.wait_for_timeout(150)
+            constats = page.evaluate(MESURE_JS, {'dans': zone})
+            check(not constats, f'{tag} : {zone} bien placé ({[c["cle"] + " " + c["detail"] for c in constats][:4]})')
+    finally:
+        ctx.close()
+
+
+def main():
+    with static_server() as url, sync_playwright() as pw:
+        for engine in ENGINES:
+            browser = launch(pw, engine)
+            try:
+                for width in LARGEURS:
+                    for theme in ('dark', 'light'):
+                        case(browser, url, engine, width, theme)
+                print(f'  ok    {engine}', flush=True)
+            except Exception:
+                traceback.print_exc()
+                raise
+            finally:
+                browser.close()
+    print(f'Site coach, mise en page du Programme : OK ({", ".join(ENGINES)})')
+
+
+if __name__ == '__main__':
+    main()

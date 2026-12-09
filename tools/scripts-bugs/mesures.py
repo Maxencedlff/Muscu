@@ -84,6 +84,7 @@ MESURE_JS = r"""(opt) => {
   const bloc = e => { let x = e; while (x && x !== B && (st(x).display === 'inline' || st(x).display === 'contents')) x = x.parentElement; return x; };
   const alpha = c => { const m = String(c).match(/[\d.]+/g); return !m ? 0 : m.length < 4 ? 1 : +m[3]; };
   const coupesVoulues = opt.coupesVoulues || '';
+  const dans = opt.dans || '';   // tests ciblés : seulement les éléments de cette zone (sélecteur)
   // Le texte n est-il dessiné au point (x, y) ? (un bouton transparent dont le libellé est ailleurs ne cache rien)
   const sous = (n, x, y) => { const q = document.createRange(); q.selectNodeContents(n);
     return [...q.getClientRects()].some(b => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom); };
@@ -103,7 +104,7 @@ MESURE_JS = r"""(opt) => {
   for (const e of tous) {
     const r = e.getBoundingClientRect();
     if (r.width < 1 || r.height < 1 || r.bottom <= 0 || r.top >= H || !(r.right > W + 1 || r.left < -1)) continue;
-    if (invisible(e) || st(e).position === 'fixed' || defileCote(e) || glisse(e)) continue;
+    if ((dans && !e.closest(dans)) || invisible(e) || st(e).position === 'fixed' || defileCote(e) || glisse(e)) continue;
     const vp = visiblePart(r, e.parentElement, false);   // coupé par une boîte qui tient dans l'écran (bande qui glisse) : pas hors de l'écran
     if (!vp || (vp.right <= W + 1 && vp.left >= -1)) continue;
     const p = e.parentElement, pr = p && p !== B ? p.getBoundingClientRect() : null;
@@ -124,7 +125,7 @@ MESURE_JS = r"""(opt) => {
     if (!noeuds.length) continue;
     const r = e.getBoundingClientRect();
     // Partie affichée seulement (le bas de la page est mesuré après défilement) : chaque constat se voit sur sa capture
-    if (r.width < 1 || r.height < 1 || r.bottom <= 0 || r.top >= H || invisible(e)) continue;
+    if (r.width < 1 || r.height < 1 || r.bottom <= 0 || r.top >= H || (dans && !e.closest(dans)) || invisible(e)) continue;
     if (coupesVoulues && e.closest(coupesVoulues)) continue;
     const s = st(e);
     // 2. coupé net : le texte dépasse d'une boîte qui le cache, sans « … » ni limite de lignes voulue
