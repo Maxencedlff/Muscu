@@ -26,7 +26,7 @@ document.addEventListener('input', e => {
     const si = parseInt(e.target.dataset.si);
     if (!isNaN(ei) && !isNaN(si)) {
       const ex = activeSession.exercises[ei];
-      if (action === 'set-weight') ex.sets[si].weight = storeW(e.target.value);
+      if (action === 'set-weight') ex.sets[si].weight = inputW(e.target);
       if (action === 'set-reps')   ex.sets[si].reps   = repsInput(e.target);
       if (action === 'set-dist')   setDist(ex.sets[si], e.target.value);
       // Charge ou reps recopiées dans les séries suivantes vides (js/features/session.js)
@@ -44,7 +44,7 @@ document.addEventListener('input', e => {
     const exid = e.target.dataset.exid;
     const si   = parseInt(e.target.dataset.si);
     if (exid && !isNaN(si) && addSets[exid]) {
-      if (action === 'add-weight') addSets[exid][si].weight = storeW(e.target.value);
+      if (action === 'add-weight') addSets[exid][si].weight = inputW(e.target);
       if (action === 'add-reps')   addSets[exid][si].reps   = repsInput(e.target);
       if (action === 'add-dist')   setDist(addSets[exid][si], e.target.value);
       const saveBtn = $('[data-action="save-past-session"]');

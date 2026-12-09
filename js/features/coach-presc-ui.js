@@ -9,7 +9,7 @@
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
-let coachPrescDraft = null;   // { route, load, loads: [texte], fixed, min, max } : textes saisis, unité affichée
+let coachPrescDraft = null;   // { route, load, loads: [texte], kg: { load, loads }, fixed, min, max } : textes saisis, unité affichée ; kg : charges derrière les textes affichés au départ (keepW)
 
 // Exercice de mon programme visé par la route, et ses repères
 function coachPrescCtx(route) {
@@ -26,8 +26,8 @@ function coachPrescDraftFor(route) {
   const p = coachSendDraft?.presc?.[cat]?.[exId] || {};
   const reps = p.reps || { fixed: e?.repFixed === true || !!fixedReps(e), max: fixedReps(e) || e?.repMax || 12, min: e?.repMin || null };
   const n = e?.sets || 3;
-  coachPrescDraft = { route, load: prescKgTxt(cleanPrescKg(p.load)),
-    loads: Array.from({ length: n }, (_, i) => prescKgTxt(Array.isArray(p.loads) ? cleanPrescKg(p.loads[i]) : null)),
+  const kg = { load: cleanPrescKg(p.load), loads: Array.from({ length: n }, (_, i) => (Array.isArray(p.loads) ? cleanPrescKg(p.loads[i]) : null)) };
+  coachPrescDraft = { route, load: prescKgTxt(kg.load), loads: kg.loads.map(prescKgTxt), kg,
     // Bas de la fourchette écrit en vrai chiffre, jamais en texte d'exemple gris (retours de Sophie du 26/11 : « 8 » gris
     // à côté de « 12 » blanc) : sans bas réglé, celui que l'app applique (4 sous le haut, repSpanOf)
     fixed: reps.fixed === true, max: String(reps.max ?? 12), min: reps.min ? String(reps.min) : prescLowText(reps.max ?? 12) };
@@ -106,10 +106,13 @@ function renderCoachPresc(uid) {
 }
 SCREENS.set('coach-presc', { render: uid => renderCoachPresc(uid) });
 
-// Charge saisie (unité affichée) → kg, null si vide ; false si invalide (hors bornes, pas un demi)
-function prescParseKg(raw) {
+// Charge saisie (unité affichée) → kg, null si vide ; false si invalide (hors bornes, pas un demi). shownKg : la charge
+// affichée au départ dans ce champ ; encore là telle quelle, elle est gardée exactement (keepW), sans reconversion ni
+// contrôle du demi (32,5 kg s'affiche « 71,7 » en lb : refusé avant, ou devenu 32,523 kg)
+function prescParseKg(raw, shownKg = null) {
   const t = String(raw ?? '').trim();
   if (t === '') return null;
+  if (shownKg !== null && keepW(shownKg, t) === String(shownKg)) return cleanPrescKg(shownKg);
   const v = num(t, 0, prescUnitMax());
   if (v === null || Math.round(v * 2) !== v * 2) return false;
   return cleanPrescKg(storeW(String(v)));
@@ -148,8 +151,10 @@ registerActions({
     const last = e && !blockRole(e) && studentLastLoads(coachSessions(uid).rows, e.name);
     if (!last || !coachPrescDraft) return;
     const first = last.kg[0];
+    const loadsKg = coachPrescDraft.loads.map((_, i) => (last.kg[i] !== undefined && last.kg[i] !== first ? last.kg[i] : null));
+    coachPrescDraft.kg = { load: first ?? null, loads: loadsKg };
     coachPrescDraft.load = prescKgTxt(first);
-    coachPrescDraft.loads = coachPrescDraft.loads.map((_, i) => (last.kg[i] !== undefined && last.kg[i] !== first ? prescKgTxt(last.kg[i]) : ''));
+    coachPrescDraft.loads = loadsKg.map(prescKgTxt);
     haptic();
     render();
     announce(`Charge reprise : ${fmtW(first)} ${unitLbl()}`);
@@ -160,11 +165,11 @@ registerActions({
     const d = coachPrescDraft;
     if (!e || !d || !coachSendDraft) { goBack(); return; }
     const unitMsg = `Charge de 0 à ${prescUnitMax()} ${unitLbl()}, par ${data.unit === 'lbs' ? 'demi-livre' : 'demi-kilo'}`;
-    const load = prescParseKg(d.load);
+    const load = prescParseKg(d.load, d.kg?.load ?? null);
     if (load === false) { flagInvalid($('#cpLoad'), unitMsg); return; }
     const loads = [];
     for (let i = 0; i < d.loads.length; i++) {
-      const v = prescParseKg(d.loads[i]);
+      const v = prescParseKg(d.loads[i], d.kg?.loads?.[i] ?? null);
       if (v === false) { flagInvalid($(`#cpSet${i}`), unitMsg); return; }
       loads.push(v);
     }

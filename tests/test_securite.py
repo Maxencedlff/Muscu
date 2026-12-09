@@ -146,11 +146,12 @@ def t_wipe(bench):
             tap_dialog(page, 'Tout supprimer')
             tap_dialog(page, 'Supprimer')
             R.check(page.evaluate('data.history.length') == 0, f'{eng} données supprimées')
-            backup = lambda: (json.loads(ls(page, 'ppl_v2_backup') or '{}').get('history') or [])
-            R.check(len(backup()) == n, f'{eng} copie de secours faite ({len(backup())}/{n})')
+            # Effacement demandé : aucune copie de secours (tour « compte et réglages » du 09/12 : ppl_v2_backup en
+            # gardait une complète ; privacy.html promet « tout effacer de ton appareil »)
+            R.check(n > 0 and ls(page, 'ppl_v2_backup') is None, f'{eng} aucune copie de secours gardée ({n} séances effacées)')
             page.reload()
             page.wait_for_selector('#app > *')
-            R.check(len(backup()) == n, f'{eng} copie de secours conservée après relancement ({len(backup())}/{n})')
+            R.check(ls(page, 'ppl_v2_backup') is None and page.evaluate('data.history.length') == 0, f'{eng} après relancement : toujours vide, sans copie')
             R.check(json.loads(ls(page, 'ppl_v2')).get('schema') == 6, f'{eng} donnée vide au schéma courant')
             R.check(not page.errors, f'{eng} aucune erreur JS {page.errors[:3]}')
 

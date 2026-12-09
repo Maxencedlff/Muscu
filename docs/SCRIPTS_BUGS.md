@@ -956,7 +956,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-199 | « Supprimer toutes les données » efface la copie de secours au lancement suivant (schema absent) | Cycle effacer, relancer : ppl_v2_backup intact | Sauvegarde | vécu 18/10 audit n°10 (049fc270) | P1 | unitaire | déjà couvert par tests/unit/run.mjs (normalizeData), tests/test_securite.py |
+| SB-199 | « Supprimer toutes les données » efface la copie de secours au lancement suivant (schema absent) | Cycle effacer, relancer : depuis le 09/12, l'effacement demandé ne garde AUCUNE copie (ppl_v2_backup absent, tests/test_unites_effacement.py) | Sauvegarde | vécu 18/10 audit n°10 (049fc270) | P1 | unitaire | déjà couvert par tests/unit/run.mjs (normalizeData), tests/test_securite.py |
 | SB-200 | setItem en échec : backupEnabled reste vrai, le save() suivant écrase ppl_v2.json avec des données vides ; catch muet | Injection QuotaExceeded et lecture native en échec : aucune écriture vide, erreur remontée | Sauvegarde, Synchro | vécu 18/10 audit n°20, 07/12 RSSI mineur 2 (7888bfbd) ; externe : https://webkit.org/blog/14403/updates-to-storage-policy/ | P1 | unitaire | en partie : tests/unit/sync-trois-voies.mjs (QuotaExceeded) ; reste à faire |
 
 ### Stockage

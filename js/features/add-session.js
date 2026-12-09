@@ -186,7 +186,7 @@ function addSetRow(key, si, s, prev, ex) {
         <span class="set-num">S${si + 1}</span>
         <div class="input-group">
           <input type="text" inputmode="decimal" autocomplete="off" class="set-input" placeholder="${firstPh}" aria-label="${cardio ? 'Distance' : 'Charge'} série ${si + 1}"
-                 value="${firstVal}" data-action="${cardio ? 'add-dist' : 'add-weight'}" data-exid="${esc(key)}" data-si="${si}">
+                 value="${firstVal}" ${cardio ? '' : kgAttr(s.weight)} data-action="${cardio ? 'add-dist' : 'add-weight'}" data-exid="${esc(key)}" data-si="${si}">
           <span class="input-unit">${firstUnit}</span>
         </div>
         <div class="input-group">
