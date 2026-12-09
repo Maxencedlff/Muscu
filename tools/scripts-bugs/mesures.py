@@ -89,6 +89,11 @@ MESURE_JS = r"""(opt) => {
     return [...q.getClientRects()].some(b => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom); };
   // Placé exprès hors du flux (chiffre posé au-dessus de sa barre, pastille sur un coin) : sa boîte ne le contient pas
   const place = (e, jusqua) => { for (let x = e; x && x !== jusqua; x = x.parentElement) if (st(x).position === 'absolute') return true; return false; };
+  // Glissé exprès : un parent déplacé de côté par une transformation (ligne balayée pour « Supprimer », tiroir, page en
+  // train de changer) ; son contenu sort de son cadre ou de l'écran sans que la mise en page soit fausse
+  const glisse = e => { for (let x = e; x && x !== B; x = x.parentElement) { const t = st(x).transform;
+    if (t && t !== 'none') { const m = t.match(/matrix(3d)?\(([^)]+)\)/); const v = m ? m[2].split(',').map(Number) : [];
+      if (Math.abs(m && m[1] ? v[12] : v[4]) > 1) return true; } } return false; };
   const emoji = t => /^[\s\p{Extended_Pictographic}\u200d\ufe0f]+$/u.test(t);
 
   // 1. Page qui défile de côté, élément qui sort de l'écran (le plus haut seulement : son parent tient dans l'écran)
@@ -98,7 +103,7 @@ MESURE_JS = r"""(opt) => {
   for (const e of tous) {
     const r = e.getBoundingClientRect();
     if (r.width < 1 || r.height < 1 || r.bottom <= 0 || r.top >= H || !(r.right > W + 1 || r.left < -1)) continue;
-    if (invisible(e) || st(e).position === 'fixed' || defileCote(e)) continue;
+    if (invisible(e) || st(e).position === 'fixed' || defileCote(e) || glisse(e)) continue;
     const vp = visiblePart(r, e.parentElement, false);   // coupé par une boîte qui tient dans l'écran (bande qui glisse) : pas hors de l'écran
     if (!vp || (vp.right <= W + 1 && vp.left >= -1)) continue;
     const p = e.parentElement, pr = p && p !== B ? p.getBoundingClientRect() : null;
@@ -138,7 +143,7 @@ MESURE_JS = r"""(opt) => {
     if (!vis.length) continue;
     const enBande = defileCote(e);
     // 3 bis. coupé de côté par un parent qui cache le dépassement (sans « … » sur l'élément lui-même)
-    if (!enBande && s.textOverflow !== 'ellipsis' && !coupeX) {
+    if (!enBande && s.textOverflow !== 'ellipsis' && !coupeX && !glisse(e)) {
       const c = vis.find(l => l.t0.right > l.t.right + 1 || l.t0.left < l.t.left - 1);
       if (c) ajoute('cadre', e, `${nom(e)} (${Math.round(c.t0.right - c.t0.left)} px, ${Math.round(c.t.right - c.t.left)} visibles)`, [c.t]);
     }

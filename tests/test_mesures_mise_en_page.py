@@ -41,6 +41,7 @@ PAGE = r"""<!doctype html><html><head><meta name=viewport content="width=device-
 <section style="display:flex"><span>CODEA12-</span><span>CODEB34</span></section>
 <section style="height:60px"><span class="boite" style="position:absolute;bottom:0;left:0;width:20px;height:30px"><span style="position:absolute;bottom:100%">BARRECHIFFRE 4</span></span></section>
 <section style="height:30px"><span>SOUSLIBELLE texte</span><button style="position:absolute;inset:0;background:transparent;border:0;text-align:right">Libellé à droite</button></section>
+<section style="overflow:hidden"><div style="transform:translateX(-120px)">GLISSE ligne balayée pour montrer Supprimer, texte qui sort à gauche</div></section>
 <div class="fixe">BARRE fixe</div>
 <section style="position:relative;top:0">SOUSBARRE</section>
 </body></html>"""
@@ -48,7 +49,7 @@ PAGE = r"""<!doctype html><html><head><meta name=viewport content="width=device-
 DEFAUTS = {'net': 'COUPENET', 'cadre': 'CADRE', 'boite': 'BOITE', 'ecrase': 'ECRASE', 'cache': 'CACHE',
            'chevauche': 'CHEVAUCHE', 'colles': 'COLLE', 'hors': 'HORS'}
 ECARTES = ['POINTS', 'LIMITE', 'LECTEUR', 'FERME', 'SOUSBOUTON', 'SOUSLISTE', 'BANDE', 'BARRE', 'SOUSBARRE', 'CODEA', 'BARRECHIFFRE',
-           'SOUSLIBELLE']
+           'SOUSLIBELLE', 'GLISSE']
 
 
 R = Results('Mesures de mise en page')
