@@ -7,7 +7,8 @@ mesurées avec la règle du piège (tools/scripts-bugs/mesures.py), de 412 à 1 
   - barre d'envoi d'un programme modifié (« Changements pas encore envoyés », « Brouillon enregistré », « Annuler les
     changements ») : l'état n'était plus qu'une colonne étroite et passait sous les boutons, de 412 à 820 px ;
   - réglages d'un exercice : « Normal / Pré-fatigue / Échauffement » débordait sur « Fourchette » à 1 280 et 1 440 px ;
-  - connexion, écran du code reçu par e-mail : la carte sortait de l'écran à 320 px.
+  - connexion, écran du code reçu par e-mail : la carte sortait de l'écran à 320 px ;
+  - plan diète, lignes d'aliment : nom sur une lettre par ligne et « g » sous « Équivalents » à 390 et 412 px.
 Faux Supabase des tests (aucun réseau). Un navigateur à la fois, sans fenêtre.
 """
 import os
@@ -25,6 +26,12 @@ from mesures import MESURE_JS  # noqa: E402
 
 ENGINES = [e for e in os.environ.get('PPL_ENGINES', 'chromium,webkit').split(',') if e]
 LARGEURS = (412, 820, 1280, 1440)
+SHOTS = os.path.join(os.environ.get('PPL_SCRATCH', '/tmp/ppl-tests'), 'shots', 'coach-web-mise-en-page')
+
+
+def shot(page, name):
+    os.makedirs(SHOTS, exist_ok=True)
+    page.screenshot(path=os.path.join(SHOTS, f'{name}.png'))
 
 
 def case(browser, url, engine, width, theme):
@@ -44,6 +51,7 @@ def case(browser, url, engine, width, theme):
             page.locator(zone).first.scroll_into_view_if_needed()
             page.wait_for_timeout(150)
             constats = page.evaluate(MESURE_JS, {'dans': zone})
+            shot(page, f'programme-{engine}-{width}-{theme}-{zone[:8].strip(".")}')
             check(not constats, f'{tag} : {zone} bien placé ({[c["cle"] + " " + c["detail"] for c in constats][:4]})')
     finally:
         ctx.close()
@@ -60,7 +68,27 @@ def case_login(browser, url, engine, width, theme):
         page.wait_for_timeout(300)
         sw = page.evaluate('document.scrollingElement.scrollWidth')
         constats = page.evaluate(MESURE_JS, {'dans': '.login'})
+        shot(page, f'connexion-{engine}-{width}-{theme}')
         check(sw <= width and not constats, f'{tag} : carte dans l\'écran ({sw} px ; {[c["cle"] + " " + c["detail"] for c in constats][:4]})')
+    finally:
+        ctx.close()
+
+
+def case_diete(browser, url, engine, width, theme):
+    tag = f'{engine} plan diète {width} px {theme}'
+    ctx, page = open_desk(browser, url, width=width, height=900, theme=theme, touch=True, v4=True, diete=True)
+    try:
+        page.evaluate("location.hash = '#/plans-diete'")
+        page.wait_for_selector('.dt-pl-a')
+        page.locator('.dt-pl-a').first.click()
+        page.wait_for_selector('.dt-it')
+        page.wait_for_timeout(300)
+        constats = []
+        for i in range(min(page.locator('.dt-it').count(), 4)):
+            page.locator('.dt-it').nth(i).scroll_into_view_if_needed()
+            constats += [c['cle'] + ' ' + c['detail'] for c in page.evaluate(MESURE_JS, {'dans': '.dt-it'})]
+        shot(page, f'diete-{engine}-{width}-{theme}')
+        check(not constats, f'{tag} : lignes d\'aliment bien placées ({sorted(set(constats))[:4]})')
     finally:
         ctx.close()
 
@@ -75,6 +103,8 @@ def main():
                         case_login(browser, url, engine, width, theme)
                     for width in LARGEURS:
                         case(browser, url, engine, width, theme)
+                    for width in (390, 412):
+                        case_diete(browser, url, engine, width, theme)
                 print(f'  ok    {engine}', flush=True)
             except Exception:
                 traceback.print_exc()

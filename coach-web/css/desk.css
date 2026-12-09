@@ -716,7 +716,10 @@ dialog.dt-dlg { width: min(640px, calc(100vw - 32px)); }
   .dt-q, .dt-a { justify-content: flex-start; }
   .dt-q { grid-column: 1; }
   .dt-k { grid-column: 2; grid-row: 1; }
-  .dt-a { grid-column: 2; grid-row: 2; }
+  /* Actions sur leur ligne, sous la quantité : dans la colonne des calories, elles la rendaient large de 290 px et ne
+     laissaient que 70 px au nom (une lettre par ligne) et à la quantité (« g » sous « Équivalents ») à 390 et 412 px
+     (piège mise_en_page du 09/12) */
+  .dt-a { grid-column: 1 / -1; grid-row: 3; flex-wrap: wrap; margin-left: -8px; }
   .dt-modes .seg { width: 100%; }
   .dt-modes .seg button { flex: 1 1 auto; }
 }
