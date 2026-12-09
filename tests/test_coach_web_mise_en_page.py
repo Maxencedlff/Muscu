@@ -6,7 +6,8 @@ mesurées avec la règle du piège (tools/scripts-bugs/mesures.py), de 412 à 1 
 
   - barre d'envoi d'un programme modifié (« Changements pas encore envoyés », « Brouillon enregistré », « Annuler les
     changements ») : l'état n'était plus qu'une colonne étroite et passait sous les boutons, de 412 à 820 px ;
-  - réglages d'un exercice : « Normal / Pré-fatigue / Échauffement » débordait sur « Fourchette » à 1 280 et 1 440 px.
+  - réglages d'un exercice : « Normal / Pré-fatigue / Échauffement » débordait sur « Fourchette » à 1 280 et 1 440 px ;
+  - connexion, écran du code reçu par e-mail : la carte sortait de l'écran à 320 px.
 Faux Supabase des tests (aucun réseau). Un navigateur à la fois, sans fenêtre.
 """
 import os
@@ -18,7 +19,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools', 'scripts-bugs'))
 from playwright.sync_api import sync_playwright  # noqa: E402
 import fixtures  # noqa: E402,F401
-from coach_web_fixtures import static_server, launch, open_desk  # noqa: E402
+from coach_web_fixtures import static_server, launch, open_desk, COACH_EMAIL  # noqa: E402
 from test_coach_web import check  # noqa: E402
 from mesures import MESURE_JS  # noqa: E402
 
@@ -48,13 +49,31 @@ def case(browser, url, engine, width, theme):
         ctx.close()
 
 
+def case_login(browser, url, engine, width, theme):
+    tag = f'{engine} connexion {width} px {theme}'
+    ctx, page = open_desk(browser, url, width=width, height=640, theme=theme, login=False, touch=True)
+    try:
+        page.wait_for_selector('#login-email', timeout=20000)
+        page.fill('#login-email', COACH_EMAIL)
+        page.click('form[data-form="email"] button')
+        page.wait_for_selector('#login-code')
+        page.wait_for_timeout(300)
+        sw = page.evaluate('document.scrollingElement.scrollWidth')
+        constats = page.evaluate(MESURE_JS, {'dans': '.login'})
+        check(sw <= width and not constats, f'{tag} : carte dans l\'écran ({sw} px ; {[c["cle"] + " " + c["detail"] for c in constats][:4]})')
+    finally:
+        ctx.close()
+
+
 def main():
     with static_server() as url, sync_playwright() as pw:
         for engine in ENGINES:
             browser = launch(pw, engine)
             try:
-                for width in LARGEURS:
-                    for theme in ('dark', 'light'):
+                for theme in ('dark', 'light'):
+                    for width in (320, 375):
+                        case_login(browser, url, engine, width, theme)
+                    for width in LARGEURS:
                         case(browser, url, engine, width, theme)
                 print(f'  ok    {engine}', flush=True)
             except Exception:
