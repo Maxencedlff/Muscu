@@ -773,6 +773,23 @@ def no_tour(page):
     page.evaluate("data.tour = 'seen'; data.tips = Object.fromEntries(TIP_IDS.map(k => [k, 'seen'])); save(true); tourClose()")
 
 
+def mise_en_page(page, zone):
+    """Constats de la règle du piège mise_en_page (tools/scripts-bugs/mesures.py) dans une zone affichée : texte coupé,
+    caché, chevauché, collé, écrasé, hors de sa boîte ou de l'écran. [] si tout est bien placé. Chaque élément de la
+    zone (10 au plus) est amené à l'écran tour à tour : seule la partie affichée est mesurée."""
+    import sys as _sys
+    _d = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'scripts-bugs')
+    if _d not in _sys.path:
+        _sys.path.insert(0, _d)
+    from mesures import MESURE_JS
+    out = []
+    for i in range(min(page.locator(zone).count(), 10)):
+        page.locator(zone).nth(i).scroll_into_view_if_needed()
+        page.wait_for_timeout(150)
+        out += [f"{c['cle']} : {c['detail']}" for c in page.evaluate(MESURE_JS, {'dans': zone}) if f"{c['cle']} : {c['detail']}" not in out]
+    return out
+
+
 def shot(page, lot, name):
     d = os.path.join(SHOTS, 'lot%s' % lot)
     os.makedirs(d, exist_ok=True)

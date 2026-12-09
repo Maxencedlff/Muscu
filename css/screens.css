@@ -204,6 +204,9 @@ html.type-xl .sound-diag__help { order: 3; }
 /* Contrôles */
 .seg-full { width: 100%; }
 .seg-full .segmented__btn { padding: 0 6px; }
+/* 320 px : chaque choix prend la place de son texte (quatre mesures du graphique : « Charge max » chevauchait « Volume »,
+   piège mise_en_page du 09/12) ; à partir de 375 px, largeurs égales comme iOS */
+@media (max-width: 374px) { .seg-full .segmented__btn { flex: 1 1 auto; } }
 .seg-fit .segmented__btn { flex: 1 1 auto; }   /* largeur selon le libellé : « Répétitions » entier sur 320 px */
 .seg-sm .segmented__btn { flex: 1 1 auto; padding: 0 10px; } /* largeur selon le libellé (« Sombre ») */
 .seg-scroll { overflow-x: auto; scrollbar-width: none; }
