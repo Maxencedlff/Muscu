@@ -101,6 +101,18 @@ export default function ({ test, run, reset, assert, sameJSON }) {
       assert.equal(run(`painInNotes(${JSON.stringify(t)})`), false, t);
   });
 
+  // SB-441 (docs/SCRIPTS_BUGS.md) : douleur détectée à tort (négation, « mal » adverbe) ou ratée (majuscules, blessure
+  // courante, restriction après la négation, deux phrases) ; l'alerte « Douleur notée » de la fiche élève en dépend
+  test('relecture : douleur niée ou « mal dormi » sans alerte, vraie douleur jamais ratée (SB-441)', () => {
+    for (const t of ['Pas de douleur aujourd\'hui', 'Aucune douleur au genou', 'Sans douleur, top', 'Je n\'ai pas eu mal', 'Plus aucune gêne à l\'épaule',
+      'Zéro douleur', 'Plus de douleur !', 'Douleur 0/10', 'Gêne : 0', 'Machine mal réglée', 'Mal placé le banc', 'Mal dormi, séance moyenne', 'J\'ai mal mangé hier', 'Mouvement mal exécuté sur la fin', 'Malgré la fatigue, bonne séance'])
+      assert.equal(run(`painInNotes(${JSON.stringify(t)})`), false, t);
+    for (const t of ['J\'AI MAL AU DOS', 'DOULEUR AU GENOU', 'Aucune douleur sauf au genou droit', 'Pas de douleur mais l\'épaule est coincée',
+      'Pas de douleur au squat. Mal au poignet au développé', 'Petit claquage à l\'ischio', 'Foulure de la cheville', 'Hernie discale qui se réveille',
+      'Ça tire dans le bas du dos', 'Épaule endolorie', 'Épaule qui tiraille', 'Douleur 6/10', 'Plus de douleur que la semaine dernière', 'Mal dormi et mal au genou', 'douleurs'])
+      assert.equal(run(`painInNotes(${JSON.stringify(t)})`), true, t);
+  });
+
   test('relecture : jamais le temps aux 500 m du rameur (durée exacte non transmise), allures au km gardées', () => {
     assert.equal(run(`reviewSetKind({ name: 'Rameur', measure: 'cardio' })`), null);
     assert.equal(run(`reviewSetKind({ name: 'Course à pied', measure: 'cardio' })`), 'pace');

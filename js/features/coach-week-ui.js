@@ -35,7 +35,7 @@ function coachTodoItems(uid, now = Date.now()) {
   // Douleur dans ses notes de la semaine : en premier, avec ses mots
   coachWeekPain(w).forEach(r => out.push({ kind: 'pain', text: `Douleur notée ${fmtDate(r.doneAt).toLowerCase()}`, sub: `« ${r.s.notes} »`, action: 'coach-open-session', id: r.id }));
   // « En baisse » : compté depuis lundi (coachWeekLate) dès que ses séances sont lues, comme les cases en dessous
-  const late = pr.kind === 'fewer' && w ? coachWeekLate(w.done, w.habit, now) : null;
+  const late = pr.kind === 'fewer' && w ? coachWeekLate(w.done, w.habit, now, w.days) : null;
   if (pr.tone === 'warn' && (pr.kind !== 'fewer' || !w || late)) {
     out.push({ kind: pr.kind, text: late ? coachWeekLateText(late) : pr.text, sub: 'Lui écrire', action: chatAvailable() ? 'chat-open' : null });
   }

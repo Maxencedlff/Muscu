@@ -50,14 +50,15 @@ function deskCwDaysHtml(w, now) {
   return `<span class="cw-days" role="img" aria-label="${esc(on.length ? `Jours de séance : ${on.join(', ')}` : 'Aucun jour de séance depuis lundi')}">${DESK_CW_DAYS.map((l, i) =>
     `<span class="cw-day${w.days[i] ? ' on' : ''}${i === today ? ' today' : ''}${i > today ? ' next' : ''}" aria-hidden="true"><small>${l}</small><i></i></span>`).join('')}</span>`;
 }
-// Une ligne d'exercice : nom, séries et réserve ; meilleure série et flèche ; courbe en un clic quand il en a une
+// Une ligne d'exercice : nom, séries et réserve ; meilleure série et flèche ; courbe en un clic quand il en a une. Nom
+// accessible = le texte visible plus « voir sa courbe » (pas d'aria-label : la commande vocale dit ce qu'elle voit, WCAG 2.5.3)
 function deskCwExHtml(l, loadKeys, i) {
   const key = normName(l.name), curve = l.kind === 'load' && loadKeys.has(key);
   const sub = l.kind === 'none' ? '' : [plural(l.sets, 'série', 'séries'), l.rir !== null ? `${plural(l.rir, 'rep', 'reps')} en réserve au plus dur` : ''].filter(Boolean).join(' · ');
   const body = `<span class="grow"><span class="blk" dir="auto">${esc(l.name)}</span>${sub ? `<span class="t2 blk">${esc(sub)}</span>` : ''}</span>
       <span class="v num"><span class="strong">${esc(deskCwLineValue(l))}</span>${l.kind === 'none' ? '' : deskCwTrendHtml(l.trend)}</span>`;
   return curve
-    ? `<button type="button" class="row cw-ex" id="cw-ex-${i}" data-ld="pick" data-key="${esc(key)}" aria-label="${esc(`${l.name}, ${deskCwLineValue(l)} : voir sa courbe de charge`)}">${body}${deskIcon('chevron', 'sm')}</button>`
+    ? `<button type="button" class="row cw-ex" id="cw-ex-${i}" data-ld="pick" data-key="${esc(key)}">${body}<span class="sr"> : voir sa courbe de charge</span>${deskIcon('chevron', 'sm')}</button>`
     : `<div class="row cw-ex${l.kind === 'none' ? ' muted' : ''}">${body}</div>`;
 }
 

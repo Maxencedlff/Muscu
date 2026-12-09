@@ -163,6 +163,33 @@ def traps(browser, url, engine):
         ctx.close()
 
 
+def phone(browser, url, engine):
+    """Site à 360 et 375 px (Galaxy S8, iPhone SE) : les quatre chiffres ne se chevauchent pas, « 1 sur 4 d'habitude »
+    reste dans sa case, les 7 jours tiennent sur une ligne (scripts code du 09/12 : « d'habitude » débordait sur le volume)."""
+    for w in (360, 375):
+        tag = f'{engine} {w}px'
+        ctx, page = open_desk(browser, url, width=w, height=740, theme='light', touch=True, pre=EXTRA)
+        try:
+            open_from_list(page, 'lea')
+            bad = page.evaluate("""() => {
+              const out = [], boxes = [...document.querySelectorAll('.cw-stats .stat')].map(e => e.getBoundingClientRect());
+              document.querySelectorAll('.cw-stats .stat b, .cw-stats .cw-days').forEach(e => {
+                const box = e.closest('.stat').getBoundingClientRect(), r = e.getBoundingClientRect();
+                if (e.scrollWidth > e.clientWidth + 1 || r.right > box.right + 1) out.push('déborde : ' + e.textContent.trim().slice(0, 30));
+              });
+              boxes.forEach((a, i) => boxes.slice(i + 1).forEach(b => { if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push('cases superposées'); }));
+              const tops = new Set([...document.querySelectorAll('.cw-stats .cw-day')].map(e => Math.round(e.getBoundingClientRect().top)));
+              if (tops.size > 1) out.push('7 jours sur ' + tops.size + ' lignes');
+              return out;
+            }""")
+            check(not bad, f'{tag} : chiffres de la semaine lisibles ({bad})')
+            no_hscroll(page, tag)
+            snap(page, w, 'light', '4-telephone')
+            print(f'OK {tag}', flush=True)
+        finally:
+            ctx.close()
+
+
 def main():
     fails = 0
     with sync_playwright() as pw, static_server() as url:
@@ -177,6 +204,12 @@ def main():
                         except Exception:
                             fails += 1
                             traceback.print_exc()
+                try:
+                    with deadline(f'{engine} téléphone'):
+                        phone(browser, url, engine)
+                except Exception:
+                    fails += 1
+                    traceback.print_exc()
                 try:
                     with deadline(f'{engine} pièges'):
                         traps(browser, url, engine)

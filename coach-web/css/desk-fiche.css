@@ -47,3 +47,13 @@ button.cw-ex { text-align: left; color: inherit; background: none; border: 0; fo
 .c-ses .ses b { flex-basis: 100%; margin-left: 0; white-space: nowrap; }
 .cw-note.pain { font-weight: 600; }
 @media (min-width: 1240px) { .cw-day i { width: 20px; height: 20px; } .cw-day small { font-size: 14px; } .cw-days { gap: 8px; } }
+/* Téléphone (site à 412 px et moins) : deux chiffres par ligne ; « 1 sur 4 d'habitude » passe dessous au lieu de
+   déborder sur le volume, et les 7 jours tiennent sur une ligne (scripts code du 09/12, iPhone SE et Galaxy S8) */
+@media (max-width: 520px) {
+  .stats.cw-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats.cw-stats .stat:nth-child(odd) { border-left: 0; }
+  .stats.cw-stats .stat:nth-child(even) { border-left: .5px solid var(--sep); }
+  .cw-stats .stat b { white-space: normal; }
+  .cw-stats .stat:first-child b small { display: block; margin-left: 0; }
+  .cw-days { flex-wrap: nowrap; gap: 4px; }
+}

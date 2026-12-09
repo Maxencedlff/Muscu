@@ -266,6 +266,27 @@ export default function ({ test, run, reset, assert, sameJSON, ROOT }) {
     } finally { teardown(); }
   });
 
+  // SB-443 (docs/SCRIPTS_BUGS.md) : l'élève décoche le partage pendant que le coach a déjà ouvert sa fiche. À la relecture
+  // suivante (chaque arrivée sur la fiche, coach-ui.js enter) le serveur répond shared: false : pesées et mensurations
+  // gardées en mémoire sont oubliées, la fiche « Cette semaine » (cwBodyHtml) n'a plus rien à montrer
+  test('partage coach : élève qui ne partage plus, ses pesées et mensurations oubliées à la relecture (SB-443)', async () => {
+    reset();
+    try {
+      setup();
+      run(`__answers.coach_student_weights = { shared: true, since: '2026-10-30T10:00:00Z', weights: [{ date: ${3 * DAY}, kg: 79.5 }] }`);
+      run(`__answers.coach_student_measures = { shared: true, since: '2026-11-05T10:00:00Z', measures: { waist: [{ date: ${5 * DAY}, cm: 80 }] } }`);
+      await run(`coachLoadWeights('s1')`);
+      await run(`coachLoadMeasures('s1', 1_800_000_000_000)`);
+      assert.equal(run(`coachWeightsOf('s1').weights.length`), 1);
+      assert.equal(run(`Object.keys(coachMeasuresOf('s1').measures).length`), 1);
+      run(`__answers.coach_student_weights = { shared: false }; __answers.coach_student_measures = { shared: false }`);
+      await run(`coachLoadWeights('s1')`);
+      await run(`coachLoadMeasures('s1', 1_800_000_000_000 + 11 * 60_000)`);
+      sameJSON(run(`[coachWeightsOf('s1').shared, coachWeightsOf('s1').weights]`), [false, []], 'pesées oubliées');
+      sameJSON(run(`[coachMeasuresOf('s1').shared, coachMeasuresOf('s1').measures]`), [false, {}], 'mensurations oubliées');
+    } finally { teardown(); }
+  });
+
   test('mensurations côté coach : serveur sans la fonction, nouvel essai après 10 minutes', async () => {
     reset();
     try {

@@ -1,7 +1,10 @@
 // Fiche d'un élève, « Cette semaine » (js/data/coach-week.js, docs/COACH_FICHE_ELEVE.md) : semaine du calendrier depuis
 // lundi (minuit, changement d'heure), habitude seulement si les 3 semaines d'avant sont reçues, meilleure série et flèche
 // de chaque exercice de la dernière séance, 60 exercices, fin de phase à prévoir.
-export default function ({ test, run, assert, sameJSON }) {
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+
+export default function ({ test, run, assert, sameJSON, ROOT }) {
   // Jeudi 10 décembre 2026, 18 h (heure locale)
   const NOW = run('new Date(2026, 11, 10, 18).getTime()');
   const at = (d, h = 18, mi = 0) => run(`new Date(2026, 11, ${d}, ${h}, ${mi}).getTime()`);
@@ -93,16 +96,61 @@ export default function ({ test, run, assert, sameJSON }) {
   });
 
   test('en retard sur l\'habitude : seulement quand les jours qui restent ne suffisent plus', () => {
-    assert.equal(run(`coachWeekLate(1, 4, ${at(8, 10)})`), null, 'mardi, 1 sur 4 : 5 jours restent');
-    sameJSON(run(`coachWeekLate(0, 4, ${at(11, 10)})`), { done: 0, habit: 4, left: 2 }, 'vendredi, 0 sur 4');
-    assert.equal(run(`coachWeekLateText(coachWeekLate(0, 4, ${at(11, 10)}))`), 'En retard : 0 sur 4 d\'habitude, plus que 2 jours');
+    assert.equal(run(`coachWeekLate(1, 4, ${at(8, 10)})`), null, 'mardi, 1 sur 4 : 6 jours restent, aujourd\'hui compris');
+    sameJSON(run(`coachWeekLate(0, 4, ${at(11, 10)})`), { done: 0, habit: 4, left: 3 }, 'vendredi, 0 sur 4 : vendredi, samedi, dimanche');
+    assert.equal(run(`coachWeekLateText(coachWeekLate(0, 4, ${at(11, 10)}))`), 'En retard : 0 sur 4 d\'habitude, plus que 3 jours');
     assert.equal(run(`coachWeekLate(0, 0, ${at(13, 10)})`), null, 'sans habitude');
-    assert.equal(run(`coachWeekLate(2, 3, ${at(13, 10)})`)?.left, 0, 'dimanche : dernier jour');
+    // Audit du 09/12 : dimanche matin, 2 sur 3 et rien aujourd'hui : une séance dans la journée suffit, pas « en retard »
+    assert.equal(run(`coachWeekLate(2, 3, ${at(13, 9)}, [1, 0, 1, 0, 0, 0, 0])`), null, 'dimanche matin : aujourd\'hui compte');
+    assert.equal(run(`coachWeekLate(2, 3, ${at(13, 9)})`), null, 'sans les jours : aujourd\'hui compte aussi');
+    sameJSON(run(`coachWeekLate(2, 4, ${at(13, 20)}, [1, 0, 0, 0, 0, 0, 1])`), { done: 2, habit: 4, left: 0 }, 'dimanche, séance déjà faite : semaine finie');
+    assert.equal(run(`coachWeekLateText({ done: 2, habit: 4, left: 0 })`), 'En retard : 2 sur 4 d\'habitude, semaine finie');
     const pain = row('p', at(9), legs(1, 1), { notes: 'Douleur au genou droit' });
     const ok = row('q', at(8), legs(1, 1), { notes: 'Pas mal du tout' });
     const w = run(`coachWeekSummary(${JSON.stringify([pain, ok])}, { now: ${NOW}, complete: true })`);
     sameJSON(run(`coachWeekPain(${JSON.stringify(w)}).map(r => r.id)`), ['p']);
     sameJSON(['Genou un peu sensible', 'genou droit qui tire en fin de séance', 'Je tire plus lourd au rowing', 'Pas mal du tout'].map(x => run(`painInNotes(${JSON.stringify(x)})`)),
       [true, true, false, false], 'douleur dite simplement, jamais « je tire » ni « pas mal »');
+  });
+
+  // SB-442 (docs/SCRIPTS_BUGS.md) : la semaine commence lundi 0 h dans le fuseau de l'appareil, quel qu'il soit. Le processus
+  // de ces tests a un seul fuseau : chaque fuseau est rejoué dans un node à part (TZ), sur 400 instants tirés dans 2026 et
+  // 2027 plus les nuits de changement d'heure. Exige : lundi, minuit (01 h seulement si minuit n'existe pas ce jour-là),
+  // début ≤ instant < début + 7 jours du calendrier, et chaque séance comptée une fois dans le bon jour.
+  test('cette semaine : lundi 0 h et semaine d\'avant au même moment justes dans 8 fuseaux, changements d\'heure compris (SB-442)', () => {
+    const file = path.join(ROOT, 'js/data/coach-week.js');
+    const probe = `
+      const vm = require('node:vm'), fs = require('node:fs');
+      const ctx = { reviewVolume: () => 0, reviewBodyKg: () => null, NOTED_RANK: {}, progressMedian: a => a.slice().sort((x, y) => x - y)[1],
+        daysAgo: (t, n) => Math.round((new Date(n).setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5) };
+      vm.createContext(ctx);
+      vm.runInContext(fs.readFileSync(${JSON.stringify(file)}, 'utf8').replace(/^export .*$/m, ''), ctx);
+      let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+      const from = Date.UTC(2026, 0, 1), span = 2 * 365 * 864e5, bad = [];
+      const at = [...Array.from({ length: 400 }, () => from + Math.floor(rnd() * span)),
+        Date.UTC(2026, 2, 29, 0, 30), Date.UTC(2026, 9, 25, 0, 30), Date.UTC(2026, 2, 8, 7, 30), Date.UTC(2026, 10, 1, 6, 30),
+        Date.UTC(2026, 8, 6, 3, 30), Date.UTC(2026, 3, 5, 2, 30), Date.UTC(2026, 3, 4, 13, 30), Date.UTC(2026, 8, 26, 13, 30)];
+      for (const now of at) {
+        const s = ctx.coachWeekStart(now), d = new Date(s), end = ctx.cwDayStart(s, 7);
+        if (d.getDay() !== 1) bad.push(['pas un lundi', now, s]);
+        if (d.getHours() > 1 || d.getMinutes() || d.getSeconds() || (d.getHours() === 1 && new Date(s - 36e5).getDate() === d.getDate())) bad.push(['pas minuit', now, s]);
+        if (!(s <= now && now < end)) bad.push(['hors semaine', now, s]);
+        const rows = Array.from({ length: 7 }, (_, i) => ({ id: 'r' + i, doneAt: ctx.cwDayStart(s, i) + 12 * 36e5, s: { exercises: [] } }));
+        const w = ctx.coachWeekSummary(rows, { now: end - 1, complete: true });
+        if (w.done !== 7 || w.days.join() !== '1,1,1,1,1,1,1') bad.push(['jours', now, w.days.join()]);
+        // Semaine d'avant « au même moment » : même heure de la montre 7 jours plus tôt, même si elle a duré 167 ou 169 h
+        // (audit du 09/12 : l'écart en millisecondes décalait la limite d'une heure)
+        const n = new Date(now), same = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 7, n.getHours(), n.getMinutes()).getTime();
+        const prevStart = ctx.cwDayStart(s, -7);
+        if (same - 20 * 6e4 >= prevStart) {
+          const b = ctx.coachWeekSummary([{ id: 'a', doneAt: same - 20 * 6e4, s: {} }, { id: 'b', doneAt: same + 20 * 6e4, s: {} }], { now, complete: true }).before;
+          if (!b || b.done !== 1) bad.push(['semaine precedente', now, b && b.done]);
+        }
+      }
+      process.stdout.write(JSON.stringify(bad.slice(0, 3)));`;
+    for (const tz of ['Europe/Paris', 'America/New_York', 'America/Montreal', 'Pacific/Auckland', 'Asia/Kolkata', 'Pacific/Chatham', 'America/Santiago', 'Australia/Lord_Howe']) {
+      const out = execFileSync(process.execPath, ['-e', probe], { env: { ...process.env, TZ: tz }, encoding: 'utf8' });
+      sameJSON(JSON.parse(out), [], tz);
+    }
   });
 }

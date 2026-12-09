@@ -75,7 +75,7 @@ function deskSessionDots(facts, now) {
   const w = coachWeekSummary(rows, { now, complete: facts.from <= cwDayStart(coachWeekStart(now), -21) });
   const today = (new Date(now).getDay() + 6) % 7;
   return { dots: w.days.map((n, i) => ({ day: localISO(cwDayStart(w.start, i)), n, next: i > today })), done: w.done, habit: w.habit, records: w.records.length,
-    late: coachWeekLate(w.done, w.habit, now) };
+    late: coachWeekLate(w.done, w.habit, now, w.days) };
 }
 // Diète de chaque jour des 7 derniers : 'ok' | 'part' | 'off' | 'none' | 'today' ; null si l'élève ne la partage pas
 function deskDietDots(ov, now) {

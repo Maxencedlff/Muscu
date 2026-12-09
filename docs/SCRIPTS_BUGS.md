@@ -1,6 +1,6 @@
 # Scripts bugs : catalogue des bugs possibles de MDLF Training
 
-*Mis à jour le 08/12/2026 (vague 2 : tests par propriétés T03, T31, T05). Source : 286 bugs réellement vécus (avril à décembre 2026) et 333 tests tirés du web et de GitHub, fusionnés sans doublon.*
+*Mis à jour le 09/12/2026 (fiche élève « Cette semaine » : SB-441 à SB-449) ; avant, le 08/12 (vague 2 : tests par propriétés T03, T31, T05). Source : 286 bugs réellement vécus (avril à décembre 2026) et 333 tests tirés du web et de GitHub, fusionnés sans doublon.*
 
 ## À quoi ça sert
 
@@ -52,9 +52,9 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 ## En chiffres
 
-- **440 tests** dans 27 familles : **281 P1**, 114 P2, 45 P3.
-- **État** : 151 déjà couverts, 117 en partie, 172 à faire.
-- **P1** : 148 couverts, 76 en partie, 57 à faire.
+- **449 tests** dans 27 familles : **285 P1**, 119 P2, 45 P3.
+- **État** : 155 déjà couverts, 121 en partie, 173 à faire.
+- **P1** : 148 couverts, 79 en partie, 58 à faire.
 - **Exigent un vrai iPhone** (ou le simulateur iOS) : 37 tests.
 
 | Famille | Tests | P1 | Couverts | En partie | À faire |
@@ -63,26 +63,26 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | [F02. Réseau, hors ligne et session expirée](#f02) | 19 | 11 | 4 | 4 | 11 |
 | [F03. Deux appareils, synchro et fusion](#f03) | 32 | 31 | 25 | 5 | 2 |
 | [F04. Double toucher, concurrence et réentrance](#f04) | 20 | 12 | 8 | 4 | 8 |
-| [F05. Horloge, dates et fuseaux](#f05) | 26 | 12 | 10 | 2 | 14 |
-| [F06. Petits écrans, texte agrandi et iPad](#f06) | 20 | 13 | 5 | 8 | 7 |
+| [F05. Horloge, dates et fuseaux](#f05) | 27 | 12 | 11 | 2 | 14 |
+| [F06. Petits écrans, texte agrandi et iPad](#f06) | 21 | 13 | 6 | 8 | 7 |
 | [F07. Séance : état retenu, minuteurs et sons](#f07) | 20 | 8 | 5 | 4 | 11 |
-| [F08. Règles métier, calculs et unités](#f08) | 26 | 12 | 10 | 10 | 6 |
+| [F08. Règles métier, calculs et unités](#f08) | 28 | 12 | 12 | 10 | 6 |
 | [F09. Saisie, textes, Unicode et import](#f09) | 20 | 9 | 7 | 6 | 7 |
 | [F10. Stockage local, cycle de vie de la WebView et pont Capacitor](#f10) | 25 | 14 | 3 | 6 | 16 |
 | [F11. Mises à jour à chaud (OTA), service worker et cache](#f11) | 20 | 13 | 3 | 4 | 13 |
 | [F12. Comptes, authentification et changement de compte](#f12) | 15 | 9 | 4 | 4 | 7 |
-| [F13. Serveur : RLS, fonctions SQL, Edge, cron et Storage](#f13) | 34 | 20 | 11 | 11 | 12 |
+| [F13. Serveur : RLS, fonctions SQL, Edge, cron et Storage](#f13) | 35 | 21 | 11 | 11 | 13 |
 | [F14. Migrations et ordre de mise en production](#f14) | 7 | 5 | 4 | 2 | 1 |
 | [F15. Temps réel (Realtime)](#f15) | 9 | 3 | 1 | 1 | 7 |
-| [F16. Sécurité et vie privée](#f16) | 23 | 15 | 6 | 6 | 11 |
+| [F16. Sécurité et vie privée](#f16) | 25 | 17 | 6 | 8 | 11 |
 | [F17. Notifications push et VoIP](#f17) | 11 | 7 | 2 | 6 | 3 |
 | [F18. Visio](#f18) | 15 | 10 | 5 | 3 | 7 |
 | [F19. Natif : iOS, Android, Watch, Live Activity, Santé, médias](#f19) | 19 | 10 | 6 | 6 | 7 |
 | [F20. Paiement](#f20) | 5 | 5 | 5 | 0 | 0 |
-| [F21. Site coach : rendus et parité entre clients](#f21) | 8 | 8 | 5 | 2 | 1 |
+| [F21. Site coach : rendus et parité entre clients](#f21) | 9 | 9 | 5 | 3 | 1 |
 | [F22. Accessibilité](#f22) | 6 | 5 | 1 | 3 | 2 |
 | [F23. Geste unique et WebKit](#f23) | 6 | 5 | 3 | 1 | 2 |
-| [F24. Performance et volumes](#f24) | 7 | 4 | 1 | 3 | 3 |
+| [F24. Performance et volumes](#f24) | 8 | 4 | 1 | 4 | 3 |
 | [F25. Conformité App Store et Google Play](#f25) | 6 | 5 | 1 | 4 | 1 |
 | [F26. Tests et CI sains](#f26) | 13 | 11 | 3 | 6 | 4 |
 | [F27. Production et exploitation](#f27) | 6 | 6 | 3 | 1 | 2 |
@@ -554,6 +554,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
 | SB-106 | Élève et coach dans deux fuseaux : séance du « mardi » vue un autre jour | Deux contextes Europe/Paris et America/Montreal : date locale de l'élève ou fuseau affiché | Planning, Messages | externe : https://infiniteundo.com/post/25326999628/falsehoods-programmers-believe-about-time ; https://itunes.apple.com/us/rss/customerreviews/id=516851502/sortby=mostrecent/json | P2 | piège PPL_BUG=horloge | à faire |
+| SB-442 | Fiche élève « Cette semaine » : semaine qui ne commence pas lundi 0 h dans le fuseau de l'appareil, ou « la semaine d'avant au même moment » décalée d'une heure après un changement d'heure | 8 fuseaux (Paris, New York, Montréal, Auckland, Kolkata, Chatham, Santiago, Lord Howe) rejoués dans un node à part, 400 instants de 2026-2027 et les nuits de changement d'heure : lundi, minuit, chaque séance dans son jour, semaine d'avant arrêtée à la même heure de la montre | Coach › Fiche élève, Site coach › Fiche | vécu 09/12, audit de la fiche élève (branche fiche-eleve) (semaine de 169 h : séance de 17 h 30 exclue) | P2 | unitaire | déjà couvert par tests/unit/coach-week.mjs, tests/test_fiche_eleve.py (New York) |
 
 ### Saisie de dates
 
@@ -631,6 +632,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
 | SB-122 | Téléphone 412 px et Split View d'iPad 507 px : noms masqués, chiffres superposés, colonnes hors écran | Site à 412 et 507 px : aucun débordement | Site coach | vécu 06/12 nuit n°42-43 (5e0111e9) | P1 | E2E dédié | déjà couvert par tests/test_coach_web_nuit.py |
+| SB-446 | Fiche élève du site sur téléphone (360 et 375 px) : « 1 sur 4 d'habitude » déborde sur le volume, les 7 jours sur deux lignes | Galaxy S8 et iPhone SE, Chromium et WebKit : aucune case qui déborde ou se superpose, 7 jours sur une ligne, aucun défilement en largeur | Site coach › Fiche | vécu 09/12, scripts code (verif_ui --ux sur la fiche) | P2 | E2E dédié | déjà couvert par tests/test_coach_web_fiche.py |
 
 ### Gestes
 
@@ -839,6 +841,8 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
 | SB-173 | Programme maître modifié après assignation à 0, 1 ou 50 élèves | Règle copie/référence vérifiée pour les 50, séances faites inchangées | Coach › Programmes | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf ; https://www.developsense.com/resource/htsm.pdf | P2 | E2E dédié | à faire |
+| SB-441 | « Douleur notée » en tête de À traiter pour « pas de douleur », « mal dormi », « douleur 0/10 » ; vraie douleur ratée (« claquage », « ça tire », « aucune douleur sauf au genou ») | Liste de phrases vraies et fausses sur painInNotes : négations, « mal » adverbe, note 0/10, restriction après la négation, deux phrases, majuscules, accents | Coach › Fiche élève, Site coach › Fiche, Séance relue | vécu 09/12, audit de la fiche élève (branche fiche-eleve) | P2 | unitaire | déjà couvert par tests/unit/review.mjs, tests/unit/coach-week.mjs |
+| SB-449 | « En retard : 2 sur 3 d'habitude » le dimanche matin alors qu'une séance dans la journée suffit | coachWeekLate compte aujourd'hui tant qu'il n'y a pas de séance ce jour-là ; dimanche avec ou sans séance, vendredi, mardi | Coach › Fiche élève, Site coach › Liste et Fiche | vécu 09/12, audit de la fiche élève (branche fiche-eleve) | P2 | unitaire | déjà couvert par tests/unit/coach-week.mjs |
 
 ### Mensurations
 
@@ -1120,6 +1124,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
 | SB-264 | Fonction security definer sans search_path, exécutable par anon, qui renvoie des lignes interdites | pg_proc : search_path fixé ; has_function_privilege(anon) faux sauf liste blanche ; appel avec l'id d'un autre | toutes les RPC | externe : https://supabase.com/docs/guides/database/functions ; https://github.com/supabase/splinter/tree/main/lints | P1 | pgTAP/SQL | déjà couvert par tests/sql/conseillers_test.sql (search_path fixé partout, vide pour les security definer ; anon n'exécute que ping et visio_voip_respond ; schéma private fermé), tests/sql/droits_matrice_test.sql (appel avec l'id d'un autre) |
+| SB-445 | Fonction proposée coach_week_notes (supabase/propositions) : notes d'élèves lues par un coach non relié ou après la fin du lien, séance datée dans le futur affichée sans fin, réponse sans plafond | Avant de la copier dans supabase/migrations : test SQL avec deux coachs et un lien supprimé (rien pour l'autre coach), anon refusé, filtre max_done_at, limite par élève, 8 jours au lieu de 7, fichier de retour arrière | Liste « Mes élèves » (douleur) | vécu 09/12, audit de la fiche élève (branche fiche-eleve) (proposition non appliquée) | P1 | pgTAP/SQL | à faire |
 
 ### RLS
 
@@ -1421,6 +1426,13 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 |---|---|---|---|---|---|---|---|
 | SB-331 | Pas d'alerte sur des erreurs 500 en masse | 20 erreurs 500 provoquées : l'alerte arrive | Exploitation | externe : https://top10.owasp.org/2025 | P2 | CI de nuit | déjà couvert par tests/sql/erreurs_en_hausse_test.sql, tests/sql/alerte_mail_test.sql |
 
+### Partage coach
+
+| Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
+|---|---|---|---|---|---|---|---|
+| SB-443 | Le coach voit encore le poids, les mensurations ou la diète d'un élève qui ne les partage plus (fiche « Cette semaine », cartes de la fiche) | L'élève décoche ; à la relecture suivante de la fiche le serveur répond shared: false et tout ce qui était gardé en mémoire est oublié ; côté serveur, plus rien n'est renvoyé | Coach › Fiche élève, Site coach › Fiche | vécu 09/12, audit de la fiche élève (branche fiche-eleve) | P1 | unitaire + pgTAP/SQL | en partie : tests/unit/coach-share.mjs (SB-443), tests/sql/partage_coach_test.sql, tests/sql/suivi_diete_test.sql ; reste : relecture qui échoue (hors ligne), les données déjà reçues restent affichées jusqu'à la suivante |
+| SB-448 | Note, libellé ou nom d'exercice piégé (`<img onerror>`) interprété dans la fiche « Cette semaine » | Texte piégé dans les notes, le libellé, l'exercice et le record : aucune balise, texte lisible échappé, douleur toujours signalée | Site coach › Fiche, Coach › Fiche élève | vécu 09/12, audit de la fiche élève (branche fiche-eleve) | P1 | unitaire | en partie : tests/unit/coach-web.mjs (site) ; reste : l'app (js/features/coach-week-ui.js, relu, non chargé par les tests unitaires) |
+
 <a id="f17"></a>
 
 ## F17. Notifications push et VoIP
@@ -1693,6 +1705,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | SB-387 | Plan modèle écrasé en modifiant depuis un élève ; « dernier » calculé sur l'historique du coach | Identité modèle/copie ; source de données de l'élève | Plans diète, Éditeur | vécu 25/11 B2 (64874de9), 07/12 restes (3bfee072) | P1 | unitaire | déjà couvert par tests/unit/coach-web-diete-sync.mjs, tests/test_coach_web_diete.py |
 | SB-388 | Séance vide ajoutée par « + Séance » impossible à retirer, envoi bloqué | Toute action réversible | Site coach › Programme | vécu 06/12 nuit n°14 (5e0111e9) | P1 | unitaire | déjà couvert par tests/unit/coach-web-nuit.mjs |
 | SB-389 | Fonction présente dans l'app mais absente du site (révoquer un code, retirer un élève) | Matrice des fonctions présentes par client | Site coach | vécu 07/12 campagne | P1 | unitaire (contrôle statique) | à faire |
+| SB-447 | Fiche élève « Cette semaine » différente entre l'app et le site, ou cassée dans un piège (rechargée, hors ligne, lent, deux appareils, double toucher, minuit, iPhone SE, iPad, 500 séances, 60 exercices) | Même logique (js/data/coach-week.js) des deux côtés ; les six pièges joués sur l'app et le site | Coach › Fiche élève, Site coach › Fiche | vécu 09/12, audit de la fiche élève (branche fiche-eleve) | P1 | E2E dédié | en partie : tests/test_fiche_eleve.py, tests/test_coach_web_fiche.py ; reste : la liste « Mes élèves » de l'app compte 7 jours glissants, le site depuis lundi (décision à prendre) |
 
 <a id="f22"></a>
 
@@ -1793,6 +1806,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 |---|---|---|---|---|---|---|---|
 | SB-405 | Historique de 5 à 10 ans : démarrage lent (JSON.parse) | 2 000 séances de 30 séries : premier écran utile < 1,5 s avec CPU ×4 | Démarrage | externe : https://www.developsense.com/resource/htsm.pdf | P2 | E2E dédié | en partie : tests/charge/mesures_app.py ; reste à faire |
 | SB-406 | Coach de 150 à 300 élèves : liste lente, pseudos coupés | Liste virtualisée ou paginée, défilement > 50 images/s | Coach | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf ; https://www.developsense.com/resource/htsm.pdf | P2 | E2E dédié | déjà couvert par tests/test_charge_coach.py |
+| SB-444 | Liste de 100 élèves : colonne « Séances depuis lundi » lente, manquante pour certains ou fausse dans le résumé | 100 élèves avec 35 jours de séances : chaque ligne a ses 7 jours et son habitude, aucun en double, résumé = somme des lignes, moins de 1 s, aucun appel par élève | Site coach › Liste | vécu 09/12, audit de la fiche élève (branche fiche-eleve) | P2 | unitaire | en partie : tests/unit/coach-web.mjs (calcul et HTML) ; reste : rendu et défilement des 100 lignes dans le navigateur, liste de l'app |
 
 ### Réseau lent
 
@@ -2071,6 +2085,16 @@ Règle de tri : les P1 d'abord, et parmi eux ceux qu'un piège générique, un t
 - **T05, version publiée avant** (tests/unit/version-avant.mjs, dans tests.yml) : SB-231 (en partie, faux serveur).
 - Nuit : job `proprietes` de scripts-bugs.yml, 20 fois plus de cas.
 - **Effets acceptés** (décision du 08/12 sur SB-438, audit RSSI de sb-vague2-synchro) : une séance ne part plus pour ses seuls champs dérivés, donc ses records et son nom affiché peuvent rester périmés côté serveur (coach, séance publique, notifications) jusqu'au prochain vrai changement de la séance ; avec un appareil resté sur la version d'avant (N-1), chaque envoi de N-1 entraîne au plus un envoi de N. Corrigés en même temps (audit, tests dans tests/unit/bugs-synchro.mjs et deux-appareils.mjs) : profil renvoyé à chaque lancement à froid (accusé de réception non enregistré), entrée de l'appareil sortie des accusés au-delà de 20, suppression d'une séance refusée par le verrou de l'abonnement renvoyée à chaque synchro.
+
+### Fiche élève « Cette semaine » (09/12, branche fiche-eleve)
+
+Tests qui couvrent la fiche (app : js/features/coach-week-ui.js, site : coach-web/js/desk/week.js, logique : js/data/coach-week.js) :
+- **SB-441** douleur détectée à tort ou ratée, **SB-449** « En retard » le dimanche matin (corrigés le 09/12, tests/unit/review.mjs, tests/unit/coach-week.mjs) ;
+- **SB-442** lundi 0 h selon le fuseau et semaine d'avant au même moment au changement d'heure (corrigé le 09/12, tests/unit/coach-week.mjs) ;
+- **SB-443** élève qui ne partage plus, **SB-448** texte piégé (tests/unit/coach-share.mjs, tests/unit/coach-web.mjs) ;
+- **SB-444** liste de 100 élèves (tests/unit/coach-web.mjs) ; **SB-446** fiche du site à 360 et 375 px (corrigé le 09/12, tests/test_coach_web_fiche.py) ;
+- **SB-447** six pièges sur l'app et le site (tests/test_fiche_eleve.py, tests/test_coach_web_fiche.py) ; **SB-445** à écrire avant d'appliquer supabase/propositions/coach_week_notes.sql ;
+- déjà au catalogue et concernés : SB-106 (élève et coach dans deux fuseaux), SB-383 (fiche redessinée à chaque réponse), SB-122 (site à 412 px).
 
 ### Vagues 2 à 4
 

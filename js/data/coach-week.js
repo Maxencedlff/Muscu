@@ -22,6 +22,8 @@ const CW_PHASE_SOON = 7;       // phase qui finit dans 7 jours ou moins sans sui
 
 // Minuit local du jour de ts décalé de `days` jours du calendrier (setDate : 23 ou 25 h au changement d'heure)
 function cwDayStart(ts, days = 0) { const d = new Date(ts); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + days); return d.getTime(); }
+// Même heure locale, `days` jours du calendrier plus tôt
+function cwSameTimeDaysAgo(ts, days) { const d = new Date(ts); d.setDate(d.getDate() - days); return d.getTime(); }
 // Lundi 0 h de la semaine de ts
 function coachWeekStart(ts) { const back = (new Date(ts).getDay() + 6) % 7; return cwDayStart(ts, -back); }
 
@@ -55,7 +57,8 @@ function coachWeekSummary(rows, { now = Date.now(), complete = false } = {}) {
   let before = null;
   const bStart = cwDayStart(start, -7);
   if (complete || oldest < bStart) {
-    const bEnd = now - (start - bStart);
+    // Même heure de la montre 7 jours du calendrier plus tôt : une semaine de 169 h (changement d'heure) ne décale rien
+    const bEnd = cwSameTimeDaysAgo(now, 7);
     const bw = list.filter(r => r.doneAt >= bStart && r.doneAt <= bEnd);
     before = { done: bw.length, volume: Math.round(bw.reduce((a, r) => a + (reviewVolume(r.s?.exercises, reviewBodyKg(r.s)) || 0), 0)) };
   }
@@ -146,12 +149,15 @@ function coachWeekGapText(cur, prev, fmt, now) {
 
 // En retard sur l'habitude, compté sur la semaine du calendrier (panel du 09/12 : « moins de séances que d'habitude » un
 // mardi contredisait « 1 de plus que la semaine d'avant ») : même en s'entraînant chaque jour qui reste, il ne rejoint
-// plus son habitude. → { done, habit, left } ou null
-function coachWeekLate(done, habit, now = Date.now()) {
+// plus son habitude. Aujourd'hui compte tant qu'il n'y a pas de séance ce jour-là (audit du 09/12 : dimanche matin, 2 sur
+// 3 n'est pas « en retard », une séance dans la journée suffit). days : les 7 jours de coachWeekSummary (sans eux,
+// aujourd'hui compte toujours). → { done, habit, left } ou null ; left : jours où il peut encore s'entraîner
+function coachWeekLate(done, habit, now = Date.now(), days = null) {
   if (!(habit >= 1)) return null;
-  const left = 6 - (new Date(now).getDay() + 6) % 7;   // jours après aujourd'hui, dimanche compris
+  const today = (new Date(now).getDay() + 6) % 7;
+  const left = 6 - today + (days && days[today] ? 0 : 1);   // jours après aujourd'hui, dimanche compris, + aujourd'hui
   return done + left < habit ? { done, habit, left } : null;
 }
-function coachWeekLateText(l) { return `En retard : ${l.done} sur ${fmtNum(l.habit)} d'habitude, ${l.left ? `plus que ${plural(l.left, 'jour', 'jours')}` : 'dernier jour'}`; }
+function coachWeekLateText(l) { return `En retard : ${l.done} sur ${fmtNum(l.habit)} d'habitude, ${l.left ? `plus que ${plural(l.left, 'jour', 'jours')}` : 'semaine finie'}`; }
 // Séances de la semaine dont les notes parlent de douleur (painInNotes, js/data/session-review.js), de la plus récente
 function coachWeekPain(w) { return (w?.rows || []).filter(r => r.s?.notes && painInNotes(r.s.notes)); }

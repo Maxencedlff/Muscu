@@ -293,6 +293,36 @@ export default function ({ test, assert, ROOT }) {
     assert.equal(run('deskCodeText("K7MP4QXR9ABC")'), 'K7MP 4QXR 9ABC');
   });
 
+  // SB-448 (docs/SCRIPTS_BUGS.md) : texte de l'élève piégé (notes, libellé, nom d'exercice) dans la fiche « Cette semaine »
+  // du site : affiché comme du texte, jamais interprété (À traiter, séances depuis lundi, exercices)
+  test('coach web : fiche « Cette semaine », notes et noms piégés échappés (SB-448)', () => {
+    const trap = '<img src=x onerror=alert(1)>';
+    const rows = [{ id: 's1', doneAt: T(0, 9), s: { label: `Push ${trap}`, notes: `Douleur au genou ${trap}`, exercises: [{ name: `Squat ${trap}`, sets: [{ weight: '100', reps: '5' }] }], records: [{ ex: `Squat ${trap}`, kind: 'charge', before: 95, after: 100 }] } }];
+    const out = run(`deskThisWeekHtml({ sessions: ${J(rows)}, now: ${NOW}, loads: [] }, { id: 'lea', lastAt: ${T(0, 9)}, todo: [] })`);
+    assert.ok(!/<img/i.test(out), 'aucune balise venue de l\'élève');
+    assert.ok(out.includes('&lt;img src=x onerror=alert(1)&gt;'), 'le texte reste lisible, échappé');
+    assert.ok(out.includes('data-todo="pain"'), 'la douleur est bien signalée');
+  });
+
+  // SB-444 (docs/SCRIPTS_BUGS.md) : liste de 100 élèves, chacun avec 35 jours de séances (coach_progress) ; la colonne
+  // « Séances depuis lundi » se calcule pour tous sans appel de plus, chaque ligne a la sienne, et tout tient en < 1 s
+  test('coach web : 100 élèves, colonne « Séances depuis lundi » pour chacun, liste dessinée vite (SB-444)', () => {
+    const ids = Array.from({ length: 100 }, (_, i) => `e${String(i).padStart(3, '0')}`);
+    const st = { is_coach: true, invites: [], students: ids.map((id, i) => student(id, { last_session: { done_at: T(i % 9), label: 'Push' } })) };
+    const progress = { students: ids.map((id, i) => ({ ...facts(Array.from({ length: 35 }, (_, k) => k).filter(k => (k + i) % 3 === 0)), student_id: id })) };
+    const t0 = Date.now();
+    const out = run(`(() => { const now = ${NOW}; const rows = deskStudentRows({ state: cleanCoachState(${J(st)}), facts: cleanCoachProgress(${J(progress)}, now), now });
+      return { rows: rows.map(r => ({ id: r.id, dots: r.sesDots && r.sesDots.dots.length, done: r.sesDots && r.sesDots.done, habit: r.sesDots && r.sesDots.habit })),
+        html: deskListHtml(rows, now, 'Mes élèves'), sum: deskTeamSummary(rows) }; })()`);
+    const ms = Date.now() - t0;
+    assert.equal(out.rows.length, 100);
+    assert.equal(new Set(out.rows.map(r => r.id)).size, 100, 'aucun élève en double ni perdu');
+    assert.ok(out.rows.every(r => r.dots === 7 && Number.isInteger(r.done) && r.habit >= 1), 'chaque ligne : 7 jours, séances et habitude');
+    assert.equal((out.html.match(/<li>/g) || []).length, 100);
+    assert.equal(out.sum.sessions, out.rows.reduce((a, r) => a + r.done, 0), 'résumé = somme des lignes');
+    assert.ok(ms < 1000, `100 élèves en ${ms} ms`);
+  });
+
   // Fiche Semaines : séances (lignes de coach_student_sessions), pesées, mensurations, diète
   const sess = (id, k, kg, recs = []) => ({ id, done_at: T(k), s: { date: T(k), label: 'Push', exercises: [{ name: 'Squat', measure: 'reps',
     sets: [{ weight: String(kg), reps: '10' }, { weight: String(kg), reps: '10', warmup: true }] }], records: recs } });

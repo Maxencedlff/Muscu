@@ -128,17 +128,28 @@ function reviewRecordsSure(row, complete) { return Array.isArray(row.s.records) 
 // blessure en salle, sans accents (normName). Volontairement court : pas de parties du corps seules
 // (« travail du dos » n'est pas une plainte), pas de « courbatures » (normales après l'effort), et
 // « pas mal » (= assez, plutôt bien) écarté ; ni « bloqué » (respiration bloquée) ni « aïe » (« aie » une fois
-// sans accent). Un oubli coûte peu : les notes sont de toute façon en haut.
+// sans accent). Les notes restent lisibles en entier sous l'alerte : l'alerte guide l'œil, elle ne remplace pas la lecture.
 const PAIN_RE = new RegExp('\\b(' + [
   'douleurs?', 'douloureu(x|se|ses)', 'mal', 'genee?s?', 'genante?s?', 'blesse(e|s|es)?', 'blessures?',
   'tendinites?', 'entorses?', 'elongations?', 'dechirures?', 'contractures?', 'crampes?', 'pincements?',
-  'tiraillements?', 'craque', 'craquements?', 'coince(e|s|es)?', 'inflamm\\w*', 'lumbago', 'sciatique',
+  'tiraill\\w*', 'craque', 'craquements?', 'coince(e|s|es)?', 'inflamm\\w*', 'lumbago', 'sciatique',
   // 09/12 (panel des coachs) : « genou un peu sensible », « genou qui tire » ; « sensible » seul reste rare hors douleur
   'sensibles?', 'qui tire(nt)?',
+  // 09/12 (scripts bugs) : blessures courantes en salle qui manquaient, et « ça tire »
+  'claquages?', 'foulures?', 'luxations?', 'fractures?', 'hernies?', 'endolori(e|s|es)?', 'ca tire(nt)?',
 ].join('|') + ')\\b');
+// Fausses alertes (09/12, scripts bugs) : « mal » adverbe (« mal dormi », « mal mangé ») et une douleur niée (« pas de
+// douleur », « aucune gêne », « sans douleur », « pas eu mal »). Une négation suivie de « sauf », « mais », « à part »…
+// dans la même phrase (« aucune douleur sauf au genou ») reste une alerte : rater une douleur coûte plus qu'en montrer une.
+const PAIN_ADVERB_RE = /\bmal (dormi|mange\w*|recupere\w*|reveille\w*|place\w*|execute\w*|fait|regle\w*|chauffe\w*|echauffe\w*|hydrate\w*|organise\w*|parti\w*|commence\w*|cale\w*)\b/g;
+// « Douleur 0/10 », « gêne : 0 »
+const PAIN_ZERO_RE = /\b(douleurs?|genes?) ?:? ?0( ?\/ ?10)?(?![\d,.])/g;
+const PAIN_NEG_RE = /\b(pas d|pas de|pas eu|plus de|plus aucune?|aucune?|sans|zero|ni) (la moindre |de |d |grosse |vraie |vraiment de )?(douleurs?|mal|genee?s?|blessures?)\b(?! qu)/g;   // « plus de douleur que lundi » : une alerte
+const PAIN_BUT_RE = /\b(sauf|mais|a part|hormis|par contre|en revanche|excepte)\b/;
 function painInNotes(text) {
-  const t = normName(text).replace(/\bpas mal\b/g, ' ').replace(/['’]/g, ' ');
-  return PAIN_RE.test(t);
+  const t = normName(text).replace(/\bpas mal\b/g, ' ').replace(/['’]/g, ' ').replace(PAIN_ADVERB_RE, ' ');
+  // Phrase par phrase : une négation n'efface que la sienne, et jamais suivie d'une restriction
+  return t.split(/[.!?;\n]+/).some(p => PAIN_RE.test(PAIN_BUT_RE.test(p) ? p : p.replace(PAIN_NEG_RE, ' ').replace(PAIN_ZERO_RE, ' ')));
 }
 
 // ── Synthèse d'une séance ───────────────────────────────────
