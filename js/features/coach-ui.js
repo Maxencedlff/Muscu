@@ -909,9 +909,9 @@ function coachSessionCell(uid, row) {
           </button></div>`;
 }
 
-// Carte de tête de la fiche (refonte Coach v2) : sa dernière séance illustrée (nom, date, chiffres, records, vignette
-// du groupe travaillé), qui s'ouvre si elle est chargée, puis ses 7 derniers jours en pastilles comme la semaine de
-// l'accueil (aujourd'hui à droite). Mêmes données que la liste de ses séances : rien de nouveau n'est montré.
+// Carte « Dernière séance » de la fiche (refonte Coach v2) : sa dernière séance illustrée (nom, date et il y a combien de
+// jours, chiffres, records, vignette du groupe travaillé), qui s'ouvre si elle est chargée. Ses exercices en clair
+// suivent (coachLastLinesHtml) ; sa semaine est au-dessus (coachThisWeekHtml, js/features/coach-week-ui.js).
 function coachStudentHeroHtml(uid) {
   const st = coachStudent(uid);
   if (!st) return '';
@@ -925,7 +925,8 @@ function coachStudentHeroHtml(uid) {
   const facts = s ? [publicMetaLine(s), vol > 0 ? fmtVolume(vol) : ''].filter(Boolean).join(' · ') : '';
   const recs = Array.isArray(s?.records) ? s.records.length : 0;
   const g = studentLastGroup(st);
-  const when = ls ? capitalize(fmtDate(ls.done_at)).replace(/ /g, '\u00a0') : '';
+  const d = ls ? Math.max(0, daysAgo(ls.done_at)) : 0;
+  const when = ls ? `${capitalize(fmtDate(ls.done_at)).replace(/ /g, '\u00a0')}${d >= 2 ? ` · ${coachAgoShort(d)}` : ''}` : '';
   const text = `
             <span class="cstu-hero__text">
               <span class="cstu-hero__eyebrow">Dernière séance</span>
@@ -938,24 +939,8 @@ function coachStudentHeroHtml(uid) {
   const top = row
     ? `<button class="cstu-hero__last" data-action="coach-open-session" data-uid="${esc(uid)}" data-id="${esc(row.id)}">${text}${icon('chevron.right', 16)}</button>`
     : `<div class="cstu-hero__last">${text}</div>`;
-  const days = studentDays(st);
-  let week = '';
-  if (days) {
-    const now = Date.now();
-    const dots = days.map((x, i) => {
-      const d = new Date(now); d.setDate(d.getDate() - (6 - i));
-      return weekDayHtml(WEEK_DAYS[(d.getDay() + 6) % 7], x > 0, i === 6);
-    }).join('');
-    const on = days.map((x, i) => { const d = new Date(now); d.setDate(d.getDate() - (6 - i)); return x ? WEEK_NAMES[(d.getDay() + 6) % 7] : ''; }).filter(Boolean);
-    week = `
-          <div class="cstu-hero__week">
-            <span class="cstu-hero__week-head"><span class="cstu-hero__eyebrow">Jours de séance</span><span class="cstu-hero__count num" aria-hidden="true"><b>${days.filter(Boolean).length}</b> sur 7</span></span>
-            <span class="week__days" aria-hidden="true">${dots}</span>
-            <span class="visually-hidden">${on.length ? `${on.length} sur les 7 derniers jours : ${on.join(', ')}.` : 'Aucun sur les 7 derniers jours.'}</span>
-          </div>`;
-  }
   return `
-        <div class="cstu-hero${ls && g ? '' : ' cstu-hero--noart'}">${top}${week}</div>`;
+        <div class="cstu-hero${ls && g ? '' : ' cstu-hero--noart'}">${top}</div>`;
 }
 
 function renderCoachStudent(uid) {
@@ -988,8 +973,11 @@ function renderCoachStudent(uid) {
           ${personAvatar(p, 'l')}
           <span><span class="coach-join__name" role="heading" aria-level="1" data-echo-title>${nameBreakHtml(personName(p))}</span><span class="coach-join__sub">${sinceText(p) ? `Élève depuis le ${esc(sinceText(p))}` : 'Élève'}</span></span>
         </div>
+        ${coachTodoHtml(uid)}
+        ${coachThisWeekHtml(uid)}
         ${coachStudentHeroHtml(uid)}
-        ${coachWeekSummaryHtml(uid)}
+        ${coachLastLinesHtml(uid)}
+        ${coachWeekRecordsHtml(uid)}
         ${coachExProgressCellHtml(uid)}
         ${chatCellHtml(uid)}
         ${visioCellHtml(uid)}

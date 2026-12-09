@@ -28,6 +28,7 @@ coach-web/js/desk/media.js        vidéo et message vocal d'un bilan, déchiffr�
 coach-web/js/desk/shell.js  cadre : barre latérale, barre d'onglets en bas, icônes, annonces
 coach-web/js/desk/dashboard.js, student.js   les deux écrans (gabarits HTML, tout texte reçu passe par esc())
 coach-web/js/desk/loads.js  bloc « Charges par exercice » de la fiche Semaines (courbe, bulle, liste des exercices)
+coach-web/js/desk/week.js   haut de la fiche Semaines : « Cette semaine » depuis lundi, À traiter, dernière séance en clair (docs/COACH_FICHE_ELEVE.md)
 coach-web/js/desk/checkins-model.js  vague 2 : logique pure des bilans (éditeur, comparaison, colonnes, signal)
 coach-web/js/desk/templates.js       vague 2 : écran « Mes bilans » (#/bilans), éditeur, glisser-déposer
 coach-web/js/desk/review.js          vague 2 : onglet Bilans de la fiche, liste « Bilans reçus » (#/bilans-recus)

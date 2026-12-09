@@ -1,0 +1,115 @@
+// ═══════════════════════════════════════════════════════════
+//  Fiche d'un élève : « Cette semaine » et sa dernière séance en clair, lisibles en 2 secondes (retour du coach
+//  Thibault, 09/12/2026 : « pour voir ce qu'il a fait, je dois aller dans le programme puis dans la séance, en petit »).
+//  Logique pure, sans DOM ni serveur, partagée par l'app (js/features/coach-week-ui.js) et le site du coach
+//  (coach-web/js/desk/student.js). Contrat et inventaire des données : docs/COACH_FICHE_ELEVE.md.
+//
+//  - « Cette semaine » = depuis lundi 0 h (heure de l'appareil), la semaine du calendrier comme l'accueil et le tableau
+//    Semaine par semaine du site ; plus les « 7 derniers jours » glissants dans la fiche (le coach dit « depuis lundi »).
+//  - Seulement les séances que le coach a déjà reçues (coach_student_sessions, pages de 30) : aucun appel nouveau.
+//    Semaine pas entièrement reçue (plus de 30 séances depuis lundi) : `covered` faux, l'écran écrit « 30 et plus ».
+//  - D'habitude : médiane des 3 semaines d'avant, seulement si elles sont reçues en entier.
+//  - Dernière séance : chaque exercice avec sa meilleure série de travail (la plus lourde, puis le plus de reps ; une
+//    machine d'assistance : la plus petite aide) et la flèche contre la dernière fois (exerciseTrend de
+//    js/data/session-review.js, la même que la page de la séance).
+//  - À traiter : phase qui finit sans suite prévue (coachPhaseTodo, repris par le site : deskPhaseTodo).
+// ═══════════════════════════════════════════════════════════
+'use strict';
+
+const CW_LINES_MAX = 8;        // exercices montrés de la dernière séance ; au-delà « Et 4 autres exercices »
+const CW_HABIT_WEEKS = 3;      // habitude : médiane des 3 semaines d'avant
+const CW_PHASE_SOON = 7;       // phase qui finit dans 7 jours ou moins sans suite : à prévoir
+
+// Minuit local du jour de ts décalé de `days` jours du calendrier (setDate : 23 ou 25 h au changement d'heure)
+function cwDayStart(ts, days = 0) { const d = new Date(ts); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + days); return d.getTime(); }
+// Lundi 0 h de la semaine de ts
+function coachWeekStart(ts) { const back = (new Date(ts).getDay() + 6) % 7; return cwDayStart(ts, -back); }
+
+// rows : séances reçues [{ id, doneAt, s }] (du plus récent au plus ancien, coachSessions) ; complete : toutes reçues.
+// → { start, done, covered, days: [7 nombres, lundi → dimanche], volume, records: [{ ex, r, at }], habit, lastAt,
+//     daysSince, rows (séances de la semaine, de la plus récente) }
+function coachWeekSummary(rows, { now = Date.now(), complete = false } = {}) {
+  const list = (rows || []).filter(r => r && Number.isFinite(r.doneAt)).slice().sort((a, b) => b.doneAt - a.doneAt);
+  const start = coachWeekStart(now), end = cwDayStart(start, 7);
+  const oldest = list.length ? list[list.length - 1].doneAt : Infinity;
+  const week = list.filter(r => r.doneAt >= start && r.doneAt < end);
+  const days = Array(7).fill(0);
+  week.forEach(r => { const i = Math.round((cwDayStart(r.doneAt) - start) / 86_400_000); if (i >= 0 && i < 7) days[Math.min(6, i)]++; });
+  const volume = Math.round(week.reduce((a, r) => a + (reviewVolume(r.s?.exercises, reviewBodyKg(r.s)) || 0), 0));
+  const records = [];
+  week.forEach(r => (Array.isArray(r.s?.records) ? r.s.records : []).forEach(x => records.push({ ex: x.ex, r: x, at: r.doneAt })));
+  records.sort((a, b) => (NOTED_RANK[b.r.kind] - NOTED_RANK[a.r.kind]) || (b.at - a.at));
+  let habit = null;
+  const habitFrom = cwDayStart(start, -7 * CW_HABIT_WEEKS);
+  if (complete || oldest < habitFrom) {
+    const counts = Array.from({ length: CW_HABIT_WEEKS }, (_, k) => {
+      const a = cwDayStart(start, -7 * (k + 1)), b = cwDayStart(start, -7 * k);
+      return list.filter(r => r.doneAt >= a && r.doneAt < b).length;
+    });
+    // Arrivé il y a moins de 3 semaines (aucune séance avant) : pas d'habitude inventée
+    if (list.some(r => r.doneAt < start)) habit = progressMedian(counts);
+  }
+  const lastAt = list.length ? list[0].doneAt : null;
+  return { start, done: week.length, covered: complete || oldest < start, days, volume, records, habit, lastAt,
+    daysSince: lastAt === null ? null : Math.max(0, daysAgo(lastAt, now)), rows: week };
+}
+
+// Meilleure série de travail d'un exercice fait : { kg, reps } (kg 0 : au poids du corps sans lest), null sinon
+function cwBestSet(ex) {
+  const sets = doneSets(ex);
+  if (!sets.length) return null;
+  const aid = loadKind(ex) === 'aide';
+  let best = null;
+  for (const s of sets) {
+    const kg = parseFloat(s.weight) || 0, reps = parseInt(s.reps) || 0;
+    const better = !best || (aid ? (kg < best.kg) : (kg > best.kg)) || (kg === best.kg && reps > best.reps);
+    if (better) best = { kg, reps };
+  }
+  return best;
+}
+
+// Dernière séance en clair : row = la séance, rows = ses séances reçues (comparaison).
+// → { lines: [{ name, kind: 'load' | 'reps' | 'other' | 'none', kg, reps, sets, aid, trend }], more }
+//   load : charge × reps ; reps : poids du corps, meilleure série ; other : durée, distance, cardio (séries comptées) ;
+//   none : prévu dans la séance, rien de fait.
+function coachSessionLines(row, rows, max = CW_LINES_MAX) {
+  if (!row?.s) return { lines: [], more: 0 };
+  const rv = sessionReview(row, rows || []);
+  const all = rv.exercises.map(x => {
+    const e = x.ex, sets = doneSets(e).length || workSets(e.sets).length;
+    const base = { name: e.name, sets, trend: x.trend || null, aid: false, kg: 0, reps: 0 };
+    if (measureOf(e) !== 'reps') return { ...base, kind: workSets(e.sets).length ? 'other' : 'none' };
+    const b = cwBestSet(e);
+    if (!b) return { ...base, kind: 'none', sets: 0 };
+    return { ...base, kind: b.kg > 0 ? 'load' : 'reps', kg: b.kg, reps: b.reps, aid: loadKind(e) === 'aide' };
+  });
+  return { lines: all.slice(0, max), more: Math.max(0, all.length - max) };
+}
+
+// Fin d'une phase : daysLeft compte aujourd'hui (phaseProgress) ; « aujourd'hui », « demain », « dans 3 jours »
+function coachEndsIn(daysLeft) {
+  const n = Math.max(0, daysLeft - 1);
+  return n === 0 ? 'aujourd\'hui' : n === 1 ? 'demain' : `dans ${n} jours`;
+}
+// Suite à prévoir : phase en cours qui finit dans 7 jours ou moins sans phase suivante, ou dernière phase terminée
+// → { kind: 'phase-end' | 'phase-done', text } ; null sinon (serveur sans planification compris)
+function coachPhaseTodo(phases, now = Date.now()) {
+  if (!Array.isArray(phases) || !phases.length) return null;
+  const today = localISO(now), cur = planCurrent(phases, today);
+  if (planNext(phases, today)) return null;
+  if (cur) {
+    const left = phaseProgress(cur, today).daysLeft;
+    if (left > CW_PHASE_SOON) return null;
+    return { kind: 'phase-end', text: `Fin de phase ${coachEndsIn(left)} : prévoir la suite` };
+  }
+  return { kind: 'phase-done', text: 'Phase terminée : prévoir la suite' };
+}
+
+// « il y a 2 j » court pour une case : aujourd'hui, hier, « il y a 3 j », puis « il y a 2 sem. »
+function coachAgoShort(daysSince) {
+  if (daysSince === null || daysSince === undefined) return null;
+  if (daysSince <= 0) return 'aujourd\'hui';
+  if (daysSince === 1) return 'hier';
+  if (daysSince < 14) return `il y a ${daysSince} j`;
+  return `il y a ${Math.floor(daysSince / 7)} sem.`;
+}

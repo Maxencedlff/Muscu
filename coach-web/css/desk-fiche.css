@@ -1,0 +1,14 @@
+/* Fiche d'un élève : « Cette semaine », À traiter et dernière séance en clair (js/desk/week.js, docs/COACH_FICHE_ELEVE.md) */
+.cw-desk { margin-bottom: 22px; }
+.cw-desk > .gh .muted { font-weight: 400; }
+.cw-stats { margin-bottom: 18px; }
+.cols.cw-cols { grid-template-columns: minmax(0, 1fr) 300px; }
+.cw-ex .grow { min-width: 0; overflow-wrap: anywhere; }
+.cw-ex .v { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+.cw-tr { font-size: 13.5px; font-weight: 600; min-width: 74px; text-align: right; }
+.cw-todo-b { order: 2; }   /* à droite sur grand écran, en premier dessous (ordre du document : le plus urgent d'abord) */
+.cw-todo { color: inherit; text-decoration: none; }
+.cw-todo:hover { background: var(--fill); }
+.cw-todo .i { color: var(--label3); }
+@media (max-width: 1239px) { .cols.cw-cols { grid-template-columns: minmax(0, 1fr); } .cw-todo-b { order: 0; } }
+@media (max-width: 520px) { .cw-ex { flex-wrap: wrap; } .cw-ex .v { margin-left: auto; } }

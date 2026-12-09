@@ -2,8 +2,8 @@
 - Mes élèves : un signal par élève, lisible d'un coup d'œil (↑ records en vert, à relancer en orange, le reste en
   gris), 3 lignes au plus par élève, tri (nouveautés, à relancer, records, les autres) dit sous la liste ;
 - pas de fausse alerte : un élève en décharge qui s'entraîne moins n'est pas « en baisse » ;
-- fiche d'un élève : « 7 derniers jours » en tête (séances faites sur prévues, records avec l'exercice, dernière
-  séance qui s'ouvre), signal orange repris pour l'élève à relancer ;
+- fiche d'un élève : « Cette semaine », depuis lundi, en tête (séances faites sur prévues, records avec l'exercice,
+  dernière séance qui s'ouvre et ses exercices en clair), « À traiter » pour l'élève à relancer ;
 - serveur sans coach_progress (PGRST202) : les séances des élèves actifs sont lues page par page, les records
   apparaissent quand même, aucune erreur ;
 - aucune action au pointerdown, cibles de 44 pt, aucun texte coupé, pas de défilement horizontal.
@@ -182,30 +182,31 @@ def t_fiche(bench, eng, dev, theme):
         # Léa : un toucher depuis la liste
         go(page, "'coach-students'", '.coach-students-view .coach-student-row[data-signal="records"]')
         page.locator('.coach-student-row', has_text='lea').click()
-        page.wait_for_selector('.coach-student-view .progress-week')
+        page.wait_for_selector('.coach-student-view .cw-week')
         settle(page)
+        # Retour du coach Thibault (09/12) : « Cette semaine », depuis lundi (mercredi 25 : Léa a fait mardi, avec 2 records)
         first = page.evaluate("document.querySelector('.coach-student-view .scr .group-title')?.textContent.trim()")
-        R.check(first == '7 derniers jours', f'{t} fiche : « 7 derniers jours » en tête ({first!r})')
-        wk = page.inner_text('.coach-student-view .progress-week')
-        R.check('3 sur 4' in wk and 'Prévues : Sèche 4 jours' in wk, f'{t} fiche : séances faites sur prévues ({wk!r})')
-        R.check('Squat' in wk and 'Tractions' in wk and '105 kg' in wk and 'avant 100 kg' in wk, f'{t} fiche : records avec l\'exercice')
-        R.check(page.locator('.progress-week .review-rec').count() == 3, f'{t} fiche : les 3 records, comme les cartes des séances')
-        # Retours de Sophie (26/11) : plus de mini-barres « 0 0 6 6 par 7 jours », la semaine d'avant dite en mots
-        R.check(page.locator('.progress-week .wkbars').count() == 0 and 'par 7 jours' not in wk, f'{t} fiche : plus de mini-barres ({wk!r})')
-        R.check(page.locator('.coach-student-view .progress-week + .group-foot').count() == 0, f'{t} fiche : plus de pied qui répète la rangée de jours')
-        # Coach v2 : la dernière séance passe dans la carte de tête, illustrée (vignette décorative), au-dessus des
-        # « 7 derniers jours », avec ses jours d'entraînement en pastilles (aujourd'hui à droite)
+        R.check(first == 'Cette semaine depuis lundi', f'{t} fiche : « Cette semaine » en tête ({first!r})')
+        tiles = page.inner_text('.coach-student-view .cw-tiles')
+        R.check('1 sur 4' in tiles and 'prévues : Sèche 4 jours' in tiles and 'Hier' in tiles, f'{t} fiche : séances faites sur prévues, dernière séance ({tiles!r})')
+        wk = page.inner_text('.coach-student-view .cw-records')
+        R.check('Squat' in wk and '105 kg' in wk and 'avant 100 kg' in wk and 'Tractions' not in wk, f'{t} fiche : records depuis lundi avec l\'exercice ({wk!r})')
+        R.check(page.locator('.cw-records .review-rec').count() == 2, f'{t} fiche : les 2 records de la semaine')
+        R.check(page.locator('.progress-week .wkbars').count() == 0, f'{t} fiche : pas de mini-barres')
+        aria = page.get_attribute('.coach-student-view .cw-week', 'aria-label') or ''
+        R.check(aria.startswith('Cette semaine : 1 séance sur 4 prévues (mardi)') and '2 records' in aria, f'{t} fiche : une phrase pour VoiceOver ({aria!r})')
+        R.check(page.locator('.cw-days .week__day').count() == 7, f'{t} fiche : 7 jours en pastilles, lundi à gauche')
+        # La dernière séance en carte, sous la semaine, puis ses exercices en clair (charge × reps)
         hero = page.locator('.coach-student-view .cstu-hero')
         ht = hero.inner_text()
-        R.check(hero.count() == 1 and 'Dernière séance' in ht and 'Haut' in ht and 'hier' in ht.lower(), f'{t} fiche : dernière séance en carte de tête ({ht!r})')
-        R.check(page.evaluate("(() => { const h = document.querySelector('.cstu-hero'), w = document.querySelector('.progress-week'); return !!(h && w && (h.compareDocumentPosition(w) & Node.DOCUMENT_POSITION_FOLLOWING)); })()"),
-                f'{t} fiche : carte de tête avant les 7 derniers jours')
+        R.check(hero.count() == 1 and 'Dernière séance' in ht and 'Haut' in ht and 'hier' in ht.lower(), f'{t} fiche : dernière séance en carte ({ht!r})')
+        R.check(page.evaluate("(() => { const w = document.querySelector('.cw-week'), h = document.querySelector('.cstu-hero'); return !!(h && w && (w.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING)); })()"),
+                f'{t} fiche : la semaine avant la dernière séance')
         img = hero.locator('img.cstu-hero__img')
         R.check(img.count() == 1 and (img.get_attribute('src') or '').startswith('img/muscles/') and img.get_attribute('alt') == '' and img.get_attribute('aria-hidden') == 'true',
                 f'{t} fiche : vignette du groupe travaillé, décorative ({img.count()})')
-        R.check(hero.locator('.week__day').count() == 7 and hero.locator('.week__days').get_attribute('aria-hidden') == 'true'
-                and 'sur les 7 derniers jours' in hero.locator('.cstu-hero__week .visually-hidden').text_content(), f'{t} fiche : 7 jours en pastilles, lus en une phrase')
-        R.check(page.locator('.progress-week [data-action="coach-open-session"]').count() == 0, f'{t} fiche : la dernière séance n\'est plus répétée dans le groupe')
+        ex = page.inner_text('.coach-student-view .cw-exs')
+        R.check('Squat' in ex and '100 kg × 5' in ex.replace('\u00a0', ' '), f'{t} fiche : exercices de la dernière séance en clair ({ex!r})')
         layout(page, t, 'Fiche de Léa')
         shot(page, LOT, f'2-fiche-lea-{t}')
         # La dernière séance s'ouvre (2e toucher)
@@ -213,12 +214,14 @@ def t_fiche(bench, eng, dev, theme):
         page.wait_for_selector('.coach-session-view')
         settle(page)
         R.check('Haut' in page.inner_text('.coach-session-view .scr-title'), f'{t} dernière séance ouverte')
-        # Tom : le signal orange repris en tête, pas de record
-        go(page, f"makeRoute('coach-student', '{ids['tom']}')", '.coach-student-view .progress-week')
+        # Tom : « À traiter » en tête (9 jours sans séance), semaine vide
+        go(page, f"makeRoute('coach-student', '{ids['tom']}')", '.coach-student-view .cw-week')
         settle(page)
-        wk = page.inner_text('.coach-student-view .progress-week')
-        R.check('9 jours sans séance' in wk and 'Aucun' in wk, f'{t} fiche de Tom ({wk!r})')
-        R.check(page.locator('.progress-week .progress-sig--warn').count() == 1, f'{t} fiche de Tom : en orange')
+        first = page.evaluate("document.querySelector('.coach-student-view .scr .group-title')?.textContent.trim()")
+        todo = page.inner_text('.coach-student-view .cw-todos')
+        R.check(first == 'À traiter' and '9 jours sans séance' in todo, f'{t} fiche de Tom : à relancer en tête ({first!r}, {todo!r})')
+        tiles = page.inner_text('.coach-student-view .cw-tiles')
+        R.check('Il y a 9 j' in tiles.replace('\u00a0', ' '), f'{t} fiche de Tom : dernière séance il y a 9 jours ({tiles!r})')
         layout(page, t, 'Fiche de Tom')
         shot(page, LOT, f'3-fiche-tom-{t}')
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')

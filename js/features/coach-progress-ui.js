@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════════
 //  Progression des élèves, écrans du coach : le signal de chaque ligne de Mes élèves, le tri et sa
-//  phrase d'explication, et le résumé « 7 derniers jours » en tête de la fiche d'un élève.
+//  phrase d'explication. Le haut de la fiche d'un élève (« Cette semaine », depuis lundi) : js/features/coach-week-ui.js.
 //  Règles (pures, testées) : js/data/coach-progress.js ; contrat : docs/COACH_SUIVI.md, « Progression ».
 //
 //  Une couleur, un sens : vert avec ↑ = record, orange = à relancer, gris = rien à faire. Le texte dit
@@ -10,7 +10,6 @@
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
-const PROGRESS_SUMMARY_RECORDS = 3;   // fiche : records listés, les suivants comptés (« Et 2 autres records »)
 const PROGRESS_SORT_FOOT = 'Ordre : nouveautés à lire, élèves à relancer, records des 7 derniers jours, puis les autres. Tes élèves ne se voient pas entre eux.';
 
 // Signal d'une ligne : « 2 records en 7 jours » (médaille), « 9 jours sans séance » (à relancer)…
@@ -119,53 +118,6 @@ function progressPlannedOf(uid) {
   const id = coachSendableProgrammes().find(x => normName(progMeta(x).name) === normName(cur.progName));
   const n = id ? progSessionsOf(data, id).length : 0;
   return n ? { n, name: cur.progName } : null;
-}
-
-// Séances des 7 derniers jours : valeur courte à droite (« 3 sur 4 », « 2 ») et une phrase dessous (« Prévues : Sèche 4
-// jours », « Les 7 jours d'avant : 6 », « 3 d'habitude »). Plus de mini-barres « 0 0 6 6 par 7 jours » : Sophie (coach,
-// 26/11) et deux juges ne les comprenaient pas ; la semaine d'avant est dite en mots.
-function progressSessionsCell(pr, planned, before = null) {
-  const value = planned ? `${pr.n7} sur ${planned.n}` : String(pr.n7);
-  const sub = planned ? `Prévues : ${planned.name}`
-    : before !== null ? `Les 7 jours d'avant : ${before}`
-    : pr.habit !== null && pr.habit >= 1 ? `${fmtNum(pr.habit)} d'habitude` : '';
-  const spoken = `${plural(pr.n7, 'séance', 'séances')}${planned ? ` sur ${planned.n} prévues, programme ${planned.name}` : ''}${!planned && sub ? `, ${sub}` : ''}`;
-  return `
-          <div class="cell progress-week__row" aria-label="${esc(`7 derniers jours : ${spoken}`)}" role="group">
-            <span class="cell__body"><span class="cell__title">Séances</span>${sub ? `<span class="cell__sub">${esc(sub)}</span>` : ''}</span>
-            <span class="cell__value num">${esc(value)}</span>
-          </div>`;
-}
-
-// Séances des 7 jours d'avant (du 13e au 7e jour avant aujourd'hui), comme le signal de la liste : un seul sens de
-// « semaine » partout. Seulement si ses séances reçues couvrent ces 14 jours ; null sinon
-function progressWeekBefore(uid) {
-  const f = coachSessions(uid), now = Date.now();
-  const oldest = f.rows[f.rows.length - 1]?.doneAt;
-  const covered = f.end || (oldest && new Date(oldest).getTime() <= progressDayStart(now, 13));
-  if (!f.rows.length || !covered) return null;
-  return progressWeekCount(f.rows.map(r => ({ at: new Date(r.doneAt).getTime() })), 1, now);
-}
-
-// Fiche d'un élève, sous la carte de tête : « 7 derniers jours » (glissants, panel vague 4 : « Cette semaine » se
-// confondait avec la semaine du calendrier de l'accueil). Le signal (seulement s'il dit autre chose que les lignes
-// en dessous : à relancer, stable), les séances faites sur prévues, les records avec l'exercice. La dernière séance
-// est dans la carte de tête (coachStudentHeroHtml, js/features/coach-ui.js).
-function coachWeekSummaryHtml(uid) {
-  const st = coachStudent(uid);
-  if (!st) return '';
-  const pr = coachStudentProgress(st), planned = progressPlannedOf(uid);
-  const sig = pr.tone === 'warn' || pr.kind === 'stable' ? `<div class="cell progress-week__sig" role="status">${progressSignalHtml(pr)}</div>` : '';
-  const recs = pr.records.slice(0, PROGRESS_SUMMARY_RECORDS).map(x => notedRecordCell(x.r)).join('');
-  const none = !pr.records.length && coachProgressFacts(uid)
-    ? '<div class="cell"><span class="cell__body"><span class="cell__title">Records</span></span><span class="cell__value">Aucun</span></div>' : '';
-  const more = pr.records.length > PROGRESS_SUMMARY_RECORDS
-    ? `<div class="cell"><span class="cell__sub">Et ${plural(pr.records.length - PROGRESS_SUMMARY_RECORDS, 'autre record', 'autres records')}, dans ses séances</span></div>` : '';
-  const sessions = progressSessionsCell(pr, planned, progressWeekBefore(uid));
-  // Sans pied « Aujourd'hui et les 6 jours d'avant » : la rangée de jours le montre déjà (2e tour des juges du 27/11)
-  return `
-        <div class="group-title">7 derniers jours</div>
-        <div class="group progress-week">${sig}${sessions}${recs}${none}${more}</div>`;
 }
 
 // En tête de Mes élèves : « 7 derniers jours » (glissants, comme le signal de chaque élève), trois chiffres d'un coup d'œil (records battus, élèves à relancer,

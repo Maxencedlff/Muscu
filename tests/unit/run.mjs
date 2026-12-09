@@ -113,6 +113,7 @@ const SCRIPTS = [
   'js/data/photo-link-phone.js',
   'js/data/profile-photo.js',
   'js/data/session-review.js',
+  'js/data/coach-week.js',
   'js/data/health-workouts.js',
   'js/data/health-export.js',
   'js/data/health-sleep.js',
@@ -2562,6 +2563,7 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 (await import('./seance-passee.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
 (await import('./nuit-app.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
 (await import('./coach-sent.mjs')).default({ test, run, reset, assert });
+(await import('./coach-week.mjs')).default({ test, run, assert, sameJSON });   // fiche élève : « Cette semaine » (retour de Thibault, 09/12)
 // Coach de l'app, relecture ligne à ligne du 08/12 : renvoi dans la minute, copies par élève, bilans, invitations…
 (await import('./coach-relecture.mjs')).default({ test, run, reset, assert, ROOT });
 // Erreur 50 : synchro des programmes à trois voies entre deux appareils du même compte

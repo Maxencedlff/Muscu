@@ -9,6 +9,7 @@
 //  la valeur du bilan dont la période tombe dans la semaine (deskCkWeekColumns, deskCkWeekValues).
 //  Pas, sommeil et cardio (vague 3) : trois colonnes seulement si l'élève les partage (health.shared), moyennes de la
 //  semaine sur les jours relevés (deskHealthWeek) ; sinon une phrase dans le pied du tableau ; serveur d'avant : rien.
+//  En tête (09/12, retour de Thibault) : « Cette semaine », depuis lundi, et la dernière séance en clair (js/desk/week.js).
 //  Onglet « Bilans » : js/desk/review.js ; vague 4 : « Programme » (js/desk/programme.js), « Nutrition »
 //  (js/desk/nutrition.js), « Messages » (js/desk/messages.js).
 // ═══════════════════════════════════════════════════════════
@@ -90,7 +91,6 @@ function deskStudentHtml(d, ui, tab = 'weeks') {
   const waist = deskMeasureSummary(d.measures).find(m => m.key === 'waist') || deskMeasureSummary(d.measures)[0] || null;
   const stats = `<div class="stats" aria-label="En bref">
     <div class="stat"><span class="l">${deskIcon('weight', 'xs')}Poids moyen (7 j)</span>${s.weight ? `<b>${deskKg(s.weight.avg)}<small>kg</small></b><span class="d muted">${s.weight.delta !== null ? `${esc(deskSigned(s.weight.delta, ' kg'))} en 1 sem.` : 'pas de pesée la semaine d\'avant'}</span>` : `<b class="faint">—</b><span class="d muted">${ctx.weightShared ? 'aucune pesée en 7 jours' : 'non partagé'}</span>`}</div>
-    <div class="stat"><span class="l">${deskIcon('programmes', 'xs')}Séances</span><b>${s.sessions}</b><span class="d muted">semaine en cours</span></div>
     <div class="stat"><span class="l">${deskIcon('diet', 'xs')}Diète suivie</span>${s.diet ? `<b>${s.diet.ok}<small>j sur 7</small></b><span class="d muted">semaine ${s.diet.week}</span>` : `<b class="faint">—</b><span class="d muted">${ctx.dietShared ? 'rien de noté' : 'non partagée'}</span>`}</div>
     <div class="stat"><span class="l">${deskIcon('water', 'xs')}Eau</span>${s.water !== null ? `<b>${deskKg(s.water)}<small>L par jour</small></b><span class="d muted">semaine dernière</span>` : `<b class="faint">—</b><span class="d muted">${ctx.dietShared ? 'rien de noté' : 'non partagée'}</span>`}</div>
     <div class="stat"><span class="l">${deskIcon('trophy', 'xs')}Records</span><b>${s.records}</b><span class="d muted">en 4 semaines</span></div>
@@ -110,7 +110,7 @@ function deskStudentHtml(d, ui, tab = 'weeks') {
       ? `<div class="group">${deskMeasureSummary(d.measures).map(m => `<div class="row"><div class="grow">${esc(m.label)}</div><div class="v num"><span class="strong">${esc(fmtNum(m.cm, 1))} cm</span>${m.delta !== null ? ` <span class="muted">${esc(deskSigned(m.delta))}</span>` : ''}</div></div>`).join('')}</div><div class="gfoot">Dernière mesure et écart depuis la première partagée.</div>`
       : `<div class="group"><div class="row"><div class="grow muted">${d.measures?.shared ? 'Aucune mesure partagée pour l\'instant.' : 'Mensurations non partagées.'}</div></div></div>`}</section>
   </div>`;
-  return `${head}<div role="tabpanel" id="panel-weeks" aria-labelledby="tab-weeks">${stats}<div class="cols wkc"><div class="tbl-col"><h2 class="gh">Semaine par semaine</h2>${table}</div>${panel}</div></div>`;
+  return `${head}<div role="tabpanel" id="panel-weeks" aria-labelledby="tab-weeks">${deskThisWeekHtml(d, r)}<h2 class="gh">En bref</h2>${stats}<div class="cols wkc"><div class="tbl-col"><h2 class="gh">Semaine par semaine</h2>${table}</div>${panel}</div></div>`;
 }
 
 // Tableau plus large que son cadre (beaucoup de colonnes partagées) : la colonne Semaine reste collée à gauche (CSS) et

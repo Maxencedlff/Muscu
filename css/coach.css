@@ -735,3 +735,25 @@ html.type-xl .cdiet__key { white-space: normal; }
   box-shadow: 0 0 0 8px var(--bg), 0 -12px 16px 8px var(--bg); }
 /* Bouton collé encore inactif (« Choisis des élèves ») : fond opaque, le texte de l'aperçu ne passe pas au travers */
 .diet-send-view #dietSendGo:disabled { opacity: 1; background: var(--cell); color: var(--label2); }   /* --cell : opaque en clair (#FFF) et en sombre (#1C1C1E) ; --fill est transparent */
+
+/* ── Fiche d'un élève : « Cette semaine », À traiter, dernière séance en clair (js/features/coach-week-ui.js) ── */
+.cw-since { font-weight: 400; color: var(--label2); text-transform: none; }
+.cw-week .cw-tiles { margin-top: 0; }
+.cw-week .tile__val small { font-size: .8em; font-weight: 600; color: var(--label2); }
+.cw-week .tile__val .medal { vertical-align: -2px; }
+.cw-week .progress-week { margin-top: 8px; }
+.cw-days { display: block; padding: 10px 16px 12px; }
+.cw-days .week__days { margin-top: 0; width: 100%; }
+.cw-week .tile__delta { font-weight: 400; white-space: normal; }
+.cw-todo .cell__title { font-weight: 600; }
+.cw-todo .cw-todo__icon { color: var(--label); }
+.cstu-hero + .cw-exs { margin-top: 8px; }
+.cw-ex { gap: 12px; }
+.cw-ex .cell__body { flex: 1; min-width: 0; }
+.cw-ex .cell__title { overflow-wrap: anywhere; }
+.cw-ex__val { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; flex-shrink: 0; text-align: right; }
+.cw-ex__set { font-size: var(--fs-body); font-weight: 600; color: var(--label); white-space: nowrap; }
+.cw-ex__val .review-trend { font-size: var(--fs-footnote); }
+.cw-ex--none .cell__title, .cw-ex--none .cw-ex__set { color: var(--label2); font-weight: 400; }
+html.type-xl .cw-ex { flex-wrap: wrap; }
+html.type-xl .cw-ex__val { align-items: flex-start; text-align: left; }

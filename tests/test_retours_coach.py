@@ -9,7 +9,7 @@
 - chiffres qui concordent : records de la liste = somme des cartes de séances ; volume de la carte de tête = volume de
   la séance ; pas de « 0 record » avant la lecture ;
 - inviter un élève : un geste crée ET partage, un code encore bon est repris (aucun doublon) ;
-- textes : validation du rôle, « 7 derniers jours » sans mini-barres, note du volume sans jargon ;
+- textes : validation du rôle, « Cette semaine » sans mini-barres, note du volume sans jargon ;
 - fourchette 8–12 : le bas est une vraie valeur (pas un texte d'exemple), et part dans l'envoi (repMin) ;
 - juges : « Lourde / Allégée » en français, palier conseillé mis en avant, compteurs de l'onglet Coach qui s'additionnent.
 
@@ -295,9 +295,9 @@ def t_fiche(bench, eng, dev, theme):
         R.check('lest ajouté' not in foot and 'aide déduite' not in foot and foot.startswith('Volume : charge × reps'), f'{t} note du volume sans jargon ({foot!r})')
         page.evaluate('goBack()')
         settle(page)
-        # 7 derniers jours : une phrase, plus de mini-barres
-        wk = page.inner_text('.progress-week')
-        R.check(page.locator('.progress-week .wkbars').count() == 0 and 'par 7 jours' not in wk and "Les 7 jours d'avant" in wk, f'{t} 7 derniers jours en mots ({wk!r})')
+        # Cette semaine (depuis lundi, retour de Thibault du 09/12) : des cases en mots, plus de mini-barres
+        wk = page.inner_text('.cw-week')
+        R.check(page.locator('.cw-week .wkbars').count() == 0 and 'par 7 jours' not in wk and 'Séance' in wk and 'Dernière séance' in wk, f'{t} cette semaine en mots ({wk!r})')
         # Courbe de charge
         cell = page.locator('[data-action="coach-ex-progress"]')
         R.check(cell.count() == 1 and 'Squat barre' in cell.inner_text(), f'{t} fiche : « Charges par exercice » ({cell.inner_text() if cell.count() else ""!r})')

@@ -17,10 +17,10 @@ const DESK_TODO_SHOWN = 2;     // lignes « À faire » d'un élève dans la lis
 
 // ── Jours et semaines ───────────────────────────────────────
 
-// Minuit local du jour de ts, décalé de `days` jours du calendrier (setDate : 23 ou 25 h au changement d'heure)
-function deskDayStart(ts, days = 0) { const d = new Date(ts); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + days); return d.getTime(); }
-// Lundi 0 h de la semaine de ts (semaine du lundi au dimanche, comme en France)
-function deskWeekStart(ts) { const d = new Date(ts); const back = (d.getDay() + 6) % 7; return deskDayStart(ts, -back); }
+// Minuit local du jour de ts décalé de `days` jours, lundi 0 h de sa semaine : la règle de la fiche de l'app
+// (js/data/coach-week.js), une seule semaine du lundi au dimanche partout
+function deskDayStart(ts, days = 0) { return cwDayStart(ts, days); }
+function deskWeekStart(ts) { return coachWeekStart(ts); }
 // Numéro de semaine ISO 8601 (« S48 ») : la semaine du jeudi
 function deskIsoWeek(ts) {
   const d = new Date(ts), t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -62,25 +62,10 @@ function deskPhaseLine(phases, now) {
   if (last) return { text: `${phaseTitle(last)} terminée le ${fmtDate(planTs(phaseLastDay(last)), 'short')}`, short: phaseTitle(last), phase: null, week: 0, ended: last };
   return { text: 'Aucune phase', short: '', phase: null, week: 0 };
 }
-// Fin d'une phase : daysLeft compte aujourd'hui (phaseProgress, js/data/coach-plan.js) ; le dernier jour est donc dans
-// daysLeft − 1 jours : « aujourd'hui », « demain », « dans 3 jours » (comme la date affichée à côté)
-function deskEndsIn(daysLeft) {
-  const n = Math.max(0, daysLeft - 1);
-  return n === 0 ? 'aujourd\'hui' : n === 1 ? 'demain' : `dans ${n} jours`;
-}
-// Suite à prévoir (juges du 26/11) : phase en cours qui finit dans 7 jours ou moins sans phase suivante, ou dernière
-// phase terminée → { kind: 'phase-end' | 'phase-done', text } ; null sinon (serveur sans planification compris)
-function deskPhaseTodo(phases, now) {
-  if (!Array.isArray(phases) || !phases.length) return null;
-  const today = localISO(now), cur = planCurrent(phases, today);
-  if (planNext(phases, today)) return null;
-  if (cur) {
-    const left = phaseProgress(cur, today).daysLeft;
-    if (left > 7) return null;
-    return { kind: 'phase-end', text: `Fin de phase ${deskEndsIn(left)} : prévoir la suite` };
-  }
-  return { kind: 'phase-done', text: 'Phase terminée : prévoir la suite' };
-}
+// Fin d'une phase (« aujourd'hui », « demain », « dans 3 jours ») et suite à prévoir : la règle de la fiche de l'app
+// (js/data/coach-week.js), une seule pour les deux
+function deskEndsIn(daysLeft) { return coachEndsIn(daysLeft); }
+function deskPhaseTodo(phases, now) { return coachPhaseTodo(phases, now); }
 
 // Séances de chaque jour des 7 derniers (du plus ancien à aujourd'hui), null sans les faits de coach_progress
 function deskSessionDots(facts, now) {

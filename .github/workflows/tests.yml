@@ -272,6 +272,14 @@ jobs:
           PPL_ENGINES: ${{ matrix.engine }}
           HOME: /root
         run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_sante.py
+      # Fiche d'un élève, « Cette semaine » depuis lundi (retour de Thibault du 09/12, docs/COACH_FICHE_ELEVE.md) : 768, 1024
+      # et 1440 px, sombre et clair, sans séance, 500 séances et 60 exercices, double clic, hors ligne, onglet rechargé
+      - name: Fiche élève, cette semaine, ${{ matrix.engine }}
+        timeout-minutes: 6
+        env:
+          PPL_ENGINES: ${{ matrix.engine }}
+          HOME: /root
+        run: PPL_SCRATCH="$RUNNER_TEMP/ppl-tests" python -u tests/test_coach_web_fiche.py
       # Retours des juges du 26/11 (docs/COACH_WEB.md) : kcal objectif et prévu, fin de phase à prévoir, charge suivante,
       # photos sur ordinateur, tableau des semaines ; 1440 et 820 px tactile, sombre et clair (~1 min par moteur)
       - name: Retours des juges du 26/11, ${{ matrix.engine }}
