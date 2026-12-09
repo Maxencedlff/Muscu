@@ -1,6 +1,6 @@
 # Scripts bugs : catalogue des bugs possibles de MDLF Training
 
-*Mis à jour le 08/12/2026 (vague 2 : tests par propriétés T03, T31, T05). Source : 286 bugs réellement vécus (avril à décembre 2026) et 333 tests tirés du web et de GitHub, fusionnés sans doublon.*
+*Mis à jour le 09/12/2026 (piège mise_en_page, SB-441 ; vague 2 : tests par propriétés T03, T31, T05). Source : 286 bugs réellement vécus (avril à décembre 2026) et 333 tests tirés du web et de GitHub, fusionnés sans doublon.*
 
 ## À quoi ça sert
 
@@ -28,7 +28,7 @@ Les tests sont rangés **par famille de bug** (les six premières suivent la gri
 
 | Moyen | Ce que c'est |
 |---|---|
-| piège PPL_BUG=… | Le testeur de pièges (tools/scripts-bugs) rejoue les E2E existants, site du coach compris (lot « coach »), dans la situation piège, sans les réécrire : tue, onglet, reseau, lent, double, horloge, texte, deux. |
+| piège PPL_BUG=… | Le testeur de pièges (tools/scripts-bugs) rejoue les E2E existants, site du coach compris (lot « coach »), dans la situation piège, sans les réécrire : tue, onglet, reseau, lent, double, horloge, texte, deux, mise_en_page. |
 | E2E dédié | Un test Playwright écrit pour ce scénario (tests/test_*.py). |
 | unitaire | Test node:test (tests/unit/*.mjs) sur la logique ; « contrôle statique » = lecture du code (lint, recherche, contrat). |
 | propriété fast-check | Test par propriétés ou par modèle : des milliers de suites d'opérations tirées au hasard, avec un invariant à tenir. Depuis le 08/12 : tests/unit/proprietes.mjs (tirages à graine, PROP_SEED pour rejouer un échec, PROP_RUNS pour multiplier les cas), sans fast-check tant qu'aucune réduction automatique n'est nécessaire ; faux serveur des tests à deux appareils : tests/unit/faux-serveur.mjs. |
@@ -48,13 +48,13 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | **Deux appareils** | La même donnée modifiée, supprimée ou ajoutée sur l'iPhone et l'iPad (ou le site), synchros dans tous les ordres, une version d'avant sur l'un des deux. | Convergence, ni doublon, ni résurrection, ni perte ; l'ancien client n'efface rien. | propriété fast-check (fc.commands), PPL_BUG=deux (deux contextes Playwright sur le même compte), app_avant.sh | F03 |
 | **Double toucher** | Chaque bouton touché deux fois à 80 ms ; l'action relancée ou la cible changée pendant qu'elle est en vol. | Une seule exécution, résultat appliqué à la cible d'origine, demande tardive relancée, jamais perdue. | PPL_BUG=double, fc.scheduler, deux transactions SQL | F04 |
 | **Horloge** | Minuit franchi écran ouvert, 1er du mois, 31/12, changement d'heure, fuseau lointain, horloge de l'appareil décalée de ±60 s. | Dates, libellés relatifs, défis et minuteurs justes ; les minuteurs se calent sur l'heure réelle. | PPL_BUG=horloge (minuit, finmois, an, 3mois, fuseau) | F05 |
-| **iPhone SE et iPad** | Écran de 320 px, texte agrandi (AX33), iPad en paysage et en Split View, site à 412 px. | Rien de coupé, rien de caché sous une barre, aucun défilement en largeur. | PPL_BUG=texte, verif_ui --ux, test_textes_se.py | F06 |
+| **iPhone SE et iPad** | Écran de 320 px, texte agrandi (AX33), iPad en paysage et en Split View, site à 412 px. | Rien de coupé, rien de caché sous une barre, aucun défilement en largeur. | PPL_BUG=texte, PPL_BUG=mise_en_page, verif_ui --ux, test_textes_se.py | F06 |
 
 ## En chiffres
 
-- **440 tests** dans 27 familles : **281 P1**, 114 P2, 45 P3.
-- **État** : 151 déjà couverts, 117 en partie, 172 à faire.
-- **P1** : 148 couverts, 76 en partie, 57 à faire.
+- **441 tests** dans 27 familles : **282 P1**, 114 P2, 45 P3.
+- **État** : 151 déjà couverts, 118 en partie, 172 à faire.
+- **P1** : 148 couverts, 77 en partie, 57 à faire.
 - **Exigent un vrai iPhone** (ou le simulateur iOS) : 37 tests.
 
 | Famille | Tests | P1 | Couverts | En partie | À faire |
@@ -64,7 +64,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | [F03. Deux appareils, synchro et fusion](#f03) | 32 | 31 | 25 | 5 | 2 |
 | [F04. Double toucher, concurrence et réentrance](#f04) | 20 | 12 | 8 | 4 | 8 |
 | [F05. Horloge, dates et fuseaux](#f05) | 26 | 12 | 10 | 2 | 14 |
-| [F06. Petits écrans, texte agrandi et iPad](#f06) | 20 | 13 | 5 | 8 | 7 |
+| [F06. Petits écrans, texte agrandi et iPad](#f06) | 21 | 14 | 5 | 9 | 7 |
 | [F07. Séance : état retenu, minuteurs et sons](#f07) | 20 | 8 | 5 | 4 | 11 |
 | [F08. Règles métier, calculs et unités](#f08) | 26 | 12 | 10 | 10 | 6 |
 | [F09. Saisie, textes, Unicode et import](#f09) | 20 | 9 | 7 | 6 | 7 |
@@ -595,7 +595,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 ## F06. Petits écrans, texte agrandi et iPad
 
-*Piège 6 « iPhone SE et iPad » : PPL_BUG=texte, verif_ui --ux, test_textes_se.py.* Chaque écran sur iPhone SE, en texte agrandi, sur iPad (paysage, Split View) et sur le site à 412 px : rien de coupé, rien de caché, aucun défilement en largeur.
+*Piège 6 « iPhone SE et iPad » : PPL_BUG=texte, PPL_BUG=mise_en_page, verif_ui --ux, test_textes_se.py.* Chaque écran sur iPhone SE, en texte agrandi, sur iPad (paysage, Split View) et sur le site à 412 px : rien de coupé, rien de caché, aucun défilement en largeur.
 
 ### Tous les écrans
 
@@ -603,6 +603,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 |---|---|---|---|---|---|---|---|
 | SB-113 | Textes coupés sur iPhone SE et en texte agrandi (noms d'exercice, « Entraînem/ent », pseudos, « 21 Séries » hors carte, tuiles « 54 min »…) | Chaque écran sur SE 320, AX23, AX33, Galaxy S8, Duo, iPad, site 412 et 1 240 px, pseudos de 30 caractères, deux thèmes : aucun scrollWidth > clientWidth, aucune ellipse hors liste blanche | toutes | vécu 08/11 à 06/12 (plus de 30 commits : 4d4bae15, 459f23df, 8769e1c2…) ; externe : https://itunes.apple.com/us/rss/customerreviews/id=516851502/sortby=mostrecent/json | P1 | piège PPL_BUG=texte + CI de nuit | en partie : tests/test_textes_se.py, tests/test_lot6.py, tests/test_ecrans_recents.py, tests/test_ipad.py ; reste à faire |
 | SB-114 | Changement de style global qui casse d'autres écrans (tuiles à 1,294 rem sur trois colonnes, marge de la barre d'onglets écrasée) | Comparaison visuelle de tous les écrans avant/après chaque changement CSS | toutes | vécu 09/11 (4d4bae15, ca6e3ab5) | P1 | CI de nuit | en partie : verif_ui (captures) ; reste à faire |
+| SB-441 | Mise en page cassée à une taille d'écran : page qui défile de côté, élément hors de l'écran, texte coupé net (sans « … ») ou par son cadre, texte qui dépasse de son bouton, de sa pastille ou de sa carte, texte caché sous un autre élément, deux textes qui se chevauchent ou se collent, texte écrasé en colonne | Chaque écran, sous-onglet et feuille visités par les E2E, app et site du coach, en haut puis en bas après défilement, sur 320, 390, 412, 820 et 1 440 px, clair et sombre : aucun constat (libellés des lecteurs d'écran, lignes masquées par une limite de lignes, barres fixes, feuilles ouvertes et éléments transparents écartés) | toutes, site coach | demande du 09/12 (même piège que Pépite) ; vécu 08/12 : noms sans espace hors de la colonne du site du coach (8db7f2cd), carte de reconnexion hors de l'écran (f35b2008) | P1 | piège PPL_BUG=mise_en_page + CI de nuit | en partie : piège PPL_BUG=mise_en_page chaque nuit (5 écrans, deux thèmes), mesure commune avec PPL_BUG=texte (tools/scripts-bugs/mesures.py) ; reste à faire : écrans qu'aucun E2E n'ouvre |
 
 ### Recouvrement
 

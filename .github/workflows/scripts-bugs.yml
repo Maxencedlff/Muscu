@@ -1,7 +1,8 @@
 name: Scripts bugs
 
 # Rejoue la suite E2E (tests/run_all.py) dans des situations piège : app tuée, réseau coupé ou lent, double toucher,
-# horloge à minuit / fin de mois / +3 mois / autre fuseau, texte agrandi sur iPhone SE, app en arrière-plan
+# horloge à minuit / fin de mois / +3 mois / autre fuseau, texte agrandi sur iPhone SE, app en arrière-plan, mise en page
+# de 320 à 1 440 px en clair et en sombre
 # (tools/scripts-bugs/README.md). Matrice piège × part ; chaque job dépose son resultat.json et ses captures, le job
 # « rapport » les rassemble en un rapport (artefact scripts-bugs-rapport, résumé du run).
 # Ne publie RIEN, ne touche pas à la prod, aucun secret : faux serveur des tests seulement. Jamais rouge pour un bug
@@ -13,7 +14,7 @@ on:
     inputs:
       pieges:
         description: 'Pièges (JSON), ex. ["tue","double","horloge:minuit"]'
-        default: '["tue","reseau","lent","double","horloge:minuit","horloge:finmois","horloge:fuseau","horloge:3mois","texte","onglet","deux"]'
+        default: '["tue","reseau","lent","double","horloge:minuit","horloge:finmois","horloge:fuseau","horloge:3mois","texte","onglet","deux","mise_en_page:se","mise_en_page:iphone","mise_en_page:android","mise_en_page:ipad","mise_en_page:ordi"]'
       parts:
         description: 'Parts (JSON), ex. [1,2,3,4] ; « sur » = nombre total de parts'
         default: '[1,2,3,4]'
@@ -27,8 +28,8 @@ on:
         description: 'Graine (vide = date du jour)'
         default: ''
       themes:
-        description: 'Thèmes (PPL_THEMES), ex. « dark » ou « light,dark »'
-        default: 'dark'
+        description: 'Thèmes (PPL_THEMES), ex. « dark » ou « light,dark » ; vide = dark, et light,dark pour mise_en_page'
+        default: ''
       captures:
         description: 'Capturer chaque écran relevé par le piège texte (1 = oui)'
         default: ''
@@ -84,7 +85,7 @@ jobs:
       fail-fast: false
       max-parallel: 12   # les 20 machines du compte restent partagées avec Tests
       matrix:
-        piege: ${{ fromJSON(github.event.inputs.pieges || '["tue","reseau","lent","double","horloge:minuit","horloge:finmois","horloge:fuseau","horloge:3mois","texte","onglet","deux"]') }}
+        piege: ${{ fromJSON(github.event.inputs.pieges || '["tue","reseau","lent","double","horloge:minuit","horloge:finmois","horloge:fuseau","horloge:3mois","texte","onglet","deux","mise_en_page:se","mise_en_page:iphone","mise_en_page:android","mise_en_page:ipad","mise_en_page:ordi"]') }}
         part: ${{ fromJSON(github.event.inputs.parts || '[1,2,3,4]') }}
     name: ${{ matrix.piege }} ${{ matrix.part }}
     defaults:
@@ -116,7 +117,8 @@ jobs:
           PPL_URL: http://localhost:8741/
           PPL_OLD_URL: http://localhost:8742/
           PPL_DEVICES: iPhone 13
-          PPL_THEMES: ${{ github.event.inputs.themes || 'dark' }}
+          # mise_en_page : clair et sombre (une bordure ou un fond qui ne se voit que dans un thème change la boîte d'un texte)
+          PPL_THEMES: ${{ github.event.inputs.themes || (startsWith(matrix.piege, 'mise_en_page') && 'light,dark' || 'dark') }}
           PPL_BUG_CAPTURES: ${{ github.event.inputs.captures }}
           PPL_JOBS: '3'
           PIEGE: ${{ matrix.piege }}

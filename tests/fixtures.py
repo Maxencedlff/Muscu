@@ -14,6 +14,12 @@ import datetime
 from zoneinfo import ZoneInfo
 import no_prod  # noqa: F401,E402  garde : aucune page de test ne joint le vrai Supabase (tests/no_prod.py)
 
+# Navigateurs muets : WebKit n'a pas de --mute-audio et joue par le serveur de son du système (WSLg sur le PC de
+# Maxence : le son de l'app sortait de ses enceintes pendant un test local). Serveur PulseAudio inexistant = aucun son,
+# pour WebKit comme pour Chromium ; sans effet sur la CI (pas de son).
+def env_muet():
+    return {**os.environ, 'PULSE_SERVER': 'unix:/nonexistent'}
+
 # ── Typographie française de l'app (frTypo, js/core/util.js) ──
 # L'app pose une espace fine insécable (U+202F) avant ? ! ; et une espace insécable (U+00A0, panel vague 4) avant : »,
 # après «, autour de « × » et entre un nombre et
@@ -660,9 +666,9 @@ class Bench:
     def browser(self, engine):
         if engine not in self.browsers:
             if engine == 'chromium':
-                self.browsers[engine] = self.p.chromium.launch(args=['--mute-audio'])
+                self.browsers[engine] = self.p.chromium.launch(args=['--mute-audio'], env=env_muet())
             else:
-                self.browsers[engine] = getattr(self.p, engine).launch()
+                self.browsers[engine] = getattr(self.p, engine).launch(env=env_muet())
         return self.browsers[engine]
 
     @contextlib.contextmanager
