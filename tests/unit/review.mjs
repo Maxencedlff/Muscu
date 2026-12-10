@@ -101,9 +101,9 @@ export default function ({ test, run, reset, assert, sameJSON }) {
       assert.equal(run(`painInNotes(${JSON.stringify(t)})`), false, t);
   });
 
-  // SB-441 (docs/SCRIPTS_BUGS.md) : douleur détectée à tort (négation, « mal » adverbe) ou ratée (majuscules, blessure
+  // SB-469 (docs/SCRIPTS_BUGS.md) : douleur détectée à tort (négation, « mal » adverbe) ou ratée (majuscules, blessure
   // courante, restriction après la négation, deux phrases) ; l'alerte « Douleur notée » de la fiche élève en dépend
-  test('relecture : douleur niée ou « mal dormi » sans alerte, vraie douleur jamais ratée (SB-441)', () => {
+  test('relecture : douleur niée ou « mal dormi » sans alerte, vraie douleur jamais ratée (SB-469)', () => {
     for (const t of ['Pas de douleur aujourd\'hui', 'Aucune douleur au genou', 'Sans douleur, top', 'Je n\'ai pas eu mal', 'Plus aucune gêne à l\'épaule',
       'Zéro douleur', 'Plus de douleur !', 'Douleur 0/10', 'Gêne : 0', 'Machine mal réglée', 'Mal placé le banc', 'Mal dormi, séance moyenne', 'J\'ai mal mangé hier', 'Mouvement mal exécuté sur la fin', 'Malgré la fatigue, bonne séance'])
       assert.equal(run(`painInNotes(${JSON.stringify(t)})`), false, t);

@@ -402,9 +402,10 @@ def static_server():
 
 
 def launch(pw, engine):
-    """Navigateur sans fenêtre ; Chromium muet (--mute-audio)."""
+    """Navigateur sans fenêtre et muet : --mute-audio pour Chromium, serveur de son inexistant pour tous (WebKit n'a pas
+    d'option muette ; voir fixtures.env_muet)."""
     args = ['--mute-audio'] if engine == 'chromium' else []
-    return getattr(pw, engine).launch(headless=True, args=args)
+    return getattr(pw, engine).launch(headless=True, args=args, env={**os.environ, 'PULSE_SERVER': 'unix:/nonexistent'})
 
 
 def open_desk(browser, url, *, width, height=900, theme='dark', touch=False, seed=True, login=True, fake_opts=None, apple='fake', checkins=False, v4=False, diete=False, health=False, host=False, pre=None, install=False, ctx_opts=None, sounds=False):

@@ -127,6 +127,10 @@ def t_hevy(bench, eng, dev, theme):
         cells = {c.split('\n')[0].strip(): c.split('\n')[-1].strip() for c in page.locator('.stats-ex .cell').all_inner_texts() if '\n' in c}
         R.check(cells.get('Record') == '82,5 kg × 8', f'{t} progrès : record {cells.get("Record")}')
         R.check(cells.get('Record 1RM est.', '').startswith('~104,5'), f'{t} progrès : 1RM {cells.get("Record 1RM est.")}')
+        # Quatre mesures (Charge max, Volume, 1RM est., Effort) : « Charge max » chevauchait « Volume » à 320 px (piège
+        # mise_en_page du 09/12)
+        mep = mise_en_page(page, '.stats-ex .seg-full')
+        R.check(not mep, f'{t} progrès : choix de la mesure bien placé {mep}')
         shot(page, LOT, f'progres-{t}')
         # Réimport du même fichier : rien à ajouter
         tab(page, 'train')

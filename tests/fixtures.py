@@ -14,6 +14,12 @@ import datetime
 from zoneinfo import ZoneInfo
 import no_prod  # noqa: F401,E402  garde : aucune page de test ne joint le vrai Supabase (tests/no_prod.py)
 
+# Navigateurs muets : WebKit n'a pas de --mute-audio et joue par le serveur de son du système (WSLg sur le PC de
+# Maxence : le son de l'app sortait de ses enceintes pendant un test local). Serveur PulseAudio inexistant = aucun son,
+# pour WebKit comme pour Chromium ; sans effet sur la CI (pas de son).
+def env_muet():
+    return {**os.environ, 'PULSE_SERVER': 'unix:/nonexistent'}
+
 # ── Typographie française de l'app (frTypo, js/core/util.js) ──
 # L'app pose une espace fine insécable (U+202F) avant ? ! ; et une espace insécable (U+00A0, panel vague 4) avant : »,
 # après «, autour de « × » et entre un nombre et
@@ -660,9 +666,9 @@ class Bench:
     def browser(self, engine):
         if engine not in self.browsers:
             if engine == 'chromium':
-                self.browsers[engine] = self.p.chromium.launch(args=['--mute-audio'])
+                self.browsers[engine] = self.p.chromium.launch(args=['--mute-audio'], env=env_muet())
             else:
-                self.browsers[engine] = getattr(self.p, engine).launch()
+                self.browsers[engine] = getattr(self.p, engine).launch(env=env_muet())
         return self.browsers[engine]
 
     @contextlib.contextmanager
@@ -765,6 +771,24 @@ def no_tour(page):
     """Visite de l'accueil qui suit les questions (js/features/tour.js) et mini-visites des parties : notées vues, visite
     fermée, pour les tests qui ne les vérifient pas (tests/test_tuto.py les vérifie)."""
     page.evaluate("data.tour = 'seen'; data.tips = Object.fromEntries(TIP_IDS.map(k => [k, 'seen'])); save(true); tourClose()")
+
+
+def mise_en_page(page, zone):
+    """Constats de la règle du piège mise_en_page (tools/scripts-bugs/mesures.py) dans une zone affichée : texte coupé,
+    caché, chevauché, collé, écrasé, hors de sa boîte ou de l'écran. [] si tout est bien placé. Chaque élément de la
+    zone (10 au plus) est amené à l'écran tour à tour : seule la partie affichée est mesurée."""
+    import sys as _sys
+    _d = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'scripts-bugs')
+    if _d not in _sys.path:
+        _sys.path.insert(0, _d)
+    from mesures import MESURE_JS
+    out = []
+    for i in range(min(page.locator(zone).count(), 10)):
+        # Au milieu de l'écran : au ras du bas, la ligne passerait sous une barre fixe (séance, onglets)
+        page.locator(zone).nth(i).evaluate("e => e.scrollIntoView({ block: 'center' })")
+        page.wait_for_timeout(150)
+        out += [f"{c['cle']} : {c['detail']}" for c in page.evaluate(MESURE_JS, {'dans': zone}) if f"{c['cle']} : {c['detail']}" not in out]
+    return out
 
 
 def shot(page, lot, name):

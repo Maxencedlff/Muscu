@@ -20,7 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { deuxAppareils } from './deux-appareils.mjs';
-import { forAll, runs } from './proprietes.mjs';
+import { forAll } from './proprietes.mjs';
 
 const REPO = 'Maxencedlff/Muscu';
 const MANIFEST = 'https://mdlf-ota.vercel.app/manifest.json';
@@ -97,7 +97,7 @@ export default function ({ test, assert, appContext, ROOT }) {
   test('scripts bugs T05 : données de la version publiée avant, relues par celle-ci puis rendues à l\'ancienne (aucune perte)', async () => {
     const v = await prepare();
     if (skip(v)) return;
-    await forAll(runs(8), async r => {
+    await forAll(8, async r => {
       const world = { now: Date.UTC(2026, 11, 1, 8) };
       const { FakeServer } = await import('./faux-serveur.mjs');
       const server = new FakeServer(world.now);
@@ -135,14 +135,14 @@ export default function ({ test, assert, appContext, ROOT }) {
     const rules = ['session-add', 'ex-add', 'prog-add'];
     const before = async devs => { for (const d of Object.values(devs)) { d.kit('createProgramme', `Base ${d.name}`); await d.sync(0); } };
     for (const versions of [{ A: v }, { B: v }]) {
-      await forAll(runs(8), async r => check(await scenario(r, { steps: r.int(20, 50), lose: 0, versions, before }), { rules, commonProfile: true }));
+      await forAll(8, async r => check(await scenario(r, { steps: r.int(20, 50), lose: 0, versions, before }), { rules, commonProfile: true }));
     }
   });
 
   test('scripts bugs T05 : champs inconnus de la version publiée avant jamais effacés par elle (séance, exercice, série, programme) (SB-231)', async () => {
     const v = await prepare();
     if (skip(v)) return;
-    await forAll(runs(6), async r => {
+    await forAll(6, async r => {
       let ids = null;
       // B (cette version) écrit des champs d'une version future ; A (N-1) les reçoit, travaille, resynchronise
       const before = async devs => {

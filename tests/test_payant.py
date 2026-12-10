@@ -469,6 +469,29 @@ def t_achat(bench, eng, dev, theme):
         R.check(page.evaluate('accessUntil()') is None, f'{t} code à vie : aucune date de fin')
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
+    # SB-447 (chasse du 10/12, piège tue) : l'app ou l'onglet tué pendant la saisie du code (aller le copier dans Mail)
+    # jetait la saisie. Brouillon gardé à chaque frappe, rendu à la réouverture de la feuille, jeté à la fermeture.
+    gift_on = "giftCodeInApp = () => true; Native.store.soon = false; navigate(makeRoute('paywall', 'end'))"
+    with bench.page(eng, dev, theme) as page:
+        open_app(page, theme, ppl_v2_today_json(), opts={'platform': 'android'})
+        page.evaluate(gift_on)
+        page.wait_for_selector('[data-action="pay-code"]')
+        page.click('[data-action="pay-code"]')
+        page.wait_for_selector('#payCode')
+        page.fill('#payCode', 'VTEK 7M2Q')
+        page.reload()
+        page.wait_for_selector('#app > *')
+        settle(page)
+        page.evaluate(gift_on)
+        page.wait_for_selector('[data-action="pay-code"]')
+        page.click('[data-action="pay-code"]')
+        page.wait_for_selector('#payCode')
+        R.check(page.input_value('#payCode') == 'VTEK 7M2Q', f'{t} app tuée pendant la saisie du code : saisie rendue ({page.input_value("#payCode")!r})')
+        page.click('.sheet__btn--cancel')
+        settle(page)
+        R.check(ls(page, 'mdlf_draft_gift_code') is None, f'{t} feuille fermée : brouillon du code jeté')
+        R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
+
     # App iOS : aucun champ de code maison (règle 3.1.1), seul le code d'offre d'Apple ; un code cadeau
     # utilisé ailleurs (navigateur, Android) donne un accès lié au compte, lu ici comme tout autre droit
     with bench.page(eng, dev, theme) as page:
@@ -506,6 +529,12 @@ def t_achat(bench, eng, dev, theme):
         settle(page)
         R.check(toast(page) == '', f'{t} feuille de codes fermée : aucun message ({toast(page)!r})')
         page.evaluate("__st.fail.redeem = null")
+        # SB-448 (chasse du 10/12, piège double) : deux touchers rapides demandaient deux fois la feuille d'Apple
+        before = len(store_calls(page, 'redeemCode'))
+        page.evaluate("(() => { const b = document.querySelector('[data-action=\"pay-apple-code\"]'); b.click(); b.click(); })()")
+        settle(page)
+        R.check(len(store_calls(page, 'redeemCode')) == before + 1, f'{t} code Apple, double toucher : une seule feuille d\'Apple')
+        page.evaluate("document.querySelectorAll('.toast').forEach(e => e.remove())")
         # Apple annonce la transaction du code d'offre utilisé (écouteur Transaction.updates) :
         # l'abonnement est écrit par le serveur, mais l'accès à vie du code cadeau passe devant
         # (ordre des statuts : gift > active > coach_team > expired > none)

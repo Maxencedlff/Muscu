@@ -217,6 +217,10 @@ def t_drop_superset_echauffement(bench, eng, dev, theme):
         # Superset avec l'exercice suivant
         seed(page, theme, tempo_data(ss=True)[0])
         start(page, tempo_data(ss=True), reps='2')
+        # « ▶ Gauche » passait sur « 1re fois » à 320 px (piège mise_en_page du 09/12)
+        mep = mise_en_page(page, '.session-set:has(.set-play)')
+        R.check(not mep, f'{t} superset : ▶ et son côté dans leur colonne {mep}')
+        shot(page, LOT, f'{t}-superset-cote')
         check1(page, 0)
         R.check(has_play2(page, 0), f'{t} superset : ▶ au bras droit')
         play2(page, 0)

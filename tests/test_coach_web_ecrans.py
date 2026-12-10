@@ -39,6 +39,7 @@ from fake_visio import FAKE_VISIO  # noqa: E402
 
 # Texte agrandi à 28 px : même feuille que le piège texte des scripts bugs (tools/scripts-bugs/pieges/texte.py)
 sys.modules.setdefault('bugs', types.SimpleNamespace(PiegeBase=object, ev=None, repos=None))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools', 'scripts-bugs'))   # mesures.py, importé par texte
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools', 'scripts-bugs', 'pieges'))
 import texte as _texte  # noqa: E402
 TEXTE28_JS = _texte.CSS_JS

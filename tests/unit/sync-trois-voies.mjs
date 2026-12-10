@@ -348,7 +348,7 @@ export default function ({ test, run, reset, assert, sameJSON }) {
     // Règle d'avant : le programme de cet appareil (non supprimé) gagne, il est remis dans Mes programmes
     sameJSON(r, { ok: true, archived: false, my: ['ppl', 'custom', 'u_x'] });
     // Une base d'avant ce champ garde la même empreinte : toujours valable après la mise à jour
-    assert.equal(call(`${PERSO} const { progs, settings, ...old } = meta.progBase; return progBaseHash(old) === syncHash({ programmes: old.programmes, myProgrammes: old.myProgrammes, sessions: old.sessions });`), true);
+    assert.equal(call(`${PERSO} const { progs, settings, dicts, ...old } = meta.progBase; return progBaseHash(old) === syncHash({ programmes: old.programmes, myProgrammes: old.myProgrammes, sessions: old.sessions });`), true);
   });
 
   test('synchro à trois voies : séance faite hors ligne dans une séance type supprimée ailleurs, son nom reste dans l\'historique', () => {

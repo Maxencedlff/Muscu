@@ -53,6 +53,7 @@ Sur GitHub : workflow **Scripts bugs** (`.github/workflows/scripts-bugs.yml`), c
 | `horloge` | `minuit`, `finmois`, `an`, `3mois`, `fuseau` (UTC+14) ; données des tests décalées pareil | — |
 | `texte` | racine à 28 px, écran de l'iPhone SE | textes coupés, textes qui se chevauchent, page plus large que l'écran |
 | `onglet` | arrière-plan 0,2 à 2 s puis retour, au hasard | saisie effacée, clé effacée, données raccourcies |
+| `mise_en_page` | écran de la variante pour chaque contexte, app et site du coach : `se` (320 × 568, défaut), `iphone` (390), `android` (412), `ipad` (820), `ordi` (1 440) ; un téléphone en paysage garde l'écran du test. Le workflow le joue en clair et en sombre | avant chaque geste et sur le dernier écran, en haut puis en bas après défilement (page et listes qui défilent), chaque écran une fois par processus : page qui défile de côté, élément hors de l'écran, texte coupé net ou par son cadre, texte qui dépasse de sa boîte, texte caché sous un autre élément, textes qui se chevauchent ou se collent, texte écrasé en colonne ; éléments en faute entourés en rouge sur la capture |
 | `deux` | une fois par test connecté : second appareil sur le même compte, monté comme le premier juste avant un geste, qui rejoue ce geste ; séances dans un serveur partagé, synchros A, B, A, B | perte, résurrection, doublon après synchro ; appareils différents après synchro |
 
 Pour tous, le moteur note aussi chaque **erreur JS** de la page (avec l'étape) et chaque **vérification du test en
@@ -131,6 +132,11 @@ Outils communs de `bugs.py` : `ev(page, js, arg)` (evaluate brut), `repos(page)`
 `VISIBILITE_JS`, `reseau(page, coupe, lent)` avec `RESEAU_JS`, `CHAMPS_JS` (saisies à l'écran),
 `garder_faux_serveur(page)` (état du faux serveur rendu au prochain chargement, avec `ETAT_SB_JS` et `RESTAURE_SB_JS`),
 `sans_volatil` (contenu sans identifiants ni horodatages, pour comparer).
+Mise en page d'un écran (`mesures.py`, partagée par `texte` et `mise_en_page`) : `mesurer(page, ellipse, coupes_voulues,
+defiler)` rend les constats (règles et fausses alertes écartées décrites en tête du fichier), `signaler(moteur, page,
+constats, vus)` les note un titre à la fois, éléments entourés en rouge, `calme(page)` attend l'app au repos et la fin
+des animations, `signature(page)` reconnaît un écran déjà mesuré, `TOUTE_TAILLE` repère les vérifications des tests qui
+doivent tenir à toute taille (les autres sont « hors sujet » sous un piège qui change l'écran ou le texte).
 
 Règles :
 - **Rejouable** : tout hasard passe par `self.m.tirage()` ou `self.m.rng`, jamais `random` seul.
@@ -198,3 +204,27 @@ Vrais bugs vus par cet essai, corrigés le 08/12 (branche sb-fix2) :
   carte), coupable nommé quand la page est trop large ; barre de séance coupée exprès (.livebar__title). Les 123
   « à trier » écrites pour le texte normal sont classées « hors sujet » (Piege.hors_sujet, colonne du rapport) : seules
   restent à trier les vérifications « rien de coupé / rien qui déborde / rien qui se chevauche ».
+
+## Essai du 09/12/2026 (branche sb-mise-en-page, piège mise_en_page, graine 20261209, 5 écrans × 4 parts, clair et sombre)
+
+| Tour | Signaux | Constats distincts | Lecture |
+|---|---|---|---|
+| 1 (mesure de Pépite reprise telle quelle) | 3 084 | 171 | tout le document mesuré, captures sans cadre rouge ; bouton transparent compté opaque ; chiffre au-dessus de sa barre, émoji, code coupé en morceaux, ligne balayée comptés |
+| 2 (partie affichée, fausses alertes du tour 1 écartées) | 161 | 51 | restent : « … » ou limite de lignes posés par un parent (écartés ensuite), et surtout les polices du conteneur |
+| rejoué en local, polices d'Apple | — | 24 fichiers | la moitié des constats du tour 2 disparaissent : DejaVu (CI) est 10 à 15 % plus large que SF Pro |
+| 3 (après corrections, run 48439192432) | 96 | 25 | presque tout est un effet de police déjà vu en local ; un seul vrai défaut confirmé : séances en grand texte à 320 px (corrigé le 10/12) |
+
+Preuve (règle de la grille) : sur 37e8643b, juste avant 8db7f2cd (données extrêmes du site coach), le piège voit le pseudo
+de 20 lettres sur « Écrire » et le nom d'exercice sans espace sur « à » ; après, plus rien. Sur 60f60f55, juste avant
+f35b2008 (sb-fix2, grand texte), la mesure commune voit la carte de reconnexion hors de l'écran, « Reps en réserve »
+coupé, Strava chevauché, les noms hostiles (texte) et « Reps en réserve » hors de l'écran à 320 px (mise_en_page) ; après,
+plus rien de tout ça.
+
+Vrais défauts corrigés (chacun avec un test rouge avant, polices d'Apple) : message d'une saisie refusée écrasé dans la
+colonne Séries ; barre d'envoi du Programme (412 à 820 px) ; segments des réglages d'un exercice (1 280, 1 440 px) ;
+lignes d'aliment du plan diète (390, 412 px) ; à 320 px, carte de connexion, programme vide, nom du plan diète, en-tête
+et « Notifications coupées » d'une conversation, lignes du suivi diète (site coach) ; quatre mesures du graphique,
+ligne d'une technique, séances de Progrès › exercice (texte normal et grand texte), « ▶ Gauche » d'un superset (app). Tests :
+tests/test_coach_web_mise_en_page.py, et fixtures.mise_en_page(page, zone) dans test_import, test_superset, test_cardio,
+test_tempo_bras2, test_coach_web_extremes, test_muscles (grand texte). La page synthétique tests/test_mesures_mise_en_page.py garde un cas par
+règle et par fausse alerte écartée.

@@ -302,8 +302,11 @@ function fieldNumMsg(label, min, max, int, unit = '') {
 }
 
 // Saisie de reps (ou de secondes, de minutes) : chiffres seuls. Un collage « 12abc » ou « 1e3 » ne
-// survit plus au rechargement ni ne s'affiche « 20 kg × abc » (audit du 12/11, m3)
-function cleanReps(v) { return String(v ?? '').replace(/\D/g, '').slice(0, 4); }
+// survit plus au rechargement ni ne s'affiche « 20 kg × abc » (audit du 12/11, m3). La virgule, le point et les deux-points
+// restent, pour que la validation REFUSE la valeur (num(…, entier)) : retirés, « 8,5 » reps (clavier numérique d'Android,
+// clavier externe, collage) devenait 85 reps, et « 1:30 » de gainage 130 s, enregistrés en silence avec un faux record et
+// un volume décuplé (chasse séance du 10/12, SB-455)
+function cleanReps(v) { return String(v ?? '').replace(/[^\d.,:]/g, '').slice(0, 4); }
 
 // Longueurs des saisies de texte (inventaire des champs : tools/champs/registre.mjs, vérifié par tests/test_pires_testeurs.py).
 // Comme ce que le serveur garde : nom d'exercice 80 (records, left(…, 80)), nom de séance 40 (notifications, left(…, 40)),

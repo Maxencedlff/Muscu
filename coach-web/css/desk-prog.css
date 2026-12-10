@@ -13,6 +13,9 @@
 /* Sur la ligne : « Superset » / « Défaire », à gauche de « Réglages » (colonne d'actions élargie) */
 .pg-row { grid-template-columns: 44px minmax(180px, 1.6fr) 66px 156px 150px 128px minmax(150px, 1.1fr) 196px; }
 .pg-act { display: flex; align-items: center; gap: 2px; }
+/* Saisie refusée (programme.js, deskPgNoteHtml) : sous les champs de la ligne, des Séries au Repos, pas dans la colonne
+   Séries de 66 px où il passait sur 6 lignes (piège mise_en_page du 09/12) */
+.pg-row > .pg-err { grid-column: 3 / 7; margin-top: -4px; }
 .pg-act .btn.pg-ssb { color: var(--label); }
 .pg-ssb.on { color: var(--label2); }
 
@@ -33,4 +36,5 @@
   .pg-l { display: block; color: var(--label2); font-size: 12.5px; }
   .pg-last { flex: 1 1 200px; }
   .pg-set { order: 3; flex: 1 1 100%; }
+  .pg-row > .pg-err { order: 2; flex: 1 1 100%; margin-top: -6px; }
 }

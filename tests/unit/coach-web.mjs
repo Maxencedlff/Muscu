@@ -293,9 +293,9 @@ export default function ({ test, assert, ROOT }) {
     assert.equal(run('deskCodeText("K7MP4QXR9ABC")'), 'K7MP 4QXR 9ABC');
   });
 
-  // SB-448 (docs/SCRIPTS_BUGS.md) : texte de l'élève piégé (notes, libellé, nom d'exercice) dans la fiche « Cette semaine »
+  // SB-476 (docs/SCRIPTS_BUGS.md) : texte de l'élève piégé (notes, libellé, nom d'exercice) dans la fiche « Cette semaine »
   // du site : affiché comme du texte, jamais interprété (À traiter, séances depuis lundi, exercices)
-  test('coach web : fiche « Cette semaine », notes et noms piégés échappés (SB-448)', () => {
+  test('coach web : fiche « Cette semaine », notes et noms piégés échappés (SB-476)', () => {
     const trap = '<img src=x onerror=alert(1)>';
     const rows = [{ id: 's1', doneAt: T(0, 9), s: { label: `Push ${trap}`, notes: `Douleur au genou ${trap}`, exercises: [{ name: `Squat ${trap}`, sets: [{ weight: '100', reps: '5' }] }], records: [{ ex: `Squat ${trap}`, kind: 'charge', before: 95, after: 100 }] } }];
     const out = run(`deskThisWeekHtml({ sessions: ${J(rows)}, now: ${NOW}, loads: [] }, { id: 'lea', lastAt: ${T(0, 9)}, todo: [] })`);
@@ -304,9 +304,9 @@ export default function ({ test, assert, ROOT }) {
     assert.ok(out.includes('data-todo="pain"'), 'la douleur est bien signalée');
   });
 
-  // SB-444 (docs/SCRIPTS_BUGS.md) : liste de 100 élèves, chacun avec 35 jours de séances (coach_progress) ; la colonne
+  // SB-472 (docs/SCRIPTS_BUGS.md) : liste de 100 élèves, chacun avec 35 jours de séances (coach_progress) ; la colonne
   // « Séances depuis lundi » se calcule pour tous sans appel de plus, chaque ligne a la sienne, et tout tient en < 1 s
-  test('coach web : 100 élèves, colonne « Séances depuis lundi » pour chacun, liste dessinée vite (SB-444)', () => {
+  test('coach web : 100 élèves, colonne « Séances depuis lundi » pour chacun, liste dessinée vite (SB-472)', () => {
     const ids = Array.from({ length: 100 }, (_, i) => `e${String(i).padStart(3, '0')}`);
     const st = { is_coach: true, invites: [], students: ids.map((id, i) => student(id, { last_session: { done_at: T(i % 9), label: 'Push' } })) };
     const progress = { students: ids.map((id, i) => ({ ...facts(Array.from({ length: 35 }, (_, k) => k).filter(k => (k + i) % 3 === 0)), student_id: id })) };

@@ -620,6 +620,12 @@ html.type-xl .ax__equip, html.type-xl .ax .mf__row { flex-wrap: wrap; overflow-x
 /* Zone de toucher de 44 px autour du rond de 32 px */
 .set-play { position: relative; }
 .set-play::after { content: ''; position: absolute; inset: -6px; }
+/* 320 px : « ▶ Gauche » sur une ligne était plus large que la colonne de 44 px et passait sur « 1re fois » (piège
+   mise_en_page du 09/12) : le côté sous le ▶, comme « Disques » sous le numéro */
+@media (max-width: 374px) {
+  .set-play:has(.set-n__side) { flex-direction: column; height: auto; min-height: 32px; padding: 3px 3px; gap: 0; line-height: 1.1; border-radius: var(--r-sm); }
+  .set-play .set-n__side { font-size: 0.588rem; }   /* « Gauche » tient dans la colonne avec la marge de la pastille */
+}
 /* Pastille de tempo sous le nom de l'exercice (♪ : guidé au son) */
 .tempo-pill {
   display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px; margin-right: 4px; border-radius: 999px;
@@ -765,7 +771,13 @@ html.type-xl .ax__equip, html.type-xl .ax .mf__row { flex-wrap: wrap; overflow-x
 .tech__hint { flex: 0 0 auto; font-size: 0.706rem; color: var(--label2); white-space: nowrap; }   /* « 15 s », « sans repos » : courts, jamais coupés */
 .tech__label { display: flex; align-items: baseline; gap: 12px; min-width: 0; flex: 1; }
 /* Étroit (iPhone SE) : la pause passe sous le nom de la technique, entière, plutôt que d'être coupée */
-@media (max-width: 374px) { .tech__label { flex-direction: column; align-items: flex-start; gap: 0; } }
+@media (max-width: 374px) {
+  .tech__label { flex-direction: column; align-items: flex-start; gap: 0; }
+  /* Boutons sous le nom quand les deux ne tiennent pas (320 px) : « Rest-pause » passait sous « + mini-série »
+     (piège mise_en_page du 09/12) ; ils restent calés à droite (margin-left: auto de .tech__btns) */
+  .tech__cap { flex-wrap: wrap; row-gap: 4px; }
+  .tech__label { flex: 1 0 auto; }   /* sa largeur de texte (base 0 sinon : rien ne passait jamais à la ligne) */
+}
 .tech__add, .tech__x {
   position: relative; flex-shrink: 0; height: 44px; border: 0; border-radius: var(--r-pill); cursor: pointer;
   background: var(--fill); color: var(--tint-on-fill); font-family: inherit; font-size: 0.765rem; font-weight: 600;

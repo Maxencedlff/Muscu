@@ -90,7 +90,7 @@ Puis, comme avant : courbes par exercice, messages, visio, planification, envois
 Design : full Apple, listes iOS, noir pur en sombre, un seul orange (boutons), vert seulement pour ↑, gris pour ↓ (jamais
 rouge), pas de dégradé ; une icône = un sens. « Cette semaine » = semaine du calendrier, comme l'accueil et le tableau du
 site. La liste Mes élèves du site compte aussi depuis lundi ; celle de l'app garde encore les « 7 derniers jours »
-glissants (écart relevé par l'audit du 09/12, SB-447 : à aligner ou à garder, décision de Maxence).
+glissants (écart relevé par l'audit du 09/12, SB-475 : à aligner ou à garder, décision de Maxence).
 
 ## 3. Réalisation
 
@@ -117,8 +117,8 @@ validées par les 5 et intégrées :
   (`coachWeekLate`), plus de « moins de séances que d'habitude » un mardi ;
 - **notes de l'élève** de chaque séance depuis lundi, et une douleur notée en tête de « À traiter » avec ses mots
   (`painInNotes` : « sensible » et « qui tire » ajoutés ; le 09/12, négations « pas de douleur », « douleur 0/10 » et
-  « mal dormi » écartées, « claquage », « ça tire » ajoutés, SB-441). « En retard » compte aujourd'hui tant qu'il n'y a pas de
-  séance ce jour-là (SB-449).
+  « mal dormi » écartées, « claquage », « ça tire » ajoutés, SB-469). « En retard » compte aujourd'hui tant qu'il n'y a pas de
+  séance ce jour-là (SB-477).
 
 Aussi : un seul accent orange (jours faits, diète suivie, flèche en hausse ; plus de vert), séries et reps en réserve
 sur chaque exercice, kcal et eau face à l'objectif du plan, volume en kg partout (plus de « t »), poids moyen et diète

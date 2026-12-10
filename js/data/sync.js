@@ -173,6 +173,7 @@ const SESSION_CORE_V = 2;
 function notePushed(meta, id, hash, core) {
   meta.pushed[id] = hash;
   if (meta.inflight) delete meta.inflight[id];
+  if (meta.inflightDel) delete meta.inflightDel[id];
   meta.pushedCore ||= {};
   if (hash === 'deleted' || core == null) delete meta.pushedCore[id]; else meta.pushedCore[id] = { hash, core, v: SESSION_CORE_V };
 }
@@ -184,6 +185,15 @@ function noteInflight(meta, upserts) {
   meta.inflight ||= {};
   for (const u of upserts) meta.inflight[u.id] = { hash: u.hash, core: u.core };
 }
+// Suppressions en cours d'envoi (meta.inflightDel[id] = true), notées avant la requête et oubliées dès qu'elle répond
+// (notePushed). Réponse perdue après l'écriture du serveur, puis séance restaurée ici (« Annuler », Supprimés récemment)
+// avant la synchro suivante (SB-461) : sans cette note, la suppression relue du compte passait pour faite ailleurs et
+// retirait la séance restaurée ; avec elle, c'est la nôtre, la séance restaurée gagne et repart (planSessionPush)
+function noteInflightDeletes(meta, ids) {
+  meta.inflightDel ||= {};
+  for (const id of ids) meta.inflightDel[id] = true;
+}
+function inflightDeleted(meta, id) { return meta.inflightDel?.[id] === true; }
 // Séance supprimée ici dont l'envoi est resté sans réponse : la version du compte est la nôtre (ou ne diffère que par
 // ses records, renotés par l'autre appareil)
 function inflightIs(meta, id, hash, core) {
@@ -304,6 +314,8 @@ function planSessionPush(history, meta, locked = null) {
   const upserts = [];
   for (const h of history) {
     const data = sessionPayload(h), hash = syncHash(data);
+    // Restaurée ici après une suppression restée sans réponse (SB-461) : le compte a peut-être sa suppression, elle repart
+    if (inflightDeleted(meta, h.id)) { upserts.push({ id: h.id, data, hash, core: sessionCoreHash(data) }); continue; }
     if (meta.pushed[h.id] === hash) continue;
     // Seuls ses champs dérivés (records, nom affiché) diffèrent du compte : elle ne part pas (SB-438)
     const core = sessionCoreHash(data), known = knownCore(meta, h.id);
@@ -355,6 +367,9 @@ function applyRemoteSessions(history, rows, meta) {
     const core = knownCore(meta, row.id);
     const changedHere = !!local && known !== undefined && !sessionUnchangedSince(known, local, core);
     if (row.deleted_at) {
+      // Notre propre suppression, restée sans réponse, et la séance restaurée ici depuis (SB-461) : la restauration gagne,
+      // la séance repart au prochain envoi (empreinte « supprimée » : planSessionPush la renvoie)
+      if (local && inflightDeleted(meta, row.id)) { notePushed(meta, row.id, 'deleted'); continue; }
       if (local && !changedHere) { removedIds.add(row.id); changed = true; }
       if (!changedHere) notePushed(meta, row.id, 'deleted');
       continue;
@@ -391,7 +406,7 @@ function applyRemoteSessions(history, rows, meta) {
   }
   const removed = out.filter(h => removedIds.has(h.id));
   const kept = removed.length ? out.filter(h => !removedIds.has(h.id)) : out;
-  if (changed) kept.sort((a, b) => b.date - a.date);
+  if (changed) kept.sort(newestFirst);
   return { history: kept, changed, removed, applied: applied.filter(h => !removedIds.has(h.id)),
     recordsOnly: recordsOnly.filter(id => !removedIds.has(id)) };
 }
@@ -560,7 +575,7 @@ function applyRemoteProfile(d, remote, meta, history = d.history) {
   // Base commune (fusion à trois voies) : jamais au premier lien, où le compte gagne et rien n'est commun
   const base = remoteWins ? null : progBaseOf(meta);
   const localProg = { programmes: d.programmes, userProgrammes: d.userProgrammes, customSessions: d.customSessions };   // avant la fusion
-  const localSettings = profileSettingsOf(d);
+  const localSettings = profileSettingsOf(d), localDicts = profileDictsOf(d);
   for (const [k, v] of Object.entries(doc)) {
     if (SYNC_DIET_ALL_KEYS.includes(k) || SYNC_DEFIS_KEYS.includes(k) || SYNC_CHOICE_KEYS.includes(k) || SYNC_RECEIPT_KEYS.includes(k)) continue;
     const both = SYNC_UNION_KEYS.includes(k) && v && typeof v === 'object' && d[k] && typeof d[k] === 'object';
@@ -581,6 +596,8 @@ function applyRemoteProfile(d, remote, meta, history = d.history) {
   }
   // Réglages simples (objectif, unité…) : à trois voies avec la base
   if (base) mergeProfileSettings(d, localSettings, doc, base, remoteWins);
+  // Muscles et matériel choisis par nom d'exercice : à trois voies avec la base (SB-462)
+  if (base) mergeProfileDicts(d, localDicts, doc, base, remoteWins);
   // Listes des séances (userProgrammes, customSessions) : à trois voies avec la base, exercices accordés à la liste
   if (base) mergeProgSessions(d, localProg, doc, base, remoteWins, history);
   keepLocalOrders(d, before);

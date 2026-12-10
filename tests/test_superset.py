@@ -265,6 +265,14 @@ def t_tech_derniere(bench, eng, dev, theme):
         seen = walk(page, [0, 1])
         R.check(seen == ['0:0>', '1:0|', '0:1>', '1:1|', '0:2>', '1:2|', '0:3>', '0:3.0>', '1:3|', '1:3.0|'],
                 f'{t} superset : drop de A1 puis A2, repos à la fin du tour {seen}')
+        # « Rest-pause » passait sous « + mini-série » à 320 px (piège mise_en_page du 09/12) : le nom finit avant les
+        # boutons, et la règle du piège ne voit rien sur la ligne
+        over = page.evaluate("""() => [...document.querySelectorAll('.tech__cap')].map(c => {
+          const n = c.querySelector('.tech__name'), b = c.querySelector('.tech__btns'); if (!n || !b) return 0;
+          const rn = document.createRange(); rn.selectNodeContents(n); const r = rn.getBoundingClientRect(), q = b.getBoundingClientRect();
+          return r.bottom > q.top && r.top < q.bottom ? Math.round(r.right - q.left) : 0; }).filter(x => x > 0)""")
+        mep = mise_en_page(page, f'{card} .tech__cap')
+        R.check(not over and not mep, f'{t} superset : nom de la technique avant ses boutons (empiète de {over} px) {mep}')
         R.check(not page.errors, f'{t} superset : erreurs JS {page.errors}')
 
 

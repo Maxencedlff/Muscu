@@ -120,12 +120,13 @@ svg.i.xs { width: 14px; height: 14px; }
 .row + .row::before, li + li > .row::before { content: ""; position: absolute; top: 0; right: 0; left: var(--inset, 14px); border-top: .5px solid var(--sep); }
 .row .grow, .grow { flex: 1; min-width: 0; }
 .row .v { color: var(--label2); text-align: right; white-space: nowrap; }
+@media (max-width: 479px) { .row .v.num { white-space: normal; } .row:has(> .v.num) > .grow { min-width: 38%; } }   /* « 1 788 kcal objectif 1 800 kcal » à la ligne : sur une ligne, il écrasait « Calories −1 % » qui passait dessous à 320 px (piège mise_en_page du 09/12) */
 .row .t2 { color: var(--label2); font-size: 13.5px; }
 .row.act { color: var(--accent-text); font-weight: 500; }
 .gfoot { color: var(--label2); font-size: 13px; padding: 7px 14px 0; line-height: 1.45; }
 .empty { background: var(--cell); border-radius: 12px; padding: 28px 20px; text-align: center; color: var(--label2); line-height: 1.6; }
 .empty b { color: var(--label); }
-.empty .btn { margin-top: 12px; }
+.empty .btn { margin-top: 12px; max-width: 100%; white-space: normal; text-align: center; line-height: 1.3; }   /* « Nouveau programme pour <pseudo> » à la ligne à 320 px au lieu de sortir de l'écran (piège mise_en_page du 09/12) */
 .narrow { max-width: 640px; }
 
 .av { width: 38px; height: 38px; border-radius: 50%; background: var(--cell3); color: var(--label2); display: grid; place-items: center; font-weight: 600; font-size: 15px; flex: none; }
@@ -222,7 +223,8 @@ table.wk .wn { font-weight: 600; }
 .ld-row { text-align: left; overflow-wrap: anywhere; } .ld-row.on { font-weight: 600; } .ld-row .t2 { font-weight: 400; }
 
 /* ── Connexion ── */
-.login { min-height: 100vh; display: grid; place-items: center; padding: 32px 16px; outline: none; }
+.login { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 32px 16px; outline: none; }   /* colonne bornée à l'écran : à 320 px, l'adresse et « Changer d'adresse ou renvoyer un code » élargissaient la carte hors de l'écran (piège mise_en_page du 09/12) */
+.login-card .sub { overflow-wrap: anywhere; }
 .login-card { width: min(440px, 100%); }
 .login-card .title { margin-bottom: 6px; }
 .login-card .sub { margin-bottom: 22px; }
@@ -402,7 +404,7 @@ table.wk .wn { font-weight: 600; }
 .bl-side .btn.link { padding: 10px 6px; }
 .savebar.stick { position: sticky; bottom: calc(var(--tabbar) + env(safe-area-inset-bottom)); z-index: 5; }
 .savebar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; padding: 10px 0; background: var(--bg); border-top: .5px solid var(--sep); }
-.savebar .grow { display: flex; align-items: center; gap: 6px; }
+.savebar .grow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; flex: 1 1 240px; }   /* l'état garde 240 px : sinon il s'écrasait sur une colonne et « Brouillon enregistré » passait sous « Annuler les changements » (piège mise_en_page du 09/12, 412 à 820 px) ; les boutons passent dessous */
 
 /* Aperçu élève : lecture seule, aucun champ actif */
 .pv-head { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -489,6 +491,8 @@ table.wk th.ckh { white-space: normal; min-width: 84px; max-width: 120px; }
 .chat-h { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-bottom: .5px solid var(--sep); }
 .chat-h b { font-weight: 600; }
 .chat-h .t2 { color: var(--label2); font-size: 13.5px; }
+.chat-h { flex-wrap: wrap; row-gap: 0; }
+.chat-h > .grow { flex: 1 1 140px; }   /* nom et phase gardent 140 px ; « Fiche » et « Signaler » passent dessous à 320 px (phase écrasée sur 6 lignes, piège mise_en_page du 09/12) */
 .chat-b { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; outline: none; overscroll-behavior: contain; }
 .chat-b:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; border-radius: 0; }
 .chat-intro { color: var(--label2); font-size: 13px; text-align: center; max-width: 520px; margin: 0 auto 6px; line-height: 1.45; }
@@ -511,6 +515,7 @@ table.wk th.ckh { white-space: normal; min-width: 84px; max-width: 120px; }
 .pg-cons textarea { background: var(--cell2); }
 .chat-off { color: var(--label2); font-size: 13px; padding: 6px 16px 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
 .chat-off .btn.link { font-size: 13px; padding-inline: 0; }
+.chat-off > .grow { flex: 1 1 220px; }   /* la phrase garde 220 px, le bouton passe dessous (une colonne d'un mot par ligne à 320 px, piège mise_en_page du 09/12) */
 .chat-in { display: flex; align-items: flex-end; gap: 10px; padding: 10px 12px 2px 16px; border-top: .5px solid var(--sep); }
 .chat-in textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 180px; border: 0; border-radius: 22px; background: var(--cell2); font: inherit; font-size: 16px;
   line-height: 1.4; color: var(--label); padding: 11px 16px; resize: none; }
@@ -615,110 +620,12 @@ svg.bar { display: block; width: 100%; height: 6px; margin-top: 7px; }
 .row .v.green { color: var(--green-text); }
 .row .v.warn { color: var(--accent-text); }
 .pg-set { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
-.pg-set .seg { flex-wrap: nowrap; }
+.pg-set .seg { flex-wrap: wrap; }   /* sur une ligne quand ils tiennent ; « Échauffement » débordait sur « Fourchette » quand la colonne Rôle est étroite (piège mise_en_page du 09/12, 1280 et 1440 px) */
 .pg-set .sel, .pg-set .sel select { width: 100%; }
 /* Envoi refusé (limite, réseau) : la phrase et « Réessayer » sur une ligne */
 .chat-fail, .rv-fail { display: flex; align-items: center; gap: 8px; color: var(--red-text); font-size: 13.5px; }
 .chat-fail { padding: 4px 16px 0; }
 
-/* ── Plans diète : liste, éditeur (repas | bilan et objectifs), dialogues de recherche et d'équivalents ── */
-.cols.dtl { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
-.dt-pl { gap: 6px; }
-.dt-pl-a { display: block; min-height: 44px; padding: 2px 0; }
-.dt-pl-a b, .dt-foods b { font-weight: 600; }
-.dt-note { display: flex; gap: 8px; align-items: flex-start; background: var(--cell); border-radius: 12px; padding: 12px 14px; color: var(--label2); font-size: 14px; line-height: 1.45; margin: 0 0 16px; }
-.dt-note svg { margin-top: 1px; color: var(--label2); }
-.gblock .dt-note { margin: 10px 0 0; }
-.dt-src { margin-top: 22px; max-width: 980px; }
-.dt-head { margin-bottom: 10px; }
-.dt-name { font: 700 24px/1.2 var(--font-d); min-height: 48px; max-width: 640px; width: 100%; background: transparent; border-color: transparent; padding: 0 10px; margin-left: -10px; }
-@media (hover: hover) { .dt-name:hover { background: var(--fill); } }
-.dt-name:focus { background: var(--cell); }
-.dt-modes { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 12px; }
-.dt-lab { color: var(--label2); font-size: 14px; }
-.dt-days { display: flex; width: 100%; margin-bottom: 10px; flex-wrap: nowrap; overflow-x: auto; }
-.dt-days button { flex: 1 1 0; flex-direction: column; gap: 0; min-width: 72px; padding: 6px 8px; line-height: 1.25; }
-.dt-days button em { font-style: normal; color: var(--label2); font-size: 12.5px; font-weight: 500; }
-.dt-days .tag { margin-top: 2px; font-size: 11px; }
-.dt-daytools { margin-bottom: 14px; }
-.cols.dt { grid-template-columns: minmax(0, 1fr) 340px; }
-.dt-meals { display: flex; flex-direction: column; gap: 18px; }
-.dt-meal { position: relative; }
-.dt-meal.drag { z-index: 2; opacity: .92; }
-.dt-meal.drag .dt-mh { background: var(--cell3); border-radius: 12px; }
-.dt-meals > li.drop-before::after, .dt-meals > li.drop-after::after { content: ""; position: absolute; left: 14px; right: 14px; height: 3px; border-radius: 2px; background: var(--accent); z-index: 3; }
-.dt-meals > li.drop-before::after { top: -10px; }
-.dt-meals > li.drop-after::after { bottom: -10px; }
-.dt-mh { display: flex; align-items: center; gap: 6px; padding: 0 0 6px; }
-.dt-grip { margin-left: -10px; }
-.dt-meal.drag .dt-grip { cursor: grabbing; }
-.dt-mt { font: 600 17px/1.25 var(--font-d); }
-.dt-mh .t2 { color: var(--label2); font-size: 13.5px; }
-.dt-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 18px; background: var(--cell); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
-.dt-opts .ck-acts { grid-column: 1 / -1; }
-.dt-ta, .fld.sm textarea { width: 100%; min-height: 64px; border: 1.5px solid transparent; border-radius: 10px; background: var(--fill); font: inherit; font-size: 16px; color: var(--label); padding: 10px 12px; resize: vertical; }
-.dt-ta:focus, .fld.sm textarea:focus { border-color: var(--accent); outline: none; }
-.dt-side .dt-ta { background: var(--cell); }
-.dt-it { position: relative; display: grid; grid-template-columns: minmax(150px, 1fr) 156px 104px 262px; gap: 8px 14px; align-items: center; padding: 8px 14px; min-height: 56px; }
-li + li > .dt-it::before, .dt-items > li + li::before { content: ""; position: absolute; top: 0; right: 0; left: 14px; border-top: .5px solid var(--sep); }
-.dt-items > li { position: relative; }
-.dt-in { min-width: 0; }
-.dt-in b { font-weight: 600; overflow-wrap: anywhere; }
-.dt-in small, .dt-k small { display: block; color: var(--label2); font-size: 12.5px; }
-.dt-q { display: flex; align-items: center; gap: 6px; }
-.dt-k { text-align: right; }
-.dt-k b { font-weight: 600; }
-.dt-a { display: flex; align-items: center; gap: 2px; justify-content: flex-end; }
-.dt-a .btn.link { padding: 10px 8px; }
-.dt-a .sel select { width: 128px; text-overflow: ellipsis; background: transparent; color: var(--accent-text); font-size: 15px; padding-right: 26px; }
-.dt-a .sel svg { color: var(--accent-text); }
-.btn.link.danger { background: none; color: var(--red-text); }
-.dt-add { min-height: 48px; }
-.dt-addmeal { margin-top: 18px; }
-.dt-tg { padding: 4px 0; }
-.dt-tf { display: flex; align-items: center; gap: 8px; padding: 6px 14px; min-height: 52px; position: relative; }
-.dt-tf + .dt-tf::before { content: ""; position: absolute; top: 0; right: 0; left: 14px; border-top: .5px solid var(--sep); }
-.dt-tf > span:first-child { flex: 1; color: var(--label); }
-.dt-tf .in { width: 84px; }
-.dt-range .in { width: 64px; }
-.dt-tf .muted { min-width: 26px; }
-.dt-side .gblock .btn.link { margin-top: 4px; padding-left: 14px; }
-.in[aria-invalid="true"] { border-color: var(--red-text); }
-
-/* Dialogues de l'éditeur : plus larges, liste qui défile seule */
-dialog.dt-dlg { width: min(640px, calc(100vw - 32px)); }
-.dt-dlg .search { width: 100%; max-width: none; flex: none; margin-bottom: 10px; }
-.dt-dlg .dlg-p { margin-bottom: 10px; }
-.dt-res .dt-list, .dt-dlg > .dt-list { max-height: min(46vh, 440px); overflow-y: auto; }
-.dt-list { list-style: none; }
-.dt-cand { cursor: pointer; --inset: 14px; min-height: 52px; }
-.dt-cand b { font-weight: 600; }
-.dt-cand.on, .dt-cand[aria-selected="true"] { background: var(--fill); }
-.dt-cand .v { flex: none; }
-.dt-pick-alt { margin-top: 6px; }
-.dt-qrow { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; }
-.dt-qin { width: 96px; font-size: 20px; }
-.dt-dlg .seg { margin-bottom: 4px; }
-.dt-dlg .fld.sm { margin-bottom: 10px; }
-.dt-dlg .fld.sm input { background: var(--cell); }
-.dt-dlg .dt-tg { margin-bottom: 10px; }
-
-@media (max-width: 1239px) {
-  .cols.dt { grid-template-columns: minmax(0, 1fr); }
-  .dt-side { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gut); align-items: start; }
-  .dt-side .gblock + .gblock { margin-top: 0; }
-  .cols.dtl { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 899px) {
-  .dt-side { grid-template-columns: minmax(0, 1fr); }
-  .dt-it { grid-template-columns: minmax(0, 1fr) auto; }
-  .dt-q, .dt-a { justify-content: flex-start; }
-  .dt-q { grid-column: 1; }
-  .dt-k { grid-column: 2; grid-row: 1; }
-  .dt-a { grid-column: 2; grid-row: 2; }
-  .dt-modes .seg { width: 100%; }
-  .dt-modes .seg button { flex: 1 1 auto; }
-}
 /* ── Connexion avec Google (js/desk/google.js) : règles de Google (fond blanc et bord gris en clair, #131314 et bord
    #8E918F en sombre, logo « G » en couleurs, Roboto ou la police du système) ── */
 .google-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px; margin-top: 10px; border-radius: 12px;

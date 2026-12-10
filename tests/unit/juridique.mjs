@@ -297,6 +297,19 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
     }
   });
 
+  // SB-451 (chasse du 10/12) : la version anglaise ne doit jamais annoncer d'autres prix ni d'autres essais
+  test('conditions de vente : version anglaise aux mêmes prix et aux mêmes essais que la française (SB-451)', () => {
+    const cgv = read('cgv.html'), at = cgv.indexOf('<h1 id="en"');
+    assert.ok(at > 0, 'version anglaise présente');
+    const prices = html => [...new Set([...html.matchAll(/(\d+),(\d{2}) €|€(\d+)\.(\d{2})/g)].map(m => `${m[1] ?? m[3]}.${m[2] ?? m[4]}`))].sort();
+    const fr = prices(cgv.slice(0, at)), en = prices(cgv.slice(at));
+    assert.ok(fr.length >= 10, `prix français lus (${fr})`);
+    sameJSON(en, fr, 'mêmes prix en anglais');
+    for (const [f, e] of [['3 mois gratuits', '3-month free trial'], ['2 mois gratuits', '2-month free trial'], ['<strong>7 jours</strong>', '7 days']]) {
+      assert.ok(cgv.slice(0, at).includes(f) && cgv.slice(at).includes(e), `« ${f} » et « ${e} »`);
+    }
+  });
+
   test('page de suppression du compte (exigée par Google Play) : app nommée, chemin dans l\'app, demande par e-mail, ce qui reste, FR et EN', () => {
     const page = read('suppression-compte.html'), cut = page.indexOf('<hr>'), fr = page.slice(0, cut), en = page.slice(cut);
     assert.ok(fr.includes('MDLF Training') && fr.includes('Maxence de La Fouchardière'), 'app et éditeur nommés (règle de Google)');

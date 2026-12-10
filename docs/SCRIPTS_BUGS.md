@@ -1,6 +1,6 @@
 # Scripts bugs : catalogue des bugs possibles de MDLF Training
 
-*Mis à jour le 09/12/2026 (fiche élève « Cette semaine » : SB-441 à SB-449) ; avant, le 08/12 (vague 2 : tests par propriétés T03, T31, T05). Source : 286 bugs réellement vécus (avril à décembre 2026) et 333 tests tirés du web et de GitHub, fusionnés sans doublon.*
+*Mis à jour le 10/12/2026 (fiche élève « Cette semaine », branche fiche-eleve : SB-469 à SB-477 ; chasse programmes, touchers et synchro : SB-463 à SB-468 ; chasse historique et réseau : SB-461, SB-462 ; chasse séance aux données extrêmes : SB-454 à SB-460 ; nuit du 09/12 des tests par propriétés : SB-453, job « proprietes » découpé ; chasse premier lancement, SB-442 à SB-452) ; 09/12/2026 (piège mise_en_page, SB-441 ; vague 2 : tests par propriétés T03, T31, T05). Source : 286 bugs réellement vécus (avril à décembre 2026) et 333 tests tirés du web et de GitHub, fusionnés sans doublon.*
 
 ## À quoi ça sert
 
@@ -28,7 +28,7 @@ Les tests sont rangés **par famille de bug** (les six premières suivent la gri
 
 | Moyen | Ce que c'est |
 |---|---|
-| piège PPL_BUG=… | Le testeur de pièges (tools/scripts-bugs) rejoue les E2E existants, site du coach compris (lot « coach »), dans la situation piège, sans les réécrire : tue, onglet, reseau, lent, double, horloge, texte, deux. |
+| piège PPL_BUG=… | Le testeur de pièges (tools/scripts-bugs) rejoue les E2E existants, site du coach compris (lot « coach »), dans la situation piège, sans les réécrire : tue, onglet, reseau, lent, double, horloge, texte, deux, mise_en_page. |
 | E2E dédié | Un test Playwright écrit pour ce scénario (tests/test_*.py). |
 | unitaire | Test node:test (tests/unit/*.mjs) sur la logique ; « contrôle statique » = lecture du code (lint, recherche, contrat). |
 | propriété fast-check | Test par propriétés ou par modèle : des milliers de suites d'opérations tirées au hasard, avec un invariant à tenir. Depuis le 08/12 : tests/unit/proprietes.mjs (tirages à graine, PROP_SEED pour rejouer un échec, PROP_RUNS pour multiplier les cas), sans fast-check tant qu'aucune réduction automatique n'est nécessaire ; faux serveur des tests à deux appareils : tests/unit/faux-serveur.mjs. |
@@ -48,26 +48,26 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | **Deux appareils** | La même donnée modifiée, supprimée ou ajoutée sur l'iPhone et l'iPad (ou le site), synchros dans tous les ordres, une version d'avant sur l'un des deux. | Convergence, ni doublon, ni résurrection, ni perte ; l'ancien client n'efface rien. | propriété fast-check (fc.commands), PPL_BUG=deux (deux contextes Playwright sur le même compte), app_avant.sh | F03 |
 | **Double toucher** | Chaque bouton touché deux fois à 80 ms ; l'action relancée ou la cible changée pendant qu'elle est en vol. | Une seule exécution, résultat appliqué à la cible d'origine, demande tardive relancée, jamais perdue. | PPL_BUG=double, fc.scheduler, deux transactions SQL | F04 |
 | **Horloge** | Minuit franchi écran ouvert, 1er du mois, 31/12, changement d'heure, fuseau lointain, horloge de l'appareil décalée de ±60 s. | Dates, libellés relatifs, défis et minuteurs justes ; les minuteurs se calent sur l'heure réelle. | PPL_BUG=horloge (minuit, finmois, an, 3mois, fuseau) | F05 |
-| **iPhone SE et iPad** | Écran de 320 px, texte agrandi (AX33), iPad en paysage et en Split View, site à 412 px. | Rien de coupé, rien de caché sous une barre, aucun défilement en largeur. | PPL_BUG=texte, verif_ui --ux, test_textes_se.py | F06 |
+| **iPhone SE et iPad** | Écran de 320 px, texte agrandi (AX33), iPad en paysage et en Split View, site à 412 px. | Rien de coupé, rien de caché sous une barre, aucun défilement en largeur. | PPL_BUG=texte, PPL_BUG=mise_en_page, verif_ui --ux, test_textes_se.py | F06 |
 
 ## En chiffres
 
-- **449 tests** dans 27 familles : **285 P1**, 119 P2, 45 P3.
-- **État** : 155 déjà couverts, 121 en partie, 173 à faire.
-- **P1** : 148 couverts, 79 en partie, 58 à faire.
+- **476 tests** dans 27 familles : **297 P1**, 129 P2, 50 P3.
+- **État** : 177 déjà couverts, 125 en partie, 174 à faire.
+- **P1** : 158 couverts, 82 en partie, 57 à faire.
 - **Exigent un vrai iPhone** (ou le simulateur iOS) : 37 tests.
 
 | Famille | Tests | P1 | Couverts | En partie | À faire |
 |---|---|---|---|---|---|
-| [F01. Fermeture de l'app et pertes de données](#f01) | 22 | 18 | 10 | 5 | 7 |
-| [F02. Réseau, hors ligne et session expirée](#f02) | 19 | 11 | 4 | 4 | 11 |
-| [F03. Deux appareils, synchro et fusion](#f03) | 32 | 31 | 25 | 5 | 2 |
-| [F04. Double toucher, concurrence et réentrance](#f04) | 20 | 12 | 8 | 4 | 8 |
+| [F01. Fermeture de l'app et pertes de données](#f01) | 28 | 21 | 16 | 5 | 7 |
+| [F02. Réseau, hors ligne et session expirée](#f02) | 19 | 11 | 4 | 5 | 10 |
+| [F03. Deux appareils, synchro et fusion](#f03) | 34 | 33 | 27 | 5 | 2 |
+| [F04. Double toucher, concurrence et réentrance](#f04) | 27 | 13 | 13 | 5 | 9 |
 | [F05. Horloge, dates et fuseaux](#f05) | 27 | 12 | 11 | 2 | 14 |
-| [F06. Petits écrans, texte agrandi et iPad](#f06) | 21 | 13 | 6 | 8 | 7 |
-| [F07. Séance : état retenu, minuteurs et sons](#f07) | 20 | 8 | 5 | 4 | 11 |
-| [F08. Règles métier, calculs et unités](#f08) | 28 | 12 | 12 | 10 | 6 |
-| [F09. Saisie, textes, Unicode et import](#f09) | 20 | 9 | 7 | 6 | 7 |
+| [F06. Petits écrans, texte agrandi et iPad](#f06) | 23 | 14 | 7 | 9 | 7 |
+| [F07. Séance : état retenu, minuteurs et sons](#f07) | 23 | 9 | 7 | 4 | 12 |
+| [F08. Règles métier, calculs et unités](#f08) | 30 | 13 | 14 | 10 | 6 |
+| [F09. Saisie, textes, Unicode et import](#f09) | 23 | 10 | 10 | 6 | 7 |
 | [F10. Stockage local, cycle de vie de la WebView et pont Capacitor](#f10) | 25 | 14 | 3 | 6 | 16 |
 | [F11. Mises à jour à chaud (OTA), service worker et cache](#f11) | 20 | 13 | 3 | 4 | 13 |
 | [F12. Comptes, authentification et changement de compte](#f12) | 15 | 9 | 4 | 4 | 7 |
@@ -78,12 +78,12 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | [F17. Notifications push et VoIP](#f17) | 11 | 7 | 2 | 6 | 3 |
 | [F18. Visio](#f18) | 15 | 10 | 5 | 3 | 7 |
 | [F19. Natif : iOS, Android, Watch, Live Activity, Santé, médias](#f19) | 19 | 10 | 6 | 6 | 7 |
-| [F20. Paiement](#f20) | 5 | 5 | 5 | 0 | 0 |
+| [F20. Paiement](#f20) | 6 | 6 | 5 | 1 | 0 |
 | [F21. Site coach : rendus et parité entre clients](#f21) | 9 | 9 | 5 | 3 | 1 |
 | [F22. Accessibilité](#f22) | 6 | 5 | 1 | 3 | 2 |
 | [F23. Geste unique et WebKit](#f23) | 6 | 5 | 3 | 1 | 2 |
 | [F24. Performance et volumes](#f24) | 8 | 4 | 1 | 4 | 3 |
-| [F25. Conformité App Store et Google Play](#f25) | 6 | 5 | 1 | 4 | 1 |
+| [F25. Conformité App Store et Google Play](#f25) | 7 | 6 | 2 | 4 | 1 |
 | [F26. Tests et CI sains](#f26) | 13 | 11 | 3 | 6 | 4 |
 | [F27. Production et exploitation](#f27) | 6 | 6 | 3 | 1 | 2 |
 
@@ -190,6 +190,17 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 |---|---|---|---|---|---|---|---|
 | SB-022 | Sur iPad (site embarqué), les brouillons vont en sessionStorage de la WebView, perdus à la fermeture alors que le texte dit « gardé » | Jouer le test de brouillon dans l'hôte iPad (dist/coach), tuer, rouvrir : brouillon rendu | Mode coach iPad | vécu 06/12 relecture (a1830684) | P1 | piège PPL_BUG=tue | en partie : tests/unit/coach-ipad.mjs ; reste à faire |
 
+### Premier lancement
+
+| Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
+|---|---|---|---|---|---|---|---|
+| SB-442 | Questions du premier lancement : app tuée à la 2e question, au niveau ou sur le résultat, tout reprend à la 1re | Tuer à chaque étape (lieu, fréquence, niveau, résultat, silhouette) : la même étape revient, réponses cochées, « Retour » intact, rien d'appliqué avant « Commencer » ; brouillon lu avec une liste blanche (chemin rejoué dans l'ordre, 24 h au plus) | Premier lancement | vécu 10/12, chasse premier lancement (8f1d3772) | P1 | E2E dédié + unitaire | déjà couvert par tests/test_premier_lancement_tue.py, tests/unit/onboarding.mjs, tests/test_premier_lancement.py |
+| SB-443 | Bienvenue remontrée après un choix fait, ou perdue avant (app tuée) | Tuée sur Bienvenue : elle revient ; après « Commencer sans compte » puis tuée : jamais deux fois, les questions suivent | Bienvenue, Compte | chasse du 10/12, sans bug | P1 | E2E dédié | déjà couvert par tests/test_premier_lancement_tue.py, tests/test_compte.py (t_welcome, t_code) |
+| SB-444 | « Commencer » puis app tuée : questions reposées, choix perdu, ou visite jamais montrée ; tuée pendant la visite : visite qui revient en boucle | Tuée dans l'instant de « Commencer » : programme, matériel et objectif gardés, pas de questions, visite au lancement suivant ; tuée à l'étape 2 de la visite : ni visite ni questions ensuite (Réglages › Revoir la visite) | Premier lancement, Visite guidée | chasse du 10/12, sans bug | P1 | E2E dédié + piège PPL_BUG=tue | déjà couvert par tests/test_premier_lancement_tue.py, tests/test_tuto.py |
+| SB-445 | Mini-visite de la première séance tuée : séance perdue, ou bulle remontrée à chaque lancement | Bulle de la séance ouverte, app tuée : séance restaurée, bulle pas remontrée | Visite guidée, Séance | chasse du 10/12, sans bug | P2 | E2E dédié | déjà couvert par tests/test_premier_lancement_tue.py |
+| SB-446 | Brouillon des questions qui survit à la sortie : questions reposées à qui a déjà choisi, ou écran cassé par un brouillon illisible | Plus tard, « J'ai déjà un programme », reprise (Sur mesure), Commencer : brouillon jeté ; séances déjà là (import, compte retrouvé) : brouillon ignoré ; brouillon illisible, périmé ou piégé : 1re question, sans erreur | Premier lancement | chasse du 10/12 (avec SB-442) | P2 | E2E dédié + unitaire | déjà couvert par tests/test_premier_lancement_tue.py, tests/unit/onboarding.mjs |
+| SB-447 | Code cadeau MDLF perdu si l'app ou l'onglet est tué pendant la saisie (le temps d'aller le copier dans Mail) | Saisie dans « J'ai un code », rechargement : code rendu à la réouverture de la feuille, brouillon jeté à sa fermeture | Abonnement | vécu 10/12, piège PPL_BUG=tue sur tests/test_payant.py t_achat (8f1d3772) | P2 | piège PPL_BUG=tue + E2E dédié | déjà couvert par tests/test_payant.py (t_achat) |
+
 <a id="f02"></a>
 
 ## F02. Réseau, hors ligne et session expirée
@@ -210,7 +221,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | SB-025 | Portail captif : réponse 200 en HTML pour un appel API | route.fulfill(200, '<html>login</html>') : erreur gérée, mode hors ligne | toutes | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P2 | E2E dédié | à faire |
 | SB-026 | Supabase indisponible plusieurs minutes (pause, maintenance) | Toutes les requêtes en 503 pendant 5 min : app utilisable hors ligne, resynchronisation ensuite | toutes | externe : https://github.com/supabase/supabase/issues/44125 (titre seulement) | P2 | E2E dédié | à faire |
 | SB-027 | Réseau intermittent (bascule toutes les 2 s) pendant la synchro : doublons ou opérations perdues | set_offline vrai/faux toutes les 2 s pendant 60 s avec 100 opérations en file : 100 côté serveur, 0 en file, 0 doublon | Synchro | externe : https://myautomationvivekkumar.blogspot.com/2016/04/cop-flung-gun-mnemonic-for-mobile.html | P1 | piège PPL_BUG=reseau + CI de nuit | à faire |
-| SB-028 | Réessai après délai dépassé alors que le serveur avait écrit : écriture en double | Latence de 35 s sur la réponse seulement, puis réessai : une seule ligne (clé d'idempotence) | Synchro, envois | externe : https://top10.owasp.org/2025 ; http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P1 | piège PPL_BUG=lent + Toxiproxy | à faire |
+| SB-028 | Réessai après délai dépassé alors que le serveur avait écrit : écriture en double | Latence de 35 s sur la réponse seulement, puis réessai : une seule ligne (clé d'idempotence) | Synchro, envois | externe : https://top10.owasp.org/2025 ; http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P1 | piège PPL_BUG=lent + Toxiproxy | en partie : séances (upsert sur (user_id, id), identifiant posé par l'appareil ; réponse perdue rejouée sans doublon : tests/unit/deux-appareils.mjs, tests/unit/bugs-synchro.mjs SB-437, SB-461) ; reste les autres envois (messages, bilans) |
 
 ### Paiement
 
@@ -302,7 +313,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
 | SB-048 | Premier lien d'un appareil non vierge : exercices doublés (6 deviennent 12, ids aléatoires), programmes créés écrasés par le compte | Appareil avec programme perso, ppl par défaut, réglages ; relier à un compte existant : pas de doublon, rien écrasé sans question | Compte, Synchro | vécu 06/12 nuit n°31 (e822c193), audit RSSI B1 (c771cc9e) | P1 | propriété fast-check + E2E dédié | déjà couvert par tests/unit/nuit-app.mjs, tests/unit/sync-trois-voies.mjs |
-| SB-435 | Appareil déjà relié au compte mais sans séance ni programme créé, traité comme un appareil neuf : le compte écrase l'exercice ajouté, réglé ou supprimé ici | A sans séance ajoute un exercice, B change un réglage : l'exercice reste (« vierge » seulement au premier lien) | Synchro, Programme | vécu 08/12, trouvé par les scripts bugs T03 (tests/unit/deux-appareils.mjs) | P1 | propriété fast-check | déjà couvert par tests/unit/bugs-synchro.mjs, tests/unit/deux-appareils.mjs (corrigé sur la branche sb-vague2-synchro, pas encore publié) |
+| SB-435 | Appareil déjà relié au compte mais sans séance ni programme créé, traité comme un appareil neuf : le compte écrase l'exercice ajouté, réglé ou supprimé ici | A sans séance ajoute un exercice, B change un réglage : l'exercice reste (« vierge » seulement au premier lien) | Synchro, Programme | vécu 08/12, trouvé par les scripts bugs T03 (tests/unit/deux-appareils.mjs) | P1 | propriété fast-check | déjà couvert par tests/unit/bugs-synchro.mjs, tests/unit/deux-appareils.mjs (corrigé, publié le 09/12) |
 
 ### Empreintes
 
@@ -317,7 +328,8 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 |---|---|---|---|---|---|---|---|
 | SB-051 | Profil de plus de 900 Ko : l'iPhone gagne à chaque synchro (comparaison sur la forme locale, pas sur la forme envoyée) | Profil > 900 Ko sur A, réglage changé sur B : B gagne | Synchro du profil | vécu 06/12 nuit n°36 (e822c193) | P1 | unitaire | déjà couvert par tests/unit/nuit-app.mjs |
 | SB-052 | Compte sans profil et deux appareils qui synchronisent en même temps : profil du premier écrasé (23505 pas relu) | Deux créations simultanées : le second relit et refusionne | Synchro du profil | vécu 06/12 nuit n°40 (e822c193) | P1 | unitaire + pgTAP/SQL | déjà couvert par tests/unit/nuit-app.mjs |
-| SB-436 | Réglage changé sur un appareil (objectif de la semaine, unité, repos par défaut) annulé par l'autre, qui a seulement fait une séance ou changé un exercice avant de synchroniser | B change l'objectif, A fait une séance hors ligne : l'objectif de B reste (réglages à trois voies avec la base) | Synchro, Réglages | vécu 08/12, trouvé par les scripts bugs T03 (tests/unit/deux-appareils.mjs) | P1 | propriété fast-check | déjà couvert par tests/unit/bugs-synchro.mjs, tests/unit/deux-appareils.mjs (corrigé sur la branche sb-vague2-synchro, pas encore publié) |
+| SB-436 | Réglage changé sur un appareil (objectif de la semaine, unité, repos par défaut) annulé par l'autre, qui a seulement fait une séance ou changé un exercice avant de synchroniser | B change l'objectif, A fait une séance hors ligne : l'objectif de B reste (réglages à trois voies avec la base) | Synchro, Réglages | vécu 08/12, trouvé par les scripts bugs T03 (tests/unit/deux-appareils.mjs) | P1 | propriété fast-check | déjà couvert par tests/unit/bugs-synchro.mjs, tests/unit/deux-appareils.mjs (corrigé, publié le 09/12) |
+| SB-462 | Muscles d'un exercice rétablis (« Rétablir ») ou changés sur un appareil pendant que l'autre change autre chose du profil : à la synchro, les choix par nom d'exercice (exerciseMuscles, exerciseMusclesSecondary, exerciseEquip) étaient réunis sans base, le choix rétabli revenait et le choix fait sur l'autre appareil était annulé par l'ancienne valeur gardée ici (carte des muscles, Progrès › Muscles faux) | A rétablit Curl marteau hors ligne, B change les muscles de Dips : Curl marteau reste rétabli, Dips garde le choix de B, sur les deux appareils ; dernier choix rétabli (clé retirée du profil) : il ne revient pas (fusion à trois voies nom par nom avec la base commune, mergeProfileDicts) | Synchro, Muscles, Progrès | vécu 10/12, chasse historique et réseau (tests/unit/bugs-synchro.mjs) | P1 | unitaire + propriété | déjà couvert par tests/unit/bugs-synchro.mjs (SB-462), tests/unit/deux-appareils.mjs (opération « muscles ») ; une version d'avant garde l'ancienne règle (réunion). Limite connue : le dernier matériel retiré (exerciseEquip, clé alors absente du profil) peut revenir d'un appareil qui n'a rien changé, parce que l'absence de cette clé n'est pas un choix (une version d'avant le 16/11 ne la connaît pas) ; un matériel gardé quand une telle version réécrit le profil (audit du 10/12) |
 
 ### Séances
 
@@ -329,11 +341,13 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | SB-056 | Séance terminée hors ligne sur A, modifiée en ligne sur B : doublon ou résultat aléatoire | A hors ligne termine, B modifie une série, A revient : déterministe, sans doublon | Synchro | externe : https://www.developsense.com/resource/htsm.pdf | P1 | propriété fast-check + Toxiproxy | déjà couvert par tests/unit/deux-appareils.mjs (T03) |
 | SB-057 | Opérations en file rejouées dans le désordre (supprimer avant créer) | Permutations de la file : état serveur = application séquentielle du journal | Synchro | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P1 | propriété fast-check | en partie : tests/unit/deux-appareils.mjs (T03 : synchros dans un ordre au hasard, deux en même temps ; réponses perdues dès la correction de SB-437) ; reste la permutation de la file d'envoi elle-même |
 | SB-058 | Historique qui disparaît après déconnexion, réinstallation ou changement d'appareil | 500 séances, toutes les opérations de compte : même nombre et même empreinte SHA-256 | Compte, Synchro | externe : https://itunes.apple.com/us/rss/customerreviews/id=464254577/sortby=mostrecent/json | P1 | E2E dédié + CI de nuit | en partie : tests/unit/sync.mjs ; reste à faire |
-| SB-434 | Séance supprimée sur un appareil qui revient, parce que l'autre appareil n'a fait que renoter ses records (donnée dérivée) | A supprime une séance pendant que B la renvoie avec d'autres records : elle ne revient pas (empreinte sans records comparée, applyRemoteSessions) | Synchro, Records | vécu 08/12, trouvé par les scripts bugs T03 (tests/unit/deux-appareils.mjs) | P1 | propriété fast-check | déjà couvert par tests/unit/bugs-synchro.mjs, tests/unit/deux-appareils.mjs (corrigé sur la branche sb-vague2-synchro, pas encore publié) |
-| SB-437 | Réponse perdue après l'écriture du serveur (réseau coupé) : la séance supprimée ensuite revient, une correction faite ensuite est écrasée par la version du compte | Faux serveur qui écrit puis coupe la réponse : envoi noté avant la requête (meta.inflight), suppression et correction gardées | Synchro | vécu 08/12, trouvé par les scripts bugs T03 (tests/unit/deux-appareils.mjs) | P1 | propriété fast-check | déjà couvert par tests/unit/bugs-synchro.mjs, tests/unit/deux-appareils.mjs (corrigé sur la branche sb-vague2-synchro, pas encore publié) |
-| SB-438 | Deux synchros en même temps : l'appareil qui reçoit une séance la renote et la renvoie pour ses seuls records, d'après la copie d'avant la correction faite sur l'autre appareil : la correction est écrasée | A corrige, A et B synchronisent ensemble, B renote : la correction reste (séance reçue jamais renvoyée pour ses seuls records, ou envoi conditionné côté serveur) | Synchro, Records | vécu 08/12, trouvé par les scripts bugs T03 (tests/unit/deux-appareils.mjs) | P1 | propriété fast-check | déjà couvert par tests/unit/bugs-synchro.mjs, tests/unit/deux-appareils.mjs (corrigé sur la branche sb-vague2-synchro, pas encore publié) |
-| SB-439 | Envoi du profil écrit par le serveur mais réponse perdue (réseau coupé), puis l'autre appareil écrit par-dessus : à la fusion suivante, les changements de cet appareil passent pour faits ailleurs et un exercice supprimé ici revient | Faux serveur qui perd la réponse du profil, deux synchros en même temps : l'exercice supprimé ne revient pas | Synchro, Programme | vécu 08/12, trouvé par les scripts bugs T03 (tests/unit/deux-appareils.mjs) | P1 | propriété fast-check | déjà couvert par tests/unit/bugs-synchro.mjs, tests/unit/deux-appareils.mjs (corrigé sur la branche sb-vague2-synchro, pas encore publié) |
-| SB-440 | Même exercice changé sur les deux appareils, champs différents (séries sur l'iPad, repos sur l'iPhone, champ d'une version plus récente) : l'exercice entier du gagnant efface le changement de l'autre | Changer deux champs différents du même exercice sur A et B, synchro : les deux restent (fusion champ par champ avec la base, merge3Exercise) | Synchro, Programme | vécu 08/12, trouvé par les scripts bugs T05 (tests/unit/version-avant.mjs) | P1 | propriété fast-check | déjà couvert par tests/unit/bugs-synchro.mjs, tests/unit/sync-trois-voies.mjs (corrigé sur la branche sb-vague2-synchro, pas encore publié ; la version publiée avant garde l'ancienne règle) |
+| SB-434 | Séance supprimée sur un appareil qui revient, parce que l'autre appareil n'a fait que renoter ses records (donnée dérivée) | A supprime une séance pendant que B la renvoie avec d'autres records : elle ne revient pas (empreinte sans records comparée, applyRemoteSessions) | Synchro, Records | vécu 08/12, trouvé par les scripts bugs T03 (tests/unit/deux-appareils.mjs) | P1 | propriété fast-check | déjà couvert par tests/unit/bugs-synchro.mjs, tests/unit/deux-appareils.mjs (corrigé, publié le 09/12) |
+| SB-437 | Réponse perdue après l'écriture du serveur (réseau coupé) : la séance supprimée ensuite revient, une correction faite ensuite est écrasée par la version du compte | Faux serveur qui écrit puis coupe la réponse : envoi noté avant la requête (meta.inflight), suppression et correction gardées | Synchro | vécu 08/12, trouvé par les scripts bugs T03 (tests/unit/deux-appareils.mjs) | P1 | propriété fast-check | déjà couvert par tests/unit/bugs-synchro.mjs, tests/unit/deux-appareils.mjs (corrigé, publié le 09/12) |
+| SB-438 | Deux synchros en même temps : l'appareil qui reçoit une séance la renote et la renvoie pour ses seuls records, d'après la copie d'avant la correction faite sur l'autre appareil : la correction est écrasée | A corrige, A et B synchronisent ensemble, B renote : la correction reste (séance reçue jamais renvoyée pour ses seuls records, ou envoi conditionné côté serveur) | Synchro, Records | vécu 08/12, trouvé par les scripts bugs T03 (tests/unit/deux-appareils.mjs) | P1 | propriété fast-check | déjà couvert par tests/unit/bugs-synchro.mjs, tests/unit/deux-appareils.mjs (corrigé, publié le 09/12) |
+| SB-439 | Envoi du profil écrit par le serveur mais réponse perdue (réseau coupé), puis l'autre appareil écrit par-dessus : à la fusion suivante, les changements de cet appareil passent pour faits ailleurs et un exercice supprimé ici revient | Faux serveur qui perd la réponse du profil, deux synchros en même temps : l'exercice supprimé ne revient pas | Synchro, Programme | vécu 08/12, trouvé par les scripts bugs T03 (tests/unit/deux-appareils.mjs) | P1 | propriété fast-check | déjà couvert par tests/unit/bugs-synchro.mjs, tests/unit/deux-appareils.mjs (corrigé, publié le 09/12) |
+| SB-440 | Même exercice changé sur les deux appareils, champs différents (séries sur l'iPad, repos sur l'iPhone, champ d'une version plus récente) : l'exercice entier du gagnant efface le changement de l'autre | Changer deux champs différents du même exercice sur A et B, synchro : les deux restent (fusion champ par champ avec la base, merge3Exercise) | Synchro, Programme | vécu 08/12, trouvé par les scripts bugs T05 (tests/unit/version-avant.mjs) | P1 | propriété fast-check | déjà couvert par tests/unit/bugs-synchro.mjs, tests/unit/sync-trois-voies.mjs (corrigé, publié le 09/12 ; une version d'avant le 09/12 garde l'ancienne règle) |
+| SB-453 | Deux séances de la même séance type à la même date (séances passées ajoutées le même jour, datées à midi pile), reçues dans un ordre différent sur chaque appareil : « dernière charge » proposée, dernière séance reprise et ordre de l'historique différents sur l'iPhone et l'iPad, profils qui ne convergent jamais et profil entier renvoyé à chaque synchro (aller-retour sans fin, quota Supabase) ; reste possible entre un appareil d'avant ce correctif et un à jour, le temps de la mise à jour (champs dérivés comptés dans l'empreinte du profil : les en sortir est une piste, décision à prendre) | A et B ajoutent chacun une séance jambes à la même date, synchros : même dernière charge, même dernière séance reprise, même historique, plus aucune écriture une fois convergés (départage par identifiant, newestFirst, aussi après une séance finie) | Synchro, Séances, Records | vécu 09/12, trouvé par les scripts bugs T05 la nuit (run 48306436399, graine 1388419962) | P3 | unitaire + propriété | déjà couvert par tests/unit/bugs-synchro.mjs (SB-453), tests/unit/deux-appareils.mjs (T03 compare les champs dérivés entre deux appareils de cette version) |
+| SB-461 | Séance supprimée, suppression écrite par le serveur mais réponse perdue (réseau coupé), puis séance restaurée ici (« Annuler » du toast, Supprimés récemment) avant la synchro suivante : la synchro relit sa propre suppression comme faite ailleurs et retire de nouveau la séance restaurée, en silence | Faux serveur qui écrit la suppression puis perd la réponse, restaurer, synchros : la séance reste sur les deux appareils et revit sur le serveur (suppression notée avant la requête, meta.inflightDel) | Synchro, Historique, Supprimés récemment | vécu 10/12, chasse historique et réseau (tests/unit/bugs-synchro.mjs) | P1 | unitaire + propriété | déjà couvert par tests/unit/bugs-synchro.mjs (SB-461), tests/unit/deux-appareils.mjs (règle « séance restaurée ») |
 
 ### Annuler et import
 
@@ -464,6 +478,23 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | SB-085 | Retour arrière du navigateur après un envoi : double envoi | Envoyer un bilan, go_back, go_forward : un seul bilan en base | Site coach | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P2 | E2E dédié | à faire |
 | SB-086 | Favori sur une adresse profonde ouvert déconnecté : page d'erreur ou perte de la cible | goto('/coach/eleve/9') sans session : connexion puis retour sur la bonne page | Site coach | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P3 | E2E dédié | à faire |
 
+### Abonnement
+
+| Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
+|---|---|---|---|---|---|---|---|
+| SB-448 | Deux touchers sur « J'ai un code d'offre Apple » : la feuille d'Apple demandée deux fois, la 2e échoue et un message d'erreur passe par-dessus | Double toucher : une seule demande (garde payBusy, comme acheter et restaurer) | Abonnement | vécu 10/12, piège PPL_BUG=double sur tests/test_payant.py t_achat (8f1d3772) | P2 | piège PPL_BUG=double + E2E dédié | déjà couvert par tests/test_payant.py (t_achat) |
+
+### Programmes
+
+| Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
+|---|---|---|---|---|---|---|---|
+| SB-463 | Question ouverte (Renommer le programme, Supprimer le programme, Supprimer l'exercice, « Renommer aussi dans l'historique ? ») pendant qu'une synchro arrive : la réponse s'applique à l'objet lu avant la question, que la synchro a remplacé. Nom perdu, programme retiré de la liste mais pas supprimé (il revient au démarrage), exercice annoncé supprimé mais toujours là (ou le mauvais si l'iPad en a ajouté un au-dessus), réglages et nom de l'exercice perdus | Question ouverte, l'iPad change le compte (réglage, exercice ajouté en tête), synchro, puis réponse : nom gardé et envoyé, programme supprimé pour de bon (aussi au redémarrage et sur le compte), le bon exercice supprimé ou modifié, celui de l'iPad intact, aucun doublon | Mes programmes, Éditeur, Synchro | vécu 10/12 chasse programmes (branche chasse-programmes-touchers) : donnée relue par son id après chaque question | P1 | E2E dédié | déjà couvert par tests/test_programmes_touchers.py |
+| SB-464 | Double toucher sur « Créer un programme », « Suivant » ou le point de départ : deux programmes du même nom | Chaque bouton touché deux fois : un seul programme créé | Mes programmes | chasse programmes du 10/12 (aucun doublon : la question suivante couvre le bouton) | P2 | E2E dédié + piège PPL_BUG=double | déjà couvert par tests/test_programmes_touchers.py |
+| SB-465 | Retour arrière au milieu d'une action (nom tapé puis « Partir de quoi ? » fermé, Renommer fermé) : programme à moitié créé, brouillon du nom resté, nom changé quand même | Retour système sur chaque question : rien de créé ni de changé, brouillon effacé, aucune question restée ouverte | Mes programmes | chasse programmes du 10/12 | P2 | E2E dédié | déjà couvert par tests/test_programmes_touchers.py |
+| SB-466 | Double toucher sur « Supprimer le programme » : deux suppressions (le programme devenu actif supprimé aussi), retour en arrière en trop | Bouton de la feuille touché deux fois : seul le programme visé est supprimé, l'autre intact, aucune feuille ouverte | Mes programmes | chasse programmes du 10/12 | P2 | E2E dédié + piège PPL_BUG=double | déjà couvert par tests/test_programmes_touchers.py |
+| SB-467 | Import (photo, texte, dictée) : « Enregistrer » touché deux fois, deux programmes importés | Enregistrer touché deux fois : un seul programme | Import de programme | chasse programmes du 10/12 (garde : l'import est vidé au premier enregistrement, pimpSave) | P2 | piège PPL_BUG=double | en partie : piège PPL_BUG=double sur tests/test_import_programme.py ; test dédié à faire |
+| SB-468 | « Dicter » retouché pendant que le micro démarre : deux écoutes, lignes de l'une mêlées à l'autre | Toucher Dicter, choisir le mode, retoucher Dicter avant la feuille d'écoute : une seule dictée | Import de programme › Dictée | chasse programmes du 10/12 (lecture du code : rien n'empêche une seconde boucle pendant dictation.start) | P3 | E2E dédié | à faire |
+
 <a id="f05"></a>
 
 ## F05. Horloge, dates et fuseaux
@@ -554,7 +585,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
 | SB-106 | Élève et coach dans deux fuseaux : séance du « mardi » vue un autre jour | Deux contextes Europe/Paris et America/Montreal : date locale de l'élève ou fuseau affiché | Planning, Messages | externe : https://infiniteundo.com/post/25326999628/falsehoods-programmers-believe-about-time ; https://itunes.apple.com/us/rss/customerreviews/id=516851502/sortby=mostrecent/json | P2 | piège PPL_BUG=horloge | à faire |
-| SB-442 | Fiche élève « Cette semaine » : semaine qui ne commence pas lundi 0 h dans le fuseau de l'appareil, ou « la semaine d'avant au même moment » décalée d'une heure après un changement d'heure | 8 fuseaux (Paris, New York, Montréal, Auckland, Kolkata, Chatham, Santiago, Lord Howe) rejoués dans un node à part, 400 instants de 2026-2027 et les nuits de changement d'heure : lundi, minuit, chaque séance dans son jour, semaine d'avant arrêtée à la même heure de la montre | Coach › Fiche élève, Site coach › Fiche | vécu 09/12, audit de la fiche élève (branche fiche-eleve) (semaine de 169 h : séance de 17 h 30 exclue) | P2 | unitaire | déjà couvert par tests/unit/coach-week.mjs, tests/test_fiche_eleve.py (New York) |
+| SB-470 | Fiche élève « Cette semaine » : semaine qui ne commence pas lundi 0 h dans le fuseau de l'appareil, ou « la semaine d'avant au même moment » décalée d'une heure après un changement d'heure | 8 fuseaux (Paris, New York, Montréal, Auckland, Kolkata, Chatham, Santiago, Lord Howe) rejoués dans un node à part, 400 instants de 2026-2027 et les nuits de changement d'heure : lundi, minuit, chaque séance dans son jour, semaine d'avant arrêtée à la même heure de la montre | Coach › Fiche élève, Site coach › Fiche | vécu 09/12, audit de la fiche élève (branche fiche-eleve) (semaine de 169 h : séance de 17 h 30 exclue) | P2 | unitaire | déjà couvert par tests/unit/coach-week.mjs, tests/test_fiche_eleve.py (New York) |
 
 ### Saisie de dates
 
@@ -596,7 +627,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 ## F06. Petits écrans, texte agrandi et iPad
 
-*Piège 6 « iPhone SE et iPad » : PPL_BUG=texte, verif_ui --ux, test_textes_se.py.* Chaque écran sur iPhone SE, en texte agrandi, sur iPad (paysage, Split View) et sur le site à 412 px : rien de coupé, rien de caché, aucun défilement en largeur.
+*Piège 6 « iPhone SE et iPad » : PPL_BUG=texte, PPL_BUG=mise_en_page, verif_ui --ux, test_textes_se.py.* Chaque écran sur iPhone SE, en texte agrandi, sur iPad (paysage, Split View) et sur le site à 412 px : rien de coupé, rien de caché, aucun défilement en largeur.
 
 ### Tous les écrans
 
@@ -604,6 +635,8 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 |---|---|---|---|---|---|---|---|
 | SB-113 | Textes coupés sur iPhone SE et en texte agrandi (noms d'exercice, « Entraînem/ent », pseudos, « 21 Séries » hors carte, tuiles « 54 min »…) | Chaque écran sur SE 320, AX23, AX33, Galaxy S8, Duo, iPad, site 412 et 1 240 px, pseudos de 30 caractères, deux thèmes : aucun scrollWidth > clientWidth, aucune ellipse hors liste blanche | toutes | vécu 08/11 à 06/12 (plus de 30 commits : 4d4bae15, 459f23df, 8769e1c2…) ; externe : https://itunes.apple.com/us/rss/customerreviews/id=516851502/sortby=mostrecent/json | P1 | piège PPL_BUG=texte + CI de nuit | en partie : tests/test_textes_se.py, tests/test_lot6.py, tests/test_ecrans_recents.py, tests/test_ipad.py ; reste à faire |
 | SB-114 | Changement de style global qui casse d'autres écrans (tuiles à 1,294 rem sur trois colonnes, marge de la barre d'onglets écrasée) | Comparaison visuelle de tous les écrans avant/après chaque changement CSS | toutes | vécu 09/11 (4d4bae15, ca6e3ab5) | P1 | CI de nuit | en partie : verif_ui (captures) ; reste à faire |
+| SB-441 | Mise en page cassée à une taille d'écran : page qui défile de côté, élément hors de l'écran, texte coupé net (sans « … ») ou par son cadre, texte qui dépasse de son bouton, de sa pastille ou de sa carte, texte caché sous un autre élément, deux textes qui se chevauchent ou se collent, texte écrasé en colonne | Chaque écran, sous-onglet et feuille visités par les E2E, app et site du coach, en haut puis en bas après défilement, sur 320, 390, 412, 820 et 1 440 px, clair et sombre : aucun constat (libellés des lecteurs d'écran, lignes masquées par une limite de lignes, barres fixes, feuilles ouvertes et éléments transparents écartés) | toutes, site coach | demande du 09/12 (même piège que Pépite) ; vécu 08/12 : noms sans espace hors de la colonne du site du coach (8db7f2cd), carte de reconnexion hors de l'écran (f35b2008) | P1 | piège PPL_BUG=mise_en_page + CI de nuit | en partie : piège PPL_BUG=mise_en_page chaque nuit (5 écrans, deux thèmes), mesure commune avec PPL_BUG=texte (tools/scripts-bugs/mesures.py) ; reste à faire : écrans qu'aucun E2E n'ouvre |
+| SB-456 | Exercice fini à 30 séries aux reps différentes : résumé « 30 × 100/99/… » d'un seul tenant, 470 px sur les 320 de l'iPhone SE ; la page défile de côté et le bouton « Enregistrer la séance » devient intouchable | Résumé coupable après chaque « / » ; vérifié à la main sous mise_en_page (iPhone SE, WebKit et Chromium) | Séance | vécu 10/12 chasse séance (ce commit) | P2 | unitaire + piège PPL_BUG=mise_en_page | déjà couvert par tests/unit/seance-extremes.mjs |
 
 ### Recouvrement
 
@@ -632,7 +665,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
 | SB-122 | Téléphone 412 px et Split View d'iPad 507 px : noms masqués, chiffres superposés, colonnes hors écran | Site à 412 et 507 px : aucun débordement | Site coach | vécu 06/12 nuit n°42-43 (5e0111e9) | P1 | E2E dédié | déjà couvert par tests/test_coach_web_nuit.py |
-| SB-446 | Fiche élève du site sur téléphone (360 et 375 px) : « 1 sur 4 d'habitude » déborde sur le volume, les 7 jours sur deux lignes | Galaxy S8 et iPhone SE, Chromium et WebKit : aucune case qui déborde ou se superpose, 7 jours sur une ligne, aucun défilement en largeur | Site coach › Fiche | vécu 09/12, scripts code (verif_ui --ux sur la fiche) | P2 | E2E dédié | déjà couvert par tests/test_coach_web_fiche.py |
+| SB-474 | Fiche élève du site sur téléphone (360 et 375 px) : « 1 sur 4 d'habitude » déborde sur le volume, les 7 jours sur deux lignes | Galaxy S8 et iPhone SE, Chromium et WebKit : aucune case qui déborde ou se superpose, 7 jours sur une ligne, aucun défilement en largeur | Site coach › Fiche | vécu 09/12, scripts code (verif_ui --ux sur la fiche) | P2 | E2E dédié | déjà couvert par tests/test_coach_web_fiche.py |
 
 ### Gestes
 
@@ -720,9 +753,12 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | SB-136 | Supprimer le premier, le dernier ou l'unique exercice en cours ; superset dont un membre reste seul | fc.commands : ajouter, supprimer, déplacer, valider ; vue = modèle, superset seul converti | Séance, Superset | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf ; https://www.developsense.com/resource/htsm.pdf | P2 | propriété fast-check | en partie : tests/test_superset.py ; reste à faire |
 | SB-137 | « Faire maintenant » sur un superset commencé casse le tour, « Plus tard » passe au premier de la liste | Superset commencé, réordonner : tour intact | Ordre de la séance | vécu 06/11 (4a4768cd) | P1 | E2E dédié | déjà couvert par tests/test_prise_ordre.py |
 | SB-138 | Réordonner pendant qu'un repos tourne : minuteur détaché de sa série | Glisser-déposer pendant le minuteur : attaché à la bonne série | Séance | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P3 | E2E dédié | à faire |
-| SB-139 | Séance à 0, 1 ou 60 exercices : récapitulatif faux, division par zéro | Créer et terminer chaque cas | Bilan | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P3 | E2E dédié | à faire |
+| SB-139 | Séance à 0, 1 ou 60 exercices : récapitulatif faux, division par zéro | Créer et terminer chaque cas | Bilan | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P3 | unitaire | déjà couvert par tests/unit/seance-extremes.mjs (1 à 60 exercices, 30 séries, bilan recompté, rien de perdu au rechargement) |
 | SB-140 | Options de fin de séance qui font disparaître les séries sautées ou les exercices ajoutés | Pour chaque option de fin, état du programme après coup | Fin de séance | externe : https://itunes.apple.com/us/rss/customerreviews/id=464254577/sortby=mostrecent/json | P2 | unitaire | à faire |
 | SB-141 | Annuler puis recharger : série supprimée qui revient en double ou pas du tout | Supprimer une série, Annuler, recharger : une fois | Séance | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P2 | piège PPL_BUG=tue | à faire |
+| SB-458 | Séance extrême (1 à 60 exercices, 30 séries, noms à emoji, en HTML ou de 80 caractères, charges de 0 à 1000 kg tapées en kg ou en lb, drop set, rest-pause, superset, 500 séances d'historique) : bilan faux, série perdue au rechargement, NaN, record ou 1RM faussé | Propriété : séances tirées au hasard validées avec les vraies fonctions, puis enregistrées, bilan rendu et séance relue comme au lancement : séance relue identique, volume du bilan = Σ charge × reps recompté, aucun NaN ni HTML injecté, record de charge > charge d'avant, 1RM estimé ≥ toute charge levée une fois | Séance, Bilan, Records | chasse du 10/12 (a trouvé SB-454) | P1 | propriété fast-check | déjà couvert par tests/unit/seance-extremes.mjs |
+| SB-459 | Plus de 26 supersets dans une séance : les lettres repartent à A (deux groupes « A ») | 27 groupes : étiquettes toutes différentes (AA, AB…) | Superset | chasse du 10/12 (lecture du code, ssTags) | P3 | unitaire | à faire |
+| SB-460 | Puce ↑ (hausse de charge) au plafond : 1000 kg + 2,5 kg proposés, puis refusés à la validation | Charge à 1000 kg (2204,6 lbs) : la puce ne propose jamais plus que le plafond | Séance, Progression | chasse du 10/12 (lecture du code, bumpExerciseLoad) | P3 | unitaire | à faire |
 
 ### Repos
 
@@ -769,6 +805,8 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | SB-154 | Arrondi aller-retour kg → lb → kg qui dérive (100 kg → 220,5 lb → 100,02 kg) | kg dans [0, 500] au pas de 0,25 : aller-retour stable à 0,25 près | Unités | externe : aide Fitbod (recherche) ; externe : https://www.stevemoser.org/posts/dev/falsehoods-programmers-believe-about-systems-of-measurement.html | P2 | propriété fast-check | déjà couvert par tests/unit/regles-proprietes.mjs (T31 : 0 à 500 kg au pas de 0,25, aller-retour à 0,05 kg près) |
 | SB-155 | Valeur venue de la montre ou de Santé en lb affichée avec l'étiquette kg | Chaque valeur entrante porte son unité, refus d'un nombre sans unité | Watch, Santé | externe : https://forums.garmin.com/sports-fitness/running-multisport/f/forerunner-265-series/357395/strength-workout-improper-unit-conversion | P2 | unitaire | à faire |
 | SB-156 | Pré-remplissage « la dernière fois » converti deux fois ou pris du mauvais bras | Historique en lb, passage en kg : case convertie une fois ; bon côté en unilatéral | Séance, Unilatéral | vécu (mémoire pré-remplissage) | P1 | unitaire | en partie : tests/test_unilateral.py ; reste à faire |
+| SB-454 | Charge de 2204,7 à 2205 lbs acceptée, enregistrée à plus de 1000 kg, puis la série effacée en silence au lancement suivant (cleanHistoryEntry) : record et volume perdus | Toute charge acceptée en lb (au centième, virgule ou point) tient sous MAX_LOAD_KG ; série au plafond validée, enregistrée et relue : toujours là ; message « Poids entre 0 et 2204,6 lbs » | Séance, Unités, Séance passée, Sous-séries, Second côté | vécu 10/12 chasse séance (ce commit) | P1 | unitaire + propriété | déjà couvert par tests/unit/seance-extremes.mjs |
+| SB-457 | Rest-pause ou cluster en lb : la « même charge » passée par l'unité affichée (22,3 kg → 22,32 kg ; 999,99 kg → 1000 kg) : sous-série plus lourde que la série, volume faussé | Charges au centième, en kg et en lb : la sous-série reprend la charge stockée exacte | Intensification, Unités | vécu 10/12 chasse séance (ce commit) | P3 | unitaire | déjà couvert par tests/unit/seance-extremes.mjs |
 
 ### Eau
 
@@ -841,8 +879,8 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
 | SB-173 | Programme maître modifié après assignation à 0, 1 ou 50 élèves | Règle copie/référence vérifiée pour les 50, séances faites inchangées | Coach › Programmes | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf ; https://www.developsense.com/resource/htsm.pdf | P2 | E2E dédié | à faire |
-| SB-441 | « Douleur notée » en tête de À traiter pour « pas de douleur », « mal dormi », « douleur 0/10 » ; vraie douleur ratée (« claquage », « ça tire », « aucune douleur sauf au genou ») | Liste de phrases vraies et fausses sur painInNotes : négations, « mal » adverbe, note 0/10, restriction après la négation, deux phrases, majuscules, accents | Coach › Fiche élève, Site coach › Fiche, Séance relue | vécu 09/12, audit de la fiche élève (branche fiche-eleve) | P2 | unitaire | déjà couvert par tests/unit/review.mjs, tests/unit/coach-week.mjs |
-| SB-449 | « En retard : 2 sur 3 d'habitude » le dimanche matin alors qu'une séance dans la journée suffit | coachWeekLate compte aujourd'hui tant qu'il n'y a pas de séance ce jour-là ; dimanche avec ou sans séance, vendredi, mardi | Coach › Fiche élève, Site coach › Liste et Fiche | vécu 09/12, audit de la fiche élève (branche fiche-eleve) | P2 | unitaire | déjà couvert par tests/unit/coach-week.mjs |
+| SB-469 | « Douleur notée » en tête de À traiter pour « pas de douleur », « mal dormi », « douleur 0/10 » ; vraie douleur ratée (« claquage », « ça tire », « aucune douleur sauf au genou ») | Liste de phrases vraies et fausses sur painInNotes : négations, « mal » adverbe, note 0/10, restriction après la négation, deux phrases, majuscules, accents | Coach › Fiche élève, Site coach › Fiche, Séance relue | vécu 09/12, audit de la fiche élève (branche fiche-eleve) | P2 | unitaire | déjà couvert par tests/unit/review.mjs, tests/unit/coach-week.mjs |
+| SB-477 | « En retard : 2 sur 3 d'habitude » le dimanche matin alors qu'une séance dans la journée suffit | coachWeekLate compte aujourd'hui tant qu'il n'y a pas de séance ce jour-là ; dimanche avec ou sans séance, vendredi, mardi | Coach › Fiche élève, Site coach › Liste et Fiche | vécu 09/12, audit de la fiche élève (branche fiche-eleve) | P2 | unitaire | déjà couvert par tests/unit/coach-week.mjs |
 
 ### Mensurations
 
@@ -887,6 +925,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 |---|---|---|---|---|---|---|---|
 | SB-180 | type="number" : « 175,5 » efface la taille, « 1e3 » vaut 1, « 60abc » vaut 60 ; num() non strict | Saisir 22,5, 22.5, 1 000, 1e9, 60abc : bonne valeur ou refus visible | Charges, Mesures, Profil | vécu 20/11 (236475b3), 12/11 audit m3 (8e4f270b) ; externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P1 | unitaire + E2E dédié | déjà couvert par tests/unit/champs.mjs, tests/test_pires_testeurs.py |
 | SB-181 | Chiffres arabes orientaux (٣٥) ou pleine largeur (３５), unité collée « 80kg » | Entrées BLNS « Unicode Numbers » : refus ou normalisation | Charges | externe : https://github.com/minimaxir/big-list-of-naughty-strings ; http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P2 | E2E dédié | à faire |
+| SB-455 | « 8,5 » reps (clavier numérique d'Android, clavier externe, collage) enregistré comme 85 reps, « 1:30 » de gainage comme 130 s : faux record, volume décuplé | Reps « 8,5 », « 8.5 », maintien « 1:30 » : refusés à la validation (champ signalé), jamais enregistrés ; « 12abc » reste nettoyé en 12 | Séance, Séance passée, Sous-séries, Second côté | vécu 10/12 chasse séance (ce commit) | P1 | unitaire | déjà couvert par tests/unit/seance-extremes.mjs |
 
 ### Textes longs
 
@@ -921,6 +960,8 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | SB-188 | Espaces seuls, espace en tête, \r\n : règle différente client et serveur | Commentaire « ␣␣␣ » refusé, rognage cohérent | Commentaires, Messages | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P2 | unitaire | en partie : tests/unit/champs.mjs ; reste à faire |
 | SB-189 | Filtre de mots qui bloque des noms réels (« Dick », « Scunthorpe ») | Ces noms passent | Commentaires, Pseudos | externe : https://www.kalzumeus.com/2010/06/17/falsehoods-programmers-believe-about-names/ | P3 | unitaire | à faire |
 | SB-190 | La casse d'un nom est modifiée de force | Aucun toUpperCase ni capitalize sur un nom affiché | Pseudos | externe : https://www.kalzumeus.com/2010/06/17/falsehoods-programmers-believe-about-names/ | P3 | unitaire (contrôle statique) | à faire |
+| SB-451 | Version anglaise des pages juridiques en décalage avec la française (autres prix, autre essai, autre délai) | Conditions de vente : mêmes prix et mêmes essais (3 mois, 2 mois, 7 jours) en français et en anglais ; durées et données annoncées dans les deux langues | Pages juridiques | chasse du 10/12, sans bug | P3 | unitaire | déjà couvert par tests/unit/juridique.mjs |
+| SB-452 | Guide de l'app qui décrit un bouton renommé ou disparu, une action qui n'existe plus, ou la section Abonnement quand le verrou est éteint | Chaque libellé [cité] et chaque action du guide existent dans l'app ; sujets iPhone signalés ; version Android sans Apple ni iCloud ; sujet introuvable : message, pas d'écran blanc | Guide | chasse du 10/12, sans bug | P2 | unitaire + E2E dédié | déjà couvert par tests/unit/guide.mjs, tests/test_guide.py |
 
 ### Import de sauvegarde
 
@@ -1124,7 +1165,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
 | SB-264 | Fonction security definer sans search_path, exécutable par anon, qui renvoie des lignes interdites | pg_proc : search_path fixé ; has_function_privilege(anon) faux sauf liste blanche ; appel avec l'id d'un autre | toutes les RPC | externe : https://supabase.com/docs/guides/database/functions ; https://github.com/supabase/splinter/tree/main/lints | P1 | pgTAP/SQL | déjà couvert par tests/sql/conseillers_test.sql (search_path fixé partout, vide pour les security definer ; anon n'exécute que ping et visio_voip_respond ; schéma private fermé), tests/sql/droits_matrice_test.sql (appel avec l'id d'un autre) |
-| SB-445 | Fonction proposée coach_week_notes (supabase/propositions) : notes d'élèves lues par un coach non relié ou après la fin du lien, séance datée dans le futur affichée sans fin, réponse sans plafond | Avant de la copier dans supabase/migrations : test SQL avec deux coachs et un lien supprimé (rien pour l'autre coach), anon refusé, filtre max_done_at, limite par élève, 8 jours au lieu de 7, fichier de retour arrière | Liste « Mes élèves » (douleur) | vécu 09/12, audit de la fiche élève (branche fiche-eleve) (proposition non appliquée) | P1 | pgTAP/SQL | à faire |
+| SB-473 | Fonction proposée coach_week_notes (supabase/propositions) : notes d'élèves lues par un coach non relié ou après la fin du lien, séance datée dans le futur affichée sans fin, réponse sans plafond | Avant de la copier dans supabase/migrations : test SQL avec deux coachs et un lien supprimé (rien pour l'autre coach), anon refusé, filtre max_done_at, limite par élève, 8 jours au lieu de 7, fichier de retour arrière | Liste « Mes élèves » (douleur) | vécu 09/12, audit de la fiche élève (branche fiche-eleve) (proposition non appliquée) | P1 | pgTAP/SQL | à faire |
 
 ### RLS
 
@@ -1430,8 +1471,8 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
-| SB-443 | Le coach voit encore le poids, les mensurations ou la diète d'un élève qui ne les partage plus (fiche « Cette semaine », cartes de la fiche) | L'élève décoche ; à la relecture suivante de la fiche le serveur répond shared: false et tout ce qui était gardé en mémoire est oublié ; côté serveur, plus rien n'est renvoyé | Coach › Fiche élève, Site coach › Fiche | vécu 09/12, audit de la fiche élève (branche fiche-eleve) | P1 | unitaire + pgTAP/SQL | en partie : tests/unit/coach-share.mjs (SB-443), tests/sql/partage_coach_test.sql, tests/sql/suivi_diete_test.sql ; reste : relecture qui échoue (hors ligne), les données déjà reçues restent affichées jusqu'à la suivante |
-| SB-448 | Note, libellé ou nom d'exercice piégé (`<img onerror>`) interprété dans la fiche « Cette semaine » | Texte piégé dans les notes, le libellé, l'exercice et le record : aucune balise, texte lisible échappé, douleur toujours signalée | Site coach › Fiche, Coach › Fiche élève | vécu 09/12, audit de la fiche élève (branche fiche-eleve) | P1 | unitaire | en partie : tests/unit/coach-web.mjs (site) ; reste : l'app (js/features/coach-week-ui.js, relu, non chargé par les tests unitaires) |
+| SB-471 | Le coach voit encore le poids, les mensurations ou la diète d'un élève qui ne les partage plus (fiche « Cette semaine », cartes de la fiche) | L'élève décoche ; à la relecture suivante de la fiche le serveur répond shared: false et tout ce qui était gardé en mémoire est oublié ; côté serveur, plus rien n'est renvoyé | Coach › Fiche élève, Site coach › Fiche | vécu 09/12, audit de la fiche élève (branche fiche-eleve) | P1 | unitaire + pgTAP/SQL | en partie : tests/unit/coach-share.mjs (SB-471), tests/sql/partage_coach_test.sql, tests/sql/suivi_diete_test.sql ; reste : relecture qui échoue (hors ligne), les données déjà reçues restent affichées jusqu'à la suivante |
+| SB-476 | Note, libellé ou nom d'exercice piégé (`<img onerror>`) interprété dans la fiche « Cette semaine » | Texte piégé dans les notes, le libellé, l'exercice et le record : aucune balise, texte lisible échappé, douleur toujours signalée | Site coach › Fiche, Coach › Fiche élève | vécu 09/12, audit de la fiche élève (branche fiche-eleve) | P1 | unitaire | en partie : tests/unit/coach-web.mjs (site) ; reste : l'app (js/features/coach-week-ui.js, relu, non chargé par les tests unitaires) |
 
 <a id="f17"></a>
 
@@ -1681,6 +1722,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
 | SB-381 | Écran d'abonnement illisible ou sans bouton d'achat malgré des tests verts | Capture de l'écran avec le faux StoreKit généré du Swift | Payant | vécu 28/10 (5f9bf6f7) | P1 | E2E dédié | déjà couvert par tests/test_payant.py |
+| SB-450 | Verrou allumé, sans compte : démarrer ouvre la connexion, et la fermer démarre quand même, perd la séance en cours ou bloque l'app | Fermer l'écran de connexion du verrou : aucune séance démarrée, séance en cours gardée, Historique, Progrès et export ouverts ; hors ligne et verrou jamais lu : message « Internet », rien de bloqué | Abonnement, Premier lancement | chasse du 10/12, sans bug | P1 | E2E dédié + piège PPL_BUG=tue | en partie : tests/test_payant.py (t_compte_obligatoire, t_lecture_seule) ; reste l'app tuée sur l'écran de connexion du verrou |
 
 <a id="f21"></a>
 
@@ -1705,7 +1747,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | SB-387 | Plan modèle écrasé en modifiant depuis un élève ; « dernier » calculé sur l'historique du coach | Identité modèle/copie ; source de données de l'élève | Plans diète, Éditeur | vécu 25/11 B2 (64874de9), 07/12 restes (3bfee072) | P1 | unitaire | déjà couvert par tests/unit/coach-web-diete-sync.mjs, tests/test_coach_web_diete.py |
 | SB-388 | Séance vide ajoutée par « + Séance » impossible à retirer, envoi bloqué | Toute action réversible | Site coach › Programme | vécu 06/12 nuit n°14 (5e0111e9) | P1 | unitaire | déjà couvert par tests/unit/coach-web-nuit.mjs |
 | SB-389 | Fonction présente dans l'app mais absente du site (révoquer un code, retirer un élève) | Matrice des fonctions présentes par client | Site coach | vécu 07/12 campagne | P1 | unitaire (contrôle statique) | à faire |
-| SB-447 | Fiche élève « Cette semaine » différente entre l'app et le site, ou cassée dans un piège (rechargée, hors ligne, lent, deux appareils, double toucher, minuit, iPhone SE, iPad, 500 séances, 60 exercices) | Même logique (js/data/coach-week.js) des deux côtés ; les six pièges joués sur l'app et le site | Coach › Fiche élève, Site coach › Fiche | vécu 09/12, audit de la fiche élève (branche fiche-eleve) | P1 | E2E dédié | en partie : tests/test_fiche_eleve.py, tests/test_coach_web_fiche.py ; reste : la liste « Mes élèves » de l'app compte 7 jours glissants, le site depuis lundi (décision à prendre) |
+| SB-475 | Fiche élève « Cette semaine » différente entre l'app et le site, ou cassée dans un piège (rechargée, hors ligne, lent, deux appareils, double toucher, minuit, iPhone SE, iPad, 500 séances, 60 exercices) | Même logique (js/data/coach-week.js) des deux côtés ; les six pièges joués sur l'app et le site | Coach › Fiche élève, Site coach › Fiche | vécu 09/12, audit de la fiche élève (branche fiche-eleve) | P1 | E2E dédié | en partie : tests/test_fiche_eleve.py, tests/test_coach_web_fiche.py ; reste : la liste « Mes élèves » de l'app compte 7 jours glissants, le site depuis lundi (décision à prendre) |
 
 <a id="f22"></a>
 
@@ -1806,7 +1848,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 |---|---|---|---|---|---|---|---|
 | SB-405 | Historique de 5 à 10 ans : démarrage lent (JSON.parse) | 2 000 séances de 30 séries : premier écran utile < 1,5 s avec CPU ×4 | Démarrage | externe : https://www.developsense.com/resource/htsm.pdf | P2 | E2E dédié | en partie : tests/charge/mesures_app.py ; reste à faire |
 | SB-406 | Coach de 150 à 300 élèves : liste lente, pseudos coupés | Liste virtualisée ou paginée, défilement > 50 images/s | Coach | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf ; https://www.developsense.com/resource/htsm.pdf | P2 | E2E dédié | déjà couvert par tests/test_charge_coach.py |
-| SB-444 | Liste de 100 élèves : colonne « Séances depuis lundi » lente, manquante pour certains ou fausse dans le résumé | 100 élèves avec 35 jours de séances : chaque ligne a ses 7 jours et son habitude, aucun en double, résumé = somme des lignes, moins de 1 s, aucun appel par élève | Site coach › Liste | vécu 09/12, audit de la fiche élève (branche fiche-eleve) | P2 | unitaire | en partie : tests/unit/coach-web.mjs (calcul et HTML) ; reste : rendu et défilement des 100 lignes dans le navigateur, liste de l'app |
+| SB-472 | Liste de 100 élèves : colonne « Séances depuis lundi » lente, manquante pour certains ou fausse dans le résumé | 100 élèves avec 35 jours de séances : chaque ligne a ses 7 jours et son habitude, aucun en double, résumé = somme des lignes, moins de 1 s, aucun appel par élève | Site coach › Liste | vécu 09/12, audit de la fiche élève (branche fiche-eleve) | P2 | unitaire | en partie : tests/unit/coach-web.mjs (calcul et HTML) ; reste : rendu et défilement des 100 lignes dans le navigateur, liste de l'app |
 
 ### Réseau lent
 
@@ -1861,6 +1903,12 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
 | SB-414 | Vieille build vulnérable impossible à forcer à jour | min_build = 9999 : écran bloquant | Mises à jour | externe : https://github.com/OWASP/masvs/tree/master/controls | P1 | E2E dédié | déjà couvert par tests/test_maj_obligatoire.py |
+
+### Pages juridiques
+
+| Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
+|---|---|---|---|---|---|---|---|
+| SB-449 | Lien juridique cassé ou ouvert dans l'app (CGU, CGV, confidentialité, ancre #remboursement ou #newsletter), page publiée avec un emplacement à compléter | Une seule liste d'adresses (LEGAL_URLS), toutes sur mdlf.app et existantes, ancres présentes, ouvertes dans Safari ; publication et mise à jour à chaud refusées si une page manque ou garde un emplacement | Pages juridiques, Abonnement | chasse du 10/12, sans bug | P1 | unitaire + E2E dédié | déjà couvert par tests/unit/juridique.mjs, tests/test_juridique.py (t_liens) |
 
 <a id="f26"></a>
 
@@ -2003,7 +2051,7 @@ Règle de tri : les P1 d'abord, et parmi eux ceux qu'un piège générique, un t
 | SB-022 | Sur iPad (site embarqué), les brouillons vont en sessionStorage de la WebView, perdus à la fermeture alors que le texte dit « gardé » | piège PPL_BUG=tue | en partie |
 | SB-023 | Un envoi échoue (hors ligne, lent, 401, 5xx, refus métier, jeton en cours de rafraîchissement) et le texte est perdu ou marqué envoyé | piège PPL_BUG=reseau + piège PPL_BUG=lent | en partie |
 | SB-027 | Réseau intermittent (bascule toutes les 2 s) pendant la synchro : doublons ou opérations perdues | piège PPL_BUG=reseau + CI de nuit | à faire |
-| SB-028 | Réessai après délai dépassé alors que le serveur avait écrit : écriture en double | piège PPL_BUG=lent + Toxiproxy | à faire |
+| SB-028 | Réessai après délai dépassé alors que le serveur avait écrit : écriture en double | piège PPL_BUG=lent + Toxiproxy | en partie |
 | SB-030 | « Pas d'Internet » affiché pour un programme seulement en cache incomplet | piège PPL_BUG=reseau | à faire |
 | SB-032 | Premier envoi des pesées au coach raté hors ligne et jamais retenté | piège PPL_BUG=reseau | en partie |
 | SB-034 | Jeton expiré pendant une nuit hors ligne puis retour en ligne avec une file d'écritures : 401 avalés | piège PPL_BUG=reseau + piège PPL_BUG=horloge | à faire |
@@ -2083,17 +2131,18 @@ Règle de tri : les P1 d'abord, et parmi eux ceux qu'un piège générique, un t
 - **T03, deux appareils** (tests/unit/deux-appareils.mjs) : SB-042 (en partie), SB-056, SB-057 (en partie). Sept bugs de synchro trouvés, SB-434 à SB-440 : reproduits par tests/unit/bugs-synchro.mjs ; correction proposée pour SB-434 à SB-437 sur la branche `sb-vague2-synchro`, pas publiée ; SB-438 et le reste de SB-439 demandent un choix de conception. Sur cette branche (décision du 08/12 pour SB-438 : une séance ne part plus jamais pour ses seuls champs dérivés ; SB-439 : accusés de réception syncWrites), BUGS_CONNUS est vide et les tests par propriétés couvrent tout ; sur main, ils évitent ces situations précises (BUGS_CONNUS) et le disent à chaque lancement.
 - **T31, règles métier** (tests/unit/regles-proprietes.mjs, tests/unit/seance-proprietes.mjs) : SB-088, SB-089, SB-133, SB-153 (en partie), SB-154, SB-158, SB-159, SB-164 (en partie), SB-169 (en partie, 1RM « Infinity » corrigé), SB-135 (en partie).
 - **T05, version publiée avant** (tests/unit/version-avant.mjs, dans tests.yml) : SB-231 (en partie, faux serveur).
-- Nuit : job `proprietes` de scripts-bugs.yml, 20 fois plus de cas.
+- Nuit : jobs `proprietes` de scripts-bugs.yml (un par famille : T03, T31, SB-135, T05, en parallèle), 20 fois plus de cas. Jusqu'au 10/12, `forAll(runs(n))` multipliait deux fois (400 fois plus de cas pour SB-135 et T05, job annulé à 60 min) : forAll applique seul PROP_RUNS.
+- Nuit du 09/12 (run 48306436399, sur 98447877, avant les correctifs SB-434 à SB-440) : T03 « réseau très instable » et T05 « champs inconnus » déjà corrigés sur main ; T31 « 1RM » : bug du test (41 g sur une rep s'arrondit à 0 kg), corrigé le 08/12, vérifications passées dans forAll pour afficher la graine ; T05 « deux versions » : SB-453 (vrai bug, corrigé).
 - **Effets acceptés** (décision du 08/12 sur SB-438, audit RSSI de sb-vague2-synchro) : une séance ne part plus pour ses seuls champs dérivés, donc ses records et son nom affiché peuvent rester périmés côté serveur (coach, séance publique, notifications) jusqu'au prochain vrai changement de la séance ; avec un appareil resté sur la version d'avant (N-1), chaque envoi de N-1 entraîne au plus un envoi de N. Corrigés en même temps (audit, tests dans tests/unit/bugs-synchro.mjs et deux-appareils.mjs) : profil renvoyé à chaque lancement à froid (accusé de réception non enregistré), entrée de l'appareil sortie des accusés au-delà de 20, suppression d'une séance refusée par le verrou de l'abonnement renvoyée à chaque synchro.
 
 ### Fiche élève « Cette semaine » (09/12, branche fiche-eleve)
 
 Tests qui couvrent la fiche (app : js/features/coach-week-ui.js, site : coach-web/js/desk/week.js, logique : js/data/coach-week.js) :
-- **SB-441** douleur détectée à tort ou ratée, **SB-449** « En retard » le dimanche matin (corrigés le 09/12, tests/unit/review.mjs, tests/unit/coach-week.mjs) ;
-- **SB-442** lundi 0 h selon le fuseau et semaine d'avant au même moment au changement d'heure (corrigé le 09/12, tests/unit/coach-week.mjs) ;
-- **SB-443** élève qui ne partage plus, **SB-448** texte piégé (tests/unit/coach-share.mjs, tests/unit/coach-web.mjs) ;
-- **SB-444** liste de 100 élèves (tests/unit/coach-web.mjs) ; **SB-446** fiche du site à 360 et 375 px (corrigé le 09/12, tests/test_coach_web_fiche.py) ;
-- **SB-447** six pièges sur l'app et le site (tests/test_fiche_eleve.py, tests/test_coach_web_fiche.py) ; **SB-445** à écrire avant d'appliquer supabase/propositions/coach_week_notes.sql ;
+- **SB-469** douleur détectée à tort ou ratée, **SB-477** « En retard » le dimanche matin (corrigés le 09/12, tests/unit/review.mjs, tests/unit/coach-week.mjs) ;
+- **SB-470** lundi 0 h selon le fuseau et semaine d'avant au même moment au changement d'heure (corrigé le 09/12, tests/unit/coach-week.mjs) ;
+- **SB-471** élève qui ne partage plus, **SB-476** texte piégé (tests/unit/coach-share.mjs, tests/unit/coach-web.mjs) ;
+- **SB-472** liste de 100 élèves (tests/unit/coach-web.mjs) ; **SB-474** fiche du site à 360 et 375 px (corrigé le 09/12, tests/test_coach_web_fiche.py) ;
+- **SB-475** six pièges sur l'app et le site (tests/test_fiche_eleve.py, tests/test_coach_web_fiche.py) ; **SB-473** à écrire avant d'appliquer supabase/propositions/coach_week_notes.sql ;
 - déjà au catalogue et concernés : SB-106 (élève et coach dans deux fuseaux), SB-383 (fiche redessinée à chaque réponse), SB-122 (site à 412 px).
 
 ### Vagues 2 à 4

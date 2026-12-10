@@ -247,6 +247,9 @@ def t_progres_grand_texte(bench, eng, dev, theme):
             const r = c.getBoundingClientRect(), i = c.querySelector(':scope > .icon:last-child').getBoundingClientRect();
             return i.left > r.left + r.width / 2 && Math.abs((i.top + i.bottom) / 2 - (r.top + r.bottom) / 2) < r.height / 2; })""")
         R.check(chev and all(chev), f'{t} séances : chevron à droite de chaque ligne {chev}')
+        # La date ne doit pas écraser la valeur (« 22,5 kg × 10 » en colonne de 26 px à 320 px, piège mise_en_page du 10/12)
+        mep = mise_en_page(page, '.stats-ex [data-action="open-history"]')
+        R.check(not mep, f'{t} séances : date et valeur lisibles {mep}')
         shot(page, LOT, f'courbe-seances-{t}')
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 

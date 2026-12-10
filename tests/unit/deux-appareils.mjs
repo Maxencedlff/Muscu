@@ -133,6 +133,13 @@ const KIT = `
       return true;
     },
     setGoal(n) { data.weeklyGoal = n; save(true); return true; },
+    // Muscles choisis pour un nom d'exercice (Progrès › Muscles) ; muscle null : « Rétablir »
+    setMuscles(name, muscle) {
+      if (muscle) setDeclaredMuscles(name, { primary: [muscle], secondary: [] }); else resetChosenMuscles({ name });
+      save(true);
+      return true;
+    },
+    muscles(name) { return declaredMuscles(name)?.[0] ?? null; },
     relaunch() { data = loadData(); return true; },
     // Ce que l'appareil a, sous la forme qui part sur le serveur (comparaison entre appareils et avec le serveur)
     snapshot() {
@@ -229,7 +236,7 @@ export function deuxAppareils({ assert, appContext }) {
       const name = r.pick(['A', 'B']), dev = devs[name], s = dev.state();
       const op = r.weighted([[10, 'sync'], [3, 'sync2'], [6, 'session-add'], [5, 'session-edit'], [4, 'session-del'], [2, 'session-restore'],
         [4, 'ex-add'], [4, 'ex-edit'], [3, 'ex-del'], [1, 'ex-move'], [2, 'prog-create'], [2, 'prog-rename'], [1, 'prog-archive'],
-        [1, 'st-add'], [1, 'st-del'], [2, 'goal'], [3, 'net'], [1, 'clock'], [1, 'relaunch']]);
+        [1, 'st-add'], [1, 'st-del'], [2, 'goal'], [4, 'muscles'], [3, 'net'], [1, 'clock'], [1, 'relaunch']]);
       const cat = r.pick(['push', 'pull', 'legs']);
       const marker = 100 + step;   // charge ≤ MAX_LOAD_KG (une série plus lourde est écartée par sanitizeData)
       switch (op) {
@@ -251,7 +258,7 @@ export function deuxAppareils({ assert, appContext }) {
           const id = r.pick(s.history), core = dev.run(`knownCore(loadSyncMeta(account.user.id), ${JSON.stringify(id)})`);
           dev.kit('deleteSession', id); note(name, 'session-del', id, { core });
         } break;
-        case 'session-restore': if (s.trash.length) { const id = r.pick(s.trash); if (dev.kit('restoreSession', id)) note(name, 'session-edit', id); } break;
+        case 'session-restore': if (s.trash.length) { const id = r.pick(s.trash); if (dev.kit('restoreSession', id)) { note(name, 'session-edit', id); note(name, 'session-restore', id); } } break;
         case 'ex-add': { const n = `Exo ${++names.n}`; note(name, 'ex-add', dev.kit('addExercise', cat, n), { cat, n }); break; }
         case 'ex-edit': if (s.ex[cat].length) { const id = r.pick(s.ex[cat]); const rest = 10 + step % 590; dev.kit('editExercise', cat, id, rest); note(name, 'ex-edit', id, { cat, marker: rest }); } break;
         case 'ex-del': if (s.ex[cat].length) { const id = r.pick(s.ex[cat]); dev.kit('deleteExercise', cat, id); note(name, 'ex-del', id, { cat }); } break;
@@ -262,6 +269,11 @@ export function deuxAppareils({ assert, appContext }) {
         case 'st-add': { const ids = Object.keys(s.ups); if (ids.length) { const pid = r.pick(ids); const sid = dev.kit('addSessionType', pid, `Séance ${marker}`); if (sid) note(name, 'st-add', sid, { pid }); } break; }
         case 'st-del': { const ids = Object.keys(s.ups).filter(id => s.ups[id].sessions.length > 1); if (ids.length) { const pid = r.pick(ids); const sid = r.pick(s.ups[pid].sessions); dev.kit('deleteSessionType', pid, sid); note(name, 'st-del', sid, { pid }); } break; }
         case 'goal': { const n = r.int(1, 7); dev.kit('setGoal', n); note(name, 'goal', 'weeklyGoal', { marker: n }); break; }
+        case 'muscles': {
+          const exName = r.pick(['Curl marteau', 'Dips', 'Oiseau']), m = r.pick([null, 'chest', 'triceps', 'forearms', 'rear_delts']);
+          dev.kit('setMuscles', exName, m); note(name, 'muscles', exName, { marker: dev.kit('muscles', exName) });   // choix de la bibliothèque : effacé
+          break;
+        }
         case 'net':
           dev.st.offline = r.bool(offline * 3); dev.st.lose = r.bool(0.3) ? lose * 3 : 0;
           note(name, 'net', dev.st.offline ? 'hors-ligne' : dev.st.lose ? 'pertes' : 'en-ligne');
@@ -301,6 +313,12 @@ export function deuxAppareils({ assert, appContext }) {
     if (commonProfile) {
       // Clés triées (comme syncHash) : l'ordre des clés d'un objet n'a pas de sens (jsonb le change)
       const stable = v => Array.isArray(v) ? `[${v.map(stable).join(',')}]` : v && typeof v === 'object' ? `{${Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => `${JSON.stringify(k)}:${stable(v[k])}`).join(',')}}` : JSON.stringify(v ?? null);
+      // Champs dérivés des exercices (PROG_DERIVED, js/data/sync-programmes.js : dernière charge, record, 1RM) : recalculés
+      // par chaque appareil avec SON code ; une version d'avant peut les calculer autrement (départage de deux séances à
+      // la même date, SB-453, nuit du 09/12). Comparés entre deux appareils de cette version (T03), pas entre deux versions
+      const DERIVED = ['lastWeight', 'lastReps', 'pr', 'est1RM'];
+      const strip = d => JSON.parse(JSON.stringify(d, (k, v) => (DERIVED.includes(k) ? undefined : v)));
+      sa.doc = strip(sa.doc); sb.doc = strip(sb.doc);
       const keys = Object.keys(sa.doc).filter(k => k in sb.doc), pick = d => stable(keys.map(k => [k, d[k]]));
       const diff = keys.filter(k => stable(sa.doc[k]) !== stable(sb.doc[k]));
       assert.equal(pick(sa.doc), pick(sb.doc), `même profil sur A et B (clés communes ; différentes : ${diff.map(k => `${k} A=${JSON.stringify(sa.doc[k]).slice(0, 300)} B=${JSON.stringify(sb.doc[k]).slice(0, 300)}`).join(' ; ')})${trace()}`);
@@ -343,6 +361,12 @@ export function deuxAppareils({ assert, appContext }) {
             assert.equal(final.sessions.get(ev.id)?.exercises?.[0]?.sets?.[0]?.weight, String(ev.marker), `correction perdue ${where}`);
           }
           break;
+        case 'session-restore':
+          // Restaurée ici, rien supprimé ensuite, toute suppression d'ailleurs connue ici : elle reste (SB-461, réponse
+          // perdue de sa propre suppression)
+          if (!later(['session-del']).length && othersSeen(['session-del']))
+            assert.ok(final.sessions.has(ev.id), `séance restaurée supprimée de nouveau ${where}`);
+          break;
         case 'ex-add':
           if (!on(['ex-del'], ev.id).length) assert.ok(exAt(ev.id), `exercice ajouté perdu ${where}`);
           break;
@@ -374,6 +398,11 @@ export function deuxAppareils({ assert, appContext }) {
         case 'st-del':
           if (!later(['st-add']).length && othersSeen(['st-add']))
             assert.ok(!final.doc.userProgrammes?.[ev.pid]?.sessions?.[ev.id], `séance type supprimée revenue ${where}`);
+          break;
+        case 'muscles':
+          // Choix ou « Rétablir » fait en connaissance des autres : il reste (SB-462)
+          if (!later(['muscles']).length && othersSeen(['muscles']))
+            for (const d of ['A', 'B']) assert.equal(devs[d].kit('muscles', ev.id), ev.marker, `muscles de ${ev.id} perdus sur ${d} ${where}`);
           break;
         case 'goal':
           if (BUGS_CONNUS.reglagesSansBase) break;   // SB-436 (bug connu) : réglage annulé par l'autre appareil

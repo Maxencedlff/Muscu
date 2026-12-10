@@ -675,7 +675,7 @@ function applyImport(plan, { links = {}, keepWarmups = false, unit = null } = {}
     ssNormalize(h.exercises);
   }
   const kept = entries.filter(cleanHistoryEntry);
-  d.history = [...(d.history || []), ...kept].sort((a, b) => b.date - a.date);
+  d.history = [...(d.history || []), ...kept].sort(newestFirst);
   d.myProgrammes = cleanMyProgrammes(d);
   const recognized = plan.names.filter(n => finalName.get(n.raw) !== n.raw).length;
   return { added: kept.length, duplicates, recognized, created: plan.names.length - recognized, programme: pm.id };

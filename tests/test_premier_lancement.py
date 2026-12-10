@@ -116,10 +116,15 @@ def t_parcours(bench, eng, dev, theme):
         R.check(geo['pb'] == '0px' and geo['actBottom'] >= geo['h'] - 1, f'{t} bloc des boutons jusqu\'au bord bas, rien dessous {geo}')
         shot(page, LOT, f'2-resultat-{t}')
 
-        # Application fermée avant la fin : les questions reviennent
+        # Application fermée avant la fin : le même résultat revient, sans reposer les questions (brouillon, SB-442 ;
+        # chaque étape tuée : tests/test_premier_lancement_tue.py)
         page.reload()
-        page.wait_for_selector('.onb__page--place')
-        R.check(page.evaluate('data.onboarded') is False, f'{t} sans choix : questions au lancement suivant')
+        page.wait_for_selector('.onb__page--result')
+        R.check(page.evaluate('data.onboarded') is False and page.locator('#onbTitle').inner_text().strip() == 'Corps entier',
+                f'{t} sans choix : le résultat au lancement suivant')
+        for _ in range(3):
+            tap(page, '[data-action="onb-back"]')
+        R.check(step(page) == 'place', f'{t} Retour jusqu\'à la 1re question')
 
         tap(page, '[data-action="onb-place"][data-val="halteres"]')
         tap(page, '[data-action="onb-freq"][data-val="4"]')

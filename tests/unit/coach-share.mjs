@@ -266,10 +266,10 @@ export default function ({ test, run, reset, assert, sameJSON, ROOT }) {
     } finally { teardown(); }
   });
 
-  // SB-443 (docs/SCRIPTS_BUGS.md) : l'élève décoche le partage pendant que le coach a déjà ouvert sa fiche. À la relecture
+  // SB-471 (docs/SCRIPTS_BUGS.md) : l'élève décoche le partage pendant que le coach a déjà ouvert sa fiche. À la relecture
   // suivante (chaque arrivée sur la fiche, coach-ui.js enter) le serveur répond shared: false : pesées et mensurations
   // gardées en mémoire sont oubliées, la fiche « Cette semaine » (cwBodyHtml) n'a plus rien à montrer
-  test('partage coach : élève qui ne partage plus, ses pesées et mensurations oubliées à la relecture (SB-443)', async () => {
+  test('partage coach : élève qui ne partage plus, ses pesées et mensurations oubliées à la relecture (SB-471)', async () => {
     reset();
     try {
       setup();

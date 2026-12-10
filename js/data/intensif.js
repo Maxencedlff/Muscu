@@ -175,13 +175,16 @@ function subAutoKg(s, k, { round = v => v, assisted = false } = {}) {
   const base = k === 0 ? s.weight : subWeightKg(s, k - 1, { round, assisted });
   const v = toUnitW(base);
   if (!(v > 0)) return '';
-  if (TECHS[t].ratio === 1 || assisted) return storeW(String(v));
+  // Charge reprise telle quelle : la charge stockée exacte, jamais son aller-retour par l'unité affichée (en lb, 22,3 kg
+  // devenait 22,32 kg et 999,99 kg 1000 kg : sous-série plus lourde que la série, volume faussé ; chasse séance du 10/12, SB-457)
+  const same = kg => String(kg).trim();
+  if (TECHS[t].ratio === 1 || assisted) return same(base);
   // La dernière fois, plus léger que la charge d'avant : repris (même charge que d'habitude) ; plus lourd
   // ou égal (la série a baissé depuis) : ce ne serait plus un drop, la règle des 20 % reprend
   const p = toUnitW(s.sub?.[k]?.prev?.weight);
-  if (p > 0 && p < v) return storeW(String(p));
-  let w = Math.round(round(v * TECHS[t].ratio) * 100) / 100;
-  if (!(w < v)) w = v;   // arrondi au matériel : jamais plus lourd que la charge d'avant
+  if (p > 0 && p < v) return same(s.sub[k].prev.weight);
+  const w = Math.round(round(v * TECHS[t].ratio) * 100) / 100;
+  if (!(w < v)) return same(base);   // arrondi au matériel : jamais plus lourd que la charge d'avant
   return storeW(String(w));
 }
 // Charge d'une sous-série (kg stockés) : saisie, sinon proposée (subAutoKg)

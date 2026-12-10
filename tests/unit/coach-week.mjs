@@ -113,11 +113,11 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
       [true, true, false, false], 'douleur dite simplement, jamais « je tire » ni « pas mal »');
   });
 
-  // SB-442 (docs/SCRIPTS_BUGS.md) : la semaine commence lundi 0 h dans le fuseau de l'appareil, quel qu'il soit. Le processus
+  // SB-470 (docs/SCRIPTS_BUGS.md) : la semaine commence lundi 0 h dans le fuseau de l'appareil, quel qu'il soit. Le processus
   // de ces tests a un seul fuseau : chaque fuseau est rejoué dans un node à part (TZ), sur 400 instants tirés dans 2026 et
   // 2027 plus les nuits de changement d'heure. Exige : lundi, minuit (01 h seulement si minuit n'existe pas ce jour-là),
   // début ≤ instant < début + 7 jours du calendrier, et chaque séance comptée une fois dans le bon jour.
-  test('cette semaine : lundi 0 h et semaine d\'avant au même moment justes dans 8 fuseaux, changements d\'heure compris (SB-442)', () => {
+  test('cette semaine : lundi 0 h et semaine d\'avant au même moment justes dans 8 fuseaux, changements d\'heure compris (SB-470)', () => {
     const file = path.join(ROOT, 'js/data/coach-week.js');
     const probe = `
       const vm = require('node:vm'), fs = require('node:fs');
