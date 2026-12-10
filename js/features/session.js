@@ -405,7 +405,9 @@ function doneSummary(ex) {
     const w2 = Math.max(maxW, ...work.map(s => parseFloat(s.side2?.weight) || 0));
     return `${plural(work.length, 'série', 'séries')}${w2 ? ` · ${fmtW(w2, { plain: true })} ${unitLbl()}` : ''} · 2\u00a0${unilateralLimb(ex) === 'jambe' ? 'jambes' : 'bras'}`;
   }
-  return `${work.length} × ${same ? reps[0] : reps.join('/')}${maxW ? ` · ${fmtW(maxW, { plain: true })} ${unitLbl()}` : ''}`;
+  // Coupure possible après chaque « / » (espace sans largeur) : 30 séries aux reps différentes faisaient une seule « ligne »
+  // de 470 px sur les 320 de l'iPhone SE, page qui défilait de côté (chasse séance du 10/12, SB-456)
+  return `${work.length} × ${same ? reps[0] : reps.join('/\u200b')}${maxW ? ` · ${fmtW(maxW, { plain: true })} ${unitLbl()}` : ''}`;
 }
 
 // ── Vignettes des exercices ──────────────────────────────────

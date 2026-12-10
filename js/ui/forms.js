@@ -94,8 +94,12 @@ function inputW(el) { return keepW(el?.dataset?.kg, el?.value ?? ''); }
 function kgAttr(kg) { return `data-kg="${esc(kg === null || kg === undefined ? '' : String(kg))}"`; }
 
 function weightMsg() {
-  return `Poids entre 0 et ${data.unit === 'lbs' ? '2205' : '1000'} ${unitLbl()}`;
+  return `Poids entre 0 et ${String(loadMaxShown()).replace('.', ',')} ${unitLbl()}`;
 }
+// Plus grande charge acceptée, dans l'unité affichée : 1000 kg, 2204,6 lbs (1000 kg affichés en lb). Plus 2205 lbs : de 2204,7
+// à 2205 lbs, la charge devenait plus de 1000 kg (MAX_LOAD_KG), et la série était effacée au chargement suivant
+// (cleanHistoryEntry) : record et volume perdus en silence (chasse séance du 10/12, SB-454)
+function loadMaxShown() { return toUnitW(MAX_LOAD_KG); }
 
 // Charge saisie (unité affichée) valide ? '' (poids du corps) est accepté. Au plus 4 chiffres et
 // 2 décimales (fmtW n'en affiche pas plus) : « 1,000 » est une faute de frappe, pas 1 kg (audit du 12/11, m3)
@@ -104,7 +108,7 @@ function weightOk(raw) {
   const s = String(raw ?? '').trim();
   if (s === '') return true;
   if (!LOAD_RE.test(s)) return false;
-  const v = num(s, 0, data.unit === 'lbs' ? 1000 * KG_TO_LBS + 0.5 : 1000);
+  const v = num(s, 0, loadMaxShown());
   return v !== null;
 }
 

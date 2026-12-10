@@ -541,18 +541,18 @@ test('num : écriture décimale simple seulement (hexadécimal, exposant, sépar
   assert.equal(app.num(8.5, 0, 100, true), null);
 });
 
-test('cleanReps : chiffres seuls (collage, clavier externe)', () => {
+test('cleanReps : chiffres seuls, séparateurs gardés pour être refusés (collage, clavier externe)', () => {
   assert.equal(app.cleanReps('12'), '12');
   assert.equal(app.cleanReps('abc'), '');
   assert.equal(app.cleanReps('1e3'), '13');
   assert.equal(app.cleanReps(' 1 0 '), '10');
-  assert.equal(app.cleanReps('8,5'), '85');
+  assert.equal(app.cleanReps('8,5'), '8,5');   // gardé pour être refusé, jamais 85 reps (SB-455, seance-extremes.mjs)
   assert.equal(app.cleanReps('<img src=x>'), '');
   assert.equal(app.cleanReps(null), '');
   assert.equal(app.cleanReps('123456'), '1234', 'quatre chiffres au plus (3600 s)');
 });
 
-test('weightOk : vide accepté (poids du corps), plafond 1000 kg / 2205 lbs', () => {
+test('weightOk : vide accepté (poids du corps), plafond 1000 kg / 2204,6 lbs', () => {
   reset();
   assert.equal(app.weightOk(''), true);
   assert.equal(app.weightOk('  '), true);
@@ -567,9 +567,9 @@ test('weightOk : vide accepté (poids du corps), plafond 1000 kg / 2205 lbs', ()
   assert.equal(app.weightOk('0'), true);
   assert.equal(app.weightMsg(), 'Poids entre 0 et 1000 kg');
   reset({ unit: 'lbs' });
-  assert.equal(app.weightOk('2205'), true);
-  assert.equal(app.weightOk('2205,5'), false);
-  assert.equal(app.weightMsg(), 'Poids entre 0 et 2205 lbs');
+  assert.equal(app.weightOk('2204,6'), true);
+  assert.equal(app.weightOk('2205'), false);   // 1000,17 kg : effacée au chargement suivant (SB-454)
+  assert.equal(app.weightMsg(), 'Poids entre 0 et 2204,6 lbs');
 });
 
 // ── Nettoyage et migrations ─────────────────────────────────
@@ -2579,6 +2579,7 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 (await import('./bugs-synchro.mjs')).default({ test, assert, appContext });               // T03 : bugs trouvés (SB-434 à SB-437)
 (await import('./regles-proprietes.mjs')).default({ test, run, reset, assert });         // T31 : règles métier (F08)
 (await import('./seance-proprietes.mjs')).default({ test, assert, appContext });          // T31 : état d'une série (SB-135)
+(await import('./seance-extremes.mjs')).default({ test, assert, appContext });            // séance, données extrêmes (SB-454 à SB-458, SB-139)
 (await import('./version-avant.mjs')).default({ test, assert, appContext, ROOT });        // T05 : version publiée avant (SB-231)
 
 // ── Exécution ───────────────────────────────────────────────

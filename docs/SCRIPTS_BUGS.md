@@ -1,6 +1,6 @@
 # Scripts bugs : catalogue des bugs possibles de MDLF Training
 
-*Mis à jour le 10/12/2026 (nuit du 09/12 des tests par propriétés : SB-453, job « proprietes » découpé ; chasse premier lancement, SB-442 à SB-452) ; 09/12/2026 (piège mise_en_page, SB-441 ; vague 2 : tests par propriétés T03, T31, T05). Source : 286 bugs réellement vécus (avril à décembre 2026) et 333 tests tirés du web et de GitHub, fusionnés sans doublon.*
+*Mis à jour le 10/12/2026 (chasse séance aux données extrêmes : SB-454 à SB-460 ; nuit du 09/12 des tests par propriétés : SB-453, job « proprietes » découpé ; chasse premier lancement, SB-442 à SB-452) ; 09/12/2026 (piège mise_en_page, SB-441 ; vague 2 : tests par propriétés T03, T31, T05). Source : 286 bugs réellement vécus (avril à décembre 2026) et 333 tests tirés du web et de GitHub, fusionnés sans doublon.*
 
 ## À quoi ça sert
 
@@ -52,9 +52,9 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 ## En chiffres
 
-- **452 tests** dans 27 familles : **287 P1**, 119 P2, 46 P3.
-- **État** : 161 déjà couverts, 119 en partie, 172 à faire.
-- **P1** : 152 couverts, 78 en partie, 57 à faire.
+- **459 tests** dans 27 familles : **290 P1**, 120 P2, 49 P3.
+- **État** : 167 déjà couverts, 119 en partie, 173 à faire.
+- **P1** : 155 couverts, 78 en partie, 57 à faire.
 - **Exigent un vrai iPhone** (ou le simulateur iOS) : 37 tests.
 
 | Famille | Tests | P1 | Couverts | En partie | À faire |
@@ -64,10 +64,10 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | [F03. Deux appareils, synchro et fusion](#f03) | 32 | 31 | 25 | 5 | 2 |
 | [F04. Double toucher, concurrence et réentrance](#f04) | 21 | 12 | 9 | 4 | 8 |
 | [F05. Horloge, dates et fuseaux](#f05) | 26 | 12 | 10 | 2 | 14 |
-| [F06. Petits écrans, texte agrandi et iPad](#f06) | 21 | 14 | 5 | 9 | 7 |
-| [F07. Séance : état retenu, minuteurs et sons](#f07) | 20 | 8 | 5 | 4 | 11 |
-| [F08. Règles métier, calculs et unités](#f08) | 26 | 12 | 10 | 10 | 6 |
-| [F09. Saisie, textes, Unicode et import](#f09) | 22 | 9 | 9 | 6 | 7 |
+| [F06. Petits écrans, texte agrandi et iPad](#f06) | 22 | 14 | 6 | 9 | 7 |
+| [F07. Séance : état retenu, minuteurs et sons](#f07) | 23 | 9 | 7 | 4 | 12 |
+| [F08. Règles métier, calculs et unités](#f08) | 28 | 13 | 12 | 10 | 6 |
+| [F09. Saisie, textes, Unicode et import](#f09) | 23 | 10 | 10 | 6 | 7 |
 | [F10. Stockage local, cycle de vie de la WebView et pont Capacitor](#f10) | 25 | 14 | 3 | 6 | 16 |
 | [F11. Mises à jour à chaud (OTA), service worker et cache](#f11) | 20 | 13 | 3 | 4 | 13 |
 | [F12. Comptes, authentification et changement de compte](#f12) | 15 | 9 | 4 | 4 | 7 |
@@ -622,6 +622,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | SB-113 | Textes coupés sur iPhone SE et en texte agrandi (noms d'exercice, « Entraînem/ent », pseudos, « 21 Séries » hors carte, tuiles « 54 min »…) | Chaque écran sur SE 320, AX23, AX33, Galaxy S8, Duo, iPad, site 412 et 1 240 px, pseudos de 30 caractères, deux thèmes : aucun scrollWidth > clientWidth, aucune ellipse hors liste blanche | toutes | vécu 08/11 à 06/12 (plus de 30 commits : 4d4bae15, 459f23df, 8769e1c2…) ; externe : https://itunes.apple.com/us/rss/customerreviews/id=516851502/sortby=mostrecent/json | P1 | piège PPL_BUG=texte + CI de nuit | en partie : tests/test_textes_se.py, tests/test_lot6.py, tests/test_ecrans_recents.py, tests/test_ipad.py ; reste à faire |
 | SB-114 | Changement de style global qui casse d'autres écrans (tuiles à 1,294 rem sur trois colonnes, marge de la barre d'onglets écrasée) | Comparaison visuelle de tous les écrans avant/après chaque changement CSS | toutes | vécu 09/11 (4d4bae15, ca6e3ab5) | P1 | CI de nuit | en partie : verif_ui (captures) ; reste à faire |
 | SB-441 | Mise en page cassée à une taille d'écran : page qui défile de côté, élément hors de l'écran, texte coupé net (sans « … ») ou par son cadre, texte qui dépasse de son bouton, de sa pastille ou de sa carte, texte caché sous un autre élément, deux textes qui se chevauchent ou se collent, texte écrasé en colonne | Chaque écran, sous-onglet et feuille visités par les E2E, app et site du coach, en haut puis en bas après défilement, sur 320, 390, 412, 820 et 1 440 px, clair et sombre : aucun constat (libellés des lecteurs d'écran, lignes masquées par une limite de lignes, barres fixes, feuilles ouvertes et éléments transparents écartés) | toutes, site coach | demande du 09/12 (même piège que Pépite) ; vécu 08/12 : noms sans espace hors de la colonne du site du coach (8db7f2cd), carte de reconnexion hors de l'écran (f35b2008) | P1 | piège PPL_BUG=mise_en_page + CI de nuit | en partie : piège PPL_BUG=mise_en_page chaque nuit (5 écrans, deux thèmes), mesure commune avec PPL_BUG=texte (tools/scripts-bugs/mesures.py) ; reste à faire : écrans qu'aucun E2E n'ouvre |
+| SB-456 | Exercice fini à 30 séries aux reps différentes : résumé « 30 × 100/99/… » d'un seul tenant, 470 px sur les 320 de l'iPhone SE ; la page défile de côté et le bouton « Enregistrer la séance » devient intouchable | Résumé coupable après chaque « / » ; vérifié à la main sous mise_en_page (iPhone SE, WebKit et Chromium) | Séance | vécu 10/12 chasse séance (ce commit) | P2 | unitaire + piège PPL_BUG=mise_en_page | déjà couvert par tests/unit/seance-extremes.mjs |
 
 ### Recouvrement
 
@@ -737,9 +738,12 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | SB-136 | Supprimer le premier, le dernier ou l'unique exercice en cours ; superset dont un membre reste seul | fc.commands : ajouter, supprimer, déplacer, valider ; vue = modèle, superset seul converti | Séance, Superset | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf ; https://www.developsense.com/resource/htsm.pdf | P2 | propriété fast-check | en partie : tests/test_superset.py ; reste à faire |
 | SB-137 | « Faire maintenant » sur un superset commencé casse le tour, « Plus tard » passe au premier de la liste | Superset commencé, réordonner : tour intact | Ordre de la séance | vécu 06/11 (4a4768cd) | P1 | E2E dédié | déjà couvert par tests/test_prise_ordre.py |
 | SB-138 | Réordonner pendant qu'un repos tourne : minuteur détaché de sa série | Glisser-déposer pendant le minuteur : attaché à la bonne série | Séance | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P3 | E2E dédié | à faire |
-| SB-139 | Séance à 0, 1 ou 60 exercices : récapitulatif faux, division par zéro | Créer et terminer chaque cas | Bilan | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P3 | E2E dédié | à faire |
+| SB-139 | Séance à 0, 1 ou 60 exercices : récapitulatif faux, division par zéro | Créer et terminer chaque cas | Bilan | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P3 | unitaire | déjà couvert par tests/unit/seance-extremes.mjs (1 à 60 exercices, 30 séries, bilan recompté, rien de perdu au rechargement) |
 | SB-140 | Options de fin de séance qui font disparaître les séries sautées ou les exercices ajoutés | Pour chaque option de fin, état du programme après coup | Fin de séance | externe : https://itunes.apple.com/us/rss/customerreviews/id=464254577/sortby=mostrecent/json | P2 | unitaire | à faire |
 | SB-141 | Annuler puis recharger : série supprimée qui revient en double ou pas du tout | Supprimer une série, Annuler, recharger : une fois | Séance | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P2 | piège PPL_BUG=tue | à faire |
+| SB-458 | Séance extrême (1 à 60 exercices, 30 séries, noms à emoji, en HTML ou de 80 caractères, charges de 0 à 1000 kg tapées en kg ou en lb, drop set, rest-pause, superset, 500 séances d'historique) : bilan faux, série perdue au rechargement, NaN, record ou 1RM faussé | Propriété : séances tirées au hasard validées avec les vraies fonctions, puis enregistrées, bilan rendu et séance relue comme au lancement : séance relue identique, volume du bilan = Σ charge × reps recompté, aucun NaN ni HTML injecté, record de charge > charge d'avant, 1RM estimé ≥ toute charge levée une fois | Séance, Bilan, Records | chasse du 10/12 (a trouvé SB-454) | P1 | propriété fast-check | déjà couvert par tests/unit/seance-extremes.mjs |
+| SB-459 | Plus de 26 supersets dans une séance : les lettres repartent à A (deux groupes « A ») | 27 groupes : étiquettes toutes différentes (AA, AB…) | Superset | chasse du 10/12 (lecture du code, ssTags) | P3 | unitaire | à faire |
+| SB-460 | Puce ↑ (hausse de charge) au plafond : 1000 kg + 2,5 kg proposés, puis refusés à la validation | Charge à 1000 kg (2204,6 lbs) : la puce ne propose jamais plus que le plafond | Séance, Progression | chasse du 10/12 (lecture du code, bumpExerciseLoad) | P3 | unitaire | à faire |
 
 ### Repos
 
@@ -786,6 +790,8 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | SB-154 | Arrondi aller-retour kg → lb → kg qui dérive (100 kg → 220,5 lb → 100,02 kg) | kg dans [0, 500] au pas de 0,25 : aller-retour stable à 0,25 près | Unités | externe : aide Fitbod (recherche) ; externe : https://www.stevemoser.org/posts/dev/falsehoods-programmers-believe-about-systems-of-measurement.html | P2 | propriété fast-check | déjà couvert par tests/unit/regles-proprietes.mjs (T31 : 0 à 500 kg au pas de 0,25, aller-retour à 0,05 kg près) |
 | SB-155 | Valeur venue de la montre ou de Santé en lb affichée avec l'étiquette kg | Chaque valeur entrante porte son unité, refus d'un nombre sans unité | Watch, Santé | externe : https://forums.garmin.com/sports-fitness/running-multisport/f/forerunner-265-series/357395/strength-workout-improper-unit-conversion | P2 | unitaire | à faire |
 | SB-156 | Pré-remplissage « la dernière fois » converti deux fois ou pris du mauvais bras | Historique en lb, passage en kg : case convertie une fois ; bon côté en unilatéral | Séance, Unilatéral | vécu (mémoire pré-remplissage) | P1 | unitaire | en partie : tests/test_unilateral.py ; reste à faire |
+| SB-454 | Charge de 2204,7 à 2205 lbs acceptée, enregistrée à plus de 1000 kg, puis la série effacée en silence au lancement suivant (cleanHistoryEntry) : record et volume perdus | Toute charge acceptée en lb (au centième, virgule ou point) tient sous MAX_LOAD_KG ; série au plafond validée, enregistrée et relue : toujours là ; message « Poids entre 0 et 2204,6 lbs » | Séance, Unités, Séance passée, Sous-séries, Second côté | vécu 10/12 chasse séance (ce commit) | P1 | unitaire + propriété | déjà couvert par tests/unit/seance-extremes.mjs |
+| SB-457 | Rest-pause ou cluster en lb : la « même charge » passée par l'unité affichée (22,3 kg → 22,32 kg ; 999,99 kg → 1000 kg) : sous-série plus lourde que la série, volume faussé | Charges au centième, en kg et en lb : la sous-série reprend la charge stockée exacte | Intensification, Unités | vécu 10/12 chasse séance (ce commit) | P3 | unitaire | déjà couvert par tests/unit/seance-extremes.mjs |
 
 ### Eau
 
@@ -902,6 +908,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 |---|---|---|---|---|---|---|---|
 | SB-180 | type="number" : « 175,5 » efface la taille, « 1e3 » vaut 1, « 60abc » vaut 60 ; num() non strict | Saisir 22,5, 22.5, 1 000, 1e9, 60abc : bonne valeur ou refus visible | Charges, Mesures, Profil | vécu 20/11 (236475b3), 12/11 audit m3 (8e4f270b) ; externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P1 | unitaire + E2E dédié | déjà couvert par tests/unit/champs.mjs, tests/test_pires_testeurs.py |
 | SB-181 | Chiffres arabes orientaux (٣٥) ou pleine largeur (３５), unité collée « 80kg » | Entrées BLNS « Unicode Numbers » : refus ou normalisation | Charges | externe : https://github.com/minimaxir/big-list-of-naughty-strings ; http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P2 | E2E dédié | à faire |
+| SB-455 | « 8,5 » reps (clavier numérique d'Android, clavier externe, collage) enregistré comme 85 reps, « 1:30 » de gainage comme 130 s : faux record, volume décuplé | Reps « 8,5 », « 8.5 », maintien « 1:30 » : refusés à la validation (champ signalé), jamais enregistrés ; « 12abc » reste nettoyé en 12 | Séance, Séance passée, Sous-séries, Second côté | vécu 10/12 chasse séance (ce commit) | P1 | unitaire | déjà couvert par tests/unit/seance-extremes.mjs |
 
 ### Textes longs
 
