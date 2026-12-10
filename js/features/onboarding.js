@@ -17,6 +17,24 @@
 const onb = { root: null, steps: [], place: null, perWeek: null, level: null };
 const ONB_QUESTIONS = ['place', 'freq', 'level'];
 
+// Brouillon des réponses (chasse du 10/12, SB-442) : iOS qui tue l'app à la 2e question ou sur le résultat faisait
+// tout reprendre à la 1re. Écrit à chaque étape, rendu à la réouverture (même étape, réponses cochées, « Retour »
+// intact), jeté à chaque vraie sortie (closeOnboarding). Lecture et nettoyage : onboardingDraft (js/data/onboarding.js).
+const ONB_DRAFT_KEY = 'ppl_onb_draft';
+function onbDraftSave() {
+  try {
+    localStorage.setItem(ONB_DRAFT_KEY, JSON.stringify({ at: Date.now(), steps: onb.steps, place: onb.place, perWeek: onb.perWeek, level: onb.level }));
+  } catch { /* stockage plein : les questions reprendront au début */ }
+}
+function onbDraftClear() { try { localStorage.removeItem(ONB_DRAFT_KEY); } catch { /* rien à jeter */ } }
+function onbDraftRead() {
+  let raw = null;
+  try { raw = localStorage.getItem(ONB_DRAFT_KEY); } catch { /* stockage indisponible */ }
+  const draft = onboardingDraft(raw);
+  if (raw !== null && !draft) onbDraftClear();   // périmé ou illisible : jeté
+  return draft;
+}
+
 // Nouvel utilisateur seulement : rien de répondu, aucune séance (même règle que l'ancienne carte),
 // pas de séance en cours restaurée
 function onboardingNeeded() {
@@ -24,10 +42,11 @@ function onboardingNeeded() {
 }
 
 // Appelé au démarrage (init.js), après Bienvenue s'il était ouvert. Le drapeau data.onboarded n'est
-// posé que sur un vrai choix : l'app fermée en cours de route rouvre sur la première question.
+// posé que sur un vrai choix : l'app fermée en cours de route rouvre sur l'étape où elle était (brouillon).
 function maybeShowOnboarding() {
   if (!onboardingNeeded() || onb.root) return;
-  Object.assign(onb, { steps: [], place: null, perWeek: null, level: null });
+  const draft = onbDraftRead();
+  Object.assign(onb, { steps: [], place: null, perWeek: null, level: null }, draft || {});
   const root = document.createElement('div');
   root.className = 'onb';
   root.setAttribute('role', 'dialog');
@@ -35,22 +54,24 @@ function maybeShowOnboarding() {
   root.setAttribute('aria-labelledby', 'onbTitle');
   onb.root = root;
   document.body.appendChild(root);
-  onbGo('place');
+  if (draft) paintOnboarding(); else onbGo('place');
 }
 
 function closeOnboarding() {
   const root = onb.root;
   if (!root) return;
   onb.root = null;
+  onbDraftClear();   // toute fermeture suit un vrai choix (data.onboarded posé)
   if (root.contains(document.activeElement)) document.activeElement.blur();
   root.classList.add('onb--out');
   setTimeout(() => root.remove(), reduceMotion.matches ? 0 : 240);
 }
 
-function onbGo(step) { onb.steps.push(step); paintOnboarding(); }
+function onbGo(step) { onb.steps.push(step); onbDraftSave(); paintOnboarding(); }
 function onbBack() {
   if (onb.steps.length < 2) return;
   onb.steps.pop();
+  onbDraftSave();
   paintOnboarding({ back: true });
 }
 

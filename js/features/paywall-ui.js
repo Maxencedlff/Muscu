@@ -47,7 +47,7 @@ const PAY_PLAN_LABEL  = { [ACCESS_MONTHLY_ID]: 'Mensuel', [ACCESS_YEARLY_ID]: 'A
 // code »), le code d'offre d'abonnement de la boutique passe par sa fenêtre (PT.payCodeNote,
 // js/data/platform-texts.js : tous les textes qui nomment Apple ou Google Play).
 
-let payBusy = false;   // un seul achat, une seule restauration à la fois
+let payBusy = false;   // un seul achat, une seule restauration, une seule feuille de code d'offre à la fois
 
 // ── Petits gabarits ─────────────────────────────────────────
 
@@ -189,9 +189,10 @@ function payManageUrl() { return PT.payManageUrl(access.currentProduct || null);
 
 // Feuille de saisie du code cadeau MDLF. L'erreur reste dans la feuille, la saisie est gardée (même
 // règle que la feuille du code coach). Renvoie { kind } une fois le code accepté, null sinon.
+// Brouillon (SB-447, chasse du 10/12) : l'app tuée pendant la saisie (le code copié depuis Mail) le rend à la réouverture
 function payCodeSheet() {
   return sheet({
-    title: 'J\'ai un code', confirm: 'Valider', focus: '#payCode',
+    title: 'J\'ai un code', confirm: 'Valider', focus: '#payCode', draft: { key: 'mdlf_draft_gift_code' },
     body: `<div class="coach-sheet">
         <label class="coach-sheet__label" for="payCode">Code reçu de MDLF Training</label>
         <input class="coach-code-input" id="payCode" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" autocorrect="off"
@@ -662,10 +663,15 @@ registerActions({
     showToast(res.kind === 'lifetime' ? 'Accès offert à vie activé' : 'Code accepté, jours ajoutés à ton accès');
   },
   // Code d'offre d'abonnement d'Apple : sa propre fenêtre, le code utilisé revient par l'écouteur
+  // Une seule feuille à la fois (SB-448, piège double du 10/12) : un 2e toucher la redemandait pendant qu'elle s'ouvre
   'pay-apple-code': async () => {
-    const r = await accessRedeemCode();
-    if (!r.ok) { payToast(r); return; }
-    showToast(PT.payOfferCodeToast);
+    if (payBusy) return;
+    payBusy = true;
+    try {
+      const r = await accessRedeemCode();
+      if (!r.ok) { payToast(r); return; }
+      showToast(PT.payOfferCodeToast);
+    } finally { payBusy = false; }
   },
   'access-retry': async () => { await accessRefresh(); render(); },
 });

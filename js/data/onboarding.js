@@ -91,3 +91,28 @@ function programmePreview(id) {
     muscles: s.desc.split(' · ').map(m => m.toLowerCase()).join(' · '),
   }));
 }
+
+// Brouillon des questions (ppl_onb_draft, écrit par js/features/onboarding.js) : texte brut du stockage → { steps, place,
+// perWeek, level } nettoyé, ou null (absent, illisible, périmé, rien au-delà de la 1re question) : les questions
+// reprennent au début. Le stockage est une donnée non sûre : liste blanche des réponses, et le chemin est rejoué
+// tel qu'on l'a parcouru (chaque étape n'est atteinte qu'avec la réponse de la précédente).
+const ONB_DRAFT_MS = 24 * 3600e3;   // au-delà d'un jour, on repart du début
+const ONB_DRAFT_STEPS = ['place', 'freq', 'level', 'result'];
+function onboardingDraft(raw, now = Date.now()) {
+  let s;
+  try { s = JSON.parse(raw); } catch { return null; }
+  if (!s || typeof s !== 'object') return null;
+  const age = now - Number(s.at);
+  if (!(age >= -ONB_DRAFT_MS && age < ONB_DRAFT_MS)) return null;   // horloge reculée d'un jour : périmé aussi
+  const place = Object.hasOwn(ONB_PLACES, s.place) ? s.place : null;
+  const perWeek = ONB_FREQS.find(f => f.n === s.perWeek)?.n || null;
+  // « reprise » ne mène jamais au résultat (Sur mesure ouvert, brouillon jeté) : pas rendue
+  const level = Object.hasOwn(ONB_LEVELS, s.level) && s.level !== 'reprise' ? s.level : null;
+  const reached = { place: true, freq: !!place, level: !!(place && perWeek), result: !!(place && perWeek && level) };
+  const steps = [];
+  for (const st of Array.isArray(s.steps) ? s.steps.slice(0, ONB_DRAFT_STEPS.length) : []) {
+    if (st !== ONB_DRAFT_STEPS[steps.length] || !reached[st]) break;
+    steps.push(st);
+  }
+  return steps.length > 1 ? { steps, place, perWeek, level } : null;
+}

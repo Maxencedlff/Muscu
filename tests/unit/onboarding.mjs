@@ -83,4 +83,30 @@ export default function ({ test, run, assert }) {
     equip.forEach(e => assert.ok(known.includes(e), `filtre ${e}`));
     assert.deepEqual([...run('ONB_FREQS.map(f => f.n)')], [2, 3, 4, 5]);
   });
+
+  // SB-442 : l'app tuée pendant les questions reprend à la même étape (brouillon ppl_onb_draft)
+  test('premier lancement : brouillon des questions nettoyé à la lecture (SB-442)', () => {
+    const NOW = 1_800_000_000_000;
+    const read = d => {
+      const r = run(`onboardingDraft(${JSON.stringify(typeof d === 'string' ? d : JSON.stringify(d))}, ${NOW})`);
+      return r && JSON.parse(JSON.stringify(r));
+    };
+    const full = { at: NOW - 60_000, steps: ['place', 'freq', 'level', 'result'], place: 'salle', perWeek: 4, level: 'confirme' };
+    assert.deepEqual(read(full), { steps: full.steps, place: 'salle', perWeek: 4, level: 'confirme' }, 'résultat rendu tel quel');
+    assert.deepEqual(read({ ...full, steps: ['place', 'freq'], perWeek: null, level: null }),
+      { steps: ['place', 'freq'], place: 'salle', perWeek: null, level: null }, '2e question');
+    assert.equal(read({ ...full, steps: ['place'] }), null, '1re question seule : rien à rendre');
+    assert.equal(read({ ...full, at: NOW - 25 * 3600e3 }), null, 'plus d\'un jour : périmé');
+    assert.equal(read({ ...full, at: NOW + 25 * 3600e3 }), null, 'horloge reculée de plus d\'un jour : périmé');
+    assert.equal(read({ ...full, at: 'x' }), null, 'date illisible');
+    for (const raw of [null, '', '{', 'null', '[]', '42', '"x"']) assert.equal(read(raw ?? 'null'), null, `illisible ${raw}`);
+    // Étape atteinte sans la réponse d'avant, ou dans le désordre : le chemin s'arrête là
+    assert.deepEqual(read({ ...full, perWeek: 7 }).steps, ['place', 'freq'], 'fréquence inconnue : arrêt à la 2e question');
+    assert.deepEqual(read({ ...full, level: 'reprise' }).steps, ['place', 'freq', 'level'], 'reprise jamais rendue au résultat');
+    assert.equal(read({ ...full, place: 'toString' }), null, 'propriété héritée refusée');
+    assert.equal(read({ ...full, place: '__proto__' }), null, '__proto__ refusé');
+    assert.equal(read({ ...full, steps: ['freq', 'place'] }), null, 'désordre refusé');
+    assert.deepEqual(read({ ...full, steps: ['place', 'freq', '<img src=x onerror=alert(1)>', 'result'] }).steps, ['place', 'freq'], 'étape inconnue : arrêt');
+    assert.deepEqual(read({ ...full, steps: [...full.steps, 'result', 'result'] }).steps, full.steps, 'au plus quatre étapes');
+  });
 }
