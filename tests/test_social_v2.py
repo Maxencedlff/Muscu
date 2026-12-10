@@ -244,10 +244,10 @@ def t_coach(bench, eng, dev, theme):
         # Retours de Sophie (26/11) : tous les records comptés, comme la carte de la séance (« 2 records ») ; les messages ont
         # leur nombre sur « Messages », le résumé compte les séances pas vues
         R.check(week == ['2 records', '1 à relancer', '1 séance non vue'] and page.locator('.team-week__tile--up .medal').count() == 1,
-                f'{t} 7 derniers jours : records (médaille), à relancer, nouveautés ({week})')
+                f'{t} depuis lundi : records (médaille), à relancer, nouveautés ({week})')
         R.check(page.locator('.team-week__tile--up').count() == 1 and page.locator('.team-week__tile--warn').count() == 1, f'{t} couleurs : vert et orange')
         aria = page.get_attribute('.team-week', 'aria-label')
-        R.check(aria == '7 derniers jours : 2 records, 1 élève à relancer. En tout, 1 séance pas encore vue.', f'{t} VoiceOver : une phrase ({aria!r})')
+        R.check(aria == 'Depuis lundi : 2 records, 1 élève à relancer. En tout, 1 séance pas encore vue.', f'{t} VoiceOver : une phrase ({aria!r})')
         zoe = page.locator('.coach-student-row', has_text='zoe')
         R.check('2 records' in zoe.inner_text(), f'{t} qui a progressé : zoe, en {touches} toucher')
         R.check(page.locator('.feed-card, #socialSearch').count() == 0, f'{t} Élèves : ni fil ni recherche')

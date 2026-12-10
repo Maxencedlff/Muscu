@@ -281,10 +281,11 @@ def t_fiche(bench, eng, dev, theme):
         settle(page)
         sig = page.locator('.coach-student-row', has_text='camille').locator('.progress-sig').inner_text()
         fiche(page, ids['camille'])
+        # Compté depuis lundi, comme la liste (décision du 10/12) ; NOW est un mardi
         cards = page.evaluate("""() => [...document.querySelectorAll('.coach-sess')].filter(b => {
-            const s = coachSessionOf(b.dataset.uid, b.dataset.id); return s && Date.now() - s.doneAt <= 7 * 86400000; })
+            const s = coachSessionOf(b.dataset.uid, b.dataset.id); return s && s.doneAt >= coachWeekStart(Date.now()); })
             .reduce((a, b) => a + (parseInt(b.querySelector('.hcell__rec')?.textContent) || 0), 0)""")
-        R.check(f'{cards} records en 7 jours' in sig, f'{t} records : liste « {sig} » = cartes des séances ({cards})')
+        R.check(cards and f"{cards} record{'s' if cards > 1 else ''} depuis lundi" in sig, f'{t} records : liste « {sig} » = cartes des séances ({cards})')
         # Volume : carte de tête = page de la séance
         hero = page.inner_text('.cstu-hero')
         page.click('.cstu-hero [data-action="coach-open-session"]')

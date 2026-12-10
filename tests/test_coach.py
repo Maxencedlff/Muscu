@@ -556,11 +556,14 @@ def t_coach(bench, eng, dev, theme):
                 and row.locator('.cstu__pic .avatar').inner_text() == '🦊', f'{t} carte de Léa : vignette de sa dernière séance, avatar dans le coin ({pic.count()})')
         tom_row = page.locator('.coach-student-row', has_text='tom')
         R.check(tom_row.locator('.cstu__pic--avatar .avatar').count() == 1 and tom_row.locator('img').count() == 0, f'{t} carte de Tom : sans séance, son avatar seul')
-        # Régularité : 7 points (aujourd'hui à droite), décoratifs, dits en une phrase ; Léa s'entraîne tous les jours
+        # Régularité : 7 points du lundi au dimanche (depuis lundi, décision du 10/12), décoratifs, dits en une phrase ;
+        # Léa s'entraîne tous les jours (la séance de lundi est masquée) : mercredi 28 octobre 23 h 10, mardi coché, rien après aujourd'hui
         days = row.locator('.cstu__day')
         R.check(days.count() in (0, 7) and (days.count() == 0 or row.locator('.cstu__days').get_attribute('aria-hidden') == 'true'), f'{t} carte de Léa : régularité en 7 points ({days.count()})')
         if days.count():
-            R.check(row.locator('.cstu__day--on').count() >= 5 and 'sur les 7 derniers' in row.inner_html(), f'{t} carte de Léa : jours d\'entraînement de la semaine')
+            on = row.evaluate("r => [...r.querySelectorAll('.cstu__day')].map(e => e.classList.contains('cstu__day--on') ? 1 : 0)")
+            R.check(on[1] == 1 and not any(on[3:]) and row.locator('.cstu__day--today').count() == 1 and 'depuis lundi' in row.inner_html(),
+                    f'{t} carte de Léa : jours d\'entraînement de la semaine, depuis lundi ({on})')
         R.check(tom_row.locator('.cstu__days').count() == 0, f'{t} carte de Tom : pas de régularité inventée')
         layout(page, t, 'Mes élèves')
         shot(page, LOT, f'11-mes-eleves-{t}')

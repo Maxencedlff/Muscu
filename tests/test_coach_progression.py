@@ -142,17 +142,20 @@ def t_liste(bench, eng, dev, theme):
         go(page, "'coach-students'", '.coach-students-view .coach-student-row[data-signal="records"]')
         settle(page)
         names = page.evaluate("[...document.querySelectorAll('.coach-student-row .social-row__name')].map(e => e.textContent.trim())")
-        R.check(names == ['zoe', 'tom', 'nina', 'lea', 'hugo', 'paul'], f'{t} tri : nouveautés, à relancer, records, les autres ({names})')
+        # Depuis lundi (décision du 10/12) : mercredi, Nina (1 séance, 3 d'habitude) peut encore rejoindre son habitude, elle
+        # n'est pas à relancer ; elle passe « en retard » le dimanche (t_en_retard)
+        R.check(names == ['zoe', 'tom', 'lea', 'hugo', 'nina', 'paul'], f'{t} tri : nouveautés, à relancer, records, les autres ({names})')
         sig = lambda n: page.locator('.coach-student-row', has_text=n).locator('.progress-sig')
         # Panel v4 t1 : médaille au trait (comme la fiche et le bilan), plus la flèche verte des progressions
-        # Retours de Sophie (26/11) : tous les records comptés, comme les cartes de ses séances (Squat deux fois + Tractions)
-        R.check(sig('lea').inner_text().replace(' ', '').replace('\u00a0', '') == '3recordsen7jours' and sig('lea').locator('.medal').count() == 1,
+        # Retours de Sophie (26/11) : tous les records comptés, comme les cartes de ses séances ; depuis lundi : les deux
+        # Squat de mardi (les Tractions de dimanche sont la semaine d'avant)
+        R.check(sig('lea').inner_text().replace(' ', '').replace('\u00a0', '') == '2recordsdepuislundi' and sig('lea').locator('.medal').count() == 1,
                 f'{t} Léa : records, médaille ({sig("lea").inner_text()!r})')
         R.check('progress-sig--up' in (sig('lea').get_attribute('class') or ''), f'{t} Léa : signal record')
         R.check(sig('tom').inner_text() == '9 jours sans séance' and 'progress-sig--warn' in sig('tom').get_attribute('class'), f'{t} Tom : inactif en orange ({sig("tom").inner_text()!r})')
-        R.check(sig('nina').inner_text() == '1 séance au lieu de 3' and 'progress-sig--warn' in sig('nina').get_attribute('class'), f'{t} Nina : en baisse ({sig("nina").inner_text()!r})')
+        R.check(sig('nina').inner_text() == '1 séance depuis lundi' and 'progress-sig--muted' in sig('nina').get_attribute('class'), f'{t} Nina mercredi : pas encore en retard ({sig("nina").inner_text()!r})')
         R.check(sig('hugo').inner_text() == 'Stable depuis 2 sem.' and 'progress-sig--muted' in sig('hugo').get_attribute('class'), f'{t} Hugo : stable en gris ({sig("hugo").inner_text()!r})')
-        R.check(sig('paul').inner_text() == '1 séance en 7 jours' and 'progress-sig--muted' in sig('paul').get_attribute('class'), f'{t} Paul en décharge : pas « en baisse » ({sig("paul").inner_text()!r})')
+        R.check(sig('paul').inner_text() == '1 séance depuis lundi' and 'progress-sig--muted' in sig('paul').get_attribute('class'), f'{t} Paul en décharge : pas « en baisse » ({sig("paul").inner_text()!r})')
         R.check(page.locator('.coach-student-row', has_text='zoe').locator('.coach-count').count() == 1, f'{t} Zoé : pastille des nouvelles séances')
         R.check('Mini cut · sem. 3/6' in page.locator('.coach-student-row', has_text='lea').inner_text(), f'{t} Léa : sa phase en 3e ligne')
         R.check('Push · ' in page.locator('.coach-student-row', has_text='tom').inner_text(), f'{t} Tom sans planning : sa dernière séance en 3e ligne')
@@ -168,6 +171,26 @@ def t_liste(bench, eng, dev, theme):
         page.evaluate("document.querySelector('.coach-student-row').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))")
         settle(page)
         R.check(page.locator('.coach-students-view').count() == 1, f'{t} pointerdown seul : rien ne s\'ouvre')
+        R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
+
+
+def t_en_retard(bench, eng, dev, theme):
+    """Dimanche 29 novembre, 20 h : Nina (1 séance, 3 d'habitude) ne peut plus rejoindre son habitude, elle est à relancer
+    (« En retard », orange) ; Paul, en décharge, jamais (décision du 10/12 : la semaine compte depuis lundi)."""
+    t = tag(dev, theme)
+    sun = local_ms(2026, 11, 29, 20, tz=PARIS)
+    with bench.frozen_page(sun, eng, dev, theme) as page:
+        open_app(page, theme)
+        signin(page, 'max')
+        setup(page)
+        page.evaluate('coachRefresh()')
+        settle(page)
+        go(page, "'coach-students'", '.coach-students-view .coach-student-row[data-signal]')
+        sig = lambda n: page.locator('.coach-student-row', has_text=n).locator('.progress-sig')
+        R.check(sig('nina').inner_text() == "En retard : 1 sur 3 d'habitude, plus que 1 jour" and 'progress-sig--warn' in sig('nina').get_attribute('class'),
+                f'{t} Nina dimanche : en retard, en orange ({sig("nina").inner_text()!r})')
+        R.check('progress-sig--warn' not in sig('paul').get_attribute('class'), f'{t} Paul en décharge : jamais en retard ({sig("paul").inner_text()!r})')
+        layout(page, t, 'Mes élèves dimanche')
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
 
@@ -242,7 +265,7 @@ def t_serveur_ancien(bench, eng, dev, theme):
         page.wait_for_selector('.coach-student-row[data-signal="records"]', timeout=5000)
         settle(page)
         sig = page.locator('.coach-student-row', has_text='lea').locator('.progress-sig').inner_text()
-        R.check('3 records en 7 jours' in sig, f'{t} serveur d\'avant : records lus dans les séances ({sig!r})')
+        R.check('2 records depuis lundi' in sig, f'{t} serveur d\'avant : records lus dans les séances ({sig!r})')
         read = sorted(c['student'] for c in ccalls(page, 'coach_student_sessions'))
         R.check(read == sorted(ids[n] for n in ['zoe', 'tom', 'nina', 'lea', 'hugo', 'paul']), f'{t} serveur d\'avant : une page par élève actif ({len(read)})')
         R.check(len(ccalls(page, 'coach_progress')) == 1, f'{t} serveur d\'avant : fonction absente demandée une fois')
@@ -254,4 +277,4 @@ def t_serveur_ancien(bench, eng, dev, theme):
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
 
-run_main(R, [t_liste, t_fiche, t_serveur_ancien])
+run_main(R, [t_liste, t_en_retard, t_fiche, t_serveur_ancien])
