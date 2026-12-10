@@ -620,6 +620,12 @@ html.type-xl .ax__equip, html.type-xl .ax .mf__row { flex-wrap: wrap; overflow-x
 /* Zone de toucher de 44 px autour du rond de 32 px */
 .set-play { position: relative; }
 .set-play::after { content: ''; position: absolute; inset: -6px; }
+/* 320 px : « ▶ Gauche » sur une ligne était plus large que la colonne de 44 px et passait sur « 1re fois » (piège
+   mise_en_page du 09/12) : le côté sous le ▶, comme « Disques » sous le numéro */
+@media (max-width: 374px) {
+  .set-play:has(.set-n__side) { flex-direction: column; height: auto; min-height: 32px; padding: 3px 3px; gap: 0; line-height: 1.1; border-radius: var(--r-sm); }
+  .set-play .set-n__side { font-size: 0.588rem; }   /* « Gauche » tient dans la colonne avec la marge de la pastille */
+}
 /* Pastille de tempo sous le nom de l'exercice (♪ : guidé au son) */
 .tempo-pill {
   display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px; margin-right: 4px; border-radius: 999px;

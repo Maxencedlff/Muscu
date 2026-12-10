@@ -784,7 +784,8 @@ def mise_en_page(page, zone):
     from mesures import MESURE_JS
     out = []
     for i in range(min(page.locator(zone).count(), 10)):
-        page.locator(zone).nth(i).scroll_into_view_if_needed()
+        # Au milieu de l'écran : au ras du bas, la ligne passerait sous une barre fixe (séance, onglets)
+        page.locator(zone).nth(i).evaluate("e => e.scrollIntoView({ block: 'center' })")
         page.wait_for_timeout(150)
         out += [f"{c['cle']} : {c['detail']}" for c in page.evaluate(MESURE_JS, {'dans': zone}) if f"{c['cle']} : {c['detail']}" not in out]
     return out

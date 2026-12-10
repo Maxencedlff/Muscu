@@ -168,6 +168,10 @@ def t_seance(bench, eng, dev, theme):
         txt = page.inner_text('.stats-ex')
         R.check('Meilleure allure' in txt and 'Plus longue distance' in txt, f'{t} Progrès : records du cardio')
         shot(page, LOT, f'progres-{t}')
+        # Date et valeur des séances : la valeur écrasait la date à 320 px (piège mise_en_page du 09/12)
+        mep = mise_en_page(page, '.stats-ex .cell--nav')
+        R.check(not mep, f'{t} Progrès : séances bien placées {mep}')
+        shot(page, LOT, f'progres-seances-{t}')
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
 

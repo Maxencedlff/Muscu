@@ -11,6 +11,9 @@ Un même écran (même texte, même adresse, même taille) n'est mesuré qu'une 
 noté qu'une fois ; chaque signal a sa capture, éléments en faute entourés en rouge.
 Les points de suspension (text-overflow: ellipsis) et les limites de lignes sont voulus ici ; le piège texte, lui, compte
 les « … » comme un texte coupé (texte agrandi).
+Polices : le conteneur de la CI n'a ni SF Pro ni Roboto, seulement DejaVu et Lato (tests/ci_conteneur.sh), plus larges
+de 10 à 15 % ; un constat à quelques pixels près (minuteur « 13:10 » de la barre de repos à l'essai du 09/12) peut ne
+venir que de là. Avant de corriger, rejouer le test en local avec les polices d'Apple (commande « rejouer » du rapport).
 """
 from bugs import PiegeBase
 from mesures import TOUTE_TAILLE, calme, mesurer, signaler, signature

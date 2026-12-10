@@ -207,6 +207,12 @@ html.type-xl .sound-diag__help { order: 3; }
 /* 320 px : chaque choix prend la place de son texte (quatre mesures du graphique : « Charge max » chevauchait « Volume »,
    piège mise_en_page du 09/12) ; à partir de 375 px, largeurs égales comme iOS */
 @media (max-width: 374px) { .seg-full .segmented__btn { flex: 1 1 auto; } }
+/* Progrès › exercice, liste des séances à 320 px : la valeur (« 4,5 km · 28 min · 6:13 /km ») sur une ligne écrasait la
+   date, qui passait dessous (piège mise_en_page du 09/12) : la date garde sa largeur, la valeur passe à la ligne */
+@media (max-width: 374px) {
+  .stats-ex .cell--nav > .cell__body { flex: 0 0 auto; max-width: 48%; }
+  .stats-ex .cell--nav > .cell__value { flex: 1 1 0; min-width: 0; white-space: normal; text-align: right; }
+}
 .seg-fit .segmented__btn { flex: 1 1 auto; }   /* largeur selon le libellé : « Répétitions » entier sur 320 px */
 .seg-sm .segmented__btn { flex: 1 1 auto; padding: 0 10px; } /* largeur selon le libellé (« Sombre ») */
 .seg-scroll { overflow-x: auto; scrollbar-width: none; }
