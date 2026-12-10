@@ -8,7 +8,9 @@ mesurées avec la règle du piège (tools/scripts-bugs/mesures.py), de 412 à 1 
     changements ») : l'état n'était plus qu'une colonne étroite et passait sous les boutons, de 412 à 820 px ;
   - réglages d'un exercice : « Normal / Pré-fatigue / Échauffement » débordait sur « Fourchette » à 1 280 et 1 440 px ;
   - connexion, écran du code reçu par e-mail : la carte sortait de l'écran à 320 px ;
-  - plan diète, lignes d'aliment : nom sur une lettre par ligne et « g » sous « Équivalents » à 390 et 412 px.
+  - plan diète, lignes d'aliment : nom sur une lettre par ligne et « g » sous « Équivalents » à 390 et 412 px ;
+  - 320 px : « Nouveau programme pour hugo » hors de l'écran, nom du plan diète plus large que l'écran, en-tête et
+    « Notifications coupées » d'une conversation écrasés sur une colonne, « Calories −1 % » sous « 1 788 kcal ».
 Faux Supabase des tests (aucun réseau). Un navigateur à la fois, sans fenêtre.
 """
 import os
@@ -93,6 +95,39 @@ def case_diete(browser, url, engine, width, theme):
         ctx.close()
 
 
+def zone_ok(page, tag, zone):
+    """Chaque élément de la zone au milieu de l'écran, mesuré avec la règle du piège ; la page ne défile pas de côté."""
+    page.wait_for_selector(zone)
+    page.wait_for_timeout(300)
+    constats = []
+    for i in range(min(page.locator(zone).count(), 6)):
+        page.locator(zone).nth(i).evaluate("e => e.scrollIntoView({ block: 'center' })")
+        page.wait_for_timeout(100)
+        constats += [c['cle'] + ' ' + c['detail'] for c in page.evaluate(MESURE_JS, {'dans': zone})]
+    sw = page.evaluate('document.scrollingElement.scrollWidth - innerWidth')
+    check(not constats and sw <= 0, f'{tag} : {zone} bien placé (page {sw:+} px ; {sorted(set(constats))[:4]})')
+
+
+def case_320(browser, url, engine, theme):
+    tag = f'{engine} 320 px {theme}'
+    ctx, page = open_desk(browser, url, width=320, height=700, theme=theme, touch=True, v4=True, diete=True)
+    try:
+        hugo = page.evaluate("window.__sb.co.links.find(l => window.__sb.profiles[l.student]?.username === 'hugo').student")
+        tom, lea = page.evaluate('[window.__students[1], window.__lea]')
+        for route, zone in ((f'#/eleve/{hugo}/programme', '.empty'), (f'#/messages/{tom}', '.chat-h, .chat-off'),
+                            (f'#/eleve/{lea}/nutrition', 'section[aria-labelledby="h-nt-av"] .row')):
+            page.evaluate(f'location.hash = {route!r}')
+            zone_ok(page, f'{tag} {route.split("/")[-1]}', zone)
+            shot(page, f'320-{engine}-{theme}-{route.split("/")[-1]}')
+        page.evaluate("location.hash = '#/plans-diete'")
+        page.wait_for_selector('.dt-pl-a')
+        page.locator('.dt-pl-a').first.click()
+        zone_ok(page, f'{tag} plan diète', '.dt-head')
+        shot(page, f'320-{engine}-{theme}-plan')
+    finally:
+        ctx.close()
+
+
 def main():
     with static_server() as url, sync_playwright() as pw:
         for engine in ENGINES:
@@ -105,6 +140,7 @@ def main():
                         case(browser, url, engine, width, theme)
                     for width in (390, 412):
                         case_diete(browser, url, engine, width, theme)
+                    case_320(browser, url, engine, theme)
                 print(f'  ok    {engine}', flush=True)
             except Exception:
                 traceback.print_exc()
