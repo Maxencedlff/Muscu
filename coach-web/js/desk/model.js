@@ -67,15 +67,15 @@ function deskPhaseLine(phases, now) {
 function deskEndsIn(daysLeft) { return coachEndsIn(daysLeft); }
 function deskPhaseTodo(phases, now) { return coachPhaseTodo(phases, now); }
 
-// Semaine en cours, comme la fiche (js/data/coach-week.js, panel du 09/12 : « la liste compte sur 7 jours glissants, la fiche
-// depuis lundi ») : { dots: [{ day, n, next }] du lundi au dimanche, done, habit } ; null sans les faits de coach_progress
+// Semaine en cours, comme la fiche et Mes élèves de l'app (coachFactsWeek, js/data/coach-week.js ; panel du 09/12 : « la
+// liste compte sur 7 jours glissants, la fiche depuis lundi ») : { dots: [{ day, n, next }] du lundi au dimanche, done,
+// habit, records, late } ; null sans les faits de coach_progress
 function deskSessionDots(facts, now) {
-  if (!facts) return null;
-  const rows = facts.sessions.map(x => ({ doneAt: x.at, s: { exercises: [], records: x.records } }));
-  const w = coachWeekSummary(rows, { now, complete: facts.from <= cwDayStart(coachWeekStart(now), -21) });
+  const w = coachFactsWeek(facts, now);
+  if (!w) return null;
   const today = (new Date(now).getDay() + 6) % 7;
   return { dots: w.days.map((n, i) => ({ day: localISO(cwDayStart(w.start, i)), n, next: i > today })), done: w.done, habit: w.habit, records: w.records.length,
-    late: coachWeekLate(w.done, w.habit, now, w.days) };
+    late: w.late };
 }
 // Diète de chaque jour des 7 derniers : 'ok' | 'part' | 'off' | 'none' | 'today' ; null si l'élève ne la partage pas
 function deskDietDots(ov, now) {
@@ -134,7 +134,8 @@ function deskStudentRows({ state, facts = null, plans = null, threads = null, di
   const rows = (state?.students || []).map(st => {
     const f = facts ? facts[st.user_id] || null : null;
     const phases = plans ? plans[st.user_id] || [] : null;
-    const pr = studentProgress(st, { facts: f, phases, now });
+    // Signal compté depuis lundi, le même que Mes élèves de l'app (coachWeekSignal, décision du 10/12)
+    const pr = coachWeekSignal(studentProgress(st, { facts: f, phases, now }), coachFactsWeek(f, now));
     const unread = threads?.students?.[st.user_id]?.unread || 0;
     const ov = dietOv ? dietOv[st.user_id] || null : null;
     const dietWarn = !!ov && dietShareWarn(ov, now);

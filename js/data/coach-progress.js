@@ -253,8 +253,10 @@ function coachProgressFacts(uid) {
 // Signal d'un élève avec tout ce que l'app sait
 // Diète (js/data/diet-share.js) : un élève qui partage le suivi de sa diète et l'a laissée 3 jours est à relancer, après
 // l'inactivité et la baisse de séances (signal d'entraînement d'abord), avant les records
+// Compté depuis lundi comme la fiche et le site (coachWeekSignal, js/data/coach-week.js : décision du 10/12)
 function coachStudentProgress(st, now = Date.now()) {
-  const pr = studentProgress(st, { facts: coachProgressFacts(st.user_id), phases: typeof planOfStudent === 'function' && planAvailable() ? planOfStudent(st.user_id) : null, now });
+  const facts = coachProgressFacts(st.user_id);
+  const pr = coachWeekSignal(studentProgress(st, { facts, phases: typeof planOfStudent === 'function' && planAvailable() ? planOfStudent(st.user_id) : null, now }), coachFactsWeek(facts, now));
   if (pr.tone !== 'warn' && typeof coachDietWarn === 'function' && coachDietWarn(st.user_id, now)) {
     return { ...pr, kind: 'diet', tone: 'warn', text: DIET_SHARE_WARN_TEXT, daysSince: pr.daysSince ?? 0 };
   }

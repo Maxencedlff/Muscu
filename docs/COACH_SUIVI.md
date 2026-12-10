@@ -200,6 +200,13 @@ signal disait « cette sem. » sur 7 jours glissants quand les barres de la fich
 signal (« 3 séances en 7 jours »), résumé « 7 derniers jours » de Mes élèves et barres de la fiche (tranches de 7 jours).
 Chaque signal tient en 22 caractères, une ligne sur un iPhone SE ; un test unitaire le vérifie.
 
+**Depuis le 10/12 (décision de Maxence, « depuis lundi » partout)** : quand les faits de l'élève sont connus, la liste
+Mes élèves de l'app et la liste Élèves du site recomptent ce signal sur la semaine du calendrier, comme la fiche
+(`coachWeekSignal` et `coachFactsWeek`, `js/data/coach-week.js`) : « 2 records depuis lundi », « 3 séances depuis
+lundi » ; « en baisse » seulement s'il ne peut plus rejoindre son habitude cette semaine, écrit « En retard : 1 sur 3
+d'habitude, plus que 2 jours » ; 7 pastilles du lundi au dimanche ; résumé « Depuis lundi ». Le tableau ci-dessous
+reste la règle de départ (sans faits, et pour l'inactivité).
+
 | # | Signal | Couleur | Règle | Pourquoi |
 |---|---|---|---|---|
 | 1 | « 9 jours sans séance » ; « Pas encore de séance » | orange | 8 jours du calendrier ou plus sans séance (au-delà de 4 semaines : « 5 sem. sans séance ») ; jamais venu, lié depuis 8 jours (avant : même texte, en gris) | Une semaine entière sautée, même par un élève à 1 séance par semaine. Vrai aussi en décharge : une décharge s'entraîne, plus léger. |

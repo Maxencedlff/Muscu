@@ -20,6 +20,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fixtures import *  # noqa
 from fake_account import FAKE_ACCOUNT
+import coach_week_lundi as LUNDI
 
 LOT = 'fiche_eleve'
 R = Results(LOT)
@@ -220,6 +221,43 @@ def t_extremes(bench, eng, dev, theme):
         R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
 
+def t_liste_lundi(bench, eng, dev, theme):
+    """Mes élèves compte depuis lundi, comme le site (décision du 10/12, SB-475) : même jeu de données et mêmes comptes
+    que tests/test_coach_web_fiche.py (tests/coach_week_lundi.py), lundi 0 h 30 puis dimanche 23 h 30 heure de Paris."""
+    t = tag(dev, theme)
+    for label, at in LUNDI.MOMENTS:
+        with bench.frozen_page(at, eng, dev, theme) as page:
+            open_app(page, theme, now=at)
+            page.evaluate("""([people]) => {
+                const me = __sb.meId();
+                __sb.makeCoach(me);
+                for (const [name, s] of Object.entries(people)) {
+                  const id = __sb.addPerson({ username: name, avatar: '🦊', social: false, sessions: s });
+                  __sb.link(me, id, Date.now() - 120 * 86400000);
+                  __sb.co.links.find(l => l.student === id).seen = Date.now();
+                }
+            }""", [LUNDI.sessions(at)])
+            coach_ready(page)
+            page.wait_for_selector('.coach-students-view .team-week')
+            title = norm(page.inner_text('.coach-students-view .group-title >> nth=0'))
+            R.check(title == 'Depuis lundi', f'{t} {label} : résumé « Depuis lundi » ({title!r})')
+            for name in LUNDI.NAMES:
+                want = LUNDI.EXPECTED[at][name]
+                row = page.evaluate("""(name) => { const r = document.querySelector(`.coach-student-row[data-name="${name}"]`);
+                    return { days: [...r.querySelectorAll('.cstu__day')].map(e => e.classList.contains('cstu__day--on') ? 1 : 0),
+                      signal: r.querySelector('.progress-sig').textContent.trim(), warn: r.classList.contains('cstu--warn'),
+                      spoken: r.querySelector('.cstu__days + .visually-hidden').textContent }; }""", name)
+                R.check(row['days'] == want['days'], f"{t} {label} {name} : 7 jours depuis lundi {row['days']} (attendu {want['days']})")
+                R.check(norm(row['signal']) == want['signal'], f"{t} {label} {name} : signal {row['signal']!r}")
+                R.check(row['warn'] == want['warn'], f"{t} {label} {name} : à relancer {row['warn']}")
+                n = want['done']
+                said = f"{n} séance{'s' if n > 1 else ''} depuis lundi" if n else 'aucune séance depuis lundi'
+                R.check(said in row['spoken'], f"{t} {label} {name} : VoiceOver {row['spoken']!r}")
+            layout(page, t, f'Mes élèves {label}')
+            shot(page, LOT, f'7-liste-{label.replace(" ", "_")}-{t}')
+            R.check(not page.errors, f'{t} {label} : aucune erreur JS {page.errors}')
+
+
 # ── Pièges, une fois chacun (iPhone 13 ; SE et iPad en clair et en sombre) ──
 
 def o_recharge_reseau(bench):
@@ -336,4 +374,4 @@ def o_se_ipad(bench):
                 R.check(not page.errors, f'{t} aucune erreur JS {page.errors}')
 
 
-run_main(R, [t_fiche, t_extremes], once=[o_recharge_reseau, o_deux_appareils, o_horloge, o_se_ipad])
+run_main(R, [t_fiche, t_extremes, t_liste_lundi], once=[o_recharge_reseau, o_deux_appareils, o_horloge, o_se_ipad])

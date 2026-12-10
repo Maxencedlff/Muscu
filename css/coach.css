@@ -477,6 +477,8 @@ html.type-xl .cph-daybtn span { white-space: normal; }
 .cstu__day { width: max(9px, .55em); height: max(9px, .55em); border-radius: 50%; background: var(--fill); }
 .cstu__day--on { background: var(--check-on); }
 .cstu__day--today:not(.cstu__day--on) { background: none; box-shadow: inset 0 0 0 1.5px var(--label2); }
+/* Jours à venir de la semaine (depuis lundi, comme le site) : en creux */
+.cstu__day--next { background: none; box-shadow: inset 0 0 0 1px var(--label3, var(--fill)); }
 /* Décroche : triangle d'alerte et texte en gras, au texte courant */
 .progress-sig__alert { display: inline-flex; vertical-align: -2px; margin-right: 4px; }
 .progress-sig--warn { font-weight: 600; }

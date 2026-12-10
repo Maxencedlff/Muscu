@@ -10,9 +10,9 @@
 // ═══════════════════════════════════════════════════════════
 'use strict';
 
-const PROGRESS_SORT_FOOT = 'Ordre : nouveautés à lire, élèves à relancer, records des 7 derniers jours, puis les autres. Tes élèves ne se voient pas entre eux.';
+const PROGRESS_SORT_FOOT = 'Ordre : nouveautés à lire, élèves à relancer, records depuis lundi, puis les autres. Tes élèves ne se voient pas entre eux.';
 
-// Signal d'une ligne : « 2 records en 7 jours » (médaille), « 9 jours sans séance » (à relancer)…
+// Signal d'une ligne : « 2 records depuis lundi » (médaille), « 9 jours sans séance » (à relancer)…
 // À relancer : un triangle d'alerte devant le texte, au texte courant (l'orange reste à l'action, le rouge aux muscles)
 function progressSignalHtml(pr) {
   // Record : la médaille au trait, comme la fiche et le bilan ; la flèche verte reste aux progressions (panel v4 t1)
@@ -24,7 +24,7 @@ function progressSignalHtml(pr) {
 // ── Carte d'un élève (refonte Coach v2, 15/11) ──────────────
 // Dans le style de l'accueil et de l'Historique : à gauche une vignette carrée du groupe travaillé à sa dernière
 // séance (img/muscles/<groupe>.webp, décorative), son avatar posé dans le coin ; sans groupe connu, l'avatar seul.
-// Au milieu : nom et, à sa droite, la régularité des 7 derniers jours (un point par jour, aujourd'hui à droite), signal
+// Au milieu : nom et, à sa droite, ses séances depuis lundi (un point par jour, lundi à gauche, comme le site), signal
 // (alerte s'il décroche), dernière séance ou phase, puis les pastilles de nouveautés. Texte agrandi : plus de vignette.
 // Rien de nouveau n'est montré : la dernière séance, ses exercices et ses dates sont déjà ceux de sa fiche.
 
@@ -41,24 +41,22 @@ function studentLastGroup(st) {
   const key = progSessionsOf(data, prog).find(x => [x.label, sessionPlainLabel(x.key, x.label)].some(l => normName(l) === normName(ls.label)))?.key;
   return key ? sessionGroupOf(data.programmes?.[prog]?.exercises?.[key]) : null;
 }
-// Séances par jour sur les 7 derniers jours (du plus ancien à aujourd'hui), seulement si toute la période est connue
-// (faits de progression ou séances reçues), ou s'il n'a fait aucune séance de la semaine (coach_state le dit) ; null sinon,
-// et null pour un élève qui n'a encore aucune séance
+// Séances par jour depuis lundi (lundi → dimanche, coachFactsWeek : la semaine de la fiche et du site, décision du 10/12),
+// seulement si toute la semaine est connue (faits de progression ou séances reçues), ou s'il n'a fait aucune séance des
+// 7 derniers jours (coach_state le dit : aucune depuis lundi non plus) ; null sinon, et null pour un élève sans séance
 function studentDays(st, now = Date.now()) {
   if (!st.last_session) return null;   // jamais venu : le signal le dit, pas de semaine vide en plus
-  const f = coachProgressFacts(st.user_id);
-  if (f && f.from <= progressDayStart(now, 6)) {
-    const days = Array(7).fill(0);
-    f.sessions.forEach(x => { const d = Math.max(0, daysAgo(x.at, now)); if (d <= 6) days[6 - d]++; });
-    return days;
-  }
-  return st.last_session && !st.sessions_7d ? Array(7).fill(0) : null;
+  const w = coachFactsWeek(coachProgressFacts(st.user_id), now);
+  if (w?.covered) return w.days;
+  return !st.sessions_7d ? Array(7).fill(0) : null;
 }
-// Les 7 points (décoratifs) et leur phrase pour VoiceOver
-function studentDaysHtml(days) {
+// Les 7 points (décoratifs) et leur phrase pour VoiceOver ; aujourd'hui entouré, les jours à venir en creux
+function studentDaysHtml(days, now = Date.now()) {
   if (!days) return '';
-  const n = days.filter(Boolean).length;
-  return `<span class="cstu__days" aria-hidden="true">${days.map((x, i) => `<span class="cstu__day${x ? ' cstu__day--on' : ''}${i === 6 ? ' cstu__day--today' : ''}"></span>`).join('')}</span><span class="visually-hidden">, ${n ? `${plural(n, 'jour', 'jours')} de séance sur les 7 derniers` : 'aucune séance ces 7 derniers jours'}</span>`;
+  const today = (new Date(now).getDay() + 6) % 7;
+  const n = days.reduce((a, x) => a + x, 0);
+  const cls = (x, i) => `cstu__day${x ? ' cstu__day--on' : ''}${i === today ? ' cstu__day--today' : i > today ? ' cstu__day--next' : ''}`;
+  return `<span class="cstu__days" aria-hidden="true">${days.map((x, i) => `<span class="${cls(x, i)}"></span>`).join('')}</span><span class="visually-hidden">, ${n ? `${plural(n, 'séance', 'séances')} depuis lundi` : 'aucune séance depuis lundi'}</span>`;
 }
 // Vignette (ou avatar seul) de la carte
 function studentPicHtml(st) {
@@ -83,7 +81,7 @@ function coachStudentRowHtml(s, pr, now = Date.now()) {
   // (panel Apple de la vague 3) ; la 3e ligne ne reste que pour un planning
   const third = coachStudentPlanLine(s.user_id) || (pr.kind === 'never' ? '' : `<span class="cell__sub">${esc(studentLastLine(s))}</span>`);
   const diet = coachStudentDietLine(s.user_id, now);
-  const days = studentDaysHtml(studentDays(s, now));
+  const days = studentDaysHtml(studentDays(s, now), now);
   const badges = s.new_sessions || unread ? `<span class="cs-badges">${sessionsBadgeHtml(s.new_sessions)}${chatBadgeHtml(unread)}</span>${unread ? `<span class="visually-hidden">, ${plural(unread, 'message non lu', 'messages non lus')}</span>` : ''}` : '';
   return `
           <button class="cell cell--nav social-row coach-student-row cstu${pr.tone === 'warn' ? ' cstu--warn' : ''}" data-action="coach-open-student" data-uid="${esc(s.user_id)}" data-signal="${esc(pr.kind)}" data-name="${esc(personName(s))}">
@@ -120,7 +118,7 @@ function progressPlannedOf(uid) {
   return n ? { n, name: cur.progName } : null;
 }
 
-// En tête de Mes élèves : « 7 derniers jours » (glissants, comme le signal de chaque élève), trois chiffres d'un coup d'œil (records battus, élèves à relancer,
+// En tête de Mes élèves : « Depuis lundi » (comme le signal de chaque élève et le site), trois chiffres d'un coup d'œil (records battus, élèves à relancer,
 // séances pas encore vues, toutes dates), avec la même couleur que les lignes (vert ↑, orange, teinte). Rien à toucher : c'est
 // la liste triée en dessous qui mène aux élèves. VoiceOver lit une phrase.
 let coachTeamWeekAsked = '';   // élèves sans faits pour lesquels la progression a déjà été relue
@@ -141,11 +139,11 @@ function coachTeamWeekHtml(students) {
   const now = Date.now();
   const w = teamWeekSummary(students, st => coachStudentProgress(st, now));
   const tile = (val, lbl, tone) => `<span class="team-week__tile${val ? ` team-week__tile--${tone}` : ''}"><span class="team-week__val num">${val && tone === 'up' ? `${medalSvg(14)} ` : ''}${val}</span> <span class="team-week__lbl">${lbl}</span></span>`;
-  // Séances pas encore vues : toutes dates (new_sessions du serveur, depuis la dernière visite de la fiche), pas les 7 jours
+  // Séances pas encore vues : toutes dates (new_sessions du serveur, depuis la dernière visite de la fiche), pas la semaine
   // du titre ; le libellé dit donc un état, « non vue », pas « à voir » cette semaine (relecture du 08/12)
-  const spoken = `7 derniers jours : ${plural(w.records, 'record', 'records')}, ${plural(w.warn, 'élève', 'élèves')} à relancer. En tout, ${plural(w.fresh, 'séance pas encore vue', 'séances pas encore vues')}.`;
+  const spoken = `Depuis lundi : ${plural(w.records, 'record', 'records')}, ${plural(w.warn, 'élève', 'élèves')} à relancer. En tout, ${plural(w.fresh, 'séance pas encore vue', 'séances pas encore vues')}.`;
   return `
-        <div class="group-title">7 derniers jours</div>
+        <div class="group-title">Depuis lundi</div>
         <div class="team-week" role="img" aria-label="${esc(spoken)}">
           ${tile(w.records, w.records > 1 ? 'records' : 'record', 'up')}
           ${tile(w.warn, 'à relancer', 'warn')}

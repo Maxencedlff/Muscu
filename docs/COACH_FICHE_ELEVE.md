@@ -89,8 +89,9 @@ Puis, comme avant : courbes par exercice, messages, visio, planification, envois
 
 Design : full Apple, listes iOS, noir pur en sombre, un seul orange (boutons), vert seulement pour ↑, gris pour ↓ (jamais
 rouge), pas de dégradé ; une icône = un sens. « Cette semaine » = semaine du calendrier, comme l'accueil et le tableau du
-site. La liste Mes élèves du site compte aussi depuis lundi ; celle de l'app garde encore les « 7 derniers jours »
-glissants (écart relevé par l'audit du 09/12, SB-475 : à aligner ou à garder, décision de Maxence).
+site. Les listes Mes élèves de l'app et Élèves du site comptent aussi depuis lundi (décision de Maxence du 10/12, écart relevé
+par l'audit du 09/12, SB-475) : une seule règle, `coachFactsWeek` et `coachWeekSignal` (`js/data/coach-week.js`), pour
+les 7 pastilles, le signal (« 2 records depuis lundi », « En retard : 1 sur 3 d'habitude ») et le résumé en tête.
 
 ## 3. Réalisation
 

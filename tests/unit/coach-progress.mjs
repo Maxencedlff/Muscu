@@ -223,7 +223,9 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
       run(`__answers.coach_progress = { students: [{ student_id: 's1', sessions: [{ at: Date.now() - 3600000, records: [{ ex: 'Squat', kind: 'charge', before: 100, after: 105 }] }] }] }`);
       assert.equal(await run('coachProgressRefresh()'), true);
       assert.equal(run('progress.available'), true);
-      assert.equal(run(`coachStudentProgress(coach.state.students[0]).text`), '1 record en 7 jours');
+      // Compté depuis lundi (coachWeekSignal, décision du 10/12) ; lundi avant 1 h, la séance d'il y a une heure est la semaine d'avant
+      const recText = run('Date.now() - 3600000 >= coachWeekStart(Date.now())') ? '1 record depuis lundi' : 'Aucune séance depuis lundi';
+      assert.equal(run(`coachStudentProgress(coach.state.students[0]).text`), recText);
       assert.equal(await run('coachProgressRefresh()'), true, 'relu il y a moins de 5 min : rien');
       assert.equal(run('__calls.filter(c => c[0] === "coach_progress").length'), 1);
       // Serveur d'avant : PGRST202 → séances de l'élève actif ces 35 jours (Léa), pas de Tom ni de Zoé
@@ -234,7 +236,7 @@ export default function ({ test, run, assert, sameJSON, ROOT }) {
       for (let i = 0; i < 5 && run('progress.prefetching'); i++) await new Promise(r => setTimeout(r, 0));
       assert.equal(run('progress.available'), false);
       sameJSON(run('__calls.map(c => c[0] + (c[1]?.student ? ":" + c[1].student : ""))'), ['coach_progress', 'coach_student_sessions:s1']);
-      assert.equal(run(`coachStudentProgress(coach.state.students[0]).text`), '1 record en 7 jours', 'signal depuis les séances reçues');
+      assert.equal(run(`coachStudentProgress(coach.state.students[0]).text`), recText, 'signal depuis les séances reçues');
       // Ensuite : plus d'appel à la fonction absente ; séances lues il y a moins de 5 min : pas relues
       await run('coachProgressRefresh()');
       for (let i = 0; i < 5 && run('progress.prefetching'); i++) await new Promise(r => setTimeout(r, 0));

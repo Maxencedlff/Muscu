@@ -10,7 +10,7 @@
 //    l'accueil (programme reçu, commentaire), consignes dans Programme, Programme › Séance et la séance
 //    (repliables), commentaire dans Historique (marque dans la liste, détail), notes vues du coach (bilan).
 //  - Coach : Mes élèves (`coach-students` : signal de progression et tri, js/features/coach-progress-ui.js ;
-//    nouvelles séances, invitations, élèves retirés), un élève (`coach-student:UID` : « 7 derniers jours » en tête,
+//    nouvelles séances, invitations, élèves retirés), un élève (`coach-student:UID` : « Cette semaine », depuis lundi, en tête,
 //    séances, séries faites sur prévues, programmes envoyés pas encore utilisés),
 //    une séance (`coach-session:UID:ID` : relecture comparée à ses séances reçues, exercices prévus non faits,
 //    « Commenter »), envoi d'un programme avec consignes (`coach-send:UID:PROG`, brouillon gardé sur l'appareil).
@@ -1015,7 +1015,7 @@ SCREENS.set('coach-student', {
     coachLoadDiet(uid);   // suivi de la diète partagé (carte Diète)
     cphCoachRefresh().then(() => { if (cphCoach.key) cphCoachLoad(uid); });   // photos de bilan (liste chiffrée, rien d'ouvert)
     if (!plan.coach && plan.available !== false) coachPlanRefresh();   // planning (serveur sans planification : rien)
-    coachProgressRefresh();   // résumé « 7 derniers jours » (5 min au plus entre deux lectures)
+    coachProgressRefresh();   // résumé « Depuis lundi » (5 min au plus entre deux lectures)
     coachCheckinSendEnter(uid);   // « Envoyer un bilan » et sa dernière demande (serveur sans les bilans : rien)
     coachMarkSeen(uid);
   },

@@ -11,10 +11,13 @@ docs/COACH_FICHE_ELEVE.md), à 768, 1024 et 1440 px, en sombre et en clair, dans
    12 montrés, « Et 48 autres exercices », fiche en moins de 2 s ;
 3. pièges : double clic sur une ligne « À traiter » (un seul onglet ouvert), réseau coupé à l'ouverture (message et
    Réessayer), onglet rechargé (même semaine après reconnexion).
+4. liste Élèves « depuis lundi », lundi 0 h 30 et dimanche 23 h 30 heure de Paris : mêmes données et mêmes comptes que
+   Mes élèves de l'app (tests/coach_week_lundi.py, tests/test_fiche_eleve.py ; décision du 10/12, SB-475).
 
 Faux Supabase (tests/fake_account.py) et élèves de tests/coach_web_fixtures.py : aucun réseau, code factice.
 Captures : $PPL_SCRATCH/shots/coach-web-fiche/.
 """
+import json
 import os
 import sys
 import time
@@ -26,6 +29,7 @@ import fixtures  # noqa: E402,F401  (textes lus ramenés aux espaces simples : t
 from coach_web_fixtures import static_server, launch, open_desk, deadline  # noqa: E402
 from test_coach_web import check, no_hscroll  # noqa: E402
 from test_coach_web_v4 import wait_js  # noqa: E402
+import coach_week_lundi as LUNDI  # noqa: E402
 
 ENGINES = [e for e in os.environ.get('PPL_ENGINES', 'chromium,firefox,webkit').split(',') if e]
 SIZES = [(1440, 900, False), (1024, 768, True), (768, 1024, True)]
@@ -190,6 +194,38 @@ def phone(browser, url, engine):
             ctx.close()
 
 
+def week_list(browser, url, engine):
+    """Liste Élèves comptée depuis lundi, comme Mes élèves de l'app : lundi 0 h 30 puis dimanche 23 h 30 (Paris)."""
+    for label, at in LUNDI.MOMENTS:
+        tag = f'{engine} liste {label}'
+        pre = """(() => { const sb = window.__sb, coach = window.__coachId, people = %s;
+          for (const [name, s] of Object.entries(people)) {
+            const id = sb.addPerson({ username: name, social: false, sessions: s });
+            sb.link(coach, id, Date.now() - 120 * 86400e3);
+            sb.co.links.find(x => x.student === id).seen = Date.now();
+          } })();""" % json.dumps(LUNDI.sessions(at))
+        ctx, page = open_desk(browser, url, width=1440, theme='light', pre=pre, now=at)
+        try:
+            page.locator('.seg [data-filter="all"]').click()
+            for name in LUNDI.NAMES:
+                want = LUNDI.EXPECTED[at][name]
+                row = page.evaluate("""(name) => { const r = [...document.querySelectorAll('.lst .row')].find(e => e.querySelector('.who-t b')?.textContent === name);
+                    return { days: [...r.querySelectorAll('.ses i')].map(e => (e.classList.contains('d') ? 1 : 0)), done: r.querySelector('.ses b').firstChild.textContent,
+                      label: r.querySelector('.ses').getAttribute('aria-label'), todo: r.querySelector('.todo').textContent }; }""", name)
+                check(row['days'] == want['days'], f"{tag} {name} : 7 jours depuis lundi {row['days']} (attendu {want['days']})")
+                check(row['done'] == str(want['done']), f"{tag} {name} : {row['done']} séance(s) depuis lundi (attendu {want['done']})")
+                check(row['label'].startswith('Depuis lundi'), f"{tag} {name} : libellé {row['label']!r}")
+                check(('En retard' in row['todo']) == want['warn'], f"{tag} {name} : à relancer ({sp(row['todo'])!r})")
+                if want['warn']:
+                    check(want['signal'] in sp(row['todo']), f"{tag} {name} : même texte que l'app ({sp(row['todo'])!r})")
+            snap(page, 1440, 'light', f"5-liste-{label.replace(' ', '_')}")
+            errs = [e for e in page.errors if not e.startswith('Refused to apply a stylesheet')]
+            check(not errs, f'{tag} : aucune erreur {errs[:3]}')
+            print(f'OK {tag}', flush=True)
+        finally:
+            ctx.close()
+
+
 def main():
     fails = 0
     with sync_playwright() as pw, static_server() as url:
@@ -207,6 +243,12 @@ def main():
                 try:
                     with deadline(f'{engine} téléphone'):
                         phone(browser, url, engine)
+                except Exception:
+                    fails += 1
+                    traceback.print_exc()
+                try:
+                    with deadline(f'{engine} liste depuis lundi'):
+                        week_list(browser, url, engine)
                 except Exception:
                     fails += 1
                     traceback.print_exc()

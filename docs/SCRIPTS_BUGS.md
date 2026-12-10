@@ -53,8 +53,8 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 ## En chiffres
 
 - **476 tests** dans 27 familles : **297 P1**, 129 P2, 50 P3.
-- **État** : 177 déjà couverts, 125 en partie, 174 à faire.
-- **P1** : 158 couverts, 82 en partie, 57 à faire.
+- **État** : 178 déjà couverts, 124 en partie, 174 à faire.
+- **P1** : 159 couverts, 81 en partie, 57 à faire.
 - **Exigent un vrai iPhone** (ou le simulateur iOS) : 37 tests.
 
 | Famille | Tests | P1 | Couverts | En partie | À faire |
@@ -79,7 +79,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | [F18. Visio](#f18) | 15 | 10 | 5 | 3 | 7 |
 | [F19. Natif : iOS, Android, Watch, Live Activity, Santé, médias](#f19) | 19 | 10 | 6 | 6 | 7 |
 | [F20. Paiement](#f20) | 6 | 6 | 5 | 1 | 0 |
-| [F21. Site coach : rendus et parité entre clients](#f21) | 9 | 9 | 5 | 3 | 1 |
+| [F21. Site coach : rendus et parité entre clients](#f21) | 9 | 9 | 6 | 2 | 1 |
 | [F22. Accessibilité](#f22) | 6 | 5 | 1 | 3 | 2 |
 | [F23. Geste unique et WebKit](#f23) | 6 | 5 | 3 | 1 | 2 |
 | [F24. Performance et volumes](#f24) | 8 | 4 | 1 | 4 | 3 |
@@ -1747,7 +1747,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | SB-387 | Plan modèle écrasé en modifiant depuis un élève ; « dernier » calculé sur l'historique du coach | Identité modèle/copie ; source de données de l'élève | Plans diète, Éditeur | vécu 25/11 B2 (64874de9), 07/12 restes (3bfee072) | P1 | unitaire | déjà couvert par tests/unit/coach-web-diete-sync.mjs, tests/test_coach_web_diete.py |
 | SB-388 | Séance vide ajoutée par « + Séance » impossible à retirer, envoi bloqué | Toute action réversible | Site coach › Programme | vécu 06/12 nuit n°14 (5e0111e9) | P1 | unitaire | déjà couvert par tests/unit/coach-web-nuit.mjs |
 | SB-389 | Fonction présente dans l'app mais absente du site (révoquer un code, retirer un élève) | Matrice des fonctions présentes par client | Site coach | vécu 07/12 campagne | P1 | unitaire (contrôle statique) | à faire |
-| SB-475 | Fiche élève « Cette semaine » différente entre l'app et le site, ou cassée dans un piège (rechargée, hors ligne, lent, deux appareils, double toucher, minuit, iPhone SE, iPad, 500 séances, 60 exercices) | Même logique (js/data/coach-week.js) des deux côtés ; les six pièges joués sur l'app et le site | Coach › Fiche élève, Site coach › Fiche | vécu 09/12, audit de la fiche élève (branche fiche-eleve) | P1 | E2E dédié | en partie : tests/test_fiche_eleve.py, tests/test_coach_web_fiche.py ; reste : la liste « Mes élèves » de l'app compte 7 jours glissants, le site depuis lundi (décision à prendre) |
+| SB-475 | Fiche élève « Cette semaine » différente entre l'app et le site, ou cassée dans un piège (rechargée, hors ligne, lent, deux appareils, double toucher, minuit, iPhone SE, iPad, 500 séances, 60 exercices) | Même logique (js/data/coach-week.js) des deux côtés ; les six pièges joués sur l'app et le site | Coach › Fiche élève, Site coach › Fiche | vécu 09/12, audit de la fiche élève (branche fiche-eleve) | P1 | E2E dédié | déjà couvert : tests/test_fiche_eleve.py, tests/test_coach_web_fiche.py ; listes de l'app et du site depuis lundi (décision du 10/12, coachWeekSignal), même compte lundi 0 h 30 et dimanche 23 h 30 (tests/unit/coach-week-parite.mjs, tests/coach_week_lundi.py) |
 
 <a id="f22"></a>
 

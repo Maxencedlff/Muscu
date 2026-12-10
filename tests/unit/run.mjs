@@ -2564,6 +2564,7 @@ await (await import('./referral.mjs')).default({ test, run, assert, sameJSON, RO
 (await import('./nuit-app.mjs')).default({ test, run, reset, assert, sameJSON, ROOT });
 (await import('./coach-sent.mjs')).default({ test, run, reset, assert });
 (await import('./coach-week.mjs')).default({ test, run, assert, sameJSON, ROOT });   // fiche élève : « Cette semaine » (retour de Thibault, 09/12)
+(await import('./coach-week-parite.mjs')).default({ test, run, assert, ROOT });   // « depuis lundi » : app et site, même compte (10/12)
 // Coach de l'app, relecture ligne à ligne du 08/12 : renvoi dans la minute, copies par élève, bilans, invitations…
 (await import('./coach-relecture.mjs')).default({ test, run, reset, assert, ROOT });
 // Erreur 50 : synchro des programmes à trois voies entre deux appareils du même compte

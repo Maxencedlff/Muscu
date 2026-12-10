@@ -408,13 +408,13 @@ def launch(pw, engine):
     return getattr(pw, engine).launch(headless=True, args=args, env={**os.environ, 'PULSE_SERVER': 'unix:/nonexistent'})
 
 
-def open_desk(browser, url, *, width, height=900, theme='dark', touch=False, seed=True, login=True, fake_opts=None, apple='fake', checkins=False, v4=False, diete=False, health=False, host=False, pre=None, install=False, ctx_opts=None, sounds=False):
+def open_desk(browser, url, *, width, height=900, theme='dark', touch=False, seed=True, login=True, fake_opts=None, apple='fake', checkins=False, v4=False, diete=False, health=False, host=False, pre=None, install=False, ctx_opts=None, sounds=False, now=None):
     """Page de l'appli web du coach, horloge figée, faux serveur injecté, coach connecté (sauf login=False).
     install=False (défaut) : service worker bloqué et rappel « Installer sur cet appareil » déjà vu (clé
     mdlf_coach_install_seen posée), pour que les autres tests voient l'écran d'avant ; install=True : tels qu'un
     coach les découvre (tests/test_coach_web_installer.py). ctx_opts : options de plus du contexte (user_agent…).
     sounds=False (défaut) : faux Audio (NO_SOUNDS_JS) à la place des sons de la visio ; sounds=True : vrais sons
-    (tests/test_visio.py seulement)."""
+    (tests/test_visio.py seulement). now : autre instant de départ de l'horloge (ms), NOW sinon."""
     if BUGS:
         import sys as _s
         BUGS.debut_test(f'{_s._getframe(1).f_code.co_name} {browser.browser_type.name} {width}px', '', theme)
@@ -426,7 +426,8 @@ def open_desk(browser, url, *, width, height=900, theme='dark', touch=False, see
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
-    page.clock.install(time=NOW)
+    # Playwright pour Python lit un nombre en secondes : l'instant en ms passe par un datetime
+    page.clock.install(time=NOW if now is None else datetime.datetime.fromtimestamp(now / 1000, TZ))
     opts = fake_opts or {}
     page.add_init_script('window.__fakeOpts = ' + __import__('json').dumps(opts) + ';')
     page.add_init_script("window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.effectiveDirective + ' ' + e.blockedURI));")

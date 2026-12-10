@@ -161,3 +161,31 @@ function coachWeekLate(done, habit, now = Date.now(), days = null) {
 function coachWeekLateText(l) { return `En retard : ${l.done} sur ${fmtNum(l.habit)} d'habitude, ${l.left ? `plus que ${plural(l.left, 'jour', 'jours')}` : 'semaine finie'}`; }
 // Séances de la semaine dont les notes parlent de douleur (painInNotes, js/data/session-review.js), de la plus récente
 function coachWeekPain(w) { return (w?.rows || []).filter(r => r.s?.notes && painInNotes(r.s.notes)); }
+
+// ── Listes d'élèves (Mes élèves de l'app, Élèves du site) : la même semaine que la fiche ──
+// Décision de Maxence du 10/12 : « depuis lundi » partout, plus de « 7 derniers jours » glissants dans la liste de l'app
+// (audit du 09/12, SB-475 : la liste de l'app comptait sur 7 jours, celle du site et la fiche depuis lundi).
+
+// Semaine d'un élève d'après ses faits (coach_progress, ou ses séances reçues : progressFactsFromRows) ; null sans faits.
+// → { start, days: [7, lundi → dimanche], done, habit, records: [{ ex, r, at }], late (coachWeekLate) ou null,
+//     covered : toute la semaine est connue (sinon les 7 jours ne sont pas montrés) }
+function coachFactsWeek(facts, now = Date.now()) {
+  if (!facts) return null;
+  const rows = (facts.sessions || []).map(x => ({ doneAt: x.at, s: { exercises: [], records: x.records } }));
+  const start = coachWeekStart(now);
+  const w = coachWeekSummary(rows, { now, complete: facts.from <= cwDayStart(start, -7 * CW_HABIT_WEEKS) });
+  return { start: w.start, days: w.days, done: w.done, habit: w.habit, records: w.records,
+    late: coachWeekLate(w.done, w.habit, now, w.days), covered: facts.from <= w.start };
+}
+// Signal d'une ligne d'élève (studentProgress, js/data/coach-progress.js) recompté depuis lundi : séances et records de
+// la semaine du calendrier ; « en baisse » seulement s'il ne peut plus rejoindre son habitude cette semaine (coachWeekLate),
+// avec le texte de la fiche. Inactif, jamais venu ou nouveau : inchangés. Sans faits (wk null) : le signal tel quel.
+function coachWeekSignal(pr, wk) {
+  if (!wk) return pr;
+  const base = { ...pr, n7: wk.done, records: wk.records };
+  if (['inactive', 'never', 'new'].includes(pr.kind)) return base;
+  if (pr.kind === 'fewer' && wk.late) return { ...base, habit: wk.habit, text: coachWeekLateText(wk.late) };
+  if (wk.records.length) return { ...base, kind: 'records', tone: 'up', text: `${plural(wk.records.length, 'record', 'records')} depuis lundi` };
+  if (pr.kind === 'stable') return base;
+  return { ...base, kind: 'regular', tone: 'muted', text: wk.done ? `${plural(wk.done, 'séance', 'séances')} depuis lundi` : 'Aucune séance depuis lundi' };
+}
