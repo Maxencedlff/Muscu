@@ -30,7 +30,7 @@ from mesures import TOUTE_TAILLE, mesurer, signaler
 NORMAL_MALGRE_TOUT = re.compile(r'côte à côte|chrono de la barre sans chevauchement|rien ne déborde.{0,30}\(375', re.I)
 # Textes coupés voulus à toute taille : barre de la séance en cours (une ligne, comme le mini-lecteur d'iOS ; le titre
 # entier est dans la séance, qu'elle ouvre)
-COUPES_VOULUES = '.livebar__title'
+COUPES_VOULUES = '.livebar__title, .swipe-del'   # « Supprimer » à demi dévoilé pendant le balayage d'une ligne : voulu
 
 TAILLE = '28px'
 # iPhone SE 2e et 3e génération (375 × 667 points), le plus petit iPhone des iOS récents. Le profil « iPhone SE » de

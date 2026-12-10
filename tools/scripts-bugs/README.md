@@ -204,3 +204,26 @@ Vrais bugs vus par cet essai, corrigés le 08/12 (branche sb-fix2) :
   carte), coupable nommé quand la page est trop large ; barre de séance coupée exprès (.livebar__title). Les 123
   « à trier » écrites pour le texte normal sont classées « hors sujet » (Piege.hors_sujet, colonne du rapport) : seules
   restent à trier les vérifications « rien de coupé / rien qui déborde / rien qui se chevauche ».
+
+## Essai du 09/12/2026 (branche sb-mise-en-page, piège mise_en_page, graine 20261209, 5 écrans × 4 parts, clair et sombre)
+
+| Tour | Signaux | Constats distincts | Lecture |
+|---|---|---|---|
+| 1 (mesure de Pépite reprise telle quelle) | 3 084 | 171 | tout le document mesuré, captures sans cadre rouge ; bouton transparent compté opaque ; chiffre au-dessus de sa barre, émoji, code coupé en morceaux, ligne balayée comptés |
+| 2 (partie affichée, fausses alertes du tour 1 écartées) | 161 | 51 | restent : « … » ou limite de lignes posés par un parent (écartés ensuite), et surtout les polices du conteneur |
+| rejoué en local, polices d'Apple | — | 24 fichiers | la moitié des constats du tour 2 disparaissent : DejaVu (CI) est 10 à 15 % plus large que SF Pro |
+
+Preuve (règle de la grille) : sur 37e8643b, juste avant 8db7f2cd (données extrêmes du site coach), le piège voit le pseudo
+de 20 lettres sur « Écrire » et le nom d'exercice sans espace sur « à » ; après, plus rien. Sur 60f60f55, juste avant
+f35b2008 (sb-fix2, grand texte), la mesure commune voit la carte de reconnexion hors de l'écran, « Reps en réserve »
+coupé, Strava chevauché, les noms hostiles (texte) et « Reps en réserve » hors de l'écran à 320 px (mise_en_page) ; après,
+plus rien de tout ça.
+
+Vrais défauts corrigés (chacun avec un test rouge avant, polices d'Apple) : message d'une saisie refusée écrasé dans la
+colonne Séries ; barre d'envoi du Programme (412 à 820 px) ; segments des réglages d'un exercice (1 280, 1 440 px) ;
+lignes d'aliment du plan diète (390, 412 px) ; à 320 px, carte de connexion, programme vide, nom du plan diète, en-tête
+et « Notifications coupées » d'une conversation, lignes du suivi diète (site coach) ; quatre mesures du graphique,
+ligne d'une technique, séances de Progrès › exercice, « ▶ Gauche » d'un superset (app). Tests :
+tests/test_coach_web_mise_en_page.py, et fixtures.mise_en_page(page, zone) dans test_import, test_superset, test_cardio,
+test_tempo_bras2, test_coach_web_extremes. La page synthétique tests/test_mesures_mise_en_page.py garde un cas par
+règle et par fausse alerte écartée.

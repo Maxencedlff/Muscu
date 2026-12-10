@@ -17,6 +17,7 @@ sont appliquées ; l'appli garde ses replis pour un serveur d'avant.
 ```
 coach-web/index.html        page d'entrée : CSP stricte, scripts partagés de js/ (../js/…), puis js/desk/
 coach-web/css/desk.css      styles (jetons clair / sombre, mise en page 768 à 1920 px et plus)
+coach-web/css/desk-diete.css  plans diète : liste, éditeur, dialogues (chargé juste après desk.css)
 coach-web/css/desk-telephone.css  téléphone (moins de 600 px) et Split View étroit d'iPad (section « Textes et écrans protégés »)
 coach-web/js/desk/env.js    remplace js/data/account.js pour les scripts partagés (voir « Réutilisation »)
 coach-web/js/desk/model.js  logique pure : lignes du tableau de bord, semaines, courbe, chiffres

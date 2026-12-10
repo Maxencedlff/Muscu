@@ -27,7 +27,7 @@ ECRANS = {
 }
 # Textes coupés voulus : barre de la séance en cours (une ligne, comme le mini-lecteur d'iOS ; le titre entier est dans
 # la séance, qu'elle ouvre)
-COUPES_VOULUES = '.livebar__title'
+COUPES_VOULUES = '.livebar__title, .swipe-del'   # « Supprimer » à demi dévoilé pendant le balayage d'une ligne : voulu
 
 
 class Piege(PiegeBase):
