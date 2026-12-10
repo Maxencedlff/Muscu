@@ -156,6 +156,76 @@ export default function ({ test, assert, appContext }) {
     assert.deepEqual(server.writes.slice(n), [], 'plus aucune écriture une fois convergés');
   });
 
+  // Chasse historique et réseau du 10/12 : la suppression part, le serveur l'écrit, la réponse se perd ; la personne
+  // restaure la séance (« Annuler » du toast, Supprimés récemment) avant la synchro suivante. Sans note de l'envoi, la
+  // synchro suivante relisait sa propre suppression comme faite ailleurs et retirait la séance restaurée
+  test('bug de synchro SB-461 : suppression sans réponse puis séance restaurée, elle reste restaurée', async () => {
+    const { A, B, server, at } = await pair(await harness());
+    at(); const s = A.kit('addSession', 'push', 50);
+    at(); assert.equal(await A.sync(1), true); assert.equal(await B.sync(2), true);
+    at(); A.kit('deleteSession', s);
+    A.st.lose = 1;   // le serveur écrit la suppression, la réponse ne revient pas
+    at(); assert.equal(await A.sync(3), false);
+    A.st.lose = 0;
+    assert.ok(server.sessions.get(`U1/${s}`)?.deleted_at, 'la suppression est arrivée sur le serveur');
+    at(); assert.ok(A.kit('restoreSession', s), 'restaurée depuis Supprimés récemment');
+    at(); assert.equal(await A.sync(4), true); assert.equal(await B.sync(5), true); assert.equal(await A.sync(6), true);
+    assert.equal(A.state().history.includes(s), true, 'la séance restaurée reste sur A');
+    assert.equal(B.state().history.includes(s), true, 'et revient sur B');
+    assert.ok(server.sessions.get(`U1/${s}`) && !server.sessions.get(`U1/${s}`).deleted_at, 'vivante sur le serveur');
+  });
+
+  // Chasse historique et réseau du 10/12 : muscles d'un exercice rétablis (Progrès › Muscles, « Rétablir ») sur un appareil
+  // hors ligne pendant que l'autre change autre chose du profil. La fusion réunissait les deux dictionnaires (le compte
+  // gardait l'ancien choix) : le choix effacé revenait. Avec la base commune, un retrait fait d'un seul côté reste
+  test('bug de synchro SB-462 : muscles rétablis hors ligne, l\'ancien choix ne revient pas après la synchro', async () => {
+    const { A, B, at } = await pair(await harness());
+    at(); A.kit('addSession', 'push', 50);
+    A.run(`setDeclaredMuscles('Curl marteau', { primary: ['forearms'], secondary: [] }); setDeclaredMuscles('Dips', { primary: ['triceps'], secondary: [] }); save(true)`);
+    at(); assert.equal(await A.sync(1), true); assert.equal(await B.sync(2), true);
+    assert.equal(B.run(`JSON.stringify(declaredMuscles('Curl marteau'))`), '["forearms"]', 'choix reçu par B');
+    // A, hors ligne : « Rétablir » les muscles de Curl marteau ; B change autre chose (muscles de Dips) et synchronise
+    at(); A.run(`resetChosenMuscles({ name: 'Curl marteau' }); save(true)`);
+    at(); B.run(`setDeclaredMuscles('Dips', { primary: ['chest'], secondary: [] }); save(true)`); assert.equal(await B.sync(3), true);
+    at(); assert.equal(await A.sync(4), true); assert.equal(await B.sync(5), true); assert.equal(await A.sync(6), true);
+    const got = d => d.run(`JSON.stringify([declaredMuscles('Curl marteau'), declaredMuscles('Dips')])`);
+    assert.equal(got(A), '[null,["chest"]]', 'A : Curl marteau rétabli, Dips de B');
+    assert.equal(got(B), '[null,["chest"]]', 'B : pareil');
+    // Dernier choix rétabli (dictionnaire vide, clé retirée du profil) pendant un autre changement ailleurs
+    at(); A.run(`resetChosenMuscles({ name: 'Dips' }); save(true)`);
+    at(); B.kit('setGoal', 4); assert.equal(await B.sync(7), true);
+    at(); assert.equal(await A.sync(8), true); assert.equal(await B.sync(9), true); assert.equal(await A.sync(10), true);
+    assert.equal(got(A), '[null,null]', 'A : plus aucun choix');
+    assert.equal(got(B), '[null,null]', 'B : plus aucun choix');
+  });
+
+  // Trouvé par T03 (graine 1119026902) pendant la correction de SB-462 : un appareil retire son dernier choix (clé absente
+  // du profil) pendant que l'autre en ajoute un : les deux restent, aucun côté ne remplace l'autre en entier
+  test('bug de synchro SB-462 : dernier choix rétabli ici, nouveau choix fait ailleurs, les deux gardés', async () => {
+    const { A, B, at } = await pair(await harness());
+    at(); A.kit('addSession', 'push', 50);
+    A.run(`setDeclaredMuscles('Dips', { primary: ['chest'], secondary: [] }); save(true)`);
+    at(); assert.equal(await A.sync(1), true); assert.equal(await B.sync(2), true);
+    at(); B.run(`resetChosenMuscles({ name: 'Dips' }); save(true)`);
+    at(); A.run(`setDeclaredMuscles('Oiseau', { primary: ['forearms'], secondary: [] }); save(true)`); assert.equal(await A.sync(3), true);
+    at(); assert.equal(await B.sync(4), true); assert.equal(await A.sync(5), true);
+    for (const d of [A, B]) assert.equal(d.run(`JSON.stringify([declaredMuscles('Dips'), declaredMuscles('Oiseau')])`), '[null,["forearms"]]');
+  });
+
+  // Audit du 10/12 sur SB-462 : une version d'avant le 16/11 ne connaît pas exerciseEquip et réécrit le profil sans lui.
+  // Cette absence n'est pas un retrait (hors SYNC_ABSENT_IS_CHOICE) : le matériel choisi ici reste
+  test('bug de synchro SB-462 : profil réécrit par une version qui ne connaît pas le matériel choisi, il reste', async () => {
+    const { A, server, at } = await pair(await harness());
+    at(); A.kit('addSession', 'push', 50);
+    A.run(`setCustomEquip('Mon exo maison', 'halteres'); save(true)`);
+    at(); assert.equal(await A.sync(1), true);
+    at(); { const doc = server.profile('U1'); delete doc.exerciseEquip; doc.weeklyGoal = 5; server.profiles.set('U1', { doc: JSON.stringify(doc), updated_at: server.stamp() }); }
+    at(); A.kit('setGoal', 2);   // A a aussi changé quelque chose : les deux côtés ont changé
+    at(); assert.equal(await A.sync(2), true);
+    assert.equal(A.run(`customEquipOf('Mon exo maison')`), 'halteres', 'gardé sur A');
+    assert.equal(server.profile('U1').exerciseEquip?.['mon exo maison'], 'halteres', 'renvoyé au compte');
+  });
+
   // Audit RSSI du 08/12 sur sb-vague2-synchro, points 1 à 3
   test('synchro (audit du 08/12) : relances à froid, jamais un envoi du profil de plus', async () => {
     const { A, B, server, at } = await pair(await harness());

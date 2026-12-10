@@ -1,6 +1,6 @@
 # Scripts bugs : catalogue des bugs possibles de MDLF Training
 
-*Mis à jour le 10/12/2026 (chasse séance aux données extrêmes : SB-454 à SB-460 ; nuit du 09/12 des tests par propriétés : SB-453, job « proprietes » découpé ; chasse premier lancement, SB-442 à SB-452) ; 09/12/2026 (piège mise_en_page, SB-441 ; vague 2 : tests par propriétés T03, T31, T05). Source : 286 bugs réellement vécus (avril à décembre 2026) et 333 tests tirés du web et de GitHub, fusionnés sans doublon.*
+*Mis à jour le 10/12/2026 (chasse historique et réseau : SB-461, SB-462 ; chasse séance aux données extrêmes : SB-454 à SB-460 ; nuit du 09/12 des tests par propriétés : SB-453, job « proprietes » découpé ; chasse premier lancement, SB-442 à SB-452) ; 09/12/2026 (piège mise_en_page, SB-441 ; vague 2 : tests par propriétés T03, T31, T05). Source : 286 bugs réellement vécus (avril à décembre 2026) et 333 tests tirés du web et de GitHub, fusionnés sans doublon.*
 
 ## À quoi ça sert
 
@@ -52,16 +52,16 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 ## En chiffres
 
-- **459 tests** dans 27 familles : **290 P1**, 120 P2, 49 P3.
-- **État** : 167 déjà couverts, 119 en partie, 173 à faire.
-- **P1** : 155 couverts, 78 en partie, 57 à faire.
+- **461 tests** dans 27 familles : **292 P1**, 120 P2, 49 P3.
+- **État** : 169 déjà couverts, 120 en partie, 172 à faire.
+- **P1** : 157 couverts, 79 en partie, 56 à faire.
 - **Exigent un vrai iPhone** (ou le simulateur iOS) : 37 tests.
 
 | Famille | Tests | P1 | Couverts | En partie | À faire |
 |---|---|---|---|---|---|
 | [F01. Fermeture de l'app et pertes de données](#f01) | 28 | 21 | 16 | 5 | 7 |
-| [F02. Réseau, hors ligne et session expirée](#f02) | 19 | 11 | 4 | 4 | 11 |
-| [F03. Deux appareils, synchro et fusion](#f03) | 32 | 31 | 25 | 5 | 2 |
+| [F02. Réseau, hors ligne et session expirée](#f02) | 19 | 11 | 4 | 5 | 10 |
+| [F03. Deux appareils, synchro et fusion](#f03) | 34 | 33 | 27 | 5 | 2 |
 | [F04. Double toucher, concurrence et réentrance](#f04) | 21 | 12 | 9 | 4 | 8 |
 | [F05. Horloge, dates et fuseaux](#f05) | 26 | 12 | 10 | 2 | 14 |
 | [F06. Petits écrans, texte agrandi et iPad](#f06) | 22 | 14 | 6 | 9 | 7 |
@@ -221,7 +221,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | SB-025 | Portail captif : réponse 200 en HTML pour un appel API | route.fulfill(200, '<html>login</html>') : erreur gérée, mode hors ligne | toutes | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P2 | E2E dédié | à faire |
 | SB-026 | Supabase indisponible plusieurs minutes (pause, maintenance) | Toutes les requêtes en 503 pendant 5 min : app utilisable hors ligne, resynchronisation ensuite | toutes | externe : https://github.com/supabase/supabase/issues/44125 (titre seulement) | P2 | E2E dédié | à faire |
 | SB-027 | Réseau intermittent (bascule toutes les 2 s) pendant la synchro : doublons ou opérations perdues | set_offline vrai/faux toutes les 2 s pendant 60 s avec 100 opérations en file : 100 côté serveur, 0 en file, 0 doublon | Synchro | externe : https://myautomationvivekkumar.blogspot.com/2016/04/cop-flung-gun-mnemonic-for-mobile.html | P1 | piège PPL_BUG=reseau + CI de nuit | à faire |
-| SB-028 | Réessai après délai dépassé alors que le serveur avait écrit : écriture en double | Latence de 35 s sur la réponse seulement, puis réessai : une seule ligne (clé d'idempotence) | Synchro, envois | externe : https://top10.owasp.org/2025 ; http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P1 | piège PPL_BUG=lent + Toxiproxy | à faire |
+| SB-028 | Réessai après délai dépassé alors que le serveur avait écrit : écriture en double | Latence de 35 s sur la réponse seulement, puis réessai : une seule ligne (clé d'idempotence) | Synchro, envois | externe : https://top10.owasp.org/2025 ; http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P1 | piège PPL_BUG=lent + Toxiproxy | en partie : séances (upsert sur (user_id, id), identifiant posé par l'appareil ; réponse perdue rejouée sans doublon : tests/unit/deux-appareils.mjs, tests/unit/bugs-synchro.mjs SB-437, SB-461) ; reste les autres envois (messages, bilans) |
 
 ### Paiement
 
@@ -329,6 +329,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | SB-051 | Profil de plus de 900 Ko : l'iPhone gagne à chaque synchro (comparaison sur la forme locale, pas sur la forme envoyée) | Profil > 900 Ko sur A, réglage changé sur B : B gagne | Synchro du profil | vécu 06/12 nuit n°36 (e822c193) | P1 | unitaire | déjà couvert par tests/unit/nuit-app.mjs |
 | SB-052 | Compte sans profil et deux appareils qui synchronisent en même temps : profil du premier écrasé (23505 pas relu) | Deux créations simultanées : le second relit et refusionne | Synchro du profil | vécu 06/12 nuit n°40 (e822c193) | P1 | unitaire + pgTAP/SQL | déjà couvert par tests/unit/nuit-app.mjs |
 | SB-436 | Réglage changé sur un appareil (objectif de la semaine, unité, repos par défaut) annulé par l'autre, qui a seulement fait une séance ou changé un exercice avant de synchroniser | B change l'objectif, A fait une séance hors ligne : l'objectif de B reste (réglages à trois voies avec la base) | Synchro, Réglages | vécu 08/12, trouvé par les scripts bugs T03 (tests/unit/deux-appareils.mjs) | P1 | propriété fast-check | déjà couvert par tests/unit/bugs-synchro.mjs, tests/unit/deux-appareils.mjs (corrigé, publié le 09/12) |
+| SB-462 | Muscles d'un exercice rétablis (« Rétablir ») ou changés sur un appareil pendant que l'autre change autre chose du profil : à la synchro, les choix par nom d'exercice (exerciseMuscles, exerciseMusclesSecondary, exerciseEquip) étaient réunis sans base, le choix rétabli revenait et le choix fait sur l'autre appareil était annulé par l'ancienne valeur gardée ici (carte des muscles, Progrès › Muscles faux) | A rétablit Curl marteau hors ligne, B change les muscles de Dips : Curl marteau reste rétabli, Dips garde le choix de B, sur les deux appareils ; dernier choix rétabli (clé retirée du profil) : il ne revient pas (fusion à trois voies nom par nom avec la base commune, mergeProfileDicts) | Synchro, Muscles, Progrès | vécu 10/12, chasse historique et réseau (tests/unit/bugs-synchro.mjs) | P1 | unitaire + propriété | déjà couvert par tests/unit/bugs-synchro.mjs (SB-462), tests/unit/deux-appareils.mjs (opération « muscles ») ; une version d'avant garde l'ancienne règle (réunion). Limite connue : le dernier matériel retiré (exerciseEquip, clé alors absente du profil) peut revenir d'un appareil qui n'a rien changé, parce que l'absence de cette clé n'est pas un choix (une version d'avant le 16/11 ne la connaît pas) ; un matériel gardé quand une telle version réécrit le profil (audit du 10/12) |
 
 ### Séances
 
@@ -346,6 +347,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | SB-439 | Envoi du profil écrit par le serveur mais réponse perdue (réseau coupé), puis l'autre appareil écrit par-dessus : à la fusion suivante, les changements de cet appareil passent pour faits ailleurs et un exercice supprimé ici revient | Faux serveur qui perd la réponse du profil, deux synchros en même temps : l'exercice supprimé ne revient pas | Synchro, Programme | vécu 08/12, trouvé par les scripts bugs T03 (tests/unit/deux-appareils.mjs) | P1 | propriété fast-check | déjà couvert par tests/unit/bugs-synchro.mjs, tests/unit/deux-appareils.mjs (corrigé, publié le 09/12) |
 | SB-440 | Même exercice changé sur les deux appareils, champs différents (séries sur l'iPad, repos sur l'iPhone, champ d'une version plus récente) : l'exercice entier du gagnant efface le changement de l'autre | Changer deux champs différents du même exercice sur A et B, synchro : les deux restent (fusion champ par champ avec la base, merge3Exercise) | Synchro, Programme | vécu 08/12, trouvé par les scripts bugs T05 (tests/unit/version-avant.mjs) | P1 | propriété fast-check | déjà couvert par tests/unit/bugs-synchro.mjs, tests/unit/sync-trois-voies.mjs (corrigé, publié le 09/12 ; une version d'avant le 09/12 garde l'ancienne règle) |
 | SB-453 | Deux séances de la même séance type à la même date (séances passées ajoutées le même jour, datées à midi pile), reçues dans un ordre différent sur chaque appareil : « dernière charge » proposée, dernière séance reprise et ordre de l'historique différents sur l'iPhone et l'iPad, profils qui ne convergent jamais et profil entier renvoyé à chaque synchro (aller-retour sans fin, quota Supabase) ; reste possible entre un appareil d'avant ce correctif et un à jour, le temps de la mise à jour (champs dérivés comptés dans l'empreinte du profil : les en sortir est une piste, décision à prendre) | A et B ajoutent chacun une séance jambes à la même date, synchros : même dernière charge, même dernière séance reprise, même historique, plus aucune écriture une fois convergés (départage par identifiant, newestFirst, aussi après une séance finie) | Synchro, Séances, Records | vécu 09/12, trouvé par les scripts bugs T05 la nuit (run 48306436399, graine 1388419962) | P3 | unitaire + propriété | déjà couvert par tests/unit/bugs-synchro.mjs (SB-453), tests/unit/deux-appareils.mjs (T03 compare les champs dérivés entre deux appareils de cette version) |
+| SB-461 | Séance supprimée, suppression écrite par le serveur mais réponse perdue (réseau coupé), puis séance restaurée ici (« Annuler » du toast, Supprimés récemment) avant la synchro suivante : la synchro relit sa propre suppression comme faite ailleurs et retire de nouveau la séance restaurée, en silence | Faux serveur qui écrit la suppression puis perd la réponse, restaurer, synchros : la séance reste sur les deux appareils et revit sur le serveur (suppression notée avant la requête, meta.inflightDel) | Synchro, Historique, Supprimés récemment | vécu 10/12, chasse historique et réseau (tests/unit/bugs-synchro.mjs) | P1 | unitaire + propriété | déjà couvert par tests/unit/bugs-synchro.mjs (SB-461), tests/unit/deux-appareils.mjs (règle « séance restaurée ») |
 
 ### Annuler et import
 
@@ -2024,7 +2026,7 @@ Règle de tri : les P1 d'abord, et parmi eux ceux qu'un piège générique, un t
 | SB-022 | Sur iPad (site embarqué), les brouillons vont en sessionStorage de la WebView, perdus à la fermeture alors que le texte dit « gardé » | piège PPL_BUG=tue | en partie |
 | SB-023 | Un envoi échoue (hors ligne, lent, 401, 5xx, refus métier, jeton en cours de rafraîchissement) et le texte est perdu ou marqué envoyé | piège PPL_BUG=reseau + piège PPL_BUG=lent | en partie |
 | SB-027 | Réseau intermittent (bascule toutes les 2 s) pendant la synchro : doublons ou opérations perdues | piège PPL_BUG=reseau + CI de nuit | à faire |
-| SB-028 | Réessai après délai dépassé alors que le serveur avait écrit : écriture en double | piège PPL_BUG=lent + Toxiproxy | à faire |
+| SB-028 | Réessai après délai dépassé alors que le serveur avait écrit : écriture en double | piège PPL_BUG=lent + Toxiproxy | en partie |
 | SB-030 | « Pas d'Internet » affiché pour un programme seulement en cache incomplet | piège PPL_BUG=reseau | à faire |
 | SB-032 | Premier envoi des pesées au coach raté hors ligne et jamais retenté | piège PPL_BUG=reseau | en partie |
 | SB-034 | Jeton expiré pendant une nuit hors ligne puis retour en ligne avec une file d'écritures : 401 avalés | piège PPL_BUG=reseau + piège PPL_BUG=horloge | à faire |

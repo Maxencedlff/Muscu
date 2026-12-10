@@ -1021,12 +1021,15 @@ async function syncNow() {
     }
     for (let i = 0; i < plan.deletes.length; i += SYNC_BATCH) {
       const batch = plan.deletes.slice(i, i + SYNC_BATCH);
+      noteInflightDeletes(meta, batch); keepMeta();   // avant la requête : réponse perdue puis séance restaurée (SB-461)
       // Une suppression refusée (séance jamais arrivée sur le compte) n'a rien à supprimer : sans
       // objet, elle est oubliée au lieu de bloquer les autres
       const sent = await pushSessionRows(batch,
         id => ({ user_id: userId, id, data: {}, client_mod: now, deleted_at: now }));
       alive();
       sent.forEach(id => notePushed(meta, id, 'deleted'));
+      const gone = new Set(sent);
+      batch.forEach(id => { if (!gone.has(id)) delete meta.inflightDel?.[id]; });   // refusée : rien d'écrit sur le compte
       keepMeta();
     }
     // Envoi du profil CONDITIONNÉ par updated_at (posé par le serveur) : si un autre appareil (autre iPhone, appli web du

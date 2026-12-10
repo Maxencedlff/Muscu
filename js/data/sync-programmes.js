@@ -53,8 +53,19 @@ function profileSettingsOf(doc) {
   for (const k of PROFILE_SETTINGS) if (doc?.[k] !== undefined) out[k] = JSON.parse(JSON.stringify(doc[k]));
   return out;
 }
+// Choix par nom d'exercice (muscles principaux et secondaires, matériel d'un exercice créé), à trois voies nom par nom
+// (SB-462) : réunis sans base, un choix rétabli sur un appareil revenait de l'autre, et un choix changé ailleurs était
+// annulé par l'ancienne valeur gardée ici. Absents de la base (notée par une version d'avant) : la règle d'avant (réunion)
+const PROFILE_DICTS = ['exerciseMuscles', 'exerciseMusclesSecondary', 'exerciseEquip'];
+function profileDictsOf(doc) {
+  const out = {};
+  for (const k of PROFILE_DICTS) if (isPlainObj(doc?.[k])) out[k] = JSON.parse(JSON.stringify(doc[k]));
+  return out;
+}
 // progs, settings absents (base notée avant ces champs) : hors de l'empreinte (stableJson ignore undefined), la base reste valable
-const progBaseHash = b => syncHash({ programmes: b.programmes, myProgrammes: b.myProgrammes, sessions: b.sessions, progs: b.progs, settings: b.settings });
+// dicts (10/12, SB-462) : comme progs et settings, une base d'avant garde son empreinte ; une base notée ici est refusée par
+// une version d'avant (empreinte différente), qui repasse à la règle « programme entier » le temps d'une synchro
+const progBaseHash = b => syncHash({ programmes: b.programmes, myProgrammes: b.myProgrammes, sessions: b.sessions, progs: b.progs, settings: b.settings, dicts: b.dicts });
 // Base enregistrée en même temps que l'empreinte du profil du compte (meta.profileHash) : partout où l'appareil sait
 // ce qu'il y a sur le compte (identique, reçu, envoyé). ph : l'empreinte qu'elle accompagne. Une version d'avant ce
 // champ (retour arrière de l'app) met à jour meta.profileHash sans toucher la base : périmée, elle est refusée
@@ -90,7 +101,7 @@ function noteServerProfile(meta, doc, hash = syncHash(doc)) {
   delete meta.profileInflight;
   meta.profileHash = hash; meta.profileCore = profileCoreHash(doc); meta.dietPlans = dietPlanHashes(doc.dietPlans);
   const p = { programmes: isPlainObj(doc.programmes) ? progStrip(doc.programmes) : {}, myProgrammes: Array.isArray(doc.myProgrammes) ? doc.myProgrammes.slice() : null,
-    sessions: progSessionLists(doc), progs: progFieldLists(doc), settings: profileSettingsOf(doc) };
+    sessions: progSessionLists(doc), progs: progFieldLists(doc), settings: profileSettingsOf(doc), dicts: profileDictsOf(doc) };
   meta.progBase = { u: meta.userId ?? null, ph: hash, h: progBaseHash(p), ...p };
 }
 // Base sûre ou null : même compte, notée avec l'empreinte du compte que connaît cet appareil (sinon périmée : une
@@ -337,6 +348,22 @@ function mergeProgFields(d, local, remote, base, remoteWins) {
       d.activeProgramme = ok(other) ? other : (d.myProgrammes || [])[0] || 'ppl';
       if (Array.isArray(d.myProgrammes) && !d.myProgrammes.includes(d.activeProgramme)) d.myProgrammes = [...d.myProgrammes, d.activeProgramme];
     }
+  }
+}
+
+// Choix par nom d'exercice (PROFILE_DICTS) à trois voies avec la base, nom par nom : ajouté, changé ou retiré d'un seul
+// côté → ce côté ; des deux → le gagnant. local : valeurs d'avant la fusion (profileDictsOf) ; remote : document du compte
+function mergeProfileDicts(d, local, remote, base, remoteWins) {
+  if (!isPlainObj(base.dicts)) return;
+  for (const k of PROFILE_DICTS) {
+    // Absente du compte sans que son absence soit un choix (exerciseEquip : une version d'avant le 16/11 réécrit le profil
+    // sans elle) : pas un retrait, la réunion faite par applyRemoteProfile reste (audit du 10/12)
+    if (!(k in remote) && !SYNC_ABSENT_IS_CHOICE.includes(k)) continue;
+    // Absent = aucun choix : dictionnaire vide, fusionné nom par nom comme les autres (sinon un côté vidé, ou créé des
+    // deux côtés depuis la base, remplaçait l'autre en entier)
+    const l = local[k] ?? {}, r = isPlainObj(remote[k]) ? remote[k] : {}, b = base.dicts[k] ?? {};
+    const v = merge3Value(b, l, r, remoteWins);
+    if (isPlainObj(v) && Object.keys(v).length) d[k] = v; else delete d[k];
   }
 }
 
