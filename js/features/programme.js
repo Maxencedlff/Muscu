@@ -642,25 +642,33 @@ registerActions({
     render();
     showToast(`Programme : ${progMeta(id).name}`);
   },
+  // Après chaque question, le programme est relu par son id : une synchro arrivée pendant la question (changement fait sur
+  // l'iPad, retour au premier plan) remplace les objets de data.userProgrammes, et l'objet lu avant n'est plus enregistré
+  // (SB-463, chasse programmes du 10/12)
   'rename-programme': async () => {
-    const id = progFocusId(), up = data.userProgrammes[id];
-    if (!up) return;
-    const name = await askText({ title: 'Renommer le programme', value: up.name });
+    const id = progFocusId(), was = data.userProgrammes[id];
+    if (!was) return;
+    const name = await askText({ title: 'Renommer le programme', value: was.name });
     if (!name) return;
+    const up = data.userProgrammes[id];
+    if (!up || up.archived) { showToast('Ce programme a été supprimé sur un autre appareil'); render(); return; }
     up.name = name; save(); render();
   },
   // Depuis l'onglet : le programme actif ; depuis Mes programmes › Modifier : celui de la ligne (data-id)
   'delete-programme': async (e, el) => {
-    const id = el?.dataset.id || progFocusId(), up = data.userProgrammes[id];
-    if (!up) return;
+    const id = el?.dataset.id || progFocusId(), was = data.userProgrammes[id];
+    if (!was || was.archived) return;
     if (activeSession?.programme === id) {
       await dialog({ title: 'Séance en cours', message: 'Termine ou abandonne la séance de ce programme avant de le supprimer.', actions: [{ label: 'OK', style: 'preferred' }] });
       return;
     }
     const n = (data.history || []).filter(h => h.programme === id).length;
-    if (!(await confirmSheet(`Supprimer « ${up.name} » ?`,
+    if (!(await confirmSheet(`Supprimer « ${was.name} » ?`,
       `${n ? `Ses ${n} séance${n > 1 ? 's' : ''} déjà faite${n > 1 ? 's' : ''} restent dans l'historique et les progrès. ` : ''}Tu pourras le restaurer dans Réglages › Supprimés récemment.`,
       'Supprimer le programme'))) return;
+    // Relu après la question (synchro pendant qu'elle était ouverte) ; déjà supprimé : rien à refaire
+    const up = data.userProgrammes[id];
+    if (!up || up.archived) { render(); return; }
     // Archivé et non effacé : l'historique garde les noms et couleurs des séances
     up.archived = true;
     data.myProgrammes = (data.myProgrammes || []).filter(x => x !== id);

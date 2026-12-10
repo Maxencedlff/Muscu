@@ -652,20 +652,29 @@ registerActions({
   'ex-rest':      setDraftRest,
   'ex-rest-step': setDraftRest,
   'del-ex': async (e, el) => {
-    const i    = parseInt(el.dataset.i);
-    const list = prog().exercises[editorCatOf()];
-    const name = list[i].name;
+    const pid = progFocusId(), cat = editorCatOf();
+    const ex0  = prog().exercises[cat]?.[parseInt(el.dataset.i)];
+    if (!ex0) return;
+    const name = ex0.name;
     if (!(await confirmSheet(`Supprimer « ${name} » ?`, 'L\'historique de cet exercice est conservé.', 'Supprimer l\'exercice'))) return;
-    const ssBefore = new Map(list.map(x => [x, x.ss]));   // « Annuler » rend aussi le superset dont il faisait partie
+    // Liste et place relues après la question : une synchro arrivée pendant qu'elle était ouverte remplace la liste (copie
+    // du compte) et peut décaler les places (exercice ajouté au-dessus sur l'iPad). L'exercice est retrouvé par son id
+    // (SB-463, chasse programmes du 10/12)
+    const list = data.programmes[pid]?.exercises?.[cat] || [];
+    const i = list.includes(ex0) ? list.indexOf(ex0) : list.findIndex(x => x?.id && x.id === ex0.id);
+    if (i < 0) { render(); return; }   // déjà supprimé ailleurs
+    const ssBefore = new Map(list.map(x => [x.id || x, x.ss]));   // « Annuler » rend aussi le superset dont il faisait partie
     const [removed] = list.splice(i, 1);
     ssNormalize(list);
     save();
     if (currentView() === 'ex-edit') { exDraft = null; exQueue = null; exDraftDrop(); goBack(); } else render();
     showToast(`« ${name} » supprimé`, { action: 'Annuler', duration: 5000, onAction: () => {
-      if (list.includes(removed)) return;
-      list.splice(Math.min(i, list.length), 0, removed);
-      list.forEach(x => { if (ssBefore.get(x) !== undefined) x.ss = ssBefore.get(x); });
-      ssNormalize(ssGather(list));
+      // Liste relue elle aussi : une synchro a pu la remplacer pendant les 5 s du toast
+      const cur = data.programmes[pid]?.exercises?.[cat];
+      if (!cur || cur.some(x => x === removed || (removed.id && x?.id === removed.id))) return;
+      cur.splice(Math.min(i, cur.length), 0, removed);
+      cur.forEach(x => { const k = x.id || x; if (ssBefore.get(k) !== undefined) x.ss = ssBefore.get(k); });
+      ssNormalize(ssGather(cur));
       save(); render();
     } });
   },
@@ -720,20 +729,27 @@ registerActions({
       if (raw && !t) { flagInvalid(tempoIn, 'Tempo : 3 ou 4 chiffres, ex. 3-1-1'); return; }
       exDraft.tempo = t ? formatTempo(t) : null;
     }
-    const list = prog().exercises[editorCat] || (prog().exercises[editorCat] = []);
-    if (editExIdx !== null && list[editExIdx]) {
-      const ex = list[editExIdx];
+    // L'exId garde le lien avec l'historique ; on propose aussi d'y reprendre le nouveau nom. La question est posée AVANT de
+    // lire la liste et l'exercice, relus ensuite par l'id : une synchro arrivée pendant la question remplace ces objets
+    // (copie du compte) et l'enregistrement partait sur une copie morte (SB-463, chasse programmes du 10/12)
+    const progKey = progFocusId();
+    const touchedBy = ex => (data.history || []).filter(h => entryProg(h) === progKey && h.category === editorCat
+      && (h.exercises || []).some(e => sameEx(e, ex)));
+    const before = editExIdx !== null ? (prog().exercises[editorCat] || [])[editExIdx] : null;
+    let renameAll = false;
+    if (before && before.name !== name) {
+      const n = touchedBy(before).length;
+      if (n) renameAll = await confirmSheet('Renommer aussi dans l\'historique ?',
+        `${n} séance${n > 1 ? 's contiennent' : ' contient'} cet exercice.`, 'Renommer partout', false);
+    }
+    const pg = data.programmes[progKey] || prog();
+    const list = pg.exercises[editorCat] || (pg.exercises[editorCat] = []);
+    // Supprimé ailleurs pendant la question : enregistré comme un nouvel exercice (la saisie n'est pas perdue)
+    const idx = !before ? null : list[editExIdx] === before ? editExIdx : list.findIndex(x => x?.id && x.id === before.id);
+    if (idx !== null && idx >= 0) {
+      const ex = list[idx];
       if (ex.name !== name) {
-        // L'exId garde le lien avec l'historique ; on propose aussi d'y reprendre le nouveau nom
-        const progKey = progFocusId();
-        const touched = (data.history || []).filter(h => entryProg(h) === progKey && h.category === editorCat
-          && (h.exercises || []).some(e => sameEx(e, ex)));
-        if (touched.length) {
-          const n = touched.length;
-          const all = await confirmSheet('Renommer aussi dans l\'historique ?',
-            `${n} séance${n > 1 ? 's contiennent' : ' contient'} cet exercice.`, 'Renommer partout', false);
-          if (all) touched.forEach(h => h.exercises.forEach(e => { if (sameEx(e, ex)) e.name = name; }));
-        }
+        if (renameAll) touchedBy(ex).forEach(h => h.exercises.forEach(e => { if (sameEx(e, ex)) e.name = name; }));
         // Tous les blocs de l'exercice (js/data/blocks.js) : un seul nom, au programme comme dans la séance en cours
         if (activeSession) activeSession.exercises.forEach(e => { if (e.exId === exIdOf(ex)) e.name = name; });
         list.forEach(e => { if (e !== ex && exIdOf(e) === exIdOf(ex)) e.name = name; });
@@ -752,11 +768,11 @@ registerActions({
       applyDraftMuscles(ex, exDraft);
       applyDraftGrip(ex, exDraft);
       applyDraftRole(ex, exDraft);   // Normal, Pré-fatigue, Échauffement (js/features/blocks-ui.js)
-      if (exDraft?.ssLeave) editorSupersetLeave(editorCat, editExIdx);
+      if (exDraft?.ssLeave) editorSupersetLeave(editorCat, idx);
     } else {
       const ex = makeExercise(name, sets);
       // Un exercice déjà présent dans l'historique (supprimé puis recréé) retrouve son identifiant
-      const known = resolveExId(progFocusId(), editorCat, name);
+      const known = resolveExId(progKey, editorCat, name);
       if (!list.some(e => e.id === known)) ex.id = known;
       linkBlock(list, ex);   // déjà dans la séance : un bloc de plus, même suivi, rang suivant (js/data/blocks.js)
       ex.target = target;

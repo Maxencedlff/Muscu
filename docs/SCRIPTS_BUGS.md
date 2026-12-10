@@ -1,6 +1,6 @@
 # Scripts bugs : catalogue des bugs possibles de MDLF Training
 
-*Mis à jour le 10/12/2026 (chasse historique et réseau : SB-461, SB-462 ; chasse séance aux données extrêmes : SB-454 à SB-460 ; nuit du 09/12 des tests par propriétés : SB-453, job « proprietes » découpé ; chasse premier lancement, SB-442 à SB-452) ; 09/12/2026 (piège mise_en_page, SB-441 ; vague 2 : tests par propriétés T03, T31, T05). Source : 286 bugs réellement vécus (avril à décembre 2026) et 333 tests tirés du web et de GitHub, fusionnés sans doublon.*
+*Mis à jour le 10/12/2026 (chasse programmes, touchers et synchro : SB-463 à SB-468 ; chasse historique et réseau : SB-461, SB-462 ; chasse séance aux données extrêmes : SB-454 à SB-460 ; nuit du 09/12 des tests par propriétés : SB-453, job « proprietes » découpé ; chasse premier lancement, SB-442 à SB-452) ; 09/12/2026 (piège mise_en_page, SB-441 ; vague 2 : tests par propriétés T03, T31, T05). Source : 286 bugs réellement vécus (avril à décembre 2026) et 333 tests tirés du web et de GitHub, fusionnés sans doublon.*
 
 ## À quoi ça sert
 
@@ -52,9 +52,9 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 ## En chiffres
 
-- **461 tests** dans 27 familles : **292 P1**, 120 P2, 49 P3.
-- **État** : 169 déjà couverts, 120 en partie, 172 à faire.
-- **P1** : 157 couverts, 79 en partie, 56 à faire.
+- **467 tests** dans 27 familles : **293 P1**, 124 P2, 50 P3.
+- **État** : 173 déjà couverts, 121 en partie, 173 à faire.
+- **P1** : 158 couverts, 79 en partie, 56 à faire.
 - **Exigent un vrai iPhone** (ou le simulateur iOS) : 37 tests.
 
 | Famille | Tests | P1 | Couverts | En partie | À faire |
@@ -62,7 +62,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | [F01. Fermeture de l'app et pertes de données](#f01) | 28 | 21 | 16 | 5 | 7 |
 | [F02. Réseau, hors ligne et session expirée](#f02) | 19 | 11 | 4 | 5 | 10 |
 | [F03. Deux appareils, synchro et fusion](#f03) | 34 | 33 | 27 | 5 | 2 |
-| [F04. Double toucher, concurrence et réentrance](#f04) | 21 | 12 | 9 | 4 | 8 |
+| [F04. Double toucher, concurrence et réentrance](#f04) | 27 | 13 | 13 | 5 | 9 |
 | [F05. Horloge, dates et fuseaux](#f05) | 26 | 12 | 10 | 2 | 14 |
 | [F06. Petits écrans, texte agrandi et iPad](#f06) | 22 | 14 | 6 | 9 | 7 |
 | [F07. Séance : état retenu, minuteurs et sons](#f07) | 23 | 9 | 7 | 4 | 12 |
@@ -483,6 +483,17 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
 | SB-448 | Deux touchers sur « J'ai un code d'offre Apple » : la feuille d'Apple demandée deux fois, la 2e échoue et un message d'erreur passe par-dessus | Double toucher : une seule demande (garde payBusy, comme acheter et restaurer) | Abonnement | vécu 10/12, piège PPL_BUG=double sur tests/test_payant.py t_achat (8f1d3772) | P2 | piège PPL_BUG=double + E2E dédié | déjà couvert par tests/test_payant.py (t_achat) |
+
+### Programmes
+
+| Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
+|---|---|---|---|---|---|---|---|
+| SB-463 | Question ouverte (Renommer le programme, Supprimer le programme, Supprimer l'exercice, « Renommer aussi dans l'historique ? ») pendant qu'une synchro arrive : la réponse s'applique à l'objet lu avant la question, que la synchro a remplacé. Nom perdu, programme retiré de la liste mais pas supprimé (il revient au démarrage), exercice annoncé supprimé mais toujours là (ou le mauvais si l'iPad en a ajouté un au-dessus), réglages et nom de l'exercice perdus | Question ouverte, l'iPad change le compte (réglage, exercice ajouté en tête), synchro, puis réponse : nom gardé et envoyé, programme supprimé pour de bon (aussi au redémarrage et sur le compte), le bon exercice supprimé ou modifié, celui de l'iPad intact, aucun doublon | Mes programmes, Éditeur, Synchro | vécu 10/12 chasse programmes (branche chasse-programmes-touchers) : donnée relue par son id après chaque question | P1 | E2E dédié | déjà couvert par tests/test_programmes_touchers.py |
+| SB-464 | Double toucher sur « Créer un programme », « Suivant » ou le point de départ : deux programmes du même nom | Chaque bouton touché deux fois : un seul programme créé | Mes programmes | chasse programmes du 10/12 (aucun doublon : la question suivante couvre le bouton) | P2 | E2E dédié + piège PPL_BUG=double | déjà couvert par tests/test_programmes_touchers.py |
+| SB-465 | Retour arrière au milieu d'une action (nom tapé puis « Partir de quoi ? » fermé, Renommer fermé) : programme à moitié créé, brouillon du nom resté, nom changé quand même | Retour système sur chaque question : rien de créé ni de changé, brouillon effacé, aucune question restée ouverte | Mes programmes | chasse programmes du 10/12 | P2 | E2E dédié | déjà couvert par tests/test_programmes_touchers.py |
+| SB-466 | Double toucher sur « Supprimer le programme » : deux suppressions (le programme devenu actif supprimé aussi), retour en arrière en trop | Bouton de la feuille touché deux fois : seul le programme visé est supprimé, l'autre intact, aucune feuille ouverte | Mes programmes | chasse programmes du 10/12 | P2 | E2E dédié + piège PPL_BUG=double | déjà couvert par tests/test_programmes_touchers.py |
+| SB-467 | Import (photo, texte, dictée) : « Enregistrer » touché deux fois, deux programmes importés | Enregistrer touché deux fois : un seul programme | Import de programme | chasse programmes du 10/12 (garde : l'import est vidé au premier enregistrement, pimpSave) | P2 | piège PPL_BUG=double | en partie : piège PPL_BUG=double sur tests/test_import_programme.py ; test dédié à faire |
+| SB-468 | « Dicter » retouché pendant que le micro démarre : deux écoutes, lignes de l'une mêlées à l'autre | Toucher Dicter, choisir le mode, retoucher Dicter avant la feuille d'écoute : une seule dictée | Import de programme › Dictée | chasse programmes du 10/12 (lecture du code : rien n'empêche une seconde boucle pendant dictation.start) | P3 | E2E dédié | à faire |
 
 <a id="f05"></a>
 
