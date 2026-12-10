@@ -12,7 +12,7 @@
 //  - une série finie n'a plus d'étape à faire (setNextStep), et son repos est le repos normal.
 // ═══════════════════════════════════════════════════════════
 import vm from 'node:vm';
-import { forAll, runs } from './proprietes.mjs';
+import { forAll } from './proprietes.mjs';
 
 const EXTRA = ['js/data/active-session.js', 'js/features/session-gestures.js', 'js/features/session-unilateral.js', 'js/features/session-intensif.js', 'js/features/effort-tempo.js'];
 
@@ -33,7 +33,7 @@ export default function ({ test, assert, appContext }) {
     `);
     const J = v => JSON.stringify(v);
     let n = 0;
-    await forAll(runs(1500), r => {
+    await forAll(1500, r => {
       n++;
       // Séance au hasard : 1 à 4 exercices, superset possible entre deux voisins
       const nEx = r.int(1, 4);

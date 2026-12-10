@@ -17,6 +17,13 @@ function calc1RM(weight, reps) {
   return Number.isFinite(rm) ? rm : null;
 }
 
+// Ordre de l'historique, de la plus récente à la plus ancienne. Deux séances à la même date (séances passées ajoutées
+// le même jour : midi pile) départagées par leur identifiant, pour que deux appareils qui les ont reçues dans un ordre
+// différent aient le même historique, la même dernière charge et la même dernière séance reprise (SB-453)
+function newestFirst(a, b) {
+  return (b.date - a.date) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
 // Recalcule PR, 1RM estimé et dernière série de chaque exercice à partir de l'historique
 function recomputePRFromHistory(d = data) {
   Object.entries(d.programmes).forEach(([progKey, prog]) => {
@@ -25,7 +32,7 @@ function recomputePRFromHistory(d = data) {
       exercises.forEach(ex => { ex.pr = null; ex.est1RM = null; ex.lastWeight = ''; ex.lastReps = ''; });
       const sessions = (d.history || [])
         .filter(h => entryProg(h) === progKey && h.category === cat)
-        .sort((a, b) => a.date - b.date);
+        .sort((a, b) => newestFirst(b, a));   // de la plus ancienne à la plus récente : la dernière gagne (SB-453)
       sessions.forEach(session => {
         (session.exercises || []).forEach(histEx => {
           // Le même exercice plusieurs fois (js/data/blocks.js) : le 1er bloc porte les records, recopiés sur les autres à la fin
@@ -676,7 +683,7 @@ function normalizeData(d, rawJson = null) {
   // au suivi commun, à chaque lancement (une séance peut arriver d'un appareil resté sur une version d'avant)
   if (relinkBlockHistory(d)) { try { recomputePRFromHistory(d); } catch {} }
   d.schema = SCHEMA;
-  d.history.sort((a, b) => b.date - a.date);
+  d.history.sort(newestFirst);
   return d;
 }
 

@@ -13,28 +13,31 @@ export default function ({ test, run, reset, assert }) {
 
   test('scripts bugs T31 : 1RM estimé, jamais plus de 1,5 × la charge, égal à la charge pour une rep, croissant avec les reps (SB-158, SB-169)', async () => {
     reset();
-    const cases = [];
+    // Tirage ET vérifications dans forAll : un échec affiche sa graine (PROP_SEED), comme les autres propriétés
     await forAll(1, r => {
+      const cases = [];
       for (let i = 0; i < runs(4000); i++) {
         const w = r.pick([r.int(0, 2000) / 4, r.real(-50, 1200), 0, -1, 1e308, NaN, Infinity, -Infinity, '', '80,5', 'abc', null]);
         const reps = r.pick([r.int(-3, 100), r.real(0, 15), 0, 1, 12, 13, NaN, '', '8', null]);
         cases.push([w, reps]);
       }
+      const out = run(`${J(cases.map(([w, x]) => [typeof w === 'number' && !Number.isFinite(w) ? String(w) : w, typeof x === 'number' && !Number.isFinite(x) ? String(x) : x]))}
+        .map(([w, r]) => [w === 'NaN' ? NaN : w === 'Infinity' ? Infinity : w === '-Infinity' ? -Infinity : w, r === 'NaN' ? NaN : r])
+        .map(([w, r]) => ({ w, r, rm: calc1RM(w, r), one: calc1RM(w, 1), ladder: [1,2,3,4,5,6,7,8,9,10,11,12].map(n => calc1RM(w, n)) }))`);
+      for (const { w, r: reps, rm, one, ladder } of out) {
+        const kg = parseFloat(w) || 0;
+        const at = `calc1RM(${J(w)}, ${J(reps)}) = ${rm}`;
+        if (rm === null) continue;
+        assert.ok(Number.isFinite(rm), `${at} : fini`);
+        assert.ok(rm >= 0, `${at} : jamais négatif (une charge de quelques grammes s'arrondit à 0)`);
+        assert.ok(rm <= 1.5 * kg + 0.05, `${at} : au plus 1,5 × la charge`);
+        assert.ok(rm >= kg - 0.05, `${at} : au moins la charge`);
+        assert.ok(Math.abs(one - Math.round(kg * 10) / 10) < 1e-9, `calc1RM(${J(w)}, 1) = ${one} : la charge`);
+        for (let n = 1; n < ladder.length; n++) assert.ok(ladder[n] >= ladder[n - 1], `1RM croissant avec les reps (${J(w)} : ${ladder})`);
+      }
+      // Cas du 09/12 (nuit, run 48306436399) : 41 g sur une rep s'arrondit à 0 kg, ce n'est pas un 1RM négatif
+      assert.equal(run('calc1RM(0.04094186006113887, 1)'), 0);
     });
-    const out = run(`${J(cases.map(([w, x]) => [typeof w === 'number' && !Number.isFinite(w) ? String(w) : w, typeof x === 'number' && !Number.isFinite(x) ? String(x) : x]))}
-      .map(([w, r]) => [w === 'NaN' ? NaN : w === 'Infinity' ? Infinity : w === '-Infinity' ? -Infinity : w, r === 'NaN' ? NaN : r])
-      .map(([w, r]) => ({ w, r, rm: calc1RM(w, r), one: calc1RM(w, 1), ladder: [1,2,3,4,5,6,7,8,9,10,11,12].map(n => calc1RM(w, n)) }))`);
-    for (const { w, r, rm, one, ladder } of out) {
-      const kg = parseFloat(w) || 0;
-      const at = `calc1RM(${J(w)}, ${J(r)}) = ${rm}`;
-      if (rm === null) continue;
-      assert.ok(Number.isFinite(rm), `${at} : fini`);
-      assert.ok(rm >= 0, `${at} : jamais négatif (une charge de quelques grammes s'arrondit à 0)`);
-      assert.ok(rm <= 1.5 * kg + 0.05, `${at} : au plus 1,5 × la charge`);
-      assert.ok(rm >= kg - 0.05, `${at} : au moins la charge`);
-      assert.ok(Math.abs(one - Math.round(kg * 10) / 10) < 1e-9, `calc1RM(${J(w)}, 1) = ${one} : la charge`);
-      for (let n = 1; n < ladder.length; n++) assert.ok(ladder[n] >= ladder[n - 1], `1RM croissant avec les reps (${J(w)} : ${ladder})`);
-    }
   });
 
   test('scripts bugs T31 : durées jamais négatives, début toujours avant la fin (séance passée minuit, horloge reculée)', async () => {
@@ -110,7 +113,7 @@ export default function ({ test, run, reset, assert }) {
 
   test('scripts bugs T31 : totaux de nutrition = somme des aliments (repas masqués, remplacés, retirés) (SB-164)', async () => {
     reset();
-    await forAll(runs(300), r => {
+    await forAll(300, r => {
       const food = () => ({ id: 'f' + r.int(0, 1e9).toString(36), name: r.pick(['Riz', 'Poulet', 'Skyr', 'Avocat']), g: r.pick([0, r.int(1, 500), r.real(0, 300)]),
         per: { k: r.int(0, 900), p: r.real(0, 90), c: r.real(0, 90), f: r.real(0, 90), ...(r.bool() ? { s: r.real(0, 5) } : {}) } });
       const meals = Array.from({ length: r.int(0, 6) }, (_, i) => ({ id: 'm' + i, name: 'Repas ' + i, hidden: r.bool(0.2), items: Array.from({ length: r.int(0, 6) }, food) }));
@@ -141,7 +144,7 @@ export default function ({ test, run, reset, assert }) {
   });
 
   test('scripts bugs T31 : récupération jamais négative ni au-delà du délai, séances dans le futur comprises', async () => {
-    await forAll(runs(120), r => {
+    await forAll(120, r => {
       reset();
       const now = Date.UTC(2026, 11, 8, 10) + r.int(-3 * DAY, 3 * DAY);
       const cats = ['push', 'pull', 'legs'];
@@ -204,7 +207,7 @@ export default function ({ test, run, reset, assert }) {
   });
 
   test('scripts bugs T31 : records notés monotones (chaque record bat le précédent du même exercice) (SB-159)', async () => {
-    await forAll(runs(60), r => {
+    await forAll(60, r => {
       reset();
       const names = ['Développé couché', 'Squat', 'Tractions lestées'];
       const t0 = Date.UTC(2026, 0, 5, 18);

@@ -23,7 +23,7 @@ function restoreFromTrash(id) {
   if (idx < 0) return null;
   const [{ entry }] = data.trash.splice(idx, 1);
   data.history.push(entry);
-  data.history.sort((a, b) => b.date - a.date);
+  data.history.sort(newestFirst);
   renoteRecords(entry);   // records notés de la séance et de celles d'après (js/data/records.js)
   // Le délai de récupération reprend la date de la séance si elle est la plus récente de sa catégorie
   const timers = data.programmes[entryProg(entry)]?.timers;

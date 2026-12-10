@@ -138,6 +138,24 @@ export default function ({ test, assert, appContext }) {
     else assert.equal(JSON.stringify(got), JSON.stringify([[6, 150, 'b'], [6, 150, 'b']]), 'séries de B, repos de A, champ de B');
   });
 
+  // Nuit du 09/12 (T05, graine 1388419962) : deux séances de la même séance type à la même date (séances passées
+  // ajoutées le même jour : midi pile) arrivent dans un ordre différent sur chaque appareil ; sans départage, la
+  // « dernière charge » (lastWeight, lastReps) et la dernière séance reprise (lastPerf) dépendaient de cet ordre
+  test('bug de synchro SB-453 : deux séances à la même date, même dernière charge sur les deux appareils', async () => {
+    const { A, B, server, at } = await pair(await harness());
+    at(); assert.equal(await A.sync(1), true); assert.equal(await B.sync(2), true);
+    at(); A.kit('addSession', 'legs', 85); B.kit('addSession', 'legs', 36);
+    assert.equal(await A.sync(3), true); assert.equal(await B.sync(4), true); assert.equal(await A.sync(5), true);
+    const last = d => d.run(`(() => { const ex = data.programmes.ppl.exercises.legs[0];
+      return [ex.lastWeight, ex.lastReps, lastPerf('ppl', 'legs', ex)?.ex.sets[0].weight, data.history.map(h => h.id).join()]; })()`);
+    assert.equal(JSON.stringify(last(A)), JSON.stringify(last(B)), 'même dernière charge, même dernière séance, même ordre de l\'historique');
+    // Sans départage, chaque appareil recalculait sa dernière charge et renvoyait le profil entier à chaque synchro
+    // (audit du 10/12) : une fois convergés, plus aucune écriture
+    const n = server.writes.length;
+    for (let i = 0; i < 3; i++) { at(); assert.equal(await A.sync(6 + 2 * i), true); assert.equal(await B.sync(7 + 2 * i), true); }
+    assert.deepEqual(server.writes.slice(n), [], 'plus aucune écriture une fois convergés');
+  });
+
   // Audit RSSI du 08/12 sur sb-vague2-synchro, points 1 à 3
   test('synchro (audit du 08/12) : relances à froid, jamais un envoi du profil de plus', async () => {
     const { A, B, server, at } = await pair(await harness());

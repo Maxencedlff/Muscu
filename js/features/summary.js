@@ -360,6 +360,7 @@ async function saveSessionEntry() {
   entry.records   = sessionRecords(entry, data.history);
   timers[sc] = entryEnd(entry);   // récupération depuis la fin, même datée de la veille (passée minuit)
   data.history.unshift(entry);
+  data.history.sort(newestFirst);   // séance passée du jour (midi) plus récente qu'une séance finie le matin (SB-453)
   recomputePRFromHistory();
   if (save(true)) return entry;
 

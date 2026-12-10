@@ -301,6 +301,12 @@ export function deuxAppareils({ assert, appContext }) {
     if (commonProfile) {
       // Clés triées (comme syncHash) : l'ordre des clés d'un objet n'a pas de sens (jsonb le change)
       const stable = v => Array.isArray(v) ? `[${v.map(stable).join(',')}]` : v && typeof v === 'object' ? `{${Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => `${JSON.stringify(k)}:${stable(v[k])}`).join(',')}}` : JSON.stringify(v ?? null);
+      // Champs dérivés des exercices (PROG_DERIVED, js/data/sync-programmes.js : dernière charge, record, 1RM) : recalculés
+      // par chaque appareil avec SON code ; une version d'avant peut les calculer autrement (départage de deux séances à
+      // la même date, SB-453, nuit du 09/12). Comparés entre deux appareils de cette version (T03), pas entre deux versions
+      const DERIVED = ['lastWeight', 'lastReps', 'pr', 'est1RM'];
+      const strip = d => JSON.parse(JSON.stringify(d, (k, v) => (DERIVED.includes(k) ? undefined : v)));
+      sa.doc = strip(sa.doc); sb.doc = strip(sb.doc);
       const keys = Object.keys(sa.doc).filter(k => k in sb.doc), pick = d => stable(keys.map(k => [k, d[k]]));
       const diff = keys.filter(k => stable(sa.doc[k]) !== stable(sb.doc[k]));
       assert.equal(pick(sa.doc), pick(sb.doc), `même profil sur A et B (clés communes ; différentes : ${diff.map(k => `${k} A=${JSON.stringify(sa.doc[k]).slice(0, 300)} B=${JSON.stringify(sb.doc[k]).slice(0, 300)}`).join(' ; ')})${trace()}`);

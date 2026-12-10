@@ -391,7 +391,7 @@ function applyRemoteSessions(history, rows, meta) {
   }
   const removed = out.filter(h => removedIds.has(h.id));
   const kept = removed.length ? out.filter(h => !removedIds.has(h.id)) : out;
-  if (changed) kept.sort((a, b) => b.date - a.date);
+  if (changed) kept.sort(newestFirst);
   return { history: kept, changed, removed, applied: applied.filter(h => !removedIds.has(h.id)),
     recordsOnly: recordsOnly.filter(id => !removedIds.has(id)) };
 }

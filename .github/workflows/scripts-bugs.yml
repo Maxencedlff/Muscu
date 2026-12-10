@@ -45,9 +45,12 @@ jobs:
   # Tests par propriétés (tests/unit/proprietes.mjs : T03 deux appareils, T31 règles métier et état d'une série, T05
   # version publiée avant) avec 20 fois plus de cas tirés au hasard qu'à chaque envoi ; une graine en échec se rejoue
   # en local (PROP_SEED=<graine> UNIT_ONLY=<nom du test> node tests/unit/run.mjs). Rapport, jamais une garde.
+  # Un seul job, environ 10 min : jusqu'au 10/12, forAll(runs(n)) multipliait deux fois (400 fois plus de cas pour SB-135
+  # et T05, plus de 60 min, job annulé à la demande) ; forAll applique seul PROP_RUNS (tests/unit/proprietes.mjs).
+  # 30 min : trois fois la durée normale, un dépassement dit qu'un test a ralenti au lieu de passer inaperçu.
   proprietes:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     continue-on-error: true
     permissions:
       contents: read

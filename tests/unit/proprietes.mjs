@@ -50,6 +50,8 @@ function startSeed() {
 
 // Lance prop(r, i) sur n cas ; chaque cas a sa propre graine. En cas d'échec : graine du cas et message, pour rejouer
 // ce seul cas (PROP_SEED=<graine> rejoue le premier cas avec elle). prop peut être async.
+// n est le nombre de cas de BASE : forAll le multiplie déjà par PROP_RUNS. Ne jamais passer runs(n) (multiplié deux
+// fois : 400 fois plus de cas au lieu de 20 la nuit, job « proprietes » annulé à 60 min, nuit du 09/12).
 export async function forAll(n, prop) {
   const fixed = process.env.PROP_SEED != null && process.env.PROP_SEED !== '';
   const top = rng(startSeed());
