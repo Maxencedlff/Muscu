@@ -1,6 +1,6 @@
 # Scripts bugs : catalogue des bugs possibles de MDLF Training
 
-*Mis à jour le 09/12/2026 (piège mise_en_page, SB-441 ; vague 2 : tests par propriétés T03, T31, T05). Source : 286 bugs réellement vécus (avril à décembre 2026) et 333 tests tirés du web et de GitHub, fusionnés sans doublon.*
+*Mis à jour le 10/12/2026 (chasse premier lancement, SB-442 à SB-452) ; 09/12/2026 (piège mise_en_page, SB-441 ; vague 2 : tests par propriétés T03, T31, T05). Source : 286 bugs réellement vécus (avril à décembre 2026) et 333 tests tirés du web et de GitHub, fusionnés sans doublon.*
 
 ## À quoi ça sert
 
@@ -52,22 +52,22 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 
 ## En chiffres
 
-- **441 tests** dans 27 familles : **282 P1**, 114 P2, 45 P3.
-- **État** : 151 déjà couverts, 118 en partie, 172 à faire.
-- **P1** : 148 couverts, 77 en partie, 57 à faire.
+- **452 tests** dans 27 familles : **287 P1**, 119 P2, 46 P3.
+- **État** : 161 déjà couverts, 119 en partie, 172 à faire.
+- **P1** : 152 couverts, 78 en partie, 57 à faire.
 - **Exigent un vrai iPhone** (ou le simulateur iOS) : 37 tests.
 
 | Famille | Tests | P1 | Couverts | En partie | À faire |
 |---|---|---|---|---|---|
-| [F01. Fermeture de l'app et pertes de données](#f01) | 22 | 18 | 10 | 5 | 7 |
+| [F01. Fermeture de l'app et pertes de données](#f01) | 28 | 21 | 16 | 5 | 7 |
 | [F02. Réseau, hors ligne et session expirée](#f02) | 19 | 11 | 4 | 4 | 11 |
 | [F03. Deux appareils, synchro et fusion](#f03) | 32 | 31 | 25 | 5 | 2 |
-| [F04. Double toucher, concurrence et réentrance](#f04) | 20 | 12 | 8 | 4 | 8 |
+| [F04. Double toucher, concurrence et réentrance](#f04) | 21 | 12 | 9 | 4 | 8 |
 | [F05. Horloge, dates et fuseaux](#f05) | 26 | 12 | 10 | 2 | 14 |
 | [F06. Petits écrans, texte agrandi et iPad](#f06) | 21 | 14 | 5 | 9 | 7 |
 | [F07. Séance : état retenu, minuteurs et sons](#f07) | 20 | 8 | 5 | 4 | 11 |
 | [F08. Règles métier, calculs et unités](#f08) | 26 | 12 | 10 | 10 | 6 |
-| [F09. Saisie, textes, Unicode et import](#f09) | 20 | 9 | 7 | 6 | 7 |
+| [F09. Saisie, textes, Unicode et import](#f09) | 22 | 9 | 9 | 6 | 7 |
 | [F10. Stockage local, cycle de vie de la WebView et pont Capacitor](#f10) | 25 | 14 | 3 | 6 | 16 |
 | [F11. Mises à jour à chaud (OTA), service worker et cache](#f11) | 20 | 13 | 3 | 4 | 13 |
 | [F12. Comptes, authentification et changement de compte](#f12) | 15 | 9 | 4 | 4 | 7 |
@@ -78,12 +78,12 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | [F17. Notifications push et VoIP](#f17) | 11 | 7 | 2 | 6 | 3 |
 | [F18. Visio](#f18) | 15 | 10 | 5 | 3 | 7 |
 | [F19. Natif : iOS, Android, Watch, Live Activity, Santé, médias](#f19) | 19 | 10 | 6 | 6 | 7 |
-| [F20. Paiement](#f20) | 5 | 5 | 5 | 0 | 0 |
+| [F20. Paiement](#f20) | 6 | 6 | 5 | 1 | 0 |
 | [F21. Site coach : rendus et parité entre clients](#f21) | 8 | 8 | 5 | 2 | 1 |
 | [F22. Accessibilité](#f22) | 6 | 5 | 1 | 3 | 2 |
 | [F23. Geste unique et WebKit](#f23) | 6 | 5 | 3 | 1 | 2 |
 | [F24. Performance et volumes](#f24) | 7 | 4 | 1 | 3 | 3 |
-| [F25. Conformité App Store et Google Play](#f25) | 6 | 5 | 1 | 4 | 1 |
+| [F25. Conformité App Store et Google Play](#f25) | 7 | 6 | 2 | 4 | 1 |
 | [F26. Tests et CI sains](#f26) | 13 | 11 | 3 | 6 | 4 |
 | [F27. Production et exploitation](#f27) | 6 | 6 | 3 | 1 | 2 |
 
@@ -189,6 +189,17 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
 | SB-022 | Sur iPad (site embarqué), les brouillons vont en sessionStorage de la WebView, perdus à la fermeture alors que le texte dit « gardé » | Jouer le test de brouillon dans l'hôte iPad (dist/coach), tuer, rouvrir : brouillon rendu | Mode coach iPad | vécu 06/12 relecture (a1830684) | P1 | piège PPL_BUG=tue | en partie : tests/unit/coach-ipad.mjs ; reste à faire |
+
+### Premier lancement
+
+| Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
+|---|---|---|---|---|---|---|---|
+| SB-442 | Questions du premier lancement : app tuée à la 2e question, au niveau ou sur le résultat, tout reprend à la 1re | Tuer à chaque étape (lieu, fréquence, niveau, résultat, silhouette) : la même étape revient, réponses cochées, « Retour » intact, rien d'appliqué avant « Commencer » ; brouillon lu avec une liste blanche (chemin rejoué dans l'ordre, 24 h au plus) | Premier lancement | vécu 10/12, chasse premier lancement (8f1d3772) | P1 | E2E dédié + unitaire | déjà couvert par tests/test_premier_lancement_tue.py, tests/unit/onboarding.mjs, tests/test_premier_lancement.py |
+| SB-443 | Bienvenue remontrée après un choix fait, ou perdue avant (app tuée) | Tuée sur Bienvenue : elle revient ; après « Commencer sans compte » puis tuée : jamais deux fois, les questions suivent | Bienvenue, Compte | chasse du 10/12, sans bug | P1 | E2E dédié | déjà couvert par tests/test_premier_lancement_tue.py, tests/test_compte.py (t_welcome, t_code) |
+| SB-444 | « Commencer » puis app tuée : questions reposées, choix perdu, ou visite jamais montrée ; tuée pendant la visite : visite qui revient en boucle | Tuée dans l'instant de « Commencer » : programme, matériel et objectif gardés, pas de questions, visite au lancement suivant ; tuée à l'étape 2 de la visite : ni visite ni questions ensuite (Réglages › Revoir la visite) | Premier lancement, Visite guidée | chasse du 10/12, sans bug | P1 | E2E dédié + piège PPL_BUG=tue | déjà couvert par tests/test_premier_lancement_tue.py, tests/test_tuto.py |
+| SB-445 | Mini-visite de la première séance tuée : séance perdue, ou bulle remontrée à chaque lancement | Bulle de la séance ouverte, app tuée : séance restaurée, bulle pas remontrée | Visite guidée, Séance | chasse du 10/12, sans bug | P2 | E2E dédié | déjà couvert par tests/test_premier_lancement_tue.py |
+| SB-446 | Brouillon des questions qui survit à la sortie : questions reposées à qui a déjà choisi, ou écran cassé par un brouillon illisible | Plus tard, « J'ai déjà un programme », reprise (Sur mesure), Commencer : brouillon jeté ; séances déjà là (import, compte retrouvé) : brouillon ignoré ; brouillon illisible, périmé ou piégé : 1re question, sans erreur | Premier lancement | chasse du 10/12 (avec SB-442) | P2 | E2E dédié + unitaire | déjà couvert par tests/test_premier_lancement_tue.py, tests/unit/onboarding.mjs |
+| SB-447 | Code cadeau MDLF perdu si l'app ou l'onglet est tué pendant la saisie (le temps d'aller le copier dans Mail) | Saisie dans « J'ai un code », rechargement : code rendu à la réouverture de la feuille, brouillon jeté à sa fermeture | Abonnement | vécu 10/12, piège PPL_BUG=tue sur tests/test_payant.py t_achat (8f1d3772) | P2 | piège PPL_BUG=tue + E2E dédié | déjà couvert par tests/test_payant.py (t_achat) |
 
 <a id="f02"></a>
 
@@ -463,6 +474,12 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 |---|---|---|---|---|---|---|---|
 | SB-085 | Retour arrière du navigateur après un envoi : double envoi | Envoyer un bilan, go_back, go_forward : un seul bilan en base | Site coach | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P2 | E2E dédié | à faire |
 | SB-086 | Favori sur une adresse profonde ouvert déconnecté : page d'erreur ou perte de la cible | goto('/coach/eleve/9') sans session : connexion puis retour sur la bonne page | Site coach | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P3 | E2E dédié | à faire |
+
+### Abonnement
+
+| Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
+|---|---|---|---|---|---|---|---|
+| SB-448 | Deux touchers sur « J'ai un code d'offre Apple » : la feuille d'Apple demandée deux fois, la 2e échoue et un message d'erreur passe par-dessus | Double toucher : une seule demande (garde payBusy, comme acheter et restaurer) | Abonnement | vécu 10/12, piège PPL_BUG=double sur tests/test_payant.py t_achat (8f1d3772) | P2 | piège PPL_BUG=double + E2E dédié | déjà couvert par tests/test_payant.py (t_achat) |
 
 <a id="f05"></a>
 
@@ -918,6 +935,8 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | SB-188 | Espaces seuls, espace en tête, \r\n : règle différente client et serveur | Commentaire « ␣␣␣ » refusé, rognage cohérent | Commentaires, Messages | externe : http://testobsessed.com/wp-content/uploads/2011/04/testheuristicscheatsheetv1.pdf | P2 | unitaire | en partie : tests/unit/champs.mjs ; reste à faire |
 | SB-189 | Filtre de mots qui bloque des noms réels (« Dick », « Scunthorpe ») | Ces noms passent | Commentaires, Pseudos | externe : https://www.kalzumeus.com/2010/06/17/falsehoods-programmers-believe-about-names/ | P3 | unitaire | à faire |
 | SB-190 | La casse d'un nom est modifiée de force | Aucun toUpperCase ni capitalize sur un nom affiché | Pseudos | externe : https://www.kalzumeus.com/2010/06/17/falsehoods-programmers-believe-about-names/ | P3 | unitaire (contrôle statique) | à faire |
+| SB-451 | Version anglaise des pages juridiques en décalage avec la française (autres prix, autre essai, autre délai) | Conditions de vente : mêmes prix et mêmes essais (3 mois, 2 mois, 7 jours) en français et en anglais ; durées et données annoncées dans les deux langues | Pages juridiques | chasse du 10/12, sans bug | P3 | unitaire | déjà couvert par tests/unit/juridique.mjs |
+| SB-452 | Guide de l'app qui décrit un bouton renommé ou disparu, une action qui n'existe plus, ou la section Abonnement quand le verrou est éteint | Chaque libellé [cité] et chaque action du guide existent dans l'app ; sujets iPhone signalés ; version Android sans Apple ni iCloud ; sujet introuvable : message, pas d'écran blanc | Guide | chasse du 10/12, sans bug | P2 | unitaire + E2E dédié | déjà couvert par tests/unit/guide.mjs, tests/test_guide.py |
 
 ### Import de sauvegarde
 
@@ -1670,6 +1689,7 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
 | SB-381 | Écran d'abonnement illisible ou sans bouton d'achat malgré des tests verts | Capture de l'écran avec le faux StoreKit généré du Swift | Payant | vécu 28/10 (5f9bf6f7) | P1 | E2E dédié | déjà couvert par tests/test_payant.py |
+| SB-450 | Verrou allumé, sans compte : démarrer ouvre la connexion, et la fermer démarre quand même, perd la séance en cours ou bloque l'app | Fermer l'écran de connexion du verrou : aucune séance démarrée, séance en cours gardée, Historique, Progrès et export ouverts ; hors ligne et verrou jamais lu : message « Internet », rien de bloqué | Abonnement, Premier lancement | chasse du 10/12, sans bug | P1 | E2E dédié + piège PPL_BUG=tue | en partie : tests/test_payant.py (t_compte_obligatoire, t_lecture_seule) ; reste l'app tuée sur l'écran de connexion du verrou |
 
 <a id="f21"></a>
 
@@ -1848,6 +1868,12 @@ Aucune fonction n'est publiée sans un test pour chacun de ces six pièges (règ
 | Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
 |---|---|---|---|---|---|---|---|
 | SB-414 | Vieille build vulnérable impossible à forcer à jour | min_build = 9999 : écran bloquant | Mises à jour | externe : https://github.com/OWASP/masvs/tree/master/controls | P1 | E2E dédié | déjà couvert par tests/test_maj_obligatoire.py |
+
+### Pages juridiques
+
+| Id | Ce qui casse | Scénario et vérification | Fonctions | Origine | P | Automatiser | État |
+|---|---|---|---|---|---|---|---|
+| SB-449 | Lien juridique cassé ou ouvert dans l'app (CGU, CGV, confidentialité, ancre #remboursement ou #newsletter), page publiée avec un emplacement à compléter | Une seule liste d'adresses (LEGAL_URLS), toutes sur mdlf.app et existantes, ancres présentes, ouvertes dans Safari ; publication et mise à jour à chaud refusées si une page manque ou garde un emplacement | Pages juridiques, Abonnement | chasse du 10/12, sans bug | P1 | unitaire + E2E dédié | déjà couvert par tests/unit/juridique.mjs, tests/test_juridique.py (t_liens) |
 
 <a id="f26"></a>
 
